@@ -55,7 +55,7 @@ function drawHud(ctx, world) {
   const left = world.overtime ? OVERTIME_MAX_SECONDS - world.overtimeT : TIER_SECONDS - world.tierT;
   ctx.fillText(formatTime(Math.ceil(Math.max(0, left))), ARENA.w / 2, 8);
   ctx.textAlign = "right"; ctx.fillStyle = "#ffcf5a";
-  ctx.fillText(`${world.wallet.coins} coins`, ARENA.w - 8, 8);
+  ctx.fillText(`${world.wallet.coins.toLocaleString("en-US")} coins`, ARENA.w - 8, 8);
   ctx.fillStyle = "#3a2218"; ctx.fillRect(8, 26, 110, 7);
   ctx.fillStyle = "#ff5a3c"; ctx.fillRect(8, 26, 110 * Math.max(0, p.hp / p.maxHp), 7);
   ctx.textAlign = "left"; ctx.fillStyle = "#f3ebdd"; ctx.fillText(`Lv ${p.level}`, 124, 23);

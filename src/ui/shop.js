@@ -43,7 +43,7 @@ export function showShop(root, { offers, tier, key, wallet, owned, mythicPreview
   }
 
   function render() {
-    coins.textContent = `🪙 ${wallet.coins}`;
+    coins.textContent = `🪙 ${wallet.coins.toLocaleString("en-US")}`;
     rr.disabled = wallet.coins < REROLL_COST;
     body.replaceChildren(...list.map((id) => offerRow(id, false)));
     if (mythicPreview && !list.includes(mythicPreview) && wallet.coins < priceOf(mythicPreview)) {

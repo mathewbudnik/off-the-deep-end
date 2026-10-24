@@ -79,13 +79,13 @@ export const AUGMENTS = [
   kill("volcano-burp", "Volcano Burp", "prismatic", "🌋", "Kills erupt in a huge blast", { effect: "explode", radius: 110, dmgMult: 2 }, 7),
   dash("phase-stomp", "Phase Stomp", "prismatic", "💥", "Dashing unleashes a giant shockwave", { effect: "shockwave", radius: 140, dmgMult: 3 }, 7),
   scale("level-up-lunacy", "Level-Up Lunacy", "prismatic", "📈", "+3% damage per level", "level", { damagePct: 0.03 }, 30, 6),
-  scale("kill-spree-fever", "Kill Spree Fever", "prismatic", "🔥", "+0.5% fire rate per kill", "kill", { fireRatePct: 0.005 }, 200, 6),
-  cond("last-gasp-glory", "Last Gasp Glory", "prismatic", "☠️", "+60% damage near death", "hpBelow", 0.3, { damagePct: 0.6, crit: 0.15 }, 7),
+  scale("kill-spree-fever", "Kill Spree Fever", "prismatic", "🌪️", "+0.5% fire rate per kill", "kill", { fireRatePct: 0.005 }, 200, 6),
+  cond("last-gasp-glory", "Last Gasp Glory", "prismatic", "☠️", "+60% damage, +15% crit near death", "hpBelow", 0.3, { damagePct: 0.6, crit: 0.15 }, 7),
 
   // ---- mythic ----
   hit("echo-of-violence", "Echo of Violence", "mythic", "🔁", "Every hit lands twice", { effect: "doubleHit", dmgMult: 1 }),
   kill("black-hole-burps", "Black Hole Burps", "mythic", "🕳️", "Kills open swallowing black holes", { effect: "blackHole", radius: 90, dur: 3, dps: 25 }),
-  kill("midas-apocalypse", "Midas Apocalypse", "mythic", "👑", "Kills drop triple coins", { effect: "coinBonus", mult: 3 }, undefined, { damagePct: 0.15 }),
+  kill("midas-apocalypse", "Midas Apocalypse", "mythic", "👑", "Triple coins, +15% damage", { effect: "coinBonus", mult: 3 }, undefined, { damagePct: 0.15 }),
   dash("shadow-legion", "Shadow Legion", "mythic", "🌑", "Dashing summons three shadow clones", { effect: "clones", n: 3, dur: 6 }),
   stat("immortal-meat-pact", "Immortal Meat Pact", "mythic", "🧬", "+150 max health, +30% damage", { maxHp: 150, damagePct: 0.3 }),
 ];

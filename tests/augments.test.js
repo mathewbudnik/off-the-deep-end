@@ -52,3 +52,15 @@ test("pilot-light stands alone: grants its own ignite, line implies no dependenc
   assert.ok(p.hooks[0].dps > 0 && p.hooks[0].dur > 0);
   assert.ok(!/burning|twice|more|stronger/i.test(p.line), p.line);
 });
+
+test("every augment has a unique icon", () => {
+  const icons = AUGMENTS.map((a) => a.icon);
+  assert.equal(new Set(icons).size, icons.length);
+});
+
+test("multi-effect augments state all their effects in the line", () => {
+  assert.match(getAugment("midas-apocalypse").line, /coins/i);
+  assert.match(getAugment("midas-apocalypse").line, /damage/i);
+  assert.match(getAugment("last-gasp-glory").line, /damage/i);
+  assert.match(getAugment("last-gasp-glory").line, /crit/i);
+});

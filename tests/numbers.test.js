@@ -26,3 +26,8 @@ test("NumberPool spawns, ages out and merges rapid hits on one target", () => {
   pool.update(1);
   assert.equal(pool.items.length, 0);
 });
+
+test("formatDamage rounds before choosing the unit", () => {
+  assert.equal(formatDamage(999_999.6), "1.0M");
+  assert.equal(formatDamage(999_999.4), "999,999");
+});

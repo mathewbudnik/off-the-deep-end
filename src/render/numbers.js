@@ -9,11 +9,11 @@ const MERGE_WINDOW = 0.15;
 const UNITS = [[1e12, "T"], [1e9, "B"], [1e6, "M"]];
 
 export function formatDamage(n) {
-  const v = Math.max(0, n);
+  const v = Math.round(Math.max(0, n)); // round first so 999999.6 becomes 1.0M, not 1,000,000
   for (const [size, suffix] of UNITS) {
     if (v >= size) return (Math.floor((v / size) * 10 + 1e-9) / 10).toFixed(1) + suffix;
   }
-  return Math.round(v).toLocaleString("en-US");
+  return v.toLocaleString("en-US");
 }
 
 const kindOf = (ev) => (ev.reactionId ? "reaction" : ev.crit ? "crit" : "normal");
