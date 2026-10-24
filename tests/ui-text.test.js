@@ -53,3 +53,20 @@ test("cardText has own name and line, never another augment or a reaction name",
     for (const r of REACTIONS) assert.ok(!text.toLowerCase().includes(r.name.toLowerCase()), `${a.id} mentions ${r.name}`);
   }
 });
+
+test("shareText with an empty build says (none)", () => {
+  assert.ok(shareText({ key: "2026-10-24", build: [], tierReached: 1, cleared: false }).includes("Build: (none)\n"));
+});
+
+test("defaultShare: cancel is silent, errors fall back to the clipboard, total failure is reported", async () => {
+  const set = (nav) => Object.defineProperty(globalThis, "navigator", { value: nav, configurable: true });
+  const { defaultShare } = result;
+  set({ share: async () => { throw Object.assign(new Error("x"), { name: "AbortError" }); } });
+  assert.equal(await defaultShare("t"), "cancelled");
+  let copied = null;
+  set({ share: async () => { throw new Error("nope"); }, clipboard: { writeText: async (t) => { copied = t; } } });
+  assert.equal(await defaultShare("t"), "copied");
+  assert.equal(copied, "t");
+  set({ clipboard: { writeText: async () => { throw new Error("denied"); } } }); // no document in Node: execCommand path fails too
+  assert.equal(await defaultShare("t"), "failed");
+});

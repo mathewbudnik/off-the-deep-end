@@ -6,23 +6,41 @@ export { formatTime };
 
 // result = { key, build: id[], tierReached, cleared, clearTime?, overtime?, reactions?: string[] }
 export function shareText(result) {
-  const icons = result.build.map((id) => getAugment(id)?.icon ?? "").join("");
+  const icons = result.build.map((id) => getAugment(id)?.icon ?? "").join("") || "(none)";
   const last = result.cleared
     ? `Cleared ${formatTime(result.clearTime ?? 0)}${result.overtime != null ? ` · overtime ${formatTime(result.overtime)}` : ""}`
     : `Tier ${result.tierReached}`;
   return `Daily Lab ${result.key}\nBuild: ${icons}\n${last}`;
 }
 
-async function defaultShare(text) {
+// Returns "shared" | "copied" | "cancelled" | "failed". Native share first, then clipboard, then execCommand.
+export async function defaultShare(text) {
   if (navigator.share) {
-    await navigator.share({ text });
-    return true;
+    try {
+      await navigator.share({ text });
+      return "shared";
+    } catch (err) {
+      if (err && err.name === "AbortError") return "cancelled"; // user closed the share sheet
+    }
   }
-  await navigator.clipboard.writeText(text);
-  return false;
+  try {
+    await navigator.clipboard.writeText(text);
+    return "copied";
+  } catch { /* fall through */ }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    if (ok) return "copied";
+  } catch { /* fall through */ }
+  return "failed";
 }
 
-export function showResult(root, result, { onShare, note } = {}) {
+export function showResult(root, result, { onShare, note, share = defaultShare } = {}) {
   ensureStyle();
   const screen = h("div", "dl");
   screen.style.justifyContent = "center";
@@ -37,13 +55,10 @@ export function showResult(root, result, { onShare, note } = {}) {
   root.appendChild(screen);
 
   btn.addEventListener("click", async () => {
-    try {
-      const shared = await defaultShare(text);
-      btn.textContent = shared ? "Shared!" : "Copied!";
-      if (onShare) onShare(text);
-    } catch {
-      /* share cancelled or unavailable */
-    }
+    const outcome = await share(text);
+    if (outcome === "cancelled") return;
+    btn.textContent = { shared: "Shared!", copied: "Copied!" }[outcome] || "Copy failed";
+    if (outcome !== "failed" && onShare) onShare(text);
   });
   return { destroy: () => screen.remove() };
 }
