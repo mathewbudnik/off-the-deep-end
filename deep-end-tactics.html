@@ -1,0 +1,241 @@
+<title>Deep End Playbook</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: one narrow lab-notebook column; a pacing diagram up top, then filterable tactic cards with tap-to-choose chips. */
+:root {
+  --bg: #edf3f1; --surface: #ffffff; --fg: #12312f; --muted: #557370; --line: #cfdcd9;
+  --ink: #6a3fa0; --serum: #1d8166; --coral: #c9502f; --chip: #e3ecea;
+  --display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --body: "Atkinson Hyperlegible", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0b1a1c; --surface: #12262a; --fg: #def0ec; --muted: #8fb0ab; --line: #23403f;
+  --ink: #b48ce8; --serum: #4fd1a8; --coral: #f08a6b; --chip: #1b3437; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0b1a1c; --surface: #12262a; --fg: #def0ec; --muted: #8fb0ab; --line: #23403f;
+  --ink: #b48ce8; --serum: #4fd1a8; --coral: #f08a6b; --chip: #1b3437; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 16px/1.5 var(--body); }
+.wrap { max-width: 760px; margin: 0 auto; padding-block: 32px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 28px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(30px, 6vw, 44px); font-weight: 800; letter-spacing: -0.01em; line-height: 1.05; }
+h2 { font-size: 22px; font-weight: 800; }
+h3 { font-size: 18px; font-weight: 600; line-height: 1.25; }
+.eyebrow { font: 500 12px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--serum); }
+.lede { color: var(--muted); max-width: 62ch; margin: 8px 0 0; }
+.big3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.big3 div { border-top: 3px solid var(--ink); padding-top: 8px; }
+.big3 b { display: block; font-family: var(--display); font-size: 17px; }
+.big3 span { color: var(--muted); font-size: 14px; }
+figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+figcaption { font-size: 14px; color: var(--muted); margin-top: 8px; }
+.chart { overflow-x: auto; }
+.chart svg { display: block; width: 100%; min-width: 520px; height: auto; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; }
+button { font: 700 13px var(--body); color: var(--fg); background: var(--chip); border: 1px solid transparent;
+  border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.filters button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.tally { font: 500 13px var(--mono); color: var(--muted); }
+.list { display: grid; gap: 12px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 8px; }
+.card[data-pick="try"] { border-color: var(--serum); box-shadow: inset 4px 0 0 var(--serum); }
+.card[data-pick="skip"] { opacity: 0.55; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.num { font: 500 12px var(--mono); color: var(--muted); }
+.from { font: 500 12px var(--mono); color: var(--ink); letter-spacing: 0.03em; }
+.card p { margin: 0; max-width: 65ch; }
+.why { color: var(--muted); font-size: 15px; }
+.apply { font-size: 15px; }
+.apply b { color: var(--serum); }
+.choices { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.choices button[aria-pressed="true"][data-v="try"] { background: var(--serum); color: var(--bg); }
+.choices button[aria-pressed="true"][data-v="maybe"] { background: var(--ink); color: var(--bg); }
+.choices button[aria-pressed="true"][data-v="skip"] { background: var(--coral); color: var(--bg); }
+.copy { background: var(--fg); color: var(--bg); }
+.status { font-size: 13px; color: var(--serum); min-height: 1.2em; }
+textarea { width: 100%; box-sizing: border-box; font: 13px var(--mono); background: var(--surface); color: var(--fg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.sources ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
+.sources a { color: var(--ink); }
+.note { font-size: 13px; color: var(--muted); max-width: 65ch; }
+@media (prefers-reduced-motion: no-preference) { .card { transition: opacity .15s, border-color .15s; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Off the Deep End · design research</div>
+    <h1>Make every serum feel like a dose</h1>
+    <p class="lede">14 tactics from Vampire Survivors, Balatro, Isaac, Hades, LoL Arena, Slay the Spire, Brotato and daily games. Mark each one <b>Try</b>, <b>Maybe</b> or <b>Skip</b>, then copy your picks.</p>
+  </header>
+
+  <section class="big3" aria-label="Key findings">
+    <div><b>The pick needs a show</b><span>Chests and boons pause the game, spin, then land. The reveal does as much work as the item.</span></div>
+    <div><b>Serums should be lopsided</b><span>Balatro and Arena make items spiky on purpose. A +10% stat is boring to pick.</span></div>
+    <div><b>Daily means shared talk</b><span>Wordle worked because everyone had the same puzzle and a spoiler-free grid to post.</span></div>
+  </section>
+
+  <figure>
+    <div class="eyebrow">Target pacing for one 2-minute run</div>
+    <div class="chart">
+      <svg viewBox="0 0 700 190" role="img" aria-label="Chaos rises through each 40-second floor, peaks in the last seconds, drops at each serum pick, and each floor starts higher than the last.">
+        <line x1="60" y1="150" x2="670" y2="150" stroke="var(--line)" stroke-width="1"/>
+        <line x1="60" y1="30" x2="670" y2="30" stroke="var(--line)" stroke-width="1" stroke-dasharray="3 4"/>
+        <text x="52" y="34" text-anchor="end" font-size="11" fill="var(--muted)" font-family="JetBrains Mono, monospace">max</text>
+        <text x="52" y="154" text-anchor="end" font-size="11" fill="var(--muted)" font-family="JetBrains Mono, monospace">calm</text>
+        <polyline fill="none" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"
+          points="60,126 210,104 250,80 260,138 260,108 410,84 450,56 460,136 460,90 610,60 650,30 660,30"/>
+        <g fill="var(--serum)">
+          <circle cx="60" cy="150" r="6"/><circle cx="260" cy="150" r="6"/><circle cx="460" cy="150" r="6"/>
+        </g>
+        <g font-size="11" fill="var(--serum)" font-family="JetBrains Mono, monospace" text-anchor="middle">
+          <text x="60" y="172">serum 1</text><text x="260" y="172">serum 2</text><text x="460" y="172">serum 3</text>
+        </g>
+        <g font-size="12" fill="var(--muted)" font-family="Atkinson Hyperlegible, sans-serif" text-anchor="middle">
+          <text x="160" y="186">Floor 1 · 0–40s</text><text x="360" y="186">Floor 2 · 40–80s</text><text x="560" y="186">Floor 3 · 80–120s</text>
+        </g>
+        <text x="250" y="72" text-anchor="middle" font-size="11" fill="var(--fg)" font-family="JetBrains Mono, monospace">last-10s surge</text>
+        <text x="650" y="22" text-anchor="end" font-size="11" fill="var(--fg)" font-family="JetBrains Mono, monospace">full octopus</text>
+      </svg>
+    </div>
+    <figcaption>Each floor ends on a peak (Brotato-style short waves), the serum pick is the breather, and each floor starts more chaotic than the last because of what you picked.</figcaption>
+  </figure>
+
+  <section aria-labelledby="t">
+    <div class="tools">
+      <h2 id="t">Tactics</h2>
+      <div class="filters" role="group" aria-label="Filter tactics">
+        <button data-f="all" aria-pressed="true">All</button>
+        <button data-f="pick" aria-pressed="false">The pick</button>
+        <button data-f="energy" aria-pressed="false">Energy</button>
+        <button data-f="emotion" aria-pressed="false">Emotion</button>
+        <button data-f="daily" aria-pressed="false">Daily</button>
+        <button data-f="character" aria-pressed="false">Character</button>
+      </div>
+    </div>
+    <p class="tally" id="tally"></p>
+    <div class="list" id="list"></div>
+  </section>
+
+  <section>
+    <h2>Your picks</h2>
+    <p class="note">Copy this and paste it back to Claude to plan the next build.</p>
+    <div class="choices"><button class="copy" id="copy">Copy my picks</button></div>
+    <p class="status" id="status" role="status"></p>
+    <textarea id="out" rows="6" readonly aria-label="Your picks as text"></textarea>
+  </section>
+
+  <section class="sources">
+    <h2>Sources I opened</h2>
+    <ol>
+      <li><a href="https://mechanicsofmagic.com/?p=31948">Critical Play: Vampire Survivors</a> (Mechanics of Magic): chest slot-reel, 3/5-item jackpots, layered feedback</li>
+      <li><a href="https://en.wikipedia.org/wiki/Vampire_Survivors">Vampire Survivors</a> (Wikipedia): creator's slot-machine graphics background</li>
+      <li><a href="https://www.superjumpmagazine.com/getting-to-the-heart-of-the-cards-of-balatro">Getting to the Heart of the Cards of Balatro</a> (SUPERJUMP): spiky jokers, synergy, tens to tens of thousands</li>
+      <li><a href="https://www.leagueoflegends.com/en-gb/news/dev/dev-arena-round-three/">/dev: Arena Round Three</a> (Riot): Prismatic items as build-defining, offered not bought</li>
+      <li><a href="https://bindingofisaacrebirth.wiki.gg/wiki/Transformations">Transformations</a> (Isaac wiki): 3 items from a set change Isaac's look and powers</li>
+      <li><a href="https://www.killscreen.com/binding-issac-postmortem/">The Binding of Isaac: A Postmortem</a> (Kill Screen): item mystery players unravel together</li>
+      <li><a href="https://en.wikipedia.org/wiki/Hades_(video_game)">Hades</a> (Wikipedia): pick 1 of 3 boons, dialogue advances every run</li>
+      <li><a href="https://inlander.com/culture/hades-writer-greg-kasavin-on-how-he-made-video-game-deaths-drive-a-feel-good-story-22725237">Greg Kasavin on deaths driving a feel-good story</a> (Inlander): "take the sting out of failure"</li>
+      <li><a href="https://slaythespire.wiki.gg/wiki/Ectoplasm">Ectoplasm</a> (Slay the Spire wiki): +1 energy, no more gold</li>
+      <li><a href="https://store.steampowered.com/app/1942280/Brotato/">Brotato</a> (Steam): 20–90 second waves, runs under 30 minutes</li>
+      <li><a href="https://sourcegaming.info/2015/11/11/thoughts-on-hitstop-sakurais-famitsu-column-vol-490-1/">Sakurai on hitstop</a> (Source Gaming translation of his Famitsu column)</li>
+      <li><a href="https://rpgplayground.com/research-making-a-juicy-game/">Making a juicy game</a> (RPG Playground): summary of the "Juice it or lose it" talk</li>
+      <li><a href="https://techcrunch.com/?p=2256733">Josh Wardle on Wordle</a> (TechCrunch): same puzzle for everyone, no notifications, emoji grid</li>
+      <li><a href="https://sixcolors.com/post/2024/08/interview-game-developer-zach-gage-on-pile-up-poker-and-resisting-dark-patterns/">Zach Gage on Pile-Up Poker</a> (Six Colors): daily caps, shared discovery</li>
+    </ol>
+    <p class="note">From search summaries only (pages blocked): Riot calling Prismatics intentionally unbalanced (Dot Esports), Zach Gage on streaks (Axios), Wardle on the grid's mystery. Hades duo boons are described from the game itself. Brotato and Swarm had no developer interviews I could find.</p>
+  </section>
+</div>
+
+<script>
+const T = [
+  ["pick","Spin the vials before they land","Vampire Survivors",
+   "Chests freeze play, scroll rewards past like slot reels, and a counter climbs while music builds. The wait is the thrill.",
+   "Serum cards drop into a centrifuge that spins about 0.8s with a rising pitch, then each vial locks in one at a time. The rarest locks last."],
+  ["pick","One rule-breaking tier you can't plan for","LoL Arena",
+   "Riot made Prismatic items build-defining and handed them out in set rounds instead of selling them, so no two games repeat.",
+   "Before floor 3, one slot is always an Abyssal serum that breaks a rule, like darts that become ink tentacles or a dash that splits you in two."],
+  ["pick","Change a verb, not a number","Balatro",
+   "Jokers are deliberately spiky and can take a hand from tens of chips to tens of thousands. Big swings feel good to pick.",
+   "Cut every +X% serum. Each serum must change what a dart or the dash does, visible within one second of the floor starting."],
+  ["pick","Grow it on the body, on the spot","The Binding of Isaac",
+   "Isaac's sprite changes with his items, so the run's history is on the character.",
+   "After a pick, hold the camera on the subject for half a second while the new eye, fin or arm grows in, with a wet pop. Then start the floor."],
+  ["pick","Three of a kind becomes a new creature","The Binding of Isaac",
+   "Collect three items from one set (Guppy, Beelzebub) and Isaac transforms, gaining flight or flies and a new look.",
+   "Three cephalopod serums turn the subject into the full octopus: eight arms, each throwing its own dart. The transformation is the reward, no points."],
+  ["pick","Hand-made pair reactions","Hades (duo boons)",
+   "Boons from two gods unlock a combined boon that only exists if you hold both. Finding one feels like a secret.",
+   "Write about 10 serum pairs that react. The first time one fires, its name fills the screen once (\"INK STORM\"), then it just keeps happening."],
+  ["energy","Hitstop on kills only, shorter in crowds","Super Smash Bros. (Sakurai)",
+   "A brief freeze on impact sells the hit. Stronger hits freeze longer, and Sakurai shortens it when many fighters are on screen.",
+   "Freeze 2 frames on a normal kill and 6 on an elite kill or a pair reaction. Never on every dart, or a crowded floor 3 will stutter."],
+  ["energy","Juice the enemies you hit","\"Juice it or lose it\" talk",
+   "Squash and stretch, particles, shake, easing and eyes that react turned a plain Breakout into something alive.",
+   "Enemies squash when hit and have eyes that track the subject. Screen shake fires only on chaos you cause (a big kill, a reaction), never when you take damage."],
+  ["energy","End every floor on a peak","Brotato",
+   "Waves last 20 to 90 seconds with a shop between them, so play comes in short bursts with a rest in between.",
+   "Your 40s floors already fit. Raise spawn density in the last 10 seconds so each floor ends at its loudest, then the serum pick is the breather."],
+  ["emotion","A side-effect serum you want anyway","Slay the Spire",
+   "Ectoplasm gives a whole extra energy per turn but stops all gold. Big upside with a cost you feel makes you hesitate, then grin.",
+   "Each daily batch has one Side Effect serum: a huge buff plus a weird drawback that only touches you (you can't stop spinning, darts come out of your back). Never more enemies aimed at you."],
+  ["emotion","A rare jackpot day","Vampire Survivors",
+   "Chests sometimes hold 3 or 5 items instead of 1. The rare jackpot keeps every chest exciting.",
+   "On about one day in eight, the batch is a Double Dose: two picks before floor 2. Everyone gets the same day, so it becomes news."],
+  ["daily","Name the day and let people compare","Wordle · Puzzmo",
+   "Wardle said a different word per player would not have caught on. Zach Gage wants daily games to spark talk about what people tried.",
+   "Give each batch a name (\"Tuesday: the Squid Batch\") and put the two serums you skipped on the share card, so friends argue about the road not taken."],
+  ["daily","A share card that teases, not tells","Wordle",
+   "The emoji grid showed how your game went without spoiling the answer, and players were typing them by hand before it was a feature.",
+   "Share card: silhouette of today's mutated subject plus a depth bar. Serum names stay hidden until a friend has played or taps to reveal."],
+  ["character","A subject with one odd goal who reacts","Hades",
+   "Kasavin wanted to take the sting out of failure. Each death in Hades moves the story forward and characters comment on your run.",
+   "The subject wants one specific, odd thing (its tank lid back, say). It gives one deadpan line per serum (\"I can taste with my elbow now.\") and on death: \"Back in the tank. Same time tomorrow.\""]
+];
+const KEY = "deepend-picks";
+let picks = {}; try { picks = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+let filter = "all";
+const tag = {pick:"The pick", energy:"Energy", emotion:"Emotion", daily:"Daily", character:"Character"};
+const list = document.getElementById("list");
+
+function render() {
+  list.innerHTML = "";
+  T.forEach((t, i) => {
+    if (filter !== "all" && t[0] !== filter) return;
+    const c = document.createElement("article");
+    c.className = "card"; c.dataset.pick = picks[i] || "";
+    c.innerHTML = `<div class="meta"><span class="num">${String(i+1).padStart(2,"0")} · ${tag[t[0]]}</span><span class="from">${t[2]}</span></div>
+      <h3>${t[1]}</h3><p class="why">${t[3]}</p><p class="apply"><b>Deep End:</b> ${t[4]}</p>
+      <div class="choices">${["try","maybe","skip"].map(v => `<button data-i="${i}" data-v="${v}" aria-pressed="${picks[i]===v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join("")}</div>`;
+    list.appendChild(c);
+  });
+  const n = v => Object.values(picks).filter(x => x === v).length;
+  document.getElementById("tally").textContent = `${n("try")} try · ${n("maybe")} maybe · ${n("skip")} skip · ${T.length - Object.keys(picks).length} unmarked`;
+  const lines = v => T.map((t,i) => picks[i]===v ? `  ${i+1}. ${t[1]}` : null).filter(Boolean).join("\n") || "  (none)";
+  document.getElementById("out").value = `Deep End tactics\nTry:\n${lines("try")}\nMaybe:\n${lines("maybe")}\nSkip:\n${lines("skip")}`;
+}
+list.addEventListener("click", e => {
+  const b = e.target.closest("button[data-v]"); if (!b) return;
+  const i = b.dataset.i, v = b.dataset.v;
+  if (picks[i] === v) delete picks[i]; else picks[i] = v;
+  try { localStorage.setItem(KEY, JSON.stringify(picks)); } catch (err) {}
+  render();
+});
+document.querySelector(".filters").addEventListener("click", e => {
+  const b = e.target.closest("button[data-f]"); if (!b) return;
+  filter = b.dataset.f;
+  document.querySelectorAll(".filters button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  render();
+});
+document.getElementById("copy").addEventListener("click", () => {
+  const out = document.getElementById("out"), s = document.getElementById("status");
+  navigator.clipboard.writeText(out.value).then(() => { s.textContent = "Copied."; })
+    .catch(() => { out.select(); s.textContent = "Text selected. Press Cmd+C or Ctrl+C to copy."; });
+});
+render();
+</script>
