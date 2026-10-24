@@ -1,0 +1,47 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { TIERS, AUGMENTS, baseStats, buildStats, getAugment } from "../src/augments.js";
+
+const ctx0 = { kills: 0, tiersSurvived: 0, hpFrac: 0.8 };
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} !~ ${b}`);
+
+test("library size and spread", () => {
+  assert.deepEqual(TIERS, ["common", "rare", "prismatic", "mythic"]);
+  const n = (f) => AUGMENTS.filter(f).length;
+  assert.ok(AUGMENTS.length >= 40);
+  assert.ok(n((a) => a.tier === "common") >= 16);
+  assert.ok(n((a) => a.tier === "rare") >= 12);
+  assert.ok(n((a) => a.tier === "prismatic") >= 8);
+  assert.ok(n((a) => a.tier === "mythic") >= 4);
+  assert.ok(n((a) => a.kind === "scaling") >= 4);
+  assert.equal(new Set(AUGMENTS.map((a) => a.id)).size, AUGMENTS.length);
+});
+
+test("lines are short and never mention another augment", () => {
+  for (const a of AUGMENTS) {
+    assert.ok(a.line.trim().split(/\s+/).length <= 6, a.id);
+    for (const b of AUGMENTS) {
+      if (a !== b) assert.ok(!a.line.toLowerCase().includes(b.name.toLowerCase()), `${a.id} mentions ${b.id}`);
+    }
+  }
+});
+
+test("buildStats", () => {
+  assert.deepEqual(buildStats(new Map(), 1, ctx0), baseStats());
+  const dmg = AUGMENTS.find((a) => a.kind === "stat" && a.stats.damagePct === 0.2 && Object.keys(a.stats).length === 1);
+  near(buildStats(new Map([[dmg.id, 1]]), 1, ctx0).damage, 12);
+  near(buildStats(new Map([[dmg.id, 2]]), 1, ctx0).damage, 13.2);
+  near(buildStats(new Map([[dmg.id, 3]]), 1, ctx0).damage, 14.4);
+  const kill = AUGMENTS.find((a) => a.kind === "scaling" && a.per === "kill" && a.mods.damagePct === 0.01);
+  near(buildStats(new Map([[kill.id, 1]]), 1, { ...ctx0, kills: 50 }).damage, 15);
+});
+
+test("conditional, dash floor, getAugment", () => {
+  const low = AUGMENTS.find((a) => a.kind === "conditional" && a.when === "hpBelow");
+  const own = new Map([[low.id, 1]]);
+  assert.ok(buildStats(own, 1, { ...ctx0, hpFrac: 0.2 }).damage > 10);
+  near(buildStats(own, 1, { ...ctx0, hpFrac: 0.9 }).damage, 10);
+  const all = new Map(AUGMENTS.map((a) => [a.id, 3]));
+  assert.ok(buildStats(all, 1, { kills: 999, tiersSurvived: 9, hpFrac: 1 }).dashCd >= 0.3);
+  assert.equal(getAugment(low.id), low);
+});
