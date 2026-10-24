@@ -1,0 +1,243 @@
+// Combat: turns hits, kills and dashes into DamageEvents, applying augment hooks and hidden reactions.
+//
+// Works on a plain world object (T6 contract):
+//   { t, rng, player:{x,y,hp,maxHp,xp,level}, owned:Map, stats, wallet:{coins},
+//     enemies:[{id,x,y,hp,radius,coins,xp,status:{burn?,slow?},dead?}], effects:[], helpers:[],
+//     events:{firstReaction, seen:Set, damage:[]}, kills }
+// Every DamageEvent {targetId, amount, crit, source, reactionId?, colour?, x, y} is pushed to
+// world.events.damage and returned by the entry point that produced it.
+//
+// Timed things live in data and are advanced by tickEffects(world, dt) (it does not advance world.t):
+//   enemy.status.burn {dps, life, acc}   enemy.status.slow {pct, life}
+//   world.effects: {kind:"zone"|"blackHole"|"clone", x, y, radius?, dps?, life, acc?, source, reactionId?, colour?}
+//   world.helpers: {x, y, life}
+//
+// Projectile effects (pierce, bounce, split) cannot be simulated without the shot system, so they are
+// approximated as immediate extra hits on nearby enemies: bounce = next nearest unhit enemy, n times;
+// split = n nearest others at dmgMult; pierce = n enemies behind the target (farther from the player)
+// nearest to the target. Reaction burst = n nearest enemies, one shard each. Only source:"hit" events run
+// onHit hooks, so augment/reaction damage never re-triggers them. Hook damage numbers (dmgMult, dps,
+// amount, heal, coins, pct) scale by levelFactor of the owning augment (reaction: max of its two levels).
+import { getAugment, levelFactor } from "./augments.js";
+import { activeReactions } from "./reactions.js";
+import { earn } from "./economy.js";
+import { xpForKill, levelFromXp } from "./progression.js";
+
+const CHAIN_RANGE = 120, SPLIT_RANGE = 100, PIERCE_RANGE = 90, BOUNCE_RANGE = 150, LIGHTNING_RANGE = 250, BURST_RANGE = 200;
+const BEAM_WIDTH = 8, TRAIL_RADIUS = 24, PULL_SPEED = 60;
+
+const alive = (e) => !e.dead && e.hp > 0;
+const dist = (e, x, y) => Math.hypot(e.x - x, e.y - y);
+const roll = (rng, chance) => chance === undefined || rng() < chance;
+
+// Living enemies within range of (x,y), nearest first, excluding `skip`.
+function nearby(world, x, y, range, skip = []) {
+  return world.enemies
+    .filter((e) => alive(e) && !skip.includes(e) && dist(e, x, y) <= range + (e.radius || 0))
+    .sort((a, b) => dist(a, x, y) - dist(b, x, y));
+}
+
+export function applyDamage(world, enemy, amount, meta = {}) {
+  if (!alive(enemy)) return null;
+  const ev = { targetId: enemy.id, amount, crit: !!meta.crit, source: meta.source || "augment", x: enemy.x, y: enemy.y };
+  if (meta.reactionId) { ev.reactionId = meta.reactionId; ev.colour = meta.colour; }
+  enemy.hp -= amount;
+  world.events.damage.push(ev);
+  if (enemy.hp <= 0) onKill(world, enemy);
+  return ev;
+}
+
+function applyBurn(enemy, dps, dur, tag) {
+  enemy.status ??= {};
+  const b = enemy.status.burn;
+  if (!b || dps >= b.dps) enemy.status.burn = { dps, life: Math.max(dur, b ? b.life : 0), acc: b ? b.acc : 0, ...tag };
+  else b.life = Math.max(b.life, dur);
+}
+
+function applySlow(enemy, pct, dur) {
+  enemy.status ??= {};
+  const s = enemy.status.slow;
+  if (!s || pct >= s.pct) enemy.status.slow = { pct, life: Math.max(dur, s ? s.life : 0) };
+  else s.life = Math.max(s.life, dur);
+}
+
+const hooksOf = (owned, hook) => {
+  const out = [];
+  for (const [id, lvl] of owned) {
+    const a = getAugment(id);
+    for (const h of (a && a.hooks) || []) if (h.hook === hook) out.push({ h, f: levelFactor(lvl) });
+  }
+  return out;
+};
+
+// Fire every active reaction bound to `on`. dir is the shot direction for beams.
+function fireReactions(world, owned, stats, rng, on, ox, oy, dir) {
+  for (const r of activeReactions(owned)) {
+    const e = r.effect;
+    if (e.on !== on || !roll(rng, e.chance)) continue;
+    const f = Math.max(...r.needs.map((id) => levelFactor(owned.get(id))));
+    const seen = world.events.seen;
+    if (!seen.has(r.id)) {
+      seen.add(r.id);
+      if (world.events.firstReaction === null) world.events.firstReaction = r.id;
+    }
+    const meta = { source: "reaction", reactionId: r.id, colour: e.colour };
+    const dmg = stats.damage * (e.dmgMult || 0) * f;
+    const blast = (fn) => { for (const t of nearby(world, ox, oy, e.radius)) { const slowed = t.status && t.status.slow; const ev = applyDamage(world, t, dmg * (e.effect === "shatter" && slowed ? 2 : 1), meta); if (ev && fn) fn(t); } };
+    switch (e.effect) {
+      case "nova": case "shatter": blast(); break;
+      case "firestorm":
+        blast((t) => applyBurn(t, e.dps * f, e.dur, meta));
+        world.effects.push({ kind: "zone", x: ox, y: oy, radius: e.radius, dps: e.dps * f, life: e.dur, acc: 0, ...meta });
+        break;
+      case "lifeNova": blast(); world.player.hp = Math.min(world.player.maxHp, world.player.hp + e.heal * f); break;
+      case "goldBlast": blast(); earn(world.wallet, Math.max(1, Math.round(e.coins * f))); break;
+      case "lightning": for (const t of nearby(world, ox, oy, LIGHTNING_RANGE).slice(0, e.n)) applyDamage(world, t, dmg, meta); break;
+      case "burst": for (const t of nearby(world, ox, oy, BURST_RANGE).slice(0, e.n)) applyDamage(world, t, dmg, meta); break;
+      case "beam": {
+        const [dx, dy] = dir || [1, 0];
+        const hits = world.enemies.filter((t) => {
+          if (!alive(t)) return false;
+          const px = t.x - world.player.x, py = t.y - world.player.y;
+          const along = px * dx + py * dy, side = Math.abs(px * dy - py * dx);
+          return along >= 0 && along <= e.length && side <= (t.radius || 0) + BEAM_WIDTH;
+        });
+        for (const t of hits) applyDamage(world, t, dmg, meta);
+        break;
+      }
+      case "singularity":
+        world.effects.push({ kind: "blackHole", x: ox, y: oy, radius: e.radius, dps: e.dps * f, life: e.dur, acc: 0, ...meta });
+        break;
+    }
+  }
+}
+
+function onHitHook(world, atk, target, base, { h, f }) {
+  const dmg = base * (h.dmgMult || 1) * f;
+  const hitExtra = (t, amount) => applyDamage(world, t, amount, { source: "augment" });
+  switch (h.effect) {
+    case "chain": for (const t of nearby(world, target.x, target.y, CHAIN_RANGE, [target]).slice(0, h.n)) hitExtra(t, dmg); break;
+    case "split": for (const t of nearby(world, target.x, target.y, SPLIT_RANGE, [target]).slice(0, h.n)) hitExtra(t, dmg); break;
+    case "pierce": {
+      const behind = (t) => dist(t, world.player.x, world.player.y) > dist(target, world.player.x, world.player.y);
+      for (const t of nearby(world, target.x, target.y, PIERCE_RANGE, [target]).filter(behind).slice(0, h.n)) hitExtra(t, base);
+      break;
+    }
+    case "bounce": {
+      const done = [target];
+      let cur = target;
+      for (let i = 0; i < h.n; i++) {
+        const next = nearby(world, cur.x, cur.y, BOUNCE_RANGE, done)[0];
+        if (!next) break;
+        hitExtra(next, base);
+        done.push(next);
+        cur = next;
+      }
+      break;
+    }
+    case "doubleHit": hitExtra(target, base * (h.dmgMult || 1)); break;
+    case "burn": if (alive(target)) applyBurn(target, h.dps * f, h.dur, { source: "augment" }); break;
+    case "slow": if (alive(target)) applySlow(target, Math.min(0.9, h.pct * f), h.dur); break;
+  }
+}
+
+export function resolveHit(attacker, target, base, world) {
+  const start = world.events.damage.length;
+  const { stats, owned, rng } = attacker;
+  const crit = rng() < stats.crit;
+  applyDamage(world, target, crit ? base * stats.critMult : base, { source: "hit", crit });
+  for (const hook of hooksOf(owned, "onHit")) onHitHook(world, attacker, target, base, hook);
+  const px = world.player.x, py = world.player.y;
+  const len = Math.hypot(target.x - px, target.y - py);
+  fireReactions(world, owned, stats, rng, "onHit", target.x, target.y, len ? [(target.x - px) / len, (target.y - py) / len] : [1, 0]);
+  return world.events.damage.slice(start);
+}
+
+export function onKill(world, enemy) {
+  if (enemy.dead) return;
+  enemy.dead = true;
+  const { owned, stats, rng, player } = world;
+  const hooks = hooksOf(owned, "onKill");
+  let coinMult = 1, pct = 0;
+  for (const { h, f } of hooks) {
+    if (h.effect !== "coinBonus") continue;
+    if (h.pct) pct += h.pct * f;
+    if (h.mult) coinMult *= 1 + (h.mult - 1) * f;
+  }
+  const coins = enemy.coins > 0 ? Math.max(1, Math.round(enemy.coins * (1 + pct) * coinMult)) : 0;
+  if (coins) earn(world.wallet, coins);
+  player.xp += xpForKill(enemy);
+  player.level = levelFromXp(player.xp);
+  world.kills++;
+
+  for (const { h, f } of hooks) {
+    switch (h.effect) {
+      case "explode":
+        for (const t of nearby(world, enemy.x, enemy.y, h.radius)) applyDamage(world, t, stats.damage * h.dmgMult * f, { source: "augment" });
+        break;
+      case "heal": player.hp = Math.min(player.maxHp, player.hp + h.amount * f); break;
+      case "helper":
+        if (roll(rng, h.chance)) for (let i = 0; i < h.n; i++) world.helpers.push({ x: player.x, y: player.y, life: h.dur });
+        break;
+      case "blackHole":
+        world.effects.push({ kind: "blackHole", x: enemy.x, y: enemy.y, radius: h.radius, dps: h.dps * f, life: h.dur, acc: 0, source: "augment" });
+        break;
+    }
+  }
+  fireReactions(world, owned, stats, rng, "onKill", enemy.x, enemy.y);
+}
+
+export function onDash(world) {
+  const { owned, stats, rng, player } = world;
+  for (const { h, f } of hooksOf(owned, "onDash")) {
+    switch (h.effect) {
+      case "shockwave":
+        for (const t of nearby(world, player.x, player.y, h.radius)) applyDamage(world, t, stats.damage * h.dmgMult * f, { source: "augment" });
+        break;
+      case "clones":
+        for (let i = 0; i < h.n; i++) world.effects.push({ kind: "clone", x: player.x, y: player.y, life: h.dur });
+        break;
+      case "trail":
+        world.effects.push({ kind: "zone", x: player.x, y: player.y, radius: TRAIL_RADIUS, dps: h.dps * f, life: h.dur, acc: 0, source: "augment" });
+        break;
+    }
+  }
+  fireReactions(world, owned, stats, rng, "onDash", player.x, player.y);
+}
+
+// Whole-number damage from a dps accumulator; returns the integer amount to apply now.
+function drain(o, dt) {
+  o.acc = (o.acc || 0) + o.dps * dt;
+  const whole = Math.floor(o.acc + 1e-9);
+  o.acc -= whole;
+  return whole;
+}
+
+export function tickEffects(world, dt) {
+  for (const e of world.enemies) {
+    if (!alive(e) || !e.status) continue;
+    const { burn, slow } = e.status;
+    if (burn) {
+      const n = drain(burn, dt);
+      if (n > 0) applyDamage(world, e, n, { source: burn.source || "augment", reactionId: burn.reactionId, colour: burn.colour });
+      if ((burn.life -= dt) <= 1e-9) delete e.status.burn;
+    }
+    if (slow && (slow.life -= dt) <= 1e-9) delete e.status.slow;
+  }
+  for (const fx of world.effects) {
+    if (fx.kind !== "clone") {
+      const n = drain(fx, dt);
+      for (const t of nearby(world, fx.x, fx.y, fx.radius)) {
+        if (n > 0) applyDamage(world, t, n, { source: fx.source, reactionId: fx.reactionId, colour: fx.colour });
+        if (fx.kind === "blackHole" && alive(t)) {
+          const d = dist(t, fx.x, fx.y);
+          if (d > 1) { const s = Math.min(d, PULL_SPEED * dt) / d; t.x += (fx.x - t.x) * s; t.y += (fx.y - t.y) * s; }
+        }
+      }
+    }
+    fx.life -= dt;
+  }
+  world.effects = world.effects.filter((fx) => fx.life > 1e-9);
+  for (const h of world.helpers) h.life -= dt;
+  world.helpers = world.helpers.filter((h) => h.life > 1e-9);
+}

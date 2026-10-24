@@ -1,0 +1,159 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { resolveHit, onKill, onDash, tickEffects } from "../src/combat.js";
+import { buildStats } from "../src/augments.js";
+
+const ALWAYS = () => 0; // every proc/crit roll succeeds
+const NEVER = () => 0.99; // every chance roll fails
+
+function enemy(id, x, y, extra = {}) {
+  return { id, type: "swarmer", x, y, hp: 100, maxHp: 100, radius: 8, coins: 2, xp: 1, status: {}, ...extra };
+}
+
+// Stub world with plain data, matching the T6 world contract.
+function makeWorld({ owned = [], enemies = [], rng = NEVER, stats = {} } = {}) {
+  const map = new Map(owned.map((o) => (Array.isArray(o) ? o : [o, 1])));
+  return {
+    t: 0,
+    rng,
+    player: { x: 0, y: 0, hp: 50, maxHp: 100, xp: 0, level: 1 },
+    owned: map,
+    stats: { ...buildStats(map, 1), ...stats },
+    wallet: { coins: 0 },
+    enemies,
+    effects: [],
+    helpers: [],
+    events: { firstReaction: null, seen: new Set(), damage: [] },
+    kills: 0,
+  };
+}
+const attackerOf = (w) => ({ stats: w.stats, owned: w.owned, rng: w.rng });
+
+test("crit 0: hit deals exactly stats.damage, not a crit", () => {
+  const t = enemy("a", 50, 0);
+  const w = makeWorld({ enemies: [t], rng: ALWAYS, stats: { crit: 0 } });
+  const [ev, ...rest] = resolveHit(attackerOf(w), t, w.stats.damage, w);
+  assert.equal(rest.length, 0);
+  assert.equal(ev.amount, w.stats.damage);
+  assert.equal(ev.crit, false);
+  assert.equal(ev.source, "hit");
+  assert.equal(ev.targetId, "a");
+  assert.equal(t.hp, 100 - w.stats.damage);
+});
+
+test("crit 1, critMult 2: hit deals double and is a crit", () => {
+  const t = enemy("a", 50, 0);
+  const w = makeWorld({ enemies: [t], stats: { crit: 1, critMult: 2 } });
+  const [ev] = resolveHit(attackerOf(w), t, w.stats.damage, w);
+  assert.equal(ev.amount, 2 * w.stats.damage);
+  assert.equal(ev.crit, true);
+});
+
+test("onHit chain hits only nearby other enemies as augment events; hooks do not recurse", () => {
+  const t = enemy("a", 50, 0), near = enemy("b", 90, 0), far = enemy("c", 900, 0);
+  const w = makeWorld({ owned: ["daisy-zapper"], enemies: [t, near, far], stats: { crit: 0 } });
+  const evs = resolveHit(attackerOf(w), t, 10, w);
+  const aug = evs.filter((e) => e.source === "augment");
+  assert.deepEqual(aug.map((e) => e.targetId), ["b"]);
+  assert.equal(aug[0].amount, 5);
+  assert.equal(evs.filter((e) => e.source === "hit").length, 1);
+  assert.equal(far.hp, 100);
+  assert.equal(w.events.damage.length, evs.length);
+});
+
+test("owning both reaction ids fires it; firstReaction set only the first time", () => {
+  const mk = () => enemy("k", 50, 0, { hp: 1 });
+  const w = makeWorld({ owned: ["boing-bullets", "pocket-boom"], rng: ALWAYS });
+  const near = enemy("n", 80, 0);
+  w.enemies.push(mk(), near);
+  const k1 = w.enemies[0];
+  const evs = resolveHit(attackerOf(w), k1, 10, w);
+  const rx = evs.filter((e) => e.source === "reaction");
+  assert.ok(rx.length > 0);
+  assert.equal(rx[0].reactionId, "pinball-blast");
+  assert.equal(rx[0].colour, "#ff7a45");
+  assert.equal(w.events.firstReaction, "pinball-blast");
+  w.events.firstReaction = null; // the game clears it after the banner
+  const k2 = enemy("k2", 60, 0, { hp: 1 });
+  w.enemies.push(k2);
+  const evs2 = resolveHit(attackerOf(w), k2, 10, w);
+  assert.ok(evs2.some((e) => e.source === "reaction"));
+  assert.equal(w.events.firstReaction, null);
+});
+
+test("a reaction that fails its chance roll does not fire or set firstReaction", () => {
+  const k = enemy("k", 50, 0, { hp: 1 });
+  const w = makeWorld({ owned: ["boing-bullets", "pocket-boom"], enemies: [k, enemy("n", 80, 0)], rng: NEVER });
+  const evs = resolveHit(attackerOf(w), k, 10, w);
+  assert.equal(evs.filter((e) => e.source === "reaction").length, 0);
+  assert.equal(w.events.firstReaction, null);
+});
+
+test("onKill explode damages nearby enemies, not far ones", () => {
+  const dead = enemy("d", 100, 0, { hp: 0 });
+  const near = enemy("n", 120, 0), far = enemy("f", 400, 0);
+  const w = makeWorld({ owned: ["pocket-boom"], enemies: [dead, near, far] });
+  onKill(w, dead);
+  assert.equal(near.hp, 100 - 6); // 0.6 x 10 damage
+  assert.equal(far.hp, 100);
+});
+
+test("burn ticks via tickEffects, then expires", () => {
+  const t = enemy("a", 50, 0);
+  const w = makeWorld({ owned: ["smoldering-spit"], enemies: [t], stats: { crit: 0 } });
+  resolveHit(attackerOf(w), t, 10, w);
+  assert.equal(t.hp, 90);
+  assert.ok(t.status.burn);
+  for (let i = 0; i < 10; i++) tickEffects(w, 0.1); // 1s at 3 dps
+  assert.equal(t.hp, 87);
+  for (let i = 0; i < 40; i++) tickEffects(w, 0.1);
+  assert.equal(t.status.burn, undefined);
+  assert.equal(t.hp, 81); // 3s total burn
+});
+
+test("burn stacking keeps the stronger dps and refreshes duration", () => {
+  const t = enemy("a", 50, 0);
+  const w = makeWorld({ owned: ["smoldering-spit", "pilot-light"], enemies: [t], stats: { crit: 0 } });
+  resolveHit(attackerOf(w), t, 10, w);
+  assert.equal(t.status.burn.dps, 8);
+  assert.equal(t.status.burn.life, 4);
+});
+
+test("onDash shockwave hits enemies in radius", () => {
+  const near = enemy("n", 50, 0), far = enemy("f", 300, 0);
+  const w = makeWorld({ owned: ["quake-boots"], enemies: [near, far] });
+  onDash(w);
+  assert.equal(near.hp, 100 - 15); // 1.5 x 10
+  assert.equal(far.hp, 100);
+});
+
+test("onDash clones and trail create timed effects that expire", () => {
+  const w = makeWorld({ owned: ["shadow-legion", "skid-marks"] });
+  onDash(w);
+  assert.equal(w.effects.filter((e) => e.kind === "clone").length, 3);
+  assert.equal(w.effects.filter((e) => e.kind === "zone").length, 1);
+  tickEffects(w, 7);
+  assert.equal(w.effects.length, 0);
+});
+
+test("a kill awards coins and xp exactly once", () => {
+  const t = enemy("a", 50, 0, { hp: 5, coins: 4, xp: 5 });
+  const w = makeWorld({ owned: ["loot-goblin"], enemies: [t], stats: { crit: 0 } });
+  resolveHit(attackerOf(w), t, 10, w);
+  onKill(w, t); // second call must be a no-op
+  assert.equal(w.wallet.coins, 5); // 4 x 1.25
+  assert.equal(w.player.xp, 5);
+  assert.equal(w.kills, 1);
+  assert.ok(t.dead);
+});
+
+test("heal on kill is capped at max hp and level factor scales hook numbers", () => {
+  const dead = enemy("d", 0, 0, { hp: 0 });
+  const w = makeWorld({ owned: [["fountain-fangs", 2]], enemies: [dead] });
+  w.player.hp = 90;
+  onKill(w, dead);
+  assert.ok(Math.abs(w.player.hp - 94.8) < 1e-9); // 3 x 1.6 at level 2
+  w.player.hp = 98;
+  onKill(w, enemy("d2", 0, 0, { hp: 0 }));
+  assert.equal(w.player.hp, 100);
+});
