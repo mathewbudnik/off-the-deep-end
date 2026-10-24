@@ -1,0 +1,69 @@
+// Input: keyboard (WASD/arrows, Space/Shift = dash) and touch (floating thumbstick that appears where
+// the first finger lands in the left 60% of the screen; a second finger or a tap on the right = dash).
+// createInput(el) returns readInput() -> {mx, my, dash}; dash is true once per press.
+// readInput.stick is {x0, y0, x, y} in client pixels while the thumbstick is held, else null.
+// readInput.enabled (default true) gates preventDefault so menus keep normal Space/arrow behaviour.
+const STICK_RADIUS = 50;
+const KEYS = {
+  KeyA: "l", ArrowLeft: "l", KeyD: "r", ArrowRight: "r", KeyW: "u", ArrowUp: "u", KeyS: "d", ArrowDown: "d",
+};
+const DASH_KEYS = new Set(["Space", "ShiftLeft", "ShiftRight"]);
+
+export function createInput(el) {
+  const down = new Set();
+  let dashQueued = false;
+  let stickId = null;
+  let stick = null;
+
+  const onKeyDown = (e) => {
+    if (!readInput.enabled) return;
+    if (KEYS[e.code] || DASH_KEYS.has(e.code)) e.preventDefault();
+    if (KEYS[e.code]) down.add(KEYS[e.code]);
+    if (DASH_KEYS.has(e.code) && !e.repeat) dashQueued = true;
+  };
+  const onKeyUp = (e) => { if (KEYS[e.code]) down.delete(KEYS[e.code]); };
+  const reset = () => { down.clear(); stickId = null; stick = null; };
+
+  const onPointerDown = (e) => {
+    if (e.pointerType === "mouse" || !readInput.enabled) return;
+    const left = e.clientX < window.innerWidth * 0.6;
+    if (left && stickId === null) {
+      stickId = e.pointerId;
+      stick = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
+    } else {
+      dashQueued = true;
+    }
+    e.preventDefault();
+  };
+  const onPointerMove = (e) => {
+    if (e.pointerId === stickId && stick) { stick.x = e.clientX; stick.y = e.clientY; }
+  };
+  const onPointerEnd = (e) => {
+    if (e.pointerId === stickId) { stickId = null; stick = null; }
+  };
+
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("blur", reset);
+  el.addEventListener("pointerdown", onPointerDown);
+  window.addEventListener("pointermove", onPointerMove);
+  window.addEventListener("pointerup", onPointerEnd);
+  window.addEventListener("pointercancel", onPointerEnd);
+
+  function readInput() {
+    let mx = (down.has("r") ? 1 : 0) - (down.has("l") ? 1 : 0);
+    let my = (down.has("d") ? 1 : 0) - (down.has("u") ? 1 : 0);
+    if (stick) {
+      const dx = stick.x - stick.x0, dy = stick.y - stick.y0;
+      const len = Math.hypot(dx, dy);
+      if (len > 6) { mx = (dx / Math.max(len, STICK_RADIUS)); my = (dy / Math.max(len, STICK_RADIUS)); }
+    }
+    const dash = dashQueued;
+    dashQueued = false;
+    return { mx, my, dash };
+  }
+  readInput.enabled = true;
+  Object.defineProperty(readInput, "stick", { get: () => stick });
+  readInput.stickRadius = STICK_RADIUS;
+  return readInput;
+}

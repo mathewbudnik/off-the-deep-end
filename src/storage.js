@@ -1,0 +1,30 @@
+// Attempt storage: one attempt per day. Backed by a localStorage-like object, falling back to memory
+// whenever the backend is missing or throws (private mode, blocked storage, quota).
+const PREFIX = "dailylab:";
+
+export function createStorage(backend) {
+  const memory = new Map();
+
+  function write(key, value) {
+    const text = JSON.stringify(value);
+    memory.set(key, text);
+    try { backend?.setItem(PREFIX + key, text); } catch { /* memory copy is enough */ }
+  }
+
+  function read(key) {
+    let text = null;
+    try { text = backend ? backend.getItem(PREFIX + key) : null; } catch { text = null; }
+    if (text == null) text = memory.get(key) ?? null;
+    if (text == null) return null;
+    try {
+      const v = JSON.parse(text);
+      return v && v.started ? v : null;
+    } catch { return null; }
+  }
+
+  return {
+    getAttempt: read,
+    startAttempt: (key) => write(key, { started: true }),
+    saveResult: (key, result) => write(key, { started: true, result }),
+  };
+}

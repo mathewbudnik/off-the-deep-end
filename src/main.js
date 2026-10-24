@@ -1,0 +1,138 @@
+// Entry point: wires game, input, canvas loop and screens.
+// ?sim exposes window.__game (and window.__start to run the loop) without auto-starting the loop;
+// with ?sim, ?key=YYYY-MM-DD overrides the day and ?fresh uses in-memory storage.
+import { dayKey } from "./rng.js";
+import { createGame } from "./game.js";
+import { createStorage } from "./storage.js";
+import { createInput } from "./input.js";
+import { computeView, draw, drawStick } from "./render/draw.js";
+import { NumberPool } from "./render/numbers.js";
+import { REACTIONS } from "./reactions.js";
+import { showLab, ensureStyle, h } from "./ui/lab.js";
+import { showShop } from "./ui/shop.js";
+import { showResult } from "./ui/result.js";
+
+const params = new URLSearchParams(location.search);
+const sim = params.has("sim");
+const key = (sim && /^\d{4}-\d{2}-\d{2}$/.test(params.get("key") || "") && params.get("key")) || dayKey(new Date());
+let backend;
+try { backend = sim && params.has("fresh") ? undefined : window.localStorage; } catch { backend = undefined; }
+const storage = createStorage(backend);
+const game = createGame(key, storage);
+
+const cv = document.getElementById("cv");
+const ui = document.getElementById("ui");
+const ctx = cv.getContext("2d");
+const readInput = createInput(cv);
+const pool = new NumberPool();
+cv.style.touchAction = "none";
+
+const style = document.createElement("style");
+style.textContent = `
+.dl-banner{position:absolute;left:0;right:0;top:30%;text-align:center;font:900 clamp(32px,10vw,64px)/1 system-ui,sans-serif;
+  color:#ffb25a;text-shadow:0 3px 0 #5a2410,0 0 24px #ff7a45;letter-spacing:.04em;pointer-events:none;animation:dl-banner 1.5s ease-out forwards}
+@keyframes dl-banner{0%{transform:scale(.6);opacity:0}12%{transform:scale(1.15);opacity:1}25%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}
+.dl-final{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;
+  background:rgba(15,21,25,.8);pointer-events:auto}
+.dl-final .dl-btn{min-width:220px}`;
+document.head.appendChild(style);
+ensureStyle();
+
+let dpr = 1, view = computeView(1, 1);
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(window.innerWidth * dpr);
+  cv.height = Math.round(window.innerHeight * dpr);
+  view = computeView(cv.width, cv.height);
+  if (game.world) frame(0);
+}
+window.addEventListener("resize", resize);
+
+// ---- screens: shown whenever the game state changes ----
+let shown = null, screen = null;
+function sync() {
+  if (game.state === shown) return;
+  shown = game.state;
+  screen?.destroy();
+  screen = null;
+  readInput.enabled = shown === "fight" || shown === "overtime";
+  if (shown === "lab") {
+    screen = showLab(ui, game.day, (owned) => { game.release(owned); sync(); startLoop(); });
+  } else if (shown === "shop") {
+    const w = game.world;
+    screen = showShop(ui, { offers: game.day.shops[w.tier - 1], tier: w.tier, key: game.key, wallet: w.wallet, owned: game.owned, mythicPreview: game.day.mythicPreview },
+      () => { game.shopDone(); sync(); });
+  } else if (shown === "finalChoice") {
+    screen = showFinalChoice();
+  } else if (shown === "result") {
+    screen = showResult(ui, game.result);
+  } else if (shown === "locked") {
+    screen = showLocked();
+  }
+}
+
+function showFinalChoice() {
+  const box = h("div", "dl-final");
+  const go = h("button", "dl-btn", "Keep going (overtime)");
+  const stop = h("button", "dl-btn alt", "End run");
+  box.append(h("div", "dl-title", "Boss down!"), go, stop);
+  ui.appendChild(box);
+  go.addEventListener("click", () => { game.chooseOvertime(true); sync(); });
+  stop.addEventListener("click", () => { game.chooseOvertime(false); sync(); });
+  return { destroy: () => box.remove() };
+}
+
+function showLocked() {
+  if (game.result) {
+    const r = showResult(ui, game.result);
+    const note = h("div", "dl-title", "Come back tomorrow");
+    note.style.cssText = "position:absolute;left:0;right:0;top:8%;text-align:center;pointer-events:none;color:#ffcf5a";
+    ui.appendChild(note);
+    return { destroy: () => { r.destroy(); note.remove(); } };
+  }
+  const box = h("div", "dl");
+  box.style.justifyContent = "center";
+  box.append(h("div", "dl-title", "Come back tomorrow"), h("div", "dl-hint", "Today's run was abandoned."));
+  ui.appendChild(box);
+  return { destroy: () => box.remove() };
+}
+
+function showBanner(id) {
+  const r = REACTIONS.find((x) => x.id === id);
+  if (!r) return;
+  const b = h("div", "dl-banner", r.name);
+  ui.appendChild(b);
+  setTimeout(() => b.remove(), 1600);
+}
+
+// ---- frame loop ----
+function frame(dt) {
+  const w = game.world;
+  if (!w) return;
+  if (dt > 0 && (game.state === "fight" || game.state === "overtime")) game.step(dt, readInput());
+  for (const ev of w.events.damage) pool.spawn(ev);
+  w.events.damage.length = 0;
+  pool.update(dt);
+  if (w.events.firstReaction) { showBanner(w.events.firstReaction); w.events.firstReaction = null; }
+  draw(ctx, w, view, pool);
+  if (dpr) drawStick(ctx, readInput.stick, readInput.stickRadius, dpr);
+  sync();
+}
+
+let looping = false, last = 0;
+function startLoop() {
+  if (looping) return;
+  looping = true;
+  last = performance.now();
+  const tick = (now) => {
+    frame(Math.min(0.05, (now - last) / 1000));
+    last = now;
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+resize();
+sync();
+if (sim) { window.__game = game; window.__start = startLoop; window.__frame = frame; }
+else if (game.world) startLoop();
