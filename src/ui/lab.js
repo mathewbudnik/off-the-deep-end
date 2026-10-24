@@ -1,0 +1,214 @@
+// Mutation lab screen: drag (or tap) augment cards onto the subject within LAB_SECONDS.
+// Also hosts the shared UI helpers (style injection, formatTime, cardText) used by shop and result.
+// No DOM access at import time, so Node tests can import this module.
+import { getAugment } from "../augments.js";
+import { priceOf, createLabWallet, labBuy, endLab } from "../economy.js";
+
+export const LAB_SECONDS = 40;
+
+export function formatTime(seconds) {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+// Card/shop text: an augment's own name and line only (no synergy hints).
+export function cardText(id) {
+  const a = getAugment(id);
+  return `${a.name}\n${a.line}`;
+}
+
+const CSS = `
+.dl{--bg:#0f1519;--panel:#171f25;--ink:#f3ebdd;--dim:#9a9488;--accent:#ff7a45;--coin:#ffcf5a;
+  --common:#e8dcc8;--rare:#ffcf5a;--prism:linear-gradient(135deg,#ff6fa5,#ff9a3c);--mythic:#b58cff;
+  position:absolute;inset:0;box-sizing:border-box;background:var(--bg);color:var(--ink);pointer-events:auto;
+  font:14px/1.25 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;
+  padding:8px 10px;gap:6px;overflow-x:hidden;user-select:none;-webkit-user-select:none}
+.dl *{box-sizing:border-box}
+.dl-scroll{overflow-y:auto;overflow-x:hidden}
+.dl-hd{display:flex;justify-content:space-between;align-items:center;font-weight:700}
+.dl-time{color:var(--accent);font-size:20px;font-variant-numeric:tabular-nums}
+.dl-bank{display:flex;gap:3px}.dl-bank i{flex:1;height:8px;border-radius:2px;background:var(--coin)}.dl-bank i.u{background:#3a2a10}
+.dl-stage{position:relative;flex:0 0 190px;display:flex;align-items:center;justify-content:center}
+.dl-subject{position:relative;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffb08a,#e35135 70%);
+  box-shadow:0 0 0 4px #2a1a12,0 0 24px rgba(255,122,69,.35);transition:transform .15s}
+.dl-subject.hot{transform:scale(1.12);box-shadow:0 0 0 4px var(--coin),0 0 30px rgba(255,207,90,.6)}
+.dl-subject.pop{animation:dl-pop .35s}
+@keyframes dl-pop{40%{transform:scale(1.25)}}
+.dl-att{position:absolute;transform:translate(-50%,-50%);line-height:1;filter:drop-shadow(0 2px 2px #000a)}
+.dl-att b{position:absolute;right:-8px;bottom:-6px;font-size:10px;background:var(--accent);color:#1a0d06;border-radius:6px;padding:0 3px}
+.dl-hint{text-align:center;color:var(--dim);font-size:12px}
+.dl-tray{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:5px}
+.dl-card{position:relative;min-width:0;min-height:44px;background:var(--panel);border:2px solid var(--common);border-radius:8px;padding:3px 4px;
+  text-align:center;touch-action:none;cursor:grab;overflow:hidden;display:flex;flex-direction:column;justify-content:center;align-items:center}
+.dl-card .ic{font-size:20px;line-height:1.1}.dl-card .nm{font-size:11px;font-weight:700}
+.dl-card .ln{font-size:9.5px;color:var(--dim);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dl-card .pr{position:absolute;top:1px;right:3px;font-size:11px;font-weight:700;color:var(--coin)}
+.dl-card .lv{position:absolute;top:1px;left:3px;font-size:10px;font-weight:700;color:var(--accent)}
+.dl-card.rare{border-color:var(--rare)}
+.dl-card.prismatic{border:2px solid transparent;background:linear-gradient(var(--panel),var(--panel)) padding-box,var(--prism) border-box}
+.dl-card.mythic{border-color:var(--mythic)}
+.dl-card.off{opacity:.38;cursor:default}
+.dl-ghost{position:fixed;z-index:50;pointer-events:none;font-size:40px;transform:translate(-50%,-50%)}
+.dl-btn{min-height:44px;border:0;border-radius:8px;background:var(--accent);color:#1a0d06;font:700 16px system-ui,sans-serif;padding:0 18px;cursor:pointer}
+.dl-btn:disabled{opacity:.4;cursor:default}
+.dl-btn.alt{background:#2a343b;color:var(--ink)}
+.dl-row{display:flex;gap:8px;align-items:center}
+.dl-offer{display:flex;gap:10px;align-items:center;background:var(--panel);border:2px solid var(--common);border-radius:10px;padding:8px 10px;min-height:64px}
+.dl-offer.rare{border-color:var(--rare)}.dl-offer.mythic{border-color:var(--mythic)}
+.dl-offer.prismatic{border:2px solid transparent;background:linear-gradient(var(--panel),var(--panel)) padding-box,var(--prism) border-box}
+.dl-offer .ic{font-size:30px}.dl-offer .tx{flex:1;min-width:0}.dl-offer .nm{font-weight:700}.dl-offer .ln{font-size:12px;color:var(--dim)}
+.dl-offer.ghost{opacity:.5;filter:grayscale(.6)}
+.dl-coins{color:var(--coin);font-weight:700;font-size:18px}
+.dl-title{font-size:20px;font-weight:800;text-align:center}
+.dl-pre{white-space:pre-wrap;background:var(--panel);border-radius:10px;padding:12px;font-size:16px;text-align:center;line-height:1.5}
+.dl-react{color:var(--accent);text-align:center;font-weight:700}
+`;
+
+export function ensureStyle() {
+  if (document.getElementById("dl-ui-style")) return;
+  const s = document.createElement("style");
+  s.id = "dl-ui-style";
+  s.textContent = CSS;
+  document.head.appendChild(s);
+}
+
+// Tiny element builder.
+export function h(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+export function showLab(root, day, onRelease) {
+  ensureStyle();
+  const wallet = createLabWallet();
+  const owned = new Map();
+  const end = Date.now() + LAB_SECONDS * 1000;
+  let done = false;
+  let timer = null;
+  const cleanups = [];
+
+  const screen = h("div", "dl");
+  const time = h("span", "dl-time", formatTime(LAB_SECONDS));
+  const credits = h("span", "", "");
+  const hd = h("div", "dl-hd");
+  hd.append(h("span", "", "LAB"), credits, time);
+  const bank = h("div", "dl-bank");
+  const stage = h("div", "dl-stage");
+  const subject = h("div", "dl-subject");
+  stage.appendChild(subject);
+  const tray = h("div", "dl-tray");
+  const release = h("button", "dl-btn", "Release");
+  screen.append(hd, bank, stage, h("div", "dl-hint", "Drag or tap mutations onto the subject"), tray, release);
+  root.appendChild(screen);
+
+  const cards = new Map();
+  for (const id of day.labPool) {
+    const a = getAugment(id);
+    const c = h("div", `dl-card ${a.tier}`);
+    c.append(h("span", "pr", String(priceOf(id))), h("span", "lv", ""), h("span", "ic", a.icon), h("span", "nm", a.name), h("span", "ln", a.line));
+    tray.appendChild(c);
+    cards.set(id, c);
+    attachDrag(c, id);
+  }
+
+  function refresh() {
+    credits.textContent = `Credits ${wallet.credits}`;
+    credits.style.color = "var(--coin)";
+    bank.replaceChildren(...Array.from({ length: 10 }, (_, i) => h("i", i < wallet.credits ? "" : "u")));
+    for (const [id, c] of cards) {
+      const lvl = owned.get(id) || 0;
+      c.classList.toggle("off", lvl >= 3 || wallet.credits < priceOf(id));
+      c.querySelector(".lv").textContent = lvl ? `Lv${lvl}` : "";
+    }
+    subject.replaceChildren();
+    const ids = [...owned.keys()];
+    ids.forEach((id, i) => {
+      const lvl = owned.get(id);
+      const ang = -Math.PI / 2 + (i / Math.max(ids.length, 1)) * Math.PI * 2;
+      const att = h("span", "dl-att", getAugment(id).icon);
+      att.style.left = `${50 + 62 * Math.cos(ang)}%`;
+      att.style.top = `${50 + 62 * Math.sin(ang)}%`;
+      att.style.fontSize = `${16 + lvl * 8}px`;
+      if (lvl > 1) att.appendChild(h("b", "", `${lvl}`));
+      subject.appendChild(att);
+    });
+  }
+
+  function buy(id) {
+    if (done || !labBuy(wallet, owned, id)) return;
+    subject.classList.remove("pop");
+    void subject.offsetWidth;
+    subject.classList.add("pop");
+    refresh();
+  }
+
+  function attachDrag(card, id) {
+    card.addEventListener("pointerdown", (e) => {
+      if (done) return;
+      const x0 = e.clientX, y0 = e.clientY;
+      let ghost = null;
+      const overSubject = (x, y) => {
+        const r = subject.getBoundingClientRect();
+        const pad = 24;
+        return x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad;
+      };
+      const move = (ev) => {
+        if (!ghost && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) {
+          ghost = h("div", "dl-ghost", getAugment(id).icon);
+          document.body.appendChild(ghost);
+        }
+        if (ghost) {
+          ghost.style.left = `${ev.clientX}px`;
+          ghost.style.top = `${ev.clientY}px`;
+          subject.classList.toggle("hot", overSubject(ev.clientX, ev.clientY));
+        }
+      };
+      const up = (ev) => {
+        stop();
+        if (!ghost || overSubject(ev.clientX, ev.clientY)) buy(id);
+      };
+      const stop = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        window.removeEventListener("pointercancel", stop);
+        if (ghost) ghost.remove();
+        subject.classList.remove("hot");
+        const i = cleanups.indexOf(stop);
+        if (i >= 0) cleanups.splice(i, 1);
+      };
+      cleanups.push(stop);
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+      window.addEventListener("pointercancel", stop);
+      e.preventDefault();
+    });
+  }
+
+  function finish() {
+    if (done) return;
+    done = true;
+    clearInterval(timer);
+    endLab(wallet);
+    destroy();
+    onRelease(owned);
+  }
+
+  function tick() {
+    const left = Math.max(0, (end - Date.now()) / 1000);
+    time.textContent = formatTime(Math.ceil(left));
+    if (left <= 0) finish();
+  }
+
+  function destroy() {
+    clearInterval(timer);
+    for (const c of [...cleanups]) c();
+    screen.remove();
+  }
+
+  release.addEventListener("click", finish);
+  refresh();
+  timer = setInterval(tick, 250);
+  return { destroy };
+}
