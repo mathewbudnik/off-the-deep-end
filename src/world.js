@@ -16,7 +16,7 @@
 import { buildStats } from "./augments.js";
 import { createRunWallet } from "./economy.js";
 import { onDash, resolveHit, applyDamage, tickEffects } from "./combat.js";
-import { ENEMY_TYPES, FINAL_TIER, OVERTIME_MAX_SECONDS, TIER_SECONDS, finalWave, overtimePlan, pickType, tierPlan } from "./waves.js";
+import { ENEMY_TYPES, FINAL_TIER, finalEscalation, OVERTIME_MAX_SECONDS, TIER_SECONDS, finalWave, overtimePlan, pickType, tierPlan } from "./waves.js";
 
 export const ARENA = { w: 360, h: 640 };
 export const MAX_ENEMIES = 220;
@@ -101,10 +101,15 @@ function spawnWave(world, dt) {
   const ot = world.overtime;
   const plan = ot ? overtimePlan(world.overtimeT) : world.plan;
   const mix = ot ? world.mix : plan.mix;
+  const esc = !ot && world.tier === FINAL_TIER ? finalEscalation(world.tierT) : 1; // final-tier time backstop
   world.spawnAcc += plan.spawnRate(ot ? world.overtimeT : world.tierT) * dt;
   while (world.spawnAcc >= 1) {
     world.spawnAcc -= 1;
-    if (world.enemies.length < MAX_ENEMIES) spawnEnemy(world, pickType(world.rng, mix), plan.hpMult, plan.dmgMult);
+    if (esc > 1 && world.enemies.length >= MAX_ENEMIES) { // backstop: escalated spawns replace the oldest non-boss
+      const i = world.enemies.findIndex((e) => e.type !== "boss");
+      if (i >= 0) world.enemies.splice(i, 1);
+    }
+    if (world.enemies.length < MAX_ENEMIES) spawnEnemy(world, pickType(world.rng, mix), plan.hpMult * esc, plan.dmgMult * esc);
   }
   for (const s of (!ot && plan.spawns) || []) {
     if (!world.bossSpawned && world.tierT >= s.at) { world.bossSpawned = true; spawnEnemy(world, s.type, plan.hpMult, plan.dmgMult); }
@@ -208,7 +213,7 @@ function stepAllies(world, dt) {
     const target = nearestEnemy(world, a);
     if (!target) continue;
     a.fireT -= interval;
-    applyDamage(world, target, world.stats.damage, { source: "augment" });
+    applyDamage(world, target, world.stats.damage * (a.f || 1), { source: "augment" });
   }
 }
 
@@ -242,5 +247,6 @@ export function update(world, dt, input) {
     world.tiersSurvived++; world.state = "tierClear";
   } else if (world.bossSpawned && !world.enemies.some((e) => e.type === "boss")) {
     world.clearTime = world.runTime; world.state = "finalClear";
+    clearField(world); // nothing stays drawn behind the final-choice overlay
   }
 }

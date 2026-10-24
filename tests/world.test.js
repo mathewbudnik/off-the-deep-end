@@ -91,3 +91,41 @@ test("dash moves the player quickly and respects cooldown", () => {
   assert.ok(w.player.x - x0 > 20);
   assert.ok(w.dashT > 0);
 });
+
+test("ally shots (helpers, clones) scale with their level factor", () => {
+  const dmg = (f) => {
+    const w = god(make(new Map()));
+    w.enemies = [{ id: 999, type: "tank", x: w.player.x + 20, y: w.player.y, hp: 1e9, maxHp: 1e9, radius: 16, coins: 0, xp: 0, status: {}, dmg: 0 }];
+    w.helpers.push({ x: w.player.x, y: w.player.y, life: 10, f, fireT: 10 });
+    w.events.damage.length = 0;
+    update(w, DT, idle);
+    return w.events.damage.filter((e) => e.source === "augment").reduce((s, e) => s + e.amount, 0);
+  };
+  assert.ok(dmg(2.2) > dmg(1) && dmg(1) > 0);
+});
+
+test("final tier always ends: an unkillable boss cannot stall the run past the backstop", () => {
+  const w = make(new Map());
+  w.bonusMaxHp = 1e8; // survives the normal final wave, not the escalation
+  startTier(w, FINAL_TIER);
+  w.player.hp = 1e9;
+  const limit = TIER_SECONDS + 90 + 180;
+  for (let i = 0; i < (limit + 5) / 0.05 && w.state === "fight"; i++) {
+    for (const e of w.enemies) if (e.type === "boss") e.hp = e.maxHp = 1e12; // boss never dies
+    update(w, 0.05, idle);
+  }
+  assert.equal(w.state, "dead");
+  assert.ok(w.tierT <= limit, `final tier lasted ${w.tierT}s`);
+});
+
+test("finalClear removes the remaining enemies from the field", () => {
+  const w = god(make());
+  startTier(w, FINAL_TIER);
+  god(w);
+  w.tierT = TIER_SECONDS;
+  w.bossSpawned = true;
+  w.enemies = [{ id: 5, type: "swarmer", x: 10, y: 10, hp: 1e9, maxHp: 1e9, radius: 9, coins: 0, xp: 0, status: {}, dmg: 0 }];
+  update(w, DT, idle);
+  assert.equal(w.state, "finalClear");
+  assert.equal(w.enemies.length, 0);
+});

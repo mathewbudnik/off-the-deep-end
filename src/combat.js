@@ -18,6 +18,8 @@
 // nearest to the target. Reaction burst = n nearest enemies, one shard each. Only source:"hit" events run
 // onHit hooks, so augment/reaction damage never re-triggers them. Hook damage numbers (dmgMult, dps,
 // amount, heal, coins, pct) scale by levelFactor of the owning augment (reaction: max of its two levels).
+// Level rule for every effect: its DAMAGE is multiplied by the level factor f (counts such as n stay fixed).
+// That covers pierce/bounce/doubleHit extra hits and helper/clone shots (helpers and clones remember f).
 import { getAugment, levelFactor } from "./augments.js";
 import { activeReactions } from "./reactions.js";
 import { earn } from "./economy.js";
@@ -120,7 +122,7 @@ function onHitHook(world, atk, target, base, { h, f }) {
     case "split": for (const t of nearby(world, target.x, target.y, SPLIT_RANGE, [target]).slice(0, h.n)) hitExtra(t, dmg); break;
     case "pierce": {
       const behind = (t) => dist(t, world.player.x, world.player.y) > dist(target, world.player.x, world.player.y);
-      for (const t of nearby(world, target.x, target.y, PIERCE_RANGE, [target]).filter(behind).slice(0, h.n)) hitExtra(t, base);
+      for (const t of nearby(world, target.x, target.y, PIERCE_RANGE, [target]).filter(behind).slice(0, h.n)) hitExtra(t, base * f);
       break;
     }
     case "bounce": {
@@ -129,13 +131,13 @@ function onHitHook(world, atk, target, base, { h, f }) {
       for (let i = 0; i < h.n; i++) {
         const next = nearby(world, cur.x, cur.y, BOUNCE_RANGE, done)[0];
         if (!next) break;
-        hitExtra(next, base);
+        hitExtra(next, base * f);
         done.push(next);
         cur = next;
       }
       break;
     }
-    case "doubleHit": hitExtra(target, base * (h.dmgMult || 1)); break;
+    case "doubleHit": hitExtra(target, base * (h.dmgMult || 1) * f); break;
     case "burn": if (alive(target)) applyBurn(target, h.dps * f, h.dur, { source: "augment" }); break;
     case "slow": if (alive(target)) applySlow(target, Math.min(0.9, h.pct * f), h.dur); break;
   }
@@ -177,7 +179,7 @@ export function onKill(world, enemy) {
         break;
       case "heal": player.hp = Math.min(player.maxHp, player.hp + h.amount * f); break;
       case "helper":
-        if (roll(rng, h.chance)) for (let i = 0; i < h.n; i++) world.helpers.push({ x: player.x, y: player.y, life: h.dur });
+        if (roll(rng, h.chance)) for (let i = 0; i < h.n; i++) world.helpers.push({ x: player.x, y: player.y, life: h.dur, f });
         break;
       case "blackHole":
         world.effects.push({ kind: "blackHole", x: enemy.x, y: enemy.y, radius: h.radius, dps: h.dps * f, life: h.dur, acc: 0, source: "augment" });
@@ -195,7 +197,7 @@ export function onDash(world) {
         for (const t of nearby(world, player.x, player.y, h.radius)) applyDamage(world, t, stats.damage * h.dmgMult * f, { source: "augment" });
         break;
       case "clones":
-        for (let i = 0; i < h.n; i++) world.effects.push({ kind: "clone", x: player.x, y: player.y, life: h.dur });
+        for (let i = 0; i < h.n; i++) world.effects.push({ kind: "clone", x: player.x, y: player.y, life: h.dur, f });
         break;
       case "trail":
         world.effects.push({ kind: "zone", x: player.x, y: player.y, radius: TRAIL_RADIUS, dps: h.dps * f, life: h.dur, acc: 0, source: "augment" });

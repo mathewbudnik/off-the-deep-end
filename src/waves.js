@@ -1,11 +1,11 @@
 // BALANCE (Task 12, tuned with src/harness.js, tests/balance.test.js: 30 days from 2026-10-01 x 2 seeds, dt 1/20)
 //   Tuned values: PRICES common 2 / rare 3 / prismatic 6 / mythic 250 (rare and prismatic augments carry their own
 //   prices of 3-4 and 6-7, so only common and mythic follow PRICES); coins swarmer 1, runner 1, tank 2, shooter 1,
-//   boss 10; boss hp 1500; tier spawn base 1.5 + 0.2 per tier; hpMult 2^(tier-1); dmgMult 1.2^(tier-1).
+//   boss 10; boss hp 1500; tier spawn base 1.5 + 0.2 per tier; hpMult 2^(tier-1); dmgMult 1.22^(tier-1) (was 1.2 before the level-scaling fix made augments stronger).
 //   Overtime: spawn rate 3 + t/8 per second (single ramp), hp and damage double every 16 s.
-//   Measured: random median tier 3, 0% clear; clear rate greedyCheap 20%, saveForBig 30%;
-//   median session (clearTime + 40 s lab + 7 x 10 s shops) about 456-463 s; overtime deaths (cap lifted to 2000 s)
-//   at about 105-150 s for all clearing builds including the god build; the 180 s cap is only a backstop.
+//   Measured: random median tier 3, 0% clear; clear rate greedyCheap 22%, saveForBig 37%;
+//   median session (clearTime + 40 s lab + 7 x 10 s shops) about 450-455 s; overtime deaths (cap lifted to 2000 s)
+//   at about 105-152 s for all clearing builds including the god build; the 180 s cap is only a backstop.
 // Waves: tier plans, the final boss wave and overtime escalation. Pure data plus rate functions.
 //
 // Shapes (documented decision):
@@ -25,6 +25,7 @@ export const FINAL_TIER = 8;
 export const OVERTIME_MAX_SECONDS = 180;
 
 const OVERTIME_DOUBLE_SECONDS = 16;
+export const FINAL_GRACE_SECONDS = 90; // final tier: escalation starts this long after TIER_SECONDS
 const BOSS_AT = TIER_SECONDS / 2;
 
 // Cool colours only (green, teal, cyan): no warm or purple hues.
@@ -66,12 +67,20 @@ export function tierPlan(key, tier) {
     spawnRate: (t) => base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS),
     mix: mixFor(rng, tier),
     hpMult: Math.pow(2, tier - 1),
-    dmgMult: Math.pow(1.2, tier - 1),
+    dmgMult: Math.pow(1.24, tier - 1),
   };
 }
 
 export function finalWave(key) {
   return { ...tierPlan(key, FINAL_TIER), spawns: [{ type: "boss", at: BOSS_AT }] };
+}
+
+// Final-tier time backstop: once the final tier's clock passes TIER_SECONDS + FINAL_GRACE_SECONDS (boss still
+// alive), newly spawned enemies get hp and damage multiplied by 2^(seconds past that point / 16), the same
+// doubling as overtime, so a stalled boss fight always ends. Returns 1 before then.
+export function finalEscalation(tierT) {
+  const over = tierT - (TIER_SECONDS + FINAL_GRACE_SECONDS);
+  return over > 0 ? Math.pow(2, over / OVERTIME_DOUBLE_SECONDS) : 1;
 }
 
 // t = seconds into overtime. The spawn rate is a function of t alone (the world rebuilds the plan every

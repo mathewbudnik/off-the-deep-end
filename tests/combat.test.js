@@ -157,3 +157,24 @@ test("heal on kill is capped at max hp and level factor scales hook numbers", ()
   onKill(w, enemy("d2", 0, 0, { hp: 0 }));
   assert.equal(w.player.hp, 100);
 });
+
+// ---- level scaling: every hook effect gets stronger with level (final review item 4) ----
+const totalDamage = (w) => w.events.damage.reduce((s, e) => s + e.amount, 0);
+for (const id of ["needle-nose", "boing-bullets", "echo-of-violence"]) {
+  test(`${id}: level 2 deals more total damage than level 1`, () => {
+    const run = (lvl) => {
+      const t = enemy("a", 50, 0, { hp: 1e6 });
+      const w = makeWorld({ owned: [[id, lvl]], enemies: [t, enemy("b", 80, 0, { hp: 1e6 }), enemy("c", 110, 0, { hp: 1e6 })], stats: { crit: 0 } });
+      resolveHit(attackerOf(w), t, 10, w);
+      return totalDamage(w);
+    };
+    assert.ok(run(2) > run(1), id);
+  });
+}
+
+test("helpers and clones carry the owning augment's level factor (their shots scale by it)", () => {
+  const helper = (lvl) => { const d = enemy("d", 0, 0, { hp: 0 }); const w = makeWorld({ owned: [["mini-me-maker", lvl]], enemies: [d] }); w.rng = ALWAYS; onKill(w, d); return w.helpers[0]; };
+  const clone = (lvl) => { const w = makeWorld({ owned: [["shadow-legion", lvl]] }); onDash(w); return w.effects.find((e) => e.kind === "clone"); };
+  assert.ok(helper(2).f > helper(1).f);
+  assert.ok(clone(3).f > clone(2).f);
+});
