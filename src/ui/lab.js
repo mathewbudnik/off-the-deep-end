@@ -147,7 +147,7 @@ export function showLab(root, day, onRelease) {
   function attachDrag(card, id) {
     card.addEventListener("pointerdown", (e) => {
       if (done) return;
-      const x0 = e.clientX, y0 = e.clientY;
+      const x0 = e.clientX, y0 = e.clientY, pid = e.pointerId; // only this finger drives the drag
       let ghost = null;
       const overSubject = (x, y) => {
         const r = subject.getBoundingClientRect();
@@ -155,6 +155,7 @@ export function showLab(root, day, onRelease) {
         return x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad;
       };
       const move = (ev) => {
+        if (ev.pointerId !== pid) return;
         if (!ghost && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) {
           ghost = h("div", "dl-ghost", getAugment(id).icon);
           document.body.appendChild(ghost);
@@ -166,10 +167,12 @@ export function showLab(root, day, onRelease) {
         }
       };
       const up = (ev) => {
+        if (ev.pointerId !== pid) return;
         stop();
         if (!ghost || overSubject(ev.clientX, ev.clientY)) buy(id);
       };
-      const stop = () => {
+      const stop = (ev) => {
+        if (ev && ev.pointerId !== undefined && ev.pointerId !== pid) return;
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", up);
         window.removeEventListener("pointercancel", stop);

@@ -13,7 +13,8 @@ import { showShop } from "./ui/shop.js";
 import { showResult } from "./ui/result.js";
 
 const params = new URLSearchParams(location.search);
-const sim = params.has("sim");
+const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+const sim = local && params.has("sim"); // dev hooks (day override, __game) only on a local server
 const key = (sim && /^\d{4}-\d{2}-\d{2}$/.test(params.get("key") || "") && params.get("key")) || dayKey(new Date());
 let backend;
 try { backend = sim && params.has("fresh") ? undefined : window.localStorage; } catch { backend = undefined; }

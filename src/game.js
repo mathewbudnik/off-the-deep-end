@@ -37,6 +37,8 @@ export function createGame(key, storage, { rngSeed } = {}) {
 
   game.release = (owned) => {
     if (game.state !== "lab") return;
+    const spent = storage.getAttempt(key); // another tab may have spent today's attempt since this page loaded
+    if (spent) { game.state = "locked"; game.result = spent.result ?? null; game.abandoned = !spent.result; return; }
     storage.startAttempt(key);
     game.owned = owned;
     game.world = createWorld(game.day, owned, mulberry(rngSeed ?? hash(key + "|run")));

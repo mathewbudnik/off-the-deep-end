@@ -142,3 +142,12 @@ test("storage: round-trips through a localStorage-like backend with prefix", () 
   m.set("dailylab:" + KEY, "{not json");
   assert.equal(createStorage(backend).getAttempt(KEY), null);
 });
+
+test("a second tab cannot release once the attempt is spent", () => {
+  const storage = createStorage();
+  const a = createGame(KEY, storage), b = createGame(KEY, storage);
+  a.release(new Map([["rage-juice", 1]]));
+  b.release(new Map([["rage-juice", 1]]));
+  assert.equal(b.world, null);
+  assert.equal(b.state, "locked");
+});
