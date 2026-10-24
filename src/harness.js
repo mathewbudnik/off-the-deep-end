@@ -74,11 +74,12 @@ const STRATEGIES = {
       const wanted = (list, minRank) => ids(list)
         .filter((i) => TIER_RANK[getAugment(i).tier] >= minRank && (owned.get(i) || 0) < 3 && cost(i) <= w.coins)
         .sort((a, b) => TIER_RANK[getAugment(b).tier] - TIER_RANK[getAugment(a).tier] || (a < b ? -1 : 1))[0];
-      let list = offers, bought = false;
-      for (let n = 1; n <= MAX_REROLLS; n++) {
+      let list = offers, bought = false, rerolls = 0;
+      for (let guard = 0; guard < 100; guard++) {
         const id = wanted(list, 2);
-        if (id) { shopBuy(w, owned, id); bought = true; } else if (!reroll(w)) break;
-        list = rerollOffers(key, tier, n);
+        if (id) { shopBuy(w, owned, id); bought = true; continue; }
+        if (rerolls >= MAX_REROLLS || !reroll(w)) break;
+        list = rerollOffers(key, tier, ++rerolls); // only a paid reroll refreshes the offers; the loop then examines them
       }
       const fallback = tier >= SPEND_FROM_TIER && !bought && wanted(offers, 0);
       if (fallback) shopBuy(w, owned, fallback);

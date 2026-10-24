@@ -1,18 +1,18 @@
-// BALANCE (Task 12, first pass; tuned with src/harness.js, tests/balance.test.js: 30 days from 2026-10-01 x 2 seeds)
-//   Tuned values: PRICES common 2 / rare 3 / prismatic 6 / mythic 190 (rare and prismatic augments carry their own
+// BALANCE (Task 12, tuned with src/harness.js, tests/balance.test.js: 30 days from 2026-10-01 x 2 seeds, dt 1/20)
+//   Tuned values: PRICES common 2 / rare 3 / prismatic 6 / mythic 250 (rare and prismatic augments carry their own
 //   prices of 3-4 and 6-7, so only common and mythic follow PRICES); coins swarmer 1, runner 1, tank 2, shooter 1,
-//   boss 10; boss hp 1500; tier spawn base 1.8 + 0.2 per tier; hpMult 2^(tier-1); dmgMult 1.2^(tier-1).
-//   Measured (dt 1/20): random median tier 3; clear rate greedyCheap 22%, saveForBig 20%, random 0%;
-//   median session (clearTime + 40 s lab + 7 x 10 s shops) 450 s (greedyCheap) and 456 s (saveForBig); max overtime 180 s (cap reached).
-//   Overtime spawn rate is still double-ramped (world feeds overtimeT as both plan t and spawnRate s): left as is,
-//   every build reaches the 180 s cap anyway.
+//   boss 10; boss hp 1500; tier spawn base 1.5 + 0.2 per tier; hpMult 2^(tier-1); dmgMult 1.2^(tier-1).
+//   Overtime: spawn rate 3 + t/8 per second (single ramp), hp and damage double every 16 s.
+//   Measured: random median tier 3, 0% clear; clear rate greedyCheap 20%, saveForBig 30%;
+//   median session (clearTime + 40 s lab + 7 x 10 s shops) about 456-463 s; overtime deaths (cap lifted to 2000 s)
+//   at about 105-150 s for all clearing builds including the god build; the 180 s cap is only a backstop.
 // Waves: tier plans, the final boss wave and overtime escalation. Pure data plus rate functions.
 //
 // Shapes (documented decision):
 //   tierPlan(key, tier)  -> { spawnRate(t), mix: {type: weight}, hpMult, dmgMult }
 //   finalWave(key)       -> same shape, tier FINAL_TIER, plus `spawns: [{type:"boss", at}]`.
 //                           Exactly one boss, scheduled at a fixed time; the boss is never in `mix`.
-//   overtimePlan(t)      -> { spawnRate(t), hpMult, dmgMult } where t = seconds of overtime.
+//   overtimePlan(t)      -> { spawnRate(), hpMult, dmgMult } where t = seconds of overtime.
 //   pickType(rng, mix)   -> weighted pick of a type key from a {type: weight} mix.
 //
 // spawnRate(t) is enemies per second, t in seconds since the start of the wave or overtime.
@@ -24,7 +24,7 @@ export const TIER_SECONDS = 40;
 export const FINAL_TIER = 8;
 export const OVERTIME_MAX_SECONDS = 180;
 
-const OVERTIME_DOUBLE_SECONDS = 30;
+const OVERTIME_DOUBLE_SECONDS = 16;
 const BOSS_AT = TIER_SECONDS / 2;
 
 // Cool colours only (green, teal, cyan): no warm or purple hues.
@@ -61,7 +61,7 @@ function mixFor(rng, tier) {
 
 export function tierPlan(key, tier) {
   const rng = rngFor(key, "waves" + tier);
-  const base = 1.8 + 0.2 * (tier - 1);
+  const base = 1.5 + 0.2 * (tier - 1);
   return {
     spawnRate: (t) => base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS),
     mix: mixFor(rng, tier),
@@ -74,11 +74,14 @@ export function finalWave(key) {
   return { ...tierPlan(key, FINAL_TIER), spawns: [{ type: "boss", at: BOSS_AT }] };
 }
 
-// t = seconds into overtime. Rate rises with t and ramps gently with s (seconds since this plan's t).
+// t = seconds into overtime. The spawn rate is a function of t alone (the world rebuilds the plan every
+// frame), so it ramps once, linearly; hp and damage double every OVERTIME_DOUBLE_SECONDS.
+// spawnRate takes no argument.
 export function overtimePlan(t) {
   const scale = Math.pow(2, t / OVERTIME_DOUBLE_SECONDS);
+  const rate = 3 + t / 8;
   return {
-    spawnRate: (s) => (2 + t / 15) * (1 + clamp(s, 0, 60) / 60),
+    spawnRate: () => rate,
     hpMult: scale,
     dmgMult: scale,
   };

@@ -2,7 +2,7 @@
 // Unspent lab credits are lost at endLab; only run coins carry through the run.
 import { getAugment } from "./augments.js";
 
-export const PRICES = { common: 2, rare: 3, prismatic: 6, mythic: 190 };
+export const PRICES = { common: 2, rare: 3, prismatic: 6, mythic: 250 };
 export const START_CREDITS = 10;
 export const REROLL_COST = 1;
 const MAX_LEVEL = 3;

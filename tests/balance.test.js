@@ -29,12 +29,23 @@ test("every overtime ends within OVERTIME_MAX_SECONDS", () => {
   for (const r of Object.values(runs).flat()) assert.ok(r.overtime <= OVERTIME_MAX_SECONDS + 0.5, `overtime ${r.overtime}`);
 });
 
-test("a god build (all mythics at level 3) still ends overtime within the cap", () => {
+test("at least 80% of clearing runs die in overtime before the cap backstop", () => {
+  const clears = Object.values(runs).flat().filter((r) => r.cleared);
+  assert.ok(clears.length >= 10, "enough clearing runs to measure");
+  const early = clears.filter((r) => r.overtime < OVERTIME_MAX_SECONDS - 0.5).length / clears.length;
+  assert.ok(early >= 0.8, `only ${early} of clearing runs died before the cap`);
+});
+
+test("a god build (all mythics at level 3) clears the final wave and dies in overtime before the cap", () => {
   const owned = new Map(AUGMENTS.filter((a) => a.tier === "mythic").map((a) => [a.id, 3]));
-  for (const key of [keyOf(1), keyOf(2), keyOf(3)]) {
-    const r = simulateRun(key, "greedyCheap", 1, { owned });
-    assert.ok(r.overtime <= OVERTIME_MAX_SECONDS + 0.5, `overtime ${r.overtime}`);
+  let cleared = 0;
+  for (let d = 1; d <= 10; d++) {
+    const r = simulateRun(keyOf(d), "greedyCheap", 1, { owned });
+    if (!r.cleared) continue;
+    cleared++;
+    assert.ok(r.overtime < OVERTIME_MAX_SECONDS - 0.5, `god build survived to ${r.overtime}s`);
   }
+  assert.ok(cleared >= 3, `god build cleared only ${cleared} of 10 days`);
 });
 
 test("median session length of clearing runs is 6 to 8 minutes", () => {

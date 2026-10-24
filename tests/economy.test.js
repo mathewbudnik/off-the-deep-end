@@ -17,7 +17,7 @@ assert.ok(common2, "fixture: no common augment priced 2");
 assert.ok(rare3, "fixture: no rare augment priced 3");
 
 test("priceOf uses the augment's own price, else its tier default", () => {
-  assert.deepEqual(PRICES, { common: 2, rare: 3, prismatic: 6, mythic: 190 });
+  assert.deepEqual(PRICES, { common: 2, rare: 3, prismatic: 6, mythic: 250 });
   const own = AUGMENTS.find((a) => a.price !== undefined);
   assert.ok(own, "fixture: no augment with its own price");
   assert.equal(priceOf(own.id), own.price);

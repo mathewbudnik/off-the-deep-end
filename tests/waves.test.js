@@ -91,16 +91,16 @@ test('overtimePlan(180).dmgMult is at least 64', () => {
   assert.ok(overtimePlan(OVERTIME_MAX_SECONDS).dmgMult >= 64);
 });
 
-test('overtime hp and damage double every 30 s', () => {
-  const a = overtimePlan(60);
-  const b = overtimePlan(90);
+test('overtime hp and damage double every 16 s', () => {
+  const a = overtimePlan(64);
+  const b = overtimePlan(80);
   assert.equal(b.hpMult, a.hpMult * 2);
   assert.equal(b.dmgMult, a.dmgMult * 2);
 });
 
 test('overtime spawn rate rises with time', () => {
   const plan = overtimePlan(0);
-  assert.ok(overtimePlan(60).spawnRate(0) > plan.spawnRate(0));
+  assert.ok(overtimePlan(60).spawnRate() > plan.spawnRate());
 });
 
 test('pickType returns only types with positive weight', () => {
