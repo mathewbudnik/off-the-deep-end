@@ -3,6 +3,7 @@
 // with ?sim, ?key=YYYY-MM-DD overrides the day and ?fresh uses in-memory storage.
 import { dayKey } from "./rng.js";
 import { createGame } from "./game.js";
+import { simulateRun } from "./harness.js";
 import { createStorage } from "./storage.js";
 import { createInput } from "./input.js";
 import { computeView, draw, drawStick } from "./render/draw.js";
@@ -134,5 +135,5 @@ function startLoop() {
 
 resize();
 sync();
-if (sim) { window.__game = game; window.__start = startLoop; window.__frame = frame; }
+if (sim) { window.__game = game; window.__start = startLoop; window.__frame = frame; window.__simulateRun = simulateRun; }
 else if (game.world) startLoop();

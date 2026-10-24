@@ -10,10 +10,10 @@ const idle = { mx: 0, my: 0, dash: false };
 
 // Plays a god-mode run (huge max hp) up to the given state.
 function playTo(game, target, guard = 40000) {
-  game.world.bonusMaxHp = 1e9;
+  game.world.bonusMaxHp = 1e9; game.world.player.hp = 1e9;
   for (let i = 0; i < guard && game.state !== target; i++) {
-    if (game.state === "shop") { game.shopDone(); game.world.bonusMaxHp = 1e9; continue; }
-    for (const e of game.world.enemies) if (e.type === "boss") e.hp = 1; // keep the test fast
+    if (game.state === "shop") { game.shopDone(); game.world.bonusMaxHp = 1e9; game.world.player.hp = 1e9; continue; }
+    for (const e of game.world.enemies) if (e.type === "boss") e.hp = 0; // keep the test fast
     game.step(DT, idle);
   }
   assert.equal(game.state, target);

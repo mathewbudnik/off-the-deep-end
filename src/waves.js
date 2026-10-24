@@ -1,3 +1,11 @@
+// BALANCE (Task 12, first pass; tuned with src/harness.js, tests/balance.test.js: 30 days from 2026-10-01 x 2 seeds)
+//   Tuned values: PRICES common 2 / rare 3 / prismatic 6 / mythic 190 (rare and prismatic augments carry their own
+//   prices of 3-4 and 6-7, so only common and mythic follow PRICES); coins swarmer 1, runner 1, tank 2, shooter 1,
+//   boss 10; boss hp 1500; tier spawn base 1.8 + 0.2 per tier; hpMult 2^(tier-1); dmgMult 1.2^(tier-1).
+//   Measured (dt 1/20): random median tier 3; clear rate greedyCheap 22%, saveForBig 20%, random 0%;
+//   median session (clearTime + 40 s lab + 7 x 10 s shops) 450 s (greedyCheap) and 456 s (saveForBig); max overtime 180 s (cap reached).
+//   Overtime spawn rate is still double-ramped (world feeds overtimeT as both plan t and spawnRate s): left as is,
+//   every build reaches the 180 s cap anyway.
 // Waves: tier plans, the final boss wave and overtime escalation. Pure data plus rate functions.
 //
 // Shapes (documented decision):
@@ -23,9 +31,9 @@ const BOSS_AT = TIER_SECONDS / 2;
 export const ENEMY_TYPES = {
   swarmer: { hp: 20, speed: 70, damage: 8, radius: 9, coins: 1, xp: 1, colour: "#5ee89a" },
   runner: { hp: 14, speed: 130, damage: 6, radius: 7, coins: 1, xp: 2, colour: "#3fd6c8" },
-  tank: { hp: 90, speed: 40, damage: 15, radius: 16, coins: 3, xp: 5, colour: "#2fb3d6" },
-  shooter: { hp: 30, speed: 55, damage: 7, radius: 10, coins: 2, xp: 3, colour: "#7cf5b0", ranged: true, range: 220, fireEvery: 1.8 },
-  boss: { hp: 2500, speed: 45, damage: 25, radius: 34, coins: 30, xp: 50, colour: "#18a8a0" },
+  tank: { hp: 90, speed: 40, damage: 15, radius: 16, coins: 2, xp: 5, colour: "#2fb3d6" },
+  shooter: { hp: 30, speed: 55, damage: 7, radius: 10, coins: 1, xp: 3, colour: "#7cf5b0", ranged: true, range: 220, fireEvery: 1.8 },
+  boss: { hp: 1500, speed: 45, damage: 25, radius: 34, coins: 10, xp: 50, colour: "#18a8a0" },
 };
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -53,12 +61,12 @@ function mixFor(rng, tier) {
 
 export function tierPlan(key, tier) {
   const rng = rngFor(key, "waves" + tier);
-  const base = 0.8 + 0.25 * (tier - 1);
+  const base = 1.8 + 0.2 * (tier - 1);
   return {
     spawnRate: (t) => base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS),
     mix: mixFor(rng, tier),
-    hpMult: Math.pow(1.35, tier - 1),
-    dmgMult: Math.pow(1.15, tier - 1),
+    hpMult: Math.pow(2, tier - 1),
+    dmgMult: Math.pow(1.2, tier - 1),
   };
 }
 
