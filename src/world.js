@@ -1,0 +1,246 @@
+// World: the deterministic run simulation shared by the browser and the headless balance harness.
+// Uses only the rng passed to createWorld (never Math.random or Date). Fixed-step friendly.
+//
+// update(world, dt, input) with input {mx, my, dash}, mx/my in [-1,1]. state: "fight" | "tierClear" |
+// "dead" | "finalClear"; update does nothing unless state is "fight".
+// Arena is 360x640 logical units (portrait). Enemy count is capped (MAX_ENEMIES) for performance.
+// world.owned is the caller's Map (shop buys mutate it; stats are rebuilt every frame).
+//
+// Events: this file only PUSHES to world.events.damage. The renderer/game drains it each frame
+// (e.g. numberPool.spawn per event, then length = 0). With no drain (Node tests) update trims it
+// to the last EVENT_CAP entries.
+//
+// Helpers (orbit the player) and clones (stand where dashed) shoot the nearest enemy at half fire
+// rate as instant "augment" hits via applyDamage, so they never trigger onHit hooks.
+// world.bonusMaxHp (default 0) is added to stats.maxHp each frame: a test/harness hook for god builds.
+import { buildStats } from "./augments.js";
+import { createRunWallet } from "./economy.js";
+import { onDash, resolveHit, applyDamage, tickEffects } from "./combat.js";
+import { ENEMY_TYPES, FINAL_TIER, OVERTIME_MAX_SECONDS, TIER_SECONDS, finalWave, overtimePlan, pickType, tierPlan } from "./waves.js";
+
+export const ARENA = { w: 360, h: 640 };
+export const MAX_ENEMIES = 220;
+const EVENT_CAP = 300;
+const PLAYER_RADIUS = 10, SHOT_SPEED = 520, ENEMY_SHOT_SPEED = 180;
+const DASH_TIME = 0.18, DASH_SPEED = 3.2, IFRAMES = 0.3;
+const HELPER_ORBIT = 40;
+
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const alive = (e) => !e.dead && e.hp > 0;
+
+function nearestEnemy(world, from) {
+  let best = null, bd = Infinity;
+  for (const e of world.enemies) {
+    if (!alive(e)) continue;
+    const d = dist(e, from);
+    if (d < bd) { bd = d; best = e; }
+  }
+  return best;
+}
+
+function refreshStats(world) {
+  const { player } = world;
+  world.stats = buildStats(world.owned, player.level, { kills: world.kills, tiersSurvived: world.tiersSurvived, hpFrac: player.hp / player.maxHp }, world.wallet.coins);
+  world.stats.maxHp += world.bonusMaxHp;
+  player.maxHp = world.stats.maxHp;
+  player.hp = Math.min(player.hp, player.maxHp);
+}
+
+export function createWorld(day, owned, rng) {
+  const world = {
+    day, rng, owned, t: 0, runTime: 0, tier: 1, tierT: 0, overtime: false, overtimeT: 0, state: "fight",
+    tiersSurvived: 0, kills: 0, clearTime: null, bonusMaxHp: 0,
+    wallet: createRunWallet(), player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1 },
+    enemies: [], shots: [], enemyShots: [], effects: [], helpers: [],
+    events: { firstReaction: null, seen: new Set(), damage: [] },
+    nextId: 1, spawnAcc: 0, fireT: 0, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], bossSpawned: false,
+  };
+  refreshStats(world);
+  world.player.hp = world.player.maxHp;
+  startTier(world, 1);
+  return world;
+}
+
+function clearField(world) {
+  world.enemies = []; world.shots = []; world.enemyShots = []; world.effects = []; world.helpers = [];
+  world.spawnAcc = 0;
+}
+
+export function startTier(world, tier) {
+  world.tier = tier;
+  world.tierT = 0;
+  world.overtime = false;
+  world.bossSpawned = false;
+  world.plan = tier === FINAL_TIER ? finalWave(world.day.seedKey) : tierPlan(world.day.seedKey, tier);
+  clearField(world);
+  world.player.hp = world.player.maxHp;
+  world.state = "fight";
+}
+
+export function startOvertime(world) {
+  world.overtime = true;
+  world.overtimeT = 0;
+  world.mix = tierPlan(world.day.seedKey, FINAL_TIER).mix; // final tier's mix, no boss
+  clearField(world);
+  world.player.hp = world.player.maxHp;
+  world.state = "fight";
+}
+
+function spawnEnemy(world, type, hpMult, dmgMult) {
+  const def = ENEMY_TYPES[type], rng = world.rng;
+  const edge = Math.floor(rng() * 4), along = rng(), m = def.radius + 6;
+  const x = edge === 0 ? -m : edge === 1 ? ARENA.w + m : along * ARENA.w;
+  const y = edge === 2 ? -m : edge === 3 ? ARENA.h + m : along * ARENA.h;
+  const hp = def.hp * hpMult;
+  const e = { id: world.nextId++, type, x, y, hp, maxHp: hp, radius: def.radius, coins: def.coins, xp: def.xp, status: {}, dmg: def.damage * dmgMult, fireT: def.fireEvery || 0 };
+  world.enemies.push(e);
+  return e;
+}
+
+function spawnWave(world, dt) {
+  const ot = world.overtime;
+  const plan = ot ? overtimePlan(world.overtimeT) : world.plan;
+  const mix = ot ? world.mix : plan.mix;
+  world.spawnAcc += plan.spawnRate(ot ? world.overtimeT : world.tierT) * dt;
+  while (world.spawnAcc >= 1) {
+    world.spawnAcc -= 1;
+    if (world.enemies.length < MAX_ENEMIES) spawnEnemy(world, pickType(world.rng, mix), plan.hpMult, plan.dmgMult);
+  }
+  for (const s of (!ot && plan.spawns) || []) {
+    if (!world.bossSpawned && world.tierT >= s.at) { world.bossSpawned = true; spawnEnemy(world, s.type, plan.hpMult, plan.dmgMult); }
+  }
+}
+
+function movePlayer(world, dt, input) {
+  const p = world.player, { stats } = world;
+  const len = Math.hypot(input.mx, input.my);
+  const dir = len > 0 ? [input.mx / Math.max(1, len), input.my / Math.max(1, len)] : [0, 0];
+  if (len > 0) world.facing = [input.mx / len, input.my / len];
+  world.dashT = Math.max(0, world.dashT - dt);
+  world.iframes = Math.max(0, world.iframes - dt);
+  if (input.dash && !world.prevDash && world.dashT <= 0) {
+    world.dashT = stats.dashCd; world.dashLeft = DASH_TIME; world.iframes = IFRAMES;
+    onDash(world);
+  }
+  world.prevDash = !!input.dash;
+  const bursting = world.dashLeft > 0;
+  const [dx, dy] = bursting ? world.facing : dir;
+  const speed = stats.speed * (bursting ? DASH_SPEED : 1);
+  if (bursting || len > 0) {
+    p.x = Math.min(ARENA.w, Math.max(0, p.x + dx * speed * dt));
+    p.y = Math.min(ARENA.h, Math.max(0, p.y + dy * speed * dt));
+  }
+  world.dashLeft = Math.max(0, world.dashLeft - dt);
+}
+
+function moveEnemies(world, dt) {
+  const p = world.player;
+  for (const e of world.enemies) {
+    const def = ENEMY_TYPES[e.type];
+    const slow = e.status.slow ? 1 - e.status.slow.pct : 1;
+    const d = dist(e, p) || 1;
+    if (def.ranged && d <= def.range * 0.8) {
+      e.fireT -= dt;
+      if (e.fireT <= 0) {
+        e.fireT += def.fireEvery;
+        world.enemyShots.push({ x: e.x, y: e.y, vx: ((p.x - e.x) / d) * ENEMY_SHOT_SPEED, vy: ((p.y - e.y) / d) * ENEMY_SHOT_SPEED, dmg: e.dmg, colour: def.colour, life: 4 });
+      }
+      continue;
+    }
+    const step = def.speed * slow * dt;
+    e.x += ((p.x - e.x) / d) * step;
+    e.y += ((p.y - e.y) / d) * step;
+  }
+}
+
+function hurtPlayer(world, amount) {
+  if (world.iframes > 0) return;
+  world.player.hp -= amount;
+}
+
+function stepShots(world, dt) {
+  const attacker = { stats: world.stats, owned: world.owned, rng: world.rng };
+  for (const s of world.shots) {
+    if (!s.target || !alive(s.target)) s.target = nearestEnemy(world, s);
+    if (!s.target) { s.done = true; continue; }
+    const d = dist(s, s.target), step = SHOT_SPEED * dt;
+    if (d <= step + s.target.radius) {
+      resolveHit(attacker, s.target, world.stats.damage, world);
+      s.done = true;
+    } else {
+      s.x += ((s.target.x - s.x) / d) * step;
+      s.y += ((s.target.y - s.y) / d) * step;
+    }
+  }
+  world.shots = world.shots.filter((s) => !s.done);
+  const p = world.player;
+  for (const s of world.enemyShots) {
+    s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+    if (Math.hypot(s.x - p.x, s.y - p.y) <= PLAYER_RADIUS + 3) { hurtPlayer(world, s.dmg); s.life = 0; }
+  }
+  world.enemyShots = world.enemyShots.filter((s) => s.life > 0);
+}
+
+function autoFire(world, dt) {
+  const interval = 1 / world.stats.fireRate;
+  world.fireT = Math.min(world.fireT + dt, interval + dt);
+  while (world.fireT >= interval) {
+    const target = nearestEnemy(world, world.player);
+    if (!target) break;
+    world.fireT -= interval;
+    world.shots.push({ x: world.player.x, y: world.player.y, target });
+  }
+}
+
+// Helpers orbit the player; clones stand still. Both shoot the nearest enemy at half fire rate.
+function stepAllies(world, dt) {
+  const p = world.player, interval = 2 / world.stats.fireRate;
+  const shooters = [];
+  world.helpers.forEach((h, i) => {
+    h.a = (h.a ?? (i * 2.1)) + dt * 2;
+    h.x = p.x + Math.cos(h.a) * HELPER_ORBIT; h.y = p.y + Math.sin(h.a) * HELPER_ORBIT;
+    shooters.push(h);
+  });
+  for (const fx of world.effects) if (fx.kind === "clone") shooters.push(fx);
+  for (const a of shooters) {
+    a.fireT = Math.min((a.fireT || 0) + dt, interval);
+    if (a.fireT < interval) continue;
+    const target = nearestEnemy(world, a);
+    if (!target) continue;
+    a.fireT -= interval;
+    applyDamage(world, target, world.stats.damage, { source: "augment" });
+  }
+}
+
+function contactDamage(world, dt) {
+  for (const e of world.enemies) {
+    if (alive(e) && !ENEMY_TYPES[e.type].ranged && dist(e, world.player) <= e.radius + PLAYER_RADIUS) hurtPlayer(world, e.dmg * dt);
+  }
+}
+
+export function update(world, dt, input) {
+  if (world.state !== "fight") return;
+  world.t += dt; world.runTime = world.t;
+  if (world.overtime) world.overtimeT += dt; else world.tierT += dt;
+  refreshStats(world);
+  movePlayer(world, dt, input);
+  spawnWave(world, dt);
+  moveEnemies(world, dt);
+  autoFire(world, dt);
+  stepShots(world, dt);
+  stepAllies(world, dt);
+  tickEffects(world, dt);
+  contactDamage(world, dt);
+  world.enemies = world.enemies.filter(alive);
+
+  const d = world.events.damage;
+  if (d.length > EVENT_CAP) d.splice(0, d.length - EVENT_CAP);
+  if (world.overtime && world.overtimeT >= OVERTIME_MAX_SECONDS) world.player.hp = 0; // hard cap backstop
+  if (world.player.hp <= 0) { world.player.hp = 0; world.state = "dead"; return; }
+  if (world.overtime || world.tierT < TIER_SECONDS) return;
+  if (world.tier < FINAL_TIER) {
+    world.tiersSurvived++; world.state = "tierClear";
+  } else if (world.bossSpawned && !world.enemies.some((e) => e.type === "boss")) {
+    world.clearTime = world.runTime; world.state = "finalClear";
+  }
+}
