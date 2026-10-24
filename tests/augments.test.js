@@ -45,3 +45,10 @@ test("conditional, dash floor, getAugment", () => {
   assert.ok(buildStats(all, 1, { kills: 999, tiersSurvived: 9, hpFrac: 1 }).dashCd >= 0.3);
   assert.equal(getAugment(low.id), low);
 });
+
+test("pilot-light stands alone: grants its own ignite, line implies no dependency", () => {
+  const p = getAugment("pilot-light");
+  assert.equal(p.hooks[0].effect, "burn");
+  assert.ok(p.hooks[0].dps > 0 && p.hooks[0].dur > 0);
+  assert.ok(!/burning|twice|more|stronger/i.test(p.line), p.line);
+});

@@ -56,7 +56,7 @@ export const AUGMENTS = [
   hit("prism-splitter", "Prism Splitter", "rare", "🔱", "Hits release two weak shards", { effect: "split", n: 2, dmgMult: 0.4 }, 3),
   hit("frostbite-fang", "Frostbite Fang", "rare", "🧊", "Hits slow enemies by 35%", { effect: "slow", pct: 0.35, dur: 2 }, 3),
   hit("chain-gang-grin", "Chain Gang Grin", "rare", "⛓️", "Hits arc to three foes", { effect: "chain", n: 3, dmgMult: 0.6 }, 4),
-  hit("pilot-light", "Pilot Light", "rare", "🕯️", "Burning is twice as fierce", { effect: "burn", dps: 6, dur: 4 }, 3),
+  hit("pilot-light", "Pilot Light", "rare", "🕯️", "Hits ignite foes for heavy damage", { effect: "burn", dps: 8, dur: 4 }, 3),
   stat("overcharged-spleen", "Overcharged Spleen", "rare", "🧪", "+30% damage, +10% fire rate", { damagePct: 0.3, fireRatePct: 0.1 }, 3),
   stat("cheetah-glands", "Cheetah Glands", "rare", "🐆", "+20% speed, +10% fire rate", { speedPct: 0.2, fireRatePct: 0.1 }, 3),
   stat("lucky-tooth", "Lucky Tooth", "rare", "🍀", "+12% crit, crits hit harder", { crit: 0.12, critMult: 0.3 }, 3),
