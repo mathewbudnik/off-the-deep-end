@@ -32,8 +32,7 @@ style.textContent = `
 .dl-banner{position:absolute;left:0;right:0;top:30%;text-align:center;font:900 clamp(32px,10vw,64px)/1 system-ui,sans-serif;
   color:#ffb25a;text-shadow:0 3px 0 #5a2410,0 0 24px #ff7a45;letter-spacing:.04em;pointer-events:none;animation:dl-banner 1.5s ease-out forwards}
 @keyframes dl-banner{0%{transform:scale(.6);opacity:0}12%{transform:scale(1.15);opacity:1}25%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}
-.dl-final{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;
-  background:rgba(15,21,25,.8);pointer-events:auto}
+.dl.dl-final{justify-content:center;align-items:center;gap:12px;background:rgba(15,21,25,.85)}
 .dl-final .dl-btn{min-width:220px}`;
 document.head.appendChild(style);
 ensureStyle();
@@ -72,7 +71,7 @@ function sync() {
 }
 
 function showFinalChoice() {
-  const box = h("div", "dl-final");
+  const box = h("div", "dl dl-final");
   const go = h("button", "dl-btn", "Keep going (overtime)");
   const stop = h("button", "dl-btn alt", "End run");
   box.append(h("div", "dl-title", "Boss down!"), go, stop);
@@ -83,13 +82,7 @@ function showFinalChoice() {
 }
 
 function showLocked() {
-  if (game.result) {
-    const r = showResult(ui, game.result);
-    const note = h("div", "dl-title", "Come back tomorrow");
-    note.style.cssText = "position:absolute;left:0;right:0;top:8%;text-align:center;pointer-events:none;color:#ffcf5a";
-    ui.appendChild(note);
-    return { destroy: () => { r.destroy(); note.remove(); } };
-  }
+  if (game.result) return showResult(ui, game.result, { note: "Come back tomorrow" });
   const box = h("div", "dl");
   box.style.justifyContent = "center";
   box.append(h("div", "dl-title", "Come back tomorrow"), h("div", "dl-hint", "Today's run was abandoned."));

@@ -22,7 +22,7 @@ const CSS = `
   --common:#e8dcc8;--rare:#ffcf5a;--prism:linear-gradient(135deg,#ff6fa5,#ff9a3c);--mythic:#b58cff;
   position:absolute;inset:0;box-sizing:border-box;background:var(--bg);color:var(--ink);pointer-events:auto;
   font:14px/1.25 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;
-  padding:8px 10px;gap:6px;overflow-x:hidden;user-select:none;-webkit-user-select:none}
+  padding:8px 10px;gap:6px;overflow-x:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 .dl *{box-sizing:border-box}
 .dl-scroll{overflow-y:auto;overflow-x:hidden}
 .dl-hd{display:flex;justify-content:space-between;align-items:center;font-weight:700}
@@ -60,7 +60,7 @@ const CSS = `
 .dl-offer.ghost{opacity:.5;filter:grayscale(.6)}
 .dl-coins{color:var(--coin);font-weight:700;font-size:18px}
 .dl-title{font-size:20px;font-weight:800;text-align:center}
-.dl-pre{white-space:pre-wrap;background:var(--panel);border-radius:10px;padding:12px;font-size:16px;text-align:center;line-height:1.5}
+.dl-pre{user-select:text;-webkit-user-select:text;white-space:pre-wrap;background:var(--panel);border-radius:10px;padding:12px;font-size:16px;text-align:center;line-height:1.5}
 .dl-react{color:var(--accent);text-align:center;font-weight:700}
 `;
 

@@ -22,12 +22,13 @@ async function defaultShare(text) {
   return false;
 }
 
-export function showResult(root, result, { onShare } = {}) {
+export function showResult(root, result, { onShare, note } = {}) {
   ensureStyle();
   const screen = h("div", "dl");
   screen.style.justifyContent = "center";
   const text = shareText(result);
   const btn = h("button", "dl-btn", "Share");
+  if (note) screen.append(h("div", "dl-title", note));
   screen.append(h("div", "dl-title", result.cleared ? "Cleared!" : "Lost in the deep"), h("div", "dl-pre", text));
   if (result.reactions && result.reactions.length) {
     screen.append(h("div", "dl-hint", "Found this run"), ...result.reactions.map((n) => h("div", "dl-react", n)));
