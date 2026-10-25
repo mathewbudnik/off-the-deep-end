@@ -97,3 +97,12 @@ test("defaultShare: cancel is silent, errors fall back to the clipboard, total f
   set({ clipboard: { writeText: async () => { throw new Error("denied"); } } }); // no document in Node: execCommand path fails too
   assert.equal(await defaultShare("t"), "failed");
 });
+
+test("podBarTarget shows an open unbought pod only in live states", () => {
+  const open = { open: true, bought: false };
+  for (const st of ["fight", "endless"]) assert.equal(pod.podBarTarget(st, { pod: open }), open);
+  for (const st of ["shop", "result", "finalChoice", "reward", "locked", "lab"]) assert.equal(pod.podBarTarget(st, { pod: open }), null, st);
+  assert.equal(pod.podBarTarget("fight", { pod: { open: false, bought: false } }), null);
+  assert.equal(pod.podBarTarget("fight", { pod: { open: true, bought: true } }), null);
+  assert.equal(pod.podBarTarget("fight", { pod: null }), null);
+});

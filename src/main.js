@@ -11,7 +11,7 @@ import { REACTIONS } from "./reactions.js";
 import { showLab, ensureStyle, h } from "./ui/lab.js";
 import { showShop } from "./ui/shop.js";
 import { showResult } from "./ui/result.js";
-import { showPodBar } from "./ui/pod.js";
+import { showPodBar, podBarTarget } from "./ui/pod.js";
 import { showReward } from "./ui/reward.js";
 import { buyFromPod } from "./pods.js";
 
@@ -107,7 +107,7 @@ function showBanner(id) {
 // Pod bar: open while the player stands in a live pod; rebuilt if the pod changes.
 let podBar = null, podBarFor = null;
 function syncPodBar(w) {
-  const pod = w.pod?.open && !w.pod.bought ? w.pod : null;
+  const pod = podBarTarget(game.state, w);
   if (pod !== podBarFor) {
     podBar?.destroy();
     podBar = pod ? showPodBar(ui, { offers: pod.offers, tier: w.tier, wallet: w.wallet, owned: game.owned }, (id) => { buyFromPod(w, id); }) : null;

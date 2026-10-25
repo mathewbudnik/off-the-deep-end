@@ -10,7 +10,9 @@ const CSS = `
 .dl-podbar .dl-btn{flex:1 1 0;min-width:0;padding:0 4px;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;
   line-height:1.15;overflow:hidden}
 .dl-podbar .pn{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dl-podbar .pp{color:#5a2410}`;
+.dl-podbar .dl-btn{background:#3a2a1c;color:#f3ebdd}
+.dl-podbar .dl-btn:disabled{opacity:.45}
+.dl-podbar .pp{color:#ffcf5a;font-weight:800}`;
 
 function ensurePodStyle() {
   ensureStyle();
@@ -21,26 +23,31 @@ function ensurePodStyle() {
   document.head.appendChild(s);
 }
 
+// The pod the bar should show: only in live states, and only while the pod is open and unbought.
+export function podBarTarget(state, world) {
+  const pod = world?.pod;
+  return (state === "fight" || state === "endless") && pod?.open && !pod.bought ? pod : null;
+}
+
 export function showPodBar(root, { offers, tier, wallet, owned }, onBuy) {
   ensurePodStyle();
   const bar = h("div", "dl-podbar");
   const buttons = offers.map((id) => {
     const a = getAugment(id);
     const btn = h("button", "dl-btn");
-    const name = h("span", "pn");
+    const name = h("span", "pn", `${a.icon} ${a.name}`);
     const price = h("span", "pp");
     btn.append(name, price);
     btn.addEventListener("click", () => onBuy(id));
     bar.appendChild(btn);
-    return { id, a, btn, name, price };
+    return { id, btn, price };
   });
   root.appendChild(bar);
 
   function update() {
-    for (const { id, a, btn, name, price } of buttons) {
+    for (const { id, btn, price } of buttons) {
       const lvl = owned.get(id) || 0;
       const cost = shopPrice(id, tier);
-      name.textContent = `${a.icon} ${a.name}`;
       price.textContent = lvl >= 3 ? "Max" : `${cost}`;
       btn.disabled = lvl >= 3 || wallet.coins < cost;
     }
