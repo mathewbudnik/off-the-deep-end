@@ -131,7 +131,7 @@ export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge) {
   const x = edge === 0 ? -m : edge === 1 ? ARENA.w + m : along * ARENA.w;
   const y = edge === 2 ? -m : edge === 3 ? ARENA.h + m : along * ARENA.h;
   const hp = def.hp * hpMult;
-  const e = { id: world.nextId++, type, x, y, hp, maxHp: hp, radius: def.radius, coins: Math.max(1, Math.round(def.coins * coinScale(world.tier))), xp: def.xp, status: {}, dmg: def.damage * dmgMult, dmgMult, fireT: def.fireEvery || 0 };
+  const e = { id: world.nextId++, type, x, y, hp, maxHp: hp, radius: def.radius, coins: Math.max(1, Math.round(def.coins * coinScale(world.tier))), xp: def.xp, status: {}, dmg: def.damage * dmgMult, dmgMult, speedMult: world.endless ? endlessPressure(world.endlessT).speedMult : 1, fireT: def.fireEvery || 0 };
   if (def.lunge) Object.assign(e, { mode: "chase", modeT: 0, lx: 0, ly: 0, hitThisLunge: false });
   world.enemies.push(e);
   return e;
@@ -139,7 +139,7 @@ export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge) {
 
 function spawnWave(world, dt) {
   const plan = world.plan, mix = plan.mix;
-  const press = world.endless ? endlessPressure(world.endlessT) : { mult: 1, capBonus: 0 };
+  const press = world.endless ? endlessPressure(world.endlessT) : { mult: 1, capBonus: 0, speedMult: 1 };
   const esc = (isBossTier(world.tier) ? finalEscalation(world.tierT) : 1) * press.mult; // boss-tier time backstop
   world.cap = plan.cap + press.capBonus;
   world.spawnAcc += plan.spawnRate(world.tierT) * dt;
@@ -195,8 +195,8 @@ function moveEnemies(world, dt) {
     if (L && e.mode !== "chase") {
       e.modeT -= dt;
       if (e.mode === "lunge") {
-        e.x = Math.min(ARENA.w, Math.max(0, e.x + e.lx * L.speed * slow * dt));
-        e.y = Math.min(ARENA.h, Math.max(0, e.y + e.ly * L.speed * slow * dt));
+        e.x = Math.min(ARENA.w, Math.max(0, e.x + e.lx * L.speed * (e.speedMult ?? 1) * slow * dt));
+        e.y = Math.min(ARENA.h, Math.max(0, e.y + e.ly * L.speed * (e.speedMult ?? 1) * slow * dt));
       }
       if (e.modeT <= 0) {
         if (e.mode === "windup") Object.assign(e, { mode: "lunge", modeT: L.time, lx: (p.x - e.x) / d, ly: (p.y - e.y) / d, hitThisLunge: false });
@@ -214,7 +214,7 @@ function moveEnemies(world, dt) {
       }
       continue;
     }
-    const step = def.speed * slow * dt;
+    const step = def.speed * (e.speedMult ?? 1) * slow * dt;
     const v = world.vip, toVip = v && dist(e, v) < d; // an enemy nearer the drone than the player goes for the drone
     const tx = toVip ? v.x : p.x, ty = toVip ? v.y : p.y, td = toVip ? dist(e, v) || 1 : d;
     e.x += ((tx - e.x) / td) * step;

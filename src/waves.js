@@ -8,7 +8,7 @@
 //                           Exactly one boss, scheduled at BOSS_AT; the boss is never in `mix`.
 //   isBossTier(tier)     -> true for the final tier and every ENDLESS_BOSS_EVERY tiers after it.
 //   lungerFrom(key)      -> first tier (2..4) whose mix includes lungers.
-//   endlessPressure(t)   -> { mult, capBonus } for t = seconds of endless: flat until ENDLESS_HARD_AFTER, then hp/damage double every 45 s.
+//   endlessPressure(t)   -> { mult, capBonus, speedMult } for t = seconds of endless: flat until ENDLESS_HARD_AFTER, then hp/damage double every 45 s and speed rises 15% per 45 s up to x1.6.
 //   pickType(rng, mix)   -> weighted pick of a type key from a {type: weight} mix.
 //
 // spawnRate(t) is enemies per second, t in seconds since the start of the wave.
@@ -82,9 +82,9 @@ export function finalEscalation(tierT) {
   return over > 0 ? Math.pow(2, over / 16) : 1;
 }
 
-// t = seconds of endless. Applies to every endless spawn's hp and damage; capBonus raises the enemy cap.
+// t = seconds of endless. Applies to every endless spawn's hp and damage; capBonus raises the enemy cap; speedMult scales its movement.
 export function endlessPressure(t) {
   const over = t - ENDLESS_HARD_AFTER;
-  if (over <= 0) return { mult: 1, capBonus: 0 };
-  return { mult: Math.pow(2, over / 45), capBonus: Math.min(20, Math.floor(over / 20)) };
+  if (over <= 0) return { mult: 1, capBonus: 0, speedMult: 1 };
+  return { mult: Math.pow(2, over / 45), capBonus: Math.min(20, Math.floor(over / 20)), speedMult: Math.min(1.6, 1 + 0.15 * over / 45) };
 }

@@ -140,10 +140,18 @@ test('bossWave(final tier) uses the final tier rates and multipliers', () => {
 
 test('endlessPressure is flat before 180 s and doubles every 45 s after', () => {
   assert.equal(ENDLESS_HARD_AFTER, 180);
-  assert.deepEqual(endlessPressure(0), { mult: 1, capBonus: 0 });
-  assert.deepEqual(endlessPressure(180), { mult: 1, capBonus: 0 });
+  assert.deepEqual(endlessPressure(0), { mult: 1, capBonus: 0, speedMult: 1 });
+  assert.deepEqual(endlessPressure(180), { mult: 1, capBonus: 0, speedMult: 1 });
   assert.equal(endlessPressure(225).mult, 2);
   assert.equal(endlessPressure(270).mult, 4);
+});
+
+test('speedMult is 1 before 180 s, rises after, and never exceeds 1.6', () => {
+  assert.equal(endlessPressure(180).speedMult, 1);
+  assert.equal(endlessPressure(100).speedMult, 1);
+  assert.ok(Math.abs(endlessPressure(225).speedMult - 1.15) < 1e-9);
+  assert.ok(endlessPressure(300).speedMult > endlessPressure(225).speedMult);
+  assert.equal(endlessPressure(5000).speedMult, 1.6);
 });
 
 test('capBonus rises to at most 20', () => {

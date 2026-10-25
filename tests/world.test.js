@@ -136,6 +136,19 @@ test("endless cap rises after 180 s", () => {
   assert.equal(w.cap, base + 11);
 });
 
+test("endless enemies spawned after 180 s move faster than their base speed", () => {
+  const w = god(make(new Map()));
+  enterEndless(w);
+  w.endlessT = 270;
+  const e = spawnEnemy(w, "swarmer", 1, 1, 0);
+  assert.ok(e.speedMult > 1);
+  w.enemies = [e];
+  e.x = w.player.x - 100; e.y = w.player.y;
+  const x0 = e.x;
+  update(w, DT, idle);
+  assert.ok(e.x - x0 > ENEMY_TYPES.swarmer.speed * DT, `moved ${e.x - x0}`);
+});
+
 test("a god build dies in endless before 600 s of endless time", () => {
   const w = make(new Map(AUGMENTS.filter((a) => a.tier === "mythic").map((a) => [a.id, 3])));
   enterEndless(w);
