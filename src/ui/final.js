@@ -10,7 +10,7 @@ export function showFinalChoice(root, onChoose) {
   const go = h("button", "dl-btn", "Continue (endless)");
   const stop = h("button", "dl-btn alt", "End run");
   const bar = timeBar();
-  bar.el.style.cssText = "width:220px;flex:none";
+  bar.el.style.cssText = "width:220px;flex:0 0 6px";
   let cancel = null, chosen = false;
   const choose = (v) => { if (chosen) return; chosen = true; cancel?.(); onChoose(v); };
   box.append(h("div", "dl-title", "Boss down!"), go, stop, bar.el);

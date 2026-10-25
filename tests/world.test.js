@@ -260,4 +260,9 @@ test("a tier start sets world.tierStartT to world.t, also for an endless tier ro
   w.t += 5;
   startEndless(w);
   assert.equal(w.tierStartT, w.t);
+  const tier = w.tier;
+  w.tierT = TIER_SECONDS;
+  update(w, DT, idle);
+  assert.equal(w.tier, tier + 1);
+  assert.equal(w.tierStartT, w.t);
 });
