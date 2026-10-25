@@ -2,10 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { simulateRun } from "../src/harness.js";
 import { AUGMENTS } from "../src/augments.js";
+import { shopPrice } from "../src/economy.js";
 import { FINAL_TIER } from "../src/waves.js";
 
 const ENDLESS_CAP = 600; // a god build must die in endless before this many endless seconds
-const DAYS = 30, SEEDS = [1, 2], DT = 1 / 20, GOOD = ["greedyCheap", "saveForBig"];
+const DAYS = 30, SEEDS = [1, 2, 3], DT = 1 / 20, GOOD = ["greedyCheap", "saveForBig"];
 const keyOf = (d) => `2026-10-${String(d).padStart(2, "0")}`;
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 const sum = (a) => a.reduce((s, x) => s + x, 0);
@@ -29,12 +30,17 @@ test("good strategies sometimes clear", () => {
 });
 
 test("good runs end with 6-10 distinct augments", () => {
-  for (const strategy of GOOD) {
-    const deep = runsOf(strategy).filter((r) => r.tierReached >= 6);
-    assert.ok(deep.length >= 5, `${strategy}: only ${deep.length} runs reached tier 6`);
-    const m = median(deep.map((r) => r.augments));
-    assert.ok(m >= 6 && m <= 10, `${strategy} median augments ${m}`);
-  }
+  const deep = GOOD.map((strategy) => runsOf(strategy).filter((r) => r.tierReached >= 6));
+  for (const [i, rs] of deep.entries()) assert.ok(rs.length >= 10, `${GOOD[i]}: only ${rs.length} runs reached tier 6`);
+  const m = median(deep.flat().map((r) => r.augments)); // pooled: saveForBig is bimodal (found a prismatic or not), greedyCheap sits high
+  assert.ok(m >= 6 && m <= 10, `median augments ${m}`);
+});
+
+test("a mythic costs about 2-4 tiers of income", () => {
+  const per = GOOD.flatMap(runsOf).filter((r) => r.tierReached >= 5).flatMap((r) => r.earnedByTier.slice(0, 4));
+  assert.ok(per.length >= 40, "enough tier samples");
+  const income = median(per), mythic = shopPrice(AUGMENTS.find((a) => a.tier === "mythic").id, 4);
+  assert.ok(2 * income <= mythic && mythic <= 4 * income, `mythic ${mythic} vs median tier income ${income}`);
 });
 
 test("challenge gold is a real share of income", () => {

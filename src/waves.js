@@ -1,7 +1,7 @@
 // BALANCE (v2 stage 1, Task 11). Autopilot over 30 days x seeds 1,2 (60 runs per strategy), dt 1/20. Targets: random clears <= 3%;
 //   greedyCheap and saveForBig each 3-30%; median distinct augments 6-10 (runs reaching tier 6+); challenge gold 25-60% of earned
 //   (greedyCheap + saveForBig); no build >= 36 levels; a mythic-3 god build clears >= 3 of 10 days and dies in endless before 600 s.
-//   Start: 30 s tiers, hp x1.45 / dmg x1.18 per tier, boss hp 1500, kill coins swarmer 2 runner 2 lunger 4, challenge rewards 25-40,
+//   Start: 30 s tiers, hp x1.45 / dmg x1.18 per tier (final: 1.40 / 1.12), boss hp 1500, kill coins swarmer 2 runner 2 lunger 4, challenge rewards 25-40,
 //          SHOP_BASE 60/95/150/260, PRICE_GROWTH 1.2.   Measured: clear random 0 / greedy 10% / saveForBig 0; median augments 11 / 5;
 //          challenge share 0.07 (1.7 won per run). Too little challenge gold, saveForBig starved.
 //   R1  challenge rewards 80-130 (holdZone 100, noDash 80, untouched 100, hunt 130, frenzy 100, collector 110, closeCall 110, keepAway 130).
@@ -14,6 +14,17 @@
 //   R7  SHOP_BASE 70/100/100/250 (commons and rares scarcer, prismatics cheaper for saveForBig).   FINAL:
 //          clear random 1.7% / greedyCheap 10% / saveForBig 10%; median augments (tier 6+) 11 / 9 / 7; challenge share 0.31 (1.8 won per run);
 //          max build 23 levels of 36; god build clears 10 of 10 days, endless 96-258 s; median clear 245 s.
+//   Review round (3 seeds = 90 runs per strategy; real price ladder rare < prismatic >= 1.25x rare; pooled augments median; income test):
+//   F1  SHOP_BASE 70/95/130/250.  clear 1.1% / 11% / 2.2% (saveForBig too low).  F2  reroll cost 10 -> 6 helped (4.4%) but broke the
+//       pinned rerollCost(1) = 10 test, reverted.  F3  SHOP_BASE 65/90/120/250: 0 / 13% / 2.2%; greedy augments 10 (on the bound).
+//   F4  SHOP_BASE 75/92/125/250 + PRICE_GROWTH 1.12: 1.1% / 14% / 5.6%; augments 12 / 10 / 7.  F5  COIN_GROWTH 1.24: random 4.4%, reverted.
+//   F6  SHOP_BASE 85/100/135/270, 105/115/150/300: pricier commons did not lower greedy augments (pods and lab fill) and starved saveForBig.
+//   F7  START_CREDITS 8: saveForBig 3.3%, augments 5; reverted.  COIN_GROWTH 1.14: saveForBig 0%; reverted to 1.2.
+//   F8  PRICE_GROWTH 1.06: random 2.2% (2 of 90, on the bound).   FINAL: SHOP_BASE 95/110/145/290, PRICE_GROWTH 1.08, COIN_GROWTH 1.2,
+//       dmg growth 1.12, rerollCost 10 x scale, START_CREDITS 10:
+//       clear random 1.1% (1 of 90) / greedyCheap 11% / saveForBig 5.6%; median augments (tier 6+) 10 / 9 / 7 (random / greedy / saveForBig, n 16/23/15),
+//       pooled good 8; challenge share 0.32; median tier income (tiers 1-4) 139, a tier-4 mythic costs 365 = 2.6 tiers; max build 23 levels;
+//       god build 10 of 10 clears, endless 207-264 s.
 //   Shape of the funnel (greedyCheap, tier died in): 2:2 3:22 4:17 5:4 6:2 7:2 8:5 cleared:6. Early death is decided by the lab build (damage or not);
 //   the autopilot underestimates a human, so Mathew's playtest sets the final clear rate.
 // Waves: tier plans, boss waves and endless pressure. Pure data plus rate functions.
@@ -78,7 +89,7 @@ export function tierPlan(key, tier) {
     spawnRate: (t) => base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS),
     mix: mixFor(key, rng, tier),
     hpMult: Math.pow(1.40, tier - 1),
-    dmgMult: Math.pow(1.14, tier - 1),
+    dmgMult: Math.pow(1.12, tier - 1),
     cap: Math.min(20, 12 + 2 * (tier - 1)),
     burst: 5,
   };

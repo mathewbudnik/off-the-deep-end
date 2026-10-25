@@ -120,7 +120,10 @@ test("shopBuy: three buys reach level 3; a fourth is refused for free", () => {
   assert.equal(wallet.coins, before);
 });
 
-test("a mythic costs 2.5 to 4 times a rare at the same tier", () => {
-  const ratio = shopPrice(ofRarity("mythic"), 4) / shopPrice(ofRarity("rare"), 4);
-  assert.ok(ratio >= 2.5 && ratio <= 4, `ratio ${ratio}`);
+test("shop prices rise with rarity at every tier, prismatic at least 1.25x rare", () => {
+  for (let tier = 1; tier <= 20; tier++) {
+    const [c, r, p, m] = ["common", "rare", "prismatic", "mythic"].map((t) => shopPrice(ofRarity(t), tier));
+    assert.ok(c < r && r < p && p < m, `tier ${tier}: ${c} ${r} ${p} ${m}`);
+    assert.ok(p >= 1.25 * r, `tier ${tier}: prismatic ${p} vs rare ${r}`);
+  }
 });
