@@ -1,5 +1,5 @@
 // Drop pods: a seeded pod lands at a fixed time in tiers 1-7 (and every endless tier) and sells 3 augments at the current shop price.
-// Standing inside it for openAfter seconds opens it; one buy consumes it; it despawns after life seconds. The fight never pauses.
+// Standing inside it for openAfter seconds opens it (leaving closes it); one buy consumes it; it despawns after life seconds. The fight never pauses.
 // PodSpec = { tier, at, candidates: [{x,y}] x 6 }. Positions are seeded; landPod picks one that is clear of the player and any challenge zone.
 import { rngFor } from "./rng.js";
 import { shopBuy } from "./economy.js";
@@ -32,11 +32,14 @@ export const endlessPod = (seedKey, tier) => makeSpec(rngFor(seedKey, "endlessPo
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
+// Avoids the active challenge zone and this tier's scheduled one (it may start after the pod lands).
 export function landPod(world, spec, offers) {
-  const p = world.player, zone = world.challenge?.zone;
-  const far = (c) => dist(c, p) >= POD.clearance && !(zone && dist(c, zone) < zone.r + 30);
-  let c = spec.candidates.find(far);
-  if (!c) c = spec.candidates.reduce((best, k) => (dist(k, p) > dist(best, p) ? k : best));
+  const p = world.player;
+  const zones = [world.challenge?.zone, world.challenges?.[spec.tier - 1]?.zone].filter(Boolean);
+  const outside = (c) => !zones.some((z) => dist(c, z) < z.r + 30);
+  const farthest = (list) => list.reduce((best, k) => (dist(k, p) > dist(best, p) ? k : best));
+  const cs = spec.candidates;
+  const c = cs.find((k) => dist(k, p) >= POD.clearance && outside(k)) ?? farthest(cs.filter(outside).length ? cs.filter(outside) : cs);
   world.pod = { x: c.x, y: c.y, life: POD.life, standT: 0, open: false, bought: false, offers };
   return world.pod;
 }
@@ -47,7 +50,7 @@ export function tickPod(world, dt) {
   pod.life -= dt;
   if (pod.life <= 0) { world.pod = null; return; }
   pod.standT = dist(world.player, pod) <= POD.radius ? pod.standT + dt : 0;
-  if (pod.standT >= POD.openAfter) pod.open = true;
+  pod.open = pod.standT >= POD.openAfter;
 }
 
 export function buyFromPod(world, id) {

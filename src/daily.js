@@ -41,6 +41,7 @@ function offersFrom(rng, weights) {
   return out;
 }
 
+// Not offersFrom: that one loops until 3 distinct and would hang on empty rarities; keeping it untouched keeps shop streams unchanged.
 // Up to 3 distinct ids from `valid`, drawn by rarity weight. Rarities with no ids left are skipped, so it cannot hang;
 // it returns fewer than 3 when `valid` runs out.
 function safeOffers(rng, weights, valid) {

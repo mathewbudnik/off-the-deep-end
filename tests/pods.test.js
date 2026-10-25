@@ -159,3 +159,34 @@ test("no pod survives the tier end", () => {
   startTier(w, 2);
   assert.equal(w.pod, null);
 });
+
+test("a pod avoids the zone of this tier's challenge even before it starts", () => {
+  const w = make();
+  w.challenge = null;
+  w.challenges = [{ tier: 1, type: "holdZone", at: 20, zone: { x: 180, y: 320, r: 60 } }];
+  w.player.x = 10; w.player.y = 10;
+  const pod = landPod(w, { tier: 1, at: 5, candidates: [{ x: 200, y: 330 }, { x: 300, y: 600 }, { x: 60, y: 60 }, { x: 50, y: 50 }, { x: 70, y: 70 }, { x: 40, y: 40 }] }, []);
+  assert.ok(dist(pod, w.challenges[0].zone) >= 90);
+});
+
+test("the fallback prefers an outside-zone candidate", () => {
+  const w = make();
+  w.challenge = { zone: { x: 180, y: 320, r: 60 } };
+  w.player.x = 100; w.player.y = 100;
+  // none is 80 away from the player and outside the zone; (150,150) is outside, (180,320) is farther but inside
+  const spec = { tier: 1, at: 0, candidates: [{ x: 180, y: 320 }, { x: 170, y: 300 }, { x: 150, y: 150 }, { x: 120, y: 120 }, { x: 110, y: 110 }, { x: 130, y: 130 }] };
+  const pod = landPod(w, spec, []);
+  assert.deepEqual({ x: pod.x, y: pod.y }, { x: 150, y: 150 });
+});
+
+test("leaving closes the pod, and a remote buy is refused", () => {
+  const w = opened();
+  const id = w.pod.offers[0];
+  w.wallet.coins = 1e6;
+  w.player.x = 10; w.player.y = 10;
+  tickPod(w, DT);
+  assert.equal(w.pod.open, false);
+  assert.equal(buyFromPod(w, id), false);
+  assert.equal(w.wallet.coins, 1e6);
+  assert.equal(w.owned.size, 0);
+});
