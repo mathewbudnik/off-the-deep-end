@@ -3,7 +3,7 @@
 //
 // update(world, dt, input) with input {mx, my, dash}, mx/my in [-1,1]. state: "fight" | "tierClear" |
 // "dead" | "finalClear"; update does nothing unless state is "fight".
-// Arena is 360x640 logical units (portrait). Enemy count is capped (MAX_ENEMIES) for performance.
+// Arena is 360x640 logical units (portrait). Enemy count is capped (world.cap, from the tier plan).
 // world.owned is the caller's Map (shop buys mutate it; stats are rebuilt every frame).
 //
 // Events: this file only PUSHES to world.events.damage. The renderer/game drains it each frame
@@ -13,13 +13,13 @@
 // Helpers (orbit the player) and clones (stand where dashed) shoot the nearest enemy at half fire
 // rate as instant "augment" hits via applyDamage, so they never trigger onHit hooks.
 // world.bonusMaxHp (default 0) is added to stats.maxHp each frame: a test/harness hook for god builds.
+import { rngFor } from "./rng.js";
 import { buildStats } from "./augments.js";
 import { createRunWallet } from "./economy.js";
 import { onDash, resolveHit, applyDamage, tickEffects } from "./combat.js";
-import { ENEMY_TYPES, FINAL_TIER, finalEscalation, OVERTIME_MAX_SECONDS, TIER_SECONDS, finalWave, overtimePlan, pickType, tierPlan } from "./waves.js";
+import { ENEMY_TYPES, FINAL_TIER, finalEscalation, OVERTIME_MAX_SECONDS, TIER_SECONDS, bossWave, overtimePlan, pickType, tierPlan } from "./waves.js";
 
 export const ARENA = { w: 360, h: 640 };
-export const MAX_ENEMIES = 220;
 const EVENT_CAP = 300;
 const PLAYER_RADIUS = 10, SHOT_SPEED = 520, ENEMY_SHOT_SPEED = 180;
 const DASH_TIME = 0.18, DASH_SPEED = 3.2, IFRAMES = 0.3;
@@ -48,7 +48,7 @@ function refreshStats(world) {
 
 export function createWorld(day, owned, rng) {
   const world = {
-    day, rng, owned, t: 0, runTime: 0, tier: 1, tierT: 0, overtime: false, overtimeT: 0, state: "fight",
+    day, rng, spawnRng: rngFor(day.seedKey, "spawns"), owned, t: 0, runTime: 0, tier: 1, tierT: 0, overtime: false, overtimeT: 0, state: "fight",
     tiersSurvived: 0, kills: 0, clearTime: null, bonusMaxHp: 0,
     wallet: createRunWallet(), player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1 },
     enemies: [], shots: [], enemyShots: [], effects: [], helpers: [],
@@ -71,8 +71,10 @@ export function startTier(world, tier) {
   world.tierT = 0;
   world.overtime = false;
   world.bossSpawned = false;
-  world.plan = tier === FINAL_TIER ? finalWave(world.day.seedKey) : tierPlan(world.day.seedKey, tier);
+  world.plan = tier === FINAL_TIER ? bossWave(world.day.seedKey, tier) : tierPlan(world.day.seedKey, tier);
   clearField(world);
+  world.cap = world.plan.cap;
+  world.spawnAcc = world.plan.burst;
   world.player.hp = world.player.maxHp;
   world.state = "fight";
 }
@@ -87,7 +89,7 @@ export function startOvertime(world) {
 }
 
 function spawnEnemy(world, type, hpMult, dmgMult) {
-  const def = ENEMY_TYPES[type], rng = world.rng;
+  const def = ENEMY_TYPES[type], rng = world.spawnRng;
   const edge = Math.floor(rng() * 4), along = rng(), m = def.radius + 6;
   const x = edge === 0 ? -m : edge === 1 ? ARENA.w + m : along * ARENA.w;
   const y = edge === 2 ? -m : edge === 3 ? ARENA.h + m : along * ARENA.h;
@@ -102,14 +104,15 @@ function spawnWave(world, dt) {
   const plan = ot ? overtimePlan(world.overtimeT) : world.plan;
   const mix = ot ? world.mix : plan.mix;
   const esc = !ot && world.tier === FINAL_TIER ? finalEscalation(world.tierT) : 1; // final-tier time backstop
+  world.cap = plan.cap ?? 20; // overtime has no cap of its own
   world.spawnAcc += plan.spawnRate(ot ? world.overtimeT : world.tierT) * dt;
   while (world.spawnAcc >= 1) {
     world.spawnAcc -= 1;
-    if (esc > 1 && world.enemies.length >= MAX_ENEMIES) { // backstop: escalated spawns replace the oldest non-boss
+    if (esc > 1 && world.enemies.length >= world.cap) { // backstop: escalated spawns replace the oldest non-boss
       const i = world.enemies.findIndex((e) => e.type !== "boss");
       if (i >= 0) world.enemies.splice(i, 1);
     }
-    if (world.enemies.length < MAX_ENEMIES) spawnEnemy(world, pickType(world.rng, mix), plan.hpMult * esc, plan.dmgMult * esc);
+    if (world.enemies.length < world.cap) spawnEnemy(world, pickType(world.spawnRng, mix), plan.hpMult * esc, plan.dmgMult * esc);
   }
   for (const s of (!ot && plan.spawns) || []) {
     if (!world.bossSpawned && world.tierT >= s.at) { world.bossSpawned = true; spawnEnemy(world, s.type, plan.hpMult, plan.dmgMult); }

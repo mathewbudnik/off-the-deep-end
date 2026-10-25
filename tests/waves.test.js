@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  TIER_SECONDS, FINAL_TIER, OVERTIME_MAX_SECONDS, ENEMY_TYPES,
-  tierPlan, finalWave, overtimePlan, pickType,
+  TIER_SECONDS, FINAL_TIER, BOSS_AT, OVERTIME_MAX_SECONDS, ENEMY_TYPES,
+  tierPlan, finalWave, bossWave, isBossTier, lungerFrom, overtimePlan, pickType,
 } from '../src/waves.js';
 import { rngFor } from '../src/rng.js';
 
@@ -13,10 +13,67 @@ function ratesAt(plan) {
   return SAMPLES.map((t) => plan.spawnRate(t));
 }
 
-test('constants match the spec', () => {
-  assert.equal(TIER_SECONDS, 40);
+test('constants match the v2 spec', () => {
+  assert.equal(TIER_SECONDS, 30);
   assert.equal(FINAL_TIER, 8);
+  assert.equal(BOSS_AT, 15);
+});
+
+test('overtime constant is kept until Task 8', () => {
   assert.equal(OVERTIME_MAX_SECONDS, 180);
+});
+
+test('tier-1 grunts die in 2 or 3 base shots', () => {
+  for (const t of ['swarmer', 'runner']) {
+    const shots = Math.ceil(ENEMY_TYPES[t].hp * tierPlan(KEY, 1).hpMult / 10);
+    assert.ok(shots === 2 || shots === 3, `${t} ${shots}`);
+  }
+});
+
+test('cap starts at 12, reaches 20 by tier 5 and never exceeds 20 in tiers 1-8', () => {
+  assert.equal(tierPlan(KEY, 1).cap, 12);
+  assert.equal(tierPlan(KEY, 5).cap, 20);
+  for (let tier = 1; tier <= 8; tier++) assert.ok(tierPlan(KEY, tier).cap <= 20);
+});
+
+test('burst is 5', () => {
+  assert.equal(tierPlan(KEY, 1).burst, 5);
+  assert.equal(tierPlan(KEY, 6).burst, 5);
+});
+
+const DAYS = (n) => Array.from({ length: n }, (_, i) => `2026-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`);
+
+test('lungerFrom is 2-4 and varies across 60 days', () => {
+  const seen = new Set();
+  for (const k of DAYS(60)) {
+    const v = lungerFrom(k);
+    assert.ok(Number.isInteger(v) && v >= 2 && v <= 4, `${k} ${v}`);
+    seen.add(v);
+  }
+  assert.ok(seen.size >= 2);
+});
+
+test('lungers appear in the mix from lungerFrom(key) and never before', () => {
+  for (const k of DAYS(30)) {
+    const from = lungerFrom(k);
+    for (let tier = 1; tier <= 8; tier++) {
+      assert.equal(tierPlan(k, tier).mix.lunger !== undefined, tier >= from, `${k} tier ${tier}`);
+    }
+  }
+});
+
+test('bossWave has exactly one boss at BOSS_AT and the boss is never in a mix', () => {
+  const plan = bossWave(KEY, FINAL_TIER);
+  const bosses = plan.spawns.filter((s) => s.type === 'boss');
+  assert.equal(bosses.length, 1);
+  assert.equal(bosses[0].at, BOSS_AT);
+  for (let tier = 1; tier <= 13; tier++) assert.equal(tierPlan(KEY, tier).mix.boss, undefined);
+  assert.equal(plan.mix.boss, undefined);
+});
+
+test('isBossTier: 8, 13, 18 true; 1, 7, 9, 12 false', () => {
+  for (const t of [8, 13, 18]) assert.equal(isBossTier(t), true, String(t));
+  for (const t of [1, 7, 9, 12]) assert.equal(isBossTier(t), false, String(t));
 });
 
 test('tierPlan is identical for the same key and tier', () => {
@@ -41,12 +98,6 @@ test('spawn rate ramps up inside a tier', () => {
   assert.ok(plan.spawnRate(TIER_SECONDS) > plan.spawnRate(0));
 });
 
-test('tier 1 is mostly swarmers', () => {
-  const mix = tierPlan(KEY, 1).mix;
-  const total = Object.values(mix).reduce((s, w) => s + w, 0);
-  assert.ok(mix.swarmer / total >= 0.8, JSON.stringify(mix));
-});
-
 test('mixes only reference known enemy types and never the boss', () => {
   for (let tier = 1; tier < FINAL_TIER; tier++) {
     for (const type of Object.keys(tierPlan(KEY, tier).mix)) {
@@ -54,6 +105,10 @@ test('mixes only reference known enemy types and never the boss', () => {
       assert.notEqual(type, 'boss');
     }
   }
+});
+
+test('tier 1 mix is swarmer 6, runner 2', () => {
+  assert.deepEqual(tierPlan(KEY, 1).mix, { swarmer: 6, runner: 2 });
 });
 
 test('hp and damage multipliers grow per tier', () => {
@@ -120,19 +175,17 @@ test('pickType is weighted', () => {
   assert.ok(share > 0.7 && share < 0.8, `swarmer share ${share}`);
 });
 
-test('ENEMY_TYPES has the five types with the required fields', () => {
-  for (const name of ['swarmer', 'runner', 'tank', 'shooter', 'boss']) {
-    const e = ENEMY_TYPES[name];
-    assert.ok(e, name);
+test('ENEMY_TYPES is exactly swarmer, runner, lunger, marked, boss with the required fields', () => {
+  assert.deepEqual(Object.keys(ENEMY_TYPES), ['swarmer', 'runner', 'lunger', 'marked', 'boss']);
+  for (const [name, e] of Object.entries(ENEMY_TYPES)) {
     for (const field of ['hp', 'speed', 'damage', 'radius', 'coins', 'xp', 'colour']) {
       assert.notEqual(e[field], undefined, `${name}.${field}`);
     }
     assert.ok(Number.isInteger(e.coins) && e.coins > 0, `${name}.coins`);
     assert.ok(Number.isInteger(e.xp) && e.xp > 0, `${name}.xp`);
   }
-  assert.equal(ENEMY_TYPES.shooter.ranged, true);
-  assert.equal(ENEMY_TYPES.shooter.range, 220);
-  assert.equal(ENEMY_TYPES.shooter.fireEvery, 1.8);
+  assert.deepEqual(ENEMY_TYPES.lunger.lunge, { range: 140, windup: 0.6, speed: 430, time: 0.32, recover: 0.9, damage: 22 });
+  assert.equal(ENEMY_TYPES.marked.flees, true);
 });
 
 test('enemy colours are cool (hue between green and cyan)', () => {

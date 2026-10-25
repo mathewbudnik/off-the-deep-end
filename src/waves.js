@@ -1,40 +1,38 @@
-// BALANCE (Task 12, tuned with src/harness.js, tests/balance.test.js: 30 days from 2026-10-01 x 2 seeds, dt 1/20)
-//   Tuned values: PRICES common 2 / rare 3 / prismatic 6 / mythic 250 (rare and prismatic augments carry their own
-//   prices of 3-4 and 6-7, so only common and mythic follow PRICES); coins swarmer 1, runner 1, tank 2, shooter 1,
-//   boss 10; boss hp 1500; tier spawn base 1.5 + 0.2 per tier; hpMult 2^(tier-1); dmgMult 1.22^(tier-1) (was 1.2 before the level-scaling fix made augments stronger).
-//   Overtime: spawn rate 3 + t/8 per second (single ramp), hp and damage double every 16 s.
-//   Measured: random median tier 3, 0% clear; clear rate greedyCheap 22%, saveForBig 37%;
-//   median session (clearTime + 40 s lab + 7 x 10 s shops) about 450-455 s; overtime deaths (cap lifted to 2000 s)
-//   at about 105-152 s for all clearing builds including the god build; the 180 s cap is only a backstop.
-// Waves: tier plans, the final boss wave and overtime escalation. Pure data plus rate functions.
+// BALANCE: v2 stage 1 starting values, see Task 11 (retune there; the shapes are fixed).
+//   30 s tiers, hp x1.45 and damage x1.18 per tier, spawn base 1.0 + 0.15 per tier, enemy cap 12 -> 20, burst of 5.
+// Waves: tier plans, boss waves and overtime escalation. Pure data plus rate functions.
 //
 // Shapes (documented decision):
-//   tierPlan(key, tier)  -> { spawnRate(t), mix: {type: weight}, hpMult, dmgMult }
-//   finalWave(key)       -> same shape, tier FINAL_TIER, plus `spawns: [{type:"boss", at}]`.
-//                           Exactly one boss, scheduled at a fixed time; the boss is never in `mix`.
+//   tierPlan(key, tier)  -> { spawnRate(t), mix: {type: weight}, hpMult, dmgMult, cap, burst }
+//   bossWave(key, tier)  -> same shape, plus `spawns: [{type:"boss", at}]`.
+//                           Exactly one boss, scheduled at BOSS_AT; the boss is never in `mix`.
+//   finalWave(key)       -> bossWave(key, FINAL_TIER) (alias until Task 8).
+//   isBossTier(tier)     -> true for the final tier and every ENDLESS_BOSS_EVERY tiers after it.
+//   lungerFrom(key)      -> first tier (2..4) whose mix includes lungers.
 //   overtimePlan(t)      -> { spawnRate(), hpMult, dmgMult } where t = seconds of overtime.
 //   pickType(rng, mix)   -> weighted pick of a type key from a {type: weight} mix.
 //
 // spawnRate(t) is enemies per second, t in seconds since the start of the wave or overtime.
 // Tier plans use seed rngFor(key, "waves"+tier), which only decides the mix (day-to-day variety);
-// rates and multipliers are fixed per tier. Numbers are starting values; Task 12 tunes them.
+// rates and multipliers are fixed per tier.
 import { rngFor } from "./rng.js";
 
-export const TIER_SECONDS = 40;
+export const TIER_SECONDS = 30;
 export const FINAL_TIER = 8;
 export const OVERTIME_MAX_SECONDS = 180;
 
 const OVERTIME_DOUBLE_SECONDS = 16;
 export const FINAL_GRACE_SECONDS = 90; // final tier: escalation starts this long after TIER_SECONDS
-const BOSS_AT = TIER_SECONDS / 2;
+export const BOSS_AT = 15;
+export const ENDLESS_BOSS_EVERY = 5;
 
 // Cool colours only (green, teal, cyan): no warm or purple hues.
 export const ENEMY_TYPES = {
-  swarmer: { hp: 20, speed: 70, damage: 8, radius: 9, coins: 1, xp: 1, colour: "#5ee89a" },
-  runner: { hp: 14, speed: 130, damage: 6, radius: 7, coins: 1, xp: 2, colour: "#3fd6c8" },
-  tank: { hp: 90, speed: 40, damage: 15, radius: 16, coins: 2, xp: 5, colour: "#2fb3d6" },
-  shooter: { hp: 30, speed: 55, damage: 7, radius: 10, coins: 1, xp: 3, colour: "#7cf5b0", ranged: true, range: 220, fireEvery: 1.8 },
-  boss: { hp: 1500, speed: 45, damage: 25, radius: 34, coins: 10, xp: 50, colour: "#18a8a0" },
+  swarmer: { hp: 25, speed: 75, damage: 8, radius: 9, coins: 2, xp: 1, colour: "#5ee89a" },
+  runner: { hp: 18, speed: 135, damage: 6, radius: 7, coins: 2, xp: 2, colour: "#3fd6c8" },
+  lunger: { hp: 30, speed: 55, damage: 6, radius: 10, coins: 4, xp: 3, colour: "#2fd6b8", lunge: { range: 140, windup: 0.6, speed: 430, time: 0.32, recover: 0.9, damage: 22 } },
+  marked: { hp: 120, speed: 70, damage: 0, radius: 11, coins: 10, xp: 5, colour: "#b8fff0", flees: true },
+  boss: { hp: 1500, speed: 45, damage: 25, radius: 34, coins: 40, xp: 50, colour: "#18a8a0" },
 };
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -51,29 +49,35 @@ export function pickType(rng, mix) {
   return types.filter((type) => mix[type] > 0).pop();
 }
 
-// Mix for a tier: swarmers throughout, other types unlock by tier with seeded weights.
-function mixFor(rng, tier) {
-  const mix = { swarmer: tier === 1 ? 8 : Math.max(3, 7 - tier) };
-  if (tier >= 2) mix.runner = 1 + Math.floor(rng() * 3);
-  if (tier >= 3) mix.shooter = 1 + Math.floor(rng() * 2);
-  if (tier >= 4) mix.tank = 1 + Math.floor(rng() * 2);
+export const lungerFrom = (key) => 2 + Math.floor(rngFor(key, "lunger")() * 3);
+
+// Mix for a tier: swarmers and runners throughout, lungers unlock at lungerFrom(key), all with seeded weights.
+function mixFor(key, rng, tier) {
+  const mix = tier === 1 ? { swarmer: 6, runner: 2 } : { swarmer: Math.max(3, 7 - tier), runner: 1 + Math.floor(rng() * 3) };
+  if (tier >= lungerFrom(key)) mix.lunger = 2 + Math.floor(rng() * 3);
   return mix;
 }
 
 export function tierPlan(key, tier) {
   const rng = rngFor(key, "waves" + tier);
-  const base = 1.5 + 0.2 * (tier - 1);
+  const base = 1.0 + 0.15 * (tier - 1);
   return {
     spawnRate: (t) => base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS),
-    mix: mixFor(rng, tier),
-    hpMult: Math.pow(2, tier - 1),
-    dmgMult: Math.pow(1.24, tier - 1),
+    mix: mixFor(key, rng, tier),
+    hpMult: Math.pow(1.45, tier - 1),
+    dmgMult: Math.pow(1.18, tier - 1),
+    cap: Math.min(20, 12 + 2 * (tier - 1)),
+    burst: 5,
   };
 }
 
-export function finalWave(key) {
-  return { ...tierPlan(key, FINAL_TIER), spawns: [{ type: "boss", at: BOSS_AT }] };
+export function bossWave(key, tier) {
+  return { ...tierPlan(key, tier), spawns: [{ type: "boss", at: BOSS_AT }] };
 }
+
+export const finalWave = (key) => bossWave(key, FINAL_TIER);
+
+export const isBossTier = (tier) => tier === FINAL_TIER || (tier > FINAL_TIER && (tier - FINAL_TIER) % ENDLESS_BOSS_EVERY === 0);
 
 // Final-tier time backstop: once the final tier's clock passes TIER_SECONDS + FINAL_GRACE_SECONDS (boss still
 // alive), newly spawned enemies get hp and damage multiplied by 2^(seconds past that point / 16), the same

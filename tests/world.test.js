@@ -95,7 +95,7 @@ test("dash moves the player quickly and respects cooldown", () => {
 test("ally shots (helpers, clones) scale with their level factor", () => {
   const dmg = (f) => {
     const w = god(make(new Map()));
-    w.enemies = [{ id: 999, type: "tank", x: w.player.x + 20, y: w.player.y, hp: 1e9, maxHp: 1e9, radius: 16, coins: 0, xp: 0, status: {}, dmg: 0 }];
+    w.enemies = [{ id: 999, type: "swarmer", x: w.player.x + 20, y: w.player.y, hp: 1e9, maxHp: 1e9, radius: 9, coins: 0, xp: 0, status: {}, dmg: 0 }];
     w.helpers.push({ x: w.player.x, y: w.player.y, life: 10, f, fireT: 10 });
     w.events.damage.length = 0;
     update(w, DT, idle);
@@ -106,7 +106,7 @@ test("ally shots (helpers, clones) scale with their level factor", () => {
 
 test("final tier always ends: an unkillable boss cannot stall the run past the backstop", () => {
   const w = make(new Map());
-  w.bonusMaxHp = 1e8; // survives the normal final wave, not the escalation
+  w.bonusMaxHp = 1e6; // survives the normal final wave, not the escalation
   startTier(w, FINAL_TIER);
   w.player.hp = 1e9;
   const limit = TIER_SECONDS + 90 + 180;
@@ -128,4 +128,32 @@ test("finalClear removes the remaining enemies from the field", () => {
   update(w, DT, idle);
   assert.equal(w.state, "finalClear");
   assert.equal(w.enemies.length, 0);
+});
+
+test("enemy count never exceeds world.cap", () => {
+  const w = god(make());
+  for (let tier = 1; tier <= 3; tier++) {
+    startTier(w, tier);
+    for (let i = 0; i < (TIER_SECONDS + 1) / DT && w.state === "fight"; i++) {
+      update(w, DT, idle);
+      assert.ok(w.enemies.length <= w.cap, `tier ${tier}: ${w.enemies.length} > ${w.cap}`);
+    }
+  }
+});
+
+test("a tier opens with burst enemies on its first frame", () => {
+  const w = god(make());
+  startTier(w, 2);
+  update(w, DT, idle);
+  assert.ok(w.enemies.length >= 5, String(w.enemies.length));
+});
+
+test("spawn positions do not depend on combat rng use", () => {
+  const day = buildDay("2026-10-24");
+  const a = createWorld(day, new Map(), rngFor(day.seedKey, "run"));
+  const b = createWorld(day, new Map(), rngFor(day.seedKey, "other"));
+  update(a, DT, idle); update(b, DT, idle);
+  const pos = (w) => w.enemies.slice(0, 5).map((e) => [e.x, e.y]);
+  assert.equal(a.enemies.length >= 5, true);
+  assert.deepEqual(pos(a), pos(b));
 });
