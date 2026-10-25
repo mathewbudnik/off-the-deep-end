@@ -249,3 +249,15 @@ test("lungers spawn on top of the grunts from lungerFrom on, not instead of them
   assert.ok(w.enemies.some((e) => e.type === "lunger"));
   assert.ok(w.enemies.filter((e) => e.type !== "lunger").length >= 8, "grunts still spawn at their own rate");
 });
+
+test("a tier start sets world.tierStartT to world.t, also for an endless tier roll", () => {
+  const w = make();
+  assert.equal(w.tierStartT, w.t);
+  run(w, 2);
+  startTier(w, 2);
+  assert.equal(w.tierStartT, w.t);
+  assert.ok(w.t > 0);
+  w.t += 5;
+  startEndless(w);
+  assert.equal(w.tierStartT, w.t);
+});

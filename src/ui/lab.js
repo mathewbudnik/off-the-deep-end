@@ -1,14 +1,21 @@
 // Mutation lab screen: drag (or tap) augment cards onto the subject within LAB_SECONDS.
-// Also hosts the shared UI helpers (style injection, formatTime, cardText) used by shop and result.
+// Also hosts the shared UI helpers (style injection, formatTime, countdown, timeBar, cardText) used by shop, result, reward and the final choice.
+// The last 5 s of the lab clock turn red and pulse.
 // No DOM access at import time, so Node tests can import this module.
 import { getAugment } from "../augments.js";
 import { priceOf, createLabWallet, labBuy, endLab } from "../economy.js";
 
-export const LAB_SECONDS = 40;
+export const LAB_SECONDS = 20;
 
 export function formatTime(seconds) {
   const s = Math.max(0, Math.floor(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+// Time left on a clock that started at startMs: seconds (clamped at 0) and the fraction of `seconds` remaining.
+export function countdown(startMs, nowMs, seconds) {
+  const left = Math.max(0, seconds - (nowMs - startMs) / 1000);
+  return { left, frac: left / seconds };
 }
 
 // Card/shop text: an augment's own name and line only (no synergy hints).
@@ -26,7 +33,12 @@ const CSS = `
 .dl *{box-sizing:border-box}
 .dl-scroll{overflow-y:auto;overflow-x:hidden}
 .dl-hd{display:flex;justify-content:space-between;align-items:center;font-weight:700}
-.dl-time{color:var(--accent);font-size:20px;font-variant-numeric:tabular-nums}
+.dl-time{display:inline-block;color:var(--accent);font-size:20px;font-variant-numeric:tabular-nums}
+.dl-time.warn{color:#ff5a3c;animation:dl-pulse .5s ease-in-out infinite}
+@keyframes dl-pulse{50%{transform:scale(1.12)}}
+.dl-bar{flex:0 0 6px;border-radius:3px;background:#2a343b;overflow:hidden}
+.dl-bar i{display:block;height:100%;background:#ff9a3c}
+.dl-bar.low i{background:#ff5a3c}
 .dl-bank{display:flex;gap:3px}.dl-bank i{flex:1;height:8px;border-radius:2px;background:var(--coin)}.dl-bank i.u{background:#3a2a10}
 .dl-stage{position:relative;flex:0 0 190px;display:flex;align-items:center;justify-content:center}
 .dl-subject{position:relative;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffb08a,#e35135 70%);
@@ -64,6 +76,29 @@ const CSS = `
 .dl-pre{user-select:text;-webkit-user-select:text;white-space:pre-wrap;background:var(--panel);border-radius:10px;padding:12px;font-size:16px;text-align:center;line-height:1.5}
 .dl-react{color:var(--accent);text-align:center;font-weight:700}
 `;
+
+// Shrinking bar: set(frac, left) fills it to frac and turns it red at 3 s or less.
+export function timeBar() {
+  const el = h("div", "dl-bar"), fill = h("i");
+  el.appendChild(fill);
+  return { el, set(frac, left) { fill.style.width = `${frac * 100}%`; el.classList.toggle("low", left <= 3); } };
+}
+
+// Runs a bar with requestAnimationFrame and calls onEnd once at 0. Returns stop(), which cancels it.
+export function runCountdown(seconds, bar, onEnd) {
+  const start = Date.now();
+  let raf = 0, stopped = false;
+  const step = () => {
+    if (stopped) return;
+    const c = countdown(start, Date.now(), seconds);
+    bar.set(c.frac, c.left);
+    if (c.left > 0) { raf = requestAnimationFrame(step); return; }
+    stopped = true;
+    onEnd();
+  };
+  step();
+  return () => { stopped = true; cancelAnimationFrame(raf); };
+}
 
 export function ensureStyle() {
   if (document.getElementById("dl-ui-style")) return;
@@ -202,6 +237,7 @@ export function showLab(root, day, onRelease) {
   function tick() {
     const left = Math.max(0, (end - Date.now()) / 1000);
     time.textContent = formatTime(Math.ceil(left));
+    time.classList.toggle("warn", left <= 5);
     if (left <= 0) finish();
   }
 

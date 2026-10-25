@@ -41,8 +41,8 @@ test("draw runs on a fresh world, a world with each challenge type active, a pod
   for (const [mode, modeT] of [["windup", 0.3], ["lunge", 0.1], ["recover", 0.5]]) { Object.assign(e, { mode, modeT, lx: 1, ly: 0 }); run(l); }
   const p = make();
   landPod(p, { tier: 1, at: 0, candidates: Array(6).fill({ x: 200, y: 300 }) }, podOffers(p.day.seedKey, 1));
-  p.pod.standT = 0.2; run(p);
-  p.pod.open = true; run(p);
+  run(p);
+  p.pod.open = true; p.pod.life = 1; run(p);
   const n = make();
   n.endless = true; n.tier = 10; n.endlessT = 75; run(n);
 });
@@ -97,4 +97,14 @@ test("an active challenge zone adds arcs", () => {
   const a = run(make());
   const w = make(); startChallenge(w, spec("holdZone"));
   assert.ok(run(w).arcs > a.arcs);
+});
+
+test("the tier-start GO shows for 0.6 s of world time", () => {
+  const w = make();
+  w.tierStartT = w.t = 10.2;
+  assert.ok(run(w).texts.some((t) => t.includes("GO")));
+  w.t = 10.7;
+  assert.ok(run(w).texts.some((t) => t.includes("GO")));
+  w.t = 10.9;
+  assert.ok(!run(w).texts.some((t) => t.includes("GO")));
 });

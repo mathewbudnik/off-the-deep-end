@@ -13,6 +13,7 @@ import { showShop } from "./ui/shop.js";
 import { showResult } from "./ui/result.js";
 import { showPodBar, podBarTarget } from "./ui/pod.js";
 import { showReward } from "./ui/reward.js";
+import { showFinalChoice } from "./ui/final.js";
 import { buyFromPod } from "./pods.js";
 
 const params = new URLSearchParams(location.search);
@@ -69,23 +70,12 @@ function sync() {
   } else if (shown === "reward") {
     screen = showReward(ui, game.rewardOffers, game.owned, (id) => { game.takeReward(id); sync(); });
   } else if (shown === "finalChoice") {
-    screen = showFinalChoice();
+    screen = showFinalChoice(ui, (cont) => { game.chooseEndless(cont); sync(); });
   } else if (shown === "result") {
     screen = showResult(ui, game.result);
   } else if (shown === "locked") {
     screen = showLocked();
   }
-}
-
-function showFinalChoice() {
-  const box = h("div", "dl dl-final");
-  const go = h("button", "dl-btn", "Continue (endless)");
-  const stop = h("button", "dl-btn alt", "End run");
-  box.append(h("div", "dl-title", "Boss down!"), go, stop);
-  ui.appendChild(box);
-  go.addEventListener("click", () => { game.chooseEndless(true); sync(); });
-  stop.addEventListener("click", () => { game.chooseEndless(false); sync(); });
-  return { destroy: () => box.remove() };
 }
 
 function showLocked() {

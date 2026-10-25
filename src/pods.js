@@ -1,11 +1,11 @@
 // Drop pods: a seeded pod lands at a fixed time in tiers 1-7 (and every endless tier) and sells 3 augments at the current shop price.
-// Standing inside it for openAfter seconds opens it (leaving closes it); one buy consumes it; it despawns after life seconds. The fight never pauses.
+// It is open on the first tick the player is inside its radius (leaving closes it); one buy consumes it; it despawns after life (6) seconds. The fight never pauses.
 // PodSpec = { tier, at, candidates: [{x,y}] x 6 }. Positions are seeded; landPod picks one that is clear of the player and any challenge zone.
 import { rngFor } from "./rng.js";
 import { shopBuy } from "./economy.js";
 import { FINAL_TIER } from "./waves.js";
 
-export const POD = { radius: 26, life: 10, openAfter: 0.4, clearance: 80, chance: 0.6 };
+export const POD = { radius: 26, life: 6, clearance: 80, chance: 0.6 };
 const CANDIDATES = 6, AT_MIN = 4, AT_SPAN = 14, ARENA_W = 360, ARENA_H = 640;
 
 function makeSpec(rng, tier) {
@@ -40,7 +40,7 @@ export function landPod(world, spec, offers) {
   const farthest = (list) => list.reduce((best, k) => (dist(k, p) > dist(best, p) ? k : best));
   const cs = spec.candidates;
   const c = cs.find((k) => dist(k, p) >= POD.clearance && outside(k)) ?? farthest(cs.filter(outside).length ? cs.filter(outside) : cs);
-  world.pod = { x: c.x, y: c.y, life: POD.life, standT: 0, open: false, bought: false, offers };
+  world.pod = { x: c.x, y: c.y, life: POD.life, open: false, bought: false, offers };
   return world.pod;
 }
 
@@ -49,8 +49,7 @@ export function tickPod(world, dt) {
   if (!pod) return;
   pod.life -= dt;
   if (pod.life <= 0) { world.pod = null; return; }
-  pod.standT = dist(world.player, pod) <= POD.radius ? pod.standT + dt : 0;
-  pod.open = pod.standT >= POD.openAfter;
+  pod.open = dist(world.player, pod) <= POD.radius;
 }
 
 export function buyFromPod(world, id) {

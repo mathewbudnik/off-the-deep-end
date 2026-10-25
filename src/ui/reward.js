@@ -1,10 +1,15 @@
-// Endless boss reward: pick one of three free augments, or skip. No DOM access at import time.
+// Endless boss reward: pick one of three free augments, or skip. After REWARD_SECONDS the first offer is taken (once). No DOM access at import time.
 import { getAugment } from "../augments.js";
-import { ensureStyle, h } from "./lab.js";
+import { ensureStyle, h, runCountdown, timeBar } from "./lab.js";
+
+export const REWARD_SECONDS = 6;
 
 export function showReward(root, offers, owned, onPick) {
   ensureStyle();
   const screen = h("div", "dl");
+  const bar = timeBar();
+  let stop = null, picked = false;
+  const choose = (id) => { if (picked) return; picked = true; stop?.(); onPick(id); };
   const body = h("div", "dl-scroll");
   body.style.cssText = "flex:1;display:flex;flex-direction:column;gap:8px";
   for (const id of offers) {
@@ -15,13 +20,14 @@ export function showReward(root, offers, owned, onPick) {
     tx.append(h("div", "nm", lvl ? `${a.name}  ·  Lv${lvl} → Lv${lvl + 1}` : a.name), h("div", "ln", a.line));
     const pick = h("button", "dl-btn", "Take");
     pick.disabled = lvl >= 3;
-    pick.addEventListener("click", () => onPick(id));
+    pick.addEventListener("click", () => choose(id));
     row.append(h("span", "ic", a.icon), tx, pick);
     body.appendChild(row);
   }
   const skip = h("button", "dl-btn alt", "Skip");
-  skip.addEventListener("click", () => onPick(null));
-  screen.append(h("div", "dl-title", "Pick one"), body, skip);
+  skip.addEventListener("click", () => choose(null));
+  screen.append(h("div", "dl-title", "Pick one"), bar.el, body, skip);
   root.appendChild(screen);
-  return { destroy: () => screen.remove() };
+  stop = runCountdown(REWARD_SECONDS, bar, () => choose(offers[0] ?? null));
+  return { destroy: () => { picked = true; stop(); screen.remove(); } };
 }

@@ -10,7 +10,7 @@ const pod = await import("../src/ui/pod.js");
 const reward = await import("../src/ui/reward.js");
 const { createGame } = await import("../src/game.js");
 const { createStorage } = await import("../src/storage.js");
-const { cardText, LAB_SECONDS, formatTime } = lab;
+const { cardText, LAB_SECONDS, formatTime, countdown } = lab;
 const { shareText } = result;
 
 test("ui modules import in Node without touching the DOM", () => {
@@ -21,15 +21,25 @@ test("ui modules import in Node without touching the DOM", () => {
   assert.equal(typeof reward.showReward, "function");
 });
 
-test("LAB_SECONDS is 40", () => assert.equal(LAB_SECONDS, 40));
+test("LAB_SECONDS is 20", () => assert.equal(LAB_SECONDS, 20));
 
-test("SHOP_SECONDS is 15", () => assert.equal(shop.SHOP_SECONDS, 15));
+test("SHOP_SECONDS is 8, CHOICE_SECONDS 5, REWARD_SECONDS 6", async () => {
+  assert.equal(shop.SHOP_SECONDS, 8);
+  assert.equal(reward.REWARD_SECONDS, 6);
+  assert.equal((await import("../src/ui/final.js")).CHOICE_SECONDS, 5);
+});
+
+test("countdown clamps and returns frac", () => {
+  assert.deepEqual(countdown(0, 0, 8), { left: 8, frac: 1 });
+  assert.deepEqual(countdown(0, 4000, 8), { left: 4, frac: 0.5 });
+  assert.deepEqual(countdown(0, 99999, 8), { left: 0, frac: 0 });
+});
 
 test("shopSecondsLeft counts down and clamps at 0", () => {
   const { shopSecondsLeft } = shop;
-  assert.equal(shopSecondsLeft(0, 0), 15);
-  assert.equal(shopSecondsLeft(0, 14001), 1);
-  assert.equal(shopSecondsLeft(0, 15000), 0);
+  assert.equal(shopSecondsLeft(0, 0), 8);
+  assert.equal(shopSecondsLeft(0, 7001), 1);
+  assert.equal(shopSecondsLeft(0, 8000), 0);
   assert.equal(shopSecondsLeft(0, 99999), 0);
 });
 

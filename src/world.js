@@ -82,6 +82,7 @@ function clearField(world) {
 
 export function startTier(world, tier) {
   world.tier = tier;
+  world.tierStartT = world.t;
   world.tierT = 0;
   world.endless = false;
   world.bossSpawned = false;
@@ -99,6 +100,7 @@ export function startTier(world, tier) {
 function rollEndlessTier(world, tier) {
   const key = world.day.seedKey;
   world.tier = tier;
+  world.tierStartT = world.t;
   world.tierT = 0;
   world.bossSpawned = false;
   world.podLanded = false;

@@ -22,7 +22,7 @@ const opened = () => {
   const spec = { tier: 1, at: 0, candidates: Array(6).fill({ x: 200, y: 300 }) };
   w.player.x = 200; w.player.y = 300;
   landPod(w, spec, podOffers(w.day.seedKey, 1));
-  tickPod(w, POD.openAfter + DT);
+  tickPod(w, DT);
   return w;
 };
 
@@ -100,20 +100,6 @@ test("podOffers are 3 distinct real augments and avoid the following shop's offe
   assert.deepEqual(podOffers("x", 2), podOffers("x", 2));
 });
 
-test("the pod opens only after standing 0.4 s inside it", () => {
-  const w = make();
-  const spec = { tier: 1, at: 0, candidates: Array(6).fill({ x: 200, y: 300 }) };
-  w.player.x = 10; w.player.y = 10;
-  landPod(w, spec, podOffers(w.day.seedKey, 1));
-  tickPod(w, 1);
-  assert.equal(w.pod.open, false);
-  w.player.x = 200; w.player.y = 300;
-  tickPod(w, 0.3);
-  assert.equal(w.pod.open, false);
-  tickPod(w, 0.15);
-  assert.equal(w.pod.open, true);
-});
-
 test("buyFromPod charges shopPrice at the current tier and consumes the pod; a second buy is refused", () => {
   const w = opened();
   const [a, b] = w.pod.offers;
@@ -145,12 +131,24 @@ test("a closed pod cannot be bought from", () => {
   assert.equal(buyFromPod(w, w.pod.offers[0]), false);
 });
 
-test("an unpicked pod despawns after 10 s", () => {
+test("pod opens on the first tick inside", () => {
+  const w = make();
+  w.player.x = 200; w.player.y = 300;
+  landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 200, y: 300 }) }, podOffers(w.day.seedKey, 1));
+  assert.equal(w.pod.open, false);
+  tickPod(w, DT);
+  assert.equal(w.pod.open, true);
+  w.player.x = 10; w.player.y = 10;
+  tickPod(w, DT);
+  assert.equal(w.pod.open, false);
+});
+
+test("pod despawns after 6 s", () => {
   const w = opened();
   w.player.x = 10; w.player.y = 10;
-  for (let t = 0; t < 9.4; t += DT) tickPod(w, DT);
+  for (let t = 0; t < 5.8; t += DT) tickPod(w, DT);
   assert.ok(w.pod);
-  tickPod(w, 0.2);
+  tickPod(w, 0.4);
   assert.equal(w.pod, null);
 });
 

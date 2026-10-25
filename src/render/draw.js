@@ -8,7 +8,7 @@ import { formatTime } from "../ui/lab.js";
 import { CHALLENGE_DEFS } from "../challenges.js";
 import { POD } from "../pods.js";
 
-const GOLD = "#ffcf5a", CREAM = "#f3ebdd", HUNT_ESCAPE = 12, HOLD_SECONDS = { holdZone: 6, untouched: 8 }, KEEP_SECONDS = 10, FRENZY = { kills: 10, span: 6 };
+const GOLD = "#ffcf5a", CREAM = "#f3ebdd", HUNT_ESCAPE = 12, HOLD_SECONDS = { holdZone: 6, untouched: 8 }, KEEP_SECONDS = 10, GO_SECONDS = 0.6, FRENZY = { kills: 10, span: 6 };
 
 // View for a canvas of cw x ch device pixels: uniform scale plus centring offset.
 export function computeView(cw, ch) {
@@ -99,13 +99,12 @@ function drawMarkers(ctx, world) {
   }
   const pod = world.pod;
   if (pod) {
-    const fill = Math.min(1, pod.standT / POD.openAfter);
     ctx.globalAlpha = pod.open ? 0.55 : 0.3; ctx.fillStyle = "#ffb25a"; circle(ctx, pod.x, pod.y, POD.radius); ctx.fill();
     ctx.globalAlpha = 1; ctx.strokeStyle = "#ffb25a"; ctx.lineWidth = 2; ctx.stroke();
-    ctx.strokeStyle = CREAM; ctx.lineWidth = 3; ctx.beginPath();
-    ctx.arc(pod.x, pod.y, POD.radius + 5, -Math.PI / 2, -Math.PI / 2 + fill * Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(pod.x - 20, pod.y + POD.radius + 10, 40, 4);
-    ctx.fillStyle = "#ffb25a"; ctx.fillRect(pod.x - 20, pod.y + POD.radius + 10, 40 * Math.max(0, pod.life / POD.life), 4);
+    if (pod.life > 1.5 || Math.floor(world.t * 8) % 2) {
+      ctx.lineWidth = 3; ctx.beginPath();
+      ctx.arc(pod.x, pod.y, POD.radius + 5, -Math.PI / 2, -Math.PI / 2 + Math.max(0, pod.life / POD.life) * Math.PI * 2); ctx.stroke();
+    }
   }
   ctx.globalAlpha = 1;
 }
@@ -153,6 +152,19 @@ function drawChallengeHud(ctx, world) {
   ctx.shadowBlur = 0; ctx.shadowColor = "transparent";
 }
 
+// "GO" (endless: "TIER N · GO") scales in and fades out over GO_SECONDS of world time after a tier starts. Visual only.
+function drawGo(ctx, world) {
+  const age = world.t - world.tierStartT;
+  if (!(age >= 0 && age < GO_SECONDS)) return;
+  const k = age / GO_SECONDS;
+  ctx.save();
+  ctx.translate(ARENA.w / 2, ARENA.h * 0.35); ctx.scale(0.6 + 0.4 * Math.min(1, k * 3), 0.6 + 0.4 * Math.min(1, k * 3));
+  ctx.globalAlpha = 1 - k * k; ctx.fillStyle = GOLD; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.shadowColor = "rgba(0,0,0,0.9)"; ctx.shadowBlur = 8; ctx.font = "900 56px system-ui, sans-serif";
+  ctx.fillText(world.endless ? `TIER ${world.tier} · GO` : "GO", 0, 0);
+  ctx.restore();
+}
+
 function drawHud(ctx, world) {
   const p = world.player;
   ctx.textBaseline = "top"; ctx.fillStyle = "#f3ebdd"; ctx.font = "700 12px system-ui, sans-serif";
@@ -194,6 +206,7 @@ export function draw(ctx, world, view, pool) {
   drawPlayer(ctx, world);
   if (pool) pool.draw(ctx);
   drawHud(ctx, world);
+  drawGo(ctx, world);
   ctx.restore();
 }
 
