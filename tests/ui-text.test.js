@@ -6,6 +6,10 @@ import { REACTIONS } from "../src/reactions.js";
 const lab = await import("../src/ui/lab.js");
 const shop = await import("../src/ui/shop.js");
 const result = await import("../src/ui/result.js");
+const pod = await import("../src/ui/pod.js");
+const reward = await import("../src/ui/reward.js");
+const { createGame } = await import("../src/game.js");
+const { createStorage } = await import("../src/storage.js");
 const { cardText, LAB_SECONDS, formatTime } = lab;
 const { shareText } = result;
 
@@ -13,6 +17,8 @@ test("ui modules import in Node without touching the DOM", () => {
   assert.equal(typeof lab.showLab, "function");
   assert.equal(typeof shop.showShop, "function");
   assert.equal(typeof result.showResult, "function");
+  assert.equal(typeof pod.showPodBar, "function");
+  assert.equal(typeof reward.showReward, "function");
 });
 
 test("LAB_SECONDS is 40", () => assert.equal(LAB_SECONDS, 40));
@@ -34,18 +40,29 @@ test("formatTime gives m:ss", () => {
   assert.equal(formatTime(0), "0:00");
 });
 
-test("shareText for a cleared run with overtime", () => {
+test("shareText for a cleared run with endless", () => {
   const build = ["prism-splitter", "pocket-boom", "needle-nose"];
   const icons = build.map((id) => getAugment(id).icon).join("");
   assert.equal(
-    shareText({ key: "2026-10-24", build, tierReached: 6, cleared: true, clearTime: 372, overtime: 100 }),
-    `Daily Lab 2026-10-24\nBuild: ${icons}\nCleared 6:12 · overtime 1:40`
+    shareText({ key: "2026-10-24", build, tierReached: 6, cleared: true, clearTime: 372, endless: { tier: 8, bosses: 2 } }),
+    `Daily Lab 2026-10-24\nBuild: ${icons}\nCleared 6:12 · Endless: tier 8, bosses beaten 2`
   );
 });
 
-test("shareText for a cleared run without overtime omits it", () => {
+test("shareText for a cleared run without endless omits it", () => {
   const t = shareText({ key: "2026-10-24", build: ["rage-juice"], tierReached: 6, cleared: true, clearTime: 372 });
   assert.ok(t.endsWith("Cleared 6:12"));
+});
+
+test("shareText handles a v1 result with overtime", () => {
+  const t = shareText({ key: "2026-10-24", build: ["rage-juice"], tierReached: 6, cleared: true, clearTime: 372, overtime: 100 });
+  assert.ok(t.endsWith("\nCleared 6:12"));
+});
+
+test("a v1 attempt record without v still locks the day", () => {
+  const raw = new Map([["dailylab:2026-10-24", JSON.stringify({ started: true, result: { key: "2026-10-24", build: [], tierReached: 6, cleared: true, clearTime: 372, overtime: 40 } })]]);
+  const backend = { getItem: (k) => raw.get(k) ?? null, setItem: (k, v) => raw.set(k, v) };
+  assert.equal(createGame("2026-10-24", createStorage(backend)).state, "locked");
 });
 
 test("shareText for a death shows the tier and no time", () => {

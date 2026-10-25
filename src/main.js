@@ -11,6 +11,9 @@ import { REACTIONS } from "./reactions.js";
 import { showLab, ensureStyle, h } from "./ui/lab.js";
 import { showShop } from "./ui/shop.js";
 import { showResult } from "./ui/result.js";
+import { showPodBar } from "./ui/pod.js";
+import { showReward } from "./ui/reward.js";
+import { buyFromPod } from "./pods.js";
 
 const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -55,7 +58,6 @@ function sync() {
   shown = game.state;
   screen?.destroy();
   screen = null;
-  if (shown === "reward") { game.takeReward(null); sync(); return; } // placeholder until the reward screen (Task 10)
   readInput.enabled = shown === "fight" || shown === "endless";
   if (shown === "lab") {
     screen = showLab(ui, game.day, (owned) => { game.release(owned); sync(); startLoop(); });
@@ -63,6 +65,8 @@ function sync() {
     const w = game.world;
     screen = showShop(ui, { offers: game.day.shops[w.tier - 1], tier: w.tier, key: game.key, wallet: w.wallet, owned: game.owned, mythicPreview: game.day.mythicPreview },
       () => { game.shopDone(); sync(); });
+  } else if (shown === "reward") {
+    screen = showReward(ui, game.rewardOffers, game.owned, (id) => { game.takeReward(id); sync(); });
   } else if (shown === "finalChoice") {
     screen = showFinalChoice();
   } else if (shown === "result") {
@@ -74,7 +78,7 @@ function sync() {
 
 function showFinalChoice() {
   const box = h("div", "dl dl-final");
-  const go = h("button", "dl-btn", "Keep going (endless)");
+  const go = h("button", "dl-btn", "Continue (endless)");
   const stop = h("button", "dl-btn alt", "End run");
   box.append(h("div", "dl-title", "Boss down!"), go, stop);
   ui.appendChild(box);
@@ -100,6 +104,18 @@ function showBanner(id) {
   setTimeout(() => b.remove(), 1600);
 }
 
+// Pod bar: open while the player stands in a live pod; rebuilt if the pod changes.
+let podBar = null, podBarFor = null;
+function syncPodBar(w) {
+  const pod = w.pod?.open && !w.pod.bought ? w.pod : null;
+  if (pod !== podBarFor) {
+    podBar?.destroy();
+    podBar = pod ? showPodBar(ui, { offers: pod.offers, tier: w.tier, wallet: w.wallet, owned: game.owned }, (id) => { buyFromPod(w, id); }) : null;
+    podBarFor = pod;
+  }
+  podBar?.update();
+}
+
 // ---- frame loop ----
 function frame(dt) {
   const w = game.world;
@@ -109,6 +125,8 @@ function frame(dt) {
   w.events.damage.length = 0;
   pool.update(dt);
   if (w.events.firstReaction) { showBanner(w.events.firstReaction); w.events.firstReaction = null; }
+  if (w.events.challenge) { w.hud = { since: w.t, kind: w.events.challenge.status }; w.events.challenge = null; }
+  syncPodBar(w);
   draw(ctx, w, view, pool);
   if (dpr) drawStick(ctx, readInput.stick, readInput.stickRadius, dpr);
   sync();
@@ -129,5 +147,5 @@ function startLoop() {
 
 resize();
 sync();
-if (sim) { window.__game = game; window.__start = startLoop; window.__frame = frame; import("./harness.js").then((m) => { window.__simulateRun = m.simulateRun; }); }
+if (sim) { window.__game = game; window.__start = startLoop; window.__frame = frame; window.__challenges = import("./challenges.js"); import("./harness.js").then((m) => { window.__simulateRun = m.simulateRun; }); }
 else if (game.world) startLoop();

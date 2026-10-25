@@ -4,11 +4,11 @@ import { ensureStyle, h, formatTime } from "./lab.js";
 
 export { formatTime };
 
-// result = { key, build: id[], tierReached, cleared, clearTime?, overtime?, reactions?: string[] }
+// result = { key, build: id[], tierReached, cleared, clearTime?, endless?: { tier, bosses }, reactions?: string[] }
 export function shareText(result) {
   const icons = result.build.map((id) => getAugment(id)?.icon ?? "").join("") || "(none)";
   const last = result.cleared
-    ? `Cleared ${formatTime(result.clearTime ?? 0)}${result.overtime != null ? ` · overtime ${formatTime(result.overtime)}` : ""}`
+    ? `Cleared ${formatTime(result.clearTime ?? 0)}${result.endless ? ` · Endless: tier ${result.endless.tier}, bosses beaten ${result.endless.bosses}` : ""}`
     : `Tier ${result.tierReached}`;
   return `Daily Lab ${result.key}\nBuild: ${icons}\n${last}`;
 }
