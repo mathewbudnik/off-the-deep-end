@@ -139,7 +139,7 @@ body { max-width: 1300px; margin: 0 auto; padding: 12px; }
     <div class="dev-header">
       <div>
         <div class="dev-title">🧪 DEV LAB & SYNERGY SANDBOX</div>
-        <div class="dev-subtitle">Build any custom loadout · Test all 12 Pair Reactions & 4 Transformations</div>
+        <div class="dev-subtitle"><b style="color:var(--cool);">● 2D ENHANCEMENTS ACTIVE:</b> Water Ripples, Trailing Tentacles, Debris Physics, Alarm Beam & Hitstop</div>
       </div>
       <button class="dev-btn secondary" id="devResetBtn" style="font-size:10px;padding:4px 8px;">Reset All</button>
     </div>
@@ -422,6 +422,37 @@ function drawSubjectRaw(c,x,y,k,muts,t,fx,fy,grow=1,newest=null,o={}){
   c.save();c.translate(x,y);c.imageSmoothingEnabled=false;
   const circ=(px,py,r,fill,stroke,lw)=>{c.beginPath();c.arc(px,py,Math.max(0,r),0,6.283);if(fill){c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.lineWidth=lw||2*k;c.stroke()}};
   // behind the body
+  // 8 procedural trailing tentacles that ripple with movement
+  {
+    const fm2 = Math.hypot(fx, fy) || 1;
+    const ufx = fx / fm2, ufy = fy / fm2;
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * 6.283;
+      const baseAng = Math.atan2(ufy, ufx) + Math.PI + (i - 3.5) * 0.38;
+      const bx = Math.cos(baseAng) * R * 0.75;
+      const by = Math.sin(baseAng) * R * 0.75 + R * 0.25;
+      const wave = Math.sin(t * 14 + i * 0.9) * 3 * k;
+      const midX = bx - ufx * R * 0.8 + -ufy * wave;
+      const midY = by - ufy * R * 0.8 + ufx * wave;
+      const tipX = midX - ufx * R * 0.9;
+      const tipY = midY - ufy * R * 0.9;
+
+      c.strokeStyle = '#0b0b0b';
+      c.lineWidth = 5.5 * k;
+      c.beginPath();
+      c.moveTo(bx, by);
+      c.quadraticCurveTo(midX, midY, tipX, tipY);
+      c.stroke();
+
+      c.strokeStyle = '#ff6b42';
+      c.lineWidth = 3.2 * k;
+      c.stroke();
+
+      c.fillStyle = '#ffcf5a';
+      c.fillRect(midX - 1 * k, midY - 1 * k, 2 * k, 2 * k);
+    }
+  }
   if(has('afterimage')){const s=g('afterimage');c.globalAlpha=.25*s;circ(-fx*R*.9,-fy*R*.9,R*.9,'#ff9a70');c.globalAlpha=.12*s;circ(-fx*R*1.8,-fy*R*1.8,R*.9,'#ff9a70');c.globalAlpha=1}
   if(has('echo')){const s=g('echo'),j=Math.sin(t*23)>.6?2*k:0;c.globalAlpha=.5*s;circ(3*k+j,-3*k,R+3*k,'#b58cff');c.globalAlpha=1}
   if(has('tentacle')){const s=g('tentacle'),sw=Math.sin(t*5)*.6;c.strokeStyle='#0b0b0b';c.lineWidth=7*k;c.lineCap='round';c.beginPath();c.moveTo(R*.4,R*.3);c.quadraticCurveTo(R*(1.4+sw*.3)*s,R*(-.2+sw)*s,R*(1.9)*s,R*(-.9+sw*.8)*s);c.stroke();c.strokeStyle='#e8603a';c.lineWidth=4.5*k;c.stroke();c.fillStyle='#ffb3c7';for(let i=1;i<4;i++){const q=i/4;c.fillRect(R*(.4+1.4*q)*s-1*k,R*(.3-1.1*q+sw*.6*q)*s,2*k,2*k)}}
@@ -488,7 +519,44 @@ $('dash').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagatio
 
 // ---------- game state ----------
 let state='title',S,P,enemies,darts,eshots,booms,pending,rings,parts,spores,clones,puddles,nums,bolts,holes,decoys,floor,ft,kills,picks,skipped,shake,lastHitBy,spawnR,spawnAcc,shotN,sporeT,banner,clock=0,inj=null,hs=0,lastHs=0,flashRed=0,seen,forms,elite,introT=0,bigText=null,draftQueue=[];
+
+// ---------- Dynamic 2D Juice & Sinking Lab Systems ----------
+let ripples = [];
+function addRipple(x, y, maxR = 24, lw = 1.5) {
+  ripples.push({ x, y, r: 2, maxR, alpha: 0.8, lw });
+}
+
+let debris = [];
+const DEBRIS_TYPES = [
+  { type: 'vial', w: 6, h: 14, color: '#ff4d6d' },
+  { type: 'barrel', w: 12, h: 12, color: '#ffcf5a' },
+  { type: 'clipboard', w: 10, h: 14, color: '#e6ece9' },
+  { type: 'glass', w: 7, h: 7, color: '#3dd4b5' }
+];
+
+function initDebris() {
+  debris = [];
+  for (let i = 0; i < 20; i++) {
+    const t = DEBRIS_TYPES[Math.floor(Math.random() * DEBRIS_TYPES.length)];
+    debris.push({
+      x: 30 + Math.random() * (W - 60),
+      y: 30 + Math.random() * (H - 60),
+      vx: (Math.random() - 0.5) * 5,
+      vy: (Math.random() - 0.5) * 5,
+      rot: Math.random() * 6.28,
+      vrot: (Math.random() - 0.5) * 1.5,
+      type: t.type, w: t.w, h: t.h, color: t.color
+    });
+  }
+}
+
+let wireSparks = [], nextSparkTime = 0;
+let hitstopFrames = 0;
+let alarmAngle = 0;
+let stepRippleTimer = 0;
+
 function reset(){
+  initDebris(); ripples = []; wireSparks = []; hitstopFrames = 0;
   S={rate:.32,dmg:1,bounces:0,dashCd:1.6,dashLen:.14,echo:1};
   P={x:W/2,y:H/2,hr:6,hp:5,max:5,inv:0,fire:0,dash:0,dashT:0,dx:0,dy:1,walked:0,anim:0,hitT:0,slapT:0,wbT:0,gravT:3};
   enemies=[];darts=[];eshots=[];booms=[];pending=[];rings=[];parts=[];spores=[];clones=[];puddles=[];nums=[];bolts=[];holes=[];decoys=[];
@@ -537,8 +605,17 @@ function lash(x,y,ang){const len=150,ex=x+Math.cos(ang)*len,ey=y+Math.sin(ang)*l
   for(const e of enemies){if(e.dead)continue;const t=Math.max(0,Math.min(1,((e.x-x)*(ex-x)+(e.y-y)*(ey-y))/(len*len)));const px=x+(ex-x)*t,py=y+(ey-y)*t;if((e.x-px)**2+(e.y-py)**2<(e.r+7)**2){onHit(e,S.dmg*1.6,null)}}}
 
 function dmgNum(x,y,v){if(nums.length>=45||v<1)return;nums.push({x:x+(Math.random()-.5)*8,y,v:Math.round(v*10)/10,l:.6,big:v>=5})}
-function hurt(e,amt){if(e.dead||e.spawnT>0)return;e.hp-=amt;e.flash=.08;e.sq=1;dmgNum(e.x,e.y-e.r,amt);if(e.hp<=0)kill(e)}
+
+function hurt(e,amt){
+  if(e.dead||e.spawnT>0)return;
+  addRipple(e.x, e.y, 18, 1.5);
+e.hp-=amt;e.flash=.08;e.sq=1;dmgNum(e.x,e.y-e.r,amt);if(e.hp<=0)kill(e)}
+
 function kill(e){
+  hitstopFrames = (e.t == 'elite' ? 5 : 3);
+  shake = Math.max(shake, 3.5);
+  addRipple(e.x, e.y, 36, 2.5);
+
   buzz(e.t=='elite'?80:8,e.t=='elite'?0:150);
   stampSplat(e);
   e.dead=true;kills++;SFX.pop(e.t);
@@ -584,14 +661,31 @@ function tryDash(){
   if(formOf('zap')){const near=enemies.filter(e=>!e.dead).slice(0,8);near.forEach(e=>chain(e,2,3*S.dmg))}
 }
 
+
 function update(dt){
+  // 1. Hitstop: micro-freeze on impactful kills
+  if(hitstopFrames > 0) {
+    hitstopFrames--;
+    return;
+  }
+  alarmAngle += dt * 1.5;
+
   ft+=dt;decBudget=12;scorchBudget=2;sparkB=4;
   decFade+=dt;if(decFade>=.5){decFade=0;fadeDecals()}
   let mx=0,my=0;
   if(keys['a']||keys['arrowleft'])mx--;if(keys['d']||keys['arrowright'])mx++;if(keys['w']||keys['arrowup'])my--;if(keys['s']||keys['arrowdown'])my++;
   if(joy){const m=Math.hypot(joy.dx,joy.dy);if(m>6){const k=Math.min(1,m/40);mx=joy.dx/m*k;my=joy.dy/m*k}}
   const mm=Math.hypot(mx,my);if(mm>1){mx/=mm;my/=mm}
-  if(mm>.05){P.dx=mx;P.dy=my;P.anim+=dt}
+
+  if(mm>.05){
+    P.dx=mx;P.dy=my;P.anim+=dt;
+    stepRippleTimer += dt;
+    if(stepRippleTimer >= 0.22) {
+      stepRippleTimer = 0;
+      addRipple(P.x, P.y + 4, 16, 1.2);
+    }
+  }
+
   if(P.dashT>0){P.dashT-=dt;P.x+=P.ddx*560*dt;P.y+=P.ddy*560*dt;
     if(has('twitch'))for(const e of enemies){if(e.dead||e.rammed===P.dashN)continue;if((e.x-P.x)**2+(e.y-P.y)**2<(e.r+20)**2){e.rammed=P.dashN;hurt(e,6*S.dmg);const sd=(e.x-P.x)*-P.ddy+(e.y-P.y)*P.ddx>=0?1:-1;e.x+=-P.ddy*sd*24;e.y+=P.ddx*sd*24}}
    parts.push({x:P.x,y:P.y,vx:0,vy:0,l:.2,c:'#ff7a45'});(P.trail||(P.trail=[])).push({x:P.x,y:P.y,t:clock});if(P.trail.length>8)P.trail.shift()}
@@ -834,7 +928,18 @@ function deathPop(e){const T=ETYPE[e.t],P2=(n,o)=>{for(let i=0;i<n;i++){const a=
   else if(e.t=='drone')P2(12,{sp:230,l:.25,c:['#6ff0ff','#ffffff'],s:2});
   else if(e.t=='page')P2(6,{sp:70,l:1,c:['#e6f2f0','#c3d8d4'],s:4,g:30});
   else P2(14,{sp:180,l:.5,c:['#9fe8cc','#5ccf5a'],s:4,g:120})}
+
 function drawEnemy(e){
+  // White Hit Flash on hit
+  if(e.flash > 0) {
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(e.x, e.y, e.r * 1.25, 0, 6.283);
+    ctx.fill();
+    ctx.restore();
+  }
+
   // vent spawn: the enemy squeezes out of the wall grate, squashed and wobbling, then pops free
   if(e.spawnT>0){const k=1-e.spawnT/.45,side=e.x<W/2?-1:1;
     ctx.fillStyle='#0a0d10';ctx.fillRect(Math.round(e.x-7),Math.round(e.y-5),14,10);ctx.strokeStyle=`rgba(63,215,224,${.5+.3*Math.sin(clock*30)})`;ctx.lineWidth=1.5;ctx.strokeRect(Math.round(e.x-7),Math.round(e.y-5),14,10);
@@ -911,6 +1016,66 @@ function draw(){
   else{const sx=shake&&!reduce?(Math.random()-.5)*shake:0,sy=shake&&!reduce?(Math.random()-.5)*shake:0;ctx.translate(sx,sy)}
   drawFloor();
   ctx.drawImage(DEC,0,0);
+
+  // --- Dynamic 2D Sinking Lab Juice Layers ---
+  // A. Water Ripples beneath all bodies
+  for(let i = ripples.length - 1; i >= 0; i--) {
+    const r = ripples[i];
+    ctx.strokeStyle = `rgba(61, 212, 181, ${r.alpha * 0.55})`;
+    ctx.lineWidth = r.lw;
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, r.r, 0, 6.283);
+    ctx.stroke();
+    r.r += 48 / 60;
+    r.alpha = Math.max(0, 1 - r.r / r.maxR);
+    if(r.r >= r.maxR) ripples.splice(i, 1);
+  }
+
+  // B. Floating Lab Debris (Bobs & scatters from player)
+  for(const d of debris) {
+    d.x += d.vx * (1/60); d.y += d.vy * (1/60);
+    d.rot += d.vrot * (1/60);
+    d.vx *= 0.96; d.vy *= 0.96;
+    const pdx = d.x - P.x, pdy = d.y - P.y, pDist = Math.hypot(pdx, pdy);
+    if(pDist < 26) {
+      d.vx += (pdx / pDist) * 120;
+      d.vy += (pdy / pDist) * 120;
+      addRipple(d.x, d.y, 10, 1);
+    }
+    if(d.x < 15 || d.x > W - 15) d.vx *= -1;
+    if(d.y < 15 || d.y > H - 15) d.vy *= -1;
+
+    ctx.save();
+    ctx.translate(d.x, d.y);
+    ctx.rotate(d.rot);
+    ctx.fillStyle = d.color;
+    if(d.type === 'vial') {
+      ctx.fillRect(-2, -5, 4, 10);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(-1.5, -6, 3, 2);
+    } else if(d.type === 'barrel') {
+      ctx.beginPath(); ctx.arc(0, 0, 5, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = '#22323a'; ctx.lineWidth = 1.5; ctx.stroke();
+    } else {
+      ctx.fillRect(-d.w/2, -d.h/2, d.w, d.h);
+    }
+    ctx.restore();
+  }
+
+  // C. Emergency Rotating Alarm Klaxon Light Beam
+  ctx.save();
+  ctx.translate(W/2, H/2);
+  ctx.rotate(alarmAngle);
+  const grad = ctx.createRadialGradient(0, 0, 10, 0, 0, 320);
+  grad.addColorStop(0, 'rgba(255, 60, 40, 0.16)');
+  grad.addColorStop(0.5, 'rgba(255, 60, 40, 0.05)');
+  grad.addColorStop(1, 'rgba(255, 60, 40, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.arc(0, 0, 320, -0.4, 0.4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
   if(state=='collapse')drawCracks();
   for(const p of puddles){ctx.globalAlpha=Math.min(1,p.l)*.75;ctx.fillStyle='#1c0f26';ctx.beginPath();ctx.ellipse(p.x,p.y,p.r,p.r*.6,0,0,6.283);ctx.fill();ctx.globalAlpha=1}
   for(const h of holes){const k=Math.min(1,(1.4-h.l)*3);ctx.fillStyle='rgba(181,140,255,.25)';ctx.beginPath();ctx.arc(h.x,h.y,120*k,0,6.283);ctx.fill();ctx.fillStyle='#05060a';ctx.beginPath();ctx.arc(h.x,h.y,14*k,0,6.283);ctx.fill();ctx.strokeStyle='#b58cff';ctx.lineWidth=2;ctx.stroke()}
