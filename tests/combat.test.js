@@ -147,6 +147,16 @@ test("a kill awards coins and xp exactly once", () => {
   assert.ok(t.dead);
 });
 
+test("onKill appends {t,id,near} to world.killLog", () => {
+  const t = enemy("a", 30, 40, { hp: 1 });
+  const w = makeWorld({ enemies: [t] });
+  w.t = 7;
+  w.killLog = [];
+  onKill(w, t);
+  onKill(w, t);
+  assert.deepEqual(w.killLog, [{ t: 7, id: "a", near: 50 }]);
+});
+
 test("heal on kill is capped at max hp and level factor scales hook numbers", () => {
   const dead = enemy("d", 0, 0, { hp: 0 });
   const w = makeWorld({ owned: [["fountain-fangs", 2]], enemies: [dead] });

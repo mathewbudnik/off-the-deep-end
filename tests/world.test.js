@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, startTier, startOvertime, update } from "../src/world.js";
+import { createWorld, startTier, startOvertime, update, spawnEnemy } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
 import { TIER_SECONDS, FINAL_TIER, OVERTIME_MAX_SECONDS } from "../src/waves.js";
 import { applyDamage } from "../src/combat.js";
+import { coinScale } from "../src/economy.js";
+import { ENEMY_TYPES } from "../src/waves.js";
 
 const DT = 1 / 60;
 const idle = { mx: 0, my: 0, dash: false };
@@ -156,4 +158,22 @@ test("spawn positions do not depend on combat rng use", () => {
   const pos = (w) => w.enemies.slice(0, 5).map((e) => [e.x, e.y]);
   assert.equal(a.enemies.length >= 5, true);
   assert.deepEqual(pos(a), pos(b));
+});
+
+test("tier-3 enemies carry coinScale(3) times their base coins", () => {
+  const w = make();
+  startTier(w, 3);
+  for (const type of Object.keys(ENEMY_TYPES)) {
+    const e = spawnEnemy(w, type, 1, 1);
+    assert.equal(e.coins, Math.max(1, Math.round(ENEMY_TYPES[type].coins * coinScale(3))), type);
+  }
+  assert.equal(spawnEnemy(w, "swarmer", 1, 1).coins, 3); // 2 x 1.44
+});
+
+test("killLog is trimmed to the last 64 kills", () => {
+  const w = god(make());
+  w.killLog.push(...Array.from({ length: 100 }, (_, i) => ({ t: i, id: i, near: 0 })));
+  update(w, DT, idle);
+  assert.equal(w.killLog.length, 64);
+  assert.equal(w.killLog.at(-1).id, 99);
 });

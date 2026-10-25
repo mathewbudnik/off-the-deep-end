@@ -5,7 +5,7 @@
 // session = clearTime (or time of death) + LAB_SECONDS + 7 x SHOP_SECONDS (estimate of menu time).
 import { createGame } from "./game.js";
 import { createStorage } from "./storage.js";
-import { createLabWallet, labBuy, shopBuy, reroll, priceOf } from "./economy.js";
+import { createLabWallet, labBuy, shopBuy, reroll, priceOf, shopPrice } from "./economy.js";
 import { getAugment } from "./augments.js";
 import { rerollOffers } from "./daily.js";
 import { rngFor } from "./rng.js";
@@ -39,17 +39,17 @@ export function autopilot(world) {
   return { mx, my, dash: close >= CROWD_N };
 }
 
-const cost = (id) => priceOf(id);
+const labCost = (id) => priceOf(id);
 const ids = (list) => list.filter((id) => getAugment(id));
 
-function buyLoop(pickFn, buy, wallet, field, owned, pool) {
+function buyLoop(pickFn, buy, wallet, field, owned, pool, cost = labCost) {
   for (let guard = 0; guard < 40; guard++) {
     const id = pickFn(pool.filter((i) => (owned.get(i) || 0) < 3 && cost(i) <= wallet[field]));
     if (!id || !buy(wallet, owned, id)) break;
   }
 }
 
-const cheapestPick = (owned) => (cands) => {
+const cheapestPick = (owned, cost = labCost) => (cands) => {
   const up = cands.filter((i) => owned.has(i));
   const from = up.length ? up : cands;
   return from.slice().sort((a, b) => cost(a) - cost(b) || (a < b ? -1 : 1))[0];
@@ -58,11 +58,14 @@ const cheapestPick = (owned) => (cands) => {
 const STRATEGIES = {
   greedyCheap: {
     lab: (day, w, owned) => buyLoop(cheapestPick(owned), labBuy, w, "credits", owned, ids(day.labPool)),
-    shop: (offers, w, owned) => buyLoop(cheapestPick(owned), shopBuy, w, "coins", owned, ids(offers)),
+    shop: (offers, w, owned, tier) => {
+      const cost = (i) => shopPrice(i, tier);
+      buyLoop(cheapestPick(owned, cost), (w2, o, id) => shopBuy(w2, o, id, tier), w, "coins", owned, ids(offers), cost);
+    },
   },
   saveForBig: {
     lab: (day, w, owned) => {
-      const best = ids(day.labPool).filter((i) => cost(i) <= w.credits)
+      const best = ids(day.labPool).filter((i) => labCost(i) <= w.credits)
         .sort((a, b) => TIER_RANK[getAugment(b).tier] - TIER_RANK[getAugment(a).tier] || (a < b ? -1 : 1))[0];
       if (best) labBuy(w, owned, best);
       buyLoop(cheapestPick(owned), labBuy, w, "credits", owned, ids(day.labPool));
@@ -71,31 +74,32 @@ const STRATEGIES = {
     // From SPEND_FROM_TIER on, if that finds nothing it takes the best affordable offer of the first roll
     // (hoarding to the end would waste the coins).
     shop: (offers, w, owned, tier, key) => {
+      const cost = (i) => shopPrice(i, tier);
       const wanted = (list, minRank) => ids(list)
         .filter((i) => TIER_RANK[getAugment(i).tier] >= minRank && (owned.get(i) || 0) < 3 && cost(i) <= w.coins)
         .sort((a, b) => TIER_RANK[getAugment(b).tier] - TIER_RANK[getAugment(a).tier] || (a < b ? -1 : 1))[0];
       let list = offers, bought = false, rerolls = 0;
       for (let guard = 0; guard < 100; guard++) {
         const id = wanted(list, 2);
-        if (id) { shopBuy(w, owned, id); bought = true; continue; }
-        if (rerolls >= MAX_REROLLS || !reroll(w)) break;
+        if (id) { shopBuy(w, owned, id, tier); bought = true; continue; }
+        if (rerolls >= MAX_REROLLS || !reroll(w, tier)) break;
         list = rerollOffers(key, tier, ++rerolls); // only a paid reroll refreshes the offers; the loop then examines them
       }
       const fallback = tier >= SPEND_FROM_TIER && !bought && wanted(offers, 0);
-      if (fallback) shopBuy(w, owned, fallback);
+      if (fallback) shopBuy(w, owned, fallback, tier);
     },
   },
 };
 
 function randomStrategy(key, seed) {
   const rng = rngFor(key, "strategy" + seed);
-  const go = (buy, field) => (pool, w, owned) => {
+  const go = (buy, field, cost) => (pool, w, owned, tier) => {
     const order = pool.slice();
     for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-    for (const id of order) if (rng() < 0.7 && (owned.get(id) || 0) < 3 && cost(id) <= w[field]) buy(w, owned, id);
+    for (const id of order) if (rng() < 0.7 && (owned.get(id) || 0) < 3 && cost(id, tier) <= w[field]) buy(w, owned, id, tier);
   };
-  const lab = go(labBuy, "credits"), shop = go(shopBuy, "coins");
-  return { lab: (day, w, owned) => lab(ids(day.labPool), w, owned), shop: (offers, w, owned) => shop(ids(offers), w, owned) };
+  const lab = go(labBuy, "credits", labCost), shop = go(shopBuy, "coins", shopPrice);
+  return { lab: (day, w, owned) => lab(ids(day.labPool), w, owned), shop: (offers, w, owned, tier) => shop(ids(offers), w, owned, tier) };
 }
 
 export function simulateRun(key, strategy, seed = 0, opts = {}) {

@@ -15,12 +15,12 @@
 // world.bonusMaxHp (default 0) is added to stats.maxHp each frame: a test/harness hook for god builds.
 import { rngFor } from "./rng.js";
 import { buildStats } from "./augments.js";
-import { createRunWallet } from "./economy.js";
+import { coinScale, createRunWallet } from "./economy.js";
 import { onDash, resolveHit, applyDamage, tickEffects } from "./combat.js";
 import { ENEMY_TYPES, FINAL_TIER, finalEscalation, OVERTIME_MAX_SECONDS, TIER_SECONDS, bossWave, overtimePlan, pickType, tierPlan } from "./waves.js";
 
 export const ARENA = { w: 360, h: 640 };
-const EVENT_CAP = 300;
+const EVENT_CAP = 300, KILL_LOG_CAP = 64;
 const PLAYER_RADIUS = 10, SHOT_SPEED = 520, ENEMY_SHOT_SPEED = 180;
 const DASH_TIME = 0.18, DASH_SPEED = 3.2, IFRAMES = 0.3;
 const HELPER_ORBIT = 40;
@@ -51,7 +51,7 @@ export function createWorld(day, owned, rng) {
     day, rng, spawnRng: rngFor(day.seedKey, "spawns"), owned, t: 0, runTime: 0, tier: 1, tierT: 0, overtime: false, overtimeT: 0, state: "fight",
     tiersSurvived: 0, kills: 0, clearTime: null, bonusMaxHp: 0,
     wallet: createRunWallet(), player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1 },
-    enemies: [], shots: [], enemyShots: [], effects: [], helpers: [],
+    enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
     events: { firstReaction: null, seen: new Set(), damage: [] },
     nextId: 1, spawnAcc: 0, fireT: 0, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], bossSpawned: false,
   };
@@ -94,7 +94,7 @@ export function spawnEnemy(world, type, hpMult, dmgMult) {
   const x = edge === 0 ? -m : edge === 1 ? ARENA.w + m : along * ARENA.w;
   const y = edge === 2 ? -m : edge === 3 ? ARENA.h + m : along * ARENA.h;
   const hp = def.hp * hpMult;
-  const e = { id: world.nextId++, type, x, y, hp, maxHp: hp, radius: def.radius, coins: def.coins, xp: def.xp, status: {}, dmg: def.damage * dmgMult, dmgMult, fireT: def.fireEvery || 0 };
+  const e = { id: world.nextId++, type, x, y, hp, maxHp: hp, radius: def.radius, coins: Math.max(1, Math.round(def.coins * coinScale(world.tier))), xp: def.xp, status: {}, dmg: def.damage * dmgMult, dmgMult, fireT: def.fireEvery || 0 };
   if (def.lunge) Object.assign(e, { mode: "chase", modeT: 0, lx: 0, ly: 0, hitThisLunge: false });
   world.enemies.push(e);
   return e;
@@ -261,6 +261,7 @@ export function update(world, dt, input) {
 
   const d = world.events.damage;
   if (d.length > EVENT_CAP) d.splice(0, d.length - EVENT_CAP);
+  if (world.killLog.length > KILL_LOG_CAP) world.killLog.splice(0, world.killLog.length - KILL_LOG_CAP);
   if (world.overtime && world.overtimeT >= OVERTIME_MAX_SECONDS) world.player.hp = 0; // hard cap backstop
   if (world.player.hp <= 0) { world.player.hp = 0; world.state = "dead"; return; }
   if (world.overtime || world.tierT < TIER_SECONDS) return;

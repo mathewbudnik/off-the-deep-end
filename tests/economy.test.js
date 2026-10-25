@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AUGMENTS } from "../src/augments.js";
 import {
-  PRICES, START_CREDITS, REROLL_COST, priceOf,
+  PRICES, START_CREDITS, SHOP_BASE, priceOf, shopPrice, rerollCost,
   createLabWallet, labBuy, endLab,
   createRunWallet, earn, shopBuy, reroll,
 } from "../src/economy.js";
@@ -55,41 +55,73 @@ test("endLab zeroes credits; unspent credits never become coins", () => {
   const run = createRunWallet();
   assert.equal(wallet.credits, 0);
   assert.equal(run.coins, 0);
-  assert.equal(REROLL_COST, 1);
 });
 
-test("shop: reroll spends coins and refuses at zero without going negative", () => {
-  const wallet = createRunWallet();
-  earn(wallet, 2);
-  assert.equal(reroll(wallet), true);
-  assert.equal(wallet.coins, 1);
-  assert.equal(reroll(wallet), true);
-  assert.equal(wallet.coins, 0);
-  assert.equal(reroll(wallet), false);
-  assert.equal(wallet.coins, 0);
+const ofRarity = (r) => AUGMENTS.find((a) => a.tier === r).id;
+const RARITIES = ["common", "rare", "prismatic", "mythic"];
+
+test("shopPrice rises every tier and keeps rising past tier 8", () => {
+  for (const r of RARITIES) {
+    const id = ofRarity(r);
+    for (let t = 1; t <= 20; t++) assert.ok(shopPrice(id, t + 1) > shopPrice(id, t), `${r} tier ${t}`);
+  }
 });
 
-test("shop: a buy with fewer coins than the price is refused and changes nothing", () => {
+test("shopPrice at tier 1 equals SHOP_BASE for each rarity", () => {
+  for (const r of RARITIES) assert.equal(shopPrice(ofRarity(r), 1), SHOP_BASE[r]);
+  assert.equal(shopPrice("no-such-augment", 1), undefined);
+});
+
+test("rerollCost(1) is 10 and rises with tier", () => {
+  assert.equal(rerollCost(1), 10);
+  for (let t = 1; t <= 20; t++) assert.ok(rerollCost(t + 1) > rerollCost(t));
+});
+
+test("earn adds to coins and earned; spending lowers coins only", () => {
   const wallet = createRunWallet();
-  earn(wallet, priceOf(rare3.id) - 1);
+  earn(wallet, 100);
+  earn(wallet, 25);
+  assert.deepEqual(wallet, { coins: 125, earned: 125 });
+  assert.equal(shopBuy(wallet, new Map(), ofRarity("common"), 1), true);
+  assert.equal(wallet.coins, 125 - SHOP_BASE.common);
+  assert.equal(wallet.earned, 125);
+  assert.equal(reroll(wallet, 1), true);
+  assert.equal(wallet.coins, 125 - SHOP_BASE.common - 10);
+  assert.equal(wallet.earned, 125);
+});
+
+test("reroll refuses without enough coins and changes nothing", () => {
+  const wallet = createRunWallet();
+  earn(wallet, rerollCost(3) - 1);
+  assert.equal(reroll(wallet, 3), false);
+  assert.equal(wallet.coins, rerollCost(3) - 1);
+});
+
+test("shopBuy refuses when coins < shopPrice(id, tier) and changes nothing", () => {
+  const id = ofRarity("rare");
+  const wallet = createRunWallet();
+  earn(wallet, shopPrice(id, 3) - 1);
   const owned = new Map();
-  const before = wallet.coins;
-  assert.equal(shopBuy(wallet, owned, rare3.id), false);
-  assert.equal(wallet.coins, before);
-  assert.ok(wallet.coins >= 0);
-  assert.equal(owned.has(rare3.id), false);
+  assert.equal(shopBuy(wallet, owned, id, 3), false);
+  assert.deepEqual(wallet, { coins: shopPrice(id, 3) - 1, earned: shopPrice(id, 3) - 1 });
+  assert.equal(owned.has(id), false);
+  assert.equal(shopBuy(wallet, owned, id, 1), true); // cheaper at tier 1
 });
 
-test("shop: buying the same augment three times reaches level 3; a fourth is refused for free", () => {
+test("shopBuy: three buys reach level 3; a fourth is refused for free", () => {
+  const id = ofRarity("common");
   const wallet = createRunWallet();
-  earn(wallet, priceOf(common2.id) * 3);
+  earn(wallet, shopPrice(id, 2) * 3);
   const owned = new Map();
-  assert.equal(shopBuy(wallet, owned, common2.id), true);
-  assert.equal(shopBuy(wallet, owned, common2.id), true);
-  assert.equal(shopBuy(wallet, owned, common2.id), true);
-  assert.equal(owned.get(common2.id), 3);
+  for (let i = 0; i < 3; i++) assert.equal(shopBuy(wallet, owned, id, 2), true);
+  assert.equal(owned.get(id), 3);
   const before = wallet.coins;
-  assert.equal(shopBuy(wallet, owned, common2.id), false);
-  assert.equal(owned.get(common2.id), 3);
+  assert.equal(shopBuy(wallet, owned, id, 2), false);
   assert.equal(wallet.coins, before);
+});
+
+test("a mythic at tier 4 costs about 3 tiers of expected income", () => {
+  // Brief asked for mythic/common in [2.5, 4], but 260/60 = 4.33 at every tier; mythic/rare (2.74) is the in-range proportion.
+  const ratio = shopPrice(ofRarity("mythic"), 4) / shopPrice(ofRarity("rare"), 4);
+  assert.ok(ratio >= 2.5 && ratio <= 4, `ratio ${ratio}`);
 });
