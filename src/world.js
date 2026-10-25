@@ -6,7 +6,10 @@
 // Arena is 360x640 logical units (portrait). Enemy count is capped (world.cap, from the tier plan).
 // world.owned is the caller's Map (shop buys mutate it; stats are rebuilt every frame).
 //
-// Events: this file only PUSHES to world.events.damage. The renderer/game drains it each frame
+// Challenges (challenges.js): world.challenges is the seeded schedule; update starts the tier's one at its time and ticks it.
+// world.challenge is cleared by clearField; dashCount and lastHurtT are its signals.
+//
+// Events: this file only PUSHES to world.events.damage (and world.events.challenge, the latest challenge change). The renderer/game drains it each frame
 // (e.g. numberPool.spawn per event, then length = 0). With no drain (Node tests) update trims it
 // to the last EVENT_CAP entries.
 //
@@ -17,6 +20,7 @@ import { rngFor } from "./rng.js";
 import { buildStats } from "./augments.js";
 import { coinScale, createRunWallet } from "./economy.js";
 import { onDash, resolveHit, applyDamage, tickEffects } from "./combat.js";
+import { challengeSchedule, endTierChallenge, startChallenge, tickChallenge } from "./challenges.js";
 import { ENEMY_TYPES, FINAL_TIER, finalEscalation, OVERTIME_MAX_SECONDS, TIER_SECONDS, bossWave, overtimePlan, pickType, tierPlan } from "./waves.js";
 
 export const ARENA = { w: 360, h: 640 };
@@ -52,7 +56,8 @@ export function createWorld(day, owned, rng) {
     tiersSurvived: 0, kills: 0, clearTime: null, bonusMaxHp: 0,
     wallet: createRunWallet(), player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1 },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
-    events: { firstReaction: null, seen: new Set(), damage: [] },
+    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null },
+    dashCount: 0, lastHurtT: -Infinity, challenge: null, challengeGold: 0, challenges: challengeSchedule(day.seedKey),
     nextId: 1, spawnAcc: 0, fireT: 0, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], bossSpawned: false,
   };
   refreshStats(world);
@@ -64,6 +69,7 @@ export function createWorld(day, owned, rng) {
 function clearField(world) {
   world.enemies = []; world.shots = []; world.enemyShots = []; world.effects = []; world.helpers = [];
   world.spawnAcc = 0;
+  world.challenge = null;
 }
 
 export function startTier(world, tier) {
@@ -129,6 +135,7 @@ function movePlayer(world, dt, input) {
   world.iframes = Math.max(0, world.iframes - dt);
   if (input.dash && !world.prevDash && world.dashT <= 0) {
     world.dashT = stats.dashCd; world.dashLeft = DASH_TIME; world.iframes = IFRAMES;
+    world.dashCount++;
     onDash(world);
   }
   world.prevDash = !!input.dash;
@@ -180,6 +187,7 @@ function moveEnemies(world, dt) {
 function hurtPlayer(world, amount) {
   if (world.iframes > 0) return;
   world.player.hp -= amount;
+  if (amount > 0) world.lastHurtT = world.t;
 }
 
 function stepShots(world, dt) {
@@ -257,6 +265,9 @@ export function update(world, dt, input) {
   stepAllies(world, dt);
   tickEffects(world, dt);
   contactDamage(world, dt);
+  const spec = world.challenges[world.tier - 1];
+  if (!world.overtime && !world.challenge && spec && world.tierT >= spec.at) startChallenge(world, spec);
+  tickChallenge(world, dt);
   world.enemies = world.enemies.filter(alive);
 
   const d = world.events.damage;
@@ -266,6 +277,7 @@ export function update(world, dt, input) {
   if (world.player.hp <= 0) { world.player.hp = 0; world.state = "dead"; return; }
   if (world.overtime || world.tierT < TIER_SECONDS) return;
   if (world.tier < FINAL_TIER) {
+    endTierChallenge(world);
     world.tiersSurvived++; world.state = "tierClear";
   } else if (world.bossSpawned && !world.enemies.some((e) => e.type === "boss")) {
     world.clearTime = world.runTime; world.state = "finalClear";
