@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, startTier, startOvertime, update, spawnEnemy } from "../src/world.js";
+import { createWorld, startTier, startEndless, update, spawnEnemy } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
-import { TIER_SECONDS, FINAL_TIER, OVERTIME_MAX_SECONDS } from "../src/waves.js";
+import { TIER_SECONDS, FINAL_TIER, ENDLESS_BOSS_EVERY } from "../src/waves.js";
 import { applyDamage } from "../src/combat.js";
+import { AUGMENTS } from "../src/augments.js";
 import { coinScale } from "../src/economy.js";
 import { ENEMY_TYPES } from "../src/waves.js";
 
@@ -77,12 +78,73 @@ test("final tier needs the boss dead for finalClear", () => {
   assert.equal(w.clearTime, w.runTime);
 });
 
-test("overtime hard cap kills even a god build by OVERTIME_MAX_SECONDS", () => {
+const enterEndless = (w) => { startTier(w, FINAL_TIER); w.state = "finalClear"; startEndless(w); return w; };
+
+test("endless tiers roll every 30 s without clearing enemies or healing", () => {
   const w = god(make());
-  startOvertime(w);
-  for (let i = 0; i < (OVERTIME_MAX_SECONDS + 5) / 0.05 && w.state === "fight"; i++) update(w, 0.05, idle);
+  enterEndless(w);
+  assert.equal(w.endless, true);
+  assert.equal(w.tier, FINAL_TIER + 1);
+  run(w, 10);
+  const marker = { id: 9999, type: "swarmer", x: 5, y: 5, hp: 1e12, maxHp: 1e12, radius: 9, coins: 0, xp: 0, status: {}, dmg: 0 };
+  w.enemies.push(marker);
+  w.player.hp = w.player.maxHp - 100;
+  const hp = w.player.hp;
+  run(w, TIER_SECONDS - 10 + 0.1);
+  assert.equal(w.tier, FINAL_TIER + 2);
+  assert.ok(w.tierT < 1);
+  assert.equal(w.state, "fight");
+  assert.ok(w.enemies.includes(marker));
+  assert.ok(w.player.hp <= hp);
+  assert.ok(w.endlessT > TIER_SECONDS);
+});
+
+test("tier 13 is a boss tier: the counter holds until the boss dies, then state is bossClear", () => {
+  const w = god(make());
+  enterEndless(w);
+  run(w, 5 * TIER_SECONDS + 0.5);
+  assert.equal(w.tier, FINAL_TIER + ENDLESS_BOSS_EVERY);
+  run(w, TIER_SECONDS * 2);
+  assert.equal(w.tier, FINAL_TIER + ENDLESS_BOSS_EVERY);
+  const boss = w.enemies.find((e) => e.type === "boss");
+  assert.ok(boss, "boss spawned");
+  applyDamage(w, boss, 1e12, { source: "augment" });
+  update(w, DT, idle);
+  assert.equal(w.state, "bossClear");
+  assert.equal(w.bossesBeaten, 1);
+  assert.equal(w.enemies.length, 0);
+});
+
+test("tier-8 boss sets bossesBeaten to 1", () => {
+  const w = god(make());
+  startTier(w, FINAL_TIER);
+  run(w, TIER_SECONDS + 5);
+  applyDamage(w, w.enemies.find((e) => e.type === "boss"), 1e12, { source: "augment" });
+  update(w, DT, idle);
+  assert.equal(w.state, "finalClear");
+  assert.equal(w.bossesBeaten, 1);
+});
+
+test("endless cap rises after 180 s", () => {
+  const w = god(make());
+  enterEndless(w);
+  const base = w.plan.cap;
+  run(w, 100);
+  assert.equal(w.cap, base);
+  w.endlessT = 400;
+  update(w, DT, idle);
+  assert.equal(w.cap, base + 11);
+});
+
+test("a god build dies in endless before 600 s of endless time", () => {
+  const w = make(new Map(AUGMENTS.filter((a) => a.tier === "mythic").map((a) => [a.id, 3])));
+  enterEndless(w);
+  for (let i = 0; i < 600 / 0.05 && w.state !== "dead"; i++) {
+    update(w, 0.05, idle);
+    if (w.state === "bossClear") w.state = "fight"; // keep going past bosses
+  }
   assert.equal(w.state, "dead");
-  assert.ok(w.overtimeT >= OVERTIME_MAX_SECONDS && w.overtimeT < OVERTIME_MAX_SECONDS + 1);
+  assert.ok(w.endlessT < 600, `survived ${w.endlessT}s`);
 });
 
 test("dash moves the player quickly and respects cooldown", () => {

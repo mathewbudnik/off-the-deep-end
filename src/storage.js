@@ -24,7 +24,7 @@ export function createStorage(backend) {
 
   return {
     getAttempt: read,
-    startAttempt: (key) => write(key, { started: true }),
-    saveResult: (key, result) => write(key, { started: true, result }),
+    startAttempt: (key) => write(key, { started: true, v: 2 }),
+    saveResult: (key, result) => write(key, { started: true, v: 2, result }),
   };
 }

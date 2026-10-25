@@ -2,7 +2,9 @@ import { skip as test } from "node:test"; // skipped until Task 11 retunes
 import assert from "node:assert/strict";
 import { simulateRun } from "../src/harness.js";
 import { AUGMENTS } from "../src/augments.js";
-import { FINAL_TIER, OVERTIME_MAX_SECONDS } from "../src/waves.js";
+import { FINAL_TIER } from "../src/waves.js";
+
+const ENDLESS_CAP = 600; // endless has no hard cap; the pressure ramp must end every run well before this (Task 11 retunes)
 
 const DAYS = 30, SEEDS = [1, 2];
 const keyOf = (d) => `2026-10-${String(d).padStart(2, "0")}`;
@@ -25,25 +27,25 @@ test("15% to 40% of greedyCheap and saveForBig runs clear the final tier", () =>
   }
 });
 
-test("every overtime ends within OVERTIME_MAX_SECONDS", () => {
-  for (const r of Object.values(runs).flat()) assert.ok(r.overtime <= OVERTIME_MAX_SECONDS + 0.5, `overtime ${r.overtime}`);
+test("every endless run ends within ENDLESS_CAP", () => {
+  for (const r of Object.values(runs).flat()) assert.ok(r.endlessT <= ENDLESS_CAP + 0.5, `endless ${r.endlessT}`);
 });
 
-test("at least 80% of clearing runs die in overtime before the cap backstop", () => {
+test("at least 80% of clearing runs die in endless before ENDLESS_CAP", () => {
   const clears = Object.values(runs).flat().filter((r) => r.cleared);
   assert.ok(clears.length >= 10, "enough clearing runs to measure");
-  const early = clears.filter((r) => r.overtime < OVERTIME_MAX_SECONDS - 0.5).length / clears.length;
+  const early = clears.filter((r) => r.endlessT < ENDLESS_CAP - 0.5).length / clears.length;
   assert.ok(early >= 0.8, `only ${early} of clearing runs died before the cap`);
 });
 
-test("a god build (all mythics at level 3) clears the final wave and dies in overtime before the cap", () => {
+test("a god build (all mythics at level 3) clears the final wave and dies in endless before ENDLESS_CAP", () => {
   const owned = new Map(AUGMENTS.filter((a) => a.tier === "mythic").map((a) => [a.id, 3]));
   let cleared = 0;
   for (let d = 1; d <= 10; d++) {
     const r = simulateRun(keyOf(d), "greedyCheap", 1, { owned });
     if (!r.cleared) continue;
     cleared++;
-    assert.ok(r.overtime < OVERTIME_MAX_SECONDS - 0.5, `god build survived to ${r.overtime}s`);
+    assert.ok(r.endlessT < ENDLESS_CAP - 0.5, `god build survived to ${r.endlessT}s`);
   }
   assert.ok(cleared >= 3, `god build cleared only ${cleared} of 10 days`);
 });

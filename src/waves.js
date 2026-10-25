@@ -1,30 +1,27 @@
 // BALANCE: v2 stage 1 starting values, see Task 11 (retune there; the shapes are fixed).
 //   30 s tiers, hp x1.45 and damage x1.18 per tier, spawn base 1.0 + 0.15 per tier, enemy cap 12 -> 20, burst of 5.
-// Waves: tier plans, boss waves and overtime escalation. Pure data plus rate functions.
+// Waves: tier plans, boss waves and endless pressure. Pure data plus rate functions.
 //
 // Shapes (documented decision):
 //   tierPlan(key, tier)  -> { spawnRate(t), mix: {type: weight}, hpMult, dmgMult, cap, burst }
 //   bossWave(key, tier)  -> same shape, plus `spawns: [{type:"boss", at}]`.
 //                           Exactly one boss, scheduled at BOSS_AT; the boss is never in `mix`.
-//   finalWave(key)       -> bossWave(key, FINAL_TIER) (alias until Task 8).
 //   isBossTier(tier)     -> true for the final tier and every ENDLESS_BOSS_EVERY tiers after it.
 //   lungerFrom(key)      -> first tier (2..4) whose mix includes lungers.
-//   overtimePlan(t)      -> { spawnRate(), hpMult, dmgMult } where t = seconds of overtime.
+//   endlessPressure(t)   -> { mult, capBonus } for t = seconds of endless: flat until ENDLESS_HARD_AFTER, then hp/damage double every 45 s.
 //   pickType(rng, mix)   -> weighted pick of a type key from a {type: weight} mix.
 //
-// spawnRate(t) is enemies per second, t in seconds since the start of the wave or overtime.
+// spawnRate(t) is enemies per second, t in seconds since the start of the wave.
 // Tier plans use seed rngFor(key, "waves"+tier), which only decides the mix (day-to-day variety);
 // rates and multipliers are fixed per tier.
 import { rngFor } from "./rng.js";
 
 export const TIER_SECONDS = 30;
 export const FINAL_TIER = 8;
-export const OVERTIME_MAX_SECONDS = 180;
-
-const OVERTIME_DOUBLE_SECONDS = 16;
 export const FINAL_GRACE_SECONDS = 90; // final tier: escalation starts this long after TIER_SECONDS
 export const BOSS_AT = 15;
 export const ENDLESS_BOSS_EVERY = 5;
+export const ENDLESS_HARD_AFTER = 180;
 
 // Cool colours only (green, teal, cyan): no warm or purple hues.
 export const ENEMY_TYPES = {
@@ -75,27 +72,19 @@ export function bossWave(key, tier) {
   return { ...tierPlan(key, tier), spawns: [{ type: "boss", at: BOSS_AT }] };
 }
 
-export const finalWave = (key) => bossWave(key, FINAL_TIER);
-
 export const isBossTier = (tier) => tier === FINAL_TIER || (tier > FINAL_TIER && (tier - FINAL_TIER) % ENDLESS_BOSS_EVERY === 0);
 
 // Final-tier time backstop: once the final tier's clock passes TIER_SECONDS + FINAL_GRACE_SECONDS (boss still
 // alive), newly spawned enemies get hp and damage multiplied by 2^(seconds past that point / 16), the same
-// doubling as overtime, so a stalled boss fight always ends. Returns 1 before then.
+// doubling, so a stalled boss fight always ends. Returns 1 before then.
 export function finalEscalation(tierT) {
   const over = tierT - (TIER_SECONDS + FINAL_GRACE_SECONDS);
-  return over > 0 ? Math.pow(2, over / OVERTIME_DOUBLE_SECONDS) : 1;
+  return over > 0 ? Math.pow(2, over / 16) : 1;
 }
 
-// t = seconds into overtime. The spawn rate is a function of t alone (the world rebuilds the plan every
-// frame), so it ramps once, linearly; hp and damage double every OVERTIME_DOUBLE_SECONDS.
-// spawnRate takes no argument.
-export function overtimePlan(t) {
-  const scale = Math.pow(2, t / OVERTIME_DOUBLE_SECONDS);
-  const rate = 3 + t / 8;
-  return {
-    spawnRate: () => rate,
-    hpMult: scale,
-    dmgMult: scale,
-  };
+// t = seconds of endless. Applies to every endless spawn's hp and damage; capBonus raises the enemy cap.
+export function endlessPressure(t) {
+  const over = t - ENDLESS_HARD_AFTER;
+  if (over <= 0) return { mult: 1, capBonus: 0 };
+  return { mult: Math.pow(2, over / 45), capBonus: Math.min(20, Math.floor(over / 20)) };
 }

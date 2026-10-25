@@ -55,7 +55,8 @@ function sync() {
   shown = game.state;
   screen?.destroy();
   screen = null;
-  readInput.enabled = shown === "fight" || shown === "overtime";
+  if (shown === "reward") { game.takeReward(null); sync(); return; } // placeholder until the reward screen (Task 10)
+  readInput.enabled = shown === "fight" || shown === "endless";
   if (shown === "lab") {
     screen = showLab(ui, game.day, (owned) => { game.release(owned); sync(); startLoop(); });
   } else if (shown === "shop") {
@@ -73,12 +74,12 @@ function sync() {
 
 function showFinalChoice() {
   const box = h("div", "dl dl-final");
-  const go = h("button", "dl-btn", "Keep going (overtime)");
+  const go = h("button", "dl-btn", "Keep going (endless)");
   const stop = h("button", "dl-btn alt", "End run");
   box.append(h("div", "dl-title", "Boss down!"), go, stop);
   ui.appendChild(box);
-  go.addEventListener("click", () => { game.chooseOvertime(true); sync(); });
-  stop.addEventListener("click", () => { game.chooseOvertime(false); sync(); });
+  go.addEventListener("click", () => { game.chooseEndless(true); sync(); });
+  stop.addEventListener("click", () => { game.chooseEndless(false); sync(); });
   return { destroy: () => box.remove() };
 }
 
@@ -103,7 +104,7 @@ function showBanner(id) {
 function frame(dt) {
   const w = game.world;
   if (!w) return;
-  if (dt > 0 && (game.state === "fight" || game.state === "overtime")) game.step(dt, readInput());
+  if (dt > 0 && (game.state === "fight" || game.state === "endless")) game.step(dt, readInput());
   for (const ev of w.events.damage) pool.spawn(ev);
   w.events.damage.length = 0;
   pool.update(dt);

@@ -2,14 +2,17 @@
 // Uses only the rng passed to createWorld (never Math.random or Date). Fixed-step friendly.
 //
 // update(world, dt, input) with input {mx, my, dash}, mx/my in [-1,1]. state: "fight" | "tierClear" |
-// "dead" | "finalClear"; update does nothing unless state is "fight".
+// "dead" | "finalClear" | "bossClear"; update does nothing unless state is "fight".
 // Arena is 360x640 logical units (portrait). Enemy count is capped (world.cap, from the tier plan).
 // world.owned is the caller's Map (shop buys mutate it; stats are rebuilt every frame).
 //
 // Challenges (challenges.js): world.challenges is the seeded schedule; update starts the tier's one at its time and ticks it.
 // world.challenge, the hunt's marked enemy and world.vip (keepAway drone, null | {x,y,r,wp}) are cleared by clearField; dashCount and lastHurtT are its signals.
 //
-// Pods (pods.js): world.pods is the seeded schedule; update lands the tier's one (world.pod, null | pod) at its time and ticks it. clearField removes it.
+// Pods (pods.js): world.podSpec is the tier's seeded pod (world.pods for tiers 1-7, endlessPod in endless); update lands it (world.pod, null | pod) at its time and ticks it. clearField removes it.
+//
+// Endless (startEndless after the tier-8 boss): no shop, no reset. Tiers roll every TIER_SECONDS keeping enemies, a boss tier every ENDLESS_BOSS_EVERY;
+// endlessPressure(endlessT) scales spawn hp/damage and the cap. A boss tier holds until its boss dies (bossClear); resumeEndless continues after the pick.
 //
 // Events: this file only PUSHES to world.events.damage (and world.events.challenge, the latest challenge change). The renderer/game drains it each frame
 // (e.g. numberPool.spawn per event, then length = 0). With no drain (Node tests) update trims it
@@ -23,9 +26,9 @@ import { buildStats } from "./augments.js";
 import { coinScale, createRunWallet } from "./economy.js";
 import { onDash, resolveHit, applyDamage, tickEffects } from "./combat.js";
 import { podOffers } from "./daily.js";
-import { landPod, podSchedule, tickPod } from "./pods.js";
+import { endlessPod, landPod, podSchedule, tickPod } from "./pods.js";
 import { challengeSchedule, endTierChallenge, startChallenge, tickChallenge } from "./challenges.js";
-import { ENEMY_TYPES, FINAL_TIER, finalEscalation, OVERTIME_MAX_SECONDS, TIER_SECONDS, bossWave, overtimePlan, pickType, tierPlan } from "./waves.js";
+import { ENEMY_TYPES, FINAL_TIER, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
 
 export const ARENA = { w: 360, h: 640 };
 const EVENT_CAP = 300, KILL_LOG_CAP = 64;
@@ -56,13 +59,13 @@ function refreshStats(world) {
 
 export function createWorld(day, owned, rng) {
   const world = {
-    day, rng, spawnRng: rngFor(day.seedKey, "spawns"), owned, t: 0, runTime: 0, tier: 1, tierT: 0, overtime: false, overtimeT: 0, state: "fight",
+    day, rng, spawnRng: rngFor(day.seedKey, "spawns"), owned, t: 0, runTime: 0, tier: 1, tierT: 0, endless: false, endlessT: 0, bossesBeaten: 0, state: "fight",
     tiersSurvived: 0, kills: 0, clearTime: null, bonusMaxHp: 0,
     wallet: createRunWallet(), player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1 },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null },
     vip: null, dashCount: 0, lastHurtT: -Infinity, challenge: null, challengeGold: 0, challenges: challengeSchedule(day.seedKey),
-    pods: podSchedule(day.seedKey), pod: null, podLanded: false,
+    pods: podSchedule(day.seedKey), podSpec: null, pod: null, podLanded: false,
     nextId: 1, spawnAcc: 0, fireT: 0, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], bossSpawned: false,
   };
   refreshStats(world);
@@ -80,10 +83,11 @@ function clearField(world) {
 export function startTier(world, tier) {
   world.tier = tier;
   world.tierT = 0;
-  world.overtime = false;
+  world.endless = false;
   world.bossSpawned = false;
   world.podLanded = false;
-  world.plan = tier === FINAL_TIER ? bossWave(world.day.seedKey, tier) : tierPlan(world.day.seedKey, tier);
+  world.podSpec = world.pods[tier - 1] ?? null;
+  world.plan = isBossTier(tier) ? bossWave(world.day.seedKey, tier) : tierPlan(world.day.seedKey, tier);
   clearField(world);
   world.cap = world.plan.cap;
   world.spawnAcc = world.plan.burst;
@@ -91,13 +95,34 @@ export function startTier(world, tier) {
   world.state = "fight";
 }
 
-export function startOvertime(world) {
-  world.overtime = true;
-  world.overtimeT = 0;
-  world.mix = tierPlan(world.day.seedKey, FINAL_TIER).mix; // final tier's mix, no boss
-  clearField(world);
-  world.player.hp = world.player.maxHp;
+// Enters an endless tier without touching the field: enemies, shots and any landed pod stay.
+function rollEndlessTier(world, tier) {
+  const key = world.day.seedKey;
+  world.tier = tier;
+  world.tierT = 0;
+  world.bossSpawned = false;
+  world.podLanded = false;
+  world.podSpec = endlessPod(key, tier);
+  world.plan = isBossTier(tier) ? bossWave(key, tier) : tierPlan(key, tier);
   world.state = "fight";
+}
+
+// After finalClear (the field is already clear): no heal, the build is kept.
+export function startEndless(world) {
+  world.endless = true;
+  world.endlessT = 0;
+  rollEndlessTier(world, FINAL_TIER + 1);
+  world.cap = world.plan.cap;
+  world.spawnAcc = world.plan.burst;
+}
+
+// After an endless boss (bossClear) and the reward pick.
+export function resumeEndless(world, healFrac) {
+  const p = world.player;
+  p.hp = Math.min(p.maxHp, p.hp + healFrac * p.maxHp);
+  rollEndlessTier(world, world.tier + 1);
+  world.cap = world.plan.cap;
+  world.spawnAcc = world.plan.burst;
 }
 
 export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge) {
@@ -113,12 +138,11 @@ export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge) {
 }
 
 function spawnWave(world, dt) {
-  const ot = world.overtime;
-  const plan = ot ? overtimePlan(world.overtimeT) : world.plan;
-  const mix = ot ? world.mix : plan.mix;
-  const esc = !ot && world.tier === FINAL_TIER ? finalEscalation(world.tierT) : 1; // final-tier time backstop
-  world.cap = plan.cap ?? 20; // overtime has no cap of its own
-  world.spawnAcc += plan.spawnRate(ot ? world.overtimeT : world.tierT) * dt;
+  const plan = world.plan, mix = plan.mix;
+  const press = world.endless ? endlessPressure(world.endlessT) : { mult: 1, capBonus: 0 };
+  const esc = (isBossTier(world.tier) ? finalEscalation(world.tierT) : 1) * press.mult; // boss-tier time backstop
+  world.cap = plan.cap + press.capBonus;
+  world.spawnAcc += plan.spawnRate(world.tierT) * dt;
   while (world.spawnAcc >= 1) {
     world.spawnAcc -= 1;
     if (esc > 1 && world.enemies.length + (world.vip ? 1 : 0) >= world.cap) { // backstop: escalated spawns replace the oldest non-boss
@@ -127,8 +151,8 @@ function spawnWave(world, dt) {
     }
     if (world.enemies.length + (world.vip ? 1 : 0) < world.cap) spawnEnemy(world, pickType(world.spawnRng, mix), plan.hpMult * esc, plan.dmgMult * esc);
   }
-  for (const s of (!ot && plan.spawns) || []) {
-    if (!world.bossSpawned && world.tierT >= s.at) { world.bossSpawned = true; spawnEnemy(world, s.type, plan.hpMult, plan.dmgMult); }
+  for (const s of plan.spawns || []) {
+    if (!world.bossSpawned && world.tierT >= s.at) { world.bossSpawned = true; spawnEnemy(world, s.type, plan.hpMult * press.mult, plan.dmgMult * press.mult); }
   }
 }
 
@@ -269,7 +293,8 @@ function contactDamage(world, dt) {
 export function update(world, dt, input) {
   if (world.state !== "fight") return;
   world.t += dt; world.runTime = world.t;
-  if (world.overtime) world.overtimeT += dt; else world.tierT += dt;
+  world.tierT += dt;
+  if (world.endless) world.endlessT += dt;
   refreshStats(world);
   movePlayer(world, dt, input);
   spawnWave(world, dt);
@@ -280,12 +305,12 @@ export function update(world, dt, input) {
   tickEffects(world, dt);
   contactDamage(world, dt);
   const spec = world.challenges[world.tier - 1];
-  if (!world.overtime && !world.challenge && spec && world.tierT >= spec.at) startChallenge(world, spec);
+  if (!world.endless && !world.challenge && spec && world.tierT >= spec.at) startChallenge(world, spec);
   tickChallenge(world, dt);
-  const pspec = world.pods[world.tier - 1];
-  if (!world.overtime && !world.podLanded && pspec && world.tierT >= pspec.at) {
+  const pspec = world.podSpec;
+  if (!world.podLanded && pspec && world.tierT >= pspec.at) {
     world.podLanded = true;
-    landPod(world, pspec, podOffers(world.day.seedKey, world.tier, world.day.shops[world.tier - 1] ?? []));
+    landPod(world, pspec, podOffers(world.day.seedKey, world.tier, world.endless ? [] : world.day.shops[world.tier - 1] ?? []));
   }
   tickPod(world, dt);
   world.enemies = world.enemies.filter(alive);
@@ -293,14 +318,22 @@ export function update(world, dt, input) {
   const d = world.events.damage;
   if (d.length > EVENT_CAP) d.splice(0, d.length - EVENT_CAP);
   if (world.killLog.length > KILL_LOG_CAP) world.killLog.splice(0, world.killLog.length - KILL_LOG_CAP);
-  if (world.overtime && world.overtimeT >= OVERTIME_MAX_SECONDS) world.player.hp = 0; // hard cap backstop
   if (world.player.hp <= 0) { world.player.hp = 0; world.state = "dead"; return; }
-  if (world.overtime || world.tierT < TIER_SECONDS) return;
+  const bossDown = world.bossSpawned && !world.enemies.some((e) => e.type === "boss");
+  if (world.endless) {
+    if (isBossTier(world.tier)) {
+      if (!bossDown) return;
+      world.bossesBeaten++; world.state = "bossClear";
+      clearField(world);
+    } else if (world.tierT >= TIER_SECONDS) rollEndlessTier(world, world.tier + 1);
+    return;
+  }
+  if (world.tierT < TIER_SECONDS) return;
   if (world.tier < FINAL_TIER) {
     endTierChallenge(world);
     world.tiersSurvived++; world.state = "tierClear";
-  } else if (world.bossSpawned && !world.enemies.some((e) => e.type === "boss")) {
-    world.clearTime = world.runTime; world.state = "finalClear";
+  } else if (bossDown) {
+    world.clearTime = world.runTime; world.bossesBeaten = 1; world.state = "finalClear";
     clearField(world); // nothing stays drawn behind the final-choice overlay
   }
 }

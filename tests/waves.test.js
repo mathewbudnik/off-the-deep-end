@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  TIER_SECONDS, FINAL_TIER, BOSS_AT, OVERTIME_MAX_SECONDS, ENEMY_TYPES,
-  tierPlan, finalWave, bossWave, isBossTier, lungerFrom, overtimePlan, pickType,
+  TIER_SECONDS, FINAL_TIER, BOSS_AT, ENDLESS_HARD_AFTER, ENEMY_TYPES,
+  tierPlan, bossWave, isBossTier, lungerFrom, endlessPressure, pickType,
 } from '../src/waves.js';
 import { rngFor } from '../src/rng.js';
 
@@ -17,10 +17,6 @@ test('constants match the v2 spec', () => {
   assert.equal(TIER_SECONDS, 30);
   assert.equal(FINAL_TIER, 8);
   assert.equal(BOSS_AT, 15);
-});
-
-test('overtime constant is kept until Task 8', () => {
-  assert.equal(OVERTIME_MAX_SECONDS, 180);
 });
 
 test('tier-1 grunts die in 2 or 3 base shots', () => {
@@ -127,35 +123,33 @@ test('mixes vary between days', () => {
   assert.ok(mixes.size > 1);
 });
 
-test('finalWave contains exactly one boss', () => {
-  const plan = finalWave(KEY);
+test('bossWave(final tier) contains exactly one boss', () => {
+  const plan = bossWave(KEY, FINAL_TIER);
   const bosses = plan.spawns.filter((s) => s.type === 'boss');
   assert.equal(bosses.length, 1);
   assert.ok(bosses[0].at > 0 && bosses[0].at <= TIER_SECONDS);
 });
 
-test('finalWave uses the final tier rates and multipliers', () => {
-  const plan = finalWave(KEY);
+test('bossWave(final tier) uses the final tier rates and multipliers', () => {
+  const plan = bossWave(KEY, FINAL_TIER);
   const tier = tierPlan(KEY, FINAL_TIER);
   assert.deepEqual(ratesAt(plan), ratesAt(tier));
   assert.equal(plan.hpMult, tier.hpMult);
   assert.equal(plan.dmgMult, tier.dmgMult);
 });
 
-test('overtimePlan(180).dmgMult is at least 64', () => {
-  assert.ok(overtimePlan(OVERTIME_MAX_SECONDS).dmgMult >= 64);
+test('endlessPressure is flat before 180 s and doubles every 45 s after', () => {
+  assert.equal(ENDLESS_HARD_AFTER, 180);
+  assert.deepEqual(endlessPressure(0), { mult: 1, capBonus: 0 });
+  assert.deepEqual(endlessPressure(180), { mult: 1, capBonus: 0 });
+  assert.equal(endlessPressure(225).mult, 2);
+  assert.equal(endlessPressure(270).mult, 4);
 });
 
-test('overtime hp and damage double every 16 s', () => {
-  const a = overtimePlan(64);
-  const b = overtimePlan(80);
-  assert.equal(b.hpMult, a.hpMult * 2);
-  assert.equal(b.dmgMult, a.dmgMult * 2);
-});
-
-test('overtime spawn rate rises with time', () => {
-  const plan = overtimePlan(0);
-  assert.ok(overtimePlan(60).spawnRate() > plan.spawnRate());
+test('capBonus rises to at most 20', () => {
+  assert.equal(endlessPressure(200).capBonus, 1);
+  assert.equal(endlessPressure(580).capBonus, 20);
+  assert.equal(endlessPressure(5000).capBonus, 20);
 });
 
 test('pickType returns only types with positive weight', () => {

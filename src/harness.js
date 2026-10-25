@@ -1,5 +1,5 @@
 // Headless harness: plays whole runs through the real game.js state machine with a deterministic autopilot.
-//   simulateRun(key, strategy, seed, opts?) -> { tierReached, cleared, clearTime, overtime, kills, session }
+//   simulateRun(key, strategy, seed, opts?) -> { tierReached, cleared, clearTime, endlessT, kills, session }
 // strategy: "greedyCheap" | "saveForBig" | "random". seed varies the random strategy and the world rng.
 // opts: { dt = 1/20, owned = Map (forces a build, skips lab buys) }.
 // session = clearTime (or time of death) + LAB_SECONDS + 7 x SHOP_SECONDS (estimate of menu time).
@@ -112,18 +112,19 @@ export function simulateRun(key, strategy, seed = 0, opts = {}) {
   game.release(owned);
   let guard = 0;
   while (game.state !== "result" && guard++ < 1e6) {
-    if (game.state === "fight" || game.state === "overtime") game.step(dt, autopilot(game.world));
+    if (game.state === "fight" || game.state === "endless") game.step(dt, autopilot(game.world));
     else if (game.state === "shop") {
       const w = game.world;
       strat.shop(game.day.shops[w.tier - 1], w.wallet, game.owned, w.tier, key);
       game.shopDone();
-    } else if (game.state === "finalChoice") game.chooseOvertime(true);
+    } else if (game.state === "finalChoice") game.chooseEndless(true);
+    else if (game.state === "reward") game.takeReward(game.rewardOffers[0] ?? null);
     else break;
   }
   const r = game.result, w = game.world;
   const endT = r.clearTime ?? w.runTime;
   return {
-    tierReached: r.tierReached, cleared: r.cleared, clearTime: r.clearTime ?? null, overtime: r.overtime ?? 0,
+    tierReached: r.tierReached, cleared: r.cleared, clearTime: r.clearTime ?? null, endlessT: w.endlessT,
     kills: w.kills, build: r.build.map((id) => id + ":" + game.owned.get(id)), session: endT + LAB_SECONDS + (FINAL_TIER - 1) * SHOP_SECONDS,
   };
 }

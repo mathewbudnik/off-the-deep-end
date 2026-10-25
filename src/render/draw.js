@@ -3,7 +3,7 @@
 // enemies cool (colour from their type); shots warm yellow, enemy bullets cyan.
 import { getAugment } from "../augments.js";
 import { ARENA } from "../world.js";
-import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER, OVERTIME_MAX_SECONDS } from "../waves.js";
+import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER } from "../waves.js";
 import { formatTime } from "../ui/lab.js";
 
 // View for a canvas of cw x ch device pixels: uniform scale plus centring offset.
@@ -50,10 +50,10 @@ function drawHud(ctx, world) {
   const p = world.player;
   ctx.textBaseline = "top"; ctx.fillStyle = "#f3ebdd"; ctx.font = "700 12px system-ui, sans-serif";
   ctx.textAlign = "left";
-  ctx.fillText(world.overtime ? "OVERTIME" : `Tier ${world.tier}/${FINAL_TIER}`, 8, 8);
+  ctx.fillText(world.endless ? `ENDLESS · Tier ${world.tier}` : `Tier ${world.tier}/${FINAL_TIER}`, 8, 8);
   ctx.textAlign = "center";
-  const left = world.overtime ? OVERTIME_MAX_SECONDS - world.overtimeT : TIER_SECONDS - world.tierT;
-  ctx.fillText(formatTime(Math.ceil(Math.max(0, left))), ARENA.w / 2, 8);
+  const left = world.endless ? world.endlessT : TIER_SECONDS - world.tierT;
+  ctx.fillText(formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), ARENA.w / 2, 8);
   ctx.textAlign = "right"; ctx.fillStyle = "#ffcf5a";
   ctx.fillText(`${world.wallet.coins.toLocaleString("en-US")} coins`, ARENA.w - 8, 8);
   ctx.fillStyle = "#3a2218"; ctx.fillRect(8, 26, 110, 7);
