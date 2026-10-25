@@ -88,13 +88,14 @@ export function startOvertime(world) {
   world.state = "fight";
 }
 
-function spawnEnemy(world, type, hpMult, dmgMult) {
+export function spawnEnemy(world, type, hpMult, dmgMult) {
   const def = ENEMY_TYPES[type], rng = world.spawnRng;
   const edge = Math.floor(rng() * 4), along = rng(), m = def.radius + 6;
   const x = edge === 0 ? -m : edge === 1 ? ARENA.w + m : along * ARENA.w;
   const y = edge === 2 ? -m : edge === 3 ? ARENA.h + m : along * ARENA.h;
   const hp = def.hp * hpMult;
-  const e = { id: world.nextId++, type, x, y, hp, maxHp: hp, radius: def.radius, coins: def.coins, xp: def.xp, status: {}, dmg: def.damage * dmgMult, fireT: def.fireEvery || 0 };
+  const e = { id: world.nextId++, type, x, y, hp, maxHp: hp, radius: def.radius, coins: def.coins, xp: def.xp, status: {}, dmg: def.damage * dmgMult, dmgMult, fireT: def.fireEvery || 0 };
+  if (def.lunge) Object.assign(e, { mode: "chase", modeT: 0, lx: 0, ly: 0, hitThisLunge: false });
   world.enemies.push(e);
   return e;
 }
@@ -147,6 +148,21 @@ function moveEnemies(world, dt) {
     const def = ENEMY_TYPES[e.type];
     const slow = e.status.slow ? 1 - e.status.slow.pct : 1;
     const d = dist(e, p) || 1;
+    const L = def.lunge;
+    if (L && e.mode !== "chase") {
+      e.modeT -= dt;
+      if (e.mode === "lunge") {
+        e.x = Math.min(ARENA.w, Math.max(0, e.x + e.lx * L.speed * slow * dt));
+        e.y = Math.min(ARENA.h, Math.max(0, e.y + e.ly * L.speed * slow * dt));
+      }
+      if (e.modeT <= 0) {
+        if (e.mode === "windup") Object.assign(e, { mode: "lunge", modeT: L.time, lx: (p.x - e.x) / d, ly: (p.y - e.y) / d, hitThisLunge: false });
+        else if (e.mode === "lunge") Object.assign(e, { mode: "recover", modeT: L.recover });
+        else e.mode = "chase";
+      }
+      continue;
+    }
+    if (L && d <= L.range) { e.mode = "windup"; e.modeT = L.windup; continue; }
     if (def.ranged && d <= def.range * 0.8) {
       e.fireT -= dt;
       if (e.fireT <= 0) {
@@ -222,7 +238,9 @@ function stepAllies(world, dt) {
 
 function contactDamage(world, dt) {
   for (const e of world.enemies) {
-    if (alive(e) && !ENEMY_TYPES[e.type].ranged && dist(e, world.player) <= e.radius + PLAYER_RADIUS) hurtPlayer(world, e.dmg * dt);
+    if (!alive(e) || ENEMY_TYPES[e.type].ranged || dist(e, world.player) > e.radius + PLAYER_RADIUS) continue;
+    if (!e.mode || e.mode === "chase") hurtPlayer(world, e.dmg * dt);
+    else if (e.mode === "lunge" && !e.hitThisLunge) { e.hitThisLunge = true; hurtPlayer(world, ENEMY_TYPES[e.type].lunge.damage * e.dmgMult); }
   }
 }
 
