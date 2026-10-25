@@ -1,8 +1,12 @@
 // Headless harness: plays whole runs through the real game.js state machine with a deterministic autopilot.
-//   simulateRun(key, strategy, seed, opts?) -> { tierReached, cleared, clearTime, endlessT, kills, session }
+//   simulateRun(key, strategy, seed, opts?) -> { tierReached, cleared, clearTime, endlessTier, bosses, endlessT, kills,
+//                                                augments, earned, challengeGold, challengesWon, build, session }
 // strategy: "greedyCheap" | "saveForBig" | "random". seed varies the random strategy and the world rng.
 // opts: { dt = 1/20, owned = Map (forces a build, skips lab buys) }.
-// session = clearTime (or time of death) + LAB_SECONDS + 7 x SHOP_SECONDS (estimate of menu time).
+// Strategies have lab / shop / pod(offers, wallet, owned, tier) -> id | null. The autopilot kites, and also steers to a holdZone
+// circle, the nearest collector canister, or a drop pod whose offer the strategy wants; it never dashes during noDash.
+// The finalChoice is always Continue and the endless reward is the first offer.
+// augments = distinct owned augments at the end. session = clearTime (or time of death) + LAB_SECONDS + 7 x SHOP_SECONDS (estimate of menu time).
 import { createGame } from "./game.js";
 import { createStorage } from "./storage.js";
 import { createLabWallet, labBuy, shopBuy, reroll, priceOf, shopPrice } from "./economy.js";
@@ -10,15 +14,34 @@ import { getAugment } from "./augments.js";
 import { rerollOffers } from "./daily.js";
 import { rngFor } from "./rng.js";
 import { ARENA } from "./world.js";
+import { CHALLENGE_DEFS } from "./challenges.js";
 import { FINAL_TIER } from "./waves.js";
 import { LAB_SECONDS } from "./ui/lab.js";
+import { SHOP_SECONDS } from "./ui/shop.js";
+import { buyFromPod } from "./pods.js";
 
-const SHOP_SECONDS = 10, SPEND_FROM_TIER = 4, MAX_REROLLS = 8;
-const NEAR = 220, CROWD = 70, CROWD_N = 4;
+const SPEND_FROM_TIER = 4, MAX_REROLLS = 8;
+const NEAR = 220, CROWD = 70, CROWD_N = 4, GOAL_WEIGHT = 1.2;
 const TIER_RANK = { common: 0, rare: 1, prismatic: 2, mythic: 3 };
 
+// The point worth walking to: an unfinished holdZone circle, else the nearest untaken canister, else a pod with a wanted offer.
+// podWant(pod) -> id | null.
+function goal(world, podWant) {
+  const p = world.player, c = world.challenge;
+  if (c?.status === "active") {
+    if (c.type === "holdZone" && c.progress < CHALLENGE_DEFS.holdZone.hold) return c.zone;
+    if (c.type === "collector") {
+      const left = c.canisters.filter((q) => !q.taken).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+      if (left.length) return left[0];
+    }
+  }
+  const pod = world.pod;
+  if (pod && !pod.bought && podWant && podWant(pod) != null) return pod;
+  return null;
+}
+
 // Kite: flee the weighted centroid of nearby enemies, drift toward the arena centre, dash when crowded.
-export function autopilot(world) {
+export function autopilot(world, podWant = null) {
   const p = world.player;
   let fx = 0, fy = 0, close = 0;
   for (const e of world.enemies) {
@@ -34,9 +57,15 @@ export function autopilot(world) {
   // pull toward centre, stronger near the walls
   const cx = (ARENA.w / 2 - p.x) / (ARENA.w / 2), cy = (ARENA.h / 2 - p.y) / (ARENA.h / 2);
   mx += cx * 0.8; my += cy * 0.8;
+  const g = goal(world, podWant);
+  if (g) {
+    const gd = Math.hypot(g.x - p.x, g.y - p.y) || 1;
+    mx += ((g.x - p.x) / gd) * GOAL_WEIGHT; my += ((g.y - p.y) / gd) * GOAL_WEIGHT;
+  }
   const l = Math.hypot(mx, my);
   if (l > 1) { mx /= l; my /= l; }
-  return { mx, my, dash: close >= CROWD_N };
+  const noDash = world.challenge?.status === "active" && world.challenge.type === "noDash";
+  return { mx, my, dash: close >= CROWD_N && !noDash };
 }
 
 const labCost = (id) => priceOf(id);
@@ -55,9 +84,12 @@ const cheapestPick = (owned, cost = labCost) => (cands) => {
   return from.slice().sort((a, b) => cost(a) - cost(b) || (a < b ? -1 : 1))[0];
 };
 
+const affordable = (offers, w, owned, tier) => ids(offers).filter((i) => (owned.get(i) || 0) < 3 && shopPrice(i, tier) <= w.coins);
+
 const STRATEGIES = {
   greedyCheap: {
     lab: (day, w, owned) => buyLoop(cheapestPick(owned), labBuy, w, "credits", owned, ids(day.labPool)),
+    pod: (offers, w, owned, tier) => affordable(offers, w, owned, tier).sort((a, b) => shopPrice(a, tier) - shopPrice(b, tier) || (a < b ? -1 : 1))[0] ?? null,
     shop: (offers, w, owned, tier) => {
       const cost = (i) => shopPrice(i, tier);
       buyLoop(cheapestPick(owned, cost), (w2, o, id) => shopBuy(w2, o, id, tier), w, "coins", owned, ids(offers), cost);
@@ -70,6 +102,8 @@ const STRATEGIES = {
       if (best) labBuy(w, owned, best);
       buyLoop(cheapestPick(owned), labBuy, w, "credits", owned, ids(day.labPool));
     },
+    pod: (offers, w, owned, tier) => affordable(offers, w, owned, tier).filter((i) => TIER_RANK[getAugment(i).tier] >= 2)
+      .sort((a, b) => TIER_RANK[getAugment(b).tier] - TIER_RANK[getAugment(a).tier] || (a < b ? -1 : 1))[0] ?? null,
     // Saves for a prismatic or mythic, rerolling (up to MAX_REROLLS) while none is offered and affordable.
     // From SPEND_FROM_TIER on, if that finds nothing it takes the best affordable offer of the first roll
     // (hoarding to the end would waste the coins).
@@ -99,7 +133,12 @@ function randomStrategy(key, seed) {
     for (const id of order) if (rng() < 0.7 && (owned.get(id) || 0) < 3 && cost(id, tier) <= w[field]) buy(w, owned, id, tier);
   };
   const lab = go(labBuy, "credits", labCost), shop = go(shopBuy, "coins", shopPrice);
-  return { lab: (day, w, owned) => lab(ids(day.labPool), w, owned), shop: (offers, w, owned, tier) => shop(ids(offers), w, owned, tier) };
+  const coin = new WeakMap(); // one coin flip per pod, so the autopilot does not redraw every frame
+  const pod = (offers, w, owned, tier) => {
+    if (!coin.has(offers)) coin.set(offers, rng() < 0.5);
+    return coin.get(offers) ? affordable(offers, w, owned, tier)[0] ?? null : null;
+  };
+  return { lab: (day, w, owned) => lab(ids(day.labPool), w, owned), shop: (offers, w, owned, tier) => shop(ids(offers), w, owned, tier), pod };
 }
 
 export function simulateRun(key, strategy, seed = 0, opts = {}) {
@@ -110,9 +149,16 @@ export function simulateRun(key, strategy, seed = 0, opts = {}) {
   const owned = opts.owned ? new Map(opts.owned) : new Map();
   if (!opts.owned) strat.lab(game.day, createLabWallet(), owned);
   game.release(owned);
-  let guard = 0;
+  let guard = 0, challengesWon = 0;
+  const podWant = (pod) => strat.pod(pod.offers, game.world.wallet, game.owned, game.world.tier);
   while (game.state !== "result" && guard++ < 1e6) {
-    if (game.state === "fight" || game.state === "endless") game.step(dt, autopilot(game.world));
+    if (game.state === "fight" || game.state === "endless") {
+      const w0 = game.world;
+      game.step(dt, autopilot(w0, podWant));
+      const ev = w0.events.challenge;
+      if (ev) { if (ev.status === "won") challengesWon++; w0.events.challenge = null; }
+      if (w0.pod?.open && !w0.pod.bought) { const id = podWant(w0.pod); if (id != null) buyFromPod(w0, id); }
+    }
     else if (game.state === "shop") {
       const w = game.world;
       strat.shop(game.day.shops[w.tier - 1], w.wallet, game.owned, w.tier, key);
@@ -124,7 +170,8 @@ export function simulateRun(key, strategy, seed = 0, opts = {}) {
   const r = game.result, w = game.world;
   const endT = r.clearTime ?? w.runTime;
   return {
-    tierReached: r.tierReached, cleared: r.cleared, clearTime: r.clearTime ?? null, endlessT: w.endlessT,
-    kills: w.kills, build: r.build.map((id) => id + ":" + game.owned.get(id)), session: endT + LAB_SECONDS + (FINAL_TIER - 1) * SHOP_SECONDS,
+    tierReached: r.tierReached, cleared: r.cleared, clearTime: r.clearTime ?? null, endlessTier: r.endless?.tier ?? null, bosses: w.bossesBeaten,
+    endlessT: w.endlessT, kills: w.kills, augments: game.owned.size, earned: w.wallet.earned, challengeGold: w.challengeGold, challengesWon,
+    build: r.build.map((id) => id + ":" + game.owned.get(id)), session: endT + LAB_SECONDS + (FINAL_TIER - 1) * SHOP_SECONDS,
   };
 }

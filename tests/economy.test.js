@@ -120,8 +120,7 @@ test("shopBuy: three buys reach level 3; a fourth is refused for free", () => {
   assert.equal(wallet.coins, before);
 });
 
-test("a mythic at tier 4 costs about 3 tiers of expected income", () => {
-  // Brief asked for mythic/common in [2.5, 4], but 260/60 = 4.33 at every tier; mythic/rare (2.74) is the in-range proportion.
+test("a mythic costs 2.5 to 4 times a rare at the same tier", () => {
   const ratio = shopPrice(ofRarity("mythic"), 4) / shopPrice(ofRarity("rare"), 4);
   assert.ok(ratio >= 2.5 && ratio <= 4, `ratio ${ratio}`);
 });

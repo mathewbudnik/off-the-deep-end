@@ -14,14 +14,14 @@ import { spawnEnemy } from "./world.js";
 
 export const CHALLENGE_TYPES = ["holdZone", "noDash", "untouched", "hunt", "frenzy", "collector", "closeCall", "keepAway"];
 export const CHALLENGE_DEFS = {
-  holdZone: { label: "Hold the zone", detail: "Stay in the circle 6s", minWindow: 14, reward: 30, r: 45, hold: 6 },
-  noDash: { label: "No dash", detail: "Don't dash this tier", minWindow: 12, reward: 25, latestAt: 12 },
-  untouched: { label: "Untouched", detail: "No damage for 8s", minWindow: 14, reward: 30, hold: 8 },
-  hunt: { label: "Hunt the marked", detail: "Kill the marked one", minWindow: 14, reward: 40 },
-  frenzy: { label: "Frenzy", detail: "10 kills in 6s", minWindow: 12, reward: 30, kills: 10, span: 6 },
-  collector: { label: "Collector", detail: "Grab all 4 canisters", minWindow: 12, reward: 35 },
-  closeCall: { label: "Close call", detail: "5 point-blank kills", minWindow: 15, reward: 35, kills: 5, near: 50 },
-  keepAway: { label: "Keep away", detail: "Guard the drone 10s", minWindow: 14, reward: 40 },
+  holdZone: { label: "Hold the zone", detail: "Stay in the circle 6s", minWindow: 14, reward: 100, r: 45, hold: 6 },
+  noDash: { label: "No dash", detail: "Don't dash this tier", minWindow: 12, reward: 80, latestAt: 12 },
+  untouched: { label: "Untouched", detail: "No damage for 8s", minWindow: 14, reward: 100, hold: 8 },
+  hunt: { label: "Hunt the marked", detail: "Kill the marked one", minWindow: 14, reward: 130 },
+  frenzy: { label: "Frenzy", detail: "10 kills in 6s", minWindow: 12, reward: 100, kills: 10, span: 6 },
+  collector: { label: "Collector", detail: "Grab all 4 canisters", minWindow: 12, reward: 110 },
+  closeCall: { label: "Close call", detail: "5 point-blank kills", minWindow: 15, reward: 110, kills: 5, near: 50 },
+  keepAway: { label: "Keep away", detail: "Guard the drone 10s", minWindow: 14, reward: 130 },
 };
 
 const between = (rng, lo, hi) => lo + rng() * (hi - lo);

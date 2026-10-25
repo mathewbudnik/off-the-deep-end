@@ -1,5 +1,21 @@
-// BALANCE: v2 stage 1 starting values, see Task 11 (retune there; the shapes are fixed).
-//   30 s tiers, hp x1.45 and damage x1.18 per tier, spawn base 1.0 + 0.15 per tier, enemy cap 12 -> 20, burst of 5.
+// BALANCE (v2 stage 1, Task 11). Autopilot over 30 days x seeds 1,2 (60 runs per strategy), dt 1/20. Targets: random clears <= 3%;
+//   greedyCheap and saveForBig each 3-30%; median distinct augments 6-10 (runs reaching tier 6+); challenge gold 25-60% of earned
+//   (greedyCheap + saveForBig); no build >= 36 levels; a mythic-3 god build clears >= 3 of 10 days and dies in endless before 600 s.
+//   Start: 30 s tiers, hp x1.45 / dmg x1.18 per tier, boss hp 1500, kill coins swarmer 2 runner 2 lunger 4, challenge rewards 25-40,
+//          SHOP_BASE 60/95/150/260, PRICE_GROWTH 1.2.   Measured: clear random 0 / greedy 10% / saveForBig 0; median augments 11 / 5;
+//          challenge share 0.07 (1.7 won per run). Too little challenge gold, saveForBig starved.
+//   R1  challenge rewards 80-130 (holdZone 100, noDash 80, untouched 100, hunt 130, frenzy 100, collector 110, closeCall 110, keepAway 130).
+//          clear 1.7% / 18% / 1.7%; augments 13 / 12 / 5; share 0.17 (income doubled, too many augments).
+//   R2  kill coins swarmer 1, runner 1, lunger 2.   clear 0 / 6.7% / 0; augments 11 / 9 / 4; share 0.39.
+//   R3  SHOP_BASE 55/85/110/220.   clear 0 / 1.7% / 0; tier 8 (the boss) was the wall: 11 of 60 greedy runs died there.
+//   R4  boss hp 900 (1500 made the final wall too steep), hp growth 1.40 per tier.   clear 1.7% / 10% / 0; share 0.35.
+//   R5  dmg growth 1.14 per tier.   clear 1.7% / 13% / 1.7%; augments 12 / 10 / 5; share 0.34 (saveForBig still starves on rerolls and prices).
+//   R6  PRICE_GROWTH 1.15.   clear 3.3% / 22% / 3.3%; augments 12 / 11 / 7; share 0.27 (random over the limit, greedy has too many augments).
+//   R7  SHOP_BASE 70/100/100/250 (commons and rares scarcer, prismatics cheaper for saveForBig).   FINAL:
+//          clear random 1.7% / greedyCheap 10% / saveForBig 10%; median augments (tier 6+) 11 / 9 / 7; challenge share 0.31 (1.8 won per run);
+//          max build 23 levels of 36; god build clears 10 of 10 days, endless 96-258 s; median clear 245 s.
+//   Shape of the funnel (greedyCheap, tier died in): 2:2 3:22 4:17 5:4 6:2 7:2 8:5 cleared:6. Early death is decided by the lab build (damage or not);
+//   the autopilot underestimates a human, so Mathew's playtest sets the final clear rate.
 // Waves: tier plans, boss waves and endless pressure. Pure data plus rate functions.
 //
 // Shapes (documented decision):
@@ -25,11 +41,11 @@ export const ENDLESS_HARD_AFTER = 180;
 
 // Cool colours only (green, teal, cyan): no warm or purple hues.
 export const ENEMY_TYPES = {
-  swarmer: { hp: 25, speed: 75, damage: 8, radius: 9, coins: 2, xp: 1, colour: "#5ee89a" },
-  runner: { hp: 18, speed: 135, damage: 6, radius: 7, coins: 2, xp: 2, colour: "#3fd6c8" },
-  lunger: { hp: 30, speed: 55, damage: 6, radius: 10, coins: 4, xp: 3, colour: "#2fd6b8", lunge: { range: 140, windup: 0.6, speed: 430, time: 0.32, recover: 0.9, damage: 22 } },
+  swarmer: { hp: 25, speed: 75, damage: 8, radius: 9, coins: 1, xp: 1, colour: "#5ee89a" },
+  runner: { hp: 18, speed: 135, damage: 6, radius: 7, coins: 1, xp: 2, colour: "#3fd6c8" },
+  lunger: { hp: 30, speed: 55, damage: 6, radius: 10, coins: 2, xp: 3, colour: "#2fd6b8", lunge: { range: 140, windup: 0.6, speed: 430, time: 0.32, recover: 0.9, damage: 22 } },
   marked: { hp: 120, speed: 70, damage: 0, radius: 11, coins: 10, xp: 5, colour: "#b8fff0", flees: true },
-  boss: { hp: 1500, speed: 45, damage: 25, radius: 34, coins: 40, xp: 50, colour: "#18a8a0" },
+  boss: { hp: 900, speed: 45, damage: 25, radius: 34, coins: 40, xp: 50, colour: "#18a8a0" },
 };
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -61,8 +77,8 @@ export function tierPlan(key, tier) {
   return {
     spawnRate: (t) => base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS),
     mix: mixFor(key, rng, tier),
-    hpMult: Math.pow(1.45, tier - 1),
-    dmgMult: Math.pow(1.18, tier - 1),
+    hpMult: Math.pow(1.40, tier - 1),
+    dmgMult: Math.pow(1.14, tier - 1),
     cap: Math.min(20, 12 + 2 * (tier - 1)),
     burst: 5,
   };

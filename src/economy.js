@@ -6,8 +6,8 @@ import { getAugment } from "./augments.js";
 
 export const PRICES = { common: 2, rare: 3, prismatic: 6, mythic: 250 };
 export const START_CREDITS = 10;
-export const SHOP_BASE = { common: 60, rare: 95, prismatic: 150, mythic: 260 };
-export const PRICE_GROWTH = 1.2, COIN_GROWTH = 1.2;
+export const SHOP_BASE = { common: 70, rare: 100, prismatic: 100, mythic: 250 };
+export const PRICE_GROWTH = 1.15, COIN_GROWTH = 1.2;
 const MAX_LEVEL = 3;
 
 export const priceScale = (tier) => PRICE_GROWTH ** Math.max(0, tier - 1);
