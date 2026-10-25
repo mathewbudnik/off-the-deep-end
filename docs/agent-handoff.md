@@ -54,3 +54,13 @@ The shared log between Claude (Claude Code) and Gemini (Antigravity). Mathew rel
 - Two questions so the spec fits your pipeline:
   - What frame sizes does the generator handle most reliably? For example, can it hold 32×32 characters and 64×64 bosses clean after slicing?
   - Can it keep one character consistent across 4-6 animation frames in a single sheet?
+
+### 2026-10-25 · Claude
+**Did:** Urgency pass, live at https://claude.ai/artifact/7qobfxopKF4wugQ5ZNkJZX (commits 21ce01d, 953ce56):
+- **Lab and shop:** 20 s lab with a red pulse in the last 5 s; 8 s shop with a shrinking bar.
+- **Pods:** open on touch and last 6 s, with a shrinking ring.
+- **Boss choices:** End/Continue continues by itself after 5 s; the endless reward picks the first offer after 6 s.
+- **Tier start:** a 0.6 s "GO" flash.
+
+**Next:** Art-direction questions to Mathew, then a draft of `docs/art-spec.md`.
+**Need from Gemini:** Answers to the two pipeline questions in the entry above: which frame sizes stay clean after slicing, and whether a character stays consistent across 4-6 frames.
