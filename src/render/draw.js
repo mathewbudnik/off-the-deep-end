@@ -5,6 +5,10 @@ import { getAugment } from "../augments.js";
 import { ARENA } from "../world.js";
 import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER } from "../waves.js";
 import { formatTime } from "../ui/lab.js";
+import { CHALLENGE_DEFS } from "../challenges.js";
+import { POD } from "../pods.js";
+
+const GOLD = "#ffcf5a", CREAM = "#f3ebdd", HUNT_ESCAPE = 12, HOLD_SECONDS = { holdZone: 6, untouched: 8 }, KEEP_SECONDS = 10, FRENZY = { kills: 10, span: 6 };
 
 // View for a canvas of cw x ch device pixels: uniform scale plus centring offset.
 export function computeView(cw, ch) {
@@ -13,6 +17,32 @@ export function computeView(cw, ch) {
 }
 
 const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); };
+
+// What the challenge HUD line shows for the active challenge, or null. ring runs 0..1, timeLeft is seconds or null.
+export function challengeHudText(world) {
+  const c = world.challenge;
+  if (!c || c.status !== "active") return null;
+  const def = CHALLENGE_DEFS[c.type], tierLeft = TIER_SECONDS - world.tierT;
+  let ring = 0, timeLeft = tierLeft;
+  if (c.type === "holdZone" || c.type === "untouched") ring = c.progress / HOLD_SECONDS[c.type];
+  else if (c.type === "frenzy") {
+    const ts = world.killLog.filter((k) => k.t >= c.startT).map((k) => k.t);
+    let best = 0;
+    for (let i = 0, j = 0; i < ts.length; i++) {
+      while (ts[i] - ts[j] > FRENZY.span) j++;
+      best = Math.max(best, i - j + 1);
+    }
+    ring = best / FRENZY.kills;
+  } else if (c.type === "closeCall") ring = c.progress / def.kills;
+  else if (c.type === "hunt") {
+    const m = world.enemies.find((e) => e.id === c.markedId);
+    ring = m ? 1 - m.hp / m.maxHp : 0;
+    timeLeft = HUNT_ESCAPE - c.t;
+  } else if (c.type === "collector") { ring = c.progress / c.canisters.length; timeLeft = c.fadeT; }
+  else if (c.type === "keepAway") { ring = c.t / KEEP_SECONDS; timeLeft = KEEP_SECONDS - c.t; }
+  else if (c.type === "noDash") ring = world.tierT / TIER_SECONDS;
+  return { title: def.label, detail: def.detail, reward: c.reward, ring: Math.min(1, Math.max(0, ring)), timeLeft: Math.max(0, timeLeft) };
+}
 
 function drawEffects(ctx, world) {
   for (const fx of world.effects) {
@@ -46,6 +76,83 @@ function drawPlayer(ctx, world) {
   });
 }
 
+function drawMarkers(ctx, world) {
+  const c = world.challenge;
+  if (c && c.status === "active") {
+    if (c.zone) {
+      const inside = Math.hypot(world.player.x - c.zone.x, world.player.y - c.zone.y) <= c.zone.r;
+      ctx.globalAlpha = inside ? 0.32 : 0.15; ctx.fillStyle = GOLD; circle(ctx, c.zone.x, c.zone.y, c.zone.r); ctx.fill();
+      ctx.globalAlpha = 0.9; ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (c.type === "collector") {
+      ctx.fillStyle = CREAM;
+      for (const q of c.canisters) {
+        if (q.taken) continue;
+        ctx.globalAlpha = c.fadeT < 3 && Math.floor(world.t * 6) % 2 ? 0.25 : 1;
+        ctx.beginPath(); ctx.roundRect(q.x - 4, q.y - 6, 8, 12, 2); ctx.fill();
+      }
+    }
+  }
+  if (world.vip) {
+    ctx.globalAlpha = 1; ctx.fillStyle = CREAM; ctx.strokeStyle = GOLD; ctx.lineWidth = 2;
+    circle(ctx, world.vip.x, world.vip.y, world.vip.r); ctx.fill(); ctx.stroke();
+  }
+  const pod = world.pod;
+  if (pod) {
+    const fill = Math.min(1, pod.standT / POD.openAfter);
+    ctx.globalAlpha = pod.open ? 0.55 : 0.3; ctx.fillStyle = "#ffb25a"; circle(ctx, pod.x, pod.y, POD.radius); ctx.fill();
+    ctx.globalAlpha = 1; ctx.strokeStyle = "#ffb25a"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = CREAM; ctx.lineWidth = 3; ctx.beginPath();
+    ctx.arc(pod.x, pod.y, POD.radius + 5, -Math.PI / 2, -Math.PI / 2 + fill * Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(pod.x - 20, pod.y + POD.radius + 10, 40, 4);
+    ctx.fillStyle = "#ffb25a"; ctx.fillRect(pod.x - 20, pod.y + POD.radius + 10, 40 * Math.max(0, pod.life / POD.life), 4);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawEnemy(ctx, world, e) {
+  const def = ENEMY_TYPES[e.type];
+  if (e.mode === "lunge") {
+    ctx.globalAlpha = 0.6; ctx.strokeStyle = "#e8fffb"; ctx.lineWidth = e.radius; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(e.x - e.lx * 22, e.y - e.ly * 22); ctx.lineTo(e.x, e.y); ctx.stroke();
+    ctx.lineCap = "butt"; ctx.globalAlpha = 1;
+  }
+  ctx.fillStyle = def.colour; circle(ctx, e.x, e.y, e.radius); ctx.fill();
+  if (e.mode === "windup") {
+    const k = 1 - e.modeT / def.lunge.windup;
+    ctx.globalAlpha = 0.55 + 0.45 * Math.sin(world.t * 40); ctx.strokeStyle = "#e8fffb"; ctx.lineWidth = 2;
+    circle(ctx, e.x, e.y, e.radius + 4 + 6 * k); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  if (e.type === "marked") {
+    ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.lineDashOffset = -world.t * 20;
+    circle(ctx, e.x, e.y, e.radius + 5); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
+  }
+}
+
+function drawChallengeHud(ctx, world) {
+  const h = challengeHudText(world);
+  ctx.textBaseline = "top"; ctx.shadowColor = "rgba(0,0,0,0.9)"; ctx.shadowBlur = 3; ctx.font = "700 11px system-ui, sans-serif";
+  if (h) {
+    ctx.strokeStyle = "rgba(0,0,0,0.5)"; ctx.lineWidth = 3; circle(ctx, 15, 50, 7); ctx.stroke();
+    ctx.strokeStyle = GOLD; ctx.beginPath(); ctx.arc(15, 50, 7, -Math.PI / 2, -Math.PI / 2 + h.ring * Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = CREAM; ctx.textAlign = "left"; ctx.fillText(`${h.title} · +${h.reward}`, 28, 44);
+    ctx.textAlign = "right"; ctx.fillText(`${Math.ceil(h.timeLeft)}s`, ARENA.w - 8, 44);
+  }
+  const hud = world.hud, age = hud ? world.t - hud.since : Infinity, c = world.challenge;
+  if (c && hud && age >= 0) {
+    const def = CHALLENGE_DEFS[c.type];
+    ctx.textAlign = "center"; ctx.font = "700 18px system-ui, sans-serif";
+    if (hud.kind === "start" && age < 1.5) { ctx.fillStyle = CREAM; ctx.fillText(def.detail, ARENA.w / 2, 90); }
+    else if (hud.kind === "won" && age < 1) { ctx.fillStyle = GOLD; ctx.fillText(`+${c.reward}`, ARENA.w / 2, 90 - age * 12); }
+    else if (hud.kind === "failed" && age < 1) {
+      ctx.fillStyle = CREAM; ctx.fillText(def.label, ARENA.w / 2, 90);
+      const w = ctx.measureText(def.label).width;
+      ctx.fillRect(ARENA.w / 2 - w / 2, 99, w, 2);
+    }
+  }
+  ctx.shadowBlur = 0; ctx.shadowColor = "transparent";
+}
+
 function drawHud(ctx, world) {
   const p = world.player;
   ctx.textBaseline = "top"; ctx.fillStyle = "#f3ebdd"; ctx.font = "700 12px system-ui, sans-serif";
@@ -61,9 +168,10 @@ function drawHud(ctx, world) {
   ctx.textAlign = "left"; ctx.fillStyle = "#f3ebdd"; ctx.fillText(`Lv ${p.level}`, 124, 23);
   const boss = world.enemies.find((e) => e.type === "boss");
   if (boss) {
-    ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(40, 42, ARENA.w - 80, 8);
-    ctx.fillStyle = "#18a8a0"; ctx.fillRect(40, 42, (ARENA.w - 80) * Math.max(0, boss.hp / boss.maxHp), 8);
+    ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(40, 58, ARENA.w - 80, 8);
+    ctx.fillStyle = "#18a8a0"; ctx.fillRect(40, 58, (ARENA.w - 80) * Math.max(0, boss.hp / boss.maxHp), 8);
   }
+  drawChallengeHud(ctx, world);
 }
 
 // Draws one frame. `pool` (optional NumberPool) is drawn in arena coordinates.
@@ -75,7 +183,8 @@ export function draw(ctx, world, view, pool) {
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, ARENA.w, ARENA.h); ctx.clip();
   drawEffects(ctx, world);
-  for (const e of world.enemies) { ctx.fillStyle = ENEMY_TYPES[e.type].colour; circle(ctx, e.x, e.y, e.radius); ctx.fill(); }
+  drawMarkers(ctx, world);
+  for (const e of world.enemies) drawEnemy(ctx, world, e);
   ctx.fillStyle = "#ffd84a";
   for (const s of world.shots) { circle(ctx, s.x, s.y, 3); ctx.fill(); }
   ctx.fillStyle = "#4fe3ff";

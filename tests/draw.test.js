@@ -1,0 +1,100 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createWorld, spawnEnemy } from "../src/world.js";
+import { buildDay } from "../src/daily.js";
+import { rngFor } from "../src/rng.js";
+import { CHALLENGE_TYPES, CHALLENGE_DEFS, startChallenge } from "../src/challenges.js";
+import { landPod } from "../src/pods.js";
+import { podOffers } from "../src/daily.js";
+import { draw, computeView, challengeHudText } from "../src/render/draw.js";
+
+const make = () => {
+  const day = buildDay("2026-10-24");
+  return createWorld(day, new Map(), rngFor(day.seedKey, "run"));
+};
+const spec = (type) => ({ tier: 1, type, at: 5, reward: 99999, zone: { x: 100, y: 200, r: 45 }, edge: 0,
+  canisters: [{ x: 50, y: 60 }, { x: 80, y: 90 }, { x: 120, y: 60 }, { x: 200, y: 300 }],
+  waypoints: [{ x: 60, y: 100 }, { x: 200, y: 200 }, { x: 100, y: 400 }] });
+
+function fakeCtx() {
+  const texts = [];
+  const rec = { texts, arcs: 0 };
+  const target = { fillText: (s) => texts.push(String(s)), arc: () => { rec.arcs++; }, measureText: (s) => ({ width: String(s).length * 6.5 }) };
+  const ctx = new Proxy(target, { get: (t, k) => (k in t ? t[k] : k === "rec" ? rec : () => {}), set: () => true });
+  return ctx;
+}
+const run = (w) => { const c = fakeCtx(); draw(c, w, computeView(750, 1280)); return c.rec; };
+
+test("draw runs on a fresh world, a world with each challenge type active, a pod and endless", () => {
+  const w = make();
+  run(w);
+  for (const type of CHALLENGE_TYPES) {
+    const v = make();
+    startChallenge(v, spec(type));
+    v.hud = { since: v.t, kind: "start" };
+    run(v);
+    v.hud = { since: v.t, kind: "won" }; run(v);
+    v.hud = { since: v.t, kind: "failed" }; run(v);
+  }
+  const l = make();
+  const e = spawnEnemy(l, "lunger", 1, 1);
+  for (const [mode, modeT] of [["windup", 0.3], ["lunge", 0.1], ["recover", 0.5]]) { Object.assign(e, { mode, modeT, lx: 1, ly: 0 }); run(l); }
+  const p = make();
+  landPod(p, { tier: 1, at: 0, candidates: Array(6).fill({ x: 200, y: 300 }) }, podOffers(p.day.seedKey, 1));
+  p.pod.standT = 0.2; run(p);
+  p.pod.open = true; run(p);
+  const n = make();
+  n.endless = true; n.tier = 10; n.endlessT = 75; run(n);
+});
+
+test("challengeHudText gives the right title and ring for each type", () => {
+  const w = make();
+  assert.equal(challengeHudText(w), null);
+  const at = (type, f) => { const v = make(); startChallenge(v, spec(type)); f?.(v, v.challenge); return challengeHudText(v); };
+  let h = at("holdZone", (v, c) => { c.progress = 3; });
+  assert.equal(h.title, CHALLENGE_DEFS.holdZone.label); assert.equal(h.detail, CHALLENGE_DEFS.holdZone.detail);
+  assert.equal(h.reward, 99999); assert.equal(h.ring, 0.5); assert.equal(h.timeLeft, 30);
+  assert.equal(at("untouched", (v, c) => { c.progress = 4; }).ring, 0.5);
+  assert.equal(at("closeCall", (v, c) => { c.progress = 1; }).ring, 0.2);
+  assert.equal(at("noDash", (v) => { v.tierT = 15; }).ring, 0.5);
+  assert.equal(at("noDash", (v) => { v.tierT = 15; }).timeLeft, 15);
+  h = at("frenzy", (v, c) => {
+    v.killLog.push(...[0, 1, 2, 3, 4].map((i) => ({ t: c.startT + i, id: i, near: 99 })), { t: c.startT + 20, id: 9, near: 99 });
+  });
+  assert.equal(h.ring, 0.5);
+  h = at("hunt", (v, c) => { c.t = 3; const m = v.enemies.find((e) => e.id === c.markedId); m.hp = m.maxHp / 4; });
+  assert.equal(h.ring, 0.75); assert.equal(h.timeLeft, 9);
+  h = at("collector", (v, c) => { c.canisters[0].taken = true; c.progress = 1; c.fadeT = 7; });
+  assert.equal(h.ring, 0.25); assert.equal(h.timeLeft, 7);
+  h = at("keepAway", (v, c) => { c.t = 4; });
+  assert.equal(h.ring, 0.4); assert.equal(h.timeLeft, 6);
+  const v = make(); startChallenge(v, spec("holdZone")); v.challenge.status = "won";
+  assert.equal(challengeHudText(v), null);
+});
+
+test("HUD shows ENDLESS · Tier 10 in endless", () => {
+  const w = make();
+  w.endless = true; w.tier = 10; w.endlessT = 75;
+  const rec = run(w);
+  assert.ok(rec.texts.includes("ENDLESS · Tier 10"));
+  assert.ok(rec.texts.includes("1:15"));
+  const f = run(make());
+  assert.ok(f.texts.includes("Tier 1/8"));
+});
+
+test("the HUD line fits: the measured title text is under 340 units", () => {
+  for (const type of CHALLENGE_TYPES) {
+    const w = make();
+    startChallenge(w, spec(type));
+    const rec = run(w);
+    const line = rec.texts.find((s) => s.includes(CHALLENGE_DEFS[type].label));
+    assert.ok(line, type);
+    assert.ok(line.length * 6.5 < 340, `${type}: ${line}`);
+  }
+});
+
+test("an active challenge zone adds arcs", () => {
+  const a = run(make());
+  const w = make(); startChallenge(w, spec("holdZone"));
+  assert.ok(run(w).arcs > a.arcs);
+});
