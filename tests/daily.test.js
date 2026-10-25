@@ -4,7 +4,7 @@ import { AUGMENTS } from "../src/augments.js";
 import { dayKey } from "../src/rng.js";
 import { reachableReactions } from "../src/reactions.js";
 import { FINAL_TIER } from "../src/waves.js";
-import { buildDay, rerollOffers } from "../src/daily.js";
+import { buildDay, rerollOffers, rewardOffers } from "../src/daily.js";
 
 const tierOf = new Map(AUGMENTS.map((a) => [a.id, a.tier]));
 const DAYS = 365;
@@ -87,4 +87,20 @@ test("seedKey is the original key, or key#k for a rerolled day", () => {
     assert.equal(k, key);
     assert.ok(seedKey === key || new RegExp(`^${key}#\\d+$`).test(seedKey), `bad seedKey ${seedKey} for ${key}`);
   }
+});
+
+test("rewardOffers never includes a level-3 augment", () => {
+  const owned = new Map(AUGMENTS.map((a) => [a.id, 3]));
+  owned.set(AUGMENTS[0].id, 1);
+  owned.set(AUGMENTS[1].id, 2);
+  const o = rewardOffers("2026-10-24", 1, owned);
+  assert.deepEqual([...o].sort(), [AUGMENTS[0].id, AUGMENTS[1].id].sort());
+  const some = new Map([[AUGMENTS[2].id, 3]]);
+  for (let n = 1; n < 50; n++) {
+    const r = rewardOffers("2026-10-24", n, some);
+    assert.equal(r.length, 3);
+    assert.equal(new Set(r).size, 3);
+    assert.ok(!r.includes(AUGMENTS[2].id));
+  }
+  assert.deepEqual(rewardOffers("a", 2, some), rewardOffers("a", 2, some));
 });

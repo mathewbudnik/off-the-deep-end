@@ -9,6 +9,8 @@
 // Challenges (challenges.js): world.challenges is the seeded schedule; update starts the tier's one at its time and ticks it.
 // world.challenge, the hunt's marked enemy and world.vip (keepAway drone, null | {x,y,r,wp}) are cleared by clearField; dashCount and lastHurtT are its signals.
 //
+// Pods (pods.js): world.pods is the seeded schedule; update lands the tier's one (world.pod, null | pod) at its time and ticks it. clearField removes it.
+//
 // Events: this file only PUSHES to world.events.damage (and world.events.challenge, the latest challenge change). The renderer/game drains it each frame
 // (e.g. numberPool.spawn per event, then length = 0). With no drain (Node tests) update trims it
 // to the last EVENT_CAP entries.
@@ -20,6 +22,8 @@ import { rngFor } from "./rng.js";
 import { buildStats } from "./augments.js";
 import { coinScale, createRunWallet } from "./economy.js";
 import { onDash, resolveHit, applyDamage, tickEffects } from "./combat.js";
+import { podOffers } from "./daily.js";
+import { landPod, podSchedule, tickPod } from "./pods.js";
 import { challengeSchedule, endTierChallenge, startChallenge, tickChallenge } from "./challenges.js";
 import { ENEMY_TYPES, FINAL_TIER, finalEscalation, OVERTIME_MAX_SECONDS, TIER_SECONDS, bossWave, overtimePlan, pickType, tierPlan } from "./waves.js";
 
@@ -58,6 +62,7 @@ export function createWorld(day, owned, rng) {
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null },
     vip: null, dashCount: 0, lastHurtT: -Infinity, challenge: null, challengeGold: 0, challenges: challengeSchedule(day.seedKey),
+    pods: podSchedule(day.seedKey), pod: null, podLanded: false,
     nextId: 1, spawnAcc: 0, fireT: 0, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], bossSpawned: false,
   };
   refreshStats(world);
@@ -69,7 +74,7 @@ export function createWorld(day, owned, rng) {
 function clearField(world) {
   world.enemies = []; world.shots = []; world.enemyShots = []; world.effects = []; world.helpers = [];
   world.spawnAcc = 0;
-  world.challenge = null; world.vip = null;
+  world.challenge = null; world.vip = null; world.pod = null;
 }
 
 export function startTier(world, tier) {
@@ -77,6 +82,7 @@ export function startTier(world, tier) {
   world.tierT = 0;
   world.overtime = false;
   world.bossSpawned = false;
+  world.podLanded = false;
   world.plan = tier === FINAL_TIER ? bossWave(world.day.seedKey, tier) : tierPlan(world.day.seedKey, tier);
   clearField(world);
   world.cap = world.plan.cap;
@@ -276,6 +282,12 @@ export function update(world, dt, input) {
   const spec = world.challenges[world.tier - 1];
   if (!world.overtime && !world.challenge && spec && world.tierT >= spec.at) startChallenge(world, spec);
   tickChallenge(world, dt);
+  const pspec = world.pods[world.tier - 1];
+  if (!world.overtime && !world.podLanded && pspec && world.tierT >= pspec.at) {
+    world.podLanded = true;
+    landPod(world, pspec, podOffers(world.day.seedKey, world.tier, world.day.shops[world.tier - 1] ?? []));
+  }
+  tickPod(world, dt);
   world.enemies = world.enemies.filter(alive);
 
   const d = world.events.damage;

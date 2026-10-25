@@ -41,6 +41,20 @@ function offersFrom(rng, weights) {
   return out;
 }
 
+// Up to 3 distinct ids from `valid`, drawn by rarity weight. Rarities with no ids left are skipped, so it cannot hang;
+// it returns fewer than 3 when `valid` runs out.
+function safeOffers(rng, weights, valid) {
+  const out = [];
+  while (out.length < 3) {
+    const left = {};
+    for (const t of TIERS) if (idsOf(t).some((id) => valid(id) && !out.includes(id))) left[t] = weights[t];
+    if (!Object.keys(left).length) break;
+    const id = pick(rng, idsOf(pickType(rng, left)).filter((x) => valid(x) && !out.includes(x)));
+    out.push(id);
+  }
+  return out;
+}
+
 function buildContent(seedKey) {
   const labRng = rngFor(seedKey, "lab");
   const labPool = [];
@@ -80,4 +94,14 @@ export function buildDay(key) {
 export function rerollOffers(key, tier, n) {
   const { seedKey } = buildDay(key);
   return offersFrom(rngFor(seedKey, "reroll" + tier + "#" + n), weightsFor(tier - 1));
+}
+
+// Drop-pod offers in regular or endless tier `tier` (1-based): shop-style weights of shop min(tier-1, last), never an id in `exclude`.
+export function podOffers(seedKey, tier, exclude = []) {
+  return safeOffers(rngFor(seedKey, "pod" + tier), weightsFor(Math.min(tier - 1, SHOP_COUNT - 1)), (id) => !exclude.includes(id));
+}
+
+// Endless boss reward number n: last-shop weights, never an augment `owned` (a Map id -> level) already holds at level 3. May return fewer than 3.
+export function rewardOffers(seedKey, n, owned) {
+  return safeOffers(rngFor(seedKey, "reward" + n), weightsFor(SHOP_COUNT - 1), (id) => (owned.get(id) || 0) < 3);
 }
