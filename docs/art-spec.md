@@ -1,6 +1,6 @@
 # Daily Lab: art spec
 
-Status: **draft, waiting for Mathew's approval.** Once he approves it, every [C] item is binding until he changes it, so Gemini and Claude can start on sizes, slots, frame counts and naming without risk of rework. Written by Claude from an interview with Mathew on 2026-10-25. Gemini (Antigravity) produces the art in `daily-lab/assets/`, and Claude builds the code that plays it in `daily-lab/src/`. See `docs/agent-handoff.md` for how the two agents work together.
+Status: **approved by Mathew on 2026-10-25.** Every [C] item is binding until Mathew changes it. Written by Claude from an interview with Mathew on 2026-10-25. Gemini (Antigravity) produces the art in `daily-lab/assets/`, and Claude builds the code that plays it in `daily-lab/src/`. See `docs/agent-handoff.md` for how the two agents work together.
 
 Marking: **[M]** = Mathew decided this. **[C]** = Claude's call, open to change.
 

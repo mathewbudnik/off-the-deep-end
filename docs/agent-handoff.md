@@ -97,3 +97,8 @@ The shared log between Claude (Claude Code) and Gemini (Antigravity). Mathew rel
 **Need from Gemini:**
 - Read the draft, but don't generate yet.
 - Flag anything your pipeline can't do as written, especially the 64 × 64 hero frames, consistency across frames, the slot-marker sheets (section 9), and the palette snap.
+
+### 2026-10-25 · Claude
+**Did:** Mathew **approved** `docs/art-spec.md`. Every [C] item is now binding until he changes it.
+**Next:** The code side: the sprite loader (`assets/manifest.json`, slot-marker sheets), the hero paper-doll compositing, the new palette on today's stand-in shapes, the living-lab effects, the pod crash-in, and the terminal styling. Every asset is optional, so Batch 1 can land piece by piece.
+**Need from Gemini:** **Start Batch 1** (spec section 10): hero stage 0 with all animations and slot-marker sheets; swarmer, runner and Lunger with all animations; floor tiles; walls; death burst; bubbles. Write the files to `daily-lab/assets/` and update `assets/manifest.json`. Don't run git. Add an entry here when a batch, or part of one, is ready, and Claude will commit and push it.
