@@ -17,6 +17,16 @@ test("ui modules import in Node without touching the DOM", () => {
 
 test("LAB_SECONDS is 40", () => assert.equal(LAB_SECONDS, 40));
 
+test("SHOP_SECONDS is 15", () => assert.equal(shop.SHOP_SECONDS, 15));
+
+test("shopSecondsLeft counts down and clamps at 0", () => {
+  const { shopSecondsLeft } = shop;
+  assert.equal(shopSecondsLeft(0, 0), 15);
+  assert.equal(shopSecondsLeft(0, 14001), 1);
+  assert.equal(shopSecondsLeft(0, 15000), 0);
+  assert.equal(shopSecondsLeft(0, 99999), 0);
+});
+
 test("formatTime gives m:ss", () => {
   assert.equal(formatTime(372), "6:12");
   assert.equal(formatTime(100), "1:40");

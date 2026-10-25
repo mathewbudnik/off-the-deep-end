@@ -1,17 +1,27 @@
-// Shop between tiers: 3 offers, buy, reroll, continue. No DOM access at import time.
+// Shop between tiers: 3 offers, buy, reroll, continue. A 15 s countdown auto-continues. No DOM access at import time.
 import { getAugment } from "../augments.js";
 import { shopPrice, shopBuy, reroll, rerollCost } from "../economy.js";
 import { rerollOffers } from "../daily.js";
-import { ensureStyle, h } from "./lab.js";
+import { ensureStyle, formatTime, h } from "./lab.js";
+
+export const SHOP_SECONDS = 15;
+
+// Whole seconds left on the shop clock, rounded up and never below 0.
+export function shopSecondsLeft(startMs, nowMs) {
+  return Math.max(0, Math.ceil(SHOP_SECONDS - (nowMs - startMs) / 1000));
+}
 
 export function showShop(root, { offers, tier, key, wallet, owned, mythicPreview }, onDone) {
   ensureStyle();
   let list = [...offers];
   let rerolls = 0;
   let finished = false;
+  let timer = null;
+  const start = Date.now();
 
   const screen = h("div", "dl");
   const coins = h("div", "dl-coins");
+  const time = h("span", "dl-time", formatTime(SHOP_SECONDS));
   const body = h("div", "dl-scroll");
   body.style.cssText = "flex:1;display:flex;flex-direction:column;gap:8px";
   const rr = h("button", "dl-btn alt", `Reroll (${rerollCost(tier)})`);
@@ -20,7 +30,7 @@ export function showShop(root, { offers, tier, key, wallet, owned, mythicPreview
   foot.append(rr, next);
   next.style.flex = "1";
   const hd = h("div", "dl-hd");
-  hd.append(h("span", "dl-title", `Shop ${tier}`), coins);
+  hd.append(h("span", "dl-title", `Shop ${tier}`), coins, time);
   screen.append(hd, body, foot);
   root.appendChild(screen);
 
@@ -51,18 +61,29 @@ export function showShop(root, { offers, tier, key, wallet, owned, mythicPreview
     }
   }
 
+  function finish() {
+    if (finished) return;
+    finished = true;
+    clearInterval(timer);
+    screen.remove();
+    onDone();
+  }
+
+  function tick() {
+    const left = shopSecondsLeft(start, Date.now());
+    time.textContent = formatTime(left);
+    time.style.color = left <= 5 ? "#ff5a3c" : "";
+    if (left <= 0) finish();
+  }
+
   rr.addEventListener("click", () => {
     if (finished || !reroll(wallet, tier)) return;
     rerolls++;
     list = rerollOffers(key, tier, rerolls);
     render();
   });
-  next.addEventListener("click", () => {
-    if (finished) return;
-    finished = true;
-    screen.remove();
-    onDone();
-  });
+  next.addEventListener("click", finish);
   render();
-  return { destroy: () => { finished = true; screen.remove(); } };
+  timer = setInterval(tick, 250);
+  return { destroy: () => { finished = true; clearInterval(timer); screen.remove(); } };
 }
