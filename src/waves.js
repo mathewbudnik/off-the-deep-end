@@ -1,6 +1,7 @@
-// BALANCE (v2 stage 1, Task 11). Autopilot over 30 days x seeds 1,2 (60 runs per strategy), dt 1/20. Targets: random clears <= 3%;
-//   greedyCheap and saveForBig each 3-30%; median distinct augments 6-10 (runs reaching tier 6+); challenge gold 25-60% of earned
-//   (greedyCheap + saveForBig); no build >= 36 levels; a mythic-3 god build clears >= 3 of 10 days and dies in endless before 600 s.
+// BALANCE (v2 stage 1). Autopilot over 30 days x seeds 1,2,3 (90 runs per strategy; the first rounds R1-R7 used seeds 1,2 = 60 runs), dt 1/20.
+//   Targets (tests/balance.test.js): random clears <= 3%; greedyCheap and saveForBig each 3-30%; pooled median distinct augments 6-10
+//   (good strategies, runs reaching tier 6+); challenge gold 35-60% of finite-run earned gold (tiers 1-8, endless excluded: it has no challenges);
+//   no build >= 36 levels; a mythic-3 god build clears >= 3 of 10 days, reaches the first endless boss (tier 13) on >= 3 of 10, and dies in endless before 600 s.
 //   Start: 30 s tiers, hp x1.45 / dmg x1.18 per tier (final: 1.40 / 1.12), boss hp 1500, kill coins swarmer 2 runner 2 lunger 4, challenge rewards 25-40,
 //          SHOP_BASE 60/95/150/260, PRICE_GROWTH 1.2.   Measured: clear random 0 / greedy 10% / saveForBig 0; median augments 11 / 5;
 //          challenge share 0.07 (1.7 won per run). Too little challenge gold, saveForBig starved.
@@ -27,14 +28,25 @@
 //       god build 10 of 10 clears, endless 207-264 s.
 //   Shape of the funnel (greedyCheap, tier died in): 2:2 3:22 4:17 5:4 6:2 7:2 8:5 cleared:6. Early death is decided by the lab build (damage or not);
 //   the autopilot underestimates a human, so Mathew's playtest sets the final clear rate.
+//   Final review fixes: (1) endless hp/dmg multipliers no longer compound past FINAL_TIER (they were x1.40^(tier-1), so the god build died at endless tier ~16-17
+//       to tier scaling alone); endlessPressure carries the ramp. God build now reaches endless tiers 20-23 (3 endless bosses), dies at 350-410 s of endless.
+//       (2) lungers moved out of the grunt mix into their own spawn channel (LUNGER_SHARE 0.4 of the grunt rate, added on top), which made runs harder.
+//       (3) gold split: challenge share (finite gold) was 0.32 with endless counted, 0.39 without. Rewards x1.4 (holdZone 140, noDash 110, untouched 140, hunt 180,
+//       frenzy 140, collector 155, closeCall 155, keepAway 180), boss coins 40 -> 25. Easier runs kill more, so share barely moved until prices rose:
+//       PRICE_GROWTH 1.08 -> 1.18 (1.11 / 1.15 / 1.22 swept: augments 10-11 at <= 1.15, saveForBig 2.2% at >= 1.20; lunger coins stay 2, a test pins them).
+//       Rounds tried: rewards x1.25 + lunger share 0.3: share 0.396, random 5.6%; x1.15 + boss 25 + PG 1.08: share 0.41 but augments 16; lunger share 0.5: greedy augments 15.
+//       FINAL (seeds 1-3, 90 runs): clear random 1.1% / greedyCheap 8.9% / saveForBig 5.6%; pooled median augments 10 (greedy 11, saveForBig 8);
+//       finite challenge share 0.424; median tier income 195 (mythic at tier 4 costs ~2.3 tiers); max build 31 levels; god build 10 of 10 clears,
+//       endless tier 21-23, endless 353-411 s.
 // Waves: tier plans, boss waves and endless pressure. Pure data plus rate functions.
 //
 // Shapes (documented decision):
-//   tierPlan(key, tier)  -> { spawnRate(t), mix: {type: weight}, hpMult, dmgMult, cap, burst }
+//   tierPlan(key, tier)  -> { spawnRate(t), lungerRate(t), mix: {type: weight}, hpMult, dmgMult, cap, burst }
+//                           hpMult/dmgMult stop compounding at FINAL_TIER; endless growth comes from endlessPressure.
 //   bossWave(key, tier)  -> same shape, plus `spawns: [{type:"boss", at}]`.
 //                           Exactly one boss, scheduled at BOSS_AT; the boss is never in `mix`.
 //   isBossTier(tier)     -> true for the final tier and every ENDLESS_BOSS_EVERY tiers after it.
-//   lungerFrom(key)      -> first tier (2..4) whose mix includes lungers.
+//   lungerFrom(key)      -> first tier (2..4) with lungers (plan.lungerRate > 0): their own spawn channel, on top of the grunts.
 //   endlessPressure(t)   -> { mult, capBonus, speedMult } for t = seconds of endless: flat until ENDLESS_HARD_AFTER, then hp/damage double every 45 s and speed rises 15% per 45 s up to x1.6.
 //   pickType(rng, mix)   -> weighted pick of a type key from a {type: weight} mix.
 //
@@ -49,6 +61,7 @@ export const FINAL_GRACE_SECONDS = 90; // final tier: escalation starts this lon
 export const BOSS_AT = 15;
 export const ENDLESS_BOSS_EVERY = 5;
 export const ENDLESS_HARD_AFTER = 180;
+const LUNGER_SHARE = 0.4; // lunger spawns per second as a share of the grunt rate, added on top of it
 
 // Cool colours only (green, teal, cyan): no warm or purple hues.
 export const ENEMY_TYPES = {
@@ -56,7 +69,7 @@ export const ENEMY_TYPES = {
   runner: { hp: 18, speed: 135, damage: 6, radius: 7, coins: 1, xp: 2, colour: "#3fd6c8" },
   lunger: { hp: 30, speed: 55, damage: 6, radius: 10, coins: 2, xp: 3, colour: "#2fd6b8", lunge: { range: 140, windup: 0.6, speed: 430, time: 0.32, recover: 0.9, damage: 22 } },
   marked: { hp: 120, speed: 70, damage: 0, radius: 11, coins: 10, xp: 5, colour: "#b8fff0", flees: true },
-  boss: { hp: 900, speed: 45, damage: 25, radius: 34, coins: 40, xp: 50, colour: "#18a8a0" },
+  boss: { hp: 900, speed: 45, damage: 25, radius: 34, coins: 25, xp: 50, colour: "#18a8a0" },
 };
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -75,10 +88,9 @@ export function pickType(rng, mix) {
 
 export const lungerFrom = (key) => 2 + Math.floor(rngFor(key, "lunger")() * 3);
 
-// Mix for a tier: swarmers and runners throughout, lungers unlock at lungerFrom(key), all with seeded weights.
+// Mix for a tier: swarmers and runners with seeded weights. Lungers are a separate channel (plan.lungerRate), never in the mix.
 function mixFor(key, rng, tier) {
   const mix = tier === 1 ? { swarmer: 6, runner: 2 } : { swarmer: Math.max(3, 7 - tier), runner: 1 + Math.floor(rng() * 3) };
-  if (tier >= lungerFrom(key)) mix.lunger = 2 + Math.floor(rng() * 3);
   return mix;
 }
 
@@ -88,8 +100,9 @@ export function tierPlan(key, tier) {
   return {
     spawnRate: (t) => base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS),
     mix: mixFor(key, rng, tier),
-    hpMult: Math.pow(1.40, tier - 1),
-    dmgMult: Math.pow(1.12, tier - 1),
+    lungerRate: (t) => (tier >= lungerFrom(key) ? LUNGER_SHARE * base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS) : 0),
+    hpMult: Math.pow(1.40, Math.min(tier, FINAL_TIER) - 1),
+    dmgMult: Math.pow(1.12, Math.min(tier, FINAL_TIER) - 1),
     cap: Math.min(20, 12 + 2 * (tier - 1)),
     burst: 5,
   };

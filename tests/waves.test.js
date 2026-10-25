@@ -49,13 +49,22 @@ test('lungerFrom is 2-4 and varies across 60 days', () => {
   assert.ok(seen.size >= 2);
 });
 
-test('lungers appear in the mix from lungerFrom(key) and never before', () => {
+test('lungers are their own channel: none before lungerFrom(key), a rate from it on, never in the mix', () => {
   for (const k of DAYS(30)) {
     const from = lungerFrom(k);
     for (let tier = 1; tier <= 8; tier++) {
-      assert.equal(tierPlan(k, tier).mix.lunger !== undefined, tier >= from, `${k} tier ${tier}`);
+      const plan = tierPlan(k, tier);
+      assert.equal(plan.mix.lunger, undefined, `${k} tier ${tier}`);
+      assert.equal(plan.lungerRate(10) > 0, tier >= from, `${k} tier ${tier}`);
+      assert.equal(plan.lungerRate(0) > 0, tier >= from, `${k} tier ${tier}`);
     }
   }
+});
+
+test('endless tiers stop compounding hp and damage at FINAL_TIER', () => {
+  assert.equal(tierPlan(KEY, 9).hpMult, tierPlan(KEY, FINAL_TIER).hpMult);
+  assert.equal(tierPlan(KEY, 20).dmgMult, tierPlan(KEY, FINAL_TIER).dmgMult);
+  assert.ok(tierPlan(KEY, FINAL_TIER).hpMult > tierPlan(KEY, FINAL_TIER - 1).hpMult);
 });
 
 test('bossWave has exactly one boss at BOSS_AT and the boss is never in a mix', () => {

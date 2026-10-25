@@ -66,7 +66,7 @@ export function createGame(key, storage, { rngSeed } = {}) {
     if (game.state !== "finalChoice") return;
     const w = game.world;
     if (!go) finish(true);
-    else if (w.endless) { game.rewardOffers = rewardOffers(key, w.bossesBeaten, game.owned); game.state = "reward"; }
+    else if (w.endless) { game.rewardOffers = rewardOffers(game.day.seedKey, w.bossesBeaten, game.owned); game.state = "reward"; }
     else { startEndless(w); game.state = "endless"; }
   };
 

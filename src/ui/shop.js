@@ -11,7 +11,8 @@ export function shopSecondsLeft(startMs, nowMs) {
   return Math.max(0, Math.ceil(SHOP_SECONDS - (nowMs - startMs) / 1000));
 }
 
-export function showShop(root, { offers, tier, key, wallet, owned, mythicPreview }, onDone) {
+// bonus: optional note shown in the header (e.g. "No dash +80").
+export function showShop(root, { offers, tier, key, wallet, owned, mythicPreview, bonus }, onDone) {
   ensureStyle();
   let list = [...offers];
   let rerolls = 0;
@@ -30,7 +31,7 @@ export function showShop(root, { offers, tier, key, wallet, owned, mythicPreview
   foot.append(rr, next);
   next.style.flex = "1";
   const hd = h("div", "dl-hd");
-  hd.append(h("span", "dl-title", `Shop ${tier}`), coins, time);
+  hd.append(h("span", "dl-title", `Shop ${tier}`), ...(bonus ? [h("span", "dl-bonus", bonus)] : []), coins, time);
   screen.append(hd, body, foot);
   root.appendChild(screen);
 

@@ -66,7 +66,7 @@ export function createWorld(day, owned, rng) {
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null },
     vip: null, dashCount: 0, lastHurtT: -Infinity, challenge: null, challengeGold: 0, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpec: null, pod: null, podLanded: false,
-    nextId: 1, spawnAcc: 0, fireT: 0, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], bossSpawned: false,
+    nextId: 1, spawnAcc: 0, lungerAcc: 0, fireT: 0, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], bossSpawned: false,
   };
   refreshStats(world);
   world.player.hp = world.player.maxHp;
@@ -76,7 +76,7 @@ export function createWorld(day, owned, rng) {
 
 function clearField(world) {
   world.enemies = []; world.shots = []; world.enemyShots = []; world.effects = []; world.helpers = [];
-  world.spawnAcc = 0;
+  world.spawnAcc = 0; world.lungerAcc = 0;
   world.challenge = null; world.vip = null; world.pod = null;
 }
 
@@ -125,9 +125,9 @@ export function resumeEndless(world, healFrac) {
   world.spawnAcc = world.plan.burst;
 }
 
-export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge) {
+export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) {
   const def = ENEMY_TYPES[type], rng = world.spawnRng;
-  const edge = forceEdge ?? Math.floor(rng() * 4), along = rng(), m = def.radius + 6;
+  const edge = forceEdge ?? Math.floor(rng() * 4), along = forceAlong ?? rng(), m = def.radius + 6;
   const x = edge === 0 ? -m : edge === 1 ? ARENA.w + m : along * ARENA.w;
   const y = edge === 2 ? -m : edge === 3 ? ARENA.h + m : along * ARENA.h;
   const hp = def.hp * hpMult;
@@ -150,6 +150,11 @@ function spawnWave(world, dt) {
       if (i >= 0) world.enemies.splice(i, 1);
     }
     if (world.enemies.length + (world.vip ? 1 : 0) < world.cap) spawnEnemy(world, pickType(world.spawnRng, mix), plan.hpMult * esc, plan.dmgMult * esc);
+  }
+  world.lungerAcc += plan.lungerRate(world.tierT) * dt; // after the grunts, always: fixed spawnRng order
+  while (world.lungerAcc >= 1) {
+    world.lungerAcc -= 1;
+    if (world.enemies.length + (world.vip ? 1 : 0) < world.cap) spawnEnemy(world, "lunger", plan.hpMult * esc, plan.dmgMult * esc);
   }
   for (const s of plan.spawns || []) {
     if (!world.bossSpawned && world.tierT >= s.at) { world.bossSpawned = true; spawnEnemy(world, s.type, plan.hpMult * press.mult, plan.dmgMult * press.mult); }

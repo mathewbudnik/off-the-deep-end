@@ -240,3 +240,12 @@ test("killLog is trimmed to the last 64 kills", () => {
   assert.equal(w.killLog.length, 64);
   assert.equal(w.killLog.at(-1).id, 99);
 });
+
+test("lungers spawn on top of the grunts from lungerFrom on, not instead of them", () => {
+  const w = god(make());
+  startTier(w, 4);
+  w.cap = 1000;
+  run(w, 10);
+  assert.ok(w.enemies.some((e) => e.type === "lunger"));
+  assert.ok(w.enemies.filter((e) => e.type !== "lunger").length >= 8, "grunts still spawn at their own rate");
+});

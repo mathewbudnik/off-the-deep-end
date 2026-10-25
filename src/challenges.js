@@ -3,7 +3,7 @@
 // Runtime: world.challenge = null | { ...spec, status: "active" | "won" | "failed", progress, t, startT, dashes0 }.
 // A finished challenge stays as a record until the tier ends. Won pays earn(wallet, reward) and adds to world.challengeGold.
 // world.events.challenge holds only the latest change { type, status: "start" | "won" | "failed", reward }; main.js drains it.
-// hunt: a marked enemy (c.markedId) spawns on the seeded edge, flees, and must die within 12 s or it escapes unpaid.
+// hunt: a marked enemy (c.markedId) spawns at the seeded edge/along (nothing drawn from spawnRng), flees, and must die within 12 s or it escapes unpaid.
 // collector: c.canisters [{x,y,taken}] are touched within 20 units; c.fadeT counts 10 s down.
 // keepAway: world.vip drone loops the 3 waypoints at 40 u/s; any enemy touching it fails; surviving 10 s wins.
 // finish removes the marked enemy, canisters and drone.
@@ -14,14 +14,14 @@ import { spawnEnemy } from "./world.js";
 
 export const CHALLENGE_TYPES = ["holdZone", "noDash", "untouched", "hunt", "frenzy", "collector", "closeCall", "keepAway"];
 export const CHALLENGE_DEFS = {
-  holdZone: { label: "Hold the zone", detail: "Stay in the circle 6s", minWindow: 14, reward: 100, r: 45, hold: 6 },
-  noDash: { label: "No dash", detail: "Don't dash this tier", minWindow: 12, reward: 80, latestAt: 12 },
-  untouched: { label: "Untouched", detail: "No damage for 8s", minWindow: 14, reward: 100, hold: 8 },
-  hunt: { label: "Hunt the marked", detail: "Kill the marked one", minWindow: 14, reward: 130 },
-  frenzy: { label: "Frenzy", detail: "10 kills in 6s", minWindow: 12, reward: 100, kills: 10, span: 6 },
-  collector: { label: "Collector", detail: "Grab all 4 canisters", minWindow: 12, reward: 110 },
-  closeCall: { label: "Close call", detail: "5 point-blank kills", minWindow: 15, reward: 110, kills: 5, near: 50 },
-  keepAway: { label: "Keep away", detail: "Guard the drone 10s", minWindow: 14, reward: 130 },
+  holdZone: { label: "Hold the zone", detail: "Stay in the circle 6s", minWindow: 14, reward: 140, r: 45, hold: 6 },
+  noDash: { label: "No dash", detail: "Don't dash this tier", minWindow: 12, reward: 110, latestAt: 12 },
+  untouched: { label: "Untouched", detail: "No damage for 8s", minWindow: 14, reward: 140, hold: 8 },
+  hunt: { label: "Hunt the marked", detail: "Kill the marked one", minWindow: 14, reward: 180 },
+  frenzy: { label: "Frenzy", detail: "10 kills in 6s", minWindow: 12, reward: 140, kills: 10, span: 6 },
+  collector: { label: "Collector", detail: "Grab all 4 canisters", minWindow: 12, reward: 155 },
+  closeCall: { label: "Close call", detail: "5 point-blank kills", minWindow: 15, reward: 155, kills: 5, near: 50 },
+  keepAway: { label: "Keep away", detail: "Guard the drone 10s", minWindow: 14, reward: 180 },
 };
 
 const between = (rng, lo, hi) => lo + rng() * (hi - lo);
@@ -29,7 +29,7 @@ const point = (rng) => ({ x: Math.round(between(rng, 40, 320)), y: Math.round(be
 
 function params(type, rng) {
   if (type === "holdZone") return { zone: { x: Math.round(between(rng, 60, 300)), y: Math.round(between(rng, 120, 520)), r: CHALLENGE_DEFS.holdZone.r } };
-  if (type === "hunt") return { edge: Math.floor(rng() * 4) };
+  if (type === "hunt") return { edge: Math.floor(rng() * 4), along: rng() };
   if (type === "collector") return { canisters: [point(rng), point(rng), point(rng), point(rng)] };
   if (type === "keepAway") return { waypoints: [point(rng), point(rng), point(rng)] };
   return {};
@@ -60,7 +60,7 @@ export function startChallenge(world, spec) {
       const i = world.enemies.findIndex((e) => e.type !== "boss" && e.type !== "marked");
       if (i >= 0) world.enemies.splice(i, 1);
     }
-    c.markedId = spawnEnemy(world, "marked", world.plan.hpMult, world.plan.dmgMult, spec.edge).id;
+    c.markedId = spawnEnemy(world, "marked", world.plan.hpMult, world.plan.dmgMult, spec.edge, spec.along).id;
   } else if (spec.type === "collector") {
     c.canisters = spec.canisters.map((q) => ({ x: q.x, y: q.y, taken: false }));
     c.fadeT = CANISTER_FADE;

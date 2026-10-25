@@ -62,8 +62,9 @@ function sync() {
   if (shown === "lab") {
     screen = showLab(ui, game.day, (owned) => { game.release(owned); sync(); startLoop(); });
   } else if (shown === "shop") {
-    const w = game.world;
-    screen = showShop(ui, { offers: game.day.shops[w.tier - 1], tier: w.tier, key: game.key, wallet: w.wallet, owned: game.owned, mythicPreview: game.day.mythicPreview },
+    const w = game.world, c = w.challenge;
+    const bonus = c?.type === "noDash" && c.status === "won" ? `No dash +${c.reward}` : null; // the only challenge that pays at tier end
+    screen = showShop(ui, { bonus, offers: game.day.shops[w.tier - 1], tier: w.tier, key: game.key, wallet: w.wallet, owned: game.owned, mythicPreview: game.day.mythicPreview },
       () => { game.shopDone(); sync(); });
   } else if (shown === "reward") {
     screen = showReward(ui, game.rewardOffers, game.owned, (id) => { game.takeReward(id); sync(); });

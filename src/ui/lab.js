@@ -59,6 +59,7 @@ const CSS = `
 .dl-offer .ic{font-size:30px}.dl-offer .tx{flex:1;min-width:0}.dl-offer .nm{font-weight:700}.dl-offer .ln{font-size:12px;color:var(--dim)}
 .dl-offer.ghost{opacity:.5;filter:grayscale(.6)}
 .dl-coins{color:var(--coin);font-weight:700;font-size:18px}
+.dl-bonus{color:var(--coin);font-size:14px;font-weight:700}
 .dl-title{font-size:20px;font-weight:800;text-align:center}
 .dl-pre{user-select:text;-webkit-user-select:text;white-space:pre-wrap;background:var(--panel);border-radius:10px;padding:12px;font-size:16px;text-align:center;line-height:1.5}
 .dl-react{color:var(--accent);text-align:center;font-weight:700}

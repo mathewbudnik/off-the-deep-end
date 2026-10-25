@@ -289,3 +289,17 @@ test("no hunt, collector or keepAway entity survives into the next tier", () => 
   update(k, DT, idle);
   assert.equal(k.vip, null);
 });
+
+test("hunt: the marked enemy spawns at the same position whatever the kill history", () => {
+  const key = "2026-10-24";
+  const spec = challengeSchedule(key).find((s) => s?.type === "hunt") ?? { tier: 1, type: "hunt", at: 5, reward: 130, edge: 2, along: 0.37 };
+  assert.ok(spec.along >= 0 && spec.along < 1);
+  const pos = (kills) => {
+    const w = createWorld(buildDay(key), new Map(), rngFor(key, "run"));
+    for (let i = 0; i < kills; i++) w.spawnRng(); // a different kill-driven spawn history
+    startChallenge(w, spec);
+    const e = w.enemies.find((x) => x.id === w.challenge.markedId);
+    return [e.x, e.y];
+  };
+  assert.deepEqual(pos(0), pos(7));
+});

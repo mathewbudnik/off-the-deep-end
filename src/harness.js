@@ -1,12 +1,12 @@
 // Headless harness: plays whole runs through the real game.js state machine with a deterministic autopilot.
 //   simulateRun(key, strategy, seed, opts?) -> { tierReached, cleared, clearTime, endlessTier, bosses, endlessT, kills,
-//                                                augments, earned, earnedByTier, challengeGold, challengesWon, build, session }
+//                                                augments, earned, finiteEarned, earnedByTier, challengeGold, challengesWon, build, session }
 // strategy: "greedyCheap" | "saveForBig" | "random". seed varies the random strategy and the world rng.
 // opts: { dt = 1/20, owned = Map (forces a build, skips lab buys) }.
 // Strategies have lab / shop / pod(offers, wallet, owned, tier) -> id | null. The autopilot kites, and also steers to a holdZone
 // circle, the nearest collector canister, or a drop pod whose offer the strategy wants; it never dashes during noDash.
 // The finalChoice is always Continue and the endless reward is the first offer.
-// augments = distinct owned augments at the end. session = clearTime (or time of death) + LAB_SECONDS + 7 x SHOP_SECONDS (estimate of menu time).
+// augments = distinct owned augments at the end. finiteEarned = gold earned before endless started (tiers 1-8; equals earned if the run never entered endless). session = clearTime (or time of death) + LAB_SECONDS + 7 x SHOP_SECONDS (estimate of menu time).
 import { createGame } from "./game.js";
 import { createStorage } from "./storage.js";
 import { createLabWallet, labBuy, shopBuy, reroll, priceOf, shopPrice } from "./economy.js";
@@ -149,7 +149,7 @@ export function simulateRun(key, strategy, seed = 0, opts = {}) {
   const owned = opts.owned ? new Map(opts.owned) : new Map();
   if (!opts.owned) strat.lab(game.day, createLabWallet(), owned);
   game.release(owned);
-  let guard = 0, challengesWon = 0, lastEarned = 0;
+  let guard = 0, challengesWon = 0, lastEarned = 0, finiteEarned = null;
   const earnedByTier = []; // gold earned in each completed tier 1-7 (read at its shop)
   const podWant = (pod) => strat.pod(pod.offers, game.world.wallet, game.owned, game.world.tier);
   while (game.state !== "result" && guard++ < 1e6) {
@@ -165,7 +165,7 @@ export function simulateRun(key, strategy, seed = 0, opts = {}) {
       earnedByTier.push(w.wallet.earned - lastEarned); lastEarned = w.wallet.earned;
       strat.shop(game.day.shops[w.tier - 1], w.wallet, game.owned, w.tier, key);
       game.shopDone();
-    } else if (game.state === "finalChoice") game.chooseEndless(true);
+    } else if (game.state === "finalChoice") { if (!game.world.endless) finiteEarned = game.world.wallet.earned; game.chooseEndless(true); }
     else if (game.state === "reward") game.takeReward(game.rewardOffers[0] ?? null);
     else break;
   }
@@ -173,7 +173,7 @@ export function simulateRun(key, strategy, seed = 0, opts = {}) {
   const endT = r.clearTime ?? w.runTime;
   return {
     tierReached: r.tierReached, cleared: r.cleared, clearTime: r.clearTime ?? null, endlessTier: r.endless?.tier ?? null, bosses: w.bossesBeaten,
-    endlessT: w.endlessT, kills: w.kills, augments: game.owned.size, earned: w.wallet.earned, earnedByTier, challengeGold: w.challengeGold, challengesWon,
+    endlessT: w.endlessT, kills: w.kills, augments: game.owned.size, earned: w.wallet.earned, finiteEarned: finiteEarned ?? w.wallet.earned, earnedByTier, challengeGold: w.challengeGold, challengesWon,
     build: r.build.map((id) => id + ":" + game.owned.get(id)), session: endT + LAB_SECONDS + (FINAL_TIER - 1) * SHOP_SECONDS,
   };
 }

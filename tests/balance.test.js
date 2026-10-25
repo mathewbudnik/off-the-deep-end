@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { simulateRun } from "../src/harness.js";
 import { AUGMENTS } from "../src/augments.js";
 import { shopPrice } from "../src/economy.js";
-import { FINAL_TIER } from "../src/waves.js";
+import { ENDLESS_BOSS_EVERY, FINAL_TIER } from "../src/waves.js";
 
 const ENDLESS_CAP = 600; // a god build must die in endless before this many endless seconds
 const DAYS = 30, SEEDS = [1, 2, 3], DT = 1 / 20, GOOD = ["greedyCheap", "saveForBig"];
@@ -45,8 +45,8 @@ test("a mythic costs about 2-4 tiers of income", () => {
 
 test("challenge gold is a real share of income", () => {
   const rs = GOOD.flatMap(runsOf);
-  const share = sum(rs.map((r) => r.challengeGold)) / sum(rs.map((r) => r.earned));
-  assert.ok(share >= 0.25 && share <= 0.6, `challenge share ${share}`);
+  const share = sum(rs.map((r) => r.challengeGold)) / sum(rs.map((r) => r.finiteEarned)); // endless has no challenges, so it is excluded
+  assert.ok(share >= 0.35 && share <= 0.6, `challenge share ${share}`);
 });
 
 test("no augment build is close to maxed", () => {
@@ -66,6 +66,17 @@ test("a god build clears at least 3 of 10 days and dies in endless before 600 s"
     assert.ok(r.endlessT < ENDLESS_CAP, `god build survived ${r.endlessT}s of endless on day ${d}`);
   }
   assert.ok(cleared >= 3, `god build cleared only ${cleared} of 10 days`);
+});
+
+test("a god build reaches the first endless boss on at least 3 of 10 days and still dies in endless before 600 s", () => {
+  const owned = new Map(AUGMENTS.filter((a) => a.tier === "mythic").map((a) => [a.id, 3]));
+  let reached = 0;
+  for (let d = 1; d <= 10; d++) {
+    const r = simulateRun(keyOf(d), "greedyCheap", 1, { owned, dt: DT });
+    if (r.endlessTier >= FINAL_TIER + ENDLESS_BOSS_EVERY) reached++;
+    assert.ok(r.endlessT < ENDLESS_CAP, `god build survived ${r.endlessT}s of endless on day ${d}`);
+  }
+  assert.ok(reached >= 3, `god build reached the first endless boss tier on only ${reached} of 10 days`);
 });
 
 test("the same run twice gives identical results", () => {
