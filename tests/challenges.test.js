@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, startTier, update } from "../src/world.js";
+import { createWorld, spawnEnemy, startTier, update } from "../src/world.js";
+import { applyDamage } from "../src/combat.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
 import { TIER_SECONDS, FINAL_TIER } from "../src/waves.js";
@@ -161,4 +162,130 @@ test("the world starts the tier's scheduled challenge at its seeded time, never 
   assert.equal(w.challenge.status, "active");
   assert.equal(w.events.challenge.status, "start");
   assert.ok(w.tierT >= spec.at);
+});
+
+// Task 6: hunt, collector, keepAway
+const live = (type, over = {}) => {
+  const w = god(make());
+  w.challenges = [];
+  w.plan.spawnRate = () => 0; w.spawnAcc = 0; w.enemies = [];
+  startChallenge(w, { ...first(type), at: 0, ...over });
+  return w;
+};
+
+test("hunt spawns one marked enemy counted in the cap; killing it pays reward plus its coins", () => {
+  const w = live("hunt");
+  const m = w.enemies.find((e) => e.type === "marked");
+  assert.equal(w.enemies.length, 1);
+  assert.equal(w.challenge.markedId, m.id);
+  w.plan.cap = 1; // full field: the next spawn must not exceed it
+  w.plan.spawnRate = () => 100;
+  update(w, DT, idle);
+  assert.equal(w.enemies.length, 1);
+  // a full field makes room by replacing the oldest grunt
+  const x = god(make()); x.challenges = []; x.plan.spawnRate = () => 0; x.enemies = [];
+  for (let i = 0; i < x.cap; i++) spawnEnemy(x, "swarmer", 1, 1);
+  const n = x.enemies.length;
+  startChallenge(x, { ...first("hunt"), at: 0 });
+  assert.equal(x.enemies.length, n);
+  assert.equal(x.enemies.filter((e) => e.type === "marked").length, 1);
+  // kill it
+  const y = live("hunt"), mk = y.enemies[0], before = y.wallet.coins;
+  y.player.x = mk.x; y.player.y = mk.y;
+  mk.hp = 0.001;
+  applyDamage(y, mk, 50, {});
+  update(y, DT, idle);
+  assert.equal(y.challenge.status, "won");
+  assert.equal(y.wallet.coins - before, y.challenge.reward + mk.coins);
+  assert.equal(y.enemies.length, 0);
+});
+
+test("hunt: the marked enemy flees from the player and stays inside the arena margin", () => {
+  const w = live("hunt"), m = w.enemies[0];
+  m.x = 180; m.y = 320; w.player.x = 170; w.player.y = 320;
+  run(w, 5);
+  assert.ok(m.x > 180);
+  assert.ok(m.x <= 348 && m.y >= 12 && m.y <= 628);
+});
+
+test("hunt fails after 12 s and the marked enemy vanishes without paying", () => {
+  const w = live("hunt"), before = w.wallet.coins;
+  w.enemies[0].hp = w.enemies[0].maxHp = 1e9; // it must survive the auto-fire
+  run(w, 11.5);
+  assert.equal(w.challenge.status, "active");
+  run(w, 1);
+  assert.equal(w.challenge.status, "failed");
+  assert.equal(w.enemies.length, 0);
+  assert.equal(w.wallet.coins, before);
+});
+
+test("collector wins when the player touches all 4 canisters; fails after 10 s otherwise", () => {
+  const w = live("collector"), before = w.wallet.coins;
+  assert.equal(w.challenge.canisters.length, 4);
+  for (const q of [...w.challenge.canisters]) { w.player.x = q.x; w.player.y = q.y; update(w, DT, idle); }
+  assert.equal(w.challenge.status, "won");
+  assert.equal(w.wallet.coins - before, w.challenge.reward);
+  assert.deepEqual(w.challenge.canisters, []);
+  const f = live("collector", { canisters: [{ x: 40, y: 100 }, { x: 40, y: 540 }, { x: 320, y: 100 }, { x: 320, y: 540 }] }), b2 = f.wallet.coins;
+  f.player.x = 180; f.player.y = 320;
+  run(f, 9.8);
+  assert.equal(f.challenge.status, "active");
+  run(f, 0.5);
+  assert.equal(f.challenge.status, "failed");
+  assert.equal(f.wallet.coins, b2);
+});
+
+test("keepAway starts a drone at the first waypoint; it loops the waypoints and wins after 10 s untouched", () => {
+  const w = live("keepAway"), wp = w.challenge.waypoints, before = w.wallet.coins;
+  assert.deepEqual([w.vip.x, w.vip.y, w.vip.r], [wp[0].x, wp[0].y, 8]);
+  run(w, 5);
+  assert.ok(w.vip);
+  assert.equal(w.challenge.status, "active");
+  run(w, 5.2);
+  assert.equal(w.challenge.status, "won");
+  assert.equal(w.vip, null);
+  assert.equal(w.wallet.coins - before, w.challenge.reward);
+});
+
+test("keepAway fails when an enemy touches the drone and wins after 10 s untouched", () => {
+  const w = live("keepAway");
+  const e = spawnEnemy(w, "swarmer", 1, 1);
+  e.x = w.vip.x; e.y = w.vip.y;
+  update(w, DT, idle);
+  assert.equal(w.challenge.status, "failed");
+  assert.equal(w.vip, null);
+  const c = live("keepAway");
+  run(c, 10.5);
+  assert.equal(c.challenge.status, "won");
+});
+
+test("an enemy closer to the drone than the player chases the drone", () => {
+  for (const type of ["swarmer", "lunger"]) {
+    const w = live("keepAway");
+    w.vip.x = 100; w.vip.y = 300; w.player.x = 340; w.player.y = 300;
+    const e = spawnEnemy(w, type, 1, 1);
+    e.x = 140; e.y = 300; // 40 from the drone, 200 from the player
+    const x0 = e.x;
+    for (let i = 0; i < 10; i++) update(w, DT, idle);
+    assert.ok(e.x < x0, type);
+  }
+});
+
+test("no hunt, collector or keepAway entity survives into the next tier", () => {
+  for (const type of ["hunt", "collector", "keepAway"]) {
+    const w = live(type);
+    startTier(w, 2);
+    assert.equal(w.challenge, null);
+    assert.equal(w.vip, null);
+    assert.ok(!w.enemies.some((e) => e.type === "marked"));
+  }
+  const w = live("hunt");
+  w.tierT = TIER_SECONDS;
+  update(w, DT, idle);
+  assert.equal(w.challenge.status, "failed");
+  assert.ok(!w.enemies.some((e) => e.type === "marked"));
+  const k = live("keepAway");
+  k.tierT = TIER_SECONDS;
+  update(k, DT, idle);
+  assert.equal(k.vip, null);
 });

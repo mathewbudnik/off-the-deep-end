@@ -3,10 +3,14 @@
 // Runtime: world.challenge = null | { ...spec, status: "active" | "won" | "failed", progress, t, startT, dashes0 }.
 // A finished challenge stays as a record until the tier ends. Won pays earn(wallet, reward) and adds to world.challengeGold.
 // world.events.challenge holds only the latest change { type, status: "start" | "won" | "failed", reward }; main.js drains it.
-// hunt, collector and keepAway are scheduled (with params) but have no runtime yet.
+// hunt: a marked enemy (c.markedId) spawns on the seeded edge, flees, and must die within 12 s or it escapes unpaid.
+// collector: c.canisters [{x,y,taken}] are touched within 20 units; c.fadeT counts 10 s down.
+// keepAway: world.vip drone loops the 3 waypoints at 40 u/s; any enemy touching it fails; surviving 10 s wins.
+// finish removes the marked enemy, canisters and drone.
 import { rngFor } from "./rng.js";
 import { coinScale, earn } from "./economy.js";
 import { FINAL_TIER, TIER_SECONDS } from "./waves.js";
+import { spawnEnemy } from "./world.js";
 
 export const CHALLENGE_TYPES = ["holdZone", "noDash", "untouched", "hunt", "frenzy", "collector", "closeCall", "keepAway"];
 export const CHALLENGE_DEFS = {
@@ -47,14 +51,31 @@ function push(world, type, status, reward) {
   world.events.challenge = { type, status, reward };
 }
 
+const HUNT_ESCAPE = 12, VIP_SPEED = 40, VIP_HOLD = 10, CANISTER_REACH = 20, CANISTER_FADE = 10;
+
 export function startChallenge(world, spec) {
-  world.challenge = { ...spec, status: "active", progress: 0, t: 0, startT: world.t, dashes0: world.dashCount };
+  const c = world.challenge = { ...spec, status: "active", progress: 0, t: 0, startT: world.t, dashes0: world.dashCount };
+  if (spec.type === "hunt") {
+    if (world.enemies.length + (world.vip ? 1 : 0) >= world.cap) {
+      const i = world.enemies.findIndex((e) => e.type !== "boss" && e.type !== "marked");
+      if (i >= 0) world.enemies.splice(i, 1);
+    }
+    c.markedId = spawnEnemy(world, "marked", world.plan.hpMult, world.plan.dmgMult, spec.edge).id;
+  } else if (spec.type === "collector") {
+    c.canisters = spec.canisters.map((q) => ({ x: q.x, y: q.y, taken: false }));
+    c.fadeT = CANISTER_FADE;
+  } else if (spec.type === "keepAway") {
+    world.vip = { x: spec.waypoints[0].x, y: spec.waypoints[0].y, r: 8, wp: 0 };
+  }
   push(world, spec.type, "start", spec.reward);
 }
 
 function finish(world, status) {
   const c = world.challenge;
   c.status = status;
+  if (c.type === "hunt") world.enemies = world.enemies.filter((e) => e.id !== c.markedId);
+  else if (c.type === "collector") c.canisters = [];
+  else if (c.type === "keepAway") world.vip = null;
   if (status === "won") { earn(world.wallet, c.reward); world.challengeGold += c.reward; }
   push(world, c.type, status, c.reward);
 }
@@ -81,6 +102,21 @@ export function tickChallenge(world, dt) {
   } else if (c.type === "closeCall") {
     c.progress = Math.max(c.progress, mine.filter((k) => k.near <= def.near).length);
     if (c.progress >= def.kills) finish(world, "won");
+  } else if (c.type === "hunt") {
+    if (mine.some((k) => k.id === c.markedId)) finish(world, "won");
+    else if (c.t >= HUNT_ESCAPE) finish(world, "failed");
+  } else if (c.type === "collector") {
+    for (const q of c.canisters) if (!q.taken && Math.hypot(p.x - q.x, p.y - q.y) <= CANISTER_REACH) q.taken = true;
+    c.progress = c.canisters.filter((q) => q.taken).length;
+    c.fadeT -= dt;
+    if (c.progress >= c.canisters.length) finish(world, "won");
+    else if (c.fadeT <= 0) finish(world, "failed");
+  } else if (c.type === "keepAway") {
+    const v = world.vip, w = c.waypoints[v.wp], d = Math.hypot(w.x - v.x, w.y - v.y), step = VIP_SPEED * dt;
+    if (d <= step) { v.x = w.x; v.y = w.y; v.wp = (v.wp + 1) % c.waypoints.length; }
+    else { v.x += ((w.x - v.x) / d) * step; v.y += ((w.y - v.y) / d) * step; }
+    if (world.enemies.some((e) => !e.dead && e.hp > 0 && Math.hypot(e.x - v.x, e.y - v.y) <= e.radius + v.r)) finish(world, "failed");
+    else if (c.t >= VIP_HOLD) finish(world, "won");
   }
 }
 

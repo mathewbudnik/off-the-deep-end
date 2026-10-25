@@ -7,7 +7,7 @@
 // world.owned is the caller's Map (shop buys mutate it; stats are rebuilt every frame).
 //
 // Challenges (challenges.js): world.challenges is the seeded schedule; update starts the tier's one at its time and ticks it.
-// world.challenge is cleared by clearField; dashCount and lastHurtT are its signals.
+// world.challenge, the hunt's marked enemy and world.vip (keepAway drone, null | {x,y,r,wp}) are cleared by clearField; dashCount and lastHurtT are its signals.
 //
 // Events: this file only PUSHES to world.events.damage (and world.events.challenge, the latest challenge change). The renderer/game drains it each frame
 // (e.g. numberPool.spawn per event, then length = 0). With no drain (Node tests) update trims it
@@ -27,7 +27,7 @@ export const ARENA = { w: 360, h: 640 };
 const EVENT_CAP = 300, KILL_LOG_CAP = 64;
 const PLAYER_RADIUS = 10, SHOT_SPEED = 520, ENEMY_SHOT_SPEED = 180;
 const DASH_TIME = 0.18, DASH_SPEED = 3.2, IFRAMES = 0.3;
-const HELPER_ORBIT = 40;
+const HELPER_ORBIT = 40, FLEE_MARGIN = 12;
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const alive = (e) => !e.dead && e.hp > 0;
@@ -57,7 +57,7 @@ export function createWorld(day, owned, rng) {
     wallet: createRunWallet(), player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1 },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null },
-    dashCount: 0, lastHurtT: -Infinity, challenge: null, challengeGold: 0, challenges: challengeSchedule(day.seedKey),
+    vip: null, dashCount: 0, lastHurtT: -Infinity, challenge: null, challengeGold: 0, challenges: challengeSchedule(day.seedKey),
     nextId: 1, spawnAcc: 0, fireT: 0, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], bossSpawned: false,
   };
   refreshStats(world);
@@ -69,7 +69,7 @@ export function createWorld(day, owned, rng) {
 function clearField(world) {
   world.enemies = []; world.shots = []; world.enemyShots = []; world.effects = []; world.helpers = [];
   world.spawnAcc = 0;
-  world.challenge = null;
+  world.challenge = null; world.vip = null;
 }
 
 export function startTier(world, tier) {
@@ -94,9 +94,9 @@ export function startOvertime(world) {
   world.state = "fight";
 }
 
-export function spawnEnemy(world, type, hpMult, dmgMult) {
+export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge) {
   const def = ENEMY_TYPES[type], rng = world.spawnRng;
-  const edge = Math.floor(rng() * 4), along = rng(), m = def.radius + 6;
+  const edge = forceEdge ?? Math.floor(rng() * 4), along = rng(), m = def.radius + 6;
   const x = edge === 0 ? -m : edge === 1 ? ARENA.w + m : along * ARENA.w;
   const y = edge === 2 ? -m : edge === 3 ? ARENA.h + m : along * ARENA.h;
   const hp = def.hp * hpMult;
@@ -115,11 +115,11 @@ function spawnWave(world, dt) {
   world.spawnAcc += plan.spawnRate(ot ? world.overtimeT : world.tierT) * dt;
   while (world.spawnAcc >= 1) {
     world.spawnAcc -= 1;
-    if (esc > 1 && world.enemies.length >= world.cap) { // backstop: escalated spawns replace the oldest non-boss
+    if (esc > 1 && world.enemies.length + (world.vip ? 1 : 0) >= world.cap) { // backstop: escalated spawns replace the oldest non-boss
       const i = world.enemies.findIndex((e) => e.type !== "boss");
       if (i >= 0) world.enemies.splice(i, 1);
     }
-    if (world.enemies.length < world.cap) spawnEnemy(world, pickType(world.spawnRng, mix), plan.hpMult * esc, plan.dmgMult * esc);
+    if (world.enemies.length + (world.vip ? 1 : 0) < world.cap) spawnEnemy(world, pickType(world.spawnRng, mix), plan.hpMult * esc, plan.dmgMult * esc);
   }
   for (const s of (!ot && plan.spawns) || []) {
     if (!world.bossSpawned && world.tierT >= s.at) { world.bossSpawned = true; spawnEnemy(world, s.type, plan.hpMult, plan.dmgMult); }
@@ -155,6 +155,12 @@ function moveEnemies(world, dt) {
     const def = ENEMY_TYPES[e.type];
     const slow = e.status.slow ? 1 - e.status.slow.pct : 1;
     const d = dist(e, p) || 1;
+    if (def.flees) {
+      const step = def.speed * slow * dt;
+      e.x = Math.min(ARENA.w - FLEE_MARGIN, Math.max(FLEE_MARGIN, e.x - ((p.x - e.x) / d) * step));
+      e.y = Math.min(ARENA.h - FLEE_MARGIN, Math.max(FLEE_MARGIN, e.y - ((p.y - e.y) / d) * step));
+      continue;
+    }
     const L = def.lunge;
     if (L && e.mode !== "chase") {
       e.modeT -= dt;
@@ -179,8 +185,10 @@ function moveEnemies(world, dt) {
       continue;
     }
     const step = def.speed * slow * dt;
-    e.x += ((p.x - e.x) / d) * step;
-    e.y += ((p.y - e.y) / d) * step;
+    const v = world.vip, toVip = v && dist(e, v) < d; // an enemy nearer the drone than the player goes for the drone
+    const tx = toVip ? v.x : p.x, ty = toVip ? v.y : p.y, td = toVip ? dist(e, v) || 1 : d;
+    e.x += ((tx - e.x) / td) * step;
+    e.y += ((ty - e.y) / td) * step;
   }
 }
 
