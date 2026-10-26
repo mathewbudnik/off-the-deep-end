@@ -117,7 +117,7 @@ test("draw handles a stunned enemy (white flash fallback) and a shake offset", (
   const fills = [];
   const c = new Proxy({ fillText() {}, arc() {}, measureText: () => ({ width: 1 }) }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { if (k === "fillStyle") fills.push(v); return true; } });
   draw(c, w, computeView(750, 1280), null, null, { x: 2, y: -1 });
-  assert.ok(fills.includes(PALETTE.hero.glint));
+  assert.ok(fills.includes(PALETTE.flash));
 });
 
 test("breachPoints stay inside the arena and reach inward on every side", () => {
