@@ -1,6 +1,7 @@
 // Entry point: wires game, input, canvas loop and screens.
 // ?sim exposes window.__game (and window.__start to run the loop) without auto-starting the loop;
 // with ?sim, ?key=YYYY-MM-DD overrides the day and ?fresh uses in-memory storage.
+// ?dev (local only) opens the dev kit (dev.js) on in-memory storage, so the real attempt is never touched; ?key= also applies.
 import { dayKey } from "./rng.js";
 import { createGame } from "./game.js";
 import { createStorage } from "./storage.js";
@@ -24,9 +25,10 @@ import { freezeAfter, shakeFor, shakeOffset } from "./render/feel.js";
 const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 const sim = local && params.has("sim"); // dev hooks (day override, __game) only on a local server
-const key = (sim && /^\d{4}-\d{2}-\d{2}$/.test(params.get("key") || "") && params.get("key")) || dayKey(new Date());
+const dev = local && params.has("dev");
+const key = ((sim || dev) && /^\d{4}-\d{2}-\d{2}$/.test(params.get("key") || "") && params.get("key")) || dayKey(new Date());
 let backend;
-try { backend = sim && params.has("fresh") ? undefined : window.localStorage; } catch { backend = undefined; }
+try { backend = dev || (sim && params.has("fresh")) ? undefined : window.localStorage; } catch { backend = undefined; }
 const storage = createStorage(backend);
 const game = createGame(key, storage);
 
@@ -154,5 +156,6 @@ function startLoop() {
 
 resize();
 sync();
+if (dev) import("./dev.js").then((m) => m.showDevKit(document.body, { game, sync, startLoop }));
 if (sim) { window.__game = game; window.__start = startLoop; window.__frame = frame; window.__challenges = import("./challenges.js"); import("./harness.js").then((m) => { window.__simulateRun = m.simulateRun; }); }
 else if (game.world) startLoop();

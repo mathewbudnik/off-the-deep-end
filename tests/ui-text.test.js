@@ -147,3 +147,32 @@ test("art is applied through CSS variables only when its sheets are loaded", () 
   assert.equal(set.get("--dl-frame"), "url(assets/ui/terminal_frame_9slice.png)");
   assert.ok(cls.has("dl-has-frame") && !cls.has("dl-has-btn"));
 });
+
+test("dev.js imports without touching the DOM", async () => {
+  const dev = await import("../src/dev.js");
+  assert.equal(typeof dev.showDevKit, "function");
+  assert.equal(typeof dev.devBuild, "function");
+});
+
+test("devBuild presets give the right distinct counts for each stage", async () => {
+  const { devBuild, DEV_PRESETS } = await import("../src/dev.js");
+  const { mutationStage } = await import("../src/render/hero.js");
+  assert.deepEqual(DEV_PRESETS, ["Empty", "Stage 1", "Stage 2", "Stage 3", "All mythics L3"]);
+  const counts = DEV_PRESETS.slice(0, 4).map((p) => devBuild(p).size);
+  assert.deepEqual(counts, [0, 3, 5, 8]);
+  assert.deepEqual(counts.map(mutationStage), [0, 1, 2, 3]);
+  for (const p of DEV_PRESETS) for (const [id, lvl] of devBuild(p)) {
+    assert.ok(getAugment(id), id);
+    assert.ok(lvl >= 1 && lvl <= 3);
+  }
+  assert.notEqual(devBuild("Stage 1"), devBuild("Stage 1"));
+  assert.deepEqual([...devBuild("Stage 2")], [...devBuild("Stage 2")]);
+});
+
+test("devBuild 'All mythics L3' holds every mythic at level 3 and nothing else", async () => {
+  const { devBuild } = await import("../src/dev.js");
+  const mythics = AUGMENTS.filter((a) => a.tier === "mythic");
+  const b = devBuild("All mythics L3");
+  assert.equal(b.size, mythics.length);
+  for (const a of mythics) assert.equal(b.get(a.id), 3);
+});
