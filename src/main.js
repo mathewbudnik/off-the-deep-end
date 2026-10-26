@@ -20,7 +20,7 @@ import { PALETTE } from "./render/palette.js";
 import { loadAssets, settleOrTimeout } from "./render/assets.js";
 import { createFx, fxEvents, fxUpdate } from "./render/fx.js";
 import { hash, mulberry } from "./rng.js";
-import { freezeAfter, shakeFor, shakeOffset } from "./render/feel.js";
+import { freezeForFrame, shakeFor, shakeOffset } from "./render/feel.js";
 import { createMusic } from "./audio.js";
 
 const params = new URLSearchParams(location.search);
@@ -158,10 +158,13 @@ function frame(dt) {
   music.update(dt);
   const w = game.world;
   if (!w) return;
-  if (fxFor !== w) { fx = createFx(hash(w.day.seedKey + "|fx")); shakeRng = mulberry(hash(w.day.seedKey + "|shake")); fxFor = w; }
+  if (fxFor !== w) {
+    freeze = { until: 0, lastAt: -1 };
+    fx = createFx(hash(w.day.seedKey + "|fx")); shakeRng = mulberry(hash(w.day.seedKey + "|shake")); fxFor = w;
+  }
   const now = performance.now() / 1000;
   if (dt > 0 && (sim || now >= freeze.until) && (game.state === "fight" || game.state === "endless")) game.step(dt, readInput());
-  freeze = freezeAfter(freeze, w.events.kills, now); // read before fxEvents drains them
+  freeze = freezeForFrame(freeze, w.events.kills, w.events.damage, w.enemies, now); // read before FX and number drains
   const sk = shakeFor(w.events.kills);
   if (sk) shake = { ...sk, at: now };
   fxEvents(fx, w);
