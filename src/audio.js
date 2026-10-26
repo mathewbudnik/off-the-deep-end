@@ -9,7 +9,8 @@ export function musicLevel(state) {
 }
 
 export function rampVolume(current, target, dt, seconds = 0.6) {
-  if (seconds <= 0 || dt <= 0) return target;
+  if (dt <= 0) return current;
+  if (seconds <= 0) return target;
   const step = dt / seconds;
   if (current < target) return Math.min(target, current + step);
   if (current > target) return Math.max(target, current - step);
@@ -34,42 +35,59 @@ export function playSfx(buffer = null) {
   activeMusicInstance?.playSfx(buffer);
 }
 
-function safeGetMuted(storage) {
-  try {
-    if (storage?.get) return storage.get(STORAGE_KEY) === "true";
-    if (storage?.getItem) return storage.getItem(STORAGE_KEY) === "true";
-    if (typeof localStorage !== "undefined") return localStorage.getItem(STORAGE_KEY) === "true";
-  } catch {}
-  return false;
+function readMuted() {
+  try { return window.localStorage.getItem(STORAGE_KEY) === "true"; } catch { return false; }
 }
 
-function safeSetMuted(storage, val) {
-  const str = val ? "true" : "false";
-  try {
-    if (storage?.set) storage.set(STORAGE_KEY, str);
-    else if (storage?.setItem) storage.setItem(STORAGE_KEY, str);
-    else if (typeof localStorage !== "undefined") localStorage.setItem(STORAGE_KEY, str);
-  } catch {}
+function writeMuted(val) {
+  try { window.localStorage.setItem(STORAGE_KEY, val ? "true" : "false"); } catch {}
 }
 
-export function createMusic(src = "audio/theme.m4a", storage) {
-  let muted = safeGetMuted(storage);
+const GESTURES = ["pointerdown", "pointerup", "touchstart", "touchend", "click", "keydown"];
+
+export function createMusic(src = "audio/theme.m4a") {
+  let muted = readMuted();
   let state = "lab";
   let currentVol = muted ? 0 : musicLevel(state);
   let duckDepth = 0;
   let duckSeconds = 0.25;
   let duckT = Infinity;
 
-  // Web Audio & DOM state (initialized on first gesture)
-  let audioCtx = null;
-  let musicBus = null;
-  let sfxBus = null;
-  let audio = null;
-  let unlocked = false;
+  // Web Audio and the element are created lazily on the first gesture.
+  let audioCtx = null, musicBus = null, sfxBus = null, audio = null;
+  let playing = false; // play() has resolved
+  let listening = false;
+  let applied = -1; // last gain/volume written, to skip redundant writes
+
+  const level = () => (muted ? 0 : Math.max(0, Math.min(1, duckedLevel(currentVol, duckT, duckDepth, duckSeconds))));
+
+  function applyGain(force = false) {
+    const v = level();
+    if (!force && v === applied) return;
+    applied = v;
+    if (musicBus && audioCtx) {
+      try { musicBus.gain.setValueAtTime(v, audioCtx.currentTime); } catch {}
+    } else if (audio) {
+      try { audio.volume = v; } catch {}
+    }
+  }
+
+  const resumeCtx = () => {
+    try { audioCtx?.resume?.()?.then?.(() => { if (unlocked()) removeListeners(); }, () => {}); } catch {}
+  };
+
+  function unlocked() {
+    return playing && (!audioCtx || audioCtx.state === "running");
+  }
+
+  function removeListeners() {
+    if (!listening) return;
+    listening = false;
+    for (const g of GESTURES) window.removeEventListener(g, onGesture);
+  }
 
   // Builds the context/element once; a rejected play() (autoplay block or missing file) is retried on the next gesture.
   function initAudio() {
-    if (typeof window === "undefined") return;
     if (!audio) {
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -79,12 +97,10 @@ export function createMusic(src = "audio/theme.m4a", storage) {
           sfxBus = audioCtx.createGain();
           musicBus.connect(audioCtx.destination);
           sfxBus.connect(audioCtx.destination);
-          musicBus.gain.setValueAtTime(muted ? 0 : duckedLevel(currentVol, duckT, duckDepth, duckSeconds), audioCtx.currentTime);
+          resumeCtx();
         }
       } catch {
-        audioCtx = null;
-        musicBus = null;
-        sfxBus = null;
+        audioCtx = musicBus = sfxBus = null;
       }
       try {
         audio = new Audio();
@@ -98,7 +114,7 @@ export function createMusic(src = "audio/theme.m4a", storage) {
             musicBus = null; // element plays directly; fall back to element volume
           }
         }
-        if (!musicBus) audio.volume = Math.max(0, Math.min(1, muted ? 0 : duckedLevel(currentVol, duckT, duckDepth, duckSeconds)));
+        applyGain(true);
       } catch {
         audio = null;
         return;
@@ -106,32 +122,29 @@ export function createMusic(src = "audio/theme.m4a", storage) {
     }
     try {
       audio.play().then(() => {
-        unlocked = true;
-        removeListeners();
+        playing = true;
+        resumeCtx();
+        if (unlocked()) removeListeners();
       }).catch(() => {});
     } catch {}
   }
 
   function onGesture() {
-    if (audioCtx && audioCtx.state === "suspended") {
-      audioCtx.resume().catch(() => {});
-    }
-    if (!unlocked) {
-      initAudio();
-    }
+    if (unlocked()) { removeListeners(); return; }
+    resumeCtx();
+    initAudio();
   }
 
-  function removeListeners() {
-    if (typeof window === "undefined") return;
-    window.removeEventListener("pointerdown", onGesture);
-    window.removeEventListener("keydown", onGesture);
-    window.removeEventListener("touchstart", onGesture);
+  function onVisible() {
+    if (typeof document === "undefined" || document.visibilityState !== "visible" || muted || !audio) return;
+    resumeCtx();
+    try { audio.play()?.catch?.(() => {}); } catch {}
   }
 
   if (typeof window !== "undefined") {
-    window.addEventListener("pointerdown", onGesture, { passive: true });
-    window.addEventListener("keydown", onGesture, { passive: true });
-    window.addEventListener("touchstart", onGesture, { passive: true });
+    listening = true;
+    for (const g of GESTURES) window.addEventListener(g, onGesture, { passive: true });
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisible);
   }
 
   const inst = {
@@ -140,34 +153,16 @@ export function createMusic(src = "audio/theme.m4a", storage) {
     },
 
     update(dt) {
-      const target = muted ? 0 : musicLevel(state);
-      currentVol = rampVolume(currentVol, target, dt, 0.6);
+      currentVol = rampVolume(currentVol, muted ? 0 : musicLevel(state), dt, 0.6);
       duckT += dt;
-      const eff = duckedLevel(currentVol, duckT, duckDepth, duckSeconds);
-
-      if (musicBus && audioCtx) {
-        try {
-          musicBus.gain.setValueAtTime(muted ? 0 : eff, audioCtx.currentTime);
-        } catch {}
-      } else if (audio) {
-        try {
-          audio.volume = Math.max(0, Math.min(1, muted ? 0 : eff));
-        } catch {}
-      }
+      applyGain();
     },
 
     toggleMute() {
       muted = !muted;
-      safeSetMuted(storage, muted);
-      if (musicBus && audioCtx) {
-        try {
-          musicBus.gain.setValueAtTime(muted ? 0 : duckedLevel(currentVol, duckT, duckDepth, duckSeconds), audioCtx.currentTime);
-        } catch {}
-      } else if (audio) {
-        try {
-          audio.volume = muted ? 0 : Math.max(0, Math.min(1, currentVol));
-        } catch {}
-      }
+      writeMuted(muted);
+      if (!muted) onVisible();
+      applyGain();
       return muted;
     },
 
@@ -176,7 +171,7 @@ export function createMusic(src = "audio/theme.m4a", storage) {
     },
 
     duck(depth = 0.5, seconds = 0.25) {
-      duckDepth = depth;
+      duckDepth = Math.max(0, Math.min(1, depth));
       duckSeconds = seconds;
       duckT = 0;
     },

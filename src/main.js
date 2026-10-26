@@ -32,7 +32,7 @@ let backend;
 try { backend = dev || (sim && params.has("fresh")) ? undefined : window.localStorage; } catch { backend = undefined; }
 const storage = createStorage(backend);
 const game = createGame(key, storage);
-const music = createMusic("audio/theme.m4a", storage);
+const music = createMusic("audio/theme.m4a");
 
 // Optional art: sprites appear as they load; UI frame/button/tile art is applied once all sheets are in.
 // The lab (first screen) is built only after assets settle (max 1.5 s) so its card icons are the pixel art, not emoji.
