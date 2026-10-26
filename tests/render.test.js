@@ -174,7 +174,13 @@ test("enemyAnim picks flinch > lunger mode > move > idle", () => {
 });
 
 import { mulberry } from "../src/rng.js";
-import { freezeAfter, shakeFor, shakeOffset } from "../src/render/feel.js";
+import * as feel from "../src/render/feel.js";
+import { createWorld, spawnEnemy } from "../src/world.js";
+import { buildDay } from "../src/daily.js";
+import { resolveHit, tickEffects } from "../src/combat.js";
+import { ENEMY_TYPES } from "../src/waves.js";
+
+const { freezeAfter, freezeForFrame, shakeFor, shakeOffset } = feel;
 
 test("freezeAfter: 0.033 normal, 0.1 elite, capped at 0.1, rate-limited", () => {
   const s0 = { until: 0, lastAt: -1 };
@@ -189,6 +195,104 @@ test("freezeAfter: 0.033 normal, 0.1 elite, capped at 0.1, rate-limited", () => 
   assert.equal(freezeAfter({ until: 10.2, lastAt: 10 }, [{ elite: true }], 10.15).until, 10.15 + 0.1);
   assert.equal(freezeAfter({ until: 20.09, lastAt: 19.8 }, [{ elite: true }], 20).until, 20.1);
   assert.equal(freezeAfter({ until: 20.2, lastAt: 19.8 }, [{ elite: true }], 20).until, 20.1);
+});
+
+const bossHit = { targetId: 1, amount: 1, crit: false, source: "hit", x: 100, y: 100 };
+const livingBoss = { id: 1, type: "boss", hp: 100 };
+
+test("freezeForFrame gives 100 ms only to direct hits on the actual boss/elite enemy type", () => {
+  const day = buildDay("2026-10-25"), state = { until: 0, lastAt: -1 };
+  for (const type of Object.keys(ENEMY_TYPES)) {
+    const w = createWorld(day, new Map(), mulberry(1));
+    const e = spawnEnemy(w, type, 1, 1);
+    resolveHit({ stats: w.stats, owned: w.owned, rng: w.rng }, e, 1, w);
+    const next = freezeForFrame(state, w.events.kills, w.events.damage, w.enemies, 10);
+    if (type === "boss") assert.deepEqual(next, { until: 10.1, lastAt: -1, lastHitAt: 10 });
+    else assert.equal(next, state, type);
+  }
+});
+
+test("freezeForFrame rejects absent, dead, and nonpositive-health boss targets", () => {
+  const state = { until: 0, lastAt: -1 };
+  for (const enemies of [[], [{ ...livingBoss, id: 2 }], [{ ...livingBoss, dead: true }],
+    [{ ...livingBoss, hp: 0 }], [{ ...livingBoss, hp: -1 }]]) {
+    assert.equal(freezeForFrame(state, [], [bossHit], enemies, 10), state);
+  }
+});
+
+test("freezeForFrame ignores player hurt, nonpositive damage, and indirect damage", () => {
+  const state = { until: 0, lastAt: -1 };
+  const damage = [
+    { ...bossHit, source: "playerhurt" }, { ...bossHit, targetId: "player" },
+    { ...bossHit, amount: 0 }, { ...bossHit, amount: -1 },
+    { ...bossHit, source: "augment" }, { ...bossHit, source: "reaction", reactionId: "test" },
+  ];
+  assert.equal(freezeForFrame(state, [], damage, [livingBoss], 10), state);
+  assert.equal(freezeForFrame(state, [], [], [livingBoss], 10), state);
+  assert.equal(freezeForFrame(state, undefined, undefined, [livingBoss], 10), state);
+});
+
+test("freezeForFrame ignores real augment and reaction burn ticks on a living boss", () => {
+  const day = buildDay("2026-10-25"), state = { until: 0, lastAt: -1 };
+  for (const source of ["augment", "reaction"]) {
+    const w = createWorld(day, new Map(), mulberry(1));
+    const e = spawnEnemy(w, "boss", 1, 1);
+    e.status.burn = { dps: 10, life: 2, acc: 0, source };
+    tickEffects(w, 0.1);
+    assert.equal(w.events.damage.length, 1);
+    assert.equal(w.events.damage[0].amount, 1);
+    assert.equal(freezeForFrame(state, w.events.kills, w.events.damage, w.enemies, 10), state);
+  }
+});
+
+test("freezeForFrame coalesces bursts and limits hit freezes to 100 ms per 500 ms", () => {
+  const state = { until: 0, lastAt: -1 }, burst = [bossHit, { ...bossHit, crit: true }];
+  const first = freezeForFrame(state, [], burst, [livingBoss], 10);
+  assert.equal(first.until, 10.1);
+  assert.equal(freezeForFrame(first, [], burst, [livingBoss], 10.05), first);
+  assert.equal(freezeForFrame(first, [], burst, [livingBoss], 10.499), first);
+  const second = freezeForFrame(first, [], burst, [livingBoss], 10.5);
+  assert.deepEqual(second, { until: 10.6, lastAt: -1, lastHitAt: 10.5 });
+  assert.equal(freezeForFrame(second, [], burst, [livingBoss], 10.999), second);
+  assert.equal(freezeForFrame(second, [], burst, [livingBoss], 11).until, 11.1);
+});
+
+test("freezeForFrame cannot extend an active freeze or consume a hit cooldown while blocked", () => {
+  const state = { until: 10.1, lastAt: 9.9, lastHitAt: 8 };
+  assert.equal(freezeForFrame(state, [], [bossHit], [livingBoss], 10), state);
+  assert.deepEqual(freezeForFrame(state, [], [bossHit], [livingBoss], 10.1),
+    { until: 10.2, lastAt: 9.9, lastHitAt: 10.1 });
+});
+
+test("freezeForFrame preserves legacy kill behavior and never falls back to a same-frame hit", () => {
+  const states = [
+    { until: 0, lastAt: -1 },
+    { until: 10.09, lastAt: 9.9, lastHitAt: 8 }, // kill gap blocks both triggers
+    { until: 10.2, lastAt: 9.8, lastHitAt: 9.9 }, // legacy cap still applies during hit cooldown
+  ];
+  for (const state of states) {
+    for (const kills of [[{ elite: false }], [{ elite: true }], [{ elite: false }, { elite: true }]]) {
+      const expected = { ...state, ...freezeAfter(state, kills, 10) };
+      const next = freezeForFrame(state, kills, [bossHit], [livingBoss], 10);
+      assert.deepEqual(next, expected);
+      if (expected.until === state.until && expected.lastAt === state.lastAt) assert.equal(next, state);
+    }
+  }
+  const hit = freezeForFrame(states[0], [], [bossHit], [livingBoss], 10);
+  const kill = freezeForFrame(hit, [{ elite: false }], [bossHit], [livingBoss], 10.13);
+  assert.deepEqual(kill, { until: 10.163, lastAt: 10.13, lastHitAt: 10 });
+  assert.equal(freezeForFrame(kill, [], [bossHit], [livingBoss], 10.499), kill);
+});
+
+test("freezeForFrame preserves frozen state, events, and enemies for downstream consumers", () => {
+  const state = Object.freeze({ until: 0, lastAt: -1, lastHitAt: 8 });
+  const kills = Object.freeze([Object.freeze({ x: 0, y: 0, type: "swarmer", elite: false })]);
+  const damage = Object.freeze([Object.freeze({ ...bossHit })]);
+  const enemies = Object.freeze([Object.freeze({ ...livingBoss })]);
+  const before = structuredClone({ state, kills, damage, enemies });
+  assert.equal(freezeForFrame(state, kills, damage, enemies, 10).until, 10.033);
+  assert.equal(freezeForFrame(state, Object.freeze([]), damage, enemies, 10).until, 10.1);
+  assert.deepEqual({ state, kills, damage, enemies }, before);
 });
 
 test("shake only for elite kills or 5+ kills in a frame", () => {
