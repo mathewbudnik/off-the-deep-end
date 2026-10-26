@@ -282,11 +282,10 @@
     },
     "mutants/swarmer_idle.png": {
       "file": "mutants/swarmer_idle.png",
+      "name": "Swarmer Idle",
       "frameW": 32,
       "frameH": 32,
-      "frames": 1,
-      "fps": 6,
-      "loop": true,
+      "frames": 4,
       "anchor": [
         16,
         28
@@ -294,11 +293,10 @@
     },
     "mutants/runner_idle.png": {
       "file": "mutants/runner_idle.png",
+      "name": "Runner Idle",
       "frameW": 40,
       "frameH": 48,
-      "frames": 1,
-      "fps": 6,
-      "loop": true,
+      "frames": 4,
       "anchor": [
         20,
         44
@@ -306,11 +304,10 @@
     },
     "mutants/lunger_idle.png": {
       "file": "mutants/lunger_idle.png",
+      "name": "Lunger Idle",
       "frameW": 48,
       "frameH": 48,
-      "frames": 1,
-      "fps": 6,
-      "loop": true,
+      "frames": 4,
       "anchor": [
         24,
         44
@@ -339,162 +336,6 @@
       "anchor": [
         80,
         150
-      ]
-    },
-    "hero/diver_v1_chibi_64.png": {
-      "file": "hero/diver_v1_chibi_64.png",
-      "name": "The Bubble Chibi",
-      "frameW": 64,
-      "frameH": 64,
-      "frames": 1,
-      "fps": 6,
-      "loop": true,
-      "anchor": [
-        32,
-        60
-      ]
-    },
-    "hero/diver_v2_subnaut_64.png": {
-      "file": "hero/diver_v2_subnaut_64.png",
-      "name": "The Heavy Sub-Naut",
-      "frameW": 64,
-      "frameH": 64,
-      "frames": 1,
-      "fps": 6,
-      "loop": true,
-      "anchor": [
-        32,
-        60
-      ]
-    },
-    "hero/diver_v3_abyssal_64.png": {
-      "file": "hero/diver_v3_abyssal_64.png",
-      "name": "The Sleek Abyssal",
-      "frameW": 64,
-      "frameH": 64,
-      "frames": 1,
-      "fps": 6,
-      "loop": true,
-      "anchor": [
-        32,
-        60
-      ]
-    },
-    "hero/diver_v4_steampunk_64.png": {
-      "file": "hero/diver_v4_steampunk_64.png",
-      "name": "The Vintage Steampunk Diver",
-      "frameW": 64,
-      "frameH": 64,
-      "frames": 1,
-      "fps": 6,
-      "loop": true,
-      "anchor": [
-        32,
-        60
-      ]
-    },
-    "mutants/swarmer_playful_32.png": {
-      "file": "mutants/swarmer_playful_32.png",
-      "name": "Playful Swarmer (Coral Puffer-Crab)",
-      "frameW": 32,
-      "frameH": 32,
-      "frames": 1,
-      "fps": 6,
-      "loop": true,
-      "anchor": [
-        16,
-        28
-      ]
-    },
-    "mutants/runner_playful_48.png": {
-      "file": "mutants/runner_playful_48.png",
-      "name": "Playful Runner (Electric Cobalt Stalker)",
-      "frameW": 40,
-      "frameH": 48,
-      "frames": 1,
-      "fps": 6,
-      "loop": true,
-      "anchor": [
-        20,
-        44
-      ]
-    },
-    "mutants/lunger_playful_48.png": {
-      "file": "mutants/lunger_playful_48.png",
-      "name": "Playful Lunger (Royal Purple Horned Brute)",
-      "frameW": 48,
-      "frameH": 48,
-      "frames": 1,
-      "fps": 6,
-      "loop": true,
-      "anchor": [
-        24,
-        44
-      ]
-    },
-    "mutants/boss_playful_160.png": {
-      "file": "mutants/boss_playful_160.png",
-      "name": "The Playful Bio-Amalgam Leviathan (Boss)",
-      "frameW": 160,
-      "frameH": 160,
-      "frames": 1,
-      "fps": 6,
-      "loop": true,
-      "anchor": [
-        80,
-        150
-      ]
-    },
-    "hero/hero_cyber_v1_64.png": {
-      "file": "hero/hero_cyber_v1_64.png",
-      "name": "Cyber-Rebreather V1 (Dual Micro-Conduits)",
-      "frameW": 64,
-      "frameH": 64,
-      "frames": 1,
-      "fps": 6,
-      "loop": true,
-      "anchor": [
-        32,
-        60
-      ]
-    },
-    "hero/hero_cyber_v2_64.png": {
-      "file": "hero/hero_cyber_v2_64.png",
-      "name": "Cyber-Rebreather V2 (Tactical Umbilical)",
-      "frameW": 64,
-      "frameH": 64,
-      "frames": 1,
-      "fps": 6,
-      "loop": true,
-      "anchor": [
-        32,
-        60
-      ]
-    },
-    "hero/hero_cyber_v3_64.png": {
-      "file": "hero/hero_cyber_v3_64.png",
-      "name": "Cyber-Rebreather V3 (Bio-Circuit Matrix)",
-      "frameW": 64,
-      "frameH": 64,
-      "frames": 1,
-      "fps": 6,
-      "loop": true,
-      "anchor": [
-        32,
-        60
-      ]
-    },
-    "hero/hero_halo_v4_64.png": {
-      "file": "hero/hero_halo_v4_64.png",
-      "name": "Deep Sea EVA Pack Diver (Approved Design)",
-      "frameW": 64,
-      "frameH": 64,
-      "frames": 1,
-      "fps": 6,
-      "loop": true,
-      "anchor": [
-        32,
-        60
       ]
     },
     "world/floor_plate.png": {
@@ -873,6 +714,94 @@
       "anchor": [
         20,
         44
+      ]
+    },
+    "icons/icon_prism-splitter.png": {
+      "file": "icons/icon_prism-splitter.png",
+      "name": "Prism Splitter Crystal Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_black-hole-burps.png": {
+      "file": "icons/icon_black-hole-burps.png",
+      "name": "Black Hole Burps Void Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_ironclad-liver.png": {
+      "file": "icons/icon_ironclad-liver.png",
+      "name": "Ironclad Liver Armor Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_rage-juice.png": {
+      "file": "icons/icon_rage-juice.png",
+      "name": "Rage Juice Vial Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_jet-heels.png": {
+      "file": "icons/icon_jet-heels.png",
+      "name": "Jet Heels Thruster Boots Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_mini-me-maker.png": {
+      "file": "icons/icon_mini-me-maker.png",
+      "name": "Mini-Me Maker Drone Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_loot-goblin.png": {
+      "file": "icons/icon_loot-goblin.png",
+      "name": "Loot Goblin Coin Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_gut-snack.png": {
+      "file": "icons/icon_gut-snack.png",
+      "name": "Gut Snack Serum Canister Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
       ]
     }
   }
