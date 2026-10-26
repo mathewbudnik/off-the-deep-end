@@ -1,0 +1,92 @@
+// Optional sprite sheets (art-spec section 9). Everything here is best-effort: a missing manifest, image or
+// marker sheet leaves that sprite out of the registry and the caller draws its fallback shape.
+// Nothing touches the DOM, Image or fetch at import time.
+const KEYS = { helmet: [255, 0, 0], armL: [0, 255, 0], armR: [0, 0, 255], back: [255, 255, 0], legs: [0, 255, 255], aura: [255, 0, 255] };
+const sheets = new Map();
+
+const pos = (n) => Number.isFinite(n) && n > 0;
+
+// name = file path without ".png", e.g. "hero/hero_s0_walk". Accepts an array, { sheets: [...] } or { sprites: { file: entry } }.
+export function parseManifest(json) {
+  const out = new Map();
+  const list = Array.isArray(json) ? json : Array.isArray(json?.sheets) ? json.sheets
+    : json?.sprites && typeof json.sprites === "object" ? Object.values(json.sprites) : [];
+  for (const e of list) {
+    if (!e || typeof e.file !== "string" || !pos(e.frameW) || !pos(e.frameH) || !pos(e.frames)) continue;
+    const anchor = Array.isArray(e.anchor) && e.anchor.length === 2 && e.anchor.every(Number.isFinite) ? [e.anchor[0], e.anchor[1]] : [e.frameW / 2, e.frameH / 2];
+    const sheet = { file: e.file, frameW: e.frameW, frameH: e.frameH, frames: e.frames, fps: pos(e.fps) ? e.fps : 1, loop: e.loop !== false, anchor };
+    if (Array.isArray(e.slots)) sheet.slots = e.slots;
+    out.set(e.file.replace(/\.png$/i, ""), sheet);
+  }
+  return out;
+}
+
+// Reads a transparent key-colour marker sheet: one pixel per slot per frame -> [{ helmet: [x, y], ... }] with coords local to the frame.
+export function slotsFromMarkers(rgba, width, frameW, frameH, frames) {
+  const out = Array.from({ length: frames }, () => ({}));
+  const rows = Math.floor(rgba.length / 4 / width);
+  for (let y = 0; y < Math.min(frameH, rows); y++) {
+    for (let x = 0; x < Math.min(width, frameW * frames); x++) {
+      const i = (y * width + x) * 4;
+      if (rgba[i + 3] < 128) continue;
+      for (const k in KEYS) {
+        const c = KEYS[k];
+        if (rgba[i] === c[0] && rgba[i + 1] === c[1] && rgba[i + 2] === c[2]) out[Math.floor(x / frameW)][k] = [x % frameW, y];
+      }
+    }
+  }
+  return out;
+}
+
+const loadImage = (src) => new Promise((res) => {
+  const img = new Image();
+  img.onload = () => res(img);
+  img.onerror = () => res(null);
+  img.src = src;
+});
+
+async function markerSlots(base, sheet) {
+  const img = await loadImage(base + sheet.file.replace(/\.png$/i, "_slots.png"));
+  if (!img) return null;
+  const c = document.createElement("canvas");
+  c.width = img.width; c.height = img.height;
+  const g = c.getContext("2d");
+  g.drawImage(img, 0, 0);
+  return slotsFromMarkers(g.getImageData(0, 0, c.width, c.height).data, c.width, sheet.frameW, sheet.frameH, sheet.frames);
+}
+
+export async function loadAssets(base = "assets/") {
+  try {
+    const res = await fetch(base + "manifest.json");
+    if (!res.ok) return;
+    const manifest = parseManifest(await res.json());
+    await Promise.all([...manifest].map(async ([name, sheet]) => {
+      try {
+        const img = await loadImage(base + sheet.file);
+        if (!img) return;
+        if (!sheet.slots && name.startsWith("hero/")) {
+          const slots = await markerSlots(base, sheet);
+          if (slots) sheet.slots = slots;
+        }
+        sheets.set(name, { ...sheet, img });
+      } catch { /* leave this sheet out */ }
+    }));
+  } catch { /* no manifest or bad JSON: the game draws its fallback shapes */ }
+}
+
+export const getSheet = (name) => sheets.get(name) || null;
+
+// Draws frame (frame % frames) with its anchor on (x, y); 2 art px = 1 world unit. Returns false when the sheet isn't loaded.
+export function drawSprite(ctx, name, frame, x, y, { flip = false, scale = 1, alpha = 1 } = {}) {
+  const s = getSheet(name);
+  if (!s) return false;
+  const k = 0.5 * scale, f = ((frame % s.frames) + s.frames) % s.frames;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalAlpha *= alpha;
+  ctx.translate(x, y);
+  if (flip) ctx.scale(-1, 1);
+  ctx.drawImage(s.img, f * s.frameW, 0, s.frameW, s.frameH, -s.anchor[0] * k, -s.anchor[1] * k, s.frameW * k, s.frameH * k);
+  ctx.restore();
+  return true;
+}

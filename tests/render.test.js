@@ -15,3 +15,37 @@ test("draw.js uses no hard-coded warm player colour", () => {
   assert.ok(!src.includes("#ff8a3d"));
   assert.ok(!src.includes("#ffd84a"));
 });
+
+import { parseManifest, slotsFromMarkers, getSheet, drawSprite } from "../src/render/assets.js";
+import { frameAt } from "../src/render/anim.js";
+
+test("parseManifest keeps valid entries and drops broken ones", () => {
+  const good = { file: "hero/hero_s0_walk.png", frameW: 64, frameH: 64, frames: 6, fps: 12, loop: true, anchor: [32, 60] };
+  const m = parseManifest({ sheets: [good, { file: "x.png", frameW: 8, frameH: 8 }, { frameW: 8, frameH: 8, frames: 1 }, null, 7] });
+  assert.deepEqual([...m.keys()], ["hero/hero_s0_walk"]);
+  assert.equal(m.get("hero/hero_s0_walk").frames, 6);
+  assert.deepEqual(m.get("hero/hero_s0_walk").anchor, [32, 60]);
+  assert.equal(parseManifest([good]).size, 1);
+});
+
+test("parseManifest survives null, a string and an empty object", () => {
+  for (const bad of [null, undefined, "nope", {}, 42, [null]]) assert.equal(parseManifest(bad).size, 0);
+});
+
+test("slotsFromMarkers finds each key-colour pixel per frame", () => {
+  const w = 16, px = new Uint8ClampedArray(w * 8 * 4);
+  const put = (x, y, r, g, b) => px.set([r, g, b, 255], (y * w + x) * 4);
+  put(3, 1, 255, 0, 0);
+  put(12, 5, 0, 0, 255);
+  assert.deepEqual(slotsFromMarkers(px, w, 8, 8, 2), [{ helmet: [3, 1] }, { armR: [4, 5] }]);
+});
+
+test("frameAt loops and clamps", () => {
+  assert.equal(frameAt({ fps: 10, frames: 4, loop: true }, 0.45), 0);
+  assert.equal(frameAt({ fps: 10, frames: 4, loop: false }, 0.45), 3);
+});
+
+test("getSheet is null before loading and drawSprite returns false", () => {
+  assert.equal(getSheet("hero/hero_s0_walk"), null);
+  assert.equal(drawSprite({}, "hero/hero_s0_walk", 0, 0, 0), false);
+});

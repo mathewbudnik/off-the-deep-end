@@ -16,6 +16,7 @@ import { showReward } from "./ui/reward.js";
 import { showFinalChoice } from "./ui/final.js";
 import { buyFromPod } from "./pods.js";
 import { PALETTE } from "./render/palette.js";
+import { loadAssets } from "./render/assets.js";
 
 const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -26,6 +27,7 @@ try { backend = sim && params.has("fresh") ? undefined : window.localStorage; } 
 const storage = createStorage(backend);
 const game = createGame(key, storage);
 
+loadAssets(); // optional art: fire and forget, sprites appear as they load
 const cv = document.getElementById("cv");
 const ui = document.getElementById("ui");
 const ctx = cv.getContext("2d");
