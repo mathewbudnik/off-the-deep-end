@@ -171,7 +171,12 @@ function drawWeapon(ctx, world, x, y, flip) {
 export function drawHero(ctx, world) {
   const p = world.player, anim = heroAnim(world);
   const layers = heroLayers(world.owned, anim.name);
-  if (world.iframes > 0) ctx.globalAlpha = 0.55;
+  ctx.save();
+  if (world.iframes > 0) {
+    const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    // Smooth 2 Hz pulse in simulation time; drawSprite multiplies this alpha for every layer.
+    ctx.globalAlpha *= reducedMotion ? 0.55 : 0.775 - 0.225 * Math.cos(world.t * Math.PI * 4);
+  }
   const baseName = baseSheet(anim.name), base = baseName && getSheet(baseName);
   const flip = world.facing[0] < 0, fx = p.x, fy = p.y + FEET;
   const frame = base ? heroFrame(base, anim, p.backpedaling) : 0;
@@ -201,5 +206,5 @@ export function drawHero(ctx, world) {
   }
   const hand = pieceAnchor(base || FALLBACK_BASE, frame, "armR", flip);
   drawWeapon(ctx, world, fx + hand[0], fy + hand[1], flip);
-  ctx.globalAlpha = 1;
+  ctx.restore();
 }

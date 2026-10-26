@@ -328,17 +328,24 @@ function heroCanvas() {
   let matrix = [1, 0, 0, 1, 0, 0];
   const stack = [], calls = [];
   const ctx = {
-    calls, globalAlpha: 1,
-    save() { stack.push({ matrix: [...matrix], alpha: this.globalAlpha }); },
-    restore() { const s = stack.pop(); matrix = s.matrix; this.globalAlpha = s.alpha; },
+    calls, globalAlpha: 1, globalCompositeOperation: "source-over", imageSmoothingEnabled: true,
+    fillStyle: "black", strokeStyle: "black", lineWidth: 1,
+    save() {
+      const state = {};
+      for (const key of ["globalAlpha", "globalCompositeOperation", "imageSmoothingEnabled", "fillStyle", "strokeStyle", "lineWidth"]) state[key] = this[key];
+      stack.push({ matrix: [...matrix], state });
+    },
+    restore() { const s = stack.pop(); matrix = s.matrix; Object.assign(this, s.state); },
     translate(x, y) { matrix[4] += matrix[0] * x + matrix[2] * y; matrix[5] += matrix[1] * x + matrix[3] * y; },
     scale(x, y) { matrix[0] *= x; matrix[1] *= x; matrix[2] *= y; matrix[3] *= y; },
     rotate(a) {
       const [x, y, u, v] = matrix, c = Math.cos(a), s = Math.sin(a);
       matrix.splice(0, 4, x * c + u * s, y * c + v * s, u * c - x * s, v * c - y * s);
     },
-    beginPath() {}, fill() {}, stroke() {},
-    arc(...args) { calls.push({ op: "arc", args }); },
+    beginPath() {},
+    fill() { calls.push({ op: "fill", alpha: this.globalAlpha }); },
+    stroke() { calls.push({ op: "stroke", alpha: this.globalAlpha }); },
+    arc(...args) { calls.push({ op: "arc", args, alpha: this.globalAlpha }); },
     fillRect(...args) { calls.push({ op: "rect", args, matrix: [...matrix], colour: this.fillStyle, alpha: this.globalAlpha }); },
     drawImage(...args) { calls.push({ op: "image", args, matrix: [...matrix], alpha: this.globalAlpha }); },
   };
@@ -409,6 +416,65 @@ test("drawHero shot observations are isolated by world and player identity", () 
   a.player = { ...p };
   const freshPlayer = heroCanvas(); drawHero(freshPlayer, a);
   assert.equal(codeSparks(freshPlayer).length, 1, "a fresh player may show a fresh first shot");
+});
+
+test("drawHero fallback pulses smoothly at 2 Hz in world time without consuming RNG or changing the sim", (t) => {
+  t.mock.method(Math, "random", () => { throw new Error("render must not use RNG"); });
+  const w = heroWorld({ iframes: 0.4, owned: new Map([["twitch-finger", 2]]),
+    rng: () => { throw new Error("render must not consume sim RNG"); } });
+  const render = (time) => {
+    w.t = time;
+    const before = { ...w, player: { ...w.player }, owned: new Map(w.owned) }, ctx = heroCanvas();
+    drawHero(ctx, w);
+    assert.deepEqual(w, before);
+    const alpha = ctx.calls.find((c) => c.op === "fill").alpha;
+    assert.ok(ctx.calls.some((c) => c.op === "arc" && c.args[2] === 2.5), "mutation fallback remains visible");
+    assert.ok(ctx.calls.some((c) => c.op === "rect"), "weapon fallback remains visible");
+    for (const c of ctx.calls) near(c.alpha, alpha);
+    return alpha;
+  };
+  for (const [time, alpha] of [[0, 0.55], [0.125, 0.775], [0.25, 1], [0.375, 0.775], [0.5, 0.55]]) near(render(time), alpha);
+  const samples = Array.from({ length: 121 }, (_, i) => render(i / 120));
+  assert.ok(samples.every((a) => a >= 0.55 && a <= 1));
+  assert.equal(samples.filter((a, i) => i > 0 && i < 120 && a > samples[i - 1] && a > samples[i + 1]).length, 2);
+  assert.ok(samples.slice(1).every((a, i) => Math.abs(a - samples[i]) < 0.025), "no hard opacity transitions");
+  near(render(123.125), 0.775);
+  near(render(0.25), render(0.25)); // same sim time, irrespective of prior draws
+});
+
+test("drawHero uses constant reduced-motion alpha and leaves non-invulnerable draws opaque", (t) => {
+  let reduced = true;
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "matchMedia");
+  Object.defineProperty(globalThis, "matchMedia", { configurable: true,
+    value: (query) => ({ matches: query === "(prefers-reduced-motion: reduce)" && reduced }) });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "matchMedia", previous);
+    else delete globalThis.matchMedia;
+  });
+  for (const time of [0, 0.125, 0.25, 0.5]) {
+    const ctx = heroCanvas(); drawHero(ctx, heroWorld({ t: time, iframes: 0.1 }));
+    for (const c of ctx.calls) near(c.alpha, 0.55);
+  }
+  for (const preference of [false, true]) for (const iframes of [0, -0.1]) for (const time of [0, 0.25]) {
+    reduced = preference;
+    const ctx = heroCanvas(); drawHero(ctx, heroWorld({ t: time, iframes }));
+    for (const c of ctx.calls) near(c.alpha, 1);
+  }
+});
+
+test("drawHero restores the caller's canvas state and modulates its existing alpha", () => {
+  for (const iframes of [0, 0.1]) {
+    const ctx = heroCanvas();
+    ctx.globalAlpha = 0.4; ctx.fillStyle = "caller-fill"; ctx.strokeStyle = "caller-stroke"; ctx.lineWidth = 7;
+    ctx.translate(17, 23);
+    drawHero(ctx, heroWorld({ t: 0, iframes }));
+    near(ctx.calls.find((c) => c.op === "fill").alpha, iframes > 0 ? 0.22 : 0.4);
+    near(ctx.globalAlpha, 0.4);
+    assert.equal(ctx.fillStyle, "caller-fill"); assert.equal(ctx.strokeStyle, "caller-stroke"); assert.equal(ctx.lineWidth, 7);
+    assert.equal(ctx.globalCompositeOperation, "source-over"); assert.equal(ctx.imageSmoothingEnabled, true);
+    ctx.fillRect(0, 0, 1, 1);
+    assert.deepEqual(ctx.calls.at(-1).matrix, [1, 0, 0, 1, 17, 23]);
+  }
 });
 
 async function heroAssets(t, entries) {
@@ -506,4 +572,30 @@ test("drawHero loaded sheets preserve attachments, reverse only walks, and use o
       near(leadingSpark[0], tip[0]); near(leadingSpark[1], tip[1]);
     }
   });
+});
+
+test("drawHero sprites share the pulse across body, stage, mutation glow, weapon and spark", async (t) => {
+  const sheet = { frameW: 64, frameH: 64, frames: 1, fps: 1, anchor: [32, 60], slots: [] };
+  await heroAssets(t, [
+    "hero_s0_idle", "stage1_back", "piece_twitch-finger", "piece_rage-juice", "hero_weapon_dartgun", "hero_muzzle_spark",
+  ].map((name) => ({ ...sheet, file: `hero/${name}.png` })));
+  for (const [time, alpha] of [[0, 0.55], [0.125, 0.775], [0.25, 1]]) {
+    const w = heroWorld({ t: time, iframes: 0.1, shotN: 1, lastShotT: time,
+      owned: new Map([["twitch-finger", 2], ["rage-juice", 3], ["eagle-eyeballs", 1]]) });
+    const before = structuredClone(w), ctx = heroCanvas(); ctx.globalAlpha = 0.8;
+    drawHero(ctx, w);
+    assert.deepEqual(w, before);
+    for (const name of ["hero_s0_idle", "stage1_back", "hero_weapon_dartgun", "hero_muzzle_spark"]) {
+      const images = imagesFor(ctx, name); assert.equal(images.length, 1, name);
+      near(images[0].alpha, 0.8 * alpha);
+    }
+    for (const [name, glow] of [["piece_twitch-finger", 0.18], ["piece_rage-juice", 0.32]]) {
+      const images = imagesFor(ctx, name); assert.equal(images.length, 2, "mutation retains body and glow passes");
+      near(images[0].alpha, 0.8 * alpha); near(images[1].alpha, 0.8 * alpha * glow);
+    }
+    const dot = ctx.calls.find((c) => c.op === "arc" && c.args[2] === 2.5);
+    assert.ok(dot, "missing mutation art keeps its identity dot"); near(dot.alpha, 0.8 * alpha);
+    near(ctx.globalAlpha, 0.8);
+    assert.equal(ctx.globalCompositeOperation, "source-over"); assert.equal(ctx.imageSmoothingEnabled, true);
+  }
 });
