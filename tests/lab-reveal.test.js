@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { getEventListeners } from "node:events";
 import { buildDay } from "../src/daily.js";
 import { getAugment } from "../src/augments.js";
+import { createMusic } from "../src/audio.js";
 import { showLab } from "../src/ui/lab.js";
 
 // Only the DOM surface used by showLab; events and the clock use Node's implementations.
@@ -60,6 +61,7 @@ function event(target, type, props = {}) {
 }
 
 function setup(t, reducedMotion = false) {
+  const music = createMusic(); // Register the existing instance before browser globals install gesture listeners.
   const head = new Element("head"), body = new Element("body"), win = new EventTarget();
   const globals = {
     document: { head, body, createElement: (tag) => new Element(tag), getElementById: (id) => head.querySelector(`#${id}`) },
@@ -72,10 +74,11 @@ function setup(t, reducedMotion = false) {
     t.after(() => { if (previous) Object.defineProperty(globalThis, name, previous); else delete globalThis[name]; });
   }
   t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: 10_000 });
-  const pending = new Set();
+  const pending = new Set(), scheduled = [];
   for (const kind of ["Timeout", "Interval"]) {
     const schedule = globalThis[`set${kind}`], cancel = globalThis[`clear${kind}`];
     t.mock.method(globalThis, `set${kind}`, (fn, ms, ...args) => {
+      scheduled.push({ kind, ms });
       const id = schedule(() => { if (kind === "Timeout") pending.delete(id); fn(...args); }, ms);
       pending.add(id);
       return id;
@@ -89,11 +92,16 @@ function setup(t, reducedMotion = false) {
   t.mock.method(Math, "random", () => { throw new Error("Lab visuals must not consume random draws"); });
   const root = new Element("main");
   body.appendChild(root);
+  const cues = [];
+  // Observe the real module's routing to its existing music instance, without creating audio resources.
+  t.mock.method(music, "playReelTick", (progress, locked = false) => {
+    cues.push({ at: Date.now(), progress, locked });
+  });
   const view = showLab(root, day, (owned) => releases.push(new Map(owned)));
   t.after(() => view.destroy());
   const cards = root.querySelectorAll(".dl-card");
   return {
-    root, cards, day, originalDay, releases, pending, view, body, win,
+    root, cards, day, originalDay, releases, pending, scheduled, cues, view, body, win,
     release: root.querySelector("button"), time: root.querySelector(".dl-time"),
     advance: (ms) => t.mock.timers.tick(ms),
     common: cards[day.labPool.findIndex((id) => getAugment(id).tier === "common")],
@@ -114,6 +122,44 @@ function tap(lab, card) {
   event(card, "mouseup", { clientX: 0, clientY: 0 });
   event(card, "click", { detail: 1 });
 }
+
+test("reel audio ticks once per 70ms interval with rising elapsed progress and a cue for every lock", (t) => {
+  const lab = setup(t);
+  const start = Date.now();
+  assert.equal(lab.scheduled.length, 13, "only the existing reel interval and twelve lock timeouts are scheduled");
+  lab.advance(69);
+  assert.deepEqual(lab.cues, []);
+  lab.advance(1);
+  assert.deepEqual(lab.cues, [{ at: start + 70, progress: 70 / 1200, locked: false }]);
+  ready(lab);
+  assert.equal(Date.now() - start, 1200);
+  const ticks = lab.cues.filter((cue) => !cue.locked);
+  assert.deepEqual(ticks.map((cue) => cue.at - start), Array.from({ length: 17 }, (_, i) => 70 * (i + 1)));
+  const locks = lab.cues.filter((cue) => cue.locked);
+  assert.equal(locks.length, 12);
+  assert.equal(locks[0].at - start, 300);
+  assert.equal(locks.at(-1).at - start, 1200);
+  assert.equal(locks.at(-1).progress, 1);
+  for (const [i, cue] of lab.cues.entries()) {
+    assert.equal(cue.progress, (cue.at - start) / 1200);
+    assert.ok(cue.progress >= 0 && cue.progress <= 1);
+    if (i) assert.ok(cue.progress > lab.cues[i - 1].progress);
+  }
+  assert.deepEqual(lab.scheduled.filter(({ kind }) => kind === "Interval").map(({ ms }) => ms), [70, 250]);
+  assert.equal(lab.scheduled.length, 14, "choices add only their existing clock interval");
+  assert.deepEqual(lab.day, lab.originalDay);
+});
+
+test("reel cue progress clamps clock jumps to zero and one", (t) => {
+  const lab = setup(t), start = Date.now();
+  const now = t.mock.method(Date, "now", () => start - 100);
+  lab.advance(70);
+  now.mock.mockImplementation(() => start + 5000);
+  lab.advance(70);
+  assert.deepEqual(lab.cues.map(({ progress, locked }) => ({ progress, locked })), [
+    { progress: 0, locked: false }, { progress: 1, locked: false },
+  ]);
+});
 
 test("lab entry spins icons while keeping the actual seeded names, descriptions and prices", (t) => {
   const lab = setup(t);
@@ -143,6 +189,7 @@ test("cards lock individually from common through rare, prismatic and mythic", (
       }
       if (locked.has(c)) assert.equal(c.querySelector(".ic").textContent, getAugment(lab.day.labPool[i]).icon);
     });
+    assert.equal(lab.cues.filter((cue) => cue.locked).length, locked.size, "each rarity lock emits its own cue");
   }
   assert.deepEqual([...locked.values()].map((x) => x.tier), ["common", "common", "common", "common", "common", "rare", "rare", "rare", "rare", "prismatic", "prismatic", "mythic"]);
   assert.equal(new Set([...locked.values()].map((x) => x.at)).size, 12, "each card has its own lock beat");
@@ -170,6 +217,7 @@ test("the full 20-second choice clock starts after the entry reveal", (t) => {
   const lab = setup(t);
   assert.ok(ready(lab) > 0);
   assert.equal(lab.time.textContent, "0:20");
+  const cues = [...lab.cues];
   lab.advance(1000);
   assert.equal(lab.time.textContent, "0:19");
   lab.advance(18_999);
@@ -178,11 +226,13 @@ test("the full 20-second choice clock starts after the entry reveal", (t) => {
   assert.deepEqual(lab.releases, [new Map()]);
   assert.equal(lab.root.children.length, 0);
   assert.equal(lab.pending.size, 0);
+  assert.deepEqual(lab.cues, cues, "the choice clock and auto-release emit no reel cues");
 });
 
 test("Enter, Space and touch buy the displayed offer without replaying or resetting the clock", (t) => {
   const lab = setup(t);
   ready(lab);
+  const cues = [...lab.cues];
   lab.advance(5000);
   const id = lab.day.labPool[lab.cards.indexOf(lab.common)];
   assert.equal(lab.common.getAttribute("role"), "button");
@@ -205,11 +255,15 @@ test("Enter, Space and touch buy the displayed offer without replaying or resett
   assert.equal(lab.releases.length, 0);
   lab.advance(1);
   assert.deepEqual(lab.releases, [new Map([[id, 3]])]);
+  assert.deepEqual(lab.cues, cues, "purchases must not replay reel audio");
 });
 
 test("destroy during reveal cancels every timer and leaves detached controls inert", (t) => {
   const lab = setup(t);
   lab.advance(500);
+  assert.ok(lab.cues.some((cue) => !cue.locked));
+  assert.ok(lab.cues.some((cue) => cue.locked));
+  const cues = [...lab.cues];
   assert.ok(lab.pending.size > 0);
   lab.view.destroy();
   assert.equal(lab.root.children.length, 0);
@@ -223,11 +277,13 @@ test("destroy during reveal cancels every timer and leaves detached controls ine
   assert.equal(lab.common.querySelector(".lv").textContent, "");
   assert.equal(lab.releases.length, 0);
   assert.equal(lab.pending.size, 0);
+  assert.deepEqual(lab.cues, cues, "destroy cancels future spin and lock cues");
 });
 
 test("destroy during choice clears the clock, active drag ghost and window listeners", (t) => {
   const lab = setup(t);
   ready(lab);
+  const cues = [...lab.cues];
   event(lab.common, "pointerdown", { pointerId: 1, clientX: 0, clientY: 0 });
   event(lab.win, "pointermove", { pointerId: 1, clientX: 100, clientY: 100 });
   assert.ok(lab.body.querySelector(".dl-ghost"));
@@ -241,6 +297,7 @@ test("destroy during choice clears the clock, active drag ghost and window liste
   lab.advance(60_000);
   assert.equal(lab.releases.length, 0);
   assert.equal(lab.common.querySelector(".lv").textContent, "");
+  assert.deepEqual(lab.cues, cues);
 });
 
 test("reduced motion reveals immediately and grants the full choice time", (t) => {
@@ -256,6 +313,8 @@ test("reduced motion reveals immediately and grants the full choice time", (t) =
   const id = lab.day.labPool[lab.cards.indexOf(lab.common)];
   assert.deepEqual(lab.releases, [new Map([[id, 1]])]);
   assert.equal(lab.pending.size, 0);
+  assert.deepEqual(lab.cues, [], "reduced motion skips all spin and lock audio");
+  assert.deepEqual(lab.scheduled, [{ kind: "Interval", ms: 250 }]);
 });
 
 test("standalone assistive-technology clicks buy the displayed offer", (t) => {

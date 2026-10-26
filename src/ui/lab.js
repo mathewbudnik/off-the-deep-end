@@ -6,6 +6,7 @@ import { getAugment, TIERS } from "../augments.js";
 import { priceOf, createLabWallet, labBuy, endLab } from "../economy.js";
 import { PALETTE } from "../render/palette.js";
 import { getSheet } from "../render/assets.js";
+import * as audio from "../audio.js";
 
 export const LAB_SECONDS = 20;
 
@@ -360,10 +361,13 @@ export function showLab(root, day, onRelease) {
 
   if (revealing && cards.size) {
     const order = [...cards].sort(([a], [b]) => TIERS.indexOf(getAugment(a).tier) - TIERS.indexOf(getAugment(b).tier));
+    const revealStart = Date.now();
+    const progress = () => Math.max(0, Math.min(1, (Date.now() - revealStart) / 1200));
     let frame = 0;
     // Cosmetic cycling uses only the fixed offers; it never draws from an RNG.
     reelTimer = setInterval(() => {
       frame++;
+      audio.playReelTick(progress());
       order.forEach(([id, card], i) => {
         if (card.classList.contains("revealing")) setCardIcon(card, order[(frame + i) % order.length][0], getAugment(id).tier);
       });
@@ -372,6 +376,7 @@ export function showLab(root, day, onRelease) {
       revealTimers.push(setTimeout(() => {
         setCardIcon(card, id, getAugment(id).tier);
         card.classList.remove("revealing");
+        audio.playReelTick(progress(), true);
         if (i === order.length - 1) startChoices();
       }, 300 + 900 * i / Math.max(1, order.length - 1)));
     });
