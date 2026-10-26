@@ -97,6 +97,24 @@ function drawMarkers(ctx, world) {
 
 const SHEET_BASE = { swarmer: "swarmer", runner: "runner", lunger: "lunger", marked: "marked_target", boss: "boss_amalgam" };
 
+// White hit flash for a sprite: draw it on a cached temp canvas, fill white with source-atop, stamp the result. Browser only (no-op without document).
+let flashCv = null;
+function whiten(ctx, name, frame, x, y, flip) {
+  if (typeof document === "undefined") return;
+  const s = getSheet(name);
+  flashCv ||= document.createElement("canvas");
+  const c = flashCv, t = c.getContext("2d");
+  if (!t) return;
+  if (c.width !== s.frameW || c.height !== s.frameH) { c.width = s.frameW; c.height = s.frameH; }
+  t.globalCompositeOperation = "source-over"; t.clearRect(0, 0, c.width, c.height);
+  t.drawImage(s.img, (((frame % s.frames) + s.frames) % s.frames) * s.frameW, 0, s.frameW, s.frameH, 0, 0, s.frameW, s.frameH);
+  t.globalCompositeOperation = "source-atop"; t.fillStyle = "#fff"; t.fillRect(0, 0, c.width, c.height);
+  const k = 0.5;
+  ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(x, y); if (flip) ctx.scale(-1, 1);
+  ctx.drawImage(c, -s.anchor[0] * k, -s.anchor[1] * k, s.frameW * k, s.frameH * k);
+  ctx.restore();
+}
+
 function drawEnemy(ctx, world, e) {
   const def = ENEMY_TYPES[e.type];
   if (e.mode === "lunge") {
@@ -106,9 +124,10 @@ function drawEnemy(ctx, world, e) {
   }
   const a = enemyAnim(e, world), base = `mutants/${SHEET_BASE[e.type] || e.type}`;
   const name = getSheet(`${base}_${a.name}`) ? `${base}_${a.name}` : `${base}_idle`, sheet = getSheet(name);
+  const flash = e.stunT > 0;
   if (!sheet || !drawSprite(ctx, name, frameAt(sheet, a.t), e.x, e.y, { flip: a.flip })) {
-    ctx.fillStyle = def.colour; circle(ctx, e.x, e.y, e.radius); ctx.fill();
-  }
+    ctx.fillStyle = flash ? "#fff" : def.colour; circle(ctx, e.x, e.y, e.radius); ctx.fill();
+  } else if (flash) whiten(ctx, name, frameAt(sheet, a.t), e.x, e.y, a.flip);
   if (e.mode === "windup") {
     const k = 1 - e.modeT / def.lunge.windup;
     ctx.globalAlpha = 0.55 + 0.45 * Math.sin(world.t * 40); ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2;
@@ -178,11 +197,12 @@ function drawHud(ctx, world) {
   drawChallengeHud(ctx, world);
 }
 
-// Draws one frame. `pool` (optional NumberPool) is drawn in arena coordinates; `fx` (optional, fx.js) adds the living station layers.
-export function draw(ctx, world, view, pool, fx) {
+// Draws one frame. `pool` (optional NumberPool) is drawn in arena coordinates; `fx` (optional, fx.js) adds the living station layers;
+// `shake` (optional {x,y}, arena units) offsets the arena view.
+export function draw(ctx, world, view, pool, fx, shake) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = PALETTE.world.abyss; ctx.fillRect(0, 0, view.cw, view.ch);
-  ctx.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);
+  ctx.setTransform(view.scale, 0, 0, view.scale, view.ox + (shake ? shake.x * view.scale : 0), view.oy + (shake ? shake.y * view.scale : 0));
   ctx.fillStyle = PALETTE.world.deep; ctx.fillRect(0, 0, ARENA.w, ARENA.h);
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, ARENA.w, ARENA.h); ctx.clip();

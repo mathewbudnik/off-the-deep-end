@@ -138,3 +138,26 @@ test("enemyAnim picks flinch > lunger mode > move > idle", () => {
   delete e.stunT; e.mode = undefined; w.t = 2; assert.equal(enemyAnim(e, w).name, "idle");
   w.t = 3; e.x = 20; assert.equal(enemyAnim(e, w).name, "move"); w.t = 3.5; e.x = 21; assert.equal(enemyAnim(e, w).t, 0.5);
 });
+
+import { freezeAfter, shakeFor } from "../src/render/feel.js";
+
+test("freezeAfter: 0.033 normal, 0.08 elite, capped at 0.1, rate-limited", () => {
+  const s0 = { until: 0, lastAt: -1 };
+  const n = freezeAfter(s0, [{ elite: false }], 10);
+  assert.ok(Math.abs(n.until - 10.033) < 1e-9 && n.lastAt === 10);
+  assert.ok(Math.abs(freezeAfter(s0, [{ elite: false }, { elite: true }], 10).until - 10.08) < 1e-9);
+  assert.equal(freezeAfter(s0, [], 10), s0);
+  assert.equal(freezeAfter(n, [{ elite: true }], 10.1), n); // within 0.12 s
+  const e = freezeAfter({ until: 10.2, lastAt: 10 }, [{ elite: true }], 10.15 + 0.0); // gap ok? 0.15 >= 0.12
+  assert.ok(e.until <= 10.15 + 0.1 + 1e-9);
+  const stacked = freezeAfter({ until: 20.09, lastAt: 19.8 }, [{ elite: true }], 20);
+  assert.ok(Math.abs(stacked.until - 20.09) < 1e-9 || stacked.until <= 20.1 + 1e-9);
+});
+
+test("shake only for elite kills or 5+ kills in a frame", () => {
+  const k = (elite = false) => ({ elite });
+  assert.equal(shakeFor([]), null);
+  assert.equal(shakeFor([k(), k(), k(), k()]), null);
+  assert.deepEqual(shakeFor([k(true)]), { amp: 4, dur: 0.25 });
+  assert.deepEqual(shakeFor([k(), k(), k(), k(), k()]), { amp: 4, dur: 0.25 });
+});
