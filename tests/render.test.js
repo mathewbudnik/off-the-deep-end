@@ -21,7 +21,7 @@ test("index.html page colours come from the palette", () => {
   assert.ok(!html.includes("#0b0d10") && !html.includes("#e6e8eb"));
 });
 
-import { parseManifest, slotsFromMarkers, getSheet, drawSprite } from "../src/render/assets.js";
+import { parseManifest, slotsFromMarkers, getSheet, drawSprite, loadAssets } from "../src/render/assets.js";
 import { frameAt } from "../src/render/anim.js";
 
 test("parseManifest keeps valid entries and drops broken ones", () => {
@@ -91,7 +91,7 @@ test("parseManifest reads the real assets/manifest.json", () => {
   assert.ok(m.size > 0 && m.has("hero/hero_s0_idle"));
 });
 
-import { AUGMENT_SLOTS, SLOT_ORDER, mutationStage, heroLayers, pieceAnchor } from "../src/render/hero.js";
+import { AUGMENT_SLOTS, SLOT_ORDER, mutationStage, heroLayers, pieceAnchor, drawHero } from "../src/render/hero.js";
 import { heroAnim } from "../src/render/anim.js";
 import { AUGMENTS } from "../src/augments.js";
 
@@ -126,6 +126,12 @@ test("heroLayers ignores unknown ids and orders by SLOT_ORDER", () => {
   assert.equal(layers.filter((l) => l.name.startsWith("hero/stage1_")).length, 6); // 6 augments held: stage 2 -> stage1 + stage2 on all 6 slots
   assert.equal(layers.filter((l) => l.kind === "stage").length, 12);
   assert.equal(heroLayers(new Map()).length, 1);
+});
+
+test("heroLayers keeps a level-one rare ahead of two higher-level commons", () => {
+  const owned = new Map([["prism-splitter", 1], ["twitch-finger", 3], ["fang-multiplier", 2]]);
+  assert.deepEqual(heroLayers(owned).filter((l) => l.kind === "piece").map((l) => l.name),
+    ["hero/piece_prism-splitter", "hero/piece_twitch-finger"]);
 });
 
 test("heroAnim priorities", () => {
@@ -208,4 +214,189 @@ test("settleOrTimeout resolves on settle, on reject, or at the timeout", async (
   const t1 = Date.now();
   await settleOrTimeout(new Promise(() => {}), 40);
   assert.ok(Date.now() - t1 >= 30, "a pending promise resolves at the timeout");
+});
+
+// Record actual canvas output in world coordinates; only image loading is faked.
+function heroCanvas() {
+  let matrix = [1, 0, 0, 1, 0, 0];
+  const stack = [], calls = [];
+  const ctx = {
+    calls, globalAlpha: 1,
+    save() { stack.push({ matrix: [...matrix], alpha: this.globalAlpha }); },
+    restore() { const s = stack.pop(); matrix = s.matrix; this.globalAlpha = s.alpha; },
+    translate(x, y) { matrix[4] += matrix[0] * x + matrix[2] * y; matrix[5] += matrix[1] * x + matrix[3] * y; },
+    scale(x, y) { matrix[0] *= x; matrix[1] *= x; matrix[2] *= y; matrix[3] *= y; },
+    rotate(a) {
+      const [x, y, u, v] = matrix, c = Math.cos(a), s = Math.sin(a);
+      matrix.splice(0, 4, x * c + u * s, y * c + v * s, u * c - x * s, v * c - y * s);
+    },
+    beginPath() {}, fill() {}, stroke() {},
+    arc(...args) { calls.push({ op: "arc", args }); },
+    fillRect(...args) { calls.push({ op: "rect", args, matrix: [...matrix], colour: this.fillStyle, alpha: this.globalAlpha }); },
+    drawImage(...args) { calls.push({ op: "image", args, matrix: [...matrix], alpha: this.globalAlpha }); },
+  };
+  return ctx;
+}
+
+const heroWorld = (extra = {}) => ({
+  t: 10, owned: new Map(), facing: [1, 0], iframes: 0, dashLeft: 0, shotN: 0, lastShotT: -Infinity,
+  player: { x: 100, y: 200, hp: 5, hurtT: Infinity, moving: false, backpedaling: false }, ...extra,
+});
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
+const imagesFor = (ctx, name) => ctx.calls.filter((c) => c.op === "image" && c.args[0].src.endsWith(`${name}.png`));
+const codeSparks = (ctx) => ctx.calls.filter((c) => c.op === "rect" && c.colour === PALETTE.hope.peach);
+
+test("drawHero fallback holds a compact gun at mirrored armR and aims without mutating the sim", () => {
+  for (const [facing, x, dx, dy] of [[[1, 0], 108, 1, 0], [[-1, 0], 92, -1, 0], [[0, -1], 108, 0, -1], [[0.6, 0.8], 108, 0.6, 0.8]]) {
+    const w = heroWorld({ facing });
+    Object.freeze(w.player); Object.freeze(w.facing); Object.freeze(w);
+    const before = structuredClone(w), ctx = heroCanvas();
+    drawHero(ctx, w);
+    const gun = ctx.calls.find((c) => c.op === "rect");
+    assert.ok(gun, "fallback launcher is visible even without hero sheets");
+    near(gun.matrix[4], x); near(gun.matrix[5], 200);
+    near(gun.matrix[0], dx); near(gun.matrix[1], dy);
+    assert.ok(gun.args[2] <= 14 && gun.args[3] <= 8, "phone-scale gun stays beside the hit circle");
+    assert.equal(codeSparks(ctx).length, 0);
+    assert.deepEqual(w, before);
+    assert.equal(ctx.globalAlpha, 1);
+  }
+});
+
+test("drawHero emits one code spark per fresh observed shot, never replaying old shots", () => {
+  const w = heroWorld({ shotN: 20, lastShotT: 9 });
+  const render = () => {
+    const before = structuredClone(w), ctx = heroCanvas();
+    drawHero(ctx, w); assert.deepEqual(w, before);
+    return ctx;
+  };
+  assert.equal(codeSparks(render()).length, 0, "first observation of an old shot stays dark");
+  w.shotN++; w.lastShotT = w.t;
+  const fired = render();
+  assert.equal(codeSparks(fired).length, 1);
+  const kick = fired.calls.find((c) => c.op === "rect").matrix[4];
+  assert.ok(kick < 108 && kick >= 106, "tiny kick goes against aim");
+  assert.equal(codeSparks(render()).length, 0, "repeated render at identical sim time stays dark");
+  w.t += 0.05;
+  const settling = render().calls.find((c) => c.op === "rect").matrix[4];
+  assert.ok(settling > kick && settling < 108, "recoil decays in simulation time");
+  w.t += 0.2;
+  near(render().calls.find((c) => c.op === "rect").matrix[4], 108);
+  w.shotN += 4; w.lastShotT = w.t;
+  assert.equal(codeSparks(render()).length, 1, "several sim shots coalesce into one rendered spark");
+  assert.equal(codeSparks(render()).length, 0);
+  w.shotN++; w.lastShotT = w.t - 1;
+  assert.equal(codeSparks(render()).length, 0, "late observation cannot replay stale fire");
+  w.shotN++; w.lastShotT = w.t + 1;
+  assert.equal(codeSparks(render()).length, 0, "future timestamps cannot flash");
+});
+
+test("drawHero shot observations are isolated by world and player identity", () => {
+  const p = heroWorld().player, a = heroWorld({ player: p }), b = heroWorld({ player: p });
+  drawHero(heroCanvas(), a); drawHero(heroCanvas(), b);
+  a.shotN = b.shotN = 1; a.lastShotT = b.lastShotT = a.t;
+  for (const w of [a, b]) {
+    const ctx = heroCanvas(); drawHero(ctx, w);
+    assert.equal(codeSparks(ctx).length, 1);
+  }
+  a.player = { ...p };
+  const freshPlayer = heroCanvas(); drawHero(freshPlayer, a);
+  assert.equal(codeSparks(freshPlayer).length, 1, "a fresh player may show a fresh first shot");
+});
+
+async function heroAssets(t, entries) {
+  t.mock.method(globalThis, "fetch", async () => ({ ok: true, json: async () => entries }));
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "Image");
+  Object.defineProperty(globalThis, "Image", { configurable: true, value: class {
+    set src(value) { this._src = value; this.onload(); }
+    get src() { return this._src; }
+  } });
+  try { await loadAssets("test-assets/"); }
+  finally {
+    if (previous) Object.defineProperty(globalThis, "Image", previous);
+    else delete globalThis.Image;
+  }
+}
+
+test("drawHero loaded sheets preserve attachments, reverse only walks, and use optional weapon art", async (t) => {
+  const slots = [0, 1, 2, 3].map((i) => ({ armR: [48 + i * 2, 28 + i * 2] }));
+  const base = { frameW: 64, frameH: 64, frames: 4, fps: 10, loop: true, anchor: [32, 60], slots };
+  await heroAssets(t, [
+    ...["idle", "walk", "dash", "flinch"].map((anim) => ({ ...base, file: `hero/hero_s0_${anim}.png` })),
+    { ...base, file: "hero/piece_twitch-finger.png" },
+  ]);
+  await t.test("backpedal reverses the base and piece frames while keeping facing and slot offsets", () => {
+    for (const left of [false, true]) {
+      const w = heroWorld({ facing: left ? [-1, 0] : [1, 0], owned: new Map([["twitch-finger", 2], ["fang-multiplier", 1]]) });
+      w.player.moving = true; w.player.backpedaling = true;
+      const frames = [];
+      for (let i = 0; i < 4; i++) {
+        w.t = 10 + i * 0.101;
+        const before = structuredClone(w), ctx = heroCanvas(); drawHero(ctx, w);
+        assert.deepEqual(w, before);
+        const body = imagesFor(ctx, "hero_s0_walk")[0], piece = imagesFor(ctx, "piece_twitch-finger");
+        frames.push(body.args[1] / 64);
+        near(body.matrix[0], left ? -1 : 1);
+        assert.equal(piece.length, 2, "level-two piece retains glow pass");
+        assert.equal(piece[0].args[1], body.args[1]);
+        const x = left ? 89 + i : 111 - i, y = 201 - i;
+        near(piece[0].matrix[4], x); near(piece[0].matrix[5], y);
+        const dot = ctx.calls.find((c) => c.op === "arc" && c.args[2] === 2.5);
+        assert.deepEqual(dot.args.slice(0, 2), [x + (left ? -3 : 3), y + 2], "second piece offset is preserved");
+        const gun = ctx.calls.find((c) => c.op === "rect");
+        near(gun.matrix[4], x); near(gun.matrix[5], y);
+      }
+      assert.deepEqual(frames, [3, 2, 1, 0]);
+    }
+  });
+  await t.test("forward walk, dash, hit and idle keep their forward frame order", () => {
+    for (const name of ["walk", "dash", "flinch", "idle"]) {
+      const w = heroWorld(); w.player.backpedaling = true;
+      if (name === "walk") { w.player.moving = true; w.player.backpedaling = false; }
+      if (name === "dash") w.dashLeft = 0.1;
+      if (name === "flinch") w.player.hurtT = 0.1;
+      drawHero(heroCanvas(), w); w.t += 0.101;
+      const ctx = heroCanvas(); drawHero(ctx, w);
+      assert.equal(imagesFor(ctx, `hero_s0_${name}`)[0].args[1], 64);
+    }
+  });
+  await heroAssets(t, [
+    { file: "hero/hero_weapon_dartgun.png", frameW: 24, frameH: 24, frames: 1, anchor: [6, 14], slots: [] },
+    { file: "hero/hero_muzzle_spark.png", frameW: 16, frameH: 16, frames: 2, fps: 12, anchor: [2, 8], slots: [] },
+  ]);
+  await t.test("optional gun and single-frame spark use manifest anchors and aim", () => {
+    for (const [facing, x] of [[[1, 0], 108], [[-1, 0], 92], [[0, -1], 108]]) {
+      const w = heroWorld({ facing }), idle = heroCanvas(); drawHero(idle, w);
+      const gun = imagesFor(idle, "hero_weapon_dartgun")[0];
+      assert.ok(gun);
+      assert.deepEqual(gun.args.slice(5), [-3, -7, 12, 12]);
+      near(gun.matrix[4], x); near(gun.matrix[5], 198);
+      near(gun.matrix[0], facing[0]); near(gun.matrix[1], facing[1]);
+      if (facing[0] < 0) near(gun.matrix[3], 1); // grip remains below the barrel when aiming left
+      assert.equal(idle.calls.filter((c) => c.op === "rect").length, 0);
+      w.shotN = 1; w.lastShotT = w.t;
+      const shot = heroCanvas(); drawHero(shot, w);
+      const spark = imagesFor(shot, "hero_muzzle_spark");
+      assert.equal(spark.length, 1);
+      assert.equal(spark[0].args[1], 0, "spark does not run a multi-frame animation");
+      const repeat = heroCanvas(); drawHero(repeat, w);
+      assert.equal(imagesFor(repeat, "hero_muzzle_spark").length, 0);
+    }
+  });
+  await t.test("visible spark meets the artwork barrel tip through aim rotation and recoil", () => {
+    const artPoint = (call, x, y) => {
+      const [, , , sw, sh, dx, dy, dw, dh] = call.args, m = call.matrix;
+      const px = dx + x * dw / sw, py = dy + y * dh / sh;
+      return [m[0] * px + m[2] * py + m[4], m[1] * px + m[3] * py + m[5]];
+    };
+    // Delivered PNG alpha: barrel ends at x=22, centred on y=12;
+    // spark frame 0 first becomes opaque at (4, 8), inside its transparent padding.
+    for (const facing of [[1, 0], [-1, 0], [0, -1], [0.6, 0.8]]) for (const t of [10, 10.05]) {
+      const w = heroWorld({ facing, t, shotN: 1, lastShotT: 10 }), ctx = heroCanvas();
+      drawHero(ctx, w);
+      const tip = artPoint(imagesFor(ctx, "hero_weapon_dartgun")[0], 22, 12);
+      const leadingSpark = artPoint(imagesFor(ctx, "hero_muzzle_spark")[0], 4, 8);
+      near(leadingSpark[0], tip[0]); near(leadingSpark[1], tip[1]);
+    }
+  });
 });

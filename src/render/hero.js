@@ -14,6 +14,12 @@ const FEET = 14; // hero sprite anchor is at the feet; the hit circle is centred
 const SECOND_OFFSET = [3, 2]; // world units, so a slot's second piece doesn't cover the first
 const DOT_AT = { back: [-9, -2], legs: [0, 10], armL: [-11, 2], aura: [0, 3], armR: [11, 2], helmet: [0, -11] };
 const DOT_COLOUR = { back: PALETTE.hero.tank, legs: PALETTE.hero.shade, armL: PALETTE.hero.tankShade, aura: PALETTE.hero.glint, armR: PALETTE.hero.hi, helmet: PALETTE.hero.visor };
+const FALLBACK_BASE = { frameW: 64, frameH: 64, frames: 1, anchor: [32, 60] };
+const shotState = new WeakMap(); // World -> WeakMap<Player, last observed shotN>; never written onto the sim.
+const SHOT_WINDOW = 0.1;
+// Delivered dartgun's visible barrel edge/centre and frame-0 spark's first opaque pixel.
+// These artwork coordinates exclude transparent padding; update them if the art is replaced.
+const GUN_TIP = [22, 12], SPARK_LEAD = [4, 8];
 
 // Art-spec 4.3 slot per augment.
 export const AUGMENT_SLOTS = {
@@ -80,7 +86,7 @@ export function heroLayers(owned, anim = "idle") {
   for (const [id, level] of owned) {
     const slot = AUGMENT_SLOTS[id], a = getAugment(id);
     if (!slot || !a) continue;
-    (bySlot[slot] ||= []).push({ id, level, rarity: RARITY[a.rarity] ?? 0, order: order++ });
+    (bySlot[slot] ||= []).push({ id, level, rarity: RARITY[a.tier] ?? 0, order: order++ });
   }
   for (const slot of SLOTS) {
     (bySlot[slot] || []).sort((a, b) => b.rarity - a.rarity || b.level - a.level || b.order - a.order).slice(0, 2)
@@ -115,15 +121,62 @@ export function pieceAnchor(base, frame, slot, flip = false) {
   return [flip ? -dx : dx, (at[1] - base.anchor[1]) * 0.5];
 }
 
+function heroFrame(sheet, anim, backpedaling) {
+  const f = frameAt(sheet, anim.t);
+  return anim.name === "walk" && backpedaling ? sheet.frames - 1 - f : f;
+}
+
+function drawWeapon(ctx, world, x, y, flip) {
+  let seen = shotState.get(world);
+  if (!seen) shotState.set(world, seen = new WeakMap());
+  const previous = seen.get(world.player) ?? 0, shotN = world.shotN || 0;
+  seen.set(world.player, shotN);
+  const age = world.t - world.lastShotT;
+  const fresh = shotN > 0 && age >= 0 && age < SHOT_WINDOW;
+  const flash = fresh && shotN > previous, recoil = fresh ? 1.5 * (1 - age / SHOT_WINDOW) : 0;
+  const gunName = "hero/hero_weapon_dartgun", gun = getSheet(gunName);
+  // Bound the optional art to a small hand-held silhouette at every viewport scale.
+  const scale = gun ? Math.min(1, 28 / gun.frameW, 24 / gun.frameH) : 1;
+  const muzzleX = gun ? (GUN_TIP[0] - gun.anchor[0]) * 0.5 * scale : 12;
+  const muzzleY = gun ? (GUN_TIP[1] - gun.anchor[1]) * 0.5 * scale : 0;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.atan2(world.facing[1], world.facing[0]));
+  if (flip) ctx.scale(1, -1); // Keep the grip below the barrel on the left, without reversing aim.
+  ctx.translate(-recoil, 0);
+  if (gun) drawSprite(ctx, gunName, 0, 0, 0, { scale });
+  else {
+    ctx.fillStyle = PALETTE.world.abyss; ctx.fillRect(-2, -3, 14, 8);
+    ctx.fillStyle = PALETTE.hero.hi; ctx.fillRect(0, -2, 12, 3);
+    ctx.fillStyle = PALETTE.hero.shade; ctx.fillRect(0, 1, 7, 3);
+    ctx.fillStyle = PALETTE.hero.main; ctx.fillRect(-1, 1, 3, 4);
+  }
+  if (flash) {
+    const sparkName = "hero/hero_muzzle_spark", spark = getSheet(sparkName);
+    if (spark) {
+      const scale = Math.min(0.75, 12 / spark.frameW, 12 / spark.frameH);
+      drawSprite(ctx, sparkName, 0,
+        muzzleX - (SPARK_LEAD[0] - spark.anchor[0]) * 0.5 * scale,
+        muzzleY - (SPARK_LEAD[1] - spark.anchor[1]) * 0.5 * scale, { scale });
+    }
+    else {
+      ctx.translate(muzzleX, muzzleY);
+      ctx.fillStyle = PALETTE.hope.peach; ctx.fillRect(0, -1, 4, 2);
+      ctx.fillStyle = PALETTE.hero.glint; ctx.fillRect(1, -2, 2, 4);
+    }
+  }
+  ctx.restore();
+}
+
 export function drawHero(ctx, world) {
   const p = world.player, anim = heroAnim(world);
   const layers = heroLayers(world.owned, anim.name);
   if (world.iframes > 0) ctx.globalAlpha = 0.55;
   const baseName = baseSheet(anim.name), base = baseName && getSheet(baseName);
+  const flip = world.facing[0] < 0, fx = p.x, fy = p.y + FEET;
+  const frame = base ? heroFrame(base, anim, p.backpedaling) : 0;
   if (!base) fallback(ctx, p, layers);
   else {
-    const flip = world.facing[0] < 0, fx = p.x, fy = p.y + FEET;
-    const frame = frameAt(base, anim.t);
     const seen = {};
     for (const l of layers) {
       if (l.kind === "base") { drawSprite(ctx, baseName, frame, fx, fy, { flip }); continue; }
@@ -137,7 +190,7 @@ export function drawHero(ctx, world) {
         ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI * 2); ctx.fill();
         continue;
       }
-      const f = frameAt(sheet, anim.t), scale = LEVEL_SCALE[l.level] ?? 1.3;
+      const f = heroFrame(sheet, anim, p.backpedaling), scale = LEVEL_SCALE[l.level] ?? 1.3;
       drawSprite(ctx, l.name, f, x, y, { flip, scale });
       if (l.level >= 2) {
         ctx.save(); ctx.globalCompositeOperation = "lighter";
@@ -146,5 +199,7 @@ export function drawHero(ctx, world) {
       }
     }
   }
+  const hand = pieceAnchor(base || FALLBACK_BASE, frame, "armR", flip);
+  drawWeapon(ctx, world, fx + hand[0], fy + hand[1], flip);
   ctx.globalAlpha = 1;
 }
