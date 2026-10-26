@@ -21,6 +21,7 @@ import { loadAssets, settleOrTimeout } from "./render/assets.js";
 import { createFx, fxEvents, fxUpdate } from "./render/fx.js";
 import { hash, mulberry } from "./rng.js";
 import { freezeAfter, shakeFor, shakeOffset } from "./render/feel.js";
+import { createMusic } from "./audio.js";
 
 const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -31,6 +32,7 @@ let backend;
 try { backend = dev || (sim && params.has("fresh")) ? undefined : window.localStorage; } catch { backend = undefined; }
 const storage = createStorage(backend);
 const game = createGame(key, storage);
+const music = createMusic("audio/theme.m4a", storage);
 
 // Optional art: sprites appear as they load; UI frame/button/tile art is applied once all sheets are in.
 // The lab (first screen) is built only after assets settle (max 1.5 s) so its card icons are the pixel art, not emoji.
@@ -49,9 +51,30 @@ style.textContent = `
   color:${PALETTE.hope.orange};text-shadow:0 3px 0 ${PALETTE.world.abyss},0 0 24px ${PALETTE.hope.orange};letter-spacing:.04em;pointer-events:none;animation:dl-banner 1.5s ease-out forwards}
 @keyframes dl-banner{0%{transform:scale(.6);opacity:0}12%{transform:scale(1.15);opacity:1}25%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}
 .dl.dl-final{justify-content:center;align-items:center;gap:12px;background:${PALETTE.term.panel}D9}
-.dl-final .dl-btn{min-width:220px}`;
+.dl-final .dl-btn{min-width:220px}
+.dl-mute-btn{position:fixed;top:calc(96px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));z-index:999;min-width:32px;min-height:32px;pointer-events:auto;
+  background:${PALETTE.term.panel}D9;color:${PALETTE.hero.hi};border:1px solid ${PALETTE.hero.main}66;
+  border-radius:4px;font:700 13px system-ui,sans-serif;padding:4px 8px;cursor:pointer;line-height:1.2;
+  box-shadow:0 2px 8px rgba(0,0,0,0.5);user-select:none;-webkit-user-select:none;transition:opacity .2s,background .2s}
+.dl-mute-btn:hover{background:${PALETTE.term.screen};border-color:${PALETTE.hero.hi}}`;
 document.head.appendChild(style);
 ensureStyle();
+
+const muteBtn = document.createElement("button");
+muteBtn.className = "dl-mute-btn";
+muteBtn.setAttribute("aria-label", "Toggle music mute");
+function updateMuteBtn() {
+  muteBtn.textContent = music.muted ? "♪✕" : "♪";
+  muteBtn.title = music.muted ? "Unmute music" : "Mute music";
+  muteBtn.style.opacity = music.muted ? "0.45" : "0.9";
+}
+muteBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  music.toggleMute();
+  updateMuteBtn();
+});
+updateMuteBtn();
+document.body.appendChild(muteBtn);
 
 let dpr = 1, view = computeView(1, 1);
 function resize() {
@@ -66,6 +89,7 @@ window.addEventListener("resize", resize);
 // ---- screens: shown whenever the game state changes ----
 let shown = null, screen = null;
 function sync() {
+  music.setState(game.state);
   if (game.state === shown) return;
   if (game.state === "lab" && !assetsReady) return;
   shown = game.state;
@@ -121,7 +145,17 @@ function syncPodBar(w) {
 
 // ---- frame loop ----
 let fx = null, fxFor = null, shakeRng = null, freeze = { until: 0, lastAt: -1 }, shake = null;
+let lastMusic = performance.now();
+function musicTick(now) {
+  const dt = Math.min(0.1, (now - lastMusic) / 1000);
+  lastMusic = now;
+  if (!looping) music.update(dt);
+  requestAnimationFrame(musicTick);
+}
+requestAnimationFrame(musicTick);
+
 function frame(dt) {
+  music.update(dt);
   const w = game.world;
   if (!w) return;
   if (fxFor !== w) { fx = createFx(hash(w.day.seedKey + "|fx")); shakeRng = mulberry(hash(w.day.seedKey + "|shake")); fxFor = w; }
