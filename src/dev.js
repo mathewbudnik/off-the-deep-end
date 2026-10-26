@@ -18,6 +18,22 @@ export function devBuild(preset) {
   return new Map(SPREAD.slice(0, COUNT[preset] ?? 0).map((id) => [id, 1]));
 }
 
+export function setGod(world, on) {
+  world.bonusMaxHp = on ? 1e9 : 0;
+  if (on) world.player.hp = 1e9; // refreshStats clamps hp to maxHp next frame
+}
+
+// The Play button: release the run, jump to the start tier (9 = endless, as after a real final clear), optionally god mode.
+export function devStart(game, { build, tier = 1, god = false }) {
+  game.release(build);
+  const w = game.world;
+  if (!w) return null;
+  if (tier === 9) { w.bossesBeaten = 1; w.clearTime = w.runTime; startEndless(w); game.state = "endless"; }
+  else if (tier > 1) startTier(w, tier);
+  if (god) setGod(w, true);
+  return w;
+}
+
 const pt = (x, y) => ({ x, y });
 const FALLBACK = {
   holdZone: { zone: { ...pt(180, 320), r: CHALLENGE_DEFS.holdZone.r } },
@@ -90,13 +106,10 @@ export function showDevKit(root, { game, sync, startLoop }) {
   const type = sel(CHALLENGE_TYPES.map((t) => [t, CHALLENGE_DEFS[t].label]), CHALLENGE_TYPES[0]);
   const god = h("input");
   god.type = "checkbox";
-  god.onchange = () => { if (world()) world().bonusMaxHp = god.checked ? 1e9 : 0; };
+  god.onchange = () => { if (world()) setGod(world(), god.checked); };
   const play = btn("Play", () => {
     if (game.state !== "lab") return say("Already playing");
-    game.release(build());
-    const w = world(), n = +tier.value;
-    if (n === 9) { startEndless(w); game.state = "endless"; } else if (n > 1) startTier(w, n);
-    if (god.checked) w.bonusMaxHp = 1e9;
+    devStart(game, { build: build(), tier: +tier.value, god: god.checked });
     sync();
     startLoop();
     say("");
@@ -113,6 +126,7 @@ export function showDevKit(root, { game, sync, startLoop }) {
       btn("Spawn pod", live((w) => {
         const spec = { ...(w.pods.find(Boolean) ?? endlessPod(w.day.seedKey, w.tier)), tier: w.tier };
         landPod(w, spec, podOffers(w.day.seedKey, w.tier, []));
+        w.podLanded = true; // the tier's natural pod must not replace it
       })),
       btn("Kill all", live((w) => { for (const e of [...w.enemies]) applyDamage(w, e, 1e12, { source: "augment" }); })),
     ),

@@ -176,3 +176,22 @@ test("devBuild 'All mythics L3' holds every mythic at level 3 and nothing else",
   assert.equal(b.size, mythics.length);
   for (const a of mythics) assert.equal(b.get(a.id), 3);
 });
+
+test("devStart: god survives heavy damage, tier start, endless start matches the real final clear", async () => {
+  const { devStart } = await import("../src/dev.js");
+  const { update, spawnEnemy } = await import("../src/world.js");
+  const mk = () => createGame("2026-03-01", createStorage());
+  const g1 = mk(), w1 = devStart(g1, { build: new Map(), tier: 1, god: true });
+  for (let i = 0; i < 6; i++) { const id = spawnEnemy(w1, "swarmer", 1, 1e6).id; const e = w1.enemies.find((x) => x.id === id); e.x = w1.player.x; e.y = w1.player.y; }
+  for (let i = 0; i < 180; i++) update(w1, 1 / 60, { x: 0, y: 0 });
+  assert.equal(w1.state, "fight");
+  assert.ok(w1.player.hp > 0);
+  const g2 = mk(), w2 = devStart(g2, { build: new Map(), tier: 5 });
+  assert.equal(w2.tier, 5);
+  assert.equal(g2.state, "fight");
+  const g3 = mk(), w3 = devStart(g3, { build: new Map(), tier: 9 });
+  assert.equal(g3.state, "endless");
+  assert.equal(w3.endless, true);
+  assert.equal(w3.bossesBeaten, 1);
+  assert.equal(w3.clearTime, w3.runTime);
+});
