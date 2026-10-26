@@ -8,6 +8,7 @@ import { FINAL_TIER } from "./waves.js";
 
 export const POD = { radius: 26, life: 6, clearance: 80, chance: 0.6 };
 export const ARRIVE_SECONDS = 0.5;
+const BAR_BAND = 560;
 const CANDIDATES = 6, AT_MIN = 4, AT_SPAN = 14, ARENA_W = 360, ARENA_H = 640;
 
 function makeSpec(rng, tier) {
@@ -34,8 +35,9 @@ export const endlessPod = (seedKey, tier) => makeSpec(rngFor(seedKey, "endlessPo
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-// The breach: the nearest of the top, left and right edges (never the bottom, the pod bar sits there). Geometry only, no rng.
+// The breach: the nearest of the top, left and right edges (never the bottom; a landing in the bottom band, under the pod bar, uses the top). Geometry only, no rng.
 function entry({ x, y }) {
+  if (y > BAR_BAND) return { side: "top", from: { x, y: 0 } };
   const d = [[y, "top", { x, y: 0 }], [x, "left", { x: 0, y }], [ARENA_W - x, "right", { x: ARENA_W, y }]].reduce((a, b) => (b[0] < a[0] ? b : a));
   return { side: d[1], from: d[2] };
 }

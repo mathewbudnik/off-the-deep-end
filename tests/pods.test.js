@@ -244,7 +244,9 @@ test("from-side is never the bottom edge", () => {
       assert.deepEqual(pod, landPod(w, { ...spec, candidates: Array(6).fill(c) }, []), "deterministic");
     }
   }
-  assert.equal(landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 180, y: 620 }) }, []).side, "left");
+  assert.equal(landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 180, y: 620 }) }, []).side, "top");
+  assert.equal(landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 30, y: 600 }) }, []).side, "top", "bottom band uses the top");
+  assert.equal(landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 30, y: 400 }) }, []).side, "left");
   assert.equal(landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 100, y: 40 }) }, []).side, "top");
 });
 

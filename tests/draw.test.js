@@ -6,7 +6,7 @@ import { rngFor } from "../src/rng.js";
 import { CHALLENGE_TYPES, CHALLENGE_DEFS, startChallenge } from "../src/challenges.js";
 import { landPod } from "../src/pods.js";
 import { podOffers } from "../src/daily.js";
-import { draw, computeView, challengeHudText } from "../src/render/draw.js";
+import { draw, computeView, challengeHudText, breachPoints } from "../src/render/draw.js";
 
 const make = () => {
   const day = buildDay("2026-10-24");
@@ -117,4 +117,15 @@ test("draw handles a stunned enemy (white flash fallback) and a shake offset", (
   const c = new Proxy({ fillText() {}, arc() {}, measureText: () => ({ width: 1 }) }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { if (k === "fillStyle") fills.push(v); return true; } });
   draw(c, w, computeView(750, 1280), null, null, { x: 2, y: -1 });
   assert.ok(fills.includes("#fff"));
+});
+
+test("breachPoints stay inside the arena and reach inward on every side", () => {
+  const edge = { top: { x: 180, y: 0 }, left: { x: 0, y: 300 }, right: { x: 360, y: 300 } };
+  for (const [side, from] of Object.entries(edge)) {
+    const pts = breachPoints(side, from);
+    for (const [x, y] of pts) assert.ok(x >= 0 && x <= 360 && y >= 0 && y <= 640, side);
+    const depth = Math.max(...pts.map(([x, y]) => (side === "top" ? y : side === "left" ? x : 360 - x)));
+    assert.ok(depth > 10, side + " reaches into the arena");
+  }
+  for (const [x, y] of breachPoints("top", { x: 3, y: 0 })) assert.ok(x >= 0 && y >= 0);
 });

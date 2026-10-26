@@ -101,23 +101,28 @@ function drawMarkers(ctx, world) {
   ctx.globalAlpha = 1;
 }
 
+const HOLE = [[-22, 0], [-16, 14], [-9, 6], [-3, 18], [4, 8], [11, 16], [16, 5], [22, 0]]; // [across, depth into the arena]
+
+// The jagged hole's vertices in arena coordinates: depth runs inward from the wall, clamped to stay inside the arena.
+export function breachPoints(side, from) {
+  const cl = (v, hi) => Math.min(hi, Math.max(0, v));
+  return HOLE.map(([u, d]) => (side === "top" ? [from.x + u, from.y + d] : side === "left" ? [from.x + d, from.y + u] : [from.x - d, from.y + u]))
+    .map(([x, y]) => [cl(x, ARENA.w), cl(y, ARENA.h)]);
+}
+
 // The hole the pod came through, with a waterfall pouring in while the pod exists. Sprites, else a jagged dark hole and 3 falling sheen strips.
 function drawBreach(ctx, pod, t) {
   const { x, y } = pod.from, sheet = getSheet("hope/breach_" + pod.side), fall = getSheet("hope/waterfall");
   ctx.globalAlpha = 1;
-  if (!(sheet && drawSprite(ctx, "hope/breach_" + pod.side, frameAt(sheet, pod.state === "flying" ? pod.arriveT : 9), x, y))) {
-    const dx = pod.side === "left" ? 1 : pod.side === "right" ? -1 : 0, dy = pod.side === "top" ? 1 : 0;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(dx, -dy));
+  if (!(sheet && drawSprite(ctx, "hope/breach_" + pod.side, frameAt(sheet, pod.state === "flying" ? pod.arriveT : sheet.frames - 1), x, y))) {
     ctx.fillStyle = PALETTE.world.abyss; ctx.strokeStyle = PALETTE.world.edge; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(-22, 0); [[-16, 14], [-9, 6], [-3, 18], [4, 8], [11, 16], [16, 5], [22, 0]].forEach(([px, py]) => ctx.lineTo(px, py)); ctx.closePath();
-    ctx.fill(); ctx.stroke(); ctx.restore();
+    ctx.beginPath(); breachPoints(pod.side, pod.from).forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.closePath();
+    ctx.fill(); ctx.stroke();
   }
   if (!(fall && drawSprite(ctx, "hope/waterfall", frameAt(fall, t), x, y))) {
     ctx.fillStyle = PALETTE.world.sheen; ctx.globalAlpha = 0.35;
-    for (let i = 0; i < 3; i++) {
-      const off = ((t * 1.5 + i / 3) % 1) * 30, px = x + (pod.side === "top" ? (i - 1) * 9 : 0), py = y + (pod.side === "top" ? off : (i - 1) * 9);
-      ctx.fillRect(px + (pod.side === "left" ? off : pod.side === "right" ? -off : 0) - 1.5, py - 3, 3, 8);
-    }
+    const wall = pod.side === "top" ? 0 : pod.side === "left" ? 8 : -8;
+    for (let i = 0; i < 3; i++) ctx.fillRect(x + wall + (pod.side === "top" ? (i - 1) * 9 : 0) - 1.5, y + (pod.side === "top" ? 0 : (i - 1) * 9) + ((t * 1.5 + i / 3) % 1) * 30, 3, 8);
     ctx.globalAlpha = 1;
   }
 }
