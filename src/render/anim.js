@@ -4,9 +4,12 @@ export function frameAt(sheet, t) {
   return sheet.loop ? f % sheet.frames : Math.min(f, sheet.frames - 1);
 }
 
-// Hero animation state in priority order; t = seconds in that state (the render layer tracks player.animName/animStart).
+// Hero animation state in priority order; t = seconds in that state. Entry time is tracked here (render layer), not on the sim's player.
+const animState = new WeakMap();
 export function heroAnim(world) {
-  const p = world.player;
+  const p = world.player, now = world.t || 0;
   const name = p.hp <= 0 ? "death" : p.hurtT < 0.2 ? "hit" : world.dashLeft > 0 ? "dash" : p.moving ? "walk" : "idle";
-  return { name, t: p.animName === name ? Math.max(0, world.t - p.animStart) : 0 };
+  let st = animState.get(p);
+  if (!st || st.name !== name) animState.set(p, st = { name, start: now });
+  return { name, t: Math.max(0, now - st.start) };
 }

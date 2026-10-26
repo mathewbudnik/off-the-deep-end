@@ -63,7 +63,7 @@ test("parseManifest reads the real assets/manifest.json", () => {
   assert.ok(m.size > 0 && m.has("hero/hero_s0_idle"));
 });
 
-import { AUGMENT_SLOTS, SLOT_ORDER, mutationStage, heroLayers } from "../src/render/hero.js";
+import { AUGMENT_SLOTS, SLOT_ORDER, mutationStage, heroLayers, pieceAnchor } from "../src/render/hero.js";
 import { heroAnim } from "../src/render/anim.js";
 import { AUGMENTS } from "../src/augments.js";
 
@@ -95,7 +95,7 @@ test("heroLayers ignores unknown ids and orders by SLOT_ORDER", () => {
   assert.deepEqual(layers.find((l) => l.kind === "base"), { kind: "base", name: "hero/hero_s0_walk", slot: "base", level: 1 });
   const idx = layers.map((l) => SLOT_ORDER.indexOf(l.slot));
   assert.ok(idx.every((v, i) => v >= 0 && (i === 0 || v >= idx[i - 1])));
-  assert.deepEqual(layers.filter((l) => l.kind === "stage").map((l) => l.name).filter((n) => n.startsWith("hero/stage1_")).length, 6); // 6 augments held: stage 2 -> stage1 + stage2 on all 6 slots
+  assert.equal(layers.filter((l) => l.name.startsWith("hero/stage1_")).length, 6); // 6 augments held: stage 2 -> stage1 + stage2 on all 6 slots
   assert.equal(layers.filter((l) => l.kind === "stage").length, 12);
   assert.equal(heroLayers(new Map()).length, 1);
 });
@@ -108,4 +108,18 @@ test("heroAnim priorities", () => {
   w.player.hurtT = 0.1; assert.equal(heroAnim(w).name, "hit");
   w.player.hp = 0; assert.equal(heroAnim(w).name, "death");
   w.player.hurtT = 0.2; w.player.hp = 5; assert.equal(heroAnim(w).name, "dash");
+});
+
+test("AUGMENT_SLOTS pins art-spec 4.3 values", () => {
+  const want = { "rage-juice": "back", "eagle-eyeballs": "helmet", "jet-heels": "legs", "desperado-dose": "armL", "spare-guts": "aura", "immortal-meat-pact": "armL", "shadow-legion": "aura", "twitch-finger": "armR" };
+  for (const [id, slot] of Object.entries(want)) assert.equal(AUGMENT_SLOTS[id], slot, id);
+});
+
+test("pieceAnchor uses the manifest slot, else a default, and mirrors when flipped", () => {
+  const base = { frameW: 64, frameH: 64, frames: 2, anchor: [32, 60], slots: [{ helmet: [40, 16] }, {}] };
+  assert.deepEqual(pieceAnchor(base, 0, "helmet"), [4, -22]);
+  assert.deepEqual(pieceAnchor(base, 0, "helmet", true), [-4, -22]);
+  assert.deepEqual(pieceAnchor(base, 1, "helmet"), [0, (0.12 * 64 - 60) / 2]); // frame without that slot
+  assert.deepEqual(pieceAnchor({ ...base, slots: undefined }, 0, "armR"), [8, -14]);
+  assert.deepEqual(pieceAnchor({ ...base, slots: undefined }, 0, "armR", true), [-8, -14]);
 });

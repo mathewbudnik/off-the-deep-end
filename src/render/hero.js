@@ -106,24 +106,37 @@ function fallback(ctx, p, layers) {
   }
 }
 
+const DEFAULT_AT = { helmet: [0.5, 0.12], armL: [0.25, 0.5], armR: [0.75, 0.5], back: [0.5, 0.45], legs: [0.5, 0.85], aura: [0.5, 0.5] }; // fractions of the frame
+
+// World-unit offset of a slot from the hero's feet: the manifest slot for this frame, else a proportional default. Mirrored when flipped.
+export function pieceAnchor(base, frame, slot, flip = false) {
+  const at = base.slots?.[frame % base.frames]?.[slot] ?? [DEFAULT_AT[slot][0] * base.frameW, DEFAULT_AT[slot][1] * base.frameH];
+  const dx = (at[0] - base.anchor[0]) * 0.5;
+  return [flip ? -dx : dx, (at[1] - base.anchor[1]) * 0.5];
+}
+
 export function drawHero(ctx, world) {
   const p = world.player, anim = heroAnim(world);
-  if (p.animName !== anim.name) { p.animName = anim.name; p.animStart = world.t; }
   const layers = heroLayers(world.owned, anim.name);
   if (world.iframes > 0) ctx.globalAlpha = 0.55;
   const baseName = baseSheet(anim.name), base = baseName && getSheet(baseName);
   if (!base) fallback(ctx, p, layers);
   else {
-    const flip = world.facing[0] < 0, sign = flip ? -1 : 1, fx = p.x, fy = p.y + FEET;
-    const frame = frameAt(base, anim.t), slots = base.slots?.[frame % base.frames];
+    const flip = world.facing[0] < 0, fx = p.x, fy = p.y + FEET;
+    const frame = frameAt(base, anim.t);
     const seen = {};
     for (const l of layers) {
       if (l.kind === "base") { drawSprite(ctx, baseName, frame, fx, fy, { flip }); continue; }
-      const at = slots?.[l.slot]?.slot ?? slots?.[l.slot], sheet = getSheet(l.name);
-      if (!sheet || !Array.isArray(at)) continue;
+      const sheet = getSheet(l.name);
+      if (!sheet && l.kind === "stage") continue;
       const k = l.kind === "piece" ? seen[l.slot] = (seen[l.slot] || 0) + 1 : 1;
-      const off = k > 1 ? SECOND_OFFSET : [0, 0];
-      const x = fx + ((at[0] - base.anchor[0]) * 0.5 + off[0]) * sign, y = fy + (at[1] - base.anchor[1]) * 0.5 + off[1];
+      const at = pieceAnchor(base, frame, l.slot, flip), off = k > 1 ? SECOND_OFFSET : [0, 0];
+      const x = fx + at[0] + off[0] * (flip ? -1 : 1), y = fy + at[1] + off[1];
+      if (!sheet) {
+        ctx.fillStyle = DOT_COLOUR[l.slot];
+        ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI * 2); ctx.fill();
+        continue;
+      }
       const f = frameAt(sheet, anim.t), scale = LEVEL_SCALE[l.level] ?? 1.3;
       drawSprite(ctx, l.name, f, x, y, { flip, scale });
       if (l.level >= 2) {
