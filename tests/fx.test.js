@@ -64,13 +64,6 @@ test("fx never mutates world fields", () => {
   for (let i = 0; i < 20; i++) fxUpdate(fx, 0.05, w);
   assert.equal(snap(), before);
 });
-  w.player.moving = true;
-  const before = JSON.stringify({ ...w, events: { ...w.events, seen: [...w.events.seen] }, player: { ...w.player, moving: false } });
-  w.player.moving = false;
-  for (let i = 0; i < 20; i++) fxUpdate(fx, 0.05, w);
-  assert.equal(JSON.stringify({ ...w, events: { ...w.events, seen: [...w.events.seen] } }), snap);
-  assert.ok(before.length > 0);
-});
 
 test("fxDraw runs on a no-DOM ctx for both layers, and draw accepts fx", () => {
   const w = make(), fx = fresh(w);
