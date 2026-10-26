@@ -2,7 +2,7 @@
 // Also hosts the shared UI helpers (style injection, formatTime, countdown, timeBar, cardText) used by shop, result, reward and the final choice.
 // The last 5 s of the lab clock turn orange and pulse. Every screen is a glowing station terminal (scanlines, glow, flicker-on); frame, button and rarity-tile art arrive via CSS variables once the sheets load.
 // No DOM access at import time, so Node tests can import this module.
-import { getAugment } from "../augments.js";
+import { getAugment, TIERS } from "../augments.js";
 import { priceOf, createLabWallet, labBuy, endLab } from "../economy.js";
 import { PALETTE } from "../render/palette.js";
 import { getSheet } from "../render/assets.js";
@@ -65,7 +65,12 @@ export const TERMINAL_CSS = `
   box-shadow:inset 0 0 0 2px ${PALETTE.term.text}55,inset 0 0 18px ${PALETTE.term.text}22;text-shadow:0 0 6px ${PALETTE.term.text}99;animation:dl-on 180ms linear}
 .dl::after,.dl-podbar::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,${PALETTE.world.abyss}14 0 1px,transparent 1px 3px)}
 @keyframes dl-on{0%{opacity:0}30%{opacity:.85}45%{opacity:.25}65%{opacity:1}80%{opacity:.7}100%{opacity:1}}
-@media (prefers-reduced-motion:reduce){.dl,.dl-podbar,.dl-time.warn,.dl-bar.low i{animation:none}}
+.dl-lab{padding:calc(8px + env(safe-area-inset-top,0px)) calc(10px + env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px))}
+.dl-lab .dl-card.revealing{cursor:wait}
+.dl-lab .revealing .dl-ic{animation:dl-reel 70ms linear infinite}
+.dl-lab .dl-card:focus-visible{outline:2px solid var(--ink);outline-offset:-4px}
+@keyframes dl-reel{from{transform:translateY(-4px);opacity:.55}to{transform:translateY(4px);opacity:1}}
+@media (prefers-reduced-motion:reduce){.dl,.dl-podbar,.dl-time.warn,.dl-bar.low i,.dl-lab .revealing .dl-ic{animation:none}}
 .dl-has-frame .dl{border:8px solid transparent;border-image:var(--dl-frame) 8 fill/8px stretch;box-shadow:none;image-rendering:pixelated}
 .dl *{box-sizing:border-box}
 .dl-scroll{overflow-y:auto;overflow-x:hidden}
@@ -172,12 +177,15 @@ export function showLab(root, day, onRelease) {
   ensureStyle();
   const wallet = createLabWallet();
   const owned = new Map();
-  const end = Date.now() + LAB_SECONDS * 1000;
+  let end = null;
   let done = false;
+  let revealing = !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   let timer = null;
+  let reelTimer = null;
+  const revealTimers = [];
   const cleanups = [];
 
-  const screen = h("div", "dl");
+  const screen = h("div", "dl dl-lab");
   const time = h("span", "dl-time", formatTime(LAB_SECONDS));
   const credits = h("span", "", "");
   const hd = h("div", "dl-hd");
@@ -188,26 +196,58 @@ export function showLab(root, day, onRelease) {
   stage.appendChild(subject);
   const tray = h("div", "dl-tray");
   const release = h("button", "dl-btn", "Release");
-  screen.append(hd, bank, stage, h("div", "dl-hint", "Drag or tap mutations onto the subject"), tray, release);
+  screen.append(hd, bank, stage, h("div", "dl-hint", "Drag, tap or press Enter/Space to add mutations"), tray, release);
   root.appendChild(screen);
 
   const cards = new Map();
   for (const id of day.labPool) {
     const a = getAugment(id);
     const c = h("div", `dl-card ${a.tier}`);
+    c.setAttribute("role", "button");
+    c.tabIndex = 0;
+    c.classList.toggle("revealing", revealing);
     c.append(h("span", "pr", String(priceOf(id))), h("span", "lv", ""), iconEl(id, a.tier, 1), h("span", "nm", a.name), h("span", "ln", a.line));
+    c.querySelector(".ic").setAttribute("aria-hidden", "true");
+    let keyClick = false, keyClickTimer = null;
+    const resetKeyClick = () => { clearTimeout(keyClickTimer); keyClick = false; };
+    cleanups.push(resetKeyClick);
+    c.addEventListener("blur", resetKeyClick);
+    c.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      if (done) return;
+      clearTimeout(keyClickTimer);
+      keyClick = true;
+      if (!e.repeat) buy(id);
+    });
+    c.addEventListener("keyup", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      if (done || !keyClick) return;
+      // Keep suppression through the keyup default action, then allow independent AT clicks.
+      clearTimeout(keyClickTimer);
+      keyClickTimer = setTimeout(resetKeyClick, 0);
+    });
+    c.addEventListener("click", (e) => {
+      // Pointerup already handles taps/drops; keyboard handlers already handle key activation.
+      if (e.detail > 0 || keyClick) return;
+      buy(id);
+    });
     tray.appendChild(c);
     cards.set(id, c);
     attachDrag(c, id);
   }
 
   function refresh() {
+    release.disabled = revealing;
     credits.textContent = `Credits ${wallet.credits}`;
     credits.style.color = "var(--coin)";
     bank.replaceChildren(...Array.from({ length: 10 }, (_, i) => h("i", i < wallet.credits ? "" : "u")));
     for (const [id, c] of cards) {
       const lvl = owned.get(id) || 0;
-      c.classList.toggle("off", lvl >= 3 || wallet.credits < priceOf(id));
+      const unavailable = lvl >= 3 || wallet.credits < priceOf(id);
+      c.classList.toggle("off", unavailable);
+      c.setAttribute("aria-disabled", String(revealing || unavailable));
       c.querySelector(".lv").textContent = lvl ? `Lv${lvl}` : "";
     }
     subject.replaceChildren();
@@ -225,7 +265,7 @@ export function showLab(root, day, onRelease) {
   }
 
   function buy(id) {
-    if (done || !labBuy(wallet, owned, id)) return;
+    if (done || revealing || !labBuy(wallet, owned, id)) return;
     subject.classList.remove("pop");
     void subject.offsetWidth;
     subject.classList.add("pop");
@@ -234,7 +274,7 @@ export function showLab(root, day, onRelease) {
 
   function attachDrag(card, id) {
     card.addEventListener("pointerdown", (e) => {
-      if (done) return;
+      if (done || revealing) return;
       const x0 = e.clientX, y0 = e.clientY, pid = e.pointerId; // only this finger drives the drag
       let ghost = null;
       const overSubject = (x, y) => {
@@ -279,9 +319,7 @@ export function showLab(root, day, onRelease) {
   }
 
   function finish() {
-    if (done) return;
-    done = true;
-    clearInterval(timer);
+    if (done || revealing) return;
     endLab(wallet);
     destroy();
     onRelease(owned);
@@ -295,13 +333,48 @@ export function showLab(root, day, onRelease) {
   }
 
   function destroy() {
+    done = true;
     clearInterval(timer);
+    clearInterval(reelTimer);
+    for (const t of revealTimers) clearTimeout(t);
     for (const c of [...cleanups]) c();
     screen.remove();
   }
 
   release.addEventListener("click", finish);
   refresh();
-  timer = setInterval(tick, 250);
+
+  function startChoices() {
+    clearInterval(reelTimer);
+    revealing = false;
+    refresh();
+    end = Date.now() + LAB_SECONDS * 1000;
+    timer = setInterval(tick, 250);
+  }
+
+  function setCardIcon(card, id, tier) {
+    const icon = iconEl(id, tier, 1);
+    icon.setAttribute("aria-hidden", "true");
+    card.querySelector(".ic").replaceWith(icon);
+  }
+
+  if (revealing && cards.size) {
+    const order = [...cards].sort(([a], [b]) => TIERS.indexOf(getAugment(a).tier) - TIERS.indexOf(getAugment(b).tier));
+    let frame = 0;
+    // Cosmetic cycling uses only the fixed offers; it never draws from an RNG.
+    reelTimer = setInterval(() => {
+      frame++;
+      order.forEach(([id, card], i) => {
+        if (card.classList.contains("revealing")) setCardIcon(card, order[(frame + i) % order.length][0], getAugment(id).tier);
+      });
+    }, 70);
+    order.forEach(([id, card], i) => {
+      revealTimers.push(setTimeout(() => {
+        setCardIcon(card, id, getAugment(id).tier);
+        card.classList.remove("revealing");
+        if (i === order.length - 1) startChoices();
+      }, 300 + 900 * i / Math.max(1, order.length - 1)));
+    });
+  } else startChoices();
   return { destroy };
 }
