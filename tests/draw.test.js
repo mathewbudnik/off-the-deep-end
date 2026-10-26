@@ -6,7 +6,7 @@ import { rngFor } from "../src/rng.js";
 import { CHALLENGE_TYPES, CHALLENGE_DEFS, startChallenge } from "../src/challenges.js";
 import { landPod } from "../src/pods.js";
 import { podOffers } from "../src/daily.js";
-import { draw, computeView, challengeHudText, breachPoints } from "../src/render/draw.js";
+import { draw, computeView, challengeHudText, breachPoints, breachFrame } from "../src/render/draw.js";
 
 const make = () => {
   const day = buildDay("2026-10-24");
@@ -128,4 +128,10 @@ test("breachPoints stay inside the arena and reach inward on every side", () => 
     assert.ok(depth > 10, side + " reaches into the arena");
   }
   for (const [x, y] of breachPoints("top", { x: 3, y: 0 })) assert.ok(x >= 0 && y >= 0);
+});
+
+test("breachFrame animates while flying and holds the last frame once landed", () => {
+  const sheet = { fps: 12, frames: 5, loop: true };
+  assert.equal(breachFrame(sheet, { state: "flying", arriveT: 0.25 }), 3);
+  assert.equal(breachFrame(sheet, { state: "landed", arriveT: 0.5 }), 4);
 });

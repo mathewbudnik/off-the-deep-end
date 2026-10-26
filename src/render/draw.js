@@ -110,11 +110,14 @@ export function breachPoints(side, from) {
     .map(([x, y]) => [cl(x, ARENA.w), cl(y, ARENA.h)]);
 }
 
+// Breach frame: cracks while the pod flies (seconds into the animation), then holds the last frame (a frame index, not a time).
+export const breachFrame = (sheet, pod) => (pod.state === "flying" ? frameAt(sheet, pod.arriveT) : sheet.frames - 1);
+
 // The hole the pod came through, with a waterfall pouring in while the pod exists. Sprites, else a jagged dark hole and 3 falling sheen strips.
 function drawBreach(ctx, pod, t) {
   const { x, y } = pod.from, sheet = getSheet("hope/breach_" + pod.side), fall = getSheet("hope/waterfall");
   ctx.globalAlpha = 1;
-  if (!(sheet && drawSprite(ctx, "hope/breach_" + pod.side, frameAt(sheet, pod.state === "flying" ? pod.arriveT : sheet.frames - 1), x, y))) {
+  if (!(sheet && drawSprite(ctx, "hope/breach_" + pod.side, breachFrame(sheet, pod), x, y))) {
     ctx.fillStyle = PALETTE.world.abyss; ctx.strokeStyle = PALETTE.world.edge; ctx.lineWidth = 2;
     ctx.beginPath(); breachPoints(pod.side, pod.from).forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.closePath();
     ctx.fill(); ctx.stroke();
