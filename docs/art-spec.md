@@ -22,7 +22,7 @@ A failed research station on the sea floor, in the spirit of SOMA: futuristic, f
 | Hero visor | near-black with one glint | `#120E2A`, glint `#E8FFFA` |
 | Hero air tank | lavender [M] | `#B9A4FF`, shade `#8B76D9` |
 | **World** | deep indigo and dark purple, the deep sea [M] | abyss `#0B0A1F`, deep `#15133A`, floor plate `#232055`, plate edge `#2F2B6B`, water sheen `#3A4C8F` |
-| **Mutants** | muted, sickly and morbid: bruised violet, grey-blue, bone, faded flesh. **No heavy greens** [M] | `#6F5A86`, `#4D3F63`, `#5E6B8A`, `#CDBFAE`, `#B08F8A`, `#9C93B5` |
+| **Mutants** | **vivid cool colours** (changed 2026-10-25 after Gemini's first drop [M]): saturated blues, indigos, violets and purples, with bone and pale grey-violet for teeth, horns and bony parts. **No warm colours** (no red, orange, yellow, peach or pink) and **no mint or bright green** [M] | anchors `#2E4FD8` blue, `#5B3FD1` indigo, `#8A3FD0` violet, `#B04FC9` purple, `#CDBFAE` bone, `#9C93B5` pale violet; muted stand-ins `#6F5A86` `#4D3F63` `#5E6B8A` remain for shapes without art |
 | **Hope** (pods, Salvage Locker, coins, loot, shop) | soft warm pastels [M] | peach `#FFB59A`, pink `#FF9EC7`, soft orange `#FFB36B` |
 | **Danger tells** (wind-ups, enemy shots) | one sharp, unpleasant colour, used sparingly [M] | acid yellow `#F4E04D` |
 | Siren light | red, only as moving light, never on objects | `#FF4058` at low alpha |
@@ -30,7 +30,8 @@ A failed research station on the sea floor, in the spirit of SOMA: futuristic, f
 
 Rules:
 - Mint is the hero's alone. Nothing else in the world may be mint or bright green.
-- Warmth means help. A mutant is never peach, pink or orange.
+- Warmth means help. A mutant is never red, orange, yellow, peach or pink: not its body, eyes, mouth or teeth. Danger yellow on a wind-up frame is the one exception.
+- Mutants may be vivid, but the hero must still be the brightest, easiest thing to find. Keep mutant highlights a step darker than the mint, and keep big mutant shapes mid-to-dark in value.
 - Danger yellow appears only on a threat that is about to hit you.
 - This replaces the old "player warm, enemies cool" rule. Code colours (enemies are teal and green today) will be changed to match.
 
@@ -159,7 +160,7 @@ Mythic pieces should be the most dramatic: they read as "you're becoming the bos
 
 ## 5. The mutants: the station's failed experiments [M]
 
-Grotesque enough to unsettle you, never gory, and drawn as funky little pixel creatures [M]. Their colours are muted, from section 2, and they blend into the dark by tone but read by shape and movement [M]. Each type has one exaggerated feature that tells you what it does [C]:
+Grotesque enough to unsettle you, never gory, and drawn as funky little pixel creatures [M]. Their colours are vivid and cool, from section 2, and never warm [M]. They read first by shape and movement, then by colour [M]. Each type has one exaggerated feature that tells you what it does [C]:
 
 | Type | Frame size | Silhouette idea | Animations (frames) |
 |---|---|---|---|

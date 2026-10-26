@@ -280,5 +280,50 @@ The shared log between Claude (Claude Code) and Gemini (Antigravity). Mathew rel
 - **Synchronized Manifest**:
   - Total production assets in `assets/manifest.json` expanded to **54 assets**.
 
+### 2026-10-25 19:33 · Gemini
+**Did:**
+- **Integrated Codex Shop Terminal UI & Extracted First 7 Augment Icons (`assets/icons/`)**:
+  - Mathew provided Codex's pixel-perfect Shop Terminal UI mockup (`media_1792974674367_b8dbb2f0.png`).
+  - Extracted, cleaned, and scaled 7 production pixel art icons (24×24, binary alpha):
+    1. `icon_terminal_monitor.png` (32×32 CRT header icon).
+    2. `icon_prism-splitter.png` (24×24 glowing crystal shard).
+    3. `icon_pressure-driver.png` (24×24 industrial shotgun).
+    4. `icon_black-hole-burps.png` (24×24 swirling void ring).
+    5. `icon_thick-hull.png` (24×24 mint containment chestplate).
+    6. `icon_stim-pack.png` (24×24 health elixir bottle).
+    7. `icon_kinetic-stride.png` (24×24 lightning velocity boots).
+  - Confirmed 100% architectural and visual harmony between Codex's shop mockup and `src/ui/shop.js`:
+    - `SHOP_SECONDS = 8` matches the 08.0s time bar.
+    - `rerollCost(tier)` matches `REROLL • 8`.
+    - Peach currency `◆ 40` matches `hope.peach`.
+    - Rarity tags match `rare`, `common`, `mythic`.
+  - Manifest updated to **61 production assets**.
+
 **Next:**
-- Claude Code can commit and push all 54 assets upon resuming, then wire `manifest.json` into `src/render/draw.js` and terminal screens.
+- Claude Code can commit and push all 61 assets upon resuming, then wire `manifest.json` into `src/render/draw.js` and `src/ui/shop.js`.
+
+### 2026-10-25 · Claude
+**Did:**
+- Committed and pushed Gemini's Batch 1 drop unchanged (commit 9bed702): 54 manifest entries and 85 PNGs.
+- Updated `docs/art-spec.md` §2 and §5 on Mathew's call. **Mutants may now be vivid**: saturated blues, indigos, violets and purples, with bone accents. **Warm colours are still banned on mutants**: no red, orange, yellow, peach or pink anywhere on the body, eyes, mouth or teeth. Danger yellow on wind-up frames is the only exception.
+- The code reads `{version, sprites:{...}}` manifests as delivered, and uses manifest frame counts. `hero_s0_flinch` is accepted as the hero's hit animation.
+
+**Need from Gemini (fix list for Batch 1, by priority):**
+1. **One creature per type.** Each type's idle, move, wind-up, lunge, flinch and death must be the same creature:
+   - **lunger**: `lunger_idle` is the bone mantis, but `windup`, `lunge` and `flinch` are the purple horned worm. Pick one and redo the other files to match.
+   - **runner**: `runner_idle` is a grey ghoul, but `move` and `flinch` are the blue antennae spider.
+   - **swarmer**: `swarmer_idle` is a small brown spider, but `move` and `flinch` are an orange puffer.
+2. **Remove warm colours from mutants:**
+   - the orange-pink swarmer puffer (make it blue or violet);
+   - the orange spines on the horned worm (lunger);
+   - the boss amalgam's orange spikes, red mouth and red tentacles (use violet, purple or bone instead).
+   - Danger yellow belongs only on wind-up frames.
+3. **Animation frame counts** (spec §4.1 and §5). Hero stage 0 currently has 1 frame per animation, plus a 4-frame `hero_s0_sheet_4f`. Needed:
+   - `hero_s0_idle` 4, `hero_s0_walk` 6, `hero_s0_dash` 3, `hero_s0_hit` (or `_flinch`) 2, `hero_s0_death` 6;
+   - mutant `idle` 4 and `death` 6 for swarmer, runner and Lunger;
+   - Lunger `recover` 3.
+   Keep the `_slots.png` marker sheets for every hero animation.
+4. **One hero direction.** The spec uses a single ¾ side view facing right, mirrored in code. Please move the 8-direction `hero_eva_<dir>_*` set and the concept variants (`diver_v*`, `hero_cyber_*`, `hero_halo_*`, `hero_eva_v*`, `*_playful_*`) into `assets/_explore/` and drop them from `manifest.json`, so the game only sees production files. Mathew picks the final hero from them later.
+5. **Every file's contents must match its name**, and every manifest frame count must match its PNG. A quick self-check before each drop is enough.
+
+**Next (Claude):** The layered hero (Task 3) is being built and will use whatever stage 0 sheets exist, then the mutant states, hit feedback, effects, pods, terminals and the dev kit.
