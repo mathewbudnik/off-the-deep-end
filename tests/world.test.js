@@ -285,3 +285,82 @@ test("player.moving and player.hurtT track input and damage", () => {
   run(w, 0.5);
   assert.ok(w.player.hurtT >= 0.2 && Number.isFinite(w.player.hurtT));
 });
+
+// Hit feedback: a clean world with one enemy and one shot aimed at it.
+const feedbackWorld = (type, ex, ey) => {
+  const w = god(make());
+  w.enemies = []; w.shots = []; w.spawnAcc = 0; w.lungerAcc = 0; w.plan = { ...w.plan, spawnRate: () => 0, lungerRate: () => 0 };
+  w.player.x = 180; w.player.y = 600;
+  const e = spawnEnemy(w, type, 1, 1, 0, 0);
+  e.x = ex; e.y = ey; e.hp = e.maxHp = 1e6; e.speedMult = 0; // holds still unless stunned-movement is what is tested
+  return { w, e };
+};
+const shootAt = (w, e, sx, sy) => { w.shots.push({ x: sx, y: sy, target: e }); w.fireT = -1e9; };
+
+test("a shot hit stuns for 0.08 s and knocks back 4 units", () => {
+  const { w, e } = feedbackWorld("swarmer", 100, 100);
+  shootAt(w, e, 100, 105); // shot comes from below, so the push is up (-y)
+  update(w, DT, idle);
+  assert.ok(Math.abs(e.stunT - 0.08) < 1e-9);
+  assert.ok(Math.abs(e.x - 100) < 1e-6 && Math.abs(e.y - 96) < 1e-6);
+  for (let i = 0; i < 6; i++) update(w, DT, idle);
+  assert.equal(e.stunT, 0);
+});
+
+test("a knocked-back enemy stays inside the arena", () => {
+  const { w, e } = feedbackWorld("swarmer", 1, 1);
+  shootAt(w, e, 6, 6);
+  update(w, DT, idle);
+  assert.equal(e.x, 0); assert.equal(e.y, 0);
+});
+
+test("a stunned enemy does not move", () => {
+  const { w, e } = feedbackWorld("swarmer", 100, 100);
+  e.stunT = 0.05; e.speedMult = 1;
+  const x = e.x, y = e.y;
+  update(w, DT, idle);
+  assert.equal(e.x, x); assert.equal(e.y, y);
+});
+
+test("a stunned lunger's wind-up timer pauses", () => {
+  const { w, e } = feedbackWorld("lunger", 180, 500);
+  e.mode = "windup"; e.modeT = 0.5; e.stunT = 0.05;
+  update(w, DT, idle);
+  assert.equal(e.modeT, 0.5);
+  for (let i = 0; i < 4; i++) update(w, DT, idle);
+  assert.ok(e.modeT < 0.5);
+});
+
+test("bosses get half the stun and no knockback", () => {
+  const { w, e } = feedbackWorld("boss", 100, 100);
+  shootAt(w, e, 100, 105);
+  update(w, DT, idle);
+  assert.ok(Math.abs(e.stunT - 0.04) < 1e-9);
+  assert.equal(e.x, 100); assert.equal(e.y, 100);
+});
+
+test("augment and reaction damage does not stun", () => {
+  const { w, e } = feedbackWorld("swarmer", 100, 100);
+  applyDamage(w, e, 5, { source: "augment" });
+  applyDamage(w, e, 5, { source: "reaction", reactionId: "x" });
+  assert.ok(!e.stunT);
+  assert.equal(e.x, 100); assert.equal(e.y, 100);
+});
+
+test("kills and dashes push events", () => {
+  const { w, e } = feedbackWorld("swarmer", 100, 100);
+  applyDamage(w, e, 1e9, { source: "augment" });
+  assert.deepEqual(w.events.kills.at(-1), { x: 100, y: 100, type: "swarmer", elite: false });
+  w.events.dash.length = 0;
+  update(w, DT, { mx: 0, my: -1, dash: true });
+  assert.equal(w.events.dash.length, 1);
+  const d = w.events.dash[0];
+  assert.equal(d.dx, 0); assert.equal(d.dy, -1); assert.equal(d.x, 180);
+});
+
+test("kill and dash event lists are trimmed to 64", () => {
+  const w = god(make());
+  for (let i = 0; i < 100; i++) { w.events.kills.push({}); w.events.dash.push({}); }
+  update(w, DT, idle);
+  assert.equal(w.events.kills.length, 64); assert.equal(w.events.dash.length, 64);
+});

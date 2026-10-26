@@ -38,6 +38,9 @@
 //       FINAL (seeds 1-3, 90 runs): clear random 1.1% / greedyCheap 8.9% / saveForBig 5.6%; pooled median augments 10 (greedy 11, saveForBig 8);
 //       finite challenge share 0.424; median tier income 195 (mythic at tier 4 costs ~2.3 tiers); max build 31 levels; god build 10 of 10 clears,
 //       endless tier 21-23, endless 353-411 s.
+//   Hit feedback (art Task 5): shot hits now flinch (0.08 s stop) and knock back 4 units, which made the player stronger. Measured (seeds 1-3, 90 runs) before -> after:
+//       clear random 2.2% -> 5.6% (over the 3% bound) / greedyCheap 8.9% -> 15.6% / saveForBig 5.6% -> 7.8%. Retune: tier hp growth 1.40 -> 1.45 gave 2.2% / 11% / 7.8% (n6 saveForBig fell to 20); 1.42 gave
+//       FINAL 2.2% / 11% / 6.7%; median augments (tier 6+) 10 / 10 / 6. Only hpMult changed (final-tier hp x1.42^7).
 // Waves: tier plans, boss waves and endless pressure. Pure data plus rate functions.
 //
 // Shapes (documented decision):
@@ -101,7 +104,7 @@ export function tierPlan(key, tier) {
     spawnRate: (t) => base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS),
     mix: mixFor(key, rng, tier),
     lungerRate: (t) => (tier >= lungerFrom(key) ? LUNGER_SHARE * base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS) : 0),
-    hpMult: Math.pow(1.40, Math.min(tier, FINAL_TIER) - 1),
+    hpMult: Math.pow(1.42, Math.min(tier, FINAL_TIER) - 1),
     dmgMult: Math.pow(1.12, Math.min(tier, FINAL_TIER) - 1),
     cap: Math.min(20, 12 + 2 * (tier - 1)),
     burst: 5,

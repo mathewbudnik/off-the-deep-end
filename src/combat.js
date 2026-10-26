@@ -3,7 +3,7 @@
 // Works on a plain world object (T6 contract):
 //   { t, rng, player:{x,y,hp,maxHp,xp,level}, owned:Map, stats, wallet:{coins},
 //     enemies:[{id,x,y,hp,radius,coins,xp,status:{burn?,slow?},dead?}], effects:[], helpers:[],
-//     events:{firstReaction, seen:Set, damage:[]}, kills }
+//     events:{firstReaction, seen:Set, damage:[], kills?:[]}, kills }  (onKill also pushes events.kills {x,y,type,elite} when present)
 // Every DamageEvent {targetId, amount, crit, source, reactionId?, colour?, x, y} is pushed to
 // world.events.damage and returned by the entry point that produced it.
 //
@@ -171,6 +171,7 @@ export function onKill(world, enemy) {
   player.xp += xpForKill(enemy);
   player.level = levelFromXp(player.xp);
   world.kills++;
+  world.events.kills?.push({ x: enemy.x, y: enemy.y, type: enemy.type, elite: enemy.type === "boss" });
   world.killLog?.push({ t: world.t, id: enemy.id, near: Math.hypot(enemy.x - player.x, enemy.y - player.y) });
 
   for (const { h, f } of hooks) {

@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, spawnEnemy, update } from "../src/world.js";
+import { createWorld, spawnEnemy, update as stepWorld } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
 
 const DT = 1 / 60;
+const update = (w, dt, input) => { w.shots.length = 0; stepWorld(w, dt, input); }; // player shots would flinch the lunger; these tests are about its own timers
 const idle = { mx: 0, my: 0, dash: false };
 const step = (w, seconds) => { for (let i = 0; i < Math.round(seconds / DT); i++) update(w, DT, idle); };
 // One immortal lunger at (180, 200), player at (180, 320), nothing else spawning.

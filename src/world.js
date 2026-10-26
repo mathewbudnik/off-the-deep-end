@@ -18,6 +18,9 @@
 // (e.g. numberPool.spawn per event, then length = 0). With no drain (Node tests) update trims it
 // to the last EVENT_CAP entries.
 //
+// Hit feedback: a direct shot hit (resolveHit, source "hit") sets e.stunT = FLINCH_SECONDS and pushes the enemy KNOCKBACK units along the shot; bosses get half the stun and no push.
+// A stunned enemy neither moves nor lunges (the lunge timer pauses) but still hurts on touch. Kills push world.events.kills {x,y,type,elite}, dashes world.events.dash {x,y,dx,dy}.
+//
 // Helpers (orbit the player) and clones (stand where dashed) shoot the nearest enemy at half fire
 // rate as instant "augment" hits via applyDamage, so they never trigger onHit hooks.
 // world.bonusMaxHp (default 0) is added to stats.maxHp each frame: a test/harness hook for god builds.
@@ -31,9 +34,10 @@ import { challengeSchedule, endTierChallenge, startChallenge, tickChallenge } fr
 import { ENEMY_TYPES, FINAL_TIER, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
 
 export const ARENA = { w: 360, h: 640 };
-const EVENT_CAP = 300, KILL_LOG_CAP = 64;
+const EVENT_CAP = 300, EVENT_CAP_SMALL = 64, KILL_LOG_CAP = 64;
 const PLAYER_RADIUS = 10, SHOT_SPEED = 520, ENEMY_SHOT_SPEED = 180;
 const DASH_TIME = 0.18, DASH_SPEED = 3.2, IFRAMES = 0.3;
+export const FLINCH_SECONDS = 0.08, KNOCKBACK = 4;
 const HELPER_ORBIT = 40, FLEE_MARGIN = 12;
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -63,7 +67,7 @@ export function createWorld(day, owned, rng) {
     tiersSurvived: 0, kills: 0, clearTime: null, bonusMaxHp: 0,
     wallet: createRunWallet(), player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
-    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null },
+    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [] },
     vip: null, dashCount: 0, lastHurtT: -Infinity, challenge: null, challengeGold: 0, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpec: null, pod: null, podLanded: false,
     nextId: 1, spawnAcc: 0, lungerAcc: 0, fireT: 0, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], bossSpawned: false,
@@ -175,6 +179,7 @@ function movePlayer(world, dt, input) {
   if (input.dash && !world.prevDash && world.dashT <= 0) {
     world.dashT = stats.dashCd; world.dashLeft = DASH_TIME; world.iframes = IFRAMES;
     world.dashCount++;
+    world.events.dash.push({ x: p.x, y: p.y, dx: world.facing[0], dy: world.facing[1] });
     onDash(world);
   }
   world.prevDash = !!input.dash;
@@ -192,6 +197,7 @@ function moveEnemies(world, dt) {
   const p = world.player;
   for (const e of world.enemies) {
     const def = ENEMY_TYPES[e.type];
+    if (e.stunT > 0) { e.stunT = Math.max(0, e.stunT - dt); continue; }
     const slow = e.status.slow ? 1 - e.status.slow.pct : 1;
     const d = dist(e, p) || 1;
     if (def.flees) {
@@ -244,7 +250,16 @@ function stepShots(world, dt) {
     if (!s.target) { s.done = true; continue; }
     const d = dist(s, s.target), step = SHOT_SPEED * dt;
     if (d <= step + s.target.radius) {
-      resolveHit(attacker, s.target, world.stats.damage, world);
+      const t = s.target;
+      resolveHit(attacker, t, world.stats.damage, world);
+      if (alive(t)) {
+        const boss = t.type === "boss";
+        t.stunT = Math.max(t.stunT || 0, boss ? FLINCH_SECONDS / 2 : FLINCH_SECONDS);
+        if (!boss && d > 0) {
+          t.x = Math.min(ARENA.w, Math.max(0, t.x + ((t.x - s.x) / d) * KNOCKBACK));
+          t.y = Math.min(ARENA.h, Math.max(0, t.y + ((t.y - s.y) / d) * KNOCKBACK));
+        }
+      }
       s.done = true;
     } else {
       s.x += ((s.target.x - s.x) / d) * step;
@@ -295,7 +310,7 @@ function contactDamage(world, dt) {
   for (const e of world.enemies) {
     if (!alive(e) || ENEMY_TYPES[e.type].ranged || dist(e, world.player) > e.radius + PLAYER_RADIUS) continue;
     if (!e.mode || e.mode === "chase") hurtPlayer(world, e.dmg * dt);
-    else if (e.mode === "lunge" && !e.hitThisLunge) { e.hitThisLunge = true; hurtPlayer(world, ENEMY_TYPES[e.type].lunge.damage * e.dmgMult); }
+    else if (e.mode === "lunge" && !e.hitThisLunge && !(e.stunT > 0)) { e.hitThisLunge = true; hurtPlayer(world, ENEMY_TYPES[e.type].lunge.damage * e.dmgMult); }
   }
 }
 
@@ -326,6 +341,7 @@ export function update(world, dt, input) {
 
   const d = world.events.damage;
   if (d.length > EVENT_CAP) d.splice(0, d.length - EVENT_CAP);
+  for (const l of [world.events.kills, world.events.dash]) if (l.length > EVENT_CAP_SMALL) l.splice(0, l.length - EVENT_CAP_SMALL);
   if (world.killLog.length > KILL_LOG_CAP) world.killLog.splice(0, world.killLog.length - KILL_LOG_CAP);
   if (world.player.hp <= 0) { world.player.hp = 0; world.state = "dead"; return; }
   const bossDown = world.bossSpawned && !world.enemies.some((e) => e.type === "boss");
