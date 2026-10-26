@@ -8,7 +8,7 @@ import { CHALLENGE_DEFS } from "../challenges.js";
 import { POD } from "../pods.js";
 import { PALETTE } from "./palette.js";
 import { drawHero } from "./hero.js";
-import { getSheet, drawSprite } from "./assets.js";
+import { getSheet, drawSprite, SPRITE_K } from "./assets.js";
 import { frameAt, enemyAnim } from "./anim.js";
 import { fxDraw } from "./fx.js";
 
@@ -109,7 +109,7 @@ function whiten(ctx, name, frame, x, y, flip) {
   t.globalCompositeOperation = "source-over"; t.clearRect(0, 0, c.width, c.height);
   t.drawImage(s.img, (((frame % s.frames) + s.frames) % s.frames) * s.frameW, 0, s.frameW, s.frameH, 0, 0, s.frameW, s.frameH);
   t.globalCompositeOperation = "source-atop"; t.fillStyle = "#fff"; t.fillRect(0, 0, c.width, c.height);
-  const k = 0.5;
+  const k = SPRITE_K;
   ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(x, y); if (flip) ctx.scale(-1, 1);
   ctx.drawImage(c, -s.anchor[0] * k, -s.anchor[1] * k, s.frameW * k, s.frameH * k);
   ctx.restore();

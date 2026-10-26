@@ -18,8 +18,8 @@ import { buyFromPod } from "./pods.js";
 import { PALETTE } from "./render/palette.js";
 import { loadAssets } from "./render/assets.js";
 import { createFx, fxEvents, fxUpdate } from "./render/fx.js";
-import { hash } from "./rng.js";
-import { freezeAfter, shakeFor } from "./render/feel.js";
+import { hash, mulberry } from "./rng.js";
+import { freezeAfter, shakeFor, shakeOffset } from "./render/feel.js";
 
 const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -114,11 +114,11 @@ function syncPodBar(w) {
 }
 
 // ---- frame loop ----
-let fx = null, fxFor = null, freeze = { until: 0, lastAt: -1 }, shake = null;
+let fx = null, fxFor = null, shakeRng = null, freeze = { until: 0, lastAt: -1 }, shake = null;
 function frame(dt) {
   const w = game.world;
   if (!w) return;
-  if (fxFor !== w) { fx = createFx(hash(w.day.seedKey + "|fx")); fxFor = w; }
+  if (fxFor !== w) { fx = createFx(hash(w.day.seedKey + "|fx")); shakeRng = mulberry(hash(w.day.seedKey + "|shake")); fxFor = w; }
   const now = performance.now() / 1000;
   if (dt > 0 && now >= freeze.until && (game.state === "fight" || game.state === "endless")) game.step(dt, readInput());
   freeze = freezeAfter(freeze, w.events.kills, now); // read before fxEvents drains them
@@ -132,11 +132,8 @@ function frame(dt) {
   if (w.events.firstReaction) { showBanner(w.events.firstReaction); w.events.firstReaction = null; }
   if (w.events.challenge) { w.hud = { since: w.t, kind: w.events.challenge.status }; w.events.challenge = null; }
   syncPodBar(w);
-  let off = null;
-  if (shake) {
-    const k = 1 - (now - shake.at) / shake.dur;
-    if (k <= 0) shake = null; else off = { x: (Math.random() * 2 - 1) * shake.amp * k, y: (Math.random() * 2 - 1) * shake.amp * k };
-  }
+  const off = shake && shakeOffset(shake, now, shakeRng);
+  if (shake && !off) shake = null;
   draw(ctx, w, view, pool, fx, off);
   if (dpr) drawStick(ctx, readInput.stick, readInput.stickRadius, dpr);
   sync();

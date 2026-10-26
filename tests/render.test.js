@@ -139,7 +139,8 @@ test("enemyAnim picks flinch > lunger mode > move > idle", () => {
   w.t = 3; e.x = 20; assert.equal(enemyAnim(e, w).name, "move"); w.t = 3.5; e.x = 21; assert.equal(enemyAnim(e, w).t, 0.5);
 });
 
-import { freezeAfter, shakeFor } from "../src/render/feel.js";
+import { mulberry } from "../src/rng.js";
+import { freezeAfter, shakeFor, shakeOffset } from "../src/render/feel.js";
 
 test("freezeAfter: 0.033 normal, 0.08 elite, capped at 0.1, rate-limited", () => {
   const s0 = { until: 0, lastAt: -1 };
@@ -148,10 +149,9 @@ test("freezeAfter: 0.033 normal, 0.08 elite, capped at 0.1, rate-limited", () =>
   assert.ok(Math.abs(freezeAfter(s0, [{ elite: false }, { elite: true }], 10).until - 10.08) < 1e-9);
   assert.equal(freezeAfter(s0, [], 10), s0);
   assert.equal(freezeAfter(n, [{ elite: true }], 10.1), n); // within 0.12 s
-  const e = freezeAfter({ until: 10.2, lastAt: 10 }, [{ elite: true }], 10.15 + 0.0); // gap ok? 0.15 >= 0.12
-  assert.ok(e.until <= 10.15 + 0.1 + 1e-9);
-  const stacked = freezeAfter({ until: 20.09, lastAt: 19.8 }, [{ elite: true }], 20);
-  assert.ok(Math.abs(stacked.until - 20.09) < 1e-9 || stacked.until <= 20.1 + 1e-9);
+  assert.equal(freezeAfter({ until: 10.2, lastAt: 10 }, [{ elite: true }], 10.15).until, 10.15 + 0.08);
+  assert.equal(freezeAfter({ until: 20.09, lastAt: 19.8 }, [{ elite: true }], 20).until, 20.09);
+  assert.equal(freezeAfter({ until: 20.2, lastAt: 19.8 }, [{ elite: true }], 20).until, 20.1);
 });
 
 test("shake only for elite kills or 5+ kills in a frame", () => {
@@ -160,4 +160,13 @@ test("shake only for elite kills or 5+ kills in a frame", () => {
   assert.equal(shakeFor([k(), k(), k(), k()]), null);
   assert.deepEqual(shakeFor([k(true)]), { amp: 4, dur: 0.25 });
   assert.deepEqual(shakeFor([k(), k(), k(), k(), k()]), { amp: 4, dur: 0.25 });
+});
+
+test("shakeOffset: within amplitude, decays to null, deterministic per seed", () => {
+  const sh = { amp: 4, dur: 0.25, at: 1 };
+  const seq = (seed) => { const r = mulberry(seed); return [1, 1.05, 1.1, 1.2].map((t) => shakeOffset(sh, t, r)); };
+  for (const o of seq(7)) assert.ok(Math.abs(o.x) <= 4 && Math.abs(o.y) <= 4);
+  assert.deepEqual(seq(7), seq(7));
+  assert.equal(shakeOffset(sh, 1.25, mulberry(1)), null);
+  assert.equal(shakeOffset(sh, 2, mulberry(1)), null);
 });

@@ -80,10 +80,11 @@ export const getSheet = (name) => sheets.get(name) || null;
 export const sheetNames = (prefix) => [...sheets.keys()].filter((n) => n.startsWith(prefix)).sort();
 
 // Draws frame (frame % frames) with its anchor on (x, y); 2 art px = 1 world unit. Returns false when the sheet isn't loaded.
+export const SPRITE_K = 0.5; // art px -> arena units
 export function drawSprite(ctx, name, frame, x, y, { flip = false, scale = 1, alpha = 1 } = {}) {
   const s = getSheet(name);
   if (!s) return false;
-  const k = 0.5 * scale, f = ((frame % s.frames) + s.frames) % s.frames;
+  const k = SPRITE_K * scale, f = ((frame % s.frames) + s.frames) % s.frames;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   ctx.globalAlpha *= alpha;

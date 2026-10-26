@@ -1,4 +1,4 @@
-// Game feel helpers (pure): kill freeze and earned screen shake, both derived from a frame's kill events [{x,y,type,elite}].
+// Game feel helpers (pure): kill freeze and earned screen shake offsets, both derived from a frame's kill events [{x,y,type,elite}].
 export const FREEZE = { normal: 0.033, elite: 0.08, cap: 0.1, gap: 0.12 };
 export const SHAKE = { amp: 4, dur: 0.25, burst: 5 };
 
@@ -13,4 +13,11 @@ export function freezeAfter(state, events, now) {
 export function shakeFor(events) {
   if (!events || !events.length) return null;
   return events.some((k) => k.elite) || events.length >= SHAKE.burst ? { amp: SHAKE.amp, dur: SHAKE.dur } : null;
+}
+
+// Decaying random offset for an active shake {amp, dur, at} at time `now`; null once decayed. rng is a seeded mulberry.
+export function shakeOffset(shake, now, rng) {
+  const k = 1 - (now - shake.at) / shake.dur;
+  if (!(k > 0)) return null;
+  return { x: (rng() * 2 - 1) * shake.amp * k, y: (rng() * 2 - 1) * shake.amp * k };
 }
