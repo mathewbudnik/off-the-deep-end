@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { musicLevel, rampVolume, duckedLevel, createMusic, duck, playSfx } from "../src/audio.js";
+import * as audioModule from "../src/audio.js";
+const { musicLevel, rampVolume, duckedLevel, createMusic, duck, playSfx } = audioModule;
 
 test("audio.js imports cleanly in Node without touching DOM or AudioContext", () => {
   assert.equal(typeof musicLevel, "function");
@@ -9,6 +10,8 @@ test("audio.js imports cleanly in Node without touching DOM or AudioContext", ()
   assert.equal(typeof createMusic, "function");
   assert.equal(typeof duck, "function");
   assert.equal(typeof playSfx, "function");
+  assert.equal(typeof audioModule.playReelTick, "function");
+  assert.doesNotThrow(() => audioModule.playReelTick());
 });
 
 test("musicLevel returns 1.0 for menu states and 0.35 for run states", () => {
@@ -69,11 +72,32 @@ function withBrowser(opts, fn) {
   const store = new Map();
   const ctxs = [];
   const audios = [];
+  class FakeParam {
+    constructor(value = 1) { this.value = value; this.values = []; this.events = []; }
+    setValueAtTime(value, time) {
+      this.values.push(value);
+      this.events.push({ type: "set", value, time });
+      this.value = value;
+    }
+    linearRampToValueAtTime(value, time) { this.events.push({ type: "linear", value, time }); }
+  }
+  class FakeNode {
+    constructor() { this.connections = []; this.disconnects = 0; }
+    connect(node) { this.connections.push(node); }
+    disconnect() { this.connections = []; this.disconnects++; }
+  }
+  class FakeSource extends FakeNode {
+    constructor() { super(); this.frequency = new FakeParam(440); this.starts = []; this.stops = []; }
+    start(time) { this.starts.push(time); }
+    stop(time) { this.stops.push(time); }
+  }
   class FakeCtx {
     constructor() {
-      this.state = opts.ctxState || "suspended"; this.currentTime = 0; this.destination = {}; this.resumes = 0; ctxs.push(this);
+      this.state = opts.ctxState || "suspended"; this.currentTime = 0; this.destination = {}; this.resumes = 0; this.gains = []; this.oscillators = []; this.buffers = []; ctxs.push(this);
     }
-    createGain() { const g = { gain: { values: [], setValueAtTime(v) { this.values.push(v); } }, connect() {} }; (this.gains ||= []).push(g); return g; }
+    createGain() { const g = new FakeNode(); g.gain = new FakeParam(); this.gains.push(g); return g; }
+    createOscillator() { const s = new FakeSource(); this.oscillators.push(s); return s; }
+    createBufferSource() { const s = new FakeSource(); this.buffers.push(s); return s; }
     createMediaElementSource() { return { connect() {} }; }
     resume() { this.resumes++; return Promise.resolve(); }
   }
@@ -93,7 +117,7 @@ function withBrowser(opts, fn) {
   Object.assign(globalThis, { window: win, document: doc, Audio: FakeAudio });
   const count = () => [...listeners.values()].reduce((n, set) => n + set.size, 0);
   const fire = (t) => { for (const f of [...(listeners.get(t) || [])]) f(); };
-  return Promise.resolve(fn({ ctxs, audios, store, count, fire, doc, docListeners })).finally(() => {
+  return Promise.resolve().then(() => fn({ ctxs, audios, store, count, fire, doc, docListeners })).finally(() => {
     for (const k of Object.keys(saved)) { if (saved[k] === undefined) delete globalThis[k]; else globalThis[k] = saved[k]; }
   });
 }
@@ -190,5 +214,183 @@ test("gain is written only when it changes, and duck depth is clamped", async ()
     music.duck(5, 0.25); // clamped to 1: full dip to silence
     music.update(0.001);
     assert.ok(vals.at(-1) < 0.01);
+  });
+});
+
+
+test("reel tick creates no context or element before a gesture, even on a new active instance", async () => {
+  await withBrowser({}, ({ ctxs, audios }) => {
+    const first = createMusic();
+    first.playReelTick();
+    audioModule.playReelTick(1, true);
+    createMusic();
+    audioModule.playReelTick();
+    assert.equal(ctxs.length, 0);
+    assert.equal(audios.length, 0);
+  });
+});
+
+test("reel pitch rises with clamped progress and the lock is higher and longer", async () => {
+  await withBrowser({ ctxState: "running" }, async ({ ctxs, fire }) => {
+    const music = createMusic();
+    fire("pointerdown");
+    await tick();
+    const ctx = ctxs[0];
+    ctx.currentTime = 3;
+    audioModule.playReelTick();
+    for (const progress of [-2, 0.5, 1, 2]) music.playReelTick(progress);
+    music.playReelTick(0, true);
+    const frequencies = ctx.oscillators.map((s) => s.frequency.events[0].value);
+    assert.deepEqual(frequencies.slice(0, 5), [330, 330, 605, 880, 880]);
+    assert.ok(frequencies[5] > 880, "even the lowest-progress lock exceeds the highest tick");
+    const durations = ctx.oscillators.map((s) => s.stops[0] - s.starts[0]);
+    assert.ok(durations[5] > durations[4]);
+    for (const duration of durations) assert.ok(duration > 0 && duration <= 0.1);
+    assert.equal(ctxs.length, 1);
+  });
+});
+
+test("reel cues use a bounded attack/release envelope on the SFX bus and clean up on ended", async () => {
+  await withBrowser({ ctxState: "running" }, async ({ ctxs, fire }) => {
+    createMusic();
+    fire("click");
+    await tick();
+    const ctx = ctxs[0];
+    ctx.currentTime = 4;
+    for (const locked of [false, true]) {
+      audioModule.playReelTick(0.5, locked);
+      const source = ctx.oscillators.at(-1);
+      const envelope = source.connections[0];
+      assert.equal(source.starts.length, 1);
+      assert.deepEqual(source.starts, [4]);
+      assert.equal(source.stops.length, 1);
+      assert.deepEqual(envelope.connections, [ctx.gains[1]]);
+      assert.deepEqual(ctx.gains[1].connections, [ctx.destination]);
+      const events = envelope.gain.events;
+      assert.equal(events[0].type, "set");
+      assert.equal(events[0].value, 0);
+      assert.equal(events[0].time, 4);
+      const attack = events[1], release = events.at(-1);
+      assert.equal(attack.type, "linear");
+      assert.ok(attack.value > 0 && attack.value <= 0.06);
+      assert.ok(attack.time > 4 && attack.time <= 4.01);
+      assert.equal(release.type, "linear");
+      assert.equal(release.value, 0);
+      assert.ok(release.time > attack.time);
+      assert.equal(release.time, source.stops[0]);
+      for (const event of events) {
+        assert.ok(event.value >= 0 && event.value <= 0.06);
+        assert.ok(event.time >= 4 && event.time <= 4.1);
+      }
+      assert.equal(source.disconnects, 0);
+      assert.equal(envelope.disconnects, 0);
+      source.onended();
+      assert.equal(source.disconnects, 1);
+      assert.equal(envelope.disconnects, 1);
+      assert.deepEqual(source.connections, []);
+      assert.deepEqual(envelope.connections, []);
+    }
+  });
+});
+
+test("suspended contexts and unsuccessful gesture unlocks create no reel nodes or resume attempts", async () => {
+  for (const opts of [{}, { ctxState: "running", reject: true }]) {
+    await withBrowser(opts, async ({ ctxs, fire }) => {
+      const music = createMusic();
+      fire("click");
+      await tick();
+      const ctx = ctxs[0], resumes = ctx.resumes;
+      music.playReelTick(1, true);
+      audioModule.playReelTick();
+      assert.equal(ctx.gains.length, 2);
+      assert.equal(ctx.oscillators.length, 0);
+      assert.equal(ctx.resumes, resumes);
+    });
+  }
+  await withBrowser({ ctxState: "running" }, async ({ ctxs, fire }) => {
+    createMusic();
+    fire("click");
+    await tick();
+    const ctx = ctxs[0], resumes = ctx.resumes;
+    ctx.state = "suspended";
+    audioModule.playReelTick();
+    assert.equal(ctx.oscillators.length, 0);
+    assert.equal(ctx.resumes, resumes);
+  });
+});
+
+test("mute immediately silences active reel and buffer SFX and blocks new sources", async () => {
+  await withBrowser({ ctxState: "running" }, async ({ ctxs, fire }) => {
+    const music = createMusic();
+    fire("click");
+    await tick();
+    const ctx = ctxs[0], bus = ctx.gains[1], buffer = {};
+    audioModule.playReelTick();
+    playSfx(buffer);
+    assert.equal(ctx.buffers[0].buffer, buffer);
+    assert.deepEqual(ctx.buffers[0].starts, [0]);
+    assert.deepEqual(ctx.buffers[0].connections, [bus]);
+    assert.deepEqual(ctx.oscillators[0].connections[0].connections, [bus]);
+    assert.equal(bus.gain.values.at(-1), 1);
+    // Muting must still update SFX when ducking already made the music silent.
+    music.duck(1, 0.25);
+    music.update(0);
+    ctx.currentTime = 0.01;
+    assert.equal(music.toggleMute(), true);
+    assert.deepEqual(bus.gain.events.at(-1), { type: "set", value: 0, time: 0.01 });
+    audioModule.playReelTick(1, true);
+    music.playReelTick();
+    playSfx(buffer);
+    music.playSfx(buffer);
+    assert.equal(ctx.oscillators.length, 1);
+    assert.equal(ctx.gains.length, 3);
+    assert.equal(ctx.buffers.length, 1);
+    music.update(0.3);
+    assert.equal(bus.gain.values.at(-1), 0);
+    music.toggleMute();
+    assert.equal(bus.gain.values.at(-1), 1);
+    audioModule.playReelTick();
+    playSfx(buffer);
+    assert.equal(ctx.oscillators.length, 2);
+    assert.equal(ctx.buffers.length, 2);
+    playSfx();
+    assert.equal(ctx.buffers.length, 2, "bufferless playSfx stays a no-op");
+  });
+});
+
+test("persisted mute initializes the SFX bus silent and prevents reel and buffer sources", async () => {
+  await withBrowser({ ctxState: "running", storage: { getItem: () => "true" } }, async ({ ctxs, fire }) => {
+    createMusic();
+    fire("click");
+    await tick();
+    audioModule.playReelTick(1, true);
+    playSfx({});
+    assert.equal(ctxs[0].gains[1].gain.values.at(-1), 0);
+    assert.equal(ctxs[0].oscillators.length, 0);
+    assert.equal(ctxs[0].buffers.length, 0);
+  });
+});
+
+test("reel cues leave music gain, state ramp, and duck recovery unchanged", async () => {
+  await withBrowser({ ctxState: "running" }, async ({ ctxs, audios, fire }) => {
+    const music = createMusic();
+    fire("click");
+    await tick();
+    const gain = ctxs[0].gains[0].gain;
+    music.setState("fight");
+    music.update(0.3);
+    assert.equal(gain.values.at(-1), 0.5);
+    music.duck(0.5, 0.25);
+    music.update(0);
+    assert.equal(gain.values.at(-1), 0.25);
+    const events = [...gain.events], volume = audios[0].volume;
+    audioModule.playReelTick(1);
+    audioModule.playReelTick(1, true);
+    assert.deepEqual(gain.events, events);
+    assert.equal(audios[0].volume, volume);
+    music.update(0.125);
+    assert.ok(Math.abs(gain.values.at(-1) - 0.2625) < 1e-9);
+    music.update(0.125);
+    assert.equal(gain.values.at(-1), 0.35);
   });
 });

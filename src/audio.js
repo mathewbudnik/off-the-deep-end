@@ -35,6 +35,10 @@ export function playSfx(buffer = null) {
   activeMusicInstance?.playSfx(buffer);
 }
 
+export function playReelTick(progress = 0, locked = false) {
+  activeMusicInstance?.playReelTick(progress, locked);
+}
+
 function readMuted() {
   try { return window.localStorage.getItem(STORAGE_KEY) === "true"; } catch { return false; }
 }
@@ -58,10 +62,16 @@ export function createMusic(src = "audio/theme.m4a") {
   let playing = false; // play() has resolved
   let listening = false;
   let applied = -1; // last gain/volume written, to skip redundant writes
+  let appliedSfx = -1;
 
   const level = () => (muted ? 0 : Math.max(0, Math.min(1, duckedLevel(currentVol, duckT, duckDepth, duckSeconds))));
 
   function applyGain(force = false) {
+    const sfxLevel = muted ? 0 : 1;
+    if (sfxBus && audioCtx && (force || sfxLevel !== appliedSfx)) {
+      try { sfxBus.gain.setValueAtTime(sfxLevel, audioCtx.currentTime); } catch {}
+      appliedSfx = sfxLevel;
+    }
     const v = level();
     if (!force && v === applied) return;
     applied = v;
@@ -177,13 +187,35 @@ export function createMusic(src = "audio/theme.m4a") {
     },
 
     playSfx(buffer = null) {
-      if (!audioCtx || !sfxBus || !buffer) return;
+      if (!audioCtx || !sfxBus || !buffer || muted || !unlocked()) return;
       try {
         const s = audioCtx.createBufferSource();
         s.buffer = buffer;
         s.connect(sfxBus);
         s.start(0);
       } catch {}
+    },
+
+    playReelTick(progress = 0, locked = false) {
+      if (!audioCtx || !sfxBus || muted || !unlocked()) return;
+      const p = Math.max(0, Math.min(1, progress));
+      const now = audioCtx.currentTime;
+      const duration = locked ? 0.09 : 0.035;
+      const oscillator = audioCtx.createOscillator();
+      const envelope = audioCtx.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(locked ? 1320 : 330 + 550 * p, now);
+      envelope.gain.setValueAtTime(0, now);
+      envelope.gain.linearRampToValueAtTime(locked ? 0.05 : 0.04, now + 0.003);
+      envelope.gain.linearRampToValueAtTime(0, now + duration);
+      oscillator.connect(envelope);
+      envelope.connect(sfxBus);
+      oscillator.onended = () => {
+        oscillator.disconnect();
+        envelope.disconnect();
+      };
+      oscillator.start(now);
+      oscillator.stop(now + duration);
     }
   };
 
