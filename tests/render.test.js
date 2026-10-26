@@ -176,15 +176,18 @@ test("enemyAnim picks flinch > lunger mode > move > idle", () => {
 import { mulberry } from "../src/rng.js";
 import { freezeAfter, shakeFor, shakeOffset } from "../src/render/feel.js";
 
-test("freezeAfter: 0.033 normal, 0.08 elite, capped at 0.1, rate-limited", () => {
+test("freezeAfter: 0.033 normal, 0.1 elite, capped at 0.1, rate-limited", () => {
   const s0 = { until: 0, lastAt: -1 };
   const n = freezeAfter(s0, [{ elite: false }], 10);
   assert.ok(Math.abs(n.until - 10.033) < 1e-9 && n.lastAt === 10);
-  assert.ok(Math.abs(freezeAfter(s0, [{ elite: false }, { elite: true }], 10).until - 10.08) < 1e-9);
+  const elite = freezeAfter(s0, [{ elite: true }], 10);
+  assert.ok(Math.abs(elite.until - 10.1) < 1e-9 && elite.lastAt === 10);
+  assert.ok(Math.abs(freezeAfter(s0, [{ elite: false }, { elite: true }], 10).until - 10.1) < 1e-9);
   assert.equal(freezeAfter(s0, [], 10), s0);
   assert.equal(freezeAfter(n, [{ elite: true }], 10.1), n); // within 0.12 s
-  assert.equal(freezeAfter({ until: 10.2, lastAt: 10 }, [{ elite: true }], 10.15).until, 10.15 + 0.08);
-  assert.equal(freezeAfter({ until: 20.09, lastAt: 19.8 }, [{ elite: true }], 20).until, 20.09);
+  assert.equal(freezeAfter(elite, [{ elite: true }], 10.11), elite); // rapid repeated frame is suppressed
+  assert.equal(freezeAfter({ until: 10.2, lastAt: 10 }, [{ elite: true }], 10.15).until, 10.15 + 0.1);
+  assert.equal(freezeAfter({ until: 20.09, lastAt: 19.8 }, [{ elite: true }], 20).until, 20.1);
   assert.equal(freezeAfter({ until: 20.2, lastAt: 19.8 }, [{ elite: true }], 20).until, 20.1);
 });
 
