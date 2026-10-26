@@ -3,6 +3,7 @@ import { getAugment, TIERS } from "../augments.js";
 import { shopPrice, shopBuy, reroll, rerollCost } from "../economy.js";
 import { rerollOffers } from "../daily.js";
 import { countdown, iconEl, ensureStyle, h, runCountdown, timeBar } from "./lab.js";
+import * as audio from "../audio.js";
 
 export const SHOP_SECONDS = 8;
 
@@ -119,10 +120,13 @@ export function showShop(root, { offers, tier, key, wallet, owned, mythicPreview
 
   if (revealing && revealRows.length) {
     const order = revealRows.sort(([a], [b]) => TIERS.indexOf(getAugment(a).tier) - TIERS.indexOf(getAugment(b).tier));
+    const revealStart = Date.now();
+    const progress = () => Math.max(0, Math.min(1, (Date.now() - revealStart) / 1200));
     let frame = 0;
     // Cosmetic cycling uses only these fixed offers, never an RNG draw.
     reelTimer = setInterval(() => {
       frame++;
+      audio.playReelTick(progress());
       order.forEach(([id, row], i) => {
         if (row.classList.contains("revealing")) setOfferIcon(row, order[(frame + i) % order.length][0], getAugment(id).tier);
       });
@@ -131,6 +135,7 @@ export function showShop(root, { offers, tier, key, wallet, owned, mythicPreview
       revealTimers.push(setTimeout(() => {
         setOfferIcon(row, id, getAugment(id).tier);
         row.classList.remove("revealing");
+        audio.playReelTick(progress(), true);
         if (i === order.length - 1) startChoices();
       }, 300 + 900 * i / Math.max(1, order.length - 1)));
     });

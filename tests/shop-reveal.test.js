@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { buildDay, rerollOffers } from "../src/daily.js";
 import { getAugment } from "../src/augments.js";
 import { shopPrice, rerollCost } from "../src/economy.js";
+import { createMusic } from "../src/audio.js";
 import { showShop } from "../src/ui/shop.js";
 
 // Only the DOM surface used by showShop; native events and deterministic Node timers.
@@ -57,6 +58,7 @@ function event(target, type = "click", props = {}) {
 }
 
 function setup(t, { reducedMotion = false, coins = 2000, levels = [], tier = 2 } = {}) {
+  const music = createMusic(); // Register the existing instance before browser globals install gesture listeners.
   const head = new Element("head"), root = new Element("main");
   let view;
   const previousGlobals = new Map();
@@ -77,10 +79,11 @@ function setup(t, { reducedMotion = false, coins = 2000, levels = [], tier = 2 }
     }
   });
   t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: 10_000 });
-  const pending = new Set();
+  const pending = new Set(), scheduled = [];
   for (const kind of ["Timeout", "Interval"]) {
     const schedule = globalThis[`set${kind}`], cancel = globalThis[`clear${kind}`];
     t.mock.method(globalThis, `set${kind}`, (fn, ms, ...args) => {
+      scheduled.push({ kind, ms });
       const id = schedule(() => { if (kind === "Timeout") pending.delete(id); fn(...args); }, ms);
       pending.add(id);
       return id;
@@ -91,11 +94,16 @@ function setup(t, { reducedMotion = false, coins = 2000, levels = [], tier = 2 }
   const originalDay = structuredClone(day), originalOffers = [...offers];
   const wallet = { coins, earned: coins }, owned = new Map(levels), completions = [];
   t.mock.method(Math, "random", () => { throw new Error("Shop visuals must not consume random draws"); });
+  const cues = [];
+  // Observe the real module's routing to its existing music instance, without creating audio resources.
+  t.mock.method(music, "playReelTick", (progress, locked = false) => {
+    cues.push({ at: Date.now(), progress, locked });
+  });
   view = showShop(root, { offers, tier, key: day.key, wallet, owned, mythicPreview: day.mythicPreview }, () => {
     completions.push({ coins: wallet.coins, owned: new Map(owned) });
   });
   return {
-    root, day, originalDay, offers, originalOffers, wallet, owned, tier, completions, pending, view,
+    root, day, originalDay, offers, originalOffers, wallet, owned, tier, completions, pending, scheduled, cues, view,
     next: root.querySelectorAll("button").at(-1), rr: root.querySelector(".alt"),
     fill: root.querySelector(".dl-bar").querySelector("i"),
     advance: (ms) => t.mock.timers.tick(ms),
@@ -118,6 +126,46 @@ function assertOffers(shop, ids = shop.offers) {
     assert.equal(row.querySelector("button").textContent, level >= 3 ? "Max" : String(shopPrice(ids[i], shop.tier)));
   });
 }
+
+test("reel audio ticks once per 70ms interval with rising elapsed progress and a cue for every lock", (t) => {
+  const shop = setup(t), start = Date.now();
+  assert.deepEqual(shop.scheduled, [
+    { kind: "Interval", ms: 70 },
+    { kind: "Timeout", ms: 300 },
+    { kind: "Timeout", ms: 750 },
+    { kind: "Timeout", ms: 1200 },
+  ], "audio reuses the existing reel interval and lock timeouts");
+  shop.advance(69);
+  assert.deepEqual(shop.cues, []);
+  shop.advance(1);
+  assert.deepEqual(shop.cues, [{ at: start + 70, progress: 70 / 1200, locked: false }]);
+  ready(shop);
+  assert.equal(Date.now() - start, 1200);
+  const ticks = shop.cues.filter((cue) => !cue.locked);
+  assert.deepEqual(ticks.map((cue) => cue.at - start), Array.from({ length: 17 }, (_, i) => 70 * (i + 1)));
+  const locks = shop.cues.filter((cue) => cue.locked);
+  assert.deepEqual(locks.map((cue) => cue.at - start), [300, 750, 1200]);
+  assert.equal(locks.at(-1).progress, 1);
+  for (const [i, cue] of shop.cues.entries()) {
+    assert.equal(cue.progress, (cue.at - start) / 1200);
+    assert.ok(cue.progress >= 0 && cue.progress <= 1);
+    if (i) assert.ok(cue.progress > shop.cues[i - 1].progress);
+  }
+  assert.deepEqual(shop.scheduled.filter(({ kind }) => kind === "Interval").map(({ ms }) => ms), [70]);
+  assert.equal(shop.pending.size, 1, "only the choice clock RAF remains");
+  assert.deepEqual(shop.day, shop.originalDay);
+});
+
+test("reel cue progress clamps clock jumps to zero and one", (t) => {
+  const shop = setup(t), start = Date.now();
+  const now = t.mock.method(Date, "now", () => start - 100);
+  shop.advance(70);
+  now.mock.mockImplementation(() => start + 5000);
+  shop.advance(70);
+  assert.deepEqual(shop.cues.map(({ progress, locked }) => ({ progress, locked })), [
+    { progress: 0, locked: false }, { progress: 1, locked: false },
+  ]);
+});
 
 test("entry cycles only icons while seeded offers, descriptions and prices stay fixed", (t) => {
   const shop = setup(t), rows = shop.rows();
@@ -149,6 +197,8 @@ test("locks follow rarity rather than row order, including the mythic preview", 
       }
       if (locked.has(row)) assert.equal(row.querySelector(".ic").textContent, getAugment(locked.get(row).id).icon);
     });
+    assert.deepEqual(shop.cues.filter((cue) => cue.locked).map((cue) => cue.at),
+      [...locked.values()].map((lock) => lock.at), "each rarity lock, including the preview, emits its own cue");
   }
   assert.deepEqual([...locked.values()].map((x) => x.tier), ["common", "rare", "prismatic", "mythic"]);
   assert.equal(new Set([...locked.values()].map((x) => x.at)).size, 4);
@@ -174,6 +224,7 @@ test("the full eight-second decision clock starts after the entry reveal", (t) =
   const shop = setup(t);
   assert.ok(ready(shop) > 0);
   assert.equal(shop.fill.style.width, "100%");
+  const cues = [...shop.cues];
   shop.advance(5000);
   assert.equal(shop.fill.style.width, "37.5%");
   assert.equal(shop.root.querySelector(".dl-bar").classList.contains("low"), true);
@@ -183,11 +234,13 @@ test("the full eight-second decision clock starts after the entry reveal", (t) =
   assert.equal(shop.completions.length, 1);
   assert.equal(shop.root.children.length, 0);
   assert.equal(shop.pending.size, 0);
+  assert.deepEqual(shop.cues, cues, "the choice clock and auto-continue emit no reel cues");
 });
 
 test("purchases and seeded rerolls neither replay the reveal nor extend the deadline", (t) => {
   const shop = setup(t);
   ready(shop);
+  const cues = [...shop.cues];
   shop.advance(2000);
   const buy = shop.rows()[0].querySelector("button"), id = shop.offers[0];
   event(buy, "click", { detail: 0 }); // Native keyboard / assistive-technology activation.
@@ -213,17 +266,20 @@ test("purchases and seeded rerolls neither replay the reveal nor extend the dead
   assert.equal(shop.wallet.coins, 2000 - spent);
   assert.equal(shop.wallet.earned, 2000);
   assert.equal(shop.fill.style.width, "50%");
+  assert.deepEqual(shop.cues, cues, "purchases and seeded rerolls must not replay reel audio");
   shop.advance(3999);
   assert.equal(shop.completions.length, 0);
   shop.advance(1);
   assert.equal(shop.completions.length, 1);
   assert.equal(shop.pending.size, 0);
   assert.deepEqual(shop.offers, shop.originalOffers);
+  assert.deepEqual(shop.cues, cues);
 });
 
 test("native buttons use only click activation and continue calls back once", (t) => {
   const shop = setup(t);
   ready(shop);
+  const cues = [...shop.cues];
   const buy = shop.rows()[0].querySelector("button");
   for (const b of shop.root.querySelectorAll("button")) {
     assert.equal(b.tagName, "button");
@@ -244,12 +300,16 @@ test("native buttons use only click activation and continue calls back once", (t
   assert.equal(shop.owned.get(shop.offers[0]), 1);
   assert.equal(shop.completions.length, 1);
   assert.equal(shop.pending.size, 0);
+  assert.deepEqual(shop.cues, cues, "continue and detached controls emit no further cues");
 });
 
 for (const phase of ["reveal", "decision"]) {
   test(`destroy during ${phase} cancels every timer/RAF and leaves detached controls inert`, (t) => {
     const shop = setup(t);
     if (phase === "decision") ready(shop); else shop.advance(500);
+    assert.ok(shop.cues.some((cue) => !cue.locked));
+    assert.ok(shop.cues.some((cue) => cue.locked));
+    const cues = [...shop.cues];
     const controls = shop.root.querySelectorAll("button"), coins = shop.wallet.coins;
     assert.ok(shop.pending.size > 0);
     shop.view.destroy();
@@ -262,6 +322,7 @@ for (const phase of ["reveal", "decision"]) {
     assert.equal(shop.owned.size, 0);
     assert.equal(shop.completions.length, 0);
     assert.equal(shop.pending.size, 0);
+    assert.deepEqual(shop.cues, cues, "destroy cancels future spin and lock cues");
   });
 }
 
@@ -282,6 +343,8 @@ test("reduced motion skips the reel and keeps the full eight-second decision win
   event(shop.next);
   assert.equal(shop.completions.length, 1);
   assert.equal(shop.pending.size, 0);
+  assert.deepEqual(shop.cues, [], "reduced motion skips all spin and lock audio");
+  assert.ok(shop.scheduled.every(({ kind, ms }) => kind === "Timeout" && ms === 1), "only countdown RAFs are scheduled");
 });
 
 test("disabled preview, capped and unaffordable offers stay inert after reveal", (t) => {
