@@ -6,7 +6,7 @@ import { buildDay, podOffers } from "../src/daily.js";
 import { shopPrice } from "../src/economy.js";
 import { rngFor } from "../src/rng.js";
 import { FINAL_TIER } from "../src/waves.js";
-import { POD, buyFromPod, endlessPod, landPod, podSchedule, tickPod } from "../src/pods.js";
+import { ARRIVE_SECONDS, POD, buyFromPod, endlessPod, landPod, podPos, podSchedule, tickPod } from "../src/pods.js";
 
 const DT = 1 / 60;
 const idle = { mx: 0, my: 0, dash: false };
@@ -16,12 +16,14 @@ const make = (key = "2026-10-24") => {
 };
 const keys = (n) => Array.from({ length: n }, (_, i) => buildDay(new Date(2026, 0, 1 + i).toISOString().slice(0, 10)).seedKey);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const land = (w) => { for (let t = 0; t < ARRIVE_SECONDS + 0.001; t += DT) tickPod(w, DT); };
 // A world with an open pod on the player.
 const opened = () => {
   const w = make();
   const spec = { tier: 1, at: 0, candidates: Array(6).fill({ x: 200, y: 300 }) };
   w.player.x = 200; w.player.y = 300;
   landPod(w, spec, podOffers(w.day.seedKey, 1));
+  land(w);
   tickPod(w, DT);
   return w;
 };
@@ -128,6 +130,7 @@ test("a closed pod cannot be bought from", () => {
   w.player.x = 10; w.player.y = 10;
   landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 300, y: 500 }) }, podOffers(w.day.seedKey, 1));
   w.wallet.coins = 1e6;
+  land(w);
   assert.equal(buyFromPod(w, w.pod.offers[0]), false);
 });
 
@@ -136,6 +139,7 @@ test("pod opens on the first tick inside", () => {
   w.player.x = 200; w.player.y = 300;
   landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 200, y: 300 }) }, podOffers(w.day.seedKey, 1));
   assert.equal(w.pod.open, false);
+  land(w);
   tickPod(w, DT);
   assert.equal(w.pod.open, true);
   w.player.x = 10; w.player.y = 10;
@@ -187,4 +191,67 @@ test("leaving closes the pod, and a remote buy is refused", () => {
   assert.equal(buyFromPod(w, id), false);
   assert.equal(w.wallet.coins, 1e6);
   assert.equal(w.owned.size, 0);
+});
+
+test("a landed pod starts flying from an edge and lands after 0.5 s", () => {
+  const w = make();
+  w.player.x = 10; w.player.y = 10;
+  const pod = landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 300, y: 500 }) }, []);
+  assert.equal(pod.state, "flying");
+  assert.equal(pod.side, "right");
+  assert.deepEqual(pod.from, { x: 360, y: 500 });
+  assert.deepEqual(podPos(pod), pod.from);
+  tickPod(w, 0.25);
+  assert.equal(pod.state, "flying");
+  assert.ok(podPos(pod).x < 360 && podPos(pod).x > 300);
+  tickPod(w, 0.25);
+  assert.equal(pod.state, "landed");
+  assert.deepEqual(podPos(pod), { x: 300, y: 500 });
+});
+
+test("life does not tick while flying", () => {
+  const w = make();
+  w.player.x = 10; w.player.y = 10;
+  const pod = landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 300, y: 500 }) }, []);
+  tickPod(w, 0.4);
+  assert.equal(pod.life, POD.life);
+  tickPod(w, 0.1);
+  tickPod(w, 1);
+  assert.ok(Math.abs(pod.life - (POD.life - 1)) < 1e-9);
+});
+
+test("a flying pod cannot open or sell", () => {
+  const w = make();
+  w.player.x = 200; w.player.y = 300;
+  landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 200, y: 300 }) }, podOffers(w.day.seedKey, 1));
+  tickPod(w, 0.2);
+  assert.equal(w.pod.open, false);
+  w.wallet.coins = 1e6;
+  w.pod.open = true;
+  assert.equal(buyFromPod(w, w.pod.offers[0]), false);
+  assert.equal(w.owned.size, 0);
+});
+
+test("from-side is never the bottom edge", () => {
+  const w = make();
+  w.player.x = 10; w.player.y = 10;
+  for (const k of keys(30)) for (const spec of podSchedule(k)) {
+    if (!spec) continue;
+    for (const c of spec.candidates) {
+      const pod = landPod(w, { ...spec, candidates: Array(6).fill(c) }, []);
+      assert.ok(["top", "left", "right"].includes(pod.side));
+      assert.ok(pod.from.y < 640);
+      assert.deepEqual(pod, landPod(w, { ...spec, candidates: Array(6).fill(c) }, []), "deterministic");
+    }
+  }
+  assert.equal(landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 180, y: 620 }) }, []).side, "left");
+  assert.equal(landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 100, y: 40 }) }, []).side, "top");
+});
+
+test("a tier ending mid-flight clears the pod", () => {
+  const w = make();
+  landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 200, y: 300 }) }, []);
+  tickPod(w, 0.2);
+  startTier(w, 2);
+  assert.equal(w.pod, null);
 });

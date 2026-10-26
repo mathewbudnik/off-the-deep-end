@@ -109,10 +109,11 @@ test("defaultShare: cancel is silent, errors fall back to the clipboard, total f
 });
 
 test("podBarTarget shows an open unbought pod only in live states", () => {
-  const open = { open: true, bought: false };
+  const open = { state: "landed", open: true, bought: false };
   for (const st of ["fight", "endless"]) assert.equal(pod.podBarTarget(st, { pod: open }), open);
   for (const st of ["shop", "result", "finalChoice", "reward", "locked", "lab"]) assert.equal(pod.podBarTarget(st, { pod: open }), null, st);
-  assert.equal(pod.podBarTarget("fight", { pod: { open: false, bought: false } }), null);
-  assert.equal(pod.podBarTarget("fight", { pod: { open: true, bought: true } }), null);
+  assert.equal(pod.podBarTarget("fight", { pod: { state: "landed", open: false, bought: false } }), null);
+  assert.equal(pod.podBarTarget("fight", { pod: { state: "flying", open: true, bought: false } }), null, "null while the pod is flying");
+  assert.equal(pod.podBarTarget("fight", { pod: { state: "landed", open: true, bought: true } }), null);
   assert.equal(pod.podBarTarget("fight", { pod: null }), null);
 });

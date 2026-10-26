@@ -5,7 +5,7 @@ import { ARENA } from "../world.js";
 import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER } from "../waves.js";
 import { formatTime } from "../ui/lab.js";
 import { CHALLENGE_DEFS } from "../challenges.js";
-import { POD } from "../pods.js";
+import { POD, podPos } from "../pods.js";
 import { PALETTE } from "./palette.js";
 import { drawHero } from "./hero.js";
 import { getSheet, drawSprite, SPRITE_K } from "./assets.js";
@@ -85,14 +85,41 @@ function drawMarkers(ctx, world) {
   }
   const pod = world.pod;
   if (pod) {
-    ctx.globalAlpha = pod.open ? 0.55 : 0.3; ctx.fillStyle = PALETTE.hope.orange; circle(ctx, pod.x, pod.y, POD.radius); ctx.fill();
-    ctx.globalAlpha = 1; ctx.strokeStyle = PALETTE.hope.orange; ctx.lineWidth = 2; ctx.stroke();
-    if (pod.life > 1.5 || Math.floor(world.t * 8) % 2) {
-      ctx.lineWidth = 3; ctx.beginPath();
-      ctx.arc(pod.x, pod.y, POD.radius + 5, -Math.PI / 2, -Math.PI / 2 + Math.max(0, pod.life / POD.life) * Math.PI * 2); ctx.stroke();
+    drawBreach(ctx, pod, world.t);
+    const { x, y } = podPos(pod);
+    const sprite = pod.state === "flying" ? ["hope/pod_fly", "hope/pod_closed"] : pod.open ? ["hope/pod_open", "hope/pod_breached"] : ["hope/pod_idle", "hope/pod_closed"];
+    const name = sprite.find(getSheet), sh = name && getSheet(name);
+    if (!(sh && drawSprite(ctx, name, frameAt(sh, world.t), x, y))) {
+      ctx.globalAlpha = pod.open ? 0.55 : 0.3; ctx.fillStyle = PALETTE.hope.orange; circle(ctx, x, y, POD.radius); ctx.fill();
+      ctx.globalAlpha = 1; ctx.strokeStyle = PALETTE.hope.orange; ctx.lineWidth = 2; ctx.stroke();
+    }
+    if (pod.state === "landed" && (pod.life > 1.5 || Math.floor(world.t * 8) % 2)) {
+      ctx.globalAlpha = 1; ctx.strokeStyle = PALETTE.hope.orange; ctx.lineWidth = 3; ctx.beginPath();
+      ctx.arc(x, y, POD.radius + 5, -Math.PI / 2, -Math.PI / 2 + Math.max(0, pod.life / POD.life) * Math.PI * 2); ctx.stroke();
     }
   }
   ctx.globalAlpha = 1;
+}
+
+// The hole the pod came through, with a waterfall pouring in while the pod exists. Sprites, else a jagged dark hole and 3 falling sheen strips.
+function drawBreach(ctx, pod, t) {
+  const { x, y } = pod.from, sheet = getSheet("hope/breach_" + pod.side), fall = getSheet("hope/waterfall");
+  ctx.globalAlpha = 1;
+  if (!(sheet && drawSprite(ctx, "hope/breach_" + pod.side, frameAt(sheet, pod.state === "flying" ? pod.arriveT : 9), x, y))) {
+    const dx = pod.side === "left" ? 1 : pod.side === "right" ? -1 : 0, dy = pod.side === "top" ? 1 : 0;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(dx, -dy));
+    ctx.fillStyle = PALETTE.world.abyss; ctx.strokeStyle = PALETTE.world.edge; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-22, 0); [[-16, 14], [-9, 6], [-3, 18], [4, 8], [11, 16], [16, 5], [22, 0]].forEach(([px, py]) => ctx.lineTo(px, py)); ctx.closePath();
+    ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+  if (!(fall && drawSprite(ctx, "hope/waterfall", frameAt(fall, t), x, y))) {
+    ctx.fillStyle = PALETTE.world.sheen; ctx.globalAlpha = 0.35;
+    for (let i = 0; i < 3; i++) {
+      const off = ((t * 1.5 + i / 3) % 1) * 30, px = x + (pod.side === "top" ? (i - 1) * 9 : 0), py = y + (pod.side === "top" ? off : (i - 1) * 9);
+      ctx.fillRect(px + (pod.side === "left" ? off : pod.side === "right" ? -off : 0) - 1.5, py - 3, 3, 8);
+    }
+    ctx.globalAlpha = 1;
+  }
 }
 
 const SHEET_BASE = { swarmer: "swarmer", runner: "runner", lunger: "lunger", marked: "marked_target", boss: "boss_amalgam" };

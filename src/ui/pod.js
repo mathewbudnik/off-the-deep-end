@@ -24,10 +24,10 @@ function ensurePodStyle() {
   document.head.appendChild(s);
 }
 
-// The pod the bar should show: only in live states, and only while the pod is open and unbought.
+// The pod the bar should show: only in live states, and only once the pod has landed, is open and unbought.
 export function podBarTarget(state, world) {
   const pod = world?.pod;
-  return (state === "fight" || state === "endless") && pod?.open && !pod.bought ? pod : null;
+  return (state === "fight" || state === "endless") && pod?.state === "landed" && pod.open && !pod.bought ? pod : null;
 }
 
 export function showPodBar(root, { offers, tier, wallet, owned }, onBuy) {
