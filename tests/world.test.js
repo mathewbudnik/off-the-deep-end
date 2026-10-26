@@ -297,6 +297,136 @@ const feedbackWorld = (type, ex, ey) => {
 };
 const shootAt = (w, e, sx, sy) => { w.shots.push({ x: sx, y: sy, target: e }); w.fireT = -1e9; };
 
+test("auto-fired darts keep their spawn velocity when the target moves", () => {
+  const { w, e } = feedbackWorld("swarmer", 180, 100);
+  w.fireT = 1;
+  update(w, 0, idle);
+  assert.equal(w.shots.length, 1);
+  const shot = w.shots[0];
+  assert.equal(shot.vx, 0);
+  assert.equal(shot.vy, -520);
+  w.fireT = -1e9;
+  e.x = 280;
+  update(w, 0.1, idle);
+  assert.equal(shot.x, 180);
+  assert.equal(shot.y, 548);
+  assert.equal(shot.vx, 0);
+  assert.equal(shot.vy, -520);
+});
+
+test("target death neither deletes nor retargets a traveling dart", () => {
+  for (const replacement of [false, true]) {
+    const { w, e } = feedbackWorld("swarmer", 300, 100);
+    shootAt(w, e, 100, 100);
+    update(w, 0.1, idle);
+    const shot = w.shots[0];
+    e.hp = 0; e.dead = true;
+    if (replacement) {
+      const other = spawnEnemy(w, "swarmer", 1, 1, 0, 0);
+      other.x = 100; other.y = 300; other.speedMult = 0;
+    }
+    update(w, 0.1, idle);
+    assert.ok(w.shots.includes(shot));
+    assert.equal(shot.x, 204);
+    assert.equal(shot.y, 100);
+  }
+});
+
+test("a swept dart hits the first living intercept even when it crosses the whole enemy", () => {
+  const { w, e: target } = feedbackWorld("swarmer", 300, 100);
+  const farther = spawnEnemy(w, "swarmer", 1, 1, 0, 0);
+  Object.assign(farther, { x: 180, y: 100, speedMult: 0 });
+  const dead = spawnEnemy(w, "swarmer", 1, 1, 0, 0);
+  Object.assign(dead, { x: 30, y: 100, hp: 0, dead: true, speedMult: 0 });
+  const first = spawnEnemy(w, "swarmer", 1, 1, 0, 0);
+  Object.assign(first, { x: 100, y: 100, hp: 1e6, maxHp: 1e6, speedMult: 0 });
+  shootAt(w, target, 0, 100);
+  update(w, 0.5, idle); // travels 260 units, beyond both intercepts
+  assert.deepEqual(w.events.damage.filter((ev) => ev.source === "hit").map((ev) => ev.targetId), [first.id]);
+  assert.equal(first.stunT, 0.08);
+  assert.equal(first.x, 104);
+  assert.equal(w.shots.length, 0);
+});
+
+test("swept collision orders circle entry points rather than enemy centers", () => {
+  const { w, e: target } = feedbackWorld("swarmer", 300, 100);
+  const grazing = spawnEnemy(w, "swarmer", 1, 1, 0, 0);
+  Object.assign(grazing, { x: 100, y: 109, speedMult: 0 });
+  const first = spawnEnemy(w, "swarmer", 1, 1, 0, 0);
+  Object.assign(first, { x: 105, y: 100, speedMult: 0 });
+  shootAt(w, target, 0, 100);
+  update(w, 0.3, idle);
+  assert.deepEqual(w.events.damage.filter((ev) => ev.source === "hit").map((ev) => ev.targetId), [first.id]);
+});
+
+test("a dart misses enemies outside its straight swept path", () => {
+  const { w, e } = feedbackWorld("swarmer", 100, 110);
+  w.fireT = -1e9;
+  w.shots.push({ x: 0, y: 100, vx: 520, vy: 0, target: e });
+  update(w, 0.3, idle);
+  assert.equal(w.shots.length, 1);
+  assert.equal(w.shots[0].x, 156);
+  assert.equal(w.shots[0].y, 100);
+  assert.equal(w.events.damage.filter((ev) => ev.source === "hit").length, 0);
+});
+
+test("legacy darts initialize direction once on their first tick", () => {
+  const { w, e } = feedbackWorld("swarmer", 300, 100);
+  shootAt(w, e, 100, 100);
+  const shot = w.shots[0];
+  update(w, 0.1, idle);
+  assert.equal(shot.x, 152);
+  e.x = 300; e.y = 300;
+  update(w, 0.1, idle);
+  assert.equal(shot.x, 204);
+  assert.equal(shot.y, 100);
+  assert.equal(shot.vx, 520);
+  assert.equal(shot.vy, 0);
+});
+
+test("darts expire after one arena diagonal of flight", () => {
+  const { w, e } = feedbackWorld("swarmer", 300, 100);
+  w.fireT = -1e9;
+  const diagonal = Math.hypot(360, 640);
+  w.shots.push({ x: 0, y: 0, vx: 520 * 360 / diagonal, vy: 520 * 640 / diagonal, target: e });
+  update(w, 1.4, idle);
+  assert.equal(w.shots.length, 1);
+  update(w, 0.02, idle);
+  assert.equal(w.shots.length, 0);
+});
+
+test("an expiring dart cannot hit beyond its remaining lifetime", () => {
+  const { w, e } = feedbackWorld("swarmer", 120, 100);
+  w.fireT = -1e9;
+  w.shots.push({ x: 100, y: 100, vx: 520, vy: 0, life: 0.01, target: e });
+  update(w, 0.1, idle);
+  assert.equal(w.shots.length, 0);
+  assert.equal(w.events.damage.filter((ev) => ev.source === "hit").length, 0);
+});
+
+test("darts expire outside the arena margin before their lifetime ends", () => {
+  const { w, e } = feedbackWorld("swarmer", 300, 300);
+  w.fireT = -1e9;
+  w.shots.push({ x: 355, y: 100, vx: 520, vy: 0, target: e });
+  update(w, 0.1, idle);
+  assert.equal(w.shots.length, 0);
+});
+
+test("invalid dart directions expire safely without choosing another target", () => {
+  const { w, e } = feedbackWorld("swarmer", 100, 100);
+  w.fireT = -1e9;
+  w.shots.push(
+    { x: 100, y: 100, target: e },
+    { x: 0, y: 100 },
+    { x: 0, y: 100, vx: NaN, vy: 0, target: e },
+    { x: 0, y: 100, vx: 0, vy: 0, target: e },
+    { x: 0, y: 100, vx: Infinity, vy: 0, target: e },
+  );
+  update(w, 0.1, idle);
+  assert.equal(w.shots.length, 0);
+  assert.equal(w.events.damage.filter((ev) => ev.source === "hit").length, 0);
+});
+
 test("a shot hit stuns for 0.08 s and knocks back 4 units", () => {
   const { w, e } = feedbackWorld("swarmer", 100, 100);
   shootAt(w, e, 100, 105); // shot comes from below, so the push is up (-y)

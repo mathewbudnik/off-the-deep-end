@@ -36,6 +36,8 @@ import { ENEMY_TYPES, FINAL_TIER, endlessPressure, finalEscalation, isBossTier, 
 export const ARENA = { w: 360, h: 640 };
 const EVENT_CAP = 300, EVENT_CAP_SMALL = 64, KILL_LOG_CAP = 64;
 const PLAYER_RADIUS = 10, SHOT_SPEED = 520, ENEMY_SHOT_SPEED = 180;
+// One arena diagonal bounds flight time; the margin allows hits on enemies entering at an edge.
+const SHOT_RANGE = Math.hypot(ARENA.w, ARENA.h), SHOT_MARGIN = 32;
 const DASH_TIME = 0.18, DASH_SPEED = 3.2, IFRAMES = 0.3;
 export const FLINCH_SECONDS = 0.08, KNOCKBACK = 4;
 const HELPER_ORBIT = 40, FLEE_MARGIN = 12;
@@ -243,28 +245,57 @@ function hurtPlayer(world, amount) {
   if (amount > 0) { world.lastHurtT = world.t; world.player.hurtT = 0; }
 }
 
+function initializeShot(s) {
+  // Legacy callers supply only a target: aim once, never steer or pick a replacement.
+  if (s.vx === undefined && s.vy === undefined) {
+    const d = s.target ? dist(s, s.target) : 0;
+    if (!(d > 0) || !Number.isFinite(d)) { s.done = true; return; }
+    s.vx = ((s.target.x - s.x) / d) * SHOT_SPEED;
+    s.vy = ((s.target.y - s.y) / d) * SHOT_SPEED;
+  }
+  s.life ??= SHOT_RANGE / SHOT_SPEED;
+}
+
 function stepShots(world, dt) {
   const attacker = { stats: world.stats, owned: world.owned, rng: world.rng };
   for (const s of world.shots) {
-    if (!s.target || !alive(s.target)) s.target = nearestEnemy(world, s);
-    if (!s.target) { s.done = true; continue; }
-    const d = dist(s, s.target), step = SHOT_SPEED * dt;
-    if (d <= step + s.target.radius) {
-      const t = s.target;
+    initializeShot(s);
+    const speed = Math.hypot(s.vx, s.vy);
+    if (s.done || !(speed > 0) || !Number.isFinite(speed) || !Number.isFinite(s.x) || !Number.isFinite(s.y) || !(s.life > 0) || !Number.isFinite(s.life)) {
+      s.done = true; continue;
+    }
+    const travelT = Math.min(dt, s.life), dx = s.vx * travelT, dy = s.vy * travelT;
+    const lengthSq = dx * dx + dy * dy;
+    let t = null, first = Infinity;
+    for (const e of world.enemies) {
+      if (!alive(e)) continue;
+      const px = e.x - s.x, py = e.y - s.y;
+      const outside = px * px + py * py - e.radius * e.radius;
+      let entry = 0;
+      if (outside > 0) {
+        if (lengthSq === 0) continue;
+        const along = px * dx + py * dy, discriminant = along * along - lengthSq * outside;
+        if (discriminant < 0) continue;
+        entry = (along - Math.sqrt(discriminant)) / lengthSq;
+      }
+      if (entry >= 0 && entry <= 1 && entry < first) { first = entry; t = e; }
+    }
+    s.x += dx * (t ? first : 1);
+    s.y += dy * (t ? first : 1);
+    s.life -= dt;
+    if (t) {
       resolveHit(attacker, t, world.stats.damage, world);
       if (alive(t)) {
         const boss = t.type === "boss";
         t.stunT = Math.max(t.stunT || 0, boss ? FLINCH_SECONDS / 2 : FLINCH_SECONDS);
-        if (!boss && d > 0) {
-          t.x = Math.min(ARENA.w, Math.max(0, t.x + ((t.x - s.x) / d) * KNOCKBACK));
-          t.y = Math.min(ARENA.h, Math.max(0, t.y + ((t.y - s.y) / d) * KNOCKBACK));
+        if (!boss) {
+          t.x = Math.min(ARENA.w, Math.max(0, t.x + (s.vx / speed) * KNOCKBACK));
+          t.y = Math.min(ARENA.h, Math.max(0, t.y + (s.vy / speed) * KNOCKBACK));
         }
       }
       s.done = true;
-    } else {
-      s.x += ((s.target.x - s.x) / d) * step;
-      s.y += ((s.target.y - s.y) / d) * step;
     }
+    if (s.life <= 0 || s.x < -SHOT_MARGIN || s.x > ARENA.w + SHOT_MARGIN || s.y < -SHOT_MARGIN || s.y > ARENA.h + SHOT_MARGIN) s.done = true;
   }
   world.shots = world.shots.filter((s) => !s.done);
   const p = world.player;
@@ -282,7 +313,9 @@ function autoFire(world, dt) {
     const target = nearestEnemy(world, world.player);
     if (!target) break;
     world.fireT -= interval;
-    world.shots.push({ x: world.player.x, y: world.player.y, target });
+    const shot = { x: world.player.x, y: world.player.y, target };
+    initializeShot(shot);
+    world.shots.push(shot);
   }
 }
 
