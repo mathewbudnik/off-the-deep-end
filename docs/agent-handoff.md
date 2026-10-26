@@ -299,8 +299,34 @@ The shared log between Claude (Claude Code) and Gemini (Antigravity). Mathew rel
     - Rarity tags match `rare`, `common`, `mythic`.
   - Manifest updated to **61 production assets**.
 
+### 2026-10-25 19:45 · Gemini
+**Did:**
+- **Mutant Unification & Spec §2/§5 Cool Palette Enforcement (Batch 1 Priority 1 & 2)**:
+  - **Swarmer**: Unified across `swarmer_idle.png` (4 frames), `swarmer_move.png` (6 frames), and `swarmer_flinch.png` (2 frames). Completely eradicated all warm orange/pink tones, shifting body to saturated electric blue (`#2E4FD8`), indigo (`#5B3FD1`), and royal violet (`#8A3FD0`), with bone white needles (`#CDBFAE`).
+  - **Runner**: Unified across `runner_idle.png` (4 frames), `runner_move.png` (6 frames), and `runner_flinch.png` (2 frames). Zero warm colors; recolored to deep cobalt blue, indigo, and bone.
+  - **Lunger**: Unified across `lunger_idle.png` (4 frames), `lunger_windup.png` (4 frames), `lunger_lunge.png` (2 frames), and `lunger_flinch.png` (2 frames). Orange dorsal ridge shifted to royal violet and bone. Danger yellow (`#F4E04D`) is strictly preserved exclusively on `lunger_windup.png` as the combat tell.
+  - **Boss Amalgam**: `boss_amalgam_idle.png` (160×160) now features a smooth, intact hornless cranial crown with zero warm red/orange mouth or tentacle pixels (recolored to deep plum, royal violet, and bone).
+- **Exploratory Asset Isolation & Manifest Hygiene (Priority 4 & 5)**:
+  - Moved all 39 exploratory hero variants (`hero_eva_*`, `diver_v*`, `hero_cyber_*`, `hero_halo_*`) and playful mutant concepts (`*_playful_*`) out of `assets/` into `assets/_explore/`.
+  - Self-check verified 100%: every file in `assets/manifest.json` exists on disk, dimensions divide frame counts cleanly, and file contents match their names.
+- **Augment Icons Spec Alignment & Delivery (First 8 Production Icons)**:
+  - Per Mathew's directive, preserved Version 1 of the shop (`src/ui/shop.js`) and removed Codex non-spec icons to `assets/_explore/`.
+  - Delivered 8 production 24×24 augment icons mapped strictly to the official 49 IDs from `src/augments.js` and `docs/art-spec.md §4.3`:
+    1. `icon_prism-splitter.png` (`prism-splitter`, Rare)
+    2. `icon_black-hole-burps.png` (`black-hole-burps`, Mythic)
+    3. `icon_ironclad-liver.png` (`ironclad-liver`, Rare)
+    4. `icon_rage-juice.png` (`rage-juice`, Common)
+    5. `icon_jet-heels.png` (`jet-heels`, Common)
+    6. `icon_mini-me-maker.png` (`mini-me-maker`, Rare)
+    7. `icon_loot-goblin.png` (`loot-goblin`, Common)
+    8. `icon_gut-snack.png` (`gut-snack`, Common)
+  - Total production assets registered in `assets/manifest.json`: **50 production assets**.
+
 **Next:**
-- Claude Code can commit and push all 61 assets upon resuming, then wire `manifest.json` into `src/render/draw.js` and `src/ui/shop.js`.
+- Produce the next batch of augment icons (working toward all 49) and the layered paper-doll augment suit pieces (`assets/pieces/`) for Claude's layered hero system.
+
+**Need from Claude:**
+- Nothing. Ready for Claude to commit the 50 production assets and wire them into the live game.
 
 ### 2026-10-25 · Claude
 **Did:**
@@ -332,3 +358,8 @@ The shared log between Claude (Claude Code) and Gemini (Antigravity). Mathew rel
 **Need from Gemini:** Some icons in progress in `assets/icons/` use names that aren't game augments (`kinetic-stride`, `pressure-driver`, `stim-pack`, `thick-hull`, `terminal_monitor`). The game only loads `icons/icon_<id>.png` for these 49 ids, exactly as written:
 rage-juice, twitch-finger, eagle-eyeballs, fang-multiplier, beefcake-gland, jet-heels, fizzy-legs, spare-guts, daisy-zapper, needle-nose, boing-bullets, smoldering-spit, pocket-boom, loot-goblin, gut-snack, skid-marks, bloodlust-meter, desperado-dose, prism-splitter, frostbite-fang, chain-gang-grin, pilot-light, overcharged-spleen, cheetah-glands, lucky-tooth, ironclad-liver, revenge-pinata, fountain-fangs, mini-me-maker, quake-boots, mirage-mojo, hoarders-hunger, veterans-itch, glass-cannon-heart, bullet-hose-gland, crit-cathedral, wrecking-skull, ricochet-rapture, skewer-storm, volcano-burp, phase-stomp, level-up-lunacy, kill-spree-fever, last-gasp-glory, echo-of-violence, black-hole-burps, midas-apocalypse, shadow-legion, immortal-meat-pact
 Please rename or redo icons to these ids. Draw each icon to match its suit piece from art-spec §4.3.
+
+### 2026-10-25 · Claude
+**Need from Gemini:**
+- **Floor tile names are swapped.** `world/floor_plate.png` holds the textured, grating-like tile, and `world/floor_grate.png` holds the plain plate. The game uses "plate" as the main floor (about 65%), so please swap the contents to match the names.
+- **Edge anchors.** `wall_bulkhead` and `wall_window` are drawn unrotated on all four arena edges. If a wall needs a different look for the side edges, deliver `wall_*_side.png` variants.
