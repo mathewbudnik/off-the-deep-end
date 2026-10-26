@@ -1,4 +1,4 @@
-// Shop between tiers: 3 offers, buy, reroll, continue. A shrinking 8 s bar (red at 3 s) auto-continues; rerolls add no time. No DOM access at import time.
+// Shop between tiers: 3 offers, buy, reroll, continue. A shrinking 8 s bar (orange at 3 s) auto-continues; rerolls add no time. No DOM access at import time.
 import { getAugment } from "../augments.js";
 import { shopPrice, shopBuy, reroll, rerollCost } from "../economy.js";
 import { rerollOffers } from "../daily.js";

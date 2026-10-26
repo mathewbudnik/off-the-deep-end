@@ -65,7 +65,7 @@ export const TERMINAL_CSS = `
   box-shadow:inset 0 0 0 2px ${PALETTE.term.text}55,inset 0 0 18px ${PALETTE.term.text}22;text-shadow:0 0 6px ${PALETTE.term.text}99;animation:dl-on 180ms linear}
 .dl::after,.dl-podbar::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,${PALETTE.world.abyss}14 0 1px,transparent 1px 3px)}
 @keyframes dl-on{0%{opacity:0}30%{opacity:.85}45%{opacity:.25}65%{opacity:1}80%{opacity:.7}100%{opacity:1}}
-@media (prefers-reduced-motion:reduce){.dl,.dl-podbar{animation:none}}
+@media (prefers-reduced-motion:reduce){.dl,.dl-podbar,.dl-time.warn,.dl-bar.low i{animation:none}}
 .dl-has-frame .dl{border:8px solid transparent;border-image:var(--dl-frame) 8 fill/8px stretch;box-shadow:none;image-rendering:pixelated}
 .dl *{box-sizing:border-box}
 .dl-scroll{overflow-y:auto;overflow-x:hidden}
@@ -109,12 +109,12 @@ export const TERMINAL_CSS = `
 .dl-has-tiles .dl-ic.prismatic{--tile:var(--dl-tile-prismatic)}.dl-has-tiles .dl-ic.mythic{--tile:var(--dl-tile-mythic)}
 .dl-btn{min-height:44px;border:2px solid ${PALETTE.term.text};border-bottom-width:4px;border-radius:6px;background:${PALETTE.term.panel};color:var(--accent);
   font:700 16px system-ui,sans-serif;padding:0 18px;cursor:pointer;text-shadow:0 0 6px ${PALETTE.term.text}99}
-.dl-btn:active{background:${PALETTE.world.abyss};border-bottom-width:2px;padding-top:2px}
+.dl-btn:active:not(:disabled){background:${PALETTE.world.abyss};border-bottom-width:2px;padding-top:2px}
 .dl-btn:disabled{opacity:.45;cursor:default}
 .dl-btn.alt{color:var(--ink)}
 .dl-btn.buy{color:var(--coin)}
 .dl-has-btn .dl-btn{border:6px solid transparent;border-image:var(--dl-btn) 6 fill/6px stretch;background:none;padding:0 12px;image-rendering:pixelated}
-.dl-has-btn .dl-btn:active{border-image-source:var(--dl-btn-down);padding-top:0}
+.dl-has-btn .dl-btn:active:not(:disabled){border-image-source:var(--dl-btn-down);padding-top:0}
 .dl-has-btn .dl-btn:disabled{border-image-source:var(--dl-btn-off)}
 .dl-row{display:flex;gap:8px;align-items:center}
 .dl-offer{display:flex;gap:10px;align-items:center;background:var(--panel);border:2px solid var(--common);border-radius:10px;padding:8px 10px;min-height:64px}
@@ -129,7 +129,7 @@ export const TERMINAL_CSS = `
 .dl-react{color:var(--accent);text-align:center;font-weight:700}
 `;
 
-// Shrinking bar: set(frac, left) fills it to frac and turns it red at 3 s or less.
+// Shrinking bar: set(frac, left) fills it to frac and turns it orange at 3 s or less.
 export function timeBar() {
   const el = h("div", "dl-bar"), fill = h("i");
   el.appendChild(fill);
@@ -215,10 +215,10 @@ export function showLab(root, day, onRelease) {
     ids.forEach((id, i) => {
       const lvl = owned.get(id);
       const ang = -Math.PI / 2 + (i / Math.max(ids.length, 1)) * Math.PI * 2;
-      const att = h("span", "dl-att", getAugment(id).icon);
+      const att = h("span", "dl-att");
+      att.appendChild(iconEl(id, getAugment(id).tier, lvl > 1 ? 2 : 1));
       att.style.left = `${50 + 62 * Math.cos(ang)}%`;
       att.style.top = `${50 + 62 * Math.sin(ang)}%`;
-      att.style.fontSize = `${16 + lvl * 8}px`;
       if (lvl > 1) att.appendChild(h("b", "", `${lvl}`));
       subject.appendChild(att);
     });
@@ -245,7 +245,8 @@ export function showLab(root, day, onRelease) {
       const move = (ev) => {
         if (ev.pointerId !== pid) return;
         if (!ghost && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) {
-          ghost = h("div", "dl-ghost", getAugment(id).icon);
+          ghost = h("div", "dl-ghost");
+          ghost.appendChild(iconEl(id, getAugment(id).tier, 2));
           document.body.appendChild(ghost);
         }
         if (ghost) {

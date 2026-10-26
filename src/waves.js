@@ -12,7 +12,7 @@
 //   R4  boss hp 900 (1500 made the final wall too steep), hp growth 1.40 per tier.   clear 1.7% / 10% / 0; share 0.35.
 //   R5  dmg growth 1.14 per tier.   clear 1.7% / 13% / 1.7%; augments 12 / 10 / 5; share 0.34 (saveForBig still starves on rerolls and prices).
 //   R6  PRICE_GROWTH 1.15.   clear 3.3% / 22% / 3.3%; augments 12 / 11 / 7; share 0.27 (random over the limit, greedy has too many augments).
-//   R7  SHOP_BASE 70/100/100/250 (commons and rares scarcer, prismatics cheaper for saveForBig).   FINAL:
+//   R7  SHOP_BASE 70/100/100/250 (commons and rares scarcer, prismatics cheaper for saveForBig).   (superseded by the FINAL at the end of this block)
 //          clear random 1.7% / greedyCheap 10% / saveForBig 10%; median augments (tier 6+) 11 / 9 / 7; challenge share 0.31 (1.8 won per run);
 //          max build 23 levels of 36; god build clears 10 of 10 days, endless 96-258 s; median clear 245 s.
 //   Review round (3 seeds = 90 runs per strategy; real price ladder rare < prismatic >= 1.25x rare; pooled augments median; income test):
@@ -21,7 +21,7 @@
 //   F4  SHOP_BASE 75/92/125/250 + PRICE_GROWTH 1.12: 1.1% / 14% / 5.6%; augments 12 / 10 / 7.  F5  COIN_GROWTH 1.24: random 4.4%, reverted.
 //   F6  SHOP_BASE 85/100/135/270, 105/115/150/300: pricier commons did not lower greedy augments (pods and lab fill) and starved saveForBig.
 //   F7  START_CREDITS 8: saveForBig 3.3%, augments 5; reverted.  COIN_GROWTH 1.14: saveForBig 0%; reverted to 1.2.
-//   F8  PRICE_GROWTH 1.06: random 2.2% (2 of 90, on the bound).   FINAL: SHOP_BASE 95/110/145/290, PRICE_GROWTH 1.08, COIN_GROWTH 1.2,
+//   F8  PRICE_GROWTH 1.06: random 2.2% (2 of 90, on the bound).   (superseded) SHOP_BASE 95/110/145/290, PRICE_GROWTH 1.08, COIN_GROWTH 1.2,
 //       dmg growth 1.12, rerollCost 10 x scale, START_CREDITS 10:
 //       clear random 1.1% (1 of 90) / greedyCheap 11% / saveForBig 5.6%; median augments (tier 6+) 10 / 9 / 7 (random / greedy / saveForBig, n 16/23/15),
 //       pooled good 8; challenge share 0.32; median tier income (tiers 1-4) 139, a tier-4 mythic costs 365 = 2.6 tiers; max build 23 levels;
@@ -35,7 +35,7 @@
 //       frenzy 140, collector 155, closeCall 155, keepAway 180), boss coins 40 -> 25. Easier runs kill more, so share barely moved until prices rose:
 //       PRICE_GROWTH 1.08 -> 1.18 (1.11 / 1.15 / 1.22 swept: augments 10-11 at <= 1.15, saveForBig 2.2% at >= 1.20; lunger coins stay 2, a test pins them).
 //       Rounds tried: rewards x1.25 + lunger share 0.3: share 0.396, random 5.6%; x1.15 + boss 25 + PG 1.08: share 0.41 but augments 16; lunger share 0.5: greedy augments 15.
-//       FINAL (seeds 1-3, 90 runs): clear random 1.1% / greedyCheap 8.9% / saveForBig 5.6%; pooled median augments 10 (greedy 11, saveForBig 8);
+//       (superseded by the hit-feedback retune below) seeds 1-3, 90 runs: clear random 1.1% / greedyCheap 8.9% / saveForBig 5.6%; pooled median augments 10 (greedy 11, saveForBig 8);
 //       finite challenge share 0.424; median tier income 195 (mythic at tier 4 costs ~2.3 tiers); max build 31 levels; god build 10 of 10 clears,
 //       endless tier 21-23, endless 353-411 s.
 //   Hit feedback (art Task 5): shot hits now flinch (0.08 s stop) and knock back 4 units, which made the player stronger. Measured (seeds 1-3, 90 runs) before -> after:

@@ -55,6 +55,9 @@ async function markerSlots(base, sheet) {
   return slotsFromMarkers(g.getImageData(0, 0, c.width, c.height).data, c.width, sheet.frameW, sheet.frameH, sheet.frames);
 }
 
+// Resolves when p settles or after ms, whichever is first (never rejects).
+export const settleOrTimeout = (p, ms) => new Promise((res) => { const t = setTimeout(res, ms); Promise.resolve(p).then(() => { clearTimeout(t); res(); }, () => { clearTimeout(t); res(); }); });
+
 export async function loadAssets(base = "assets/") {
   try {
     const res = await fetch(base + "manifest.json");
@@ -79,8 +82,8 @@ export const getSheet = (name) => sheets.get(name) || null;
 // Loaded sheet names starting with prefix, sorted (so callers can discover variants, e.g. "world/floor_").
 export const sheetNames = (prefix) => [...sheets.keys()].filter((n) => n.startsWith(prefix)).sort();
 
-// Draws frame (frame % frames) with its anchor on (x, y); 2 art px = 1 world unit. Returns false when the sheet isn't loaded.
 export const SPRITE_K = 0.5; // art px -> arena units
+// Draws frame (frame % frames) with its anchor on (x, y); 2 art px = 1 world unit. Returns false when the sheet isn't loaded.
 export function drawSprite(ctx, name, frame, x, y, { flip = false, scale = 1, alpha = 1 } = {}) {
   const s = getSheet(name);
   if (!s) return false;

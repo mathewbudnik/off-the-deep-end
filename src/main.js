@@ -17,7 +17,7 @@ import { showReward } from "./ui/reward.js";
 import { showFinalChoice } from "./ui/final.js";
 import { buyFromPod } from "./pods.js";
 import { PALETTE } from "./render/palette.js";
-import { loadAssets } from "./render/assets.js";
+import { loadAssets, settleOrTimeout } from "./render/assets.js";
 import { createFx, fxEvents, fxUpdate } from "./render/fx.js";
 import { hash, mulberry } from "./rng.js";
 import { freezeAfter, shakeFor, shakeOffset } from "./render/feel.js";
@@ -32,7 +32,10 @@ try { backend = dev || (sim && params.has("fresh")) ? undefined : window.localSt
 const storage = createStorage(backend);
 const game = createGame(key, storage);
 
-loadAssets().then(() => applyUiArt()); // optional art: sprites appear as they load; UI frame/button/tile art is applied once all sheets are in
+// Optional art: sprites appear as they load; UI frame/button/tile art is applied once all sheets are in.
+// The lab (first screen) is built only after assets settle (max 1.5 s) so its card icons are the pixel art, not emoji.
+let assetsReady = false;
+settleOrTimeout(loadAssets().then(() => applyUiArt()), 1500).then(() => { assetsReady = true; sync(); });
 const cv = document.getElementById("cv");
 const ui = document.getElementById("ui");
 const ctx = cv.getContext("2d");
@@ -64,6 +67,7 @@ window.addEventListener("resize", resize);
 let shown = null, screen = null;
 function sync() {
   if (game.state === shown) return;
+  if (game.state === "lab" && !assetsReady) return;
   shown = game.state;
   screen?.destroy();
   screen = null;
@@ -122,7 +126,7 @@ function frame(dt) {
   if (!w) return;
   if (fxFor !== w) { fx = createFx(hash(w.day.seedKey + "|fx")); shakeRng = mulberry(hash(w.day.seedKey + "|shake")); fxFor = w; }
   const now = performance.now() / 1000;
-  if (dt > 0 && now >= freeze.until && (game.state === "fight" || game.state === "endless")) game.step(dt, readInput());
+  if (dt > 0 && (sim || now >= freeze.until) && (game.state === "fight" || game.state === "endless")) game.step(dt, readInput());
   freeze = freezeAfter(freeze, w.events.kills, now); // read before fxEvents drains them
   const sk = shakeFor(w.events.kills);
   if (sk) shake = { ...sk, at: now };

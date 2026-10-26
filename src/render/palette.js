@@ -5,6 +5,7 @@ export const PALETTE = {
   world: { abyss: "#0B0A1F", deep: "#15133A", plate: "#232055", edge: "#2F2B6B", sheen: "#3A4C8F" },
   mutant: ["#6F5A86", "#4D3F63", "#5E6B8A", "#CDBFAE", "#B08F8A", "#9C93B5"],
   hope: { peach: "#FFB59A", pink: "#FF9EC7", orange: "#FFB36B" },
+  flash: "#FFFFFF", // neutral white hit flash
   danger: "#F4E04D",
   siren: "#FF4058",
   term: { text: "#C9B8FF", panel: "#0E0C26" },

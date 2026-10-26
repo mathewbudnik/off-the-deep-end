@@ -175,3 +175,14 @@ test("shakeOffset: within amplitude, decays to null, deterministic per seed", ()
   assert.equal(shakeOffset(sh, 1.25, mulberry(1)), null);
   assert.equal(shakeOffset(sh, 2, mulberry(1)), null);
 });
+
+test("settleOrTimeout resolves on settle, on reject, or at the timeout", async () => {
+  const { settleOrTimeout } = await import("../src/render/assets.js");
+  const t0 = Date.now();
+  await settleOrTimeout(Promise.resolve(), 1000);
+  await settleOrTimeout(Promise.reject(new Error("x")), 1000);
+  assert.ok(Date.now() - t0 < 500, "settled promises resolve immediately");
+  const t1 = Date.now();
+  await settleOrTimeout(new Promise(() => {}), 40);
+  assert.ok(Date.now() - t1 >= 30, "a pending promise resolves at the timeout");
+});
