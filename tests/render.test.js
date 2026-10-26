@@ -123,3 +123,18 @@ test("pieceAnchor uses the manifest slot, else a default, and mirrors when flipp
   assert.deepEqual(pieceAnchor({ ...base, slots: undefined }, 0, "armR"), [8, -14]);
   assert.deepEqual(pieceAnchor({ ...base, slots: undefined }, 0, "armR", true), [-8, -14]);
 });
+
+import { enemyAnim } from "../src/render/anim.js";
+test("enemyAnim picks flinch > lunger mode > move > idle", () => {
+  const w = { t: 1 }, e = { x: 10, y: 10, mode: "chase", stunT: 0 };
+  assert.equal(enemyAnim(e, w).name, "idle");
+  e.x = 5; w.t = 1.1;
+  let a = enemyAnim(e, w); assert.equal(a.name, "move"); assert.equal(a.flip, true);
+  w.t = 1.2; a = enemyAnim(e, w); assert.equal(a.name, "idle"); assert.equal(a.flip, true); // standing keeps facing
+  e.x = 9; e.mode = "windup"; assert.equal(enemyAnim(e, w).name, "windup");
+  e.mode = "lunge"; assert.equal(enemyAnim(e, w).name, "lunge");
+  e.mode = "recover"; assert.equal(enemyAnim(e, w).name, "recover");
+  e.x = 12; e.stunT = 0.1; a = enemyAnim(e, w); assert.equal(a.name, "flinch"); assert.equal(a.flip, false);
+  delete e.stunT; e.mode = undefined; w.t = 2; assert.equal(enemyAnim(e, w).name, "idle");
+  w.t = 3; e.x = 20; assert.equal(enemyAnim(e, w).name, "move"); w.t = 3.5; e.x = 21; assert.equal(enemyAnim(e, w).t, 0.5);
+});

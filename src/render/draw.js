@@ -8,6 +8,8 @@ import { CHALLENGE_DEFS } from "../challenges.js";
 import { POD } from "../pods.js";
 import { PALETTE } from "./palette.js";
 import { drawHero } from "./hero.js";
+import { getSheet, drawSprite } from "./assets.js";
+import { frameAt, enemyAnim } from "./anim.js";
 
 const GOLD = PALETTE.hope.peach, TEXT = PALETTE.term.text, HUNT_ESCAPE = 12, HOLD_SECONDS = { holdZone: 6, untouched: 8 }, KEEP_SECONDS = 10, GO_SECONDS = 0.6, FRENZY = { kills: 10, span: 6 };
 
@@ -92,6 +94,8 @@ function drawMarkers(ctx, world) {
   ctx.globalAlpha = 1;
 }
 
+const SHEET_BASE = { swarmer: "swarmer", runner: "runner", lunger: "lunger", marked: "marked_target", boss: "boss_amalgam" };
+
 function drawEnemy(ctx, world, e) {
   const def = ENEMY_TYPES[e.type];
   if (e.mode === "lunge") {
@@ -99,7 +103,11 @@ function drawEnemy(ctx, world, e) {
     ctx.beginPath(); ctx.moveTo(e.x - e.lx * 22, e.y - e.ly * 22); ctx.lineTo(e.x, e.y); ctx.stroke();
     ctx.lineCap = "butt"; ctx.globalAlpha = 1;
   }
-  ctx.fillStyle = def.colour; circle(ctx, e.x, e.y, e.radius); ctx.fill();
+  const a = enemyAnim(e, world), base = `mutants/${SHEET_BASE[e.type] || e.type}`;
+  const name = getSheet(`${base}_${a.name}`) ? `${base}_${a.name}` : `${base}_idle`, sheet = getSheet(name);
+  if (!sheet || !drawSprite(ctx, name, frameAt(sheet, a.t), e.x, e.y, { flip: a.flip })) {
+    ctx.fillStyle = def.colour; circle(ctx, e.x, e.y, e.radius); ctx.fill();
+  }
   if (e.mode === "windup") {
     const k = 1 - e.modeT / def.lunge.windup;
     ctx.globalAlpha = 0.55 + 0.45 * Math.sin(world.t * 40); ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2;
