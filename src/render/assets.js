@@ -76,6 +76,9 @@ export async function loadAssets(base = "assets/") {
 
 export const getSheet = (name) => sheets.get(name) || null;
 
+// Loaded sheet names starting with prefix, sorted (so callers can discover variants, e.g. "world/floor_").
+export const sheetNames = (prefix) => [...sheets.keys()].filter((n) => n.startsWith(prefix)).sort();
+
 // Draws frame (frame % frames) with its anchor on (x, y); 2 art px = 1 world unit. Returns false when the sheet isn't loaded.
 export function drawSprite(ctx, name, frame, x, y, { flip = false, scale = 1, alpha = 1 } = {}) {
   const s = getSheet(name);

@@ -10,6 +10,7 @@ import { PALETTE } from "./palette.js";
 import { drawHero } from "./hero.js";
 import { getSheet, drawSprite } from "./assets.js";
 import { frameAt, enemyAnim } from "./anim.js";
+import { fxDraw } from "./fx.js";
 
 const GOLD = PALETTE.hope.peach, TEXT = PALETTE.term.text, HUNT_ESCAPE = 12, HOLD_SECONDS = { holdZone: 6, untouched: 8 }, KEEP_SECONDS = 10, GO_SECONDS = 0.6, FRENZY = { kills: 10, span: 6 };
 
@@ -177,14 +178,15 @@ function drawHud(ctx, world) {
   drawChallengeHud(ctx, world);
 }
 
-// Draws one frame. `pool` (optional NumberPool) is drawn in arena coordinates.
-export function draw(ctx, world, view, pool) {
+// Draws one frame. `pool` (optional NumberPool) is drawn in arena coordinates; `fx` (optional, fx.js) adds the living station layers.
+export function draw(ctx, world, view, pool, fx) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = PALETTE.world.abyss; ctx.fillRect(0, 0, view.cw, view.ch);
   ctx.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);
   ctx.fillStyle = PALETTE.world.deep; ctx.fillRect(0, 0, ARENA.w, ARENA.h);
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, ARENA.w, ARENA.h); ctx.clip();
+  if (fx) fxDraw(ctx, fx, world, "floor");
   drawEffects(ctx, world);
   drawMarkers(ctx, world);
   for (const e of world.enemies) drawEnemy(ctx, world, e);
@@ -195,6 +197,7 @@ export function draw(ctx, world, view, pool) {
   ctx.fillStyle = PALETTE.hero.hi;
   for (const h of world.helpers) { circle(ctx, h.x, h.y, 4); ctx.fill(); }
   drawHero(ctx, world);
+  if (fx) fxDraw(ctx, fx, world, "over");
   if (pool) pool.draw(ctx);
   drawHud(ctx, world);
   drawGo(ctx, world);

@@ -1,0 +1,85 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createWorld } from "../src/world.js";
+import { buildDay } from "../src/daily.js";
+import { rngFor, hash } from "../src/rng.js";
+import { createFx, fxEvents, fxUpdate, fxDraw, CAPS } from "../src/render/fx.js";
+import { sheetNames } from "../src/render/assets.js";
+import { draw, computeView } from "../src/render/draw.js";
+
+const make = () => {
+  const day = buildDay("2026-10-24");
+  return createWorld(day, new Map(), rngFor(day.seedKey, "run"));
+};
+const fresh = (w) => createFx(hash(w.day.seedKey + "|fx"));
+const kills = (n) => Array.from({ length: n }, (_, i) => ({ x: 20 + (i * 7) % 320, y: 30 + (i * 13) % 580, type: "swarmer", elite: i % 5 === 0 }));
+
+test("particle pools never exceed their caps under 200 kill events", () => {
+  const w = make(), fx = fresh(w);
+  for (let round = 0; round < 5; round++) {
+    w.events.kills.push(...kills(200)); w.events.damage.push(...kills(100));
+    fxEvents(fx, w);
+    for (let i = 0; i < 30; i++) {
+      fxUpdate(fx, 0.05, w);
+      assert.ok(fx.ripples.length <= CAPS.ripples && fx.bubbles.length <= CAPS.bubbles && fx.parts.length <= CAPS.parts
+        && fx.sparks.length <= CAPS.sparks && fx.bursts.length <= CAPS.bursts && fx.stains.length <= CAPS.stains);
+    }
+    w.events.damage.length = 0;
+  }
+  assert.equal(w.events.kills.length, 0);
+});
+
+test("dash pushes nearby debris away and leaves far debris alone", () => {
+  const w = make(), fx = fresh(w);
+  const near = fx.debris[0], far = fx.debris[1];
+  near.x = 100; near.y = 100; far.x = 300; far.y = 500;
+  const nv = [near.vx, near.vy], fv = [far.vx, far.vy];
+  w.events.dash.push({ x: 80, y: 100, dx: 1, dy: 0 });
+  fxEvents(fx, w);
+  assert.ok(near.vx - nv[0] > 20 && Math.abs(near.vy - nv[1]) < 1e-6);
+  assert.deepEqual([far.vx, far.vy], fv);
+  assert.equal(w.events.dash.length, 0);
+});
+
+test("fx is deterministic for the same seed and events", () => {
+  const run = () => {
+    const w = make(), fx = fresh(w);
+    w.player.moving = true;
+    for (let i = 0; i < 40; i++) {
+      if (i % 10 === 0) { w.events.kills.push(...kills(7)); w.events.dash.push({ x: 150, y: 300, dx: 1, dy: 0 }); }
+      fxEvents(fx, w); fxUpdate(fx, 0.05, w);
+    }
+    const { rng, ...state } = fx;
+    return JSON.stringify(state);
+  };
+  assert.equal(run(), run());
+});
+
+test("fx never mutates world fields", () => {
+  const w = make(), fx = fresh(w);
+  w.events.kills.push(...kills(3)); w.events.damage.push({ x: 10, y: 10 });
+  fxEvents(fx, w);
+  w.player.moving = true;
+  const snap = () => JSON.stringify({ ...w, events: { ...w.events, seen: [...w.events.seen] } }), before = snap();
+  for (let i = 0; i < 20; i++) fxUpdate(fx, 0.05, w);
+  assert.equal(snap(), before);
+});
+  w.player.moving = true;
+  const before = JSON.stringify({ ...w, events: { ...w.events, seen: [...w.events.seen] }, player: { ...w.player, moving: false } });
+  w.player.moving = false;
+  for (let i = 0; i < 20; i++) fxUpdate(fx, 0.05, w);
+  assert.equal(JSON.stringify({ ...w, events: { ...w.events, seen: [...w.events.seen] } }), snap);
+  assert.ok(before.length > 0);
+});
+
+test("fxDraw runs on a no-DOM ctx for both layers, and draw accepts fx", () => {
+  const w = make(), fx = fresh(w);
+  const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
+  fxUpdate(fx, 0.1, w);
+  fxDraw(ctx, fx, w, "floor"); fxDraw(ctx, fx, w, "over");
+  draw(ctx, w, computeView(750, 1280), null, fx);
+});
+
+test("sheetNames returns nothing when no sheets are loaded", () => {
+  assert.deepEqual(sheetNames("world/floor_"), []);
+});

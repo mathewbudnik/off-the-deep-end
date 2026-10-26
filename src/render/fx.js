@@ -1,0 +1,243 @@
+// The living flooded station (art-spec section 6): floor, walls, siren, caustics, ripples, bubbles, debris, leaks, sparks, stains, death bursts.
+// Visual only: fx reads the world and never writes to it. Each effect draws a sprite when its sheet is loaded, else a shape in PALETTE colours.
+// All randomness is mulberry(seed), seed = hash(seedKey + "|fx"). Canvases (static floor layer, stain decal) are browser-only and kept outside the fx state.
+import { ARENA } from "../world.js";
+import { hash, mulberry } from "../rng.js";
+import { PALETTE } from "./palette.js";
+import { drawSprite, getSheet, sheetNames } from "./assets.js";
+import { frameAt } from "./anim.js";
+
+export const CAPS = { ripples: 40, bubbles: 60, leak: 30, sparks: 20, bursts: 24, parts: 64, stains: 48 };
+const W = ARENA.w, H = ARENA.h, TILE = 16, STAIN_LIFE = 20, SIREN = { x: W / 2, y: -10, speed: 1.5, half: 0.3, len: 760 };
+const TAU = Math.PI * 2;
+const gfx = new WeakMap(); // fx -> { floor, floorSig, decal, fadeT }
+
+const cap = (a, n) => { if (a.length > n) a.splice(0, a.length - n); };
+const okXY = (e) => e && Number.isFinite(e.x) && Number.isFinite(e.y);
+const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); };
+
+export function createFx(seed) {
+  const rng = mulberry(typeof seed === "string" ? hash(seed) : seed >>> 0), r = (a, b) => a + (b - a) * rng();
+  const fx = { rng, t: 0, stepT: 0, bubbleT: 0, tankT: 0, sparkT: r(2, 4), sigT: 0, ripples: [], bubbles: [], bursts: [], parts: [], sparks: [], stains: [], stainCount: 0 };
+  fx.tiles = Array.from({ length: Math.ceil(W / TILE) * Math.ceil(H / TILE) }, rng);
+  fx.pools = Array.from({ length: 5 }, () => ({ x: r(40, W - 40), y: r(60, H - 60), rx: r(20, 40), ry: r(10, 22) }));
+  fx.wall = [];
+  const cols = Math.ceil(W / TILE), rows = Math.ceil(H / TILE);
+  for (let i = 0; i < cols; i++) for (const y of [0, H - TILE]) fx.wall.push({ x: Math.min(i * TILE, W - TILE), y, win: i > 0 && i < cols - 1 && rng() < 0.14 });
+  for (let j = 1; j < rows - 1; j++) for (const x of [0, W - TILE]) fx.wall.push({ x, y: j * TILE, win: rng() < 0.14 });
+  fx.blobs = Array.from({ length: 4 }, () => ({ x: r(60, W - 60), y: r(80, H - 80), r: r(90, 150), ph: r(0, TAU), sp: r(0.05, 0.12) }));
+  fx.debris = Array.from({ length: 14 }, () => {
+    const a = r(0, TAU), s = r(2, 6);
+    return { x: r(20, W - 20), y: r(30, H - 30), dx: Math.cos(a) * s, dy: Math.sin(a) * s, vx: 0, vy: 0, rot: r(0, TAU), vr: r(-0.4, 0.4), size: r(5, 9), u: rng() };
+  });
+  for (const d of fx.debris) { d.vx = d.dx; d.vy = d.dy; }
+  fx.leaks = Array.from({ length: 2 }, (_, i) => {
+    const left = i === 0, y = r(120, H - 120);
+    return { x: left ? 6 : W - 6, y, ang: (left ? 0 : Math.PI) + r(-0.35, 0.35), t: r(0, 0.1) };
+  });
+  fx.panel = { x: r(50, W - 50), y: TILE };
+  return fx;
+}
+
+const push = (list, item, n) => { list.push(item); cap(list, n); };
+
+// Ripples + death bursts + stains + debris blasts from kills; debris pushes from dashes; hit ripples from damage events (left for the number pool).
+export function fxEvents(fx, world) {
+  const ev = world.events;
+  for (const e of ev.damage) if (okXY(e)) push(fx.ripples, { x: e.x, y: e.y, age: 0, life: 0.7, r: 14 }, CAPS.ripples);
+  for (const k of ev.kills) {
+    if (!okXY(k)) continue;
+    push(fx.ripples, { x: k.x, y: k.y, age: 0, life: 1, r: k.elite ? 44 : 30 }, CAPS.ripples);
+    push(fx.bursts, { x: k.x, y: k.y, age: 0 }, CAPS.bursts);
+    if (!getSheet("world/fx_death_burst")) for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU + fx.rng() * 0.6, s = 25 + fx.rng() * 25;
+      push(fx.parts, { x: k.x, y: k.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, age: 0, life: 0.5, r: 2 + fx.rng() * 1.5 }, CAPS.parts);
+    }
+    push(fx.stains, { x: k.x, y: k.y, u: fx.rng() }, CAPS.stains);
+    fx.stainCount++;
+    for (let i = 0; i < 2; i++) push(fx.bubbles, { x: k.x + (fx.rng() - 0.5) * 16, y: k.y, vy: -(18 + fx.rng() * 14), wob: fx.rng() * TAU, r: 1.5 + fx.rng() * 1.5 }, CAPS.bubbles);
+    scatter(fx, k.x, k.y, 60, 70);
+  }
+  for (const d of ev.dash) if (okXY(d)) scatter(fx, d.x, d.y, 40, 90);
+  ev.kills.length = 0;
+  ev.dash.length = 0;
+}
+
+function scatter(fx, x, y, radius, speed) {
+  for (const d of fx.debris) {
+    const dx = d.x - x, dy = d.y - y, dist = Math.hypot(dx, dy);
+    if (dist >= radius) continue;
+    const k = speed * (1 - dist / radius) + 20, n = dist || 1;
+    d.vx += (dx / n) * k; d.vy += (dy / n) * k; d.vr += (fx.rng() - 0.5) * 3;
+  }
+}
+
+export function fxUpdate(fx, dt, world) {
+  if (!(dt > 0)) return;
+  const p = world.player, rng = fx.rng;
+  fx.t += dt;
+  fx.stepT -= dt; fx.bubbleT -= dt; fx.tankT -= dt; fx.sparkT -= dt;
+  if (p.moving && fx.stepT <= 0) { fx.stepT = 0.22; push(fx.ripples, { x: p.x, y: p.y + 8, age: 0, life: 0.6, r: 10 }, CAPS.ripples); }
+  if (fx.bubbleT <= 0) { fx.bubbleT = 0.15 + rng() * 0.2; push(fx.bubbles, { x: 12 + rng() * (W - 24), y: H - 10, vy: -(14 + rng() * 16), wob: rng() * TAU, r: 1.5 + rng() * 2 }, CAPS.bubbles); }
+  if (fx.tankT <= 0) { fx.tankT = 0.35 + rng() * 0.3; push(fx.bubbles, { x: p.x + (rng() - 0.5) * 6, y: p.y - 10, vy: -(20 + rng() * 14), wob: rng() * TAU, r: 1.5 + rng() }, CAPS.bubbles); }
+  for (const l of fx.leaks) {
+    l.t -= dt;
+    if (l.t > 0) continue;
+    l.t = 0.06;
+    const a = l.ang + (rng() - 0.5) * 0.4, s = 50 + rng() * 30;
+    push(fx.parts, { x: l.x, y: l.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, age: 0, life: 0.4 + rng() * 0.2, r: 2, leak: 1 }, CAPS.parts);
+  }
+  if (fx.sparkT <= 0) {
+    fx.sparkT = 2 + rng() * 2;
+    for (let i = 0; i < 5; i++) push(fx.sparks, { x: fx.panel.x, y: fx.panel.y, vx: (rng() - 0.5) * 60, vy: 10 + rng() * 40, age: 0, life: 0.5 + rng() * 0.4 }, CAPS.sparks);
+  }
+  for (const r of fx.ripples) r.age += dt;
+  fx.ripples = fx.ripples.filter((r) => r.age < r.life);
+  for (const b of fx.bursts) b.age += dt;
+  fx.bursts = fx.bursts.filter((b) => b.age < 0.5);
+  for (const b of fx.bubbles) { b.y += b.vy * dt; b.x += Math.sin(fx.t * 3 + b.wob) * 6 * dt; }
+  fx.bubbles = fx.bubbles.filter((b) => b.y > -6);
+  for (const q of fx.parts) { q.age += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 1 - 2 * dt; q.vy *= 1 - 2 * dt; }
+  fx.parts = fx.parts.filter((q) => q.age < q.life);
+  for (const s of fx.sparks) { s.age += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 120 * dt; }
+  fx.sparks = fx.sparks.filter((s) => s.age < s.life);
+  const relax = Math.min(1, dt * 1.5);
+  for (const d of fx.debris) {
+    d.vx += (d.dx - d.vx) * relax; d.vy += (d.dy - d.vy) * relax;
+    d.x += d.vx * dt; d.y += d.vy * dt; d.rot += d.vr * dt;
+    if (d.x < 10 || d.x > W - 10) { d.vx = -d.vx; d.dx = -d.dx; d.x = Math.min(W - 10, Math.max(10, d.x)); }
+    if (d.y < 10 || d.y > H - 10) { d.vy = -d.vy; d.dy = -d.dy; d.y = Math.min(H - 10, Math.max(10, d.y)); }
+  }
+}
+
+// ---- drawing ----
+const browser = () => typeof document !== "undefined";
+const canvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+
+function paintStatic(g, fx) {
+  const floors = sheetNames("world/floor_"), walls = sheetNames("world/wall_");
+  g.fillStyle = PALETTE.world.deep; g.fillRect(0, 0, W, H);
+  if (floors.length) {
+    const base = floors.find((n) => n.includes("plate")) || floors[0], others = floors.filter((n) => n !== base), cols = Math.ceil(W / TILE);
+    fx.tiles.forEach((u, i) => {
+      const name = u < 0.6 || !others.length ? base : others[Math.floor(((u - 0.6) / 0.4) * others.length) % others.length];
+      drawSprite(g, name, 0, (i % cols) * TILE + TILE / 2, Math.floor(i / cols) * TILE + TILE / 2);
+    });
+  } else {
+    g.fillStyle = PALETTE.world.plate; g.fillRect(0, 0, W, H);
+    g.strokeStyle = PALETTE.world.edge; g.lineWidth = 1; g.beginPath();
+    for (let x = 0; x <= W; x += 32) { g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, H); }
+    for (let y = 0; y <= H; y += 32) { g.moveTo(0, y + 0.5); g.lineTo(W, y + 0.5); }
+    g.stroke();
+    g.fillStyle = PALETTE.world.deep; g.globalAlpha = 0.55;
+    for (const p of fx.pools) { g.beginPath(); g.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, TAU); g.fill(); }
+    g.globalAlpha = 1;
+  }
+  const win = walls.find((n) => n.includes("window")), bulk = walls.find((n) => !n.includes("window")) || win;
+  if (walls.length) {
+    for (const t of fx.wall) drawSprite(g, t.win && win ? win : bulk, 0, t.x + TILE / 2, t.y + TILE / 2);
+  } else {
+    g.fillStyle = PALETTE.world.abyss;
+    g.fillRect(0, 0, W, 10); g.fillRect(0, H - 10, W, 10); g.fillRect(0, 0, 10, H); g.fillRect(W - 10, 0, 10, H);
+    g.fillStyle = PALETTE.world.edge;
+    for (const t of fx.wall) if (t.win) {
+      if (t.y === 0) g.fillRect(t.x + 2, 2, 12, 5); else if (t.y === H - TILE) g.fillRect(t.x + 2, H - 7, 12, 5);
+      else if (t.x === 0) g.fillRect(2, t.y + 2, 5, 12); else g.fillRect(W - 7, t.y + 2, 5, 12);
+    }
+  }
+}
+
+// Static floor + walls rendered once per set of loaded world sheets (browser). Without a DOM, paints straight to ctx.
+function drawFloor(ctx, fx) {
+  if (!browser()) { paintStatic(ctx, fx); return; }
+  let s = gfx.get(fx);
+  if (!s) gfx.set(fx, s = { floor: null, sig: null, decal: null, fadeT: 0 });
+  if (!s.floor || fx.t >= fx.sigT) {
+    fx.sigT = fx.t + 1;
+    const sig = sheetNames("world/").join();
+    if (sig !== s.sig || !s.floor) {
+      s.sig = sig; s.floor = canvas(W * 2, H * 2);
+      const g = s.floor.getContext("2d"); g.scale(2, 2); paintStatic(g, fx);
+    }
+  }
+  ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(s.floor, 0, 0, W, H); ctx.restore();
+}
+
+function drawStains(ctx, fx) {
+  if (!browser()) return;
+  let s = gfx.get(fx);
+  if (!s) gfx.set(fx, s = { floor: null, sig: null, decal: null, fadeT: 0 });
+  if (!s.decal) { s.decal = canvas(W * 2, H * 2); s.decal.getContext("2d").scale(2, 2); }
+  const g = s.decal.getContext("2d"), names = sheetNames("world/decal_");
+  for (const st of fx.stains.splice(0)) {
+    g.save(); g.globalAlpha = 0.5;
+    if (names.length) drawSprite(g, names[Math.floor(st.u * names.length)], 0, st.x, st.y, { alpha: 1 });
+    else { g.fillStyle = PALETTE.mutant[1]; g.beginPath(); g.ellipse(st.x, st.y, 8 + st.u * 6, 5 + st.u * 4, st.u * TAU, 0, TAU); g.fill(); }
+    g.restore();
+  }
+  if (fx.t - s.fadeT >= 0.5) {
+    s.fadeT = fx.t;
+    g.save(); g.globalCompositeOperation = "destination-out"; g.globalAlpha = 0.5 / STAIN_LIFE * 2; g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.restore();
+  }
+  ctx.save(); ctx.globalAlpha = 0.6; ctx.imageSmoothingEnabled = false; ctx.drawImage(s.decal, 0, 0, W, H); ctx.restore();
+}
+
+function drawDebris(ctx, fx) {
+  const props = sheetNames("world/prop_");
+  for (const d of fx.debris) {
+    ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot);
+    if (!props.length || !drawSprite(ctx, props[Math.floor(d.u * props.length)], 0, 0, 0, { alpha: 0.9 })) {
+      ctx.globalAlpha = 0.8; ctx.fillStyle = d.u < 0.5 ? PALETTE.world.edge : PALETTE.mutant[1];
+      ctx.fillRect(-d.size / 2, -d.size / 3, d.size, d.size * 0.66);
+    }
+    ctx.restore();
+  }
+}
+
+function drawBubble(ctx, b) {
+  if (drawSprite(ctx, "world/fx_bubble", 0, b.x, b.y, { scale: b.r / 3, alpha: 0.7 })) return;
+  ctx.globalAlpha = 0.55; ctx.strokeStyle = PALETTE.term.text; ctx.lineWidth = 1; circle(ctx, b.x, b.y, b.r); ctx.stroke();
+}
+
+export function fxDraw(ctx, fx, world, layer) {
+  ctx.save();
+  if (layer === "floor") {
+    drawFloor(ctx, fx);
+    drawStains(ctx, fx);
+    ctx.fillStyle = PALETTE.world.sheen;
+    for (const b of fx.blobs) {
+      const x = b.x + Math.sin(fx.t * b.sp * 4 + b.ph) * 30, y = b.y + Math.cos(fx.t * b.sp * 3 + b.ph) * 30;
+      for (const k of [1, 0.7, 0.4]) { ctx.globalAlpha = 0.02; circle(ctx, x, y, b.r * k); ctx.fill(); }
+    }
+    drawDebris(ctx, fx);
+    ctx.strokeStyle = PALETTE.term.text; ctx.lineWidth = 1;
+    for (const r of fx.ripples) {
+      const k = r.age / r.life;
+      ctx.globalAlpha = 0.3 * (1 - k); ctx.beginPath(); ctx.ellipse(r.x, r.y, 4 + r.r * k, (4 + r.r * k) * 0.55, 0, 0, TAU); ctx.stroke();
+    }
+  } else {
+    for (const b of fx.bubbles) drawBubble(ctx, b);
+    for (const b of fx.bursts) {
+      const sh = getSheet("world/fx_death_burst");
+      if (sh) drawSprite(ctx, "world/fx_death_burst", frameAt(sh, b.age), b.x, b.y);
+    }
+    for (const q of fx.parts) {
+      const k = q.age / q.life;
+      if (q.leak) {
+        const sh = getSheet("world/fx_steam_puff");
+        if (sh && drawSprite(ctx, "world/fx_steam_puff", Math.floor(k * sh.frames), q.x, q.y, { alpha: 0.7 * (1 - k) })) continue;
+        ctx.fillStyle = PALETTE.world.sheen;
+      } else ctx.fillStyle = PALETTE.mutant[1];
+      ctx.globalAlpha = 0.7 * (1 - k); circle(ctx, q.x, q.y, q.r); ctx.fill();
+    }
+    ctx.fillStyle = PALETTE.term.text;
+    for (const s of fx.sparks) { ctx.globalAlpha = 1 - s.age / s.life; ctx.fillRect(s.x - 1, s.y - 1, 2, 2); }
+    const a = fx.t * SIREN.speed;
+    ctx.globalAlpha = 0.1; ctx.fillStyle = PALETTE.siren;
+    ctx.beginPath(); ctx.moveTo(SIREN.x, SIREN.y);
+    ctx.lineTo(SIREN.x + Math.cos(a - SIREN.half) * SIREN.len, SIREN.y + Math.sin(a - SIREN.half) * SIREN.len);
+    ctx.lineTo(SIREN.x + Math.cos(a + SIREN.half) * SIREN.len, SIREN.y + Math.sin(a + SIREN.half) * SIREN.len);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}

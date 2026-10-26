@@ -17,6 +17,8 @@ import { showFinalChoice } from "./ui/final.js";
 import { buyFromPod } from "./pods.js";
 import { PALETTE } from "./render/palette.js";
 import { loadAssets } from "./render/assets.js";
+import { createFx, fxEvents, fxUpdate } from "./render/fx.js";
+import { hash } from "./rng.js";
 
 const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -111,17 +113,21 @@ function syncPodBar(w) {
 }
 
 // ---- frame loop ----
+let fx = null, fxFor = null;
 function frame(dt) {
   const w = game.world;
   if (!w) return;
+  if (fxFor !== w) { fx = createFx(hash(w.day.seedKey + "|fx")); fxFor = w; }
   if (dt > 0 && (game.state === "fight" || game.state === "endless")) game.step(dt, readInput());
+  fxEvents(fx, w);
   for (const ev of w.events.damage) pool.spawn(ev);
   w.events.damage.length = 0;
   pool.update(dt);
+  fxUpdate(fx, dt, w);
   if (w.events.firstReaction) { showBanner(w.events.firstReaction); w.events.firstReaction = null; }
   if (w.events.challenge) { w.hud = { since: w.t, kind: w.events.challenge.status }; w.events.challenge = null; }
   syncPodBar(w);
-  draw(ctx, w, view, pool);
+  draw(ctx, w, view, pool, fx);
   if (dpr) drawStick(ctx, readInput.stick, readInput.stickRadius, dpr);
   sync();
 }
