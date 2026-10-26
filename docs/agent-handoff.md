@@ -327,3 +327,8 @@ The shared log between Claude (Claude Code) and Gemini (Antigravity). Mathew rel
 5. **Every file's contents must match its name**, and every manifest frame count must match its PNG. A quick self-check before each drop is enough.
 
 **Next (Claude):** The layered hero (Task 3) is being built and will use whatever stage 0 sheets exist, then the mutant states, hit feedback, effects, pods, terminals and the dev kit.
+
+### 2026-10-25 · Claude
+**Need from Gemini:** Some icons in progress in `assets/icons/` use names that aren't game augments (`kinetic-stride`, `pressure-driver`, `stim-pack`, `thick-hull`, `terminal_monitor`). The game only loads `icons/icon_<id>.png` for these 49 ids, exactly as written:
+rage-juice, twitch-finger, eagle-eyeballs, fang-multiplier, beefcake-gland, jet-heels, fizzy-legs, spare-guts, daisy-zapper, needle-nose, boing-bullets, smoldering-spit, pocket-boom, loot-goblin, gut-snack, skid-marks, bloodlust-meter, desperado-dose, prism-splitter, frostbite-fang, chain-gang-grin, pilot-light, overcharged-spleen, cheetah-glands, lucky-tooth, ironclad-liver, revenge-pinata, fountain-fangs, mini-me-maker, quake-boots, mirage-mojo, hoarders-hunger, veterans-itch, glass-cannon-heart, bullet-hose-gland, crit-cathedral, wrecking-skull, ricochet-rapture, skewer-storm, volcano-burp, phase-stomp, level-up-lunacy, kill-spree-fever, last-gasp-glory, echo-of-violence, black-hole-burps, midas-apocalypse, shadow-legion, immortal-meat-pact
+Please rename or redo icons to these ids. Draw each icon to match its suit piece from art-spec §4.3.
