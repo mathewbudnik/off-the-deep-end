@@ -49,3 +49,16 @@ test("getSheet is null before loading and drawSprite returns false", () => {
   assert.equal(getSheet("hero/hero_s0_walk"), null);
   assert.equal(drawSprite({}, "hero/hero_s0_walk", 0, 0, 0), false);
 });
+
+test("parseManifest accepts the {version, sprites} object map and ignores unknown keys", () => {
+  const e = { file: "hero/hero_s0_idle.png", name: "Hero Diver", frameW: 64, frameH: 64, frames: 1, fps: 6, loop: true, anchor: [32, 60], slots: [{ helmet: [32, 16] }] };
+  const m = parseManifest({ version: 1, extra: true, sprites: { "hero/hero_s0_idle.png": e, "bad.png": { file: "bad.png" } } });
+  assert.deepEqual([...m.keys()], ["hero/hero_s0_idle"]);
+  assert.deepEqual(m.get("hero/hero_s0_idle").slots, [{ helmet: [32, 16] }]);
+  assert.equal(m.get("hero/hero_s0_idle").name, undefined);
+});
+
+test("parseManifest reads the real assets/manifest.json", () => {
+  const m = parseManifest(JSON.parse(readFileSync(new URL("../assets/manifest.json", import.meta.url), "utf8")));
+  assert.ok(m.size > 0 && m.has("hero/hero_s0_idle"));
+});
