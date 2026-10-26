@@ -62,3 +62,50 @@ test("parseManifest reads the real assets/manifest.json", () => {
   const m = parseManifest(JSON.parse(readFileSync(new URL("../assets/manifest.json", import.meta.url), "utf8")));
   assert.ok(m.size > 0 && m.has("hero/hero_s0_idle"));
 });
+
+import { AUGMENT_SLOTS, SLOT_ORDER, mutationStage, heroLayers } from "../src/render/hero.js";
+import { heroAnim } from "../src/render/anim.js";
+import { AUGMENTS } from "../src/augments.js";
+
+test("AUGMENT_SLOTS covers every augment", () => {
+  assert.deepEqual(Object.keys(AUGMENT_SLOTS).sort(), AUGMENTS.map((a) => a.id).sort());
+  const slots = new Set(["helmet", "armL", "armR", "back", "legs", "aura"]);
+  for (const s of Object.values(AUGMENT_SLOTS)) assert.ok(slots.has(s), s);
+});
+
+test("mutationStage thresholds", () => {
+  assert.deepEqual([0, 2, 3, 4, 5, 7, 8, 30].map(mutationStage), [0, 0, 1, 1, 2, 2, 3, 3]);
+});
+
+test("heroLayers caps at 2 pieces per slot by rarity, level, recency", () => {
+  // armR: twitch-finger (common), fang-multiplier (common), daisy-zapper (common), prism-splitter (rare), bullet-hose-gland (prismatic)
+  const pieces = (m) => heroLayers(m).filter((l) => l.kind === "piece" && l.slot === "armR").map((l) => l.name);
+  const a = new Map([["twitch-finger", 3], ["fang-multiplier", 1], ["daisy-zapper", 1], ["prism-splitter", 1]]);
+  assert.deepEqual(pieces(a).sort(), ["hero/piece_prism-splitter", "hero/piece_twitch-finger"]); // rare, then highest level
+  const b = new Map([["twitch-finger", 1], ["fang-multiplier", 1], ["daisy-zapper", 1]]);
+  assert.deepEqual(pieces(b).sort(), ["hero/piece_daisy-zapper", "hero/piece_fang-multiplier"]); // equal: the two most recent
+  const c = new Map([["prism-splitter", 3], ["twitch-finger", 1], ["bullet-hose-gland", 1]]);
+  assert.deepEqual(pieces(c).sort(), ["hero/piece_bullet-hose-gland", "hero/piece_prism-splitter"]);
+});
+
+test("heroLayers ignores unknown ids and orders by SLOT_ORDER", () => {
+  const owned = new Map([["not-an-augment", 1], ["eagle-eyeballs", 1], ["rage-juice", 1], ["jet-heels", 1], ["twitch-finger", 1], ["spare-guts", 1], ["desperado-dose", 1]]);
+  const layers = heroLayers(owned, "walk");
+  assert.ok(!layers.some((l) => l.name.includes("not-an-augment")));
+  assert.deepEqual(layers.find((l) => l.kind === "base"), { kind: "base", name: "hero/hero_s0_walk", slot: "base", level: 1 });
+  const idx = layers.map((l) => SLOT_ORDER.indexOf(l.slot));
+  assert.ok(idx.every((v, i) => v >= 0 && (i === 0 || v >= idx[i - 1])));
+  assert.deepEqual(layers.filter((l) => l.kind === "stage").map((l) => l.name).filter((n) => n.startsWith("hero/stage1_")).length, 6); // 6 augments held: stage 2 -> stage1 + stage2 on all 6 slots
+  assert.equal(layers.filter((l) => l.kind === "stage").length, 12);
+  assert.equal(heroLayers(new Map()).length, 1);
+});
+
+test("heroAnim priorities", () => {
+  const w = { dashLeft: 0, player: { hp: 5, hurtT: Infinity, moving: false } };
+  assert.equal(heroAnim(w).name, "idle");
+  w.player.moving = true; assert.equal(heroAnim(w).name, "walk");
+  w.dashLeft = 0.1; assert.equal(heroAnim(w).name, "dash");
+  w.player.hurtT = 0.1; assert.equal(heroAnim(w).name, "hit");
+  w.player.hp = 0; assert.equal(heroAnim(w).name, "death");
+  w.player.hurtT = 0.2; w.player.hp = 5; assert.equal(heroAnim(w).name, "dash");
+});

@@ -1,13 +1,13 @@
 // Canvas drawing: shapes only, coloured from PALETTE. The 360x640 logical arena is scaled to fit the canvas (letterboxed).
-// Player mint suit with each owned augment's icon orbiting it (bigger at higher level);
+// The hero is drawn by hero.js (layered suit, or a mint circle without art);
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
-import { getAugment } from "../augments.js";
 import { ARENA } from "../world.js";
 import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER } from "../waves.js";
 import { formatTime } from "../ui/lab.js";
 import { CHALLENGE_DEFS } from "../challenges.js";
 import { POD } from "../pods.js";
 import { PALETTE } from "./palette.js";
+import { drawHero } from "./hero.js";
 
 const GOLD = PALETTE.hope.peach, TEXT = PALETTE.term.text, HUNT_ESCAPE = 12, HOLD_SECONDS = { holdZone: 6, untouched: 8 }, KEEP_SECONDS = 10, GO_SECONDS = 0.6, FRENZY = { kills: 10, span: 6 };
 
@@ -57,24 +57,6 @@ function drawEffects(ctx, world) {
     }
   }
   ctx.globalAlpha = 1;
-}
-
-function drawPlayer(ctx, world) {
-  const p = world.player;
-  if (world.iframes > 0) ctx.globalAlpha = 0.55;
-  ctx.fillStyle = PALETTE.hero.main; circle(ctx, p.x, p.y, 10); ctx.fill();
-  ctx.strokeStyle = PALETTE.hero.hi; ctx.lineWidth = 2; ctx.stroke();
-  ctx.globalAlpha = 1;
-  const ids = [...world.owned.keys()];
-  ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ids.forEach((id, i) => {
-    const a = getAugment(id);
-    if (!a) return;
-    const lvl = world.owned.get(id);
-    const ang = world.t * 1.6 + (i / ids.length) * Math.PI * 2;
-    ctx.font = `${9 + lvl * 3}px system-ui, sans-serif`;
-    ctx.fillText(a.icon, p.x + Math.cos(ang) * (20 + lvl * 2), p.y + Math.sin(ang) * (20 + lvl * 2));
-  });
 }
 
 function drawMarkers(ctx, world) {
@@ -204,7 +186,7 @@ export function draw(ctx, world, view, pool) {
   for (const s of world.enemyShots) { circle(ctx, s.x, s.y, 3.5); ctx.fill(); }
   ctx.fillStyle = PALETTE.hero.hi;
   for (const h of world.helpers) { circle(ctx, h.x, h.y, 4); ctx.fill(); }
-  drawPlayer(ctx, world);
+  drawHero(ctx, world);
   if (pool) pool.draw(ctx);
   drawHud(ctx, world);
   drawGo(ctx, world);

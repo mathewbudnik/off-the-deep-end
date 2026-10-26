@@ -61,7 +61,7 @@ export function createWorld(day, owned, rng) {
   const world = {
     day, rng, spawnRng: rngFor(day.seedKey, "spawns"), owned, t: 0, runTime: 0, tier: 1, tierT: 0, endless: false, endlessT: 0, bossesBeaten: 0, state: "fight",
     tiersSurvived: 0, kills: 0, clearTime: null, bonusMaxHp: 0,
-    wallet: createRunWallet(), player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1 },
+    wallet: createRunWallet(), player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null },
     vip: null, dashCount: 0, lastHurtT: -Infinity, challenge: null, challengeGold: 0, challenges: challengeSchedule(day.seedKey),
@@ -168,6 +168,8 @@ function movePlayer(world, dt, input) {
   const len = Math.hypot(input.mx, input.my);
   const dir = len > 0 ? [input.mx / Math.max(1, len), input.my / Math.max(1, len)] : [0, 0];
   if (len > 0) world.facing = [input.mx / len, input.my / len];
+  p.moving = len > 0;
+  p.hurtT += dt;
   world.dashT = Math.max(0, world.dashT - dt);
   world.iframes = Math.max(0, world.iframes - dt);
   if (input.dash && !world.prevDash && world.dashT <= 0) {
@@ -232,7 +234,7 @@ function moveEnemies(world, dt) {
 function hurtPlayer(world, amount) {
   if (world.iframes > 0) return;
   world.player.hp -= amount;
-  if (amount > 0) world.lastHurtT = world.t;
+  if (amount > 0) { world.lastHurtT = world.t; world.player.hurtT = 0; }
 }
 
 function stepShots(world, dt) {

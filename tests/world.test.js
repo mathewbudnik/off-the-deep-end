@@ -266,3 +266,22 @@ test("a tier start sets world.tierStartT to world.t, also for an endless tier ro
   assert.equal(w.tier, tier + 1);
   assert.equal(w.tierStartT, w.t);
 });
+
+test("player.moving and player.hurtT track input and damage", () => {
+  const w = make(new Map());
+  assert.equal(w.player.hurtT, Infinity);
+  update(w, DT, idle);
+  assert.equal(w.player.moving, false);
+  update(w, DT, { mx: 1, my: 0, dash: false });
+  assert.equal(w.player.moving, true);
+  update(w, DT, idle);
+  assert.equal(w.player.moving, false);
+  spawnEnemy(w, "swarmer", 1, 1);
+  const e = w.enemies[w.enemies.length - 1];
+  e.x = w.player.x; e.y = w.player.y;
+  update(w, DT, idle);
+  assert.ok(w.player.hurtT < 0.2);
+  w.enemies = []; w.enemyShots = [];
+  run(w, 0.5);
+  assert.ok(w.player.hurtT >= 0.2 && Number.isFinite(w.player.hurtT));
+});
