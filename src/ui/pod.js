@@ -3,16 +3,17 @@
 import { getAugment } from "../augments.js";
 import { shopPrice } from "../economy.js";
 import { ensureStyle, h } from "./lab.js";
+import { PALETTE } from "../render/palette.js";
 
 const CSS = `
 .dl-podbar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));
-  background:rgba(15,21,25,.88);pointer-events:auto;box-sizing:border-box;z-index:20;touch-action:manipulation}
+  background:${PALETTE.term.panel}E0;pointer-events:auto;box-sizing:border-box;z-index:20;touch-action:manipulation}
 .dl-podbar .dl-btn{flex:1 1 0;min-width:0;padding:0 4px;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;
   line-height:1.15;overflow:hidden}
 .dl-podbar .pn{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dl-podbar .dl-btn{background:#3a2a1c;color:#f3ebdd}
+.dl-podbar .dl-btn{background:${PALETTE.world.plate};color:${PALETTE.term.text}}
 .dl-podbar .dl-btn:disabled{opacity:.45}
-.dl-podbar .pp{color:#ffcf5a;font-weight:800}`;
+.dl-podbar .pp{color:${PALETTE.hope.peach};font-weight:800}`;
 
 function ensurePodStyle() {
   ensureStyle();

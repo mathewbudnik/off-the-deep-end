@@ -1,0 +1,11 @@
+// Art-spec palette (docs/art-spec.md section 2). Hex values only; used by canvas drawing and the page CSS.
+// Mint is the hero's alone, warm pastels mark hope only, and danger yellow is for wind-ups and enemy shots.
+export const PALETTE = {
+  hero: { main: "#7CF5D0", shade: "#3FC9A4", hi: "#D9FFF3", visor: "#120E2A", glint: "#E8FFFA", tank: "#B9A4FF", tankShade: "#8B76D9" },
+  world: { abyss: "#0B0A1F", deep: "#15133A", plate: "#232055", edge: "#2F2B6B", sheen: "#3A4C8F" },
+  mutant: ["#6F5A86", "#4D3F63", "#5E6B8A", "#CDBFAE", "#B08F8A", "#9C93B5"],
+  hope: { peach: "#FFB59A", pink: "#FF9EC7", orange: "#FFB36B" },
+  danger: "#F4E04D",
+  siren: "#FF4058",
+  term: { text: "#C9B8FF", panel: "#0E0C26" },
+};

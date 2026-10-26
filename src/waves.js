@@ -63,13 +63,13 @@ export const ENDLESS_BOSS_EVERY = 5;
 export const ENDLESS_HARD_AFTER = 180;
 const LUNGER_SHARE = 0.4; // lunger spawns per second as a share of the grunt rate, added on top of it
 
-// Cool colours only (green, teal, cyan): no warm or purple hues.
+// Mutant colours from the art-spec palette (src/render/palette.js): muted violets and greys, never mint or warm.
 export const ENEMY_TYPES = {
-  swarmer: { hp: 25, speed: 75, damage: 8, radius: 9, coins: 1, xp: 1, colour: "#5ee89a" },
-  runner: { hp: 18, speed: 135, damage: 6, radius: 7, coins: 1, xp: 2, colour: "#3fd6c8" },
-  lunger: { hp: 30, speed: 55, damage: 6, radius: 10, coins: 2, xp: 3, colour: "#2fd6b8", lunge: { range: 140, windup: 0.6, speed: 430, time: 0.32, recover: 0.9, damage: 22 } },
-  marked: { hp: 120, speed: 70, damage: 0, radius: 11, coins: 10, xp: 5, colour: "#b8fff0", flees: true },
-  boss: { hp: 900, speed: 45, damage: 25, radius: 34, coins: 25, xp: 50, colour: "#18a8a0" },
+  swarmer: { hp: 25, speed: 75, damage: 8, radius: 9, coins: 1, xp: 1, colour: "#6F5A86" },
+  runner: { hp: 18, speed: 135, damage: 6, radius: 7, coins: 1, xp: 2, colour: "#5E6B8A" },
+  lunger: { hp: 30, speed: 55, damage: 6, radius: 10, coins: 2, xp: 3, colour: "#9C93B5", lunge: { range: 140, windup: 0.6, speed: 430, time: 0.32, recover: 0.9, damage: 22 } },
+  marked: { hp: 120, speed: 70, damage: 0, radius: 11, coins: 10, xp: 5, colour: "#B08F8A", flees: true },
+  boss: { hp: 900, speed: 45, damage: 25, radius: 34, coins: 25, xp: 50, colour: "#4D3F63" },
 };
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));

@@ -1,14 +1,15 @@
-// Canvas drawing: shapes only. The 360x640 logical arena is scaled to fit the canvas (letterboxed).
-// Player warm orange with each owned augment's icon orbiting it (bigger at higher level);
-// enemies cool (colour from their type); shots warm yellow, enemy bullets cyan.
+// Canvas drawing: shapes only, coloured from PALETTE. The 360x640 logical arena is scaled to fit the canvas (letterboxed).
+// Player mint suit with each owned augment's icon orbiting it (bigger at higher level);
+// enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
 import { getAugment } from "../augments.js";
 import { ARENA } from "../world.js";
 import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER } from "../waves.js";
 import { formatTime } from "../ui/lab.js";
 import { CHALLENGE_DEFS } from "../challenges.js";
 import { POD } from "../pods.js";
+import { PALETTE } from "./palette.js";
 
-const GOLD = "#ffcf5a", CREAM = "#f3ebdd", HUNT_ESCAPE = 12, HOLD_SECONDS = { holdZone: 6, untouched: 8 }, KEEP_SECONDS = 10, GO_SECONDS = 0.6, FRENZY = { kills: 10, span: 6 };
+const GOLD = PALETTE.hope.peach, TEXT = PALETTE.term.text, HUNT_ESCAPE = 12, HOLD_SECONDS = { holdZone: 6, untouched: 8 }, KEEP_SECONDS = 10, GO_SECONDS = 0.6, FRENZY = { kills: 10, span: 6 };
 
 // View for a canvas of cw x ch device pixels: uniform scale plus centring offset.
 export function computeView(cw, ch) {
@@ -47,11 +48,11 @@ export function challengeHudText(world) {
 function drawEffects(ctx, world) {
   for (const fx of world.effects) {
     if (fx.kind === "clone") {
-      ctx.globalAlpha = 0.45; ctx.fillStyle = "#ff8a3d"; circle(ctx, fx.x, fx.y, 10); ctx.fill();
+      ctx.globalAlpha = 0.45; ctx.fillStyle = PALETTE.hero.main; circle(ctx, fx.x, fx.y, 10); ctx.fill();
     } else {
       const r = fx.radius || 40;
-      ctx.globalAlpha = 0.22; ctx.fillStyle = fx.colour || "#ff9a3c"; circle(ctx, fx.x, fx.y, r); ctx.fill();
-      ctx.globalAlpha = 0.6; ctx.strokeStyle = fx.kind === "blackHole" ? "#f3ebdd" : fx.colour || "#ff9a3c";
+      ctx.globalAlpha = 0.22; ctx.fillStyle = fx.colour || PALETTE.hero.hi; circle(ctx, fx.x, fx.y, r); ctx.fill();
+      ctx.globalAlpha = 0.6; ctx.strokeStyle = fx.kind === "blackHole" ? TEXT : fx.colour || PALETTE.hero.hi;
       ctx.lineWidth = 1.5; ctx.stroke();
     }
   }
@@ -61,8 +62,8 @@ function drawEffects(ctx, world) {
 function drawPlayer(ctx, world) {
   const p = world.player;
   if (world.iframes > 0) ctx.globalAlpha = 0.55;
-  ctx.fillStyle = "#ff8a3d"; circle(ctx, p.x, p.y, 10); ctx.fill();
-  ctx.strokeStyle = "#ffe2b8"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = PALETTE.hero.main; circle(ctx, p.x, p.y, 10); ctx.fill();
+  ctx.strokeStyle = PALETTE.hero.hi; ctx.lineWidth = 2; ctx.stroke();
   ctx.globalAlpha = 1;
   const ids = [...world.owned.keys()];
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -85,7 +86,7 @@ function drawMarkers(ctx, world) {
       ctx.globalAlpha = 0.9; ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.stroke(); ctx.setLineDash([]);
     }
     if (c.type === "collector") {
-      ctx.fillStyle = CREAM;
+      ctx.fillStyle = PALETTE.hope.pink;
       for (const q of c.canisters) {
         if (q.taken) continue;
         ctx.globalAlpha = c.fadeT < 3 && Math.floor(world.t * 6) % 2 ? 0.25 : 1;
@@ -94,13 +95,13 @@ function drawMarkers(ctx, world) {
     }
   }
   if (world.vip) {
-    ctx.globalAlpha = 1; ctx.fillStyle = CREAM; ctx.strokeStyle = GOLD; ctx.lineWidth = 2;
+    ctx.globalAlpha = 1; ctx.fillStyle = PALETTE.hope.pink; ctx.strokeStyle = GOLD; ctx.lineWidth = 2;
     circle(ctx, world.vip.x, world.vip.y, world.vip.r); ctx.fill(); ctx.stroke();
   }
   const pod = world.pod;
   if (pod) {
-    ctx.globalAlpha = pod.open ? 0.55 : 0.3; ctx.fillStyle = "#ffb25a"; circle(ctx, pod.x, pod.y, POD.radius); ctx.fill();
-    ctx.globalAlpha = 1; ctx.strokeStyle = "#ffb25a"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.globalAlpha = pod.open ? 0.55 : 0.3; ctx.fillStyle = PALETTE.hope.orange; circle(ctx, pod.x, pod.y, POD.radius); ctx.fill();
+    ctx.globalAlpha = 1; ctx.strokeStyle = PALETTE.hope.orange; ctx.lineWidth = 2; ctx.stroke();
     if (pod.life > 1.5 || Math.floor(world.t * 8) % 2) {
       ctx.lineWidth = 3; ctx.beginPath();
       ctx.arc(pod.x, pod.y, POD.radius + 5, -Math.PI / 2, -Math.PI / 2 + Math.max(0, pod.life / POD.life) * Math.PI * 2); ctx.stroke();
@@ -112,14 +113,14 @@ function drawMarkers(ctx, world) {
 function drawEnemy(ctx, world, e) {
   const def = ENEMY_TYPES[e.type];
   if (e.mode === "lunge") {
-    ctx.globalAlpha = 0.6; ctx.strokeStyle = "#e8fffb"; ctx.lineWidth = e.radius; ctx.lineCap = "round";
+    ctx.globalAlpha = 0.6; ctx.strokeStyle = PALETTE.mutant[3]; ctx.lineWidth = e.radius; ctx.lineCap = "round";
     ctx.beginPath(); ctx.moveTo(e.x - e.lx * 22, e.y - e.ly * 22); ctx.lineTo(e.x, e.y); ctx.stroke();
     ctx.lineCap = "butt"; ctx.globalAlpha = 1;
   }
   ctx.fillStyle = def.colour; circle(ctx, e.x, e.y, e.radius); ctx.fill();
   if (e.mode === "windup") {
     const k = 1 - e.modeT / def.lunge.windup;
-    ctx.globalAlpha = 0.55 + 0.45 * Math.sin(world.t * 40); ctx.strokeStyle = "#e8fffb"; ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.55 + 0.45 * Math.sin(world.t * 40); ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2;
     circle(ctx, e.x, e.y, e.radius + 4 + 6 * k); ctx.stroke(); ctx.globalAlpha = 1;
   }
   if (e.type === "marked") {
@@ -134,17 +135,17 @@ function drawChallengeHud(ctx, world) {
   if (h) {
     ctx.strokeStyle = "rgba(0,0,0,0.5)"; ctx.lineWidth = 3; circle(ctx, 15, 50, 7); ctx.stroke();
     ctx.strokeStyle = GOLD; ctx.beginPath(); ctx.arc(15, 50, 7, -Math.PI / 2, -Math.PI / 2 + h.ring * Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = CREAM; ctx.textAlign = "left"; ctx.fillText(`${h.title} · +${h.reward}`, 28, 44);
+    ctx.fillStyle = TEXT; ctx.textAlign = "left"; ctx.fillText(`${h.title} · +${h.reward}`, 28, 44);
     ctx.textAlign = "right"; ctx.fillText(`${Math.ceil(h.timeLeft)}s`, ARENA.w - 8, 44);
   }
   const hud = world.hud, age = hud ? world.t - hud.since : Infinity, c = world.challenge;
   if (c && hud && age >= 0) {
     const def = CHALLENGE_DEFS[c.type];
     ctx.textAlign = "center"; ctx.font = "700 18px system-ui, sans-serif";
-    if (hud.kind === "start" && age < 1.5) { ctx.fillStyle = CREAM; ctx.fillText(def.detail, ARENA.w / 2, 90); }
+    if (hud.kind === "start" && age < 1.5) { ctx.fillStyle = TEXT; ctx.fillText(def.detail, ARENA.w / 2, 90); }
     else if (hud.kind === "won" && age < 1) { ctx.fillStyle = GOLD; ctx.fillText(`+${c.reward}`, ARENA.w / 2, 90 - age * 12); }
     else if (hud.kind === "failed" && age < 1) {
-      ctx.fillStyle = CREAM; ctx.fillText(def.label, ARENA.w / 2, 90);
+      ctx.fillStyle = TEXT; ctx.fillText(def.label, ARENA.w / 2, 90);
       const w = ctx.measureText(def.label).width;
       ctx.fillRect(ARENA.w / 2 - w / 2, 99, w, 2);
     }
@@ -167,21 +168,21 @@ function drawGo(ctx, world) {
 
 function drawHud(ctx, world) {
   const p = world.player;
-  ctx.textBaseline = "top"; ctx.fillStyle = "#f3ebdd"; ctx.font = "700 12px system-ui, sans-serif";
+  ctx.textBaseline = "top"; ctx.fillStyle = TEXT; ctx.font = "700 12px system-ui, sans-serif";
   ctx.textAlign = "left";
   ctx.fillText(world.endless ? `ENDLESS · Tier ${world.tier}` : `Tier ${world.tier}/${FINAL_TIER}`, 8, 8);
   ctx.textAlign = "center";
   const left = world.endless ? world.endlessT : TIER_SECONDS - world.tierT;
   ctx.fillText(formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), ARENA.w / 2, 8);
-  ctx.textAlign = "right"; ctx.fillStyle = "#ffcf5a";
+  ctx.textAlign = "right"; ctx.fillStyle = GOLD;
   ctx.fillText(`${world.wallet.coins.toLocaleString("en-US")} coins`, ARENA.w - 8, 8);
-  ctx.fillStyle = "#3a2218"; ctx.fillRect(8, 26, 110, 7);
-  ctx.fillStyle = "#ff5a3c"; ctx.fillRect(8, 26, 110 * Math.max(0, p.hp / p.maxHp), 7);
-  ctx.textAlign = "left"; ctx.fillStyle = "#f3ebdd"; ctx.fillText(`Lv ${p.level}`, 124, 23);
+  ctx.fillStyle = PALETTE.world.plate; ctx.fillRect(8, 26, 110, 7);
+  ctx.fillStyle = PALETTE.hero.main; ctx.fillRect(8, 26, 110 * Math.max(0, p.hp / p.maxHp), 7);
+  ctx.textAlign = "left"; ctx.fillStyle = TEXT; ctx.fillText(`Lv ${p.level}`, 124, 23);
   const boss = world.enemies.find((e) => e.type === "boss");
   if (boss) {
     ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(40, 58, ARENA.w - 80, 8);
-    ctx.fillStyle = "#18a8a0"; ctx.fillRect(40, 58, (ARENA.w - 80) * Math.max(0, boss.hp / boss.maxHp), 8);
+    ctx.fillStyle = PALETTE.mutant[5]; ctx.fillRect(40, 58, (ARENA.w - 80) * Math.max(0, boss.hp / boss.maxHp), 8);
   }
   drawChallengeHud(ctx, world);
 }
@@ -189,19 +190,19 @@ function drawHud(ctx, world) {
 // Draws one frame. `pool` (optional NumberPool) is drawn in arena coordinates.
 export function draw(ctx, world, view, pool) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = "#0b0d10"; ctx.fillRect(0, 0, view.cw, view.ch);
+  ctx.fillStyle = PALETTE.world.abyss; ctx.fillRect(0, 0, view.cw, view.ch);
   ctx.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);
-  ctx.fillStyle = "#12181d"; ctx.fillRect(0, 0, ARENA.w, ARENA.h);
+  ctx.fillStyle = PALETTE.world.deep; ctx.fillRect(0, 0, ARENA.w, ARENA.h);
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, ARENA.w, ARENA.h); ctx.clip();
   drawEffects(ctx, world);
   drawMarkers(ctx, world);
   for (const e of world.enemies) drawEnemy(ctx, world, e);
-  ctx.fillStyle = "#ffd84a";
+  ctx.fillStyle = PALETTE.hero.hi;
   for (const s of world.shots) { circle(ctx, s.x, s.y, 3); ctx.fill(); }
-  ctx.fillStyle = "#4fe3ff";
+  ctx.fillStyle = PALETTE.danger;
   for (const s of world.enemyShots) { circle(ctx, s.x, s.y, 3.5); ctx.fill(); }
-  ctx.fillStyle = "#f3ebdd";
+  ctx.fillStyle = PALETTE.hero.hi;
   for (const h of world.helpers) { circle(ctx, h.x, h.y, 4); ctx.fill(); }
   drawPlayer(ctx, world);
   if (pool) pool.draw(ctx);
@@ -214,7 +215,7 @@ export function draw(ctx, world, view, pool) {
 export function drawStick(ctx, stick, radius, dpr) {
   if (!stick) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.globalAlpha = 0.35; ctx.strokeStyle = "#f3ebdd"; ctx.fillStyle = "#f3ebdd"; ctx.lineWidth = 2;
+  ctx.globalAlpha = 0.35; ctx.strokeStyle = TEXT; ctx.fillStyle = TEXT; ctx.lineWidth = 2;
   circle(ctx, stick.x0, stick.y0, radius); ctx.stroke();
   const d = Math.hypot(stick.x - stick.x0, stick.y - stick.y0) || 1, k = Math.min(1, radius / d);
   circle(ctx, stick.x0 + (stick.x - stick.x0) * k, stick.y0 + (stick.y - stick.y0) * k, 18); ctx.fill();

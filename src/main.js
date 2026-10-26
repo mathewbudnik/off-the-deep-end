@@ -15,6 +15,7 @@ import { showPodBar, podBarTarget } from "./ui/pod.js";
 import { showReward } from "./ui/reward.js";
 import { showFinalChoice } from "./ui/final.js";
 import { buyFromPod } from "./pods.js";
+import { PALETTE } from "./render/palette.js";
 
 const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -35,9 +36,9 @@ cv.style.touchAction = "none";
 const style = document.createElement("style");
 style.textContent = `
 .dl-banner{position:absolute;left:0;right:0;top:30%;text-align:center;font:900 clamp(32px,10vw,64px)/1 system-ui,sans-serif;
-  color:#ffb25a;text-shadow:0 3px 0 #5a2410,0 0 24px #ff7a45;letter-spacing:.04em;pointer-events:none;animation:dl-banner 1.5s ease-out forwards}
+  color:${PALETTE.hope.orange};text-shadow:0 3px 0 ${PALETTE.world.abyss},0 0 24px ${PALETTE.hope.orange};letter-spacing:.04em;pointer-events:none;animation:dl-banner 1.5s ease-out forwards}
 @keyframes dl-banner{0%{transform:scale(.6);opacity:0}12%{transform:scale(1.15);opacity:1}25%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}
-.dl.dl-final{justify-content:center;align-items:center;gap:12px;background:rgba(15,21,25,.85)}
+.dl.dl-final{justify-content:center;align-items:center;gap:12px;background:${PALETTE.term.panel}D9}
 .dl-final .dl-btn{min-width:220px}`;
 document.head.appendChild(style);
 ensureStyle();

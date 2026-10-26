@@ -4,6 +4,7 @@ import {
   TIER_SECONDS, FINAL_TIER, BOSS_AT, ENDLESS_HARD_AFTER, ENEMY_TYPES,
   tierPlan, bossWave, isBossTier, lungerFrom, endlessPressure, pickType,
 } from '../src/waves.js';
+import { PALETTE } from '../src/render/palette.js';
 import { rngFor } from '../src/rng.js';
 
 const KEY = '2026-10-24';
@@ -199,18 +200,29 @@ test('ENEMY_TYPES is exactly swarmer, runner, lunger, marked, boss with the requ
   assert.equal(ENEMY_TYPES.marked.flees, true);
 });
 
-test('enemy colours are cool (hue between green and cyan)', () => {
+const hslOf = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  let h = 0;
+  if (d > 0) {
+    if (max === r) h = 60 * (((g - b) / d) % 6);
+    else if (max === g) h = 60 * ((b - r) / d + 2);
+    else h = 60 * ((r - g) / d + 4);
+  }
+  return { h: (h + 360) % 360, s };
+};
+
+test('enemy colours are the mutant palette', () => {
   for (const [name, e] of Object.entries(ENEMY_TYPES)) {
-    const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(e.colour);
-    assert.ok(m, `${name} colour is hex`);
-    const [r, g, b] = m.slice(1).map((h) => parseInt(h, 16));
-    const max = Math.max(r, g, b), min = Math.min(r, g, b);
-    assert.ok(max > min, `${name} is not grey`);
-    let hue;
-    if (max === r) hue = 60 * (((g - b) / (max - min)) % 6);
-    else if (max === g) hue = 60 * ((b - r) / (max - min) + 2);
-    else hue = 60 * ((r - g) / (max - min) + 4);
-    if (hue < 0) hue += 360;
-    assert.ok(hue >= 90 && hue <= 200, `${name} hue ${hue.toFixed(1)}`);
+    assert.ok(PALETTE.mutant.includes(e.colour), `${name} colour ${e.colour} is in PALETTE.mutant`);
+  }
+});
+
+test('no enemy is mint or warm', () => {
+  for (const [name, e] of Object.entries(ENEMY_TYPES)) {
+    const { h, s } = hslOf(e.colour);
+    assert.ok(h < 140 || h > 175, `${name} is mint (hue ${h.toFixed(1)})`);
+    assert.ok(!(h <= 45 && s > 0.5), `${name} is warm (hue ${h.toFixed(1)}, sat ${s.toFixed(2)})`);
   }
 });

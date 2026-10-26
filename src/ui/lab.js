@@ -4,6 +4,7 @@
 // No DOM access at import time, so Node tests can import this module.
 import { getAugment } from "../augments.js";
 import { priceOf, createLabWallet, labBuy, endLab } from "../economy.js";
+import { PALETTE } from "../render/palette.js";
 
 export const LAB_SECONDS = 20;
 
@@ -25,8 +26,8 @@ export function cardText(id) {
 }
 
 const CSS = `
-.dl{--bg:#0f1519;--panel:#171f25;--ink:#f3ebdd;--dim:#9a9488;--accent:#ff7a45;--coin:#ffcf5a;
-  --common:#e8dcc8;--rare:#ffcf5a;--prism:linear-gradient(135deg,#ff6fa5,#ff9a3c);--mythic:#b58cff;
+.dl{--bg:${PALETTE.term.panel};--panel:${PALETTE.world.deep};--ink:${PALETTE.term.text};--dim:${PALETTE.term.text}99;--accent:${PALETTE.hope.orange};--coin:${PALETTE.hope.peach};
+  --common:${PALETTE.world.sheen};--rare:${PALETTE.hope.peach};--prism:linear-gradient(135deg,${PALETTE.hope.pink},${PALETTE.hope.orange});--mythic:${PALETTE.hero.tank};
   position:absolute;inset:0;box-sizing:border-box;background:var(--bg);color:var(--ink);pointer-events:auto;
   font:14px/1.25 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;
   padding:8px 10px;gap:6px;overflow-x:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
@@ -34,20 +35,20 @@ const CSS = `
 .dl-scroll{overflow-y:auto;overflow-x:hidden}
 .dl-hd{display:flex;justify-content:space-between;align-items:center;font-weight:700}
 .dl-time{display:inline-block;color:var(--accent);font-size:20px;font-variant-numeric:tabular-nums}
-.dl-time.warn{color:#ff5a3c;animation:dl-pulse .5s ease-in-out infinite}
+.dl-time.warn{color:${PALETTE.siren};animation:dl-pulse .5s ease-in-out infinite}
 @keyframes dl-pulse{50%{transform:scale(1.12)}}
-.dl-bar{flex:0 0 6px;border-radius:3px;background:#2a343b;overflow:hidden}
-.dl-bar i{display:block;height:100%;background:#ff9a3c}
-.dl-bar.low i{background:#ff5a3c}
-.dl-bank{display:flex;gap:3px}.dl-bank i{flex:1;height:8px;border-radius:2px;background:var(--coin)}.dl-bank i.u{background:#3a2a10}
+.dl-bar{flex:0 0 6px;border-radius:3px;background:${PALETTE.world.edge};overflow:hidden}
+.dl-bar i{display:block;height:100%;background:${PALETTE.hope.orange}}
+.dl-bar.low i{background:${PALETTE.siren}}
+.dl-bank{display:flex;gap:3px}.dl-bank i{flex:1;height:8px;border-radius:2px;background:var(--coin)}.dl-bank i.u{background:${PALETTE.world.plate}}
 .dl-stage{position:relative;flex:0 0 190px;display:flex;align-items:center;justify-content:center}
-.dl-subject{position:relative;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffb08a,#e35135 70%);
-  box-shadow:0 0 0 4px #2a1a12,0 0 24px rgba(255,122,69,.35);transition:transform .15s}
-.dl-subject.hot{transform:scale(1.12);box-shadow:0 0 0 4px var(--coin),0 0 30px rgba(255,207,90,.6)}
+.dl-subject{position:relative;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle at 35% 30%,${PALETTE.hero.hi},${PALETTE.hero.shade} 70%);
+  box-shadow:0 0 0 4px ${PALETTE.world.abyss},0 0 24px ${PALETTE.hero.main}59;transition:transform .15s}
+.dl-subject.hot{transform:scale(1.12);box-shadow:0 0 0 4px var(--coin),0 0 30px ${PALETTE.hero.main}99}
 .dl-subject.pop{animation:dl-pop .35s}
 @keyframes dl-pop{40%{transform:scale(1.25)}}
 .dl-att{position:absolute;transform:translate(-50%,-50%);line-height:1;filter:drop-shadow(0 2px 2px #000a)}
-.dl-att b{position:absolute;right:-8px;bottom:-6px;font-size:10px;background:var(--accent);color:#1a0d06;border-radius:6px;padding:0 3px}
+.dl-att b{position:absolute;right:-8px;bottom:-6px;font-size:10px;background:var(--accent);color:${PALETTE.world.abyss};border-radius:6px;padding:0 3px}
 .dl-hint{text-align:center;color:var(--dim);font-size:12px}
 .dl-tray{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:5px}
 .dl-card{position:relative;min-width:0;min-height:44px;background:var(--panel);border:2px solid var(--common);border-radius:8px;padding:3px 4px;
@@ -61,9 +62,9 @@ const CSS = `
 .dl-card.mythic{border-color:var(--mythic)}
 .dl-card.off{opacity:.38;cursor:default}
 .dl-ghost{position:fixed;z-index:50;pointer-events:none;font-size:40px;transform:translate(-50%,-50%)}
-.dl-btn{min-height:44px;border:0;border-radius:8px;background:var(--accent);color:#1a0d06;font:700 16px system-ui,sans-serif;padding:0 18px;cursor:pointer}
+.dl-btn{min-height:44px;border:0;border-radius:8px;background:var(--accent);color:${PALETTE.world.abyss};font:700 16px system-ui,sans-serif;padding:0 18px;cursor:pointer}
 .dl-btn:disabled{opacity:.4;cursor:default}
-.dl-btn.alt{background:#2a343b;color:var(--ink)}
+.dl-btn.alt{background:${PALETTE.world.edge};color:var(--ink)}
 .dl-row{display:flex;gap:8px;align-items:center}
 .dl-offer{display:flex;gap:10px;align-items:center;background:var(--panel);border:2px solid var(--common);border-radius:10px;padding:8px 10px;min-height:64px}
 .dl-offer.rare{border-color:var(--rare)}.dl-offer.mythic{border-color:var(--mythic)}
