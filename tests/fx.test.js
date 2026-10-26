@@ -21,7 +21,7 @@ test("particle pools never exceed their caps under 200 kill events", () => {
     fxEvents(fx, w);
     for (let i = 0; i < 30; i++) {
       fxUpdate(fx, 0.05, w);
-      assert.ok(fx.ripples.length <= CAPS.ripples && fx.bubbles.length <= CAPS.bubbles && fx.parts.length <= CAPS.parts
+      assert.ok(fx.ripples.length <= CAPS.ripples && fx.bubbles.length <= CAPS.bubbles && fx.parts.length <= CAPS.parts && fx.leakParts.length <= CAPS.leak
         && fx.sparks.length <= CAPS.sparks && fx.bursts.length <= CAPS.bursts && fx.stains.length <= CAPS.stains);
     }
     w.events.damage.length = 0;

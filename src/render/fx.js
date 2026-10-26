@@ -8,7 +8,7 @@ import { drawSprite, getSheet, sheetNames } from "./assets.js";
 import { frameAt } from "./anim.js";
 
 export const CAPS = { ripples: 40, bubbles: 60, leak: 30, sparks: 20, bursts: 24, parts: 64, stains: 48 };
-const W = ARENA.w, H = ARENA.h, TILE = 16, STAIN_LIFE = 20, SIREN = { x: W / 2, y: -10, speed: 1.5, half: 0.3, len: 760 };
+const W = ARENA.w, H = ARENA.h, TILE = 16, STAIN_LIFE = 20, SIREN = { x: W / 2, y: -10, speed: 0.9, sweep: 1.1, half: 0.18, len: 760, alpha: 0.05 };
 const TAU = Math.PI * 2;
 const gfx = new WeakMap(); // fx -> { floor, floorSig, decal, fadeT }
 
@@ -18,7 +18,7 @@ const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); };
 
 export function createFx(seed) {
   const rng = mulberry(typeof seed === "string" ? hash(seed) : seed >>> 0), r = (a, b) => a + (b - a) * rng();
-  const fx = { rng, t: 0, stepT: 0, bubbleT: 0, tankT: 0, sparkT: r(2, 4), sigT: 0, ripples: [], bubbles: [], bursts: [], parts: [], sparks: [], stains: [], stainCount: 0 };
+  const fx = { rng, t: 0, stepT: 0, bubbleT: 0, tankT: 0, sparkT: r(2, 4), sigT: 0, ripples: [], bubbles: [], bursts: [], parts: [], sparks: [], leakParts: [], stains: [] };
   fx.tiles = Array.from({ length: Math.ceil(W / TILE) * Math.ceil(H / TILE) }, rng);
   fx.pools = Array.from({ length: 5 }, () => ({ x: r(40, W - 40), y: r(60, H - 60), rx: r(20, 40), ry: r(10, 22) }));
   fx.wall = [];
@@ -28,9 +28,9 @@ export function createFx(seed) {
   fx.blobs = Array.from({ length: 4 }, () => ({ x: r(60, W - 60), y: r(80, H - 80), r: r(90, 150), ph: r(0, TAU), sp: r(0.05, 0.12) }));
   fx.debris = Array.from({ length: 14 }, () => {
     const a = r(0, TAU), s = r(2, 6);
-    return { x: r(20, W - 20), y: r(30, H - 30), dx: Math.cos(a) * s, dy: Math.sin(a) * s, vx: 0, vy: 0, rot: r(0, TAU), vr: r(-0.4, 0.4), size: r(5, 9), u: rng() };
+    return { x: r(20, W - 20), y: r(30, H - 30), dx: Math.cos(a) * s, dy: Math.sin(a) * s, vx: 0, vy: 0, rot: r(0, TAU), vr: 0, vr0: r(-0.4, 0.4), size: r(5, 9), u: rng() };
   });
-  for (const d of fx.debris) { d.vx = d.dx; d.vy = d.dy; }
+  for (const d of fx.debris) { d.vx = d.dx; d.vy = d.dy; d.vr = d.vr0; }
   fx.leaks = Array.from({ length: 2 }, (_, i) => {
     const left = i === 0, y = r(120, H - 120);
     return { x: left ? 6 : W - 6, y, ang: (left ? 0 : Math.PI) + r(-0.35, 0.35), t: r(0, 0.1) };
@@ -54,7 +54,6 @@ export function fxEvents(fx, world) {
       push(fx.parts, { x: k.x, y: k.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, age: 0, life: 0.5, r: 2 + fx.rng() * 1.5 }, CAPS.parts);
     }
     push(fx.stains, { x: k.x, y: k.y, u: fx.rng() }, CAPS.stains);
-    fx.stainCount++;
     for (let i = 0; i < 2; i++) push(fx.bubbles, { x: k.x + (fx.rng() - 0.5) * 16, y: k.y, vy: -(18 + fx.rng() * 14), wob: fx.rng() * TAU, r: 1.5 + fx.rng() * 1.5 }, CAPS.bubbles);
     scatter(fx, k.x, k.y, 60, 70);
   }
@@ -68,7 +67,7 @@ function scatter(fx, x, y, radius, speed) {
     const dx = d.x - x, dy = d.y - y, dist = Math.hypot(dx, dy);
     if (dist >= radius) continue;
     const k = speed * (1 - dist / radius) + 20, n = dist || 1;
-    d.vx += (dx / n) * k; d.vy += (dy / n) * k; d.vr += (fx.rng() - 0.5) * 3;
+    d.vx += (dx / n) * k; d.vy += (dy / n) * k; d.vr = Math.max(-3, Math.min(3, d.vr + (fx.rng() - 0.5) * 3));
   }
 }
 
@@ -85,7 +84,7 @@ export function fxUpdate(fx, dt, world) {
     if (l.t > 0) continue;
     l.t = 0.06;
     const a = l.ang + (rng() - 0.5) * 0.4, s = 50 + rng() * 30;
-    push(fx.parts, { x: l.x, y: l.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, age: 0, life: 0.4 + rng() * 0.2, r: 2, leak: 1 }, CAPS.parts);
+    push(fx.leakParts, { x: l.x, y: l.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, age: 0, life: 0.4 + rng() * 0.2, r: 2 }, CAPS.leak);
   }
   if (fx.sparkT <= 0) {
     fx.sparkT = 2 + rng() * 2;
@@ -99,12 +98,14 @@ export function fxUpdate(fx, dt, world) {
   fx.bubbles = fx.bubbles.filter((b) => b.y > -6);
   for (const q of fx.parts) { q.age += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 1 - 2 * dt; q.vy *= 1 - 2 * dt; }
   fx.parts = fx.parts.filter((q) => q.age < q.life);
+  for (const q of fx.leakParts) { q.age += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 1 - 2 * dt; q.vy *= 1 - 2 * dt; }
+  fx.leakParts = fx.leakParts.filter((q) => q.age < q.life);
   for (const s of fx.sparks) { s.age += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 120 * dt; }
   fx.sparks = fx.sparks.filter((s) => s.age < s.life);
   const relax = Math.min(1, dt * 1.5);
   for (const d of fx.debris) {
     d.vx += (d.dx - d.vx) * relax; d.vy += (d.dy - d.vy) * relax;
-    d.x += d.vx * dt; d.y += d.vy * dt; d.rot += d.vr * dt;
+    d.x += d.vx * dt; d.y += d.vy * dt; d.vr += (d.vr0 - d.vr) * relax; d.vr = Math.max(-3, Math.min(3, d.vr)); d.rot += d.vr * dt;
     if (d.x < 10 || d.x > W - 10) { d.vx = -d.vx; d.dx = -d.dx; d.x = Math.min(W - 10, Math.max(10, d.x)); }
     if (d.y < 10 || d.y > H - 10) { d.vy = -d.vy; d.dy = -d.dy; d.y = Math.min(H - 10, Math.max(10, d.y)); }
   }
@@ -118,10 +119,15 @@ function paintStatic(g, fx) {
   const floors = sheetNames("world/floor_"), walls = sheetNames("world/wall_");
   g.fillStyle = PALETTE.world.deep; g.fillRect(0, 0, W, H);
   if (floors.length) {
-    const base = floors.find((n) => n.includes("plate")) || floors[0], others = floors.filter((n) => n !== base), cols = Math.ceil(W / TILE);
+    const cols = Math.ceil(W / TILE), WT = { plate: 0.65, welded: 0.2, grate: 0.1, puddle: 0.05 };
+    const w = floors.map((n) => Object.entries(WT).find(([k]) => n.includes(k))?.[1] ?? 0.1), tot = w.reduce((x, y) => x + y, 0);
+    const pud = floors.findIndex((n) => n.includes("puddle")), plate = Math.max(0, floors.findIndex((n) => n.includes("plate"))), pick = [];
     fx.tiles.forEach((u, i) => {
-      const name = u < 0.6 || !others.length ? base : others[Math.floor(((u - 0.6) / 0.4) * others.length) % others.length];
-      drawSprite(g, name, 0, (i % cols) * TILE + TILE / 2, Math.floor(i / cols) * TILE + TILE / 2);
+      let k = 0, acc = w[0] / tot;
+      while (u * 1 >= acc && k < floors.length - 1) acc += w[++k] / tot;
+      if (k === pud && ((i % cols && pick[i - 1] === pud) || pick[i - cols] === pud)) k = plate;
+      pick[i] = k;
+      drawSprite(g, floors[k], 0, (i % cols) * TILE + TILE / 2, Math.floor(i / cols) * TILE + TILE / 2);
     });
   } else {
     g.fillStyle = PALETTE.world.plate; g.fillRect(0, 0, W, H);
@@ -151,12 +157,12 @@ function paintStatic(g, fx) {
 function drawFloor(ctx, fx) {
   if (!browser()) { paintStatic(ctx, fx); return; }
   let s = gfx.get(fx);
-  if (!s) gfx.set(fx, s = { floor: null, sig: null, decal: null, fadeT: 0 });
+  if (!s) gfx.set(fx, s = { floor: null, sig: null, decal: null, fadeT: 0, lastStain: -1e9, props: [], decals: [] });
   if (!s.floor || fx.t >= fx.sigT) {
     fx.sigT = fx.t + 1;
     const sig = sheetNames("world/").join();
     if (sig !== s.sig || !s.floor) {
-      s.sig = sig; s.floor = canvas(W * 2, H * 2);
+      s.sig = sig; s.props = sheetNames("world/prop_"); s.decals = sheetNames("world/decal_"); s.floor = canvas(W * 2, H * 2);
       const g = s.floor.getContext("2d"); g.scale(2, 2); paintStatic(g, fx);
     }
   }
@@ -166,15 +172,17 @@ function drawFloor(ctx, fx) {
 function drawStains(ctx, fx) {
   if (!browser()) return;
   let s = gfx.get(fx);
-  if (!s) gfx.set(fx, s = { floor: null, sig: null, decal: null, fadeT: 0 });
+  if (!s) gfx.set(fx, s = { floor: null, sig: null, decal: null, fadeT: 0, lastStain: -1e9, props: [], decals: [] });
   if (!s.decal) { s.decal = canvas(W * 2, H * 2); s.decal.getContext("2d").scale(2, 2); }
-  const g = s.decal.getContext("2d"), names = sheetNames("world/decal_");
+  const g = s.decal.getContext("2d"), names = s.decals;
   for (const st of fx.stains.splice(0)) {
+    s.lastStain = fx.t; s.dirty = true;
     g.save(); g.globalAlpha = 0.5;
     if (names.length) drawSprite(g, names[Math.floor(st.u * names.length)], 0, st.x, st.y, { alpha: 1 });
     else { g.fillStyle = PALETTE.mutant[1]; g.beginPath(); g.ellipse(st.x, st.y, 8 + st.u * 6, 5 + st.u * 4, st.u * TAU, 0, TAU); g.fill(); }
     g.restore();
   }
+  if (s.dirty && fx.t - s.lastStain > STAIN_LIFE) { g.clearRect(0, 0, W, H); s.dirty = false; }
   if (fx.t - s.fadeT >= 0.5) {
     s.fadeT = fx.t;
     g.save(); g.globalCompositeOperation = "destination-out"; g.globalAlpha = 0.5 / STAIN_LIFE * 2; g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.restore();
@@ -183,7 +191,7 @@ function drawStains(ctx, fx) {
 }
 
 function drawDebris(ctx, fx) {
-  const props = sheetNames("world/prop_");
+  const props = browser() ? gfx.get(fx)?.props || [] : sheetNames("world/prop_");
   for (const d of fx.debris) {
     ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot);
     if (!props.length || !drawSprite(ctx, props[Math.floor(d.u * props.length)], 0, 0, 0, { alpha: 0.9 })) {
@@ -221,19 +229,19 @@ export function fxDraw(ctx, fx, world, layer) {
       const sh = getSheet("world/fx_death_burst");
       if (sh) drawSprite(ctx, "world/fx_death_burst", frameAt(sh, b.age), b.x, b.y);
     }
-    for (const q of fx.parts) {
+    for (const q of fx.parts) { ctx.fillStyle = PALETTE.mutant[1]; ctx.globalAlpha = 0.7 * (1 - q.age / q.life); circle(ctx, q.x, q.y, q.r); ctx.fill(); }
+    const puff = getSheet("world/fx_steam_puff");
+    for (const q of fx.leakParts) {
       const k = q.age / q.life;
-      if (q.leak) {
-        const sh = getSheet("world/fx_steam_puff");
-        if (sh && drawSprite(ctx, "world/fx_steam_puff", Math.floor(k * sh.frames), q.x, q.y, { alpha: 0.7 * (1 - k) })) continue;
-        ctx.fillStyle = PALETTE.world.sheen;
-      } else ctx.fillStyle = PALETTE.mutant[1];
-      ctx.globalAlpha = 0.7 * (1 - k); circle(ctx, q.x, q.y, q.r); ctx.fill();
+      if (puff && drawSprite(ctx, "world/fx_steam_puff", Math.floor(k * puff.frames), q.x, q.y, { alpha: 0.7 * (1 - k) })) continue;
+      ctx.fillStyle = PALETTE.world.sheen; ctx.globalAlpha = 0.7 * (1 - k); circle(ctx, q.x, q.y, q.r); ctx.fill();
     }
     ctx.fillStyle = PALETTE.term.text;
     for (const s of fx.sparks) { ctx.globalAlpha = 1 - s.age / s.life; ctx.fillRect(s.x - 1, s.y - 1, 2, 2); }
-    const a = fx.t * SIREN.speed;
-    ctx.globalAlpha = 0.1; ctx.fillStyle = PALETTE.siren;
+    const a = Math.PI / 2 + Math.sin(fx.t * SIREN.speed) * SIREN.sweep, ex = SIREN.x + Math.cos(a) * SIREN.len, ey = SIREN.y + Math.sin(a) * SIREN.len;
+    const gr = ctx.createLinearGradient?.(SIREN.x, SIREN.y, ex, ey), rgb = [1, 3, 5].map((i) => parseInt(PALETTE.siren.slice(i, i + 2), 16)).join();
+    if (gr) { gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(1, `rgba(${rgb},0)`); }
+    ctx.globalAlpha = gr ? SIREN.alpha : SIREN.alpha / 2; ctx.fillStyle = gr || PALETTE.siren;
     ctx.beginPath(); ctx.moveTo(SIREN.x, SIREN.y);
     ctx.lineTo(SIREN.x + Math.cos(a - SIREN.half) * SIREN.len, SIREN.y + Math.sin(a - SIREN.half) * SIREN.len);
     ctx.lineTo(SIREN.x + Math.cos(a + SIREN.half) * SIREN.len, SIREN.y + Math.sin(a + SIREN.half) * SIREN.len);
