@@ -8,7 +8,7 @@ import { createInput } from "./input.js";
 import { computeView, draw, drawStick } from "./render/draw.js";
 import { NumberPool } from "./render/numbers.js";
 import { REACTIONS } from "./reactions.js";
-import { showLab, ensureStyle, h } from "./ui/lab.js";
+import { showLab, ensureStyle, h, applyUiArt } from "./ui/lab.js";
 import { showShop } from "./ui/shop.js";
 import { showResult } from "./ui/result.js";
 import { showPodBar, podBarTarget } from "./ui/pod.js";
@@ -30,7 +30,7 @@ try { backend = sim && params.has("fresh") ? undefined : window.localStorage; } 
 const storage = createStorage(backend);
 const game = createGame(key, storage);
 
-loadAssets(); // optional art: fire and forget, sprites appear as they load
+loadAssets().then(() => applyUiArt()); // optional art: sprites appear as they load; UI frame/button/tile art is applied once all sheets are in
 const cv = document.getElementById("cv");
 const ui = document.getElementById("ui");
 const ctx = cv.getContext("2d");

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AUGMENTS, getAugment } from "../src/augments.js";
 import { REACTIONS } from "../src/reactions.js";
+import { PALETTE } from "../src/render/palette.js";
 
 const lab = await import("../src/ui/lab.js");
 const shop = await import("../src/ui/shop.js");
@@ -116,4 +117,33 @@ test("podBarTarget shows an open unbought pod only in live states", () => {
   assert.equal(pod.podBarTarget("fight", { pod: { state: "flying", open: true, bought: false } }), null, "null while the pod is flying");
   assert.equal(pod.podBarTarget("fight", { pod: { state: "landed", open: true, bought: true } }), null);
   assert.equal(pod.podBarTarget("fight", { pod: null }), null);
+});
+
+test("augment icon falls back to emoji when no icon asset", () => {
+  assert.deepEqual(lab.iconFor("rage-juice"), { emoji: getAugment("rage-juice").icon });
+  assert.deepEqual(lab.iconFor("rage-juice", () => null), { emoji: getAugment("rage-juice").icon });
+  const seen = [];
+  const got = lab.iconFor("rage-juice", (n) => { seen.push(n); return { img: { src: "assets/icons/icon_rage-juice.png" } }; });
+  assert.deepEqual(got, { src: "assets/icons/icon_rage-juice.png" });
+  assert.deepEqual(seen, ["icons/icon_rage-juice"]);
+});
+
+test("terminal CSS includes scanlines, glow and flicker", () => {
+  const css = lab.TERMINAL_CSS;
+  assert.match(css, /repeating-linear-gradient/);
+  assert.match(css, /text-shadow:[^;]*99/);
+  assert.match(css, /@keyframes dl-on/);
+  assert.match(css, /animation:dl-on 180ms/);
+  assert.ok(!css.includes(PALETTE.siren), "siren red is moving light only, never a solid UI colour");
+});
+
+test("art is applied through CSS variables only when its sheets are loaded", () => {
+  const set = new Map(), cls = new Set();
+  const root = { style: { setProperty: (k, v) => set.set(k, v) }, classList: { add: (c) => cls.add(c) } };
+  lab.applyUiArt(root, () => null);
+  assert.equal(set.size + cls.size, 0);
+  const has = new Set(["ui/terminal_frame_9slice"]);
+  lab.applyUiArt(root, (n) => (has.has(n) ? { img: { src: `assets/${n}.png` } } : null));
+  assert.equal(set.get("--dl-frame"), "url(assets/ui/terminal_frame_9slice.png)");
+  assert.ok(cls.has("dl-has-frame") && !cls.has("dl-has-btn"));
 });

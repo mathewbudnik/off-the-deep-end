@@ -2,7 +2,7 @@
 import { getAugment } from "../augments.js";
 import { shopPrice, shopBuy, reroll, rerollCost } from "../economy.js";
 import { rerollOffers } from "../daily.js";
-import { countdown, ensureStyle, h, runCountdown, timeBar } from "./lab.js";
+import { countdown, iconEl, ensureStyle, h, runCountdown, timeBar } from "./lab.js";
 
 export const SHOP_SECONDS = 8;
 
@@ -40,9 +40,9 @@ export function showShop(root, { offers, tier, key, wallet, owned, mythicPreview
     const row = h("div", `dl-offer ${a.tier}${preview ? " ghost" : ""}`);
     const tx = h("div", "tx");
     tx.append(h("div", "nm", lvl ? `${a.name}  ·  Lv${lvl} → Lv${lvl + 1}` : a.name), h("div", "ln", a.line));
-    row.append(h("span", "ic", a.icon), tx);
+    row.append(iconEl(id, a.tier), tx);
     const price = shopPrice(id, tier);
-    const btn = h("button", "dl-btn", lvl >= 3 ? "Max" : `${price}`);
+    const btn = h("button", "dl-btn buy", lvl >= 3 ? "Max" : `${price}`);
     btn.disabled = preview || lvl >= 3 || wallet.coins < price;
     btn.addEventListener("click", () => {
       if (finished || !shopBuy(wallet, owned, id, tier)) return;

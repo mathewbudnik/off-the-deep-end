@@ -1,6 +1,6 @@
 // Endless boss reward: pick one of three free augments, or skip. After REWARD_SECONDS the first offer is taken (once). No DOM access at import time.
 import { getAugment } from "../augments.js";
-import { ensureStyle, h, runCountdown, timeBar } from "./lab.js";
+import { ensureStyle, iconEl, h, runCountdown, timeBar } from "./lab.js";
 
 export const REWARD_SECONDS = 6;
 
@@ -21,7 +21,7 @@ export function showReward(root, offers, owned, onPick) {
     const pick = h("button", "dl-btn", "Take");
     pick.disabled = lvl >= 3;
     pick.addEventListener("click", () => choose(id));
-    row.append(h("span", "ic", a.icon), tx, pick);
+    row.append(iconEl(id, a.tier), tx, pick);
     body.appendChild(row);
   }
   const skip = h("button", "dl-btn alt", "Skip");

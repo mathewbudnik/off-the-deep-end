@@ -143,7 +143,7 @@ function whiten(ctx, name, frame, x, y, flip) {
   if (c.width !== s.frameW || c.height !== s.frameH) { c.width = s.frameW; c.height = s.frameH; }
   t.globalCompositeOperation = "source-over"; t.clearRect(0, 0, c.width, c.height);
   t.drawImage(s.img, (((frame % s.frames) + s.frames) % s.frames) * s.frameW, 0, s.frameW, s.frameH, 0, 0, s.frameW, s.frameH);
-  t.globalCompositeOperation = "source-atop"; t.fillStyle = "#fff"; t.fillRect(0, 0, c.width, c.height);
+  t.globalCompositeOperation = "source-atop"; t.fillStyle = PALETTE.hero.glint; t.fillRect(0, 0, c.width, c.height);
   const k = SPRITE_K;
   ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(x, y); if (flip) ctx.scale(-1, 1);
   ctx.drawImage(c, -s.anchor[0] * k, -s.anchor[1] * k, s.frameW * k, s.frameH * k);
@@ -161,7 +161,7 @@ function drawEnemy(ctx, world, e) {
   const name = getSheet(`${base}_${a.name}`) ? `${base}_${a.name}` : `${base}_idle`, sheet = getSheet(name);
   const flash = e.stunT > 0;
   if (!sheet || !drawSprite(ctx, name, frameAt(sheet, a.t), e.x, e.y, { flip: a.flip })) {
-    ctx.fillStyle = flash ? "#fff" : def.colour; circle(ctx, e.x, e.y, e.radius); ctx.fill();
+    ctx.fillStyle = flash ? PALETTE.hero.glint : def.colour; circle(ctx, e.x, e.y, e.radius); ctx.fill();
   } else if (flash) whiten(ctx, name, frameAt(sheet, a.t), e.x, e.y, a.flip);
   if (e.mode === "windup") {
     const k = 1 - e.modeT / def.lunge.windup;

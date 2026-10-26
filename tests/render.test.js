@@ -10,10 +10,15 @@ test("PALETTE has the art-spec hexes", () => {
   assert.deepEqual(PALETTE.mutant, ["#6F5A86", "#4D3F63", "#5E6B8A", "#CDBFAE", "#B08F8A", "#9C93B5"]);
 });
 
-test("draw.js uses no hard-coded warm player colour", () => {
+test("draw.js has no hex colour literal at all (every colour comes from PALETTE)", () => {
   const src = readFileSync(new URL("../src/render/draw.js", import.meta.url), "utf8");
-  assert.ok(!src.includes("#ff8a3d"));
-  assert.ok(!src.includes("#ffd84a"));
+  assert.deepEqual(src.match(/#[0-9a-fA-F]{3,8}\b/g), null);
+});
+
+test("index.html page colours come from the palette", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.ok(html.includes(PALETTE.world.abyss) && html.includes(PALETTE.term.text));
+  assert.ok(!html.includes("#0b0d10") && !html.includes("#e6e8eb"));
 });
 
 import { parseManifest, slotsFromMarkers, getSheet, drawSprite } from "../src/render/assets.js";

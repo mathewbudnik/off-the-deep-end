@@ -1,10 +1,11 @@
 // Mutation lab screen: drag (or tap) augment cards onto the subject within LAB_SECONDS.
 // Also hosts the shared UI helpers (style injection, formatTime, countdown, timeBar, cardText) used by shop, result, reward and the final choice.
-// The last 5 s of the lab clock turn red and pulse.
+// The last 5 s of the lab clock turn orange and pulse. Every screen is a glowing station terminal (scanlines, glow, flicker-on); frame, button and rarity-tile art arrive via CSS variables once the sheets load.
 // No DOM access at import time, so Node tests can import this module.
 import { getAugment } from "../augments.js";
 import { priceOf, createLabWallet, labBuy, endLab } from "../economy.js";
 import { PALETTE } from "../render/palette.js";
+import { getSheet } from "../render/assets.js";
 
 export const LAB_SECONDS = 20;
 
@@ -25,21 +26,57 @@ export function cardText(id) {
   return `${a.name}\n${a.line}`;
 }
 
-const CSS = `
+// Augment icon: { src } when icons/icon_<id> is loaded, else the emoji. `lookup` is injectable for tests.
+export function iconFor(id, lookup = getSheet) {
+  const s = lookup(`icons/icon_${id}`);
+  return s?.img?.src ? { src: s.img.src } : { emoji: getAugment(id).icon };
+}
+
+// Icon on its rarity tile: scale 1 = 24 px art on a 28 px tile, 2 = 48 px on 56 px (whole-number scales only).
+export function iconEl(id, tier, scale = 2) {
+  const box = h("span", `ic dl-ic s${scale} ${tier}`);
+  const ic = iconFor(id);
+  if (ic.src) {
+    const img = h("img");
+    img.src = ic.src; img.alt = ""; img.draggable = false;
+    box.appendChild(img);
+  } else box.textContent = ic.emoji;
+  return box;
+}
+
+// Sets the 9-slice / tile CSS variables from whatever UI sheets are loaded (names: ours first, then Gemini's). Call after loadAssets resolves.
+const urlOf = (look, ...names) => { for (const n of names) { const s = look(n); if (s?.img?.src) return `url(${s.img.src})`; } return null; };
+export function applyUiArt(root = document.documentElement, look = getSheet) {
+  const put = (k, v) => v && root.style.setProperty(k, v);
+  const frame = urlOf(look, "ui/terminal_frame", "ui/terminal_frame_9slice");
+  const btn = [urlOf(look, "ui/button_normal", "ui/button_normal_9slice"), urlOf(look, "ui/button_pressed", "ui/button_pressed_9slice"), urlOf(look, "ui/button_disabled", "ui/button_disabled_9slice")];
+  const tiles = ["common", "rare", "prismatic", "mythic"].map((t) => urlOf(look, `ui/tile_${t}`, `ui/rarity_${t}`));
+  if (frame) { put("--dl-frame", frame); root.classList.add("dl-has-frame"); }
+  if (btn.every(Boolean)) { put("--dl-btn", btn[0]); put("--dl-btn-down", btn[1]); put("--dl-btn-off", btn[2]); root.classList.add("dl-has-btn"); }
+  if (tiles.every(Boolean)) { ["common", "rare", "prismatic", "mythic"].forEach((t, i) => put(`--dl-tile-${t}`, tiles[i])); root.classList.add("dl-has-tiles"); }
+}
+
+export const TERMINAL_CSS = `
 .dl{--bg:${PALETTE.term.panel};--panel:${PALETTE.world.deep};--ink:${PALETTE.term.text};--dim:${PALETTE.term.text}99;--accent:${PALETTE.hope.orange};--coin:${PALETTE.hope.peach};
   --common:${PALETTE.world.sheen};--rare:${PALETTE.hope.peach};--prism:linear-gradient(135deg,${PALETTE.hope.pink},${PALETTE.hope.orange});--mythic:${PALETTE.hero.tank};
   position:absolute;inset:0;box-sizing:border-box;background:var(--bg);color:var(--ink);pointer-events:auto;
   font:14px/1.25 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;
-  padding:8px 10px;gap:6px;overflow-x:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+  padding:8px 10px;gap:6px;overflow-x:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;
+  box-shadow:inset 0 0 0 2px ${PALETTE.term.text}55,inset 0 0 18px ${PALETTE.term.text}22;text-shadow:0 0 6px ${PALETTE.term.text}99;animation:dl-on 180ms linear}
+.dl::after,.dl-podbar::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,${PALETTE.world.abyss}14 0 1px,transparent 1px 3px)}
+@keyframes dl-on{0%{opacity:0}30%{opacity:.85}45%{opacity:.25}65%{opacity:1}80%{opacity:.7}100%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.dl,.dl-podbar{animation:none}}
+.dl-has-frame .dl{border:8px solid transparent;border-image:var(--dl-frame) 8 fill/8px stretch;box-shadow:none;image-rendering:pixelated}
 .dl *{box-sizing:border-box}
 .dl-scroll{overflow-y:auto;overflow-x:hidden}
 .dl-hd{display:flex;justify-content:space-between;align-items:center;font-weight:700}
-.dl-time{display:inline-block;color:var(--accent);font-size:20px;font-variant-numeric:tabular-nums}
-.dl-time.warn{color:${PALETTE.siren};animation:dl-pulse .5s ease-in-out infinite}
+.dl-time{display:inline-block;color:var(--ink);font-size:20px;font-variant-numeric:tabular-nums}
+.dl-time.warn{color:var(--accent);animation:dl-pulse .5s ease-in-out infinite}
 @keyframes dl-pulse{50%{transform:scale(1.12)}}
-.dl-bar{flex:0 0 6px;border-radius:3px;background:${PALETTE.world.edge};overflow:hidden}
-.dl-bar i{display:block;height:100%;background:${PALETTE.hope.orange}}
-.dl-bar.low i{background:${PALETTE.siren}}
+.dl-bar{flex:0 0 6px;border-radius:3px;background:${PALETTE.world.edge};overflow:hidden;box-shadow:0 0 6px ${PALETTE.term.text}99}
+.dl-bar i{display:block;height:100%;background:${PALETTE.term.text}}
+.dl-bar.low i{background:${PALETTE.hope.orange};animation:dl-blink .5s ease-in-out infinite}
+@keyframes dl-blink{50%{opacity:.45}}
 .dl-bank{display:flex;gap:3px}.dl-bank i{flex:1;height:8px;border-radius:2px;background:var(--coin)}.dl-bank i.u{background:${PALETTE.world.plate}}
 .dl-stage{position:relative;flex:0 0 190px;display:flex;align-items:center;justify-content:center}
 .dl-subject{position:relative;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle at 35% 30%,${PALETTE.hero.hi},${PALETTE.hero.shade} 70%);
@@ -62,14 +99,28 @@ const CSS = `
 .dl-card.mythic{border-color:var(--mythic)}
 .dl-card.off{opacity:.38;cursor:default}
 .dl-ghost{position:fixed;z-index:50;pointer-events:none;font-size:40px;transform:translate(-50%,-50%)}
-.dl-btn{min-height:44px;border:0;border-radius:8px;background:var(--accent);color:${PALETTE.world.abyss};font:700 16px system-ui,sans-serif;padding:0 18px;cursor:pointer}
-.dl-btn:disabled{opacity:.4;cursor:default}
-.dl-btn.alt{background:${PALETTE.world.edge};color:var(--ink)}
+.dl-ic{display:inline-flex;align-items:center;justify-content:center;flex:none;border:2px solid ${PALETTE.term.text};border-radius:6px;background:${PALETTE.world.abyss} var(--tile,none) center/100% 100% no-repeat;
+  image-rendering:pixelated;line-height:1;text-shadow:none}
+.dl-ic.s1{width:32px;height:32px;font-size:18px}.dl-ic.s2{width:60px;height:60px;font-size:30px}
+.dl-ic img{image-rendering:pixelated}.dl-ic.s1 img{width:24px;height:24px}.dl-ic.s2 img{width:48px;height:48px}
+.dl-ic.rare{border-color:${PALETTE.hope.pink}}.dl-ic.prismatic{border-color:${PALETTE.hope.peach}}.dl-ic.mythic{border-color:${PALETTE.hope.orange}}
+.dl-has-tiles .dl-ic{border-color:transparent}
+.dl-has-tiles .dl-ic.common{--tile:var(--dl-tile-common)}.dl-has-tiles .dl-ic.rare{--tile:var(--dl-tile-rare)}
+.dl-has-tiles .dl-ic.prismatic{--tile:var(--dl-tile-prismatic)}.dl-has-tiles .dl-ic.mythic{--tile:var(--dl-tile-mythic)}
+.dl-btn{min-height:44px;border:2px solid ${PALETTE.term.text};border-bottom-width:4px;border-radius:6px;background:${PALETTE.term.panel};color:var(--accent);
+  font:700 16px system-ui,sans-serif;padding:0 18px;cursor:pointer;text-shadow:0 0 6px ${PALETTE.term.text}99}
+.dl-btn:active{background:${PALETTE.world.abyss};border-bottom-width:2px;padding-top:2px}
+.dl-btn:disabled{opacity:.45;cursor:default}
+.dl-btn.alt{color:var(--ink)}
+.dl-btn.buy{color:var(--coin)}
+.dl-has-btn .dl-btn{border:6px solid transparent;border-image:var(--dl-btn) 6 fill/6px stretch;background:none;padding:0 12px;image-rendering:pixelated}
+.dl-has-btn .dl-btn:active{border-image-source:var(--dl-btn-down);padding-top:0}
+.dl-has-btn .dl-btn:disabled{border-image-source:var(--dl-btn-off)}
 .dl-row{display:flex;gap:8px;align-items:center}
 .dl-offer{display:flex;gap:10px;align-items:center;background:var(--panel);border:2px solid var(--common);border-radius:10px;padding:8px 10px;min-height:64px}
 .dl-offer.rare{border-color:var(--rare)}.dl-offer.mythic{border-color:var(--mythic)}
 .dl-offer.prismatic{border:2px solid transparent;background:linear-gradient(var(--panel),var(--panel)) padding-box,var(--prism) border-box}
-.dl-offer .ic{font-size:30px}.dl-offer .tx{flex:1;min-width:0}.dl-offer .nm{font-weight:700}.dl-offer .ln{font-size:12px;color:var(--dim)}
+.dl-offer .ic{font-size:30px}.dl-offer .dl-ic{font-size:30px}.dl-offer .tx{flex:1;min-width:0}.dl-offer .nm{font-weight:700}.dl-offer .ln{font-size:12px;color:var(--dim)}
 .dl-offer.ghost{opacity:.5;filter:grayscale(.6)}
 .dl-coins{color:var(--coin);font-weight:700;font-size:18px}
 .dl-bonus{color:var(--coin);font-size:14px;font-weight:700}
@@ -105,7 +156,7 @@ export function ensureStyle() {
   if (document.getElementById("dl-ui-style")) return;
   const s = document.createElement("style");
   s.id = "dl-ui-style";
-  s.textContent = CSS;
+  s.textContent = TERMINAL_CSS;
   document.head.appendChild(s);
 }
 
@@ -144,7 +195,7 @@ export function showLab(root, day, onRelease) {
   for (const id of day.labPool) {
     const a = getAugment(id);
     const c = h("div", `dl-card ${a.tier}`);
-    c.append(h("span", "pr", String(priceOf(id))), h("span", "lv", ""), h("span", "ic", a.icon), h("span", "nm", a.name), h("span", "ln", a.line));
+    c.append(h("span", "pr", String(priceOf(id))), h("span", "lv", ""), iconEl(id, a.tier, 1), h("span", "nm", a.name), h("span", "ln", a.line));
     tray.appendChild(c);
     cards.set(id, c);
     attachDrag(c, id);
