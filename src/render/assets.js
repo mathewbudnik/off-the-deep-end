@@ -14,7 +14,7 @@ export function parseManifest(json) {
   for (const e of list) {
     if (!e || typeof e.file !== "string" || !pos(e.frameW) || !pos(e.frameH) || !pos(e.frames)) continue;
     const anchor = Array.isArray(e.anchor) && e.anchor.length === 2 && e.anchor.every(Number.isFinite) ? [e.anchor[0], e.anchor[1]] : [e.frameW / 2, e.frameH / 2];
-    const sheet = { file: e.file, frameW: e.frameW, frameH: e.frameH, frames: e.frames, fps: pos(e.fps) ? e.fps : 1, loop: e.loop !== false, anchor };
+    const sheet = { file: e.file, frameW: e.frameW, frameH: e.frameH, frames: e.frames, fps: pos(e.fps) ? e.fps : e.frames > 1 ? 8 : 1, loop: e.loop !== false, anchor };
     if (Array.isArray(e.slots)) sheet.slots = e.slots;
     out.set(e.file.replace(/\.png$/i, ""), sheet);
   }

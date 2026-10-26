@@ -33,6 +33,29 @@ test("parseManifest keeps valid entries and drops broken ones", () => {
   assert.equal(parseManifest([good]).size, 1);
 });
 
+test("parseManifest defaults animated sheets to 8 fps when fps is missing or invalid", () => {
+  const entries = [
+    { file: "missing.png", frameW: 8, frameH: 8, frames: 4 },
+    { file: "invalid.png", frameW: 8, frameH: 8, frames: 4, fps: 0 },
+  ];
+  const manifest = parseManifest(entries);
+  for (const name of ["missing", "invalid"]) {
+    const sheet = manifest.get(name);
+    assert.equal(sheet.fps, 8);
+    assert.equal(frameAt(sheet, 0.25), 2);
+  }
+});
+
+test("parseManifest defaults static sheets to 1 fps and retains valid explicit fps", () => {
+  const manifest = parseManifest([
+    { file: "static.png", frameW: 8, frameH: 8, frames: 1 },
+    { file: "explicit.png", frameW: 8, frameH: 8, frames: 4, fps: 12 },
+  ]);
+  assert.equal(manifest.get("static").fps, 1);
+  assert.equal(manifest.get("explicit").fps, 12);
+  assert.equal(frameAt(manifest.get("explicit"), 0.25), 3);
+});
+
 test("parseManifest survives null, a string and an empty object", () => {
   for (const bad of [null, undefined, "nope", {}, 42, [null]]) assert.equal(parseManifest(bad).size, 0);
 });
