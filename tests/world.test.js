@@ -297,6 +297,161 @@ const feedbackWorld = (type, ex, ey) => {
 };
 const shootAt = (w, e, sx, sy) => { w.shots.push({ x: sx, y: sy, target: e }); w.fireT = -1e9; };
 
+test("leftward movement faces and fires at the nearest living rightward target", () => {
+  const { w, e } = feedbackWorld("swarmer", 300, 600);
+  const farther = spawnEnemy(w, "swarmer", 1, 1, 0, 0);
+  Object.assign(farther, { x: 0, y: 600, speedMult: 0 });
+  const dead = spawnEnemy(w, "swarmer", 1, 1, 0, 0);
+  Object.assign(dead, { x: 170, y: 600, dead: true, speedMult: 0 });
+  const x = w.player.x;
+  w.fireT = 1 / w.stats.fireRate;
+  update(w, DT, { mx: -1, my: 0, dash: false });
+  assert.ok(w.player.x < x);
+  assert.deepEqual(w.facing, [1, 0]);
+  assert.equal(w.player.backpedaling, true);
+  assert.equal(w.shots.length, 1);
+  assert.equal(w.shots[0].target, e);
+  assert.equal(w.shots[0].vx, 520);
+  assert.equal(w.shots[0].vy, 0);
+});
+
+test("stationary facing tracks aim between shots and while firing", () => {
+  const { w, e } = feedbackWorld("swarmer", 300, 600);
+  w.fireT = 0;
+  update(w, DT, idle);
+  assert.deepEqual(w.facing, [1, 0]);
+  assert.equal(w.shots.length, 0);
+  assert.equal(w.player.backpedaling, false);
+  e.x = 180; e.y = 100;
+  w.fireT = 1 / w.stats.fireRate;
+  update(w, DT, idle);
+  assert.deepEqual(w.facing, [0, -1]);
+  assert.equal(w.player.moving, false);
+  assert.equal(w.player.backpedaling, false);
+  assert.equal(w.shots.length, 1);
+  assert.equal(w.shots[0].vx, 0);
+  assert.equal(w.shots[0].vy, -520);
+});
+
+test("backpedaling uses a negative movement-aim dot product and clears without input", () => {
+  const { w, e } = feedbackWorld("swarmer", 300, 600);
+  update(w, 0, { mx: -0.5, my: -0.5, dash: false });
+  assert.equal(w.player.backpedaling, true);
+  update(w, 0, { mx: 0, my: -1, dash: false });
+  assert.equal(w.player.backpedaling, false, "perpendicular strafe");
+  update(w, 0, { mx: 1, my: 0, dash: false });
+  assert.equal(w.player.backpedaling, false, "forward movement");
+  update(w, 0, { mx: -1, my: 0, dash: false });
+  assert.equal(w.player.backpedaling, true);
+  update(w, DT, idle);
+  assert.equal(w.player.backpedaling, false, "released movement");
+  e.hp = 0;
+  update(w, DT, { mx: -1, my: 0, dash: false });
+  assert.equal(w.player.backpedaling, false, "no aim target");
+});
+
+test("dash motion and events stay leftward despite a rightward aim target", () => {
+  for (const [mx, stationary] of [[-1, false], [-1, true], [-0.25, false], [-0.25, true]]) {
+    const { w, e } = feedbackWorld("swarmer", 300, 600);
+    update(w, DT, { mx, my: 0, dash: false });
+    if (stationary) {
+      for (let i = 0; i < 3; i++) update(w, DT, idle);
+      assert.equal(w.player.backpedaling, false);
+    }
+    assert.deepEqual(w.facing, [1, 0]);
+    const x = w.player.x, y = w.player.y;
+    update(w, DT, { mx: stationary ? 0 : mx, my: 0, dash: true });
+    assert.ok(Math.abs(w.player.x - (x - w.stats.speed * 3.2 * DT)) < 1e-9);
+    assert.equal(w.player.y, y);
+    assert.deepEqual(w.events.dash.at(-1), { x, y, dx: -1, dy: 0 });
+    assert.deepEqual(w.facing, [1, 0]);
+    assert.equal(w.player.backpedaling, !stationary);
+    e.x = 0;
+    const duringDash = w.player.x;
+    update(w, DT, idle);
+    assert.ok(w.player.x < duringDash, "released dash continues along movement");
+    assert.deepEqual(w.facing, [-1, 0]);
+    assert.equal(w.player.backpedaling, false);
+  }
+});
+
+test("without targets facing follows current movement then remembers it when idle", () => {
+  const { w, e } = feedbackWorld("swarmer", 300, 600);
+  update(w, DT, { mx: -1, my: 0, dash: false });
+  assert.deepEqual(w.facing, [1, 0]);
+  e.dead = true;
+  update(w, DT, idle);
+  assert.deepEqual(w.facing, [-1, 0]);
+  update(w, DT, { mx: 0, my: 0.25, dash: false });
+  assert.deepEqual(w.facing, [0, 1]);
+  update(w, DT, idle);
+  assert.deepEqual(w.facing, [0, 1]);
+  assert.equal(w.player.backpedaling, false);
+});
+
+test("shot metadata starts empty and advances only on actual player fire", () => {
+  const w = make(new Map());
+  assert.equal(w.shotN, 0);
+  assert.equal(w.lastShotT, -Infinity);
+  assert.equal(w.player.backpedaling, false);
+  w.spawnAcc = 0; w.lungerAcc = 0;
+  w.plan = { ...w.plan, spawnRate: () => 0, lungerRate: () => 0 };
+  w.fireT = 1 / w.stats.fireRate;
+  update(w, DT, idle);
+  assert.equal(w.shotN, 0, "ready cooldown without a target");
+  assert.equal(w.lastShotT, -Infinity);
+  const e = spawnEnemy(w, "swarmer", 1, 1, 0, 0);
+  Object.assign(e, { x: w.player.x + 100, y: w.player.y, hp: 1e6, maxHp: 1e6, speedMult: 0 });
+  update(w, DT, idle);
+  assert.equal(w.shotN, 1);
+  assert.equal(w.lastShotT, w.t);
+  const firstT = w.lastShotT;
+  update(w, DT, idle);
+  assert.equal(w.shotN, 1, "cooldown frame");
+  assert.equal(w.lastShotT, firstT);
+  w.fireT = -1e9;
+  update(w, 0.2, idle);
+  assert.ok(w.events.damage.some((ev) => ev.source === "hit"), "traveling dart hits");
+  assert.equal(w.shotN, 1, "projectile impact");
+  assert.equal(w.lastShotT, firstT);
+  w.fireT = 1 / w.stats.fireRate;
+  update(w, 0.7, idle);
+  assert.equal(w.shotN, 4, "each projectile in a multi-shot tick counts");
+  assert.equal(w.lastShotT, w.t);
+  assert.ok(w.lastShotT > firstT);
+  const n = w.shotN, t = w.lastShotT;
+  startTier(w, 2);
+  assert.equal(w.shotN, n, "tier change preserves the run counter");
+  assert.equal(w.lastShotT, t);
+  w.state = "tierClear";
+  update(w, 1, idle);
+  assert.equal(w.shotN, n, "non-fight update");
+  assert.equal(w.lastShotT, t);
+});
+
+test("ally fire and augment damage do not update player shot metadata", () => {
+  const { w, e } = feedbackWorld("swarmer", 300, 600);
+  w.fireT = -1e9;
+  w.helpers.push({ x: w.player.x, y: w.player.y, life: 10, fireT: 10 });
+  w.effects.push({ kind: "clone", x: w.player.x, y: w.player.y, life: 10, fireT: 10 });
+  update(w, DT, idle);
+  assert.equal(w.events.damage.filter((ev) => ev.source === "augment").length, 2);
+  applyDamage(w, e, 1, { source: "augment" });
+  assert.equal(w.shotN, 0);
+  assert.equal(w.lastShotT, -Infinity);
+});
+
+test("an invalid zero-length player shot does not update shot metadata", () => {
+  const { w, e } = feedbackWorld("swarmer", 180, 600);
+  w.fireT = 1 / w.stats.fireRate;
+  update(w, 0, idle);
+  assert.equal(w.shots.length, 0);
+  assert.equal(w.shotN, 0);
+  assert.equal(w.lastShotT, -Infinity);
+  assert.ok(w.facing.every(Number.isFinite));
+  assert.equal(e.hp, e.maxHp);
+});
+
 test("auto-fired darts keep their spawn velocity when the target moves", () => {
   const { w, e } = feedbackWorld("swarmer", 180, 100);
   w.fireT = 1;

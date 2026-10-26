@@ -23,6 +23,8 @@
 //
 // Helpers (orbit the player) and clones (stand where dashed) shoot the nearest enemy at half fire
 // rate as instant "augment" hits via applyDamage, so they never trigger onHit hooks.
+// facing tracks aim; moveFacing remembers movement for dashes and targetless facing.
+// shotN counts valid player shots across tiers; lastShotT is their latest world.t (-Infinity before firing).
 // world.bonusMaxHp (default 0) is added to stats.maxHp each frame: a test/harness hook for god builds.
 import { rngFor } from "./rng.js";
 import { buildStats } from "./augments.js";
@@ -67,12 +69,12 @@ export function createWorld(day, owned, rng) {
   const world = {
     day, rng, spawnRng: rngFor(day.seedKey, "spawns"), owned, t: 0, runTime: 0, tier: 1, tierT: 0, endless: false, endlessT: 0, bossesBeaten: 0, state: "fight",
     tiersSurvived: 0, kills: 0, clearTime: null, bonusMaxHp: 0,
-    wallet: createRunWallet(), player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, hurtT: Infinity },
+    wallet: createRunWallet(), player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [] },
     vip: null, dashCount: 0, lastHurtT: -Infinity, challenge: null, challengeGold: 0, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpec: null, pod: null, podLanded: false,
-    nextId: 1, spawnAcc: 0, lungerAcc: 0, fireT: 0, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], bossSpawned: false,
+    nextId: 1, spawnAcc: 0, lungerAcc: 0, fireT: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
   };
   refreshStats(world);
   world.player.hp = world.player.maxHp;
@@ -173,7 +175,7 @@ function movePlayer(world, dt, input) {
   const p = world.player, { stats } = world;
   const len = Math.hypot(input.mx, input.my);
   const dir = len > 0 ? [input.mx / Math.max(1, len), input.my / Math.max(1, len)] : [0, 0];
-  if (len > 0) world.facing = [input.mx / len, input.my / len];
+  if (len > 0) world.moveFacing = [input.mx / len, input.my / len];
   p.moving = len > 0;
   p.hurtT += dt;
   world.dashT = Math.max(0, world.dashT - dt);
@@ -181,12 +183,12 @@ function movePlayer(world, dt, input) {
   if (input.dash && !world.prevDash && world.dashT <= 0) {
     world.dashT = stats.dashCd; world.dashLeft = DASH_TIME; world.iframes = IFRAMES;
     world.dashCount++;
-    world.events.dash.push({ x: p.x, y: p.y, dx: world.facing[0], dy: world.facing[1] });
+    world.events.dash.push({ x: p.x, y: p.y, dx: world.moveFacing[0], dy: world.moveFacing[1] });
     onDash(world);
   }
   world.prevDash = !!input.dash;
   const bursting = world.dashLeft > 0;
-  const [dx, dy] = bursting ? world.facing : dir;
+  const [dx, dy] = bursting ? world.moveFacing : dir;
   const speed = stats.speed * (bursting ? DASH_SPEED : 1);
   if (bursting || len > 0) {
     p.x = Math.min(ARENA.w, Math.max(0, p.x + dx * speed * dt));
@@ -307,15 +309,19 @@ function stepShots(world, dt) {
 }
 
 function autoFire(world, dt) {
+  const p = world.player, target = nearestEnemy(world, p);
+  const d = target ? dist(target, p) : 0;
+  world.facing = d > 0 ? [(target.x - p.x) / d, (target.y - p.y) / d] : world.moveFacing;
+  p.backpedaling = p.moving && world.moveFacing[0] * world.facing[0] + world.moveFacing[1] * world.facing[1] < 0;
   const interval = 1 / world.stats.fireRate;
   world.fireT = Math.min(world.fireT + dt, interval + dt);
   while (world.fireT >= interval) {
-    const target = nearestEnemy(world, world.player);
     if (!target) break;
     world.fireT -= interval;
     const shot = { x: world.player.x, y: world.player.y, target };
     initializeShot(shot);
     world.shots.push(shot);
+    if (!shot.done) { world.shotN++; world.lastShotT = world.t; }
   }
 }
 
