@@ -7,7 +7,7 @@ import { rngFor } from "../src/rng.js";
 import { CHALLENGE_TYPES, CHALLENGE_DEFS, startChallenge } from "../src/challenges.js";
 import { landPod } from "../src/pods.js";
 import { podOffers } from "../src/daily.js";
-import { draw, computeView, challengeHudText, breachPoints, breachFrame } from "../src/render/draw.js";
+import { draw, computeView, challengeHudText, breachPoints, breachFrame, edgeArrows } from "../src/render/draw.js";
 
 const make = () => {
   const day = buildDay("2026-10-24");
@@ -192,4 +192,48 @@ test("enemies outside the visible rect plus 40 units are not drawn", () => {
   draw(c, w, view, null, null, null, cam);
   assert.ok(!c.rec.arcAt.some(([x, y]) => x === 5 && y === 5), "far enemy culled");
   assert.ok(c.rec.arcAt.some(([x, y]) => x === close.x && y === close.y), "near enemy drawn");
+});
+
+// Edge arrows (screen pixels, inset 18 px from the canvas edge).
+const arrowSetup = () => {
+  const w = make(), view = computeView(390, 844), cam = { x: 225, y: 400 };
+  w.enemies = [];
+  return { w, view, cam };
+};
+const fakePod = (x, y) => ({ state: "landed", x, y });
+
+test("no arrow for an on-screen pod", () => {
+  const { w, view, cam } = arrowSetup();
+  w.pod = fakePod(cam.x, cam.y + 20);
+  assert.equal(edgeArrows(w, cam, view).length, 0);
+});
+
+test("an off-screen pod to the right gives an arrow on the right edge pointing right", () => {
+  const { w, view, cam } = arrowSetup();
+  w.pod = fakePod(cam.x + view.cw / view.scale, cam.y);
+  const a = edgeArrows(w, cam, view);
+  assert.equal(a.length, 1);
+  assert.ok(Math.abs(a[0].x - (view.cw - 18)) < 1e-6);
+  assert.ok(Math.abs(a[0].y - view.ch / 2) < 1e-6);
+  assert.ok(Math.abs(a[0].angle) < 1e-6);
+  assert.equal(a[0].tone, "hope");
+});
+
+test("grunts never get arrows", () => {
+  const { w, view, cam } = arrowSetup();
+  spawnEnemy(w, "swarmer", 1, 1, 0);
+  w.enemies[0].x = cam.x + 5000; w.enemies[0].y = cam.y;
+  assert.equal(edgeArrows(w, cam, view).length, 0);
+});
+
+test("boss arrow tone is danger; elites too; marked and drone are hope", () => {
+  const { w, view, cam } = arrowSetup();
+  w.enemies = [
+    { id: 1, type: "boss", x: cam.x - 3000, y: cam.y },
+    { id: 2, type: "swarmer", elite: true, x: cam.x, y: cam.y - 3000 },
+    { id: 3, type: "marked", x: cam.x, y: cam.y + 3000 },
+  ];
+  w.vip = { x: cam.x + 3000, y: cam.y, r: 10 };
+  const a = edgeArrows(w, cam, view);
+  assert.deepEqual(a.map((k) => k.tone), ["hope", "danger", "danger", "hope"]);
 });

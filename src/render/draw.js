@@ -12,7 +12,7 @@ import { drawHero } from "./hero.js";
 import { getSheet, drawSprite, SPRITE_K } from "./assets.js";
 import { frameAt, enemyAnim } from "./anim.js";
 import { fxDraw } from "./fx.js";
-import { viewScale, createCamera } from "./camera.js";
+import { viewScale, createCamera, worldToScreen } from "./camera.js";
 
 const HUD_W = 360, HUD_H = 640, HUD_RIGHT = HUD_W - 48, CULL = 40; // HUD_RIGHT keeps the mute button's corner clear
 const GOLD = PALETTE.hope.peach, TEXT = PALETTE.term.text, HUNT_ESCAPE = 12, HOLD_SECONDS = { holdZone: 6, untouched: 8 }, KEEP_SECONDS = 10, GO_SECONDS = 0.6, FRENZY = { kills: 10, span: 6 };
@@ -282,8 +282,42 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   ctx.restore();
 }
 
+const ARROW_INSET = 18, ARROW_SIZE = 14;
+
+// Arrows (canvas pixels) for off-screen targets: the live pod, hunt mark and drone (hope), elites and the boss (danger).
+export function edgeArrows(world, cam, view) {
+  const targets = [];
+  if (world.pod) targets.push([podPos(world.pod), "hope"]);
+  if (world.vip) targets.push([world.vip, "hope"]);
+  for (const e of world.enemies) {
+    if (e.type === "marked") targets.push([e, "hope"]);
+    else if (e.type === "boss" || e.elite) targets.push([e, "danger"]);
+  }
+  const cx = view.cw / 2, cy = view.ch / 2, hx = cx - ARROW_INSET, hy = cy - ARROW_INSET, out = [];
+  for (const [t, tone] of targets) {
+    const s = worldToScreen(view, cam, t.x, t.y), dx = s.x - cx, dy = s.y - cy;
+    if (Math.abs(dx) <= cx && Math.abs(dy) <= cy) continue;
+    const k = Math.min(hx / Math.abs(dx), hy / Math.abs(dy));
+    out.push({ x: cx + dx * k, y: cy + dy * k, angle: Math.atan2(dy, dx), tone });
+  }
+  return out;
+}
+
+function drawArrows(ctx, world, view, cam) {
+  const r = ARROW_SIZE * view.hud.scale / 2;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (const a of edgeArrows(world, cam, view)) {
+    ctx.save();
+    ctx.translate(a.x, a.y); ctx.rotate(a.angle);
+    ctx.fillStyle = a.tone === "danger" ? PALETTE.danger : PALETTE.hope.orange;
+    ctx.beginPath(); ctx.moveTo(r, 0); ctx.lineTo(-r, -r * 0.8); ctx.lineTo(-r, r * 0.8); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+}
+
 // HUD, challenge HUD and GO on the 360-wide screen-space HUD strip.
-function drawScreen(ctx, world, view) {
+function drawScreen(ctx, world, view, cam) {
+  drawArrows(ctx, world, view, cam);
   const { scale, ox, oy } = view.hud;
   ctx.setTransform(scale, 0, 0, scale, ox, oy);
   ctx.save();
@@ -297,8 +331,9 @@ function drawScreen(ctx, world, view) {
 export function draw(ctx, world, view, pool, fx, shake, cam) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = PALETTE.world.abyss; ctx.fillRect(0, 0, view.cw, view.ch);
-  drawWorld(ctx, world, view, pool, fx, shake, cam || createCamera(world));
-  drawScreen(ctx, world, view);
+  cam = cam || createCamera(world);
+  drawWorld(ctx, world, view, pool, fx, shake, cam);
+  drawScreen(ctx, world, view, cam);
 }
 
 // Floating thumbstick, drawn in client-pixel space (dpr = canvas pixels per client pixel).
