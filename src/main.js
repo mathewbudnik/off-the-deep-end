@@ -9,10 +9,9 @@ import { createInput } from "./input.js";
 import { computeView, draw, drawStick } from "./render/draw.js";
 import { NumberPool } from "./render/numbers.js";
 import { REACTIONS } from "./reactions.js";
-import { showLab, ensureStyle, h, applyUiArt } from "./ui/lab.js";
+import { showLab, showReel, ensureStyle, h, applyUiArt } from "./ui/lab.js";
 import { showResult } from "./ui/result.js";
 import { showPodBar, podBarTarget } from "./ui/pod.js";
-import { showReward } from "./ui/reward.js";
 import { showFinalChoice } from "./ui/final.js";
 import { buyFromPod } from "./pods.js";
 import { PALETTE } from "./render/palette.js";
@@ -102,11 +101,11 @@ function sync() {
   if (shown === "briefing") {
     screen = showPlaceholder(ui, "BRIEFING", "DIVE", () => { game.dive(); sync(); }); // Task 12 builds the real briefing
   } else if (shown === "lab") {
-    screen = showLab(ui, game.day, (owned) => { game.release([...owned.keys()][0]); sync(); startLoop(); });
+    screen = showLab(ui, game.day, (id) => { game.release(id); flashHero(); sync(); startLoop(); });
   } else if (shown === "reel") {
-    screen = showPlaceholder(ui, `FLOOR ${game.world.tier} CLEAR`, "Continue", () => { game.takeReel(null); sync(); }); // Task 8 builds the real reel
+    screen = showReel(ui, { offers: game.reelOffers, owned: game.owned, title: `FLOOR ${game.world.tier} CLEAR` }, (id) => { game.takeReel(id); flashHero(); sync(); });
   } else if (shown === "reward") {
-    screen = showReward(ui, game.rewardOffers, game.owned, (id) => { game.takeReward(id); sync(); });
+    screen = showReel(ui, { offers: game.rewardOffers, owned: game.owned, title: "BOSS DOWN" }, (id) => { game.takeReward(id); flashHero(); sync(); });
   } else if (shown === "finalChoice") {
     screen = showFinalChoice(ui, (cont) => { game.chooseEndless(cont); sync(); });
   } else if (shown === "result") {
@@ -115,6 +114,9 @@ function sync() {
     screen = showLocked();
   }
 }
+
+// Whitens the hero briefly after a pick (drawHero reads world.pickFlashT).
+function flashHero() { if (game.world) game.world.pickFlashT = game.world.t; }
 
 function showPlaceholder(root, title, label, onTap) {
   const box = h("div", "dl dl-final");

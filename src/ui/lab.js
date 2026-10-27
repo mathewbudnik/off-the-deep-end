@@ -1,10 +1,11 @@
-// Mutation lab screen: the opening 3-card slot-reel draft. Three cards spin, lock left to right, and one tap equips the pick and launches Floor 1.
+// Reel screen: the shared 3-card slot-reel for the opening draft, between-floor picks and endless rewards. Cards spin, lock left to right, one tap picks.
 // Also hosts the shared UI helpers (style injection, formatTime, countdown, timeBar, cardText) used by shop, result, reward and the final choice.
 // Every screen is a glowing station terminal (scanlines, glow, flicker-on); frame, button and rarity-tile art arrive via CSS variables once the sheets load.
 // No DOM access at import time, so Node tests can import this module.
 import { getAugment } from "../augments.js";
-import { DRAFT_BRANCHES } from "../daily.js";
-import { PALETTE } from "../render/palette.js";
+import { PALETTE, ELEMENT_COLOUR } from "../render/palette.js";
+import { AUGMENT_ELEMENT_MAP } from "../elements.js";
+import { AUGMENT_COPY } from "./augment-copy.js";
 import { getSheet } from "../render/assets.js";
 import * as audio from "../audio.js";
 
@@ -82,9 +83,15 @@ export const TERMINAL_CSS = `
 .dl-draft .dl-card.lock{animation:dl-lock .35s ease-out}
 .dl-draft .br{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
 .dl-draft .nm{font-size:13px;font-weight:800}
-.dl-draft .ln{font-size:11px;color:var(--dim)}
+.dl-draft .pip{width:10px;height:10px;border-radius:50%;flex:none;box-shadow:0 0 6px currentColor}
+.dl-draft .lv{font-size:11px;font-weight:700;color:var(--accent)}
+.dl-draft .dl-card.prismatic{border-color:${PALETTE.hope.peach}}.dl-draft .dl-card.mythic{border-color:${PALETTE.hope.orange};box-shadow:0 0 18px ${PALETTE.hope.orange}66}
+.dl-draft .dl-card.pulse{animation:dl-pulse .6s ease-in-out infinite alternate}
+@keyframes dl-pulse{to{transform:scale(1.06);box-shadow:0 0 22px ${PALETTE.hope.orange}}}
+.dl-tip{position:absolute;left:10px;right:10px;bottom:16px;background:var(--bg);border:2px solid var(--ink);border-radius:8px;padding:8px 10px;
+  font-size:12px;white-space:pre-wrap;text-align:center;pointer-events:none;z-index:2}
 @keyframes dl-lock{0%{transform:scale(1.1);box-shadow:0 0 0 4px var(--accent)}100%{transform:scale(1)}}
-@media (prefers-reduced-motion:reduce){.dl,.dl-podbar,.dl-bar.low i,.dl-draft .revealing .dl-ic,.dl-draft .dl-card.lock{animation:none}}
+@media (prefers-reduced-motion:reduce){.dl,.dl-podbar,.dl-bar.low i,.dl-draft .revealing .dl-ic,.dl-draft .dl-card.lock,.dl-draft .dl-card.pulse{animation:none}}
 .dl-has-frame .dl{border:8px solid transparent;border-image:var(--dl-frame) 8 fill/8px stretch;box-shadow:none;image-rendering:pixelated}
 .dl *{box-sizing:border-box}
 .dl-scroll{overflow-y:auto;overflow-x:hidden}
@@ -160,91 +167,117 @@ export function h(tag, cls, text) {
   return e;
 }
 
-// Opening draft: one card per DRAFT_BRANCHES branch, from day.draft. Tapping a locked card calls onRelease(Map{id -> 1}) once.
-export function showLab(root, day, onRelease) {
+export const PULSE_MS = 5000;
+export const AUTO_MS = 8000;
+export const LONG_PRESS_MS = 450;
+
+// One reel for every pick (opening draft, between floors, endless reward). Cards spin, lock left to right, one tap picks.
+// The middle card pulses PULSE_MS after the last lock and is auto-picked at AUTO_MS. With no offers: one Continue button.
+export function showReel(root, { offers, owned, title, labels }, onPick) {
   ensureStyle();
   let done = false;
-  let revealing = !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  let reelTimer = null;
-  const revealTimers = [];
+  let revealing = offers.length > 0 && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  let reelTimer = null, pressTimer = null, pressed = false, tip = null;
+  const timers = [];
 
   const screen = h("div", "dl dl-lab");
-  const hd = h("div", "dl-hd");
-  hd.append(h("span", "", "LAB"), h("span", "", day.key));
   const grid = h("div", "dl-draft");
-  screen.append(hd, h("div", "dl-title", "Pick your starter mutation"), grid, h("div", "dl-hint", "Tap a card to dive into Floor 1"));
+  screen.append(h("div", "dl-title", title), grid);
   root.appendChild(screen);
 
-  const cards = day.draft.map((id, i) => {
-    const a = getAugment(id);
+  const hideTip = () => { clearTimeout(pressTimer); tip?.remove(); tip = null; };
+  const showTip = (id) => {
+    hideTip();
+    const c = AUGMENT_COPY[id], a = getAugment(id);
+    tip = h("div", "dl-tip", [c?.headline, c?.flavor, a.line].filter(Boolean).join("\n"));
+    screen.appendChild(tip);
+  };
+
+  const cardIcon = (id) => { const a = getAugment(id), ic = iconEl(id, a.tier, 2); ic.setAttribute("aria-hidden", "true"); return ic; };
+  const cards = offers.map((id, i) => {
+    const a = getAugment(id), lvl = owned.get(id) || 0, el = AUGMENT_ELEMENT_MAP[id];
     const c = h("div", `dl-card ${a.tier}`);
     c.setAttribute("role", "button");
     c.tabIndex = 0;
     c.classList.toggle("revealing", revealing);
-    c.append(h("span", "br", DRAFT_LABELS[i]), iconEl(id, a.tier, 2), h("span", "nm", a.name), h("span", "ln", a.line));
-    c.querySelector(".ic").setAttribute("aria-hidden", "true");
-    c.addEventListener("click", () => choose(id));
+    if (labels?.[i]) c.appendChild(h("span", "br", labels[i]));
+    c.append(cardIcon(id), h("span", "nm", a.name));
+    if (ELEMENT_COLOUR[el]) { const pip = h("span", "pip"); pip.style.background = ELEMENT_COLOUR[el]; c.appendChild(pip); }
+    if (lvl) c.appendChild(h("span", "lv", `Lv${lvl}→Lv${lvl + 1}`));
+    c.addEventListener("click", () => { if (pressed) { pressed = false; return; } choose(id); });
     c.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" && e.key !== " ") return;
       e.preventDefault();
       choose(id);
     });
+    c.addEventListener("pointerdown", () => { if (revealing) return; pressed = false; clearTimeout(pressTimer); pressTimer = setTimeout(() => { pressed = true; showTip(id); }, LONG_PRESS_MS); });
+    for (const type of ["pointerup", "pointercancel", "pointerleave"]) c.addEventListener(type, hideTip);
+    c.addEventListener("mouseenter", () => { if (!revealing) showTip(id); });
+    c.addEventListener("mouseleave", hideTip);
     grid.appendChild(c);
     return c;
   });
 
-  function refresh() {
-    for (const c of cards) c.setAttribute("aria-disabled", String(revealing));
-  }
-
   function choose(id) {
     if (done || revealing) return;
     destroy();
-    onRelease(new Map([[id, 1]]));
+    onPick(id);
   }
 
   function destroy() {
     done = true;
     clearInterval(reelTimer);
-    for (const t of revealTimers) clearTimeout(t);
+    clearTimeout(pressTimer);
+    for (const t of timers) clearTimeout(t);
     screen.remove();
   }
 
-  function setCardIcon(card, id, tier) {
-    const icon = iconEl(id, tier, 2);
-    icon.setAttribute("aria-hidden", "true");
-    card.querySelector(".ic").replaceWith(icon);
+  // After the last lock: pulse the middle card, then take it.
+  function armAuto() {
+    for (const c of cards) c.setAttribute("aria-disabled", "false");
+    const mid = cards[1] ?? cards[0], id = offers[cards[1] ? 1 : 0];
+    timers.push(setTimeout(() => mid.classList.add("pulse"), PULSE_MS));
+    timers.push(setTimeout(() => choose(id), AUTO_MS));
   }
 
-  refresh();
-  if (revealing) {
+  if (!offers.length) {
+    const btn = h("button", "dl-btn", "Continue");
+    btn.addEventListener("click", () => { if (done) return; destroy(); onPick(null); });
+    screen.appendChild(btn);
+  } else if (revealing) {
+    for (const c of cards) c.setAttribute("aria-disabled", "true");
     const revealStart = Date.now();
     const total = DRAFT_LOCK_MS.at(-1);
     const progress = () => Math.max(0, Math.min(1, (Date.now() - revealStart) / total));
     let frame = 0;
-    // Each spinning card cycles through its own branch; cosmetic only, never draws from an RNG.
+    // Spinning cards cycle through the offered icons; cosmetic only, never draws from an RNG.
     reelTimer = setInterval(() => {
       frame++;
       audio.playReelTick(progress());
       cards.forEach((card, i) => {
         if (!card.classList.contains("revealing")) return;
-        const branch = DRAFT_BRANCHES[i];
-        setCardIcon(card, branch[(frame + i) % branch.length], getAugment(day.draft[i]).tier);
+        const id = offers[(frame + i) % offers.length];
+        card.querySelector(".ic").replaceWith(cardIcon(id));
       });
     }, REEL_TICK_MS);
     cards.forEach((card, i) => {
-      revealTimers.push(setTimeout(() => {
-        setCardIcon(card, day.draft[i], getAugment(day.draft[i]).tier);
+      timers.push(setTimeout(() => {
+        card.querySelector(".ic").replaceWith(cardIcon(offers[i]));
         card.classList.remove("revealing");
         card.classList.add("lock");
         audio.playReelLock(i);
         if (i === cards.length - 1) {
           clearInterval(reelTimer);
           revealing = false;
-          refresh();
+          armAuto();
         }
-      }, DRAFT_LOCK_MS[i]));
+      }, DRAFT_LOCK_MS[Math.min(i, DRAFT_LOCK_MS.length - 1)]));
     });
-  }
+  } else armAuto();
   return { destroy };
+}
+
+// Opening draft: day.draft on the shared reel; onRelease(id).
+export function showLab(root, day, onRelease) {
+  return showReel(root, { offers: day.draft, owned: new Map(), title: "Pick your starter", labels: DRAFT_LABELS }, onRelease);
 }

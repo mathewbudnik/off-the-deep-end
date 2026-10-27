@@ -4,7 +4,9 @@ import { buildDay, DRAFT_BRANCHES } from "../src/daily.js";
 import { counterIds } from "../src/offers.js";
 import { getAugment } from "../src/augments.js";
 import { createMusic } from "../src/audio.js";
-import { showLab, DRAFT_LABELS, DRAFT_LOCK_MS, REEL_TICK_MS } from "../src/ui/lab.js";
+import { showReel, DRAFT_LABELS, DRAFT_LOCK_MS, REEL_TICK_MS, PULSE_MS, AUTO_MS } from "../src/ui/lab.js";
+import { ELEMENT_COLOUR } from "../src/render/palette.js";
+import { AUGMENT_ELEMENT_MAP } from "../src/elements.js";
 
 // Only the DOM surface used by showLab; events and the clock use Node's implementations.
 class Element extends EventTarget {
@@ -60,7 +62,7 @@ function event(target, type, props = {}) {
   return e;
 }
 
-function setup(t, reducedMotion = false) {
+function setup(t, reducedMotion = false, custom = {}) {
   const music = createMusic(); // Register the existing instance before browser globals install gesture listeners.
   const head = new Element("head"), body = new Element("body"), win = new EventTarget();
   const globals = {
@@ -94,10 +96,11 @@ function setup(t, reducedMotion = false) {
   // Observe the real module's routing to its existing music instance, without creating audio resources.
   t.mock.method(music, "playReelTick", (progress, locked = false) => cues.push({ at: Date.now(), kind: locked ? "tick-lock" : "tick", progress }));
   t.mock.method(music, "playReelLock", (index) => cues.push({ at: Date.now(), kind: "lock", index }));
-  const view = showLab(root, day, (owned) => releases.push(new Map(owned)));
+  const offers = custom.offers ?? day.draft;
+  const view = showReel(root, { offers, owned: custom.owned ?? new Map(), title: custom.title ?? "Pick your starter", labels: "labels" in custom ? custom.labels : DRAFT_LABELS }, (id) => releases.push(id));
   t.after(() => view.destroy());
   return {
-    root, cards: root.querySelectorAll(".dl-card"), day, originalDay, releases, pending, scheduled, cues, view,
+    root, cards: root.querySelectorAll(".dl-card"), offers, day, originalDay, releases, pending, scheduled, cues, view,
     advance: (ms) => t.mock.timers.tick(ms),
   };
 }
@@ -112,7 +115,7 @@ test("the draft shows exactly three cards: day.draft in branch order with labels
     assert.ok(DRAFT_BRANCHES[i].includes(a.id) || (i === 0 && counterIds(lab.day.key, 0).has(a.id)));
     assert.equal(card.querySelector(".br").textContent, DRAFT_LABELS[i]);
     assert.equal(card.querySelector(".nm").textContent, a.name);
-    assert.equal(card.querySelector(".ln").textContent, a.line);
+    assert.equal(card.querySelector(".ln"), null, "no paragraph on the card");
     assert.equal(card.getAttribute("role"), "button");
     assert.equal(card.tabIndex, 0);
   });
@@ -146,7 +149,7 @@ test("reel ticks rise in pitch every interval and cards lock left to right with 
   const locks = lab.cues.filter((c) => c.kind === "lock");
   assert.deepEqual(locks.map((c) => [c.at - start, c.index]), DRAFT_LOCK_MS.map((ms, i) => [ms, i]));
   assert.equal(lab.cues.filter((c) => c.kind === "tick-lock").length, 0, "locks use playReelLock, not the tick lock blip");
-  assert.equal(lab.pending.size, 0, "the reel stops once the last card locks");
+  assert.equal(lab.pending.size, 2, "only the pulse and auto-pick timers remain once the last card locks");
   const n = lab.cues.length;
   lab.advance(5000);
   assert.equal(lab.cues.length, n, "no cues after the reveal");
@@ -177,12 +180,12 @@ for (const [name, act] of [
     ready(lab);
     const card = lab.cards[2];
     act(card);
-    assert.deepEqual(lab.releases, [new Map([[lab.day.draft[2], 1]])]);
+    assert.deepEqual(lab.releases, [lab.day.draft[2]]);
     assert.equal(lab.root.children.length, 0, "the draft screen is gone");
     act(card);
     event(lab.cards[0], "click", { detail: 1 });
     assert.equal(lab.releases.length, 1);
-    assert.equal(lab.pending.size, 0);
+    assert.equal(lab.pending.size, 0, "picking cancels the auto-pick");
   });
 }
 
@@ -209,12 +212,75 @@ test("destroy during the reveal cancels every timer and leaves the cards inert",
   assert.deepEqual(lab.cues, cues, "destroy cancels future spin and lock cues");
 });
 
-test("reduced motion shows the locked cards at once, silently, with nothing scheduled", (t) => {
+test("reduced motion shows the locked cards at once, silently, with only the pulse and auto-pick scheduled", (t) => {
   const lab = setup(t, true);
   assert.ok(lab.cards.every((c) => !c.classList.contains("revealing") && c.getAttribute("aria-disabled") === "false"));
   lab.cards.forEach((c, i) => assert.equal(c.querySelector(".ic").textContent, getAugment(lab.day.draft[i]).icon));
-  assert.deepEqual(lab.scheduled, []);
+  assert.deepEqual(lab.scheduled, [{ kind: "Timeout", ms: PULSE_MS }, { kind: "Timeout", ms: AUTO_MS }]);
   event(lab.cards[1], "click", { detail: 1 });
-  assert.deepEqual(lab.releases, [new Map([[lab.day.draft[1], 1]])]);
+  assert.deepEqual(lab.releases, [lab.day.draft[1]]);
   assert.deepEqual(lab.cues, []);
+});
+
+test("showReel renders 3 cards with name and element pip, no price text", (t) => {
+  const lab = setup(t, false, { offers: ["smoldering-spit", "daisy-zapper", "rage-juice"], labels: null });
+  ready(lab);
+  assert.equal(lab.cards.length, 3);
+  assert.equal(lab.cards[0].querySelector(".nm").textContent, getAugment("smoldering-spit").name);
+  assert.equal(lab.cards[0].querySelector(".pip").style.background, ELEMENT_COLOUR.plasma);
+  assert.equal(lab.cards[1].querySelector(".pip").style.background, ELEMENT_COLOUR.nanites);
+  assert.ok(!/\$|gold|coin|price|\d:\d\d/i.test(lab.root.textContent), lab.root.textContent);
+});
+
+test("no element pip for kinetic", (t) => {
+  assert.equal(AUGMENT_ELEMENT_MAP["rage-juice"] ?? "kinetic", "kinetic");
+  const lab = setup(t, false, { offers: ["rage-juice", "smoldering-spit", "daisy-zapper"] });
+  ready(lab);
+  assert.equal(lab.cards[0].querySelector(".pip"), null);
+  assert.ok(lab.cards[1].querySelector(".pip"));
+});
+
+test("owned card shows Lv1→Lv2", (t) => {
+  const lab = setup(t, false, { owned: new Map([["smoldering-spit", 1]]), offers: ["smoldering-spit", "daisy-zapper", "rage-juice"] });
+  ready(lab);
+  assert.equal(lab.cards[0].querySelector(".lv").textContent, "Lv1→Lv2");
+  assert.equal(lab.cards[1].querySelector(".lv"), null);
+});
+
+test("pulses the middle card at 5 s and auto-picks it at 8 s after the last lock", (t) => {
+  const lab = setup(t);
+  ready(lab);
+  lab.advance(PULSE_MS - 10);
+  assert.ok(!lab.cards[1].classList.contains("pulse"));
+  lab.advance(10);
+  assert.ok(lab.cards[1].classList.contains("pulse"));
+  lab.advance(AUTO_MS - PULSE_MS - 10);
+  assert.equal(lab.releases.length, 0);
+  lab.advance(10);
+  assert.deepEqual(lab.releases, [lab.day.draft[1]]);
+  lab.advance(60_000);
+  assert.equal(lab.releases.length, 1);
+});
+
+test("a long press shows the inspection tooltip and does not pick", (t) => {
+  const lab = setup(t);
+  ready(lab);
+  event(lab.cards[0], "pointerdown", {});
+  assert.equal(lab.root.querySelector(".dl-tip"), null);
+  lab.advance(450);
+  assert.ok(lab.root.querySelector(".dl-tip").textContent.length > 0);
+  event(lab.cards[0], "pointerup", {});
+  event(lab.cards[0], "click", { detail: 1 });
+  assert.equal(lab.releases.length, 0, "the click that ends a long press is swallowed");
+  assert.equal(lab.root.querySelector(".dl-tip"), null);
+});
+
+test("0 offers renders Continue which calls onPick(null)", (t) => {
+  const lab = setup(t, false, { offers: [] });
+  const btn = lab.root.querySelector("button");
+  assert.equal(btn.textContent, "Continue");
+  assert.equal(lab.cards.length, 0);
+  event(btn, "click", { detail: 1 });
+  assert.deepEqual(lab.releases, [null]);
+  assert.equal(lab.pending.size, 0);
 });

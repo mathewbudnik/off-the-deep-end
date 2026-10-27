@@ -7,7 +7,6 @@ import { PALETTE } from "../src/render/palette.js";
 const lab = await import("../src/ui/lab.js");
 const result = await import("../src/ui/result.js");
 const pod = await import("../src/ui/pod.js");
-const reward = await import("../src/ui/reward.js");
 const { createGame } = await import("../src/game.js");
 const { createStorage } = await import("../src/storage.js");
 const { cardText, formatTime, countdown } = lab;
@@ -17,11 +16,10 @@ test("ui modules import in Node without touching the DOM", () => {
   assert.equal(typeof lab.showLab, "function");
   assert.equal(typeof result.showResult, "function");
   assert.equal(typeof pod.showPodBar, "function");
-  assert.equal(typeof reward.showReward, "function");
+  assert.equal(typeof lab.showReel, "function");
 });
 
-test("CHOICE_SECONDS is 5, REWARD_SECONDS 6", async () => {
-  assert.equal(reward.REWARD_SECONDS, 6);
+test("CHOICE_SECONDS is 5", async () => {
   assert.equal((await import("../src/ui/final.js")).CHOICE_SECONDS, 5);
 });
 

@@ -163,6 +163,8 @@ function drawWeapon(ctx, world, x, y, flip) {
   ctx.restore();
 }
 
+const PICK_FLASH = 0.15; // seconds
+
 export function drawHero(ctx, world) {
   const p = world.player, anim = heroAnim(world);
   const layers = heroLayers(world.owned, anim.name);
@@ -197,5 +199,10 @@ export function drawHero(ctx, world) {
   }
   const hand = pieceAnchor(base || FALLBACK_BASE, frame, "armR", flip);
   drawWeapon(ctx, world, fx + hand[0], fy + hand[1], flip);
+  const sincePick = world.t - (world.pickFlashT ?? -1);
+  if (sincePick >= 0 && sincePick < PICK_FLASH) { // pick flash: a fading white bloom over the hero
+    ctx.globalAlpha = 0.7 * (1 - sincePick / PICK_FLASH); ctx.fillStyle = PALETTE.flash;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 11, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.restore();
 }

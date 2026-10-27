@@ -8,5 +8,12 @@ export const PALETTE = {
   flash: "#FFFFFF", // neutral white hit flash
   danger: "#F4E04D",
   siren: "#FF4058",
+  element: { lime: "#B8E63C", violet: "#9B5DE5", navy: "#3F5BD6", cyan: "#4FD8F0" }, // element pips on reel cards
   term: { text: "#C9B8FF", panel: "#0E0C26" },
+};
+
+// Reel-card element pip colours. Kinetic has no pip.
+export const ELEMENT_COLOUR = {
+  plasma: PALETTE.hope.orange, radiation: PALETTE.element.lime, nanites: PALETTE.element.violet,
+  gravity: PALETTE.element.navy, cryo: PALETTE.element.cyan,
 };
