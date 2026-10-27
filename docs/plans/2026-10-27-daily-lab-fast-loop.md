@@ -520,3 +520,62 @@
 - [ ] **Step 3:** Run `node --test` and `node tools/verify_build.mjs`. Expected: PASS, and the benchmark line shows 10/10.
 - [ ] **Step 4: Browser check.** Play one run at `?sim&fresh` on the phone preset from briefing to result. Screenshot each state.
 - [ ] **Step 5:** Commit `balance: retune for the fast loop`.
+
+### Task 15: Comic-loot pixel style, game-wide (runs after Task 13, before Task 14)
+
+Mathew, 2026-10-27: "A comic loot the entire game, I'd like that in a pixel art format", and "more damage numbers in different colours like Borderlands". The decisions below that aren't his words are [C].
+
+**Files:**
+- Create: `src/render/type.js`, `tests/type.test.js`
+- Modify: `index.html`, `src/render/palette.js`, `src/render/numbers.js`, `src/combat.js`, `src/render/draw.js`, `src/ui/lab.js` (shared CSS), `src/ui/briefing.js`, `src/ui/result.js`, `src/ui/web.js`, `src/main.js` (banner CSS), `tests/numbers.test.js`, `tests/combat.test.js`
+
+**Interfaces:**
+- **Font.** One pixel font everywhere: **Pixelify Sans** at weights 400 and 700, loaded in `index.html` from Google Fonts (`<link rel="stylesheet">`, with preconnect). The fallback stack is `"Pixelify Sans", ui-monospace, monospace`. `type.js` exports `FONT = '"Pixelify Sans", ui-monospace, monospace'` and `font(px, weight = 700) -> string` for canvas use.
+- **Comic outline.** Every game text gets a thick dark outline in `PALETTE.ink`, a new near-black ink colour.
+  - **DOM:** `.dl` text uses `paint-order: stroke fill; -webkit-text-stroke: 3px var(--ink)` on titles and numbers, and 2px on small labels. Add a 2px hard offset `text-shadow` (no blur).
+  - **Canvas:** `strokeText` with `lineWidth = max(3, size/5)` and `lineJoin = "miter"`, then `fillText`.
+  - Remove the glow `text-shadow`s and `box-shadow` glows from the terminal CSS.
+- **Loot colours** go in `PALETTE.loot`:
+  - `common` #F4F1E8 (white)
+  - `rare` #3EC1FF (blue)
+  - `prismatic` #B05CFF (purple)
+  - `mythic` #FF9F1A (orange)
+  
+  Card rims are 3px in the rarity colour, with a hard 3px ink offset shadow. The card name colour is the rarity colour. The card background is `PALETTE.term.panel`. The title is big `PALETTE.loot.common` with an ink outline.
+- **Element colours.** `ELEMENT_COLOUR` (Task 8) is retuned to:
+  - plasma #FF8A1A
+  - radiation #A8FF3E
+  - nanites #C06BFF
+  - cryo #7FE6FF
+  - gravity #4D7BFF
+  - kinetic `PALETTE.loot.common` (white)
+- **Damage events carry `element`.** `applyDamage` meta gains `element`.
+  - **Direct dart hits:** `world.shotN` cycles through the build's non-kinetic elements, sorted, so a mixed build throws a rainbow. With no elements the hit is kinetic.
+  - **Augment hook damage:** `AUGMENT_ELEMENT_MAP[augmentId]`. `hooksOf` must carry the id.
+  - **Status ticks:** burn is plasma, slow and freeze are cryo, and any other tick uses its augment's element.
+  - **Reactions:** keep their reaction colour.
+  - **Boss hits:** a `strong` tone (Task 11) uses the matching strong element.
+- **Numbers (`NumberPool`):**
+  - Every direct hit is its own number; only status ticks on the same target within 0.15 s merge.
+  - Each number launches on an arc: a seeded x-velocity in ±40 px/s, an upward 90 px/s, and gravity 260 px/s². The seed comes from a `mulberry` built in `main.js` from the day seed.
+  - Fill is `ELEMENT_COLOUR[element]`, with the outline from above.
+  - **Sizes:** normal 13, crit 20 in `PALETTE.loot.mythic`-yellow (`PALETTE.crit` #FFE03A) with a `CRIT!` tag above, reaction 26, and boss strong ×1.4 / resist ×0.8 (Task 11).
+  - The pool is capped at 90 live numbers; the oldest goes first.
+  - `numbers.js` must contain no hex literals; all colours come from `PALETTE`.
+- **HUD, banners and briefing:** all canvas text uses `font()` plus the outline. Event banners (Task 10) and GO are drawn in `PALETTE.crit` yellow, outlined. Briefing and result/web DOM text use the font and outline CSS.
+
+- [ ] **Step 1: Failing tests.**
+  - `type.font(20) === '700 20px "Pixelify Sans", ui-monospace, monospace'`.
+  - `a dart hit with a plasma+cryo build alternates element plasma/cryo by shotN`.
+  - `kinetic-only build hits are kinetic`.
+  - `burn ticks are plasma`.
+  - `NumberPool does not merge two direct hits on one target`.
+  - `NumberPool caps at 90`.
+  - `numbers.js and draw.js contain no hex literals`.
+  - `crit number fill is PALETTE.crit`.
+  - `element number fill is ELEMENT_COLOUR[element]`.
+- [ ] **Step 2:** Run. Expected: FAIL.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4:** Run `node --test` and verify_build. Expected: PASS.
+- [ ] **Step 5: Browser check** at 375×812. Screenshot the reel, a fight with coloured numbers, and the result screen.
+- [ ] **Step 6:** Commit `feat(style): comic-loot pixel style and Borderlands element numbers`.
