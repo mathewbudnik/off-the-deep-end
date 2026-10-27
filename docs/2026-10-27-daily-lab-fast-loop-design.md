@@ -246,3 +246,10 @@ The aim-lead fix is dropped (see §4).
 4. Boss puzzle: wire the elements and bosses engine, the layer visuals and break moments, and the briefing layer icons.
 
 Mathew playtests after each step.
+
+## 15. Parked for a later stage
+
+- **The hero should physically interact with items and weapons** [M, 2026-10-27]. Mathew: "our character doesn't look like they interact with the items in game, holding weapons looks odd, they should interact with the character… not now, but note it for when we implement more."
+  - Today the dart gun, muzzle spark and mutation pieces are separate overlays pasted onto the suit sprite. They don't move with the hands or body.
+  - Later work: hand-anchored weapon poses per animation frame (aim, recoil and reload in the arms), mutation pieces that deform or attach to body slots, and pickup or equip moments (the hero grabs the pod item, the suit visibly absorbs the mutation).
+  - This needs Gemini art (per-frame hand/slot anchors, weapon-holding frames) plus code to read those anchors.
