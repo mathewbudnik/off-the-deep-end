@@ -151,68 +151,11 @@ test("breachFrame animates while flying and holds the last frame once landed", (
   assert.equal(breachFrame(sheet, { state: "landed", arriveT: 0.5 }), 4);
 });
 
-// Record actual arena paint, rather than canvas CSS size or a separate alpha helper.
-const hurtRects = (c) => c.rec.rects.filter((r) => r.strokeStyle === PALETTE.siren && r.kind === "stroke");
-
-test("player hurt adds only a thin arena perimeter at phone, tablet and desktop scales", () => {
-  for (const [cw, ch] of [[390, 844], [1536, 2048], [1920, 1080]]) {
-    const w = make(), view = computeView(cw, ch), c = fakeCtx(), baseline = fakeCtx();
-    draw(baseline, w, view);
-    w.player.hurtT = 0;
-    const before = JSON.stringify(w);
-    const rng = w.rng;
-    w.rng = () => { assert.fail("draw consumed simulation RNG"); };
-    draw(c, w, view);
-    w.rng = rng;
-    assert.equal(JSON.stringify(w), before, "draw must not mutate the simulation");
-    const flashes = hurtRects(c);
-    assert.equal(flashes.length, 1);
-    const r = flashes[0];
-    assert.equal(c.rec.rects.length, baseline.rec.rects.length + 1, "no full-screen fill");
-    assert.equal(r.globalAlpha, 0.2);
-    assert.ok(r.lineWidth > 0 && r.lineWidth <= 8);
-    assert.deepEqual([r.x, r.y, r.w, r.h], [3, 3, 354, 634]);
-    const [sx, b, d, sy, tx, ty] = r.transform;
-    assert.deepEqual([b, d], [0, 0]);
-    assert.equal(sx, view.scale); assert.equal(sy, view.scale);
-    assert.equal(tx + (r.x - r.lineWidth / 2) * sx, view.ox);
-    assert.equal(ty + (r.y - r.lineWidth / 2) * sy, view.oy);
-    assert.equal(tx + (r.x + r.w + r.lineWidth / 2) * sx, view.ox + 360 * view.scale);
-    assert.equal(ty + (r.y + r.h + r.lineWidth / 2) * sy, view.oy + 640 * view.scale);
-    assert.deepEqual(c.rec.labels, baseline.rec.labels, "HUD and GO retain their alpha and styles");
-    assert.equal(c.globalAlpha, baseline.globalAlpha);
-    assert.equal(c.strokeStyle, baseline.strokeStyle);
-    assert.equal(c.lineWidth, baseline.lineWidth);
-  }
-});
-
-test("player hurt perimeter is absent without recent damage, including dash and invulnerability", () => {
-  for (const age of [Infinity, undefined, -0.01, 0.2, 0.21, 1]) {
+test("draw does not stroke a siren perimeter when the player is hurt", () => {
+  for (const age of [0, 0.05, 0.1]) {
     const w = make(), c = fakeCtx();
     w.player.hurtT = age;
-    w.dashLeft = 0.1; w.iframes = 0.2;
     draw(c, w, computeView(390, 844));
-    assert.equal(hurtRects(c).length, 0, String(age));
-  }
-});
-
-test("player hurt perimeter fades monotonically in simulation time and repeated damage stays low", () => {
-  const w = make();
-  const alphaAt = (age) => {
-    w.player.hurtT = age;
-    const c = fakeCtx(); draw(c, w, computeView(750, 1280));
-    return hurtRects(c)[0]?.globalAlpha || 0;
-  };
-  let previous = 0.25;
-  for (let frame = 0; frame <= 20; frame++) {
-    const alpha = alphaAt(frame / 100);
-    assert.ok(alpha <= previous && alpha >= 0);
-    previous = alpha;
-  }
-  assert.equal(alphaAt(0.1), 0.1);
-  assert.equal(alphaAt(0.2), 0);
-  for (const t of [0, 0.017, 0.05, 1, 100]) {
-    w.t = t;
-    assert.equal(alphaAt(0), 0.2, "continuous damage holds steady without a world-time pulse");
+    assert.equal(c.rec.rects.filter((r) => r.strokeStyle === PALETTE.siren && r.kind === "stroke").length, 0);
   }
 });

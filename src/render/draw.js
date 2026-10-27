@@ -211,17 +211,6 @@ function drawGo(ctx, world) {
   ctx.restore();
 }
 
-// A steady, low-alpha perimeter on damage; hurtT advances only with simulation time.
-function drawPlayerHurt(ctx, world) {
-  const age = world.player.hurtT;
-  if (!(age >= 0 && age < 0.2)) return;
-  ctx.save();
-  ctx.globalAlpha = 0.2 * (1 - age / 0.2);
-  ctx.strokeStyle = PALETTE.siren; ctx.lineWidth = 6;
-  ctx.strokeRect(3, 3, ARENA.w - 6, ARENA.h - 6);
-  ctx.restore();
-}
-
 function drawHud(ctx, world) {
   const p = world.player;
   ctx.textBaseline = "top"; ctx.fillStyle = TEXT; ctx.font = "700 12px system-ui, sans-serif";
@@ -280,7 +269,6 @@ export function draw(ctx, world, view, pool, fx, shake) {
   drawHero(ctx, world);
   if (fx) fxDraw(ctx, fx, world, "over");
   if (pool) pool.draw(ctx);
-  drawPlayerHurt(ctx, world);
   drawHud(ctx, world);
   drawGo(ctx, world);
   ctx.restore();

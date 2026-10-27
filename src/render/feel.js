@@ -1,7 +1,7 @@
-// Game feel helpers (pure): frame freeze and earned screen shake offsets.
+// Game feel helpers (pure): frame freeze and earned screen shake offsets. Boss hits freeze 60 ms at most once per 1 s and never within 0.5 s of a kill freeze; player damage has no border, freeze or shake.
 export const FREEZE = { normal: 0.033, elite: 0.1, cap: 0.1, gap: 0.12 };
 export const SHAKE = { amp: 4, dur: 0.25, burst: 5 };
-const HIT_FREEZE = { dur: 0.1, gap: 0.5 }; // Start-to-start gap: at most 20% hit-freeze pause duty cycle.
+const HIT_FREEZE = { dur: 0.06, gap: 1.0 }; // Start-to-start gap: at most 6% hit-freeze duty cycle; also refused within 0.5 s of a kill freeze.
 
 // state {until, lastAt} -> new state. Skips (returns state) when there are no kills or the last freeze began under FREEZE.gap ago.
 export function freezeAfter(state, events, now) {
@@ -16,7 +16,8 @@ export function freezeForFrame(state, kills, damage, enemies, now) {
     const next = freezeAfter(state, kills, now);
     return next === state ? state : { ...state, ...next };
   }
-  if (now < state.until || now - (state.lastHitAt ?? -Infinity) < HIT_FREEZE.gap) return state;
+  if (now < state.until || now - (state.lastHitAt ?? -Infinity) < HIT_FREEZE.gap ||
+      now - state.lastAt < 0.5) return state;
   const hit = damage?.some((ev) => ev.source === "hit" && ev.amount > 0 &&
     enemies.some((e) => e.id === ev.targetId && e.type === "boss" && !e.dead && e.hp > 0));
   // Combat classifies only type "boss" as elite; augment/reaction status damage is never a direct hit.

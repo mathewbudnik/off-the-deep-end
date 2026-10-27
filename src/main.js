@@ -148,7 +148,7 @@ function syncPodBar(w) {
 
 // ---- frame loop ----
 let fx = null, fxFor = null, shakeRng = null, freeze = { until: 0, lastAt: -1 }, shake = null;
-let lastHurtT = -Infinity, lastHurtAt = -Infinity;
+let lastHurtT = -Infinity;
 let lastMusic = performance.now();
 function musicTick(now) {
   const dt = Math.min(0.1, (now - lastMusic) / 1000);
@@ -164,23 +164,15 @@ function frame(dt) {
   if (!w) return;
   if (fxFor !== w) {
     freeze = { until: 0, lastAt: -1 };
-    shake = null; lastHurtT = w.lastHurtT; lastHurtAt = -Infinity;
+    shake = null; lastHurtT = w.lastHurtT;
     fx = createFx(hash(w.day.seedKey + "|fx")); shakeRng = mulberry(hash(w.day.seedKey + "|shake")); fxFor = w;
   }
   const now = performance.now() / 1000;
   if (dt > 0 && (sim || now >= freeze.until) && (game.state === "fight" || game.state === "endless")) game.step(dt, readInput());
   freeze = freezeForFrame(freeze, w.events.kills, w.events.damage, w.enemies, now); // read before FX and number drains
-  const hurt = w.lastHurtT !== lastHurtT;
-  lastHurtT = w.lastHurtT; // Consume even when motion, cooldown or a stronger shake suppresses rumble.
-  const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  if (reducedMotion && shake?.hurt) shake = null;
+  lastHurtT = w.lastHurtT; // Player damage never shakes the screen; token stays consumed.
   const sk = shakeFor(w.events.kills);
   if (sk) shake = { ...sk, at: now };
-  else if (hurt && !reducedMotion && now - lastHurtAt >= 0.5 && (!shake || now - shake.at >= shake.dur)) {
-    // At most 1.98 world pixels of total displacement, decaying over 120 ms.
-    shake = { amp: 1.4, dur: 0.12, at: now, hurt: true };
-    lastHurtAt = now;
-  }
   fxEvents(fx, w);
   for (const ev of w.events.damage) pool.spawn(ev);
   w.events.damage.length = 0;

@@ -200,14 +200,14 @@ test("freezeAfter: 0.033 normal, 0.1 elite, capped at 0.1, rate-limited", () => 
 const bossHit = { targetId: 1, amount: 1, crit: false, source: "hit", x: 100, y: 100 };
 const livingBoss = { id: 1, type: "boss", hp: 100 };
 
-test("freezeForFrame gives 100 ms only to direct hits on the actual boss/elite enemy type", () => {
+test("freezeForFrame gives 60 ms only to direct hits on the actual boss/elite enemy type", () => {
   const day = buildDay("2026-10-25"), state = { until: 0, lastAt: -1 };
   for (const type of Object.keys(ENEMY_TYPES)) {
     const w = createWorld(day, new Map(), mulberry(1));
     const e = spawnEnemy(w, type, 1, 1);
     resolveHit({ stats: w.stats, owned: w.owned, rng: w.rng }, e, 1, w);
     const next = freezeForFrame(state, w.events.kills, w.events.damage, w.enemies, 10);
-    if (type === "boss") assert.deepEqual(next, { until: 10.1, lastAt: -1, lastHitAt: 10 });
+    if (type === "boss") assert.deepEqual(next, { until: 10.06, lastAt: -1, lastHitAt: 10 });
     else assert.equal(next, state, type);
   }
 });
@@ -245,23 +245,28 @@ test("freezeForFrame ignores real augment and reaction burn ticks on a living bo
   }
 });
 
-test("freezeForFrame coalesces bursts and limits hit freezes to 100 ms per 500 ms", () => {
+test("boss hit freeze waits 1 s between pauses", () => {
   const state = { until: 0, lastAt: -1 }, burst = [bossHit, { ...bossHit, crit: true }];
   const first = freezeForFrame(state, [], burst, [livingBoss], 10);
-  assert.equal(first.until, 10.1);
-  assert.equal(freezeForFrame(first, [], burst, [livingBoss], 10.05), first);
-  assert.equal(freezeForFrame(first, [], burst, [livingBoss], 10.499), first);
-  const second = freezeForFrame(first, [], burst, [livingBoss], 10.5);
-  assert.deepEqual(second, { until: 10.6, lastAt: -1, lastHitAt: 10.5 });
-  assert.equal(freezeForFrame(second, [], burst, [livingBoss], 10.999), second);
-  assert.equal(freezeForFrame(second, [], burst, [livingBoss], 11).until, 11.1);
+  assert.equal(first.until, 10.06);
+  assert.equal(freezeForFrame(first, [], burst, [livingBoss], 10.6), first, "two hits 0.6 s apart give one freeze");
+  assert.equal(freezeForFrame(first, [], burst, [livingBoss], 10.999), first);
+  const second = freezeForFrame(first, [], burst, [livingBoss], 11);
+  assert.deepEqual(second, { until: 11.06, lastAt: -1, lastHitAt: 11 });
+});
+
+test("no boss hit freeze within 0.5 s after a kill freeze", () => {
+  const state = { until: 0, lastAt: 10 };
+  assert.equal(freezeForFrame(state, [], [bossHit], [livingBoss], 10.4), state);
+  assert.equal(freezeForFrame(state, [], [bossHit], [livingBoss], 10.499), state);
+  assert.equal(freezeForFrame(state, [], [bossHit], [livingBoss], 10.5).until, 10.56);
 });
 
 test("freezeForFrame cannot extend an active freeze or consume a hit cooldown while blocked", () => {
-  const state = { until: 10.1, lastAt: 9.9, lastHitAt: 8 };
+  const state = { until: 10.1, lastAt: 9.4, lastHitAt: 8 };
   assert.equal(freezeForFrame(state, [], [bossHit], [livingBoss], 10), state);
   assert.deepEqual(freezeForFrame(state, [], [bossHit], [livingBoss], 10.1),
-    { until: 10.2, lastAt: 9.9, lastHitAt: 10.1 });
+    { until: 10.16, lastAt: 9.4, lastHitAt: 10.1 });
 });
 
 test("freezeForFrame preserves legacy kill behavior and never falls back to a same-frame hit", () => {
@@ -291,7 +296,7 @@ test("freezeForFrame preserves frozen state, events, and enemies for downstream 
   const enemies = Object.freeze([Object.freeze({ ...livingBoss })]);
   const before = structuredClone({ state, kills, damage, enemies });
   assert.equal(freezeForFrame(state, kills, damage, enemies, 10).until, 10.033);
-  assert.equal(freezeForFrame(state, Object.freeze([]), damage, enemies, 10).until, 10.1);
+  assert.equal(freezeForFrame(state, Object.freeze([]), damage, enemies, 10).until, 10.06);
   assert.deepEqual({ state, kills, damage, enemies }, before);
 });
 
