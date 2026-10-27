@@ -1,7 +1,7 @@
 // Run state machine (no DOM). States: "locked" | "briefing" | "lab" | "fight" | "reel" | "pick" | "finalChoice" | "reward" | "endless" | "result".
 //   createGame(key, storage, {rngSeed?}) -> game
 //   briefing --dive()--> lab --release(id)--> fight --step--> reel --takeReel(id|null)--> fight ... --> finalChoice
-//   ("pick" is defined for pod/event picks and populated in Task 9; game.reelOffers is set by the caller, [] until then.)
+//   fight|endless --step (landed pod entered)--> pick --takePick(id|null)--> back to fight|endless (game.resumeState). The world is frozen meanwhile; world.pendingPick = { source, offers }.
 //   finalChoice --chooseEndless(true)--> endless, --chooseEndless(false)--> result; death anywhere -> result.
 //   endless --boss dies--> finalChoice --chooseEndless(true)--> reward --takeReward(id|null)--> endless (healed REWARD_HEAL).
 // The attempt is spent in release(), before the first fight. The run keeps the key it was created with.
@@ -60,8 +60,18 @@ export function createGame(key, storage, { rngSeed } = {}) {
     const w = game.world;
     update(w, dt, input);
     if (w.state === "dead") finish(w.clearTime != null);
+    else if (w.state === "pick") { game.resumeState = game.state; game.state = "pick"; }
     else if (w.state === "tierClear") { game.reelOffers = reelOffers(game.day, w.picks, w.tier, game.owned); game.state = "reel"; }
     else if (w.state === "finalClear" || w.state === "bossClear") game.state = "finalChoice";
+  };
+
+  game.takePick = (id) => {
+    if (game.state !== "pick") return;
+    const w = game.world, { source, offers } = w.pendingPick;
+    takePick(w, source, offers, id ?? null); // a rejected id logs a skip and still resumes
+    w.pendingPick = null;
+    w.state = "fight";
+    game.state = game.resumeState;
   };
 
   game.takeReel = (id) => {

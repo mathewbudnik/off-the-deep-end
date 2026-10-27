@@ -2,14 +2,16 @@
 // Uses only the rng passed to createWorld (never Math.random or Date). Fixed-step friendly.
 //
 // update(world, dt, input) with input {mx, my, dash}, mx/my in [-1,1]. state: "fight" | "tierClear" |
-// "dead" | "finalClear" | "bossClear"; update does nothing unless state is "fight".
+// "pick" | "dead" | "finalClear" | "bossClear"; update does nothing unless state is "fight", so every clock freezes during a pick.
+// "pick" is a pod pause: world.pendingPick = { source, offers }; the caller resolves it with takePick and sets state back to "fight".
 // Arena is 450x800 logical units (portrait). Enemy count is capped (world.cap, from the tier plan).
 // world.owned is the caller's Map (takePick and pod buys mutate it; stats are rebuilt every frame).
 //
 // Challenges (challenges.js): world.challenges is the seeded schedule; update starts the tier's one at its time and ticks it.
 // world.challenge, the hunt's marked enemy and world.vip (keepAway drone, null | {x,y,r,wp}) are cleared by clearField; dashCount and lastHurtT are its signals.
 //
-// Pods (pods.js): world.podSpec is the tier's seeded pod (world.pods for tiers 1-5, endlessPod in endless); update lands it (world.pod, null | pod) at its time and ticks it. clearField removes it.
+// Pods (pods.js): world.podSpecs are the tier's seeded pods (world.pods[tier - 1] for tiers 1-5, [endlessPod] in endless); update lands the next one (world.podNext) at its time
+// as world.pod (the single live slot, null | pod) and ticks it. A landed pod with the player inside is removed and opens a pick. clearField removes it.
 //
 // Endless (startEndless after the tier-6 boss): no reel, no reset. Tiers roll every TIER_SECONDS keeping enemies, a boss tier every ENDLESS_BOSS_EVERY;
 // endlessPressure(endlessT) scales spawn hp/damage and the cap. A boss tier holds until its boss dies (bossClear); resumeEndless continues after the pick.
@@ -68,10 +70,13 @@ export function refreshStats(world) {
 }
 
 // The one place a pick lands (opening draft, reel, pod, event, reward): validates the offer and level cap, raises owned, logs it.
-// A null id logs a skip. Returns false (and logs nothing) for an id that was not offered or is already level 3.
+// A null id logs a skip. An id that was not offered or is already level 3 returns false, picks nothing and logs a skip, so every visit has exactly one pickLog entry.
 export function takePick(world, source, offers, id) {
   if (id != null) {
-    if (!offers.includes(id) || (world.owned.get(id) || 0) >= 3) return false;
+    if (!offers.includes(id) || (world.owned.get(id) || 0) >= 3) {
+      world.pickLog.push({ source, offers: [...offers], pick: null });
+      return false;
+    }
     world.owned.set(id, (world.owned.get(id) || 0) + 1);
     world.picks.push(id);
   }
@@ -88,7 +93,7 @@ export function createWorld(day, owned, rng) {
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [] },
     vip: null, dashCount: 0, lastHurtT: -Infinity, challenge: null, challenges: challengeSchedule(day.seedKey),
-    pods: podSchedule(day.seedKey), podSpec: null, pod: null, podLanded: false,
+    pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null,
     nextId: 1, spawnAcc: 0, lungerAcc: 0, fireT: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
   };
   refreshStats(world);
@@ -109,8 +114,8 @@ export function startTier(world, tier) {
   world.tierT = 0;
   world.endless = false;
   world.bossSpawned = false;
-  world.podLanded = false;
-  world.podSpec = world.pods[tier - 1] ?? null;
+  world.podNext = 0;
+  world.podSpecs = world.pods[tier - 1] ?? [];
   world.plan = isBossTier(tier) ? bossWave(world.day.seedKey, tier) : tierPlan(world.day.seedKey, tier);
   clearField(world);
   world.cap = world.plan.cap;
@@ -130,8 +135,8 @@ function rollEndlessTier(world, tier) {
   world.tierStartT = world.t;
   world.tierT = 0;
   world.bossSpawned = false;
-  world.podLanded = false;
-  world.podSpec = endlessPod(key, tier);
+  world.podNext = 0;
+  world.podSpecs = [endlessPod(key, tier)];
   world.plan = isBossTier(tier) ? bossWave(key, tier) : tierPlan(key, tier);
   world.state = "fight";
 }
@@ -428,8 +433,22 @@ function contactDamage(world, dt) {
   }
 }
 
+// A landed pod with the player inside opens a free pick and freezes the world. Runs after the tier-end check, so a pick never starts on a tier's last frame.
+function openPod(world) {
+  const pod = world.pod;
+  if (world.state !== "fight" || !pod || pod.state !== "landed" || !pod.open) return;
+  world.pendingPick = { source: "pod", offers: pod.offers };
+  world.pod = null;
+  world.state = "pick";
+}
+
 export function update(world, dt, input) {
   if (world.state !== "fight") return;
+  advance(world, dt, input);
+  openPod(world);
+}
+
+function advance(world, dt, input) {
   world.t += dt; world.runTime = world.t;
   world.tierT += dt;
   if (world.endless) world.endlessT += dt;
@@ -446,10 +465,11 @@ export function update(world, dt, input) {
   const spec = world.challenges[world.tier - 1];
   if (!world.endless && !world.challenge && spec && world.tierT >= spec.at) startChallenge(world, spec);
   tickChallenge(world, dt);
-  const pspec = world.podSpec;
-  if (!world.podLanded && pspec && world.tierT >= pspec.at) {
-    world.podLanded = true;
-    landPod(world, pspec, podOffers(world.day, world.picks, world.tier, 0, world.owned));
+  const pspec = world.podSpecs[world.podNext];
+  if (pspec && world.tierT >= pspec.at) {
+    world.podNext++;
+    const offers = podOffers(world.day, world.picks, world.tier, pspec.index, world.owned);
+    if (offers.length) landPod(world, pspec, offers);
   }
   tickPod(world, dt);
   world.enemies = world.enemies.filter(alive);

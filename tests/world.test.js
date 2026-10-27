@@ -725,7 +725,7 @@ test("takePick validates the offer and level, raises owned, records picks and pi
   assert.deepEqual(w.pickLog, []);
   assert.equal(takePick(w, "draft", ["rage-juice", "smoldering-spit"], "rage-juice"), true);
   assert.equal(w.owned.get("rage-juice"), 1);
-  assert.equal(takePick(w, "reel", ["rage-juice"], "smoldering-spit"), false); // not offered
+  assert.equal(takePick(w, "reel", ["rage-juice"], "smoldering-spit"), false); // not offered (logged as a skip)
   assert.equal(w.owned.has("smoldering-spit"), false);
   w.owned.set("rage-juice", 3);
   assert.equal(takePick(w, "pod", ["rage-juice"], "rage-juice"), false); // already L3
@@ -734,6 +734,8 @@ test("takePick validates the offer and level, raises owned, records picks and pi
   assert.deepEqual(w.picks, ["rage-juice"]);
   assert.deepEqual(w.pickLog, [
     { source: "draft", offers: ["rage-juice", "smoldering-spit"], pick: "rage-juice" },
+    { source: "reel", offers: ["rage-juice"], pick: null }, // rejected: not offered
+    { source: "pod", offers: ["rage-juice"], pick: null }, // rejected: already L3
     { source: "reel", offers: ["rage-juice"], pick: null },
   ]);
 });

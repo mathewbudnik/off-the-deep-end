@@ -127,9 +127,9 @@ export function showDevKit(root, { game, sync, startLoop }) {
     row(h("label", "", "Start tier "), tier, h("label", "", " God "), god, play),
     row(
       btn("Spawn pod", live((w) => {
-        const spec = { ...(w.pods.find(Boolean) ?? endlessPod(w.day.seedKey, w.tier)), tier: w.tier };
+        const spec = { ...(w.pods.flat()[0] ?? endlessPod(w.day.seedKey, w.tier)), tier: w.tier };
         landPod(w, spec, podOffers(w.day, w.picks, w.tier, 0, w.owned));
-        w.podLanded = true; // the tier's natural pod must not replace it
+        w.podNext = w.podSpecs.length; // the tier's natural pods must not replace it
       })),
       btn("Kill all", live((w) => { for (const e of [...w.enemies]) applyDamage(w, e, 1e12, { source: "augment" }); })),
     ),

@@ -5,8 +5,8 @@ import { AUGMENTS } from "../src/augments.js";
 import { buildDay } from "../src/daily.js";
 import { podOffers } from "../src/offers.js";
 import { rngFor } from "../src/rng.js";
-import { FINAL_TIER } from "../src/waves.js";
-import { ARRIVE_SECONDS, POD, buyFromPod, endlessPod, landPod, podPos, podSchedule, tickPod } from "../src/pods.js";
+import { FINAL_TIER, SURGE_SECONDS, TIER_SECONDS } from "../src/waves.js";
+import { ARRIVE_SECONDS, POD, endlessPod, landPod, podPos, podSchedule, tickPod } from "../src/pods.js";
 
 const DT = 1 / 60;
 const idle = { mx: 0, my: 0, dash: false };
@@ -28,31 +28,41 @@ const opened = () => {
   return w;
 };
 
-test("podSchedule is seeded, has 7 entries, some null, at within [4,18]", () => {
+test("podSchedule is seeded: 1,1,1,2,2 pods for tiers 1-5, at within [3, 13], candidates in the arena", () => {
   assert.deepEqual(podSchedule("2026-10-24"), podSchedule("2026-10-24"));
-  let nulls = 0, specs = 0;
   for (const k of keys(100)) {
     const s = podSchedule(k);
-    assert.equal(s.length, FINAL_TIER - 1);
-    for (const e of s) {
-      if (!e) { nulls++; continue; }
-      specs++;
-      assert.ok(e.at >= 4 && e.at <= 18);
+    assert.deepEqual(s.map((l) => l.length), [1, 1, 1, 2, 2]);
+    s.forEach((list, ti) => list.forEach((e, i) => {
+      assert.equal(e.tier, ti + 1);
+      assert.equal(e.index, i);
+      assert.ok(e.at >= 3 && e.at <= TIER_SECONDS - SURGE_SECONDS - POD.life);
       assert.equal(e.candidates.length, 6);
       for (const c of e.candidates) assert.ok(c.x >= POD.radius && c.x <= ARENA.w - POD.radius && c.y >= POD.radius && c.y <= ARENA.h - POD.radius);
-    }
+    }));
   }
-  assert.ok(nulls > 0 && specs > 0);
   const e = endlessPod("2026-10-24", 9);
   assert.deepEqual(e, endlessPod("2026-10-24", 9));
   assert.equal(e.tier, 9);
+  assert.ok(e.at >= 3 && e.at <= TIER_SECONDS - POD.life);
+});
+
+test("tier 4 schedules 2 pods at least 8 s apart", () => {
+  for (const k of keys(100)) for (const t of [4, 5]) {
+    const [a, b] = podSchedule(k)[t - 1];
+    assert.ok(b.at - a.at >= 8, k);
+  }
+});
+
+test("no pod lands in the last 6 s of a tier", () => {
+  for (const k of keys(100)) for (const list of podSchedule(k)) for (const e of list) assert.ok(e.at <= TIER_SECONDS - POD.life, k);
+  for (let t = 1; t < 30; t++) assert.ok(endlessPod("2026-10-24", t).at <= TIER_SECONDS - POD.life);
 });
 
 test("a landed pod is at least clearance from the player wherever the player stands", () => {
   for (const k of keys(30)) {
     const w = make(k);
-    for (const spec of podSchedule(k)) {
-      if (!spec) continue;
+    for (const spec of podSchedule(k).flat()) {
       for (const c of spec.candidates) {
         w.player.x = c.x; w.player.y = c.y;
         const pod = landPod(w, spec, []);
@@ -72,47 +82,26 @@ test("a pod never lands inside an active challenge zone", () => {
   assert.deepEqual({ x: pod.x, y: pod.y }, { x: 300, y: 600 });
 });
 
-test("update lands the tier's pod at its time, and clearField removes it", () => {
-  const key = keys(60).find((k) => podSchedule(k)[0]);
-  const w = make(key);
+test("update lands each of the tier's pods at its time, one at a time, and clearField removes it", () => {
+  const w = make(keys(60).find((k) => podSchedule(k)[3].length === 2));
+  startTier(w, 4);
   w.bonusMaxHp = 1e9;
-  update(w, DT, idle); w.player.hp = w.player.maxHp; // survive the floor-1 opener
+  update(w, DT, idle); w.player.hp = w.player.maxHp;
   w.plan.spawnRate = () => 0;
-  const at = w.pods[0].at;
-  while (w.tierT < at - 0.05) update(w, DT, idle);
+  w.player.x = 10; w.player.y = 10;
+  const [a, b] = w.podSpecs;
+  while (w.tierT < a.at - 0.05 && w.state === "fight") update(w, DT, idle);
   assert.equal(w.pod, null);
-  while (w.tierT < at + 0.05) update(w, DT, idle);
+  while (w.tierT < a.at + 0.05 && w.state === "fight") update(w, DT, idle);
   assert.ok(w.pod);
   assert.equal(w.pod.offers.length, 3);
+  const first = w.pod;
   w.pod = null;
   update(w, DT, idle);
-  assert.equal(w.pod, null, "only one pod lands per tier");
-});
-
-test("buyFromPod is free, takes the pick, logs it and consumes the pod; a second buy is refused", () => {
-  const w = opened();
-  const [a, b] = w.pod.offers;
-  assert.equal(buyFromPod(w, a), true);
-  assert.equal(w.owned.get(a), 1);
-  assert.equal(w.pod, null);
-  assert.deepEqual(w.pickLog.at(-1), { source: "pod", offers: [a, b, w.pickLog.at(-1).offers[2]], pick: a });
-  assert.equal(buyFromPod(w, b), false);
-  assert.equal(w.owned.has(b), false);
-});
-
-test("buyFromPod refuses an id that is not on offer", () => {
-  const w = opened();
-  assert.equal(buyFromPod(w, "no-such-augment"), false);
-  assert.equal(w.owned.size, 0);
-  assert.ok(w.pod && !w.pod.bought);
-});
-
-test("a closed pod cannot be bought from", () => {
-  const w = make();
-  w.player.x = 10; w.player.y = 10;
-  landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: ARENA.w - 60, y: 500 }) }, podOffers(w.day, w.picks, 1, 0, w.owned));
-  land(w);
-  assert.equal(buyFromPod(w, w.pod.offers[0]), false);
+  assert.equal(w.pod, null, "a spec lands only once");
+  while (w.tierT < b.at + 0.05 && w.state === "fight") update(w, DT, idle);
+  assert.equal(w.state, "fight");
+  assert.ok(w.pod && w.pod !== first, "the second pod lands");
 });
 
 test("pod opens on the first tick inside", () => {
@@ -162,16 +151,6 @@ test("the fallback prefers an outside-zone candidate", () => {
   assert.deepEqual({ x: pod.x, y: pod.y }, { x: 150, y: 150 });
 });
 
-test("leaving closes the pod, and a remote buy is refused", () => {
-  const w = opened();
-  const id = w.pod.offers[0];
-  w.player.x = 10; w.player.y = 10;
-  tickPod(w, DT);
-  assert.equal(w.pod.open, false);
-  assert.equal(buyFromPod(w, id), false);
-  assert.equal(w.owned.size, 0);
-});
-
 test("a landed pod starts flying from an edge and lands after 0.5 s", () => {
   const w = make();
   w.player.x = 10; w.player.y = 10;
@@ -199,22 +178,10 @@ test("life does not tick while flying", () => {
   assert.ok(Math.abs(pod.life - (POD.life - 1)) < 1e-9);
 });
 
-test("a flying pod cannot open or sell", () => {
-  const w = make();
-  w.player.x = 200; w.player.y = 300;
-  landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 200, y: 300 }) }, podOffers(w.day, w.picks, 1, 0, w.owned));
-  tickPod(w, 0.2);
-  assert.equal(w.pod.open, false);
-  w.pod.open = true;
-  assert.equal(buyFromPod(w, w.pod.offers[0]), false);
-  assert.equal(w.owned.size, 0);
-});
-
 test("from-side is never the bottom edge", () => {
   const w = make();
   w.player.x = 10; w.player.y = 10;
-  for (const k of keys(30)) for (const spec of podSchedule(k)) {
-    if (!spec) continue;
+  for (const k of keys(30)) for (const spec of podSchedule(k).flat()) {
     for (const c of spec.candidates) {
       const pod = landPod(w, { ...spec, candidates: Array(6).fill(c) }, []);
       assert.ok(["top", "left", "right"].includes(pod.side));
@@ -222,8 +189,8 @@ test("from-side is never the bottom edge", () => {
       assert.deepEqual(pod, landPod(w, { ...spec, candidates: Array(6).fill(c) }, []), "deterministic");
     }
   }
-  assert.equal(landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 180, y: 620 }) }, []).side, "top");
-  assert.equal(landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 30, y: 600 }) }, []).side, "top", "bottom band uses the top");
+  assert.equal(landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 180, y: 620 }) }, []).side, "left");
+  assert.equal(landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 30, y: 600 }) }, []).side, "left", "no bottom band any more");
   assert.equal(landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 30, y: 400 }) }, []).side, "left");
   assert.equal(landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 100, y: 40 }) }, []).side, "top");
 });
@@ -234,4 +201,55 @@ test("a tier ending mid-flight clears the pod", () => {
   tickPod(w, 0.2);
   startTier(w, 2);
   assert.equal(w.pod, null);
+});
+
+// A world standing in a landed pod (flight finished), player on it.
+const landedOnPlayer = (w) => {
+  w.player.x = 200; w.player.y = 300;
+  landPod(w, { tier: 1, index: 0, at: 0, candidates: Array(6).fill({ x: 200, y: 300 }) }, podOffers(w.day, w.picks, 1, 0, w.owned));
+  land(w);
+};
+
+test("walking into a landed pod pauses the world in pick state", () => {
+  const w = make();
+  w.bonusMaxHp = 1e9; w.player.hp = w.player.maxHp;
+  landedOnPlayer(w);
+  const offers = [...w.pod.offers];
+  update(w, DT, idle);
+  assert.equal(w.state, "pick");
+  assert.deepEqual(w.pendingPick, { source: "pod", offers });
+  assert.equal(w.pod, null);
+  const t = w.t, tierT = w.tierT;
+  update(w, DT, idle); update(w, DT, idle);
+  assert.equal(w.t, t);
+  assert.equal(w.tierT, tierT);
+});
+
+test("a landed pod the player is not in does not pause", () => {
+  const w = make();
+  landedOnPlayer(w);
+  w.player.x = 10; w.player.y = 10;
+  update(w, DT, idle);
+  assert.equal(w.state, "fight");
+  assert.equal(w.pendingPick, null);
+});
+
+test("tier end on the same frame as entering a pod resolves the tier end, no pick", () => {
+  const w = make();
+  w.bonusMaxHp = 1e9; w.player.hp = w.player.maxHp;
+  w.plan.spawnRate = () => 0;
+  landedOnPlayer(w);
+  w.tierT = TIER_SECONDS - DT / 2;
+  update(w, DT, idle);
+  assert.equal(w.state, "tierClear");
+  assert.equal(w.pendingPick, null);
+});
+
+test("pod offers depend on picks so far", () => {
+  const w = make();
+  const day = w.day, none = podOffers(day, [], 2, 0, new Map());
+  assert.deepEqual(none, podOffers(day, [], 2, 0, new Map()));
+  const differs = AUGMENTS.slice(0, 12).map((a) => a.id).some((id) => podOffers(day, [id], 2, 0, new Map([[id, 1]])).join() !== none.join());
+  assert.ok(differs);
+  assert.notDeepEqual(podOffers(day, [], 2, 0, new Map()), podOffers(day, [], 2, 1, new Map()));
 });

@@ -4,6 +4,7 @@ import { createGame } from "../src/game.js";
 import { createStorage } from "../src/storage.js";
 import { FINAL_TIER } from "../src/waves.js";
 import { rewardOffers } from "../src/offers.js";
+import { landPod, tickPod } from "../src/pods.js";
 
 const KEY = "2026-10-24";
 const DT = 0.05;
@@ -21,6 +22,7 @@ function started(storage = createStorage()) {
 function playTo(game, target, guard = 40000) {
   game.world.bonusMaxHp = 1e9; game.world.player.hp = 1e9;
   for (let i = 0; i < guard && game.state !== target; i++) {
+    if (game.state === "pick") { game.takePick(null); continue; }
     if (game.state === "reel") { game.takeReel(null); game.world.bonusMaxHp = 1e9; game.world.player.hp = 1e9; continue; }
     if (game.state === "finalChoice" || game.state === "reward") break; // callers choose
     for (const e of game.world.enemies) if (e.type === "boss") e.hp = 0; // keep the test fast
@@ -45,7 +47,7 @@ function playToEndlessBossClear(game) {
 // Plays a mortal run (no god mode) until the result screen, skipping reels.
 function playToResult(game, guard = 60000) {
   for (let i = 0; i < guard && game.state !== "result"; i++) {
-    if (game.state === "reel") game.takeReel(null); else game.step(DT, idle);
+    if (game.state === "reel") game.takeReel(null); else if (game.state === "pick") game.takePick(null); else game.step(DT, idle);
   }
   assert.equal(game.state, "result");
 }
@@ -294,4 +296,54 @@ test("releasing with a max-hp pick starts tier 1 at full health", () => {
   const p = g.world.player;
   assert.ok(p.maxHp > 100);
   assert.equal(p.hp, p.maxHp);
+});
+
+// Puts a landed pod under the player and steps once: the game enters the pick state.
+function enterPod(g) {
+  const w = g.world;
+  w.player.x = 200; w.player.y = 300;
+  landPod(w, { tier: w.tier, index: 0, at: 0, candidates: Array(6).fill({ x: 200, y: 300 }) }, ["twitch-finger", "eagle-eyeballs", "beefcake-gland"]);
+  for (let i = 0; i < 12; i++) tickPod(w, DT);
+  g.step(DT, idle);
+}
+
+test("takePick resumes the fight and logs source pod", () => {
+  const g = started();
+  enterPod(g);
+  assert.equal(g.state, "pick");
+  assert.equal(g.world.pendingPick.source, "pod");
+  const t = g.world.t;
+  g.step(DT, idle);
+  assert.equal(g.world.t, t, "the clock is frozen while picking");
+  const offers = [...g.world.pendingPick.offers], id = offers[0];
+  g.takePick(id);
+  assert.equal(g.state, "fight");
+  assert.equal(g.world.state, "fight");
+  assert.equal(g.world.pendingPick, null);
+  assert.deepEqual(g.world.pickLog.at(-1), { source: "pod", offers, pick: id });
+  assert.ok(g.owned.get(id) >= 1);
+  g.takePick(offers[1]); // not in a pick: ignored
+  assert.equal(g.world.pickLog.filter((p) => p.source === "pod").length, 1);
+});
+
+test("takePick(null) and a rejected id both resume with one skip logged", () => {
+  for (const id of [null, "no-such-augment"]) {
+    const g = started();
+    enterPod(g);
+    g.takePick(id);
+    assert.equal(g.state, "fight");
+    assert.equal(g.world.pendingPick, null);
+    assert.deepEqual(g.world.pickLog.filter((p) => p.source === "pod").map((p) => p.pick), [null]);
+  }
+});
+
+test("a pod pick in endless resumes endless", () => {
+  const g = started();
+  playTo(g, "finalChoice");
+  g.chooseEndless(true);
+  assert.equal(g.state, "endless");
+  enterPod(g);
+  assert.equal(g.state, "pick");
+  g.takePick(null);
+  assert.equal(g.state, "endless");
 });

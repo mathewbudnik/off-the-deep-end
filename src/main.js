@@ -11,9 +11,7 @@ import { NumberPool } from "./render/numbers.js";
 import { REACTIONS } from "./reactions.js";
 import { showLab, showReel, ensureStyle, h, applyUiArt } from "./ui/lab.js";
 import { showResult } from "./ui/result.js";
-import { showPodBar, podBarTarget } from "./ui/pod.js";
 import { showFinalChoice } from "./ui/final.js";
-import { buyFromPod } from "./pods.js";
 import { PALETTE } from "./render/palette.js";
 import { loadAssets, settleOrTimeout } from "./render/assets.js";
 import { createFx, fxEvents, fxUpdate } from "./render/fx.js";
@@ -104,6 +102,8 @@ function sync() {
     screen = showLab(ui, game.day, (id) => { game.release(id); flashHero(); sync(); startLoop(); });
   } else if (shown === "reel") {
     screen = showReel(ui, { offers: game.reelOffers, owned: game.owned, title: `FLOOR ${game.world.tier} CLEAR` }, (id) => { game.takeReel(id); flashHero(); sync(); });
+  } else if (shown === "pick") {
+    screen = showReel(ui, { offers: game.world.pendingPick.offers, owned: game.owned, title: "SUPPLY POD" }, (id) => { game.takePick(id); flashHero(); sync(); });
   } else if (shown === "reward") {
     screen = showReel(ui, { offers: game.rewardOffers, owned: game.owned, title: "BOSS DOWN" }, (id) => { game.takeReward(id); flashHero(); sync(); });
   } else if (shown === "finalChoice") {
@@ -144,18 +144,6 @@ function showBanner(id) {
   setTimeout(() => b.remove(), 1600);
 }
 
-// Pod bar: open while the player stands in a live pod; rebuilt if the pod changes.
-let podBar = null, podBarFor = null;
-function syncPodBar(w) {
-  const pod = podBarTarget(game.state, w);
-  if (pod !== podBarFor) {
-    podBar?.destroy();
-    podBar = pod ? showPodBar(ui, { offers: pod.offers, owned: game.owned }, (id) => { buyFromPod(w, id); }) : null;
-    podBarFor = pod;
-  }
-  podBar?.update();
-}
-
 // ---- frame loop ----
 let fx = null, cam = null, fxFor = null, shakeRng = null, freeze = { until: 0, lastAt: -1 }, shake = null;
 let lastHurtT = -Infinity;
@@ -190,7 +178,6 @@ function frame(dt) {
   fxUpdate(fx, dt, w);
   if (w.events.firstReaction) { showBanner(w.events.firstReaction); w.events.firstReaction = null; }
   if (w.events.challenge) { w.hud = { since: w.t, kind: w.events.challenge.status }; w.events.challenge = null; }
-  syncPodBar(w);
   const off = shake && shakeOffset(shake, now, shakeRng);
   if (shake && !off) shake = null;
   updateCamera(cam, w, dt, view);

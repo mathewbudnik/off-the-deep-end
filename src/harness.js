@@ -3,7 +3,7 @@
 //                                                augments, challengesWon, build, session }
 // strategy: "greedyCheap" | "saveForBig" | "random". seed varies the random strategy and the world rng.
 // opts: { dt = 1/20, owned = Map (forces a build, skips the opening draft) }.
-// Strategies are { draft(day) -> id, reel(offers, owned) -> id | null, pod(offers, owned, tier) -> id | null } (pods are free picks; Task 9 replaces them). The autopilot kites, and also steers to a holdZone
+// Strategies are { draft(day) -> id, reel(offers, owned) -> id | null, pod(offers, owned, tier) -> id | null } (pods are free picks taken instantly in the pick state; null falls back to the first offer). The autopilot kites, and also steers to a holdZone
 // circle, the nearest collector canister, or a drop pod whose offer the strategy wants; it never dashes during noDash.
 // The finalChoice is always Continue and the endless reward is the first offer.
 // augments = distinct owned augments at the end. session = clearTime (or time of death) + 5 x REEL_SECONDS (estimate of menu time: one reel pick per floor cleared; the 1-tap draft adds none).
@@ -14,7 +14,6 @@ import { rngFor } from "./rng.js";
 import { ARENA, refreshStats } from "./world.js";
 import { CHALLENGE_DEFS } from "./challenges.js";
 import { FINAL_TIER } from "./waves.js";
-import { buyFromPod } from "./pods.js";
 
 const REEL_SECONDS = 8; // estimated menu time per reel pick, for the session estimate
 const NEAR = 220, CROWD = 70, CROWD_N = 4, GOAL_WEIGHT = 1.2, FLICK = 0.05, BEND = (18 * Math.PI) / 180;
@@ -32,7 +31,7 @@ function goal(world, podWant) {
     }
   }
   const pod = world.pod;
-  if (pod && !pod.bought && podWant && podWant(pod) != null) return pod;
+  if (pod && podWant && podWant(pod) != null) return pod;
   return null;
 }
 
@@ -137,7 +136,9 @@ export function simulateRun(key, strategy, seed = 0, opts = {}) {
       game.step(dt, autopilot(w0, podWant));
       const ev = w0.events.challenge;
       if (ev) { if (ev.status === "won") challengesWon++; w0.events.challenge = null; }
-      if (w0.pod?.open && !w0.pod.bought) { const id = podWant(w0.pod); if (id != null) buyFromPod(w0, id); }
+    } else if (game.state === "pick") {
+      const { offers } = game.world.pendingPick;
+      game.takePick(strat.pod(offers, game.owned, game.world.tier) ?? offers[0] ?? null);
     }
     else if (game.state === "reel") {
       game.takeReel(strat.reel(game.reelOffers, game.owned));

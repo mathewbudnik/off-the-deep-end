@@ -6,7 +6,6 @@ import { PALETTE } from "../src/render/palette.js";
 
 const lab = await import("../src/ui/lab.js");
 const result = await import("../src/ui/result.js");
-const pod = await import("../src/ui/pod.js");
 const { createGame } = await import("../src/game.js");
 const { createStorage } = await import("../src/storage.js");
 const { cardText, formatTime, countdown } = lab;
@@ -15,7 +14,6 @@ const { shareText } = result;
 test("ui modules import in Node without touching the DOM", () => {
   assert.equal(typeof lab.showLab, "function");
   assert.equal(typeof result.showResult, "function");
-  assert.equal(typeof pod.showPodBar, "function");
   assert.equal(typeof lab.showReel, "function");
 });
 
@@ -91,16 +89,6 @@ test("defaultShare: cancel is silent, errors fall back to the clipboard, total f
   assert.equal(copied, "t");
   set({ clipboard: { writeText: async () => { throw new Error("denied"); } } }); // no document in Node: execCommand path fails too
   assert.equal(await defaultShare("t"), "failed");
-});
-
-test("podBarTarget shows an open unbought pod only in live states", () => {
-  const open = { state: "landed", open: true, bought: false };
-  for (const st of ["fight", "endless"]) assert.equal(pod.podBarTarget(st, { pod: open }), open);
-  for (const st of ["shop", "result", "finalChoice", "reward", "locked", "lab"]) assert.equal(pod.podBarTarget(st, { pod: open }), null, st);
-  assert.equal(pod.podBarTarget("fight", { pod: { state: "landed", open: false, bought: false } }), null);
-  assert.equal(pod.podBarTarget("fight", { pod: { state: "flying", open: true, bought: false } }), null, "null while the pod is flying");
-  assert.equal(pod.podBarTarget("fight", { pod: { state: "landed", open: true, bought: true } }), null);
-  assert.equal(pod.podBarTarget("fight", { pod: null }), null);
 });
 
 test("augment icon falls back to emoji when no icon asset", () => {
