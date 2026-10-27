@@ -1,12 +1,12 @@
 // Headless harness: plays whole runs through the real game.js state machine with a deterministic autopilot.
 //   simulateRun(key, strategy, seed, opts?) -> { tierReached, cleared, clearTime, endlessTier, bosses, endlessT, kills,
-//                                                augments, challengesWon, build, session }
-// strategy: "greedyCheap" | "saveForBig" | "random". seed varies the random strategy and the world rng.
+//                                                augments, challengesWon, build, session, picks, path }
+// strategy: "synergy" | "firstCard" | "random". seed varies the random strategy and the world rng.
 // opts: { dt = 1/20, owned = Map (forces a build, skips the opening draft) }.
 // Strategies are { draft(day) -> id, reel(offers, owned) -> id | null, pod(offers, owned, tier) -> id | null } (pods are free picks taken instantly in the pick state; null falls back to the first offer). The autopilot kites, and also steers to a holdZone
 // circle, the nearest collector canister, or a drop pod whose offer the strategy wants; it never dashes during noDash.
 // The finalChoice is always Continue and the endless reward is the first offer.
-// augments = distinct owned augments at the end. session = clearTime (or time of death) + 5 x REEL_SECONDS (estimate of menu time: one reel pick per floor cleared; the 1-tap draft adds none).
+// augments = distinct owned augments at the end. session = clearTime (or time of death) + FINAL_TIER x REEL_SECONDS (3 s each; the 1-tap draft adds none). picks = augments taken, path = their ids in order.
 import { createGame } from "./game.js";
 import { createStorage } from "./storage.js";
 import { getAugment } from "./augments.js";
@@ -14,8 +14,9 @@ import { rngFor } from "./rng.js";
 import { ARENA, refreshStats } from "./world.js";
 import { CHALLENGE_DEFS } from "./challenges.js";
 import { FINAL_TIER } from "./waves.js";
+import { linkedIds } from "./offers.js";
 
-const REEL_SECONDS = 8; // estimated menu time per reel pick, for the session estimate
+const REEL_SECONDS = 3; // estimated menu time per reel pick, for the session estimate
 const NEAR = 220, CROWD = 70, CROWD_N = 4, GOAL_WEIGHT = 1.2, FLICK = 0.05, BEND = (18 * Math.PI) / 180;
 const TIER_RANK = { common: 0, rare: 1, prismatic: 2, mythic: 3 };
 
@@ -80,29 +81,24 @@ export function autopilot(world, podWant = null) {
   return { mx, my, dash };
 }
 
-const ids = (list) => list.filter((id) => getAugment(id));
+const ids = (list) => list.filter((i) => getAugment(i));
 
 const available = (offers, owned) => ids(offers).filter((i) => (owned.get(i) || 0) < 3);
 
-// Augment choice by rarity: lowest rank first (greedyCheap), highest first (saveForBig). Ties break by id.
-const byRank = (dir) => (list, owned) => {
-  const pool = ids(list).filter((i) => (owned.get(i) || 0) < 3);
-  return pool.sort((a, b) => dir * (TIER_RANK[getAugment(a).tier] - TIER_RANK[getAugment(b).tier]) || (a < b ? -1 : 1))[0] ?? null;
+// synergy: a linked id (reaction partner or shared element with what is owned) if offered, else the highest rarity. Ties break by id.
+const synergyPick = (offers, owned) => {
+  const pool = available(offers, owned);
+  const linked = linkedIds(owned);
+  const link = pool.filter((i) => linked.has(i));
+  const from = link.length ? link : pool;
+  return from.sort((a, b) => TIER_RANK[getAugment(b).tier] - TIER_RANK[getAugment(a).tier] || (a < b ? -1 : 1))[0] ?? null;
 };
-const cheapest = byRank(1), best = byRank(-1);
+// firstCard: always the first card shown.
+const firstPick = (offers, owned) => available(offers, owned)[0] ?? null;
 
 const STRATEGIES = {
-  greedyCheap: {
-    draft: (day) => cheapest(day.draft, new Map()),
-    reel: (offers, owned) => cheapest(offers, owned),
-    pod: (offers, owned) => available(offers, owned).sort((a, b) => TIER_RANK[getAugment(a).tier] - TIER_RANK[getAugment(b).tier] || (a < b ? -1 : 1))[0] ?? null,
-  },
-  saveForBig: {
-    draft: (day) => best(day.draft, new Map()),
-    reel: (offers, owned) => best(offers, owned),
-    pod: (offers, owned) => available(offers, owned).filter((i) => TIER_RANK[getAugment(i).tier] >= 2)
-      .sort((a, b) => TIER_RANK[getAugment(b).tier] - TIER_RANK[getAugment(a).tier] || (a < b ? -1 : 1))[0] ?? null,
-  },
+  synergy: { draft: (day) => synergyPick(day.draft, new Map()), reel: synergyPick, pod: synergyPick },
+  firstCard: { draft: (day) => firstPick(day.draft, new Map()), reel: firstPick, pod: firstPick },
 };
 
 function randomStrategy(key, seed) {
@@ -151,6 +147,6 @@ export function simulateRun(key, strategy, seed = 0, opts = {}) {
   return {
     tierReached: r.tierReached, cleared: r.cleared, clearTime: r.clearTime ?? null, endlessTier: r.endless?.tier ?? null, bosses: w.bossesBeaten,
     endlessT: w.endlessT, kills: w.kills, augments: game.owned.size, challengesWon,
-    build: r.build.map((id) => id + ":" + game.owned.get(id)), session: endT + (FINAL_TIER - 1) * REEL_SECONDS,
+    build: r.build.map((id) => id + ":" + game.owned.get(id)), session: endT + FINAL_TIER * REEL_SECONDS, picks: w.picks.length, path: [...w.picks],
   };
 }

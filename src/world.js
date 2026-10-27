@@ -178,6 +178,8 @@ export function spawnPoint(world, edge, along, margin) {
   return { x, y };
 }
 
+const BOSS_HP_MULT = 8; // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 150-210 s
+
 export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) {
   const def = ENEMY_TYPES[type], rng = world.spawnRng;
   const edge = forceEdge ?? Math.floor(rng() * 4), along = forceAlong ?? rng();
@@ -185,7 +187,7 @@ export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) 
   const hp = def.hp * hpMult;
   const e = { id: world.nextId++, type, x, y, hp, maxHp: hp, radius: def.radius, xp: def.xp, status: {}, dmg: def.damage * dmgMult, dmgMult, speedMult: world.endless ? endlessPressure(world.endlessT).speedMult : 1, fireT: def.fireEvery || 0 };
   if (type === "boss") { // 3 layers of today's strain, each hpMult x its share; hp/maxHp mirror the current layer (see applyDamage)
-    e.boss = createBoss(bossForDay(world.day.key), 1, hpMult);
+    e.boss = createBoss(bossForDay(world.day.key), 1, hpMult * BOSS_HP_MULT);
     e.hp = e.boss.hp; e.maxHp = e.boss.maxHp;
   }
   if (def.lunge) Object.assign(e, { mode: "chase", modeT: 0, lx: 0, ly: 0, hitThisLunge: false });

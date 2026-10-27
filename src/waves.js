@@ -41,6 +41,12 @@
 //   Hit feedback (art Task 5): shot hits now flinch (0.08 s stop) and knock back 4 units, which made the player stronger. Measured (seeds 1-3, 90 runs) before -> after:
 //       clear random 2.2% -> 5.6% (over the 3% bound) / greedyCheap 8.9% -> 15.6% / saveForBig 5.6% -> 7.8%. Retune: tier hp growth 1.40 -> 1.45 gave 2.2% / 11% / 7.8% (n6 saveForBig fell to 20); 1.42 gave
 //       FINAL 2.2% / 11% / 6.7%; median augments (tier 6+) 10 / 10 / 6. Only hpMult changed (final-tier hp x1.42^7).
+//   Fast-loop retune (Task 14; 25 s floors, 3-card reels, pods, synergy/firstCard/random strategies; seeds 1-3 x 30 days = 90 runs per strategy, dt 1/20).
+//       The untouched numbers (base 1.0 + 0.15/tier, hp 1.42^, boss x1) gave clear random 21% / firstCard 36% / synergy 57% and a 150 s clear (the boss died inside the floor clock).
+//       Final: spawn base 1.0 + 0.35 per tier, hpMult 1.65^(tier-1), dmgMult 1.12^ (unchanged), boss hp x8 (world.js BOSS_HP_MULT), LAYER_RESIST 0.5, event rewards unchanged.
+//       Measured: clear random 3.3% / firstCard 8.9% / synergy 14.4%; median clear time 196 s (synergy); median distinct augments of tier-5+ synergy runs 9;
+//       god build dies in endless before 600 s. Sweeps that failed: base 1.5+0.25 / hp 1.5 (synergy 47%); hp 1.6 + boss x8 + base 1.5 (random 1.7% but 27% of runs die in floor 2);
+//       reward weights pick 1 / heal 2 / levelUp 2 made synergy stronger (24%, 11 augments), reverted.
 // Waves: tier plans, boss waves and endless pressure. Pure data plus rate functions.
 //
 // Shapes (documented decision):
@@ -105,13 +111,13 @@ function mixFor(key, rng, tier) {
 
 export function tierPlan(key, tier) {
   const rng = rngFor(key, "waves" + tier);
-  const base = 1.0 + 0.15 * (tier - 1);
+  const base = 1.0 + 0.35 * (tier - 1);
   const surge = (t) => (!isBossTier(tier) && t >= TIER_SECONDS - SURGE_SECONDS ? 2 : 1);
   return {
     spawnRate: (t) => base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS) * surge(t),
     mix: mixFor(key, rng, tier),
     lungerRate: (t) => (tier >= lungerFrom(key) ? LUNGER_SHARE * base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS) : 0),
-    hpMult: Math.pow(1.42, Math.min(tier, FINAL_TIER) - 1),
+    hpMult: Math.pow(1.65, Math.min(tier, FINAL_TIER) - 1),
     dmgMult: Math.pow(1.12, Math.min(tier, FINAL_TIER) - 1),
     cap: Math.min(20, 12 + 2 * (tier - 1)),
     burst: 5,
