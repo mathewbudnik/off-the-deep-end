@@ -4,7 +4,7 @@ import { AUGMENTS } from "../src/augments.js";
 import { dayKey } from "../src/rng.js";
 import { reachableReactions } from "../src/reactions.js";
 import { FINAL_TIER } from "../src/waves.js";
-import { buildDay, rerollOffers, rewardOffers } from "../src/daily.js";
+import { buildDay, rerollOffers, rewardOffers, DRAFT_BRANCHES } from "../src/daily.js";
 
 const tierOf = new Map(AUGMENTS.map((a) => [a.id, a.tier]));
 const DAYS = 365;
@@ -27,6 +27,18 @@ test("lab pool has 12 ids: 5 common, 4 rare, 2 prismatic, 1 mythic", () => {
   const counts = {};
   for (const id of day.labPool) counts[tierOf.get(id)] = (counts[tierOf.get(id)] || 0) + 1;
   assert.deepEqual(counts, { common: 5, rare: 4, prismatic: 2, mythic: 1 });
+});
+
+test("the opening draft is one seeded starter per branch: element, kinetic, defense", () => {
+  for (const branch of DRAFT_BRANCHES) for (const id of branch) assert.ok(tierOf.has(id), `unknown id ${id}`);
+  const seen = DRAFT_BRANCHES.map(() => new Set());
+  for (const key of consecutiveKeys(new Date(2026, 0, 1), 60)) {
+    const { draft } = buildDay(key);
+    assert.equal(draft.length, 3);
+    draft.forEach((id, i) => { assert.ok(DRAFT_BRANCHES[i].includes(id), `${id} not in branch ${i} on ${key}`); seen[i].add(id); });
+    assert.deepEqual(buildDay(key).draft, draft);
+  }
+  seen.forEach((s, i) => assert.equal(s.size, DRAFT_BRANCHES[i].length, `branch ${i} rotates through every starter`));
 });
 
 test("no id repeats inside the lab pool", () => {

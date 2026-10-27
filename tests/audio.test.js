@@ -12,6 +12,8 @@ test("audio.js imports cleanly in Node without touching DOM or AudioContext", ()
   assert.equal(typeof playSfx, "function");
   assert.equal(typeof audioModule.playReelTick, "function");
   assert.doesNotThrow(() => audioModule.playReelTick());
+  assert.equal(typeof audioModule.playReelLock, "function");
+  assert.doesNotThrow(() => audioModule.playReelLock());
 });
 
 test("musicLevel returns 1.0 for menu states and 0.35 for run states", () => {
@@ -80,6 +82,7 @@ function withBrowser(opts, fn) {
       this.value = value;
     }
     linearRampToValueAtTime(value, time) { this.events.push({ type: "linear", value, time }); }
+    exponentialRampToValueAtTime(value, time) { this.events.push({ type: "exp", value, time }); }
   }
   class FakeNode {
     constructor() { this.connections = []; this.disconnects = 0; }
@@ -392,5 +395,44 @@ test("reel cues leave music gain, state ramp, and duck recovery unchanged", asyn
     assert.ok(Math.abs(gain.values.at(-1) - 0.2625) < 1e-9);
     music.update(0.125);
     assert.equal(gain.values.at(-1), 0.35);
+  });
+});
+
+test("reel lock is silent before a gesture and creates no context", async () => {
+  await withBrowser({}, ({ ctxs, audios }) => {
+    createMusic().playReelLock(0);
+    audioModule.playReelLock(2);
+    assert.equal(ctxs.length, 0);
+    assert.equal(audios.length, 0);
+  });
+});
+
+test("reel lock plays a falling thud under a chime that rises with each lock index", async () => {
+  await withBrowser({ ctxState: "running" }, async ({ ctxs, fire }) => {
+    createMusic();
+    fire("pointerdown");
+    await tick();
+    const ctx = ctxs[0];
+    ctx.currentTime = 2;
+    for (const i of [0, 1, 2]) audioModule.playReelLock(i);
+    assert.equal(ctx.oscillators.length, 6);
+    const thuds = ctx.oscillators.filter((_, i) => i % 2 === 0), chimes = ctx.oscillators.filter((_, i) => i % 2 === 1);
+    for (const t of thuds) {
+      assert.equal(t.frequency.events[1].type, "exp");
+      assert.ok(t.frequency.events[1].value < t.frequency.events[0].value, "thud falls in pitch");
+    }
+    const pitches = chimes.map((c) => c.frequency.events[0].value);
+    assert.ok(pitches[0] < pitches[1] && pitches[1] < pitches[2], "each lock chimes higher than the last");
+    assert.ok(pitches[0] > 880 - 1e-9 && thuds[0].frequency.events[0].value < 330, "chime above the reel ticks, thud below them");
+    for (const s of ctx.oscillators) {
+      assert.deepEqual(s.starts, [2]);
+      assert.ok(s.stops[0] - 2 > 0 && s.stops[0] - 2 <= 0.25);
+      const env = s.connections[0];
+      assert.deepEqual(env.connections, [ctx.gains[1]]);
+      assert.equal(env.gain.events.at(-1).value, 0, "envelope releases to silence");
+      s.onended();
+      assert.equal(s.disconnects, 1);
+      assert.equal(env.disconnects, 1);
+    }
   });
 });

@@ -11,7 +11,7 @@ const pod = await import("../src/ui/pod.js");
 const reward = await import("../src/ui/reward.js");
 const { createGame } = await import("../src/game.js");
 const { createStorage } = await import("../src/storage.js");
-const { cardText, LAB_SECONDS, formatTime, countdown } = lab;
+const { cardText, formatTime, countdown } = lab;
 const { shareText } = result;
 
 test("ui modules import in Node without touching the DOM", () => {
@@ -21,8 +21,6 @@ test("ui modules import in Node without touching the DOM", () => {
   assert.equal(typeof pod.showPodBar, "function");
   assert.equal(typeof reward.showReward, "function");
 });
-
-test("LAB_SECONDS is 20", () => assert.equal(LAB_SECONDS, 20));
 
 test("SHOP_SECONDS is 8, CHOICE_SECONDS 5, REWARD_SECONDS 6", async () => {
   assert.equal(shop.SHOP_SECONDS, 8);

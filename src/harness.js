@@ -2,21 +2,20 @@
 //   simulateRun(key, strategy, seed, opts?) -> { tierReached, cleared, clearTime, endlessTier, bosses, endlessT, kills,
 //                                                augments, earned, finiteEarned, earnedByTier, challengeGold, challengesWon, build, session }
 // strategy: "greedyCheap" | "saveForBig" | "random". seed varies the random strategy and the world rng.
-// opts: { dt = 1/20, owned = Map (forces a build, skips lab buys) }.
-// Strategies have lab / shop / pod(offers, wallet, owned, tier) -> id | null. The autopilot kites, and also steers to a holdZone
+// opts: { dt = 1/20, owned = Map (forces a build, skips the opening draft) }.
+// Strategies have lab(day) -> draft id / shop / pod(offers, wallet, owned, tier) -> id | null. The autopilot kites, and also steers to a holdZone
 // circle, the nearest collector canister, or a drop pod whose offer the strategy wants; it never dashes during noDash.
 // The finalChoice is always Continue and the endless reward is the first offer.
-// augments = distinct owned augments at the end. finiteEarned = gold earned before endless started (tiers 1-8; equals earned if the run never entered endless). session = clearTime (or time of death) + LAB_SECONDS + 7 x SHOP_SECONDS (estimate of menu time).
+// augments = distinct owned augments at the end. finiteEarned = gold earned before endless started (tiers 1-8; equals earned if the run never entered endless). session = clearTime (or time of death) + 7 x SHOP_SECONDS (estimate of menu time; the 1-tap draft adds none).
 import { createGame } from "./game.js";
 import { createStorage } from "./storage.js";
-import { createLabWallet, labBuy, shopBuy, reroll, priceOf, shopPrice } from "./economy.js";
+import { shopBuy, reroll, priceOf, shopPrice } from "./economy.js";
 import { getAugment } from "./augments.js";
 import { rerollOffers } from "./daily.js";
 import { rngFor } from "./rng.js";
 import { ARENA } from "./world.js";
 import { CHALLENGE_DEFS } from "./challenges.js";
 import { FINAL_TIER } from "./waves.js";
-import { LAB_SECONDS } from "./ui/lab.js";
 import { SHOP_SECONDS } from "./ui/shop.js";
 import { buyFromPod } from "./pods.js";
 
@@ -85,17 +84,16 @@ export function autopilot(world, podWant = null) {
   return { mx, my, dash };
 }
 
-const labCost = (id) => priceOf(id);
 const ids = (list) => list.filter((id) => getAugment(id));
 
-function buyLoop(pickFn, buy, wallet, field, owned, pool, cost = labCost) {
+function buyLoop(pickFn, buy, wallet, field, owned, pool, cost) {
   for (let guard = 0; guard < 40; guard++) {
     const id = pickFn(pool.filter((i) => (owned.get(i) || 0) < 3 && cost(i) <= wallet[field]));
     if (!id || !buy(wallet, owned, id)) break;
   }
 }
 
-const cheapestPick = (owned, cost = labCost) => (cands) => {
+const cheapestPick = (owned, cost) => (cands) => {
   const up = cands.filter((i) => owned.has(i));
   const from = up.length ? up : cands;
   return from.slice().sort((a, b) => cost(a) - cost(b) || (a < b ? -1 : 1))[0];
@@ -105,7 +103,7 @@ const affordable = (offers, w, owned, tier) => ids(offers).filter((i) => (owned.
 
 const STRATEGIES = {
   greedyCheap: {
-    lab: (day, w, owned) => buyLoop(cheapestPick(owned), labBuy, w, "credits", owned, ids(day.labPool)),
+    lab: (day) => ids(day.draft).sort((a, b) => priceOf(a) - priceOf(b) || (a < b ? -1 : 1))[0],
     pod: (offers, w, owned, tier) => affordable(offers, w, owned, tier).sort((a, b) => shopPrice(a, tier) - shopPrice(b, tier) || (a < b ? -1 : 1))[0] ?? null,
     shop: (offers, w, owned, tier) => {
       const cost = (i) => shopPrice(i, tier);
@@ -113,12 +111,7 @@ const STRATEGIES = {
     },
   },
   saveForBig: {
-    lab: (day, w, owned) => {
-      const best = ids(day.labPool).filter((i) => labCost(i) <= w.credits)
-        .sort((a, b) => TIER_RANK[getAugment(b).tier] - TIER_RANK[getAugment(a).tier] || (a < b ? -1 : 1))[0];
-      if (best) labBuy(w, owned, best);
-      buyLoop(cheapestPick(owned), labBuy, w, "credits", owned, ids(day.labPool));
-    },
+    lab: (day) => ids(day.draft).sort((a, b) => TIER_RANK[getAugment(b).tier] - TIER_RANK[getAugment(a).tier] || (a < b ? -1 : 1))[0],
     pod: (offers, w, owned, tier) => affordable(offers, w, owned, tier).filter((i) => TIER_RANK[getAugment(i).tier] >= 2)
       .sort((a, b) => TIER_RANK[getAugment(b).tier] - TIER_RANK[getAugment(a).tier] || (a < b ? -1 : 1))[0] ?? null,
     // Saves for a prismatic or mythic, rerolling (up to MAX_REROLLS) while none is offered and affordable.
@@ -149,13 +142,14 @@ function randomStrategy(key, seed) {
     for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
     for (const id of order) if (rng() < 0.7 && (owned.get(id) || 0) < 3 && cost(id, tier) <= w[field]) buy(w, owned, id, tier);
   };
-  const lab = go(labBuy, "credits", labCost), shop = go(shopBuy, "coins", shopPrice);
+  const shop = go(shopBuy, "coins", shopPrice);
   const coin = new WeakMap(); // one coin flip per pod, so the autopilot does not redraw every frame
   const pod = (offers, w, owned, tier) => {
     if (!coin.has(offers)) coin.set(offers, rng() < 0.5);
     return coin.get(offers) ? affordable(offers, w, owned, tier)[0] ?? null : null;
   };
-  return { lab: (day, w, owned) => lab(ids(day.labPool), w, owned), shop: (offers, w, owned, tier) => shop(ids(offers), w, owned, tier), pod };
+  const draftRng = rngFor(key, "draft" + seed);
+  return { lab: (day) => ids(day.draft)[Math.floor(draftRng() * ids(day.draft).length)], shop: (offers, w, owned, tier) => shop(ids(offers), w, owned, tier), pod };
 }
 
 export function simulateRun(key, strategy, seed = 0, opts = {}) {
@@ -164,7 +158,7 @@ export function simulateRun(key, strategy, seed = 0, opts = {}) {
   if (!strat) throw new Error("unknown strategy " + strategy);
   const game = createGame(key, createStorage(), { rngSeed: seed * 7919 + 1 });
   const owned = opts.owned ? new Map(opts.owned) : new Map();
-  if (!opts.owned) strat.lab(game.day, createLabWallet(), owned);
+  if (!opts.owned) owned.set(strat.lab(game.day), 1);
   game.release(owned);
   let guard = 0, challengesWon = 0, lastEarned = 0, finiteEarned = null;
   const earnedByTier = []; // gold earned in each completed tier 1-7 (read at its shop)
@@ -191,6 +185,6 @@ export function simulateRun(key, strategy, seed = 0, opts = {}) {
   return {
     tierReached: r.tierReached, cleared: r.cleared, clearTime: r.clearTime ?? null, endlessTier: r.endless?.tier ?? null, bosses: w.bossesBeaten,
     endlessT: w.endlessT, kills: w.kills, augments: game.owned.size, earned: w.wallet.earned, finiteEarned: finiteEarned ?? w.wallet.earned, earnedByTier, challengeGold: w.challengeGold, challengesWon,
-    build: r.build.map((id) => id + ":" + game.owned.get(id)), session: endT + LAB_SECONDS + (FINAL_TIER - 1) * SHOP_SECONDS,
+    build: r.build.map((id) => id + ":" + game.owned.get(id)), session: endT + (FINAL_TIER - 1) * SHOP_SECONDS,
   };
 }

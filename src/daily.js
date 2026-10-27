@@ -1,6 +1,7 @@
 // Daily content: the same lab pool, shop offers and reroll results for everyone on a given day.
 //
-// Day = { key, seedKey, labPool: id[12], shops: id[3][FINAL_TIER-1], mythicPreview: id }
+// Day = { key, seedKey, labPool: id[12], draft: id[3], shops: id[3][FINAL_TIER-1], mythicPreview: id }
+//   draft    : the opening 3-card draft, one id per DRAFT_BRANCHES branch, in order [element, kinetic, defense].
 //   key      : the local date key the player sees (YYYY-MM-DD).
 //   seedKey  : the key actually used for seeding. Equals key unless the no-dud rule rerolled the day
 //              (then key + "#" + k for the first k that passes).
@@ -19,6 +20,12 @@ const SHOP_LAST = { common: 2, rare: 4, prismatic: 3, mythic: 1.5 };
 const SHOP_COUNT = FINAL_TIER - 1;
 const LAB_SPLIT = { common: 5, rare: 4, prismatic: 2, mythic: 1 };
 const MAX_REROLLS = 50;
+// Opening draft branches: Offer A primary element, Offer B kinetic / crowd control, Offer C defense / mobility.
+export const DRAFT_BRANCHES = [
+  ["smoldering-spit", "daisy-zapper", "frostbite-fang"],
+  ["needle-nose", "boing-bullets", "pocket-boom"],
+  ["jet-heels", "fizzy-legs", "beefcake-gland", "spare-guts"],
+];
 
 const idsOf = (tier) => AUGMENTS.filter((a) => a.tier === tier).map((a) => a.id);
 
@@ -63,6 +70,9 @@ function buildContent(seedKey) {
     labPool.push(...shuffle(labRng, idsOf(tier)).slice(0, LAB_SPLIT[tier]));
   }
 
+  const draftRng = rngFor(seedKey, "draft");
+  const draft = DRAFT_BRANCHES.map((branch) => pick(draftRng, branch));
+
   const shops = [];
   for (let i = 0; i < SHOP_COUNT; i++) {
     shops.push(offersFrom(rngFor(seedKey, "shop" + (i + 1)), weightsFor(i)));
@@ -74,7 +84,7 @@ function buildContent(seedKey) {
   const candidates = laterMythics.length ? [...new Set(laterMythics)] : idsOf("mythic");
   const mythicPreview = pick(previewRng, candidates);
 
-  return { labPool, shops, mythicPreview };
+  return { labPool, draft, shops, mythicPreview };
 }
 
 // Builds the day for `key`, rerolling the seed (key#1, key#2, ...) until at least 2 reactions are reachable.

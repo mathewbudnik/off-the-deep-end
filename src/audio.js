@@ -39,6 +39,10 @@ export function playReelTick(progress = 0, locked = false) {
   activeMusicInstance?.playReelTick(progress, locked);
 }
 
+export function playReelLock(index = 0) {
+  activeMusicInstance?.playReelLock(index);
+}
+
 function readMuted() {
   try { return window.localStorage.getItem(STORAGE_KEY) === "true"; } catch { return false; }
 }
@@ -216,6 +220,35 @@ export function createMusic(src = "audio/theme.m4a") {
       };
       oscillator.start(now);
       oscillator.stop(now + duration);
+    },
+
+    // Draft card lock: a falling low thud under a chime that climbs a fourth per card (index 0, 1, 2 left to right).
+    playReelLock(index = 0) {
+      if (!audioCtx || !sfxBus || muted || !unlocked()) return;
+      const now = audioCtx.currentTime;
+      const step = Math.max(0, index | 0);
+      const voices = [
+        { type: "triangle", from: 150, to: 55, peak: 0.12, duration: 0.16 },
+        { type: "sine", from: 880 * Math.pow(2, (5 * step) / 12), peak: 0.05, duration: 0.22 },
+      ];
+      for (const v of voices) {
+        const oscillator = audioCtx.createOscillator();
+        const envelope = audioCtx.createGain();
+        oscillator.type = v.type;
+        oscillator.frequency.setValueAtTime(v.from, now);
+        if (v.to) oscillator.frequency.exponentialRampToValueAtTime(v.to, now + v.duration);
+        envelope.gain.setValueAtTime(0, now);
+        envelope.gain.linearRampToValueAtTime(v.peak, now + 0.004);
+        envelope.gain.linearRampToValueAtTime(0, now + v.duration);
+        oscillator.connect(envelope);
+        envelope.connect(sfxBus);
+        oscillator.onended = () => {
+          oscillator.disconnect();
+          envelope.disconnect();
+        };
+        oscillator.start(now);
+        oscillator.stop(now + v.duration);
+      }
     }
   };
 
