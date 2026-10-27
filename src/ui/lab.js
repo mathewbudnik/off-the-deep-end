@@ -175,8 +175,9 @@ export const AUTO_MS = 8000;
 export const LONG_PRESS_MS = 450;
 
 // One reel for every pick (opening draft, between floors, endless reward). Cards spin, lock left to right, one tap picks.
-// The middle card pulses PULSE_MS after the last lock and is auto-picked at AUTO_MS. With no offers: one Continue button.
-export function showReel(root, { offers, owned, title, labels }, onPick) {
+// The middle card pulses PULSE_MS after the last lock and is auto-picked at AUTO_MS (unless autoPick is false: the opening draft must not spend the day's attempt without a tap).
+// With no offers: one Continue button.
+export function showReel(root, { offers, owned, title, labels, autoPick = true }, onPick) {
   ensureStyle();
   let done = false;
   let revealing = offers.length > 0 && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -222,8 +223,7 @@ export function showReel(root, { offers, owned, title, labels }, onPick) {
     });
     c.addEventListener("pointerdown", () => { if (revealing) return; pressed = false; clearTimeout(pressTimer); pressTimer = setTimeout(() => { pressed = true; showTip(id); }, LONG_PRESS_MS); });
     for (const type of ["pointerup", "pointercancel", "pointerleave"]) c.addEventListener(type, hideTip);
-    c.addEventListener("mouseenter", () => { if (!revealing) showTip(id); });
-    c.addEventListener("mouseleave", hideTip);
+    c.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse" && !revealing) showTip(id); }); // a touch tap must not open it: long-press is the touch path
     grid.appendChild(c);
     return c;
   });
@@ -252,7 +252,7 @@ export function showReel(root, { offers, owned, title, labels }, onPick) {
     const mid = cards[1] ?? cards[0], id = offers[cards[1] ? 1 : 0];
     mid.classList.remove("pulse");
     autoTimers.push(setTimeout(() => mid.classList.add("pulse"), PULSE_MS));
-    autoTimers.push(setTimeout(() => choose(id), AUTO_MS));
+    if (autoPick) autoTimers.push(setTimeout(() => choose(id), AUTO_MS));
   }
 
   if (!offers.length) {
@@ -294,5 +294,5 @@ export function showReel(root, { offers, owned, title, labels }, onPick) {
 
 // Opening draft: day.draft on the shared reel; onRelease(id).
 export function showLab(root, day, onRelease) {
-  return showReel(root, { offers: day.draft, owned: new Map(), title: "Pick your starter", labels: DRAFT_LABELS }, onRelease);
+  return showReel(root, { offers: day.draft, owned: new Map(), title: "Pick your starter", labels: DRAFT_LABELS, autoPick: false }, onRelease);
 }

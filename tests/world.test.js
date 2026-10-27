@@ -716,8 +716,9 @@ test("spawnPoint stays within ARENA expanded by margin", () => {
 test("a player in a corner still gets spawns outside view when the arena allows", () => {
   const w = make();
   w.player.x = 5; w.player.y = 5;
+  const cam = { x: VIEW.w / 2, y: VIEW.h / 2 }; // the camera clamps at the walls, so the nominal view sits in the corner
   for (const edge of [0, 1, 2, 3]) for (const along of [0, 0.5, 1]) {
-    assert.ok(!inView(w.player, spawnPoint(w, edge, along, 12)), `edge ${edge} along ${along}`);
+    assert.ok(!inView(cam, spawnPoint(w, edge, along, 12)), `edge ${edge} along ${along}`);
   }
 });
 

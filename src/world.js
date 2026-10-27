@@ -41,6 +41,10 @@ import { ENEMY_TYPES, FINAL_TIER, OPENING_PACK, endlessPressure, finalEscalation
 
 export const ARENA = { w: 450, h: 800 };
 export const VIEW = { w: 180, h: 320 }; // nominal phone view in world units
+export const VIEW_MAX = { w: 360, h: 400 }; // the most the camera ever shows (render/camera.js re-exports it)
+export const LOOK_AHEAD = 0.2; // camera lead, as a fraction of VIEW.w
+// Half-size of the box spawns stay outside: the widest phone view plus the camera lead, so spawns land off-screen on real phones (the sim stays camera-agnostic).
+export const SPAWN_HALF = { w: VIEW.w / 2 + LOOK_AHEAD * VIEW.w, h: VIEW_MAX.h / 2 + LOOK_AHEAD * VIEW.w };
 const EVENT_CAP = 300, EVENT_CAP_SMALL = 64, KILL_LOG_CAP = 64;
 const PLAYER_HURT = 9, PLAYER_PUSH = 8, SHOT_SPEED = 520, ENEMY_SHOT_SPEED = 180;
 // One arena diagonal bounds flight time; the margin allows hits on enemies entering at an edge.
@@ -163,17 +167,20 @@ export function resumeEndless(world, healFrac) {
   world.spawnAcc = world.plan.burst;
 }
 
-// A point just outside the VIEW rectangle around the player (edge 0 left, 1 right, 2 top, 3 bottom; along runs across that side), clamped to the arena plus margin.
-// If clamping pulls it back into the view it is mirrored to the opposite side.
+// A point just outside the SPAWN_HALF box around the player (edge 0 left, 1 right, 2 top, 3 bottom; along runs across that side), clamped to the arena plus margin.
+// The box centre is the player clamped to the arena like the camera's wall clamp, so a player at a wall still spawns beyond what the camera shows.
+// If clamping pulls the point into the box it is mirrored to the opposite side.
 export function spawnPoint(world, edge, along, margin) {
-  const { x: px, y: py } = world.player, hw = VIEW.w / 2 + margin, hh = VIEW.h / 2 + margin;
+  const lim = (v, half, size) => Math.min(size - half, Math.max(half, v));
+  const cx = lim(world.player.x, SPAWN_HALF.w, ARENA.w), cy = lim(world.player.y, SPAWN_HALF.h, ARENA.h);
+  const hw = SPAWN_HALF.w + margin, hh = SPAWN_HALF.h + margin;
   const clamp = (v, max) => Math.min(max + margin, Math.max(-margin, v));
   const horiz = edge < 2;
-  let x = horiz ? px + (edge === 0 ? -hw : hw) : px - hw + along * 2 * hw;
-  let y = horiz ? py - hh + along * 2 * hh : py + (edge === 2 ? -hh : hh);
+  let x = horiz ? cx + (edge === 0 ? -hw : hw) : cx - hw + along * 2 * hw;
+  let y = horiz ? cy - hh + along * 2 * hh : cy + (edge === 2 ? -hh : hh);
   x = clamp(x, ARENA.w); y = clamp(y, ARENA.h);
-  if (Math.abs(x - px) <= VIEW.w / 2 && Math.abs(y - py) <= VIEW.h / 2) {
-    if (horiz) x = clamp(px + (edge === 0 ? hw : -hw), ARENA.w); else y = clamp(py + (edge === 2 ? hh : -hh), ARENA.h);
+  if (Math.abs(x - cx) <= SPAWN_HALF.w && Math.abs(y - cy) <= SPAWN_HALF.h) {
+    if (horiz) x = clamp(cx + (edge === 0 ? hw : -hw), ARENA.w); else y = clamp(cy + (edge === 2 ? hh : -hh), ARENA.h);
   }
   return { x, y };
 }
@@ -472,6 +479,15 @@ export function update(world, dt, input) {
   advance(world, dt, input);
   openPod(world);
   openEventPick(world);
+  payLostEventPick(world);
+}
+
+// A pick won on the tier's last frame (state is already tierClear, so no pick can open) is paid as a heal and the event's reward says so.
+function payLostEventPick(world) {
+  const c = world.eventPickDue;
+  if (!c || world.state !== "tierClear") return;
+  world.eventPickDue = null;
+  c.reward = "heal"; applyHeal(world);
 }
 
 // A won "pick" event opens a free pick and freezes the world, after the tier-end check like openPod. With nothing left to offer it heals instead.

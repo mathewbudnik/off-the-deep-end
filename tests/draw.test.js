@@ -153,6 +153,7 @@ test("the tier-start GO shows for 0.6 s of world time", () => {
 test("draw handles a stunned enemy (white flash fallback) and a shake offset", () => {
   const w = make();
   const e = spawnEnemy(w, "swarmer", 1, 1);
+  e.x = w.player.x + 20; e.y = w.player.y; // spawns are off-screen now: put it in view
   e.stunT = 0.1;
   const fills = [];
   const c = new Proxy({ fillText() {}, arc() {}, measureText: () => ({ width: 1 }) }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { if (k === "fillStyle") fills.push(v); return true; } });

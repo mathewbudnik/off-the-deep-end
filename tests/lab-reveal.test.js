@@ -97,7 +97,7 @@ function setup(t, reducedMotion = false, custom = {}) {
   t.mock.method(music, "playReelTick", (progress, locked = false) => cues.push({ at: Date.now(), kind: locked ? "tick-lock" : "tick", progress }));
   t.mock.method(music, "playReelLock", (index) => cues.push({ at: Date.now(), kind: "lock", index }));
   const offers = custom.offers ?? day.draft;
-  const view = showReel(root, { offers, owned: custom.owned ?? new Map(), title: custom.title ?? "Pick your starter", labels: "labels" in custom ? custom.labels : DRAFT_LABELS }, (id) => releases.push(id));
+  const view = showReel(root, { offers, owned: custom.owned ?? new Map(), title: custom.title ?? "Pick your starter", labels: "labels" in custom ? custom.labels : DRAFT_LABELS, autoPick: custom.autoPick }, (id) => releases.push(id));
   t.after(() => view.destroy());
   return {
     root, cards: root.querySelectorAll(".dl-card"), offers, day, originalDay, releases, pending, scheduled, cues, view,
@@ -305,5 +305,34 @@ test("the auto-pick pauses while the tooltip is open and restarts when it closes
   lab.advance(AUTO_MS - 10);
   assert.equal(lab.releases.length, 0, "full countdown restarts");
   lab.advance(10);
+  assert.deepEqual(lab.releases, [lab.day.draft[1]]);
+});
+
+test("hover opens the tooltip only for a mouse pointer, never for a touch tap", (t) => {
+  const lab = setup(t);
+  ready(lab);
+  event(lab.cards[0], "pointerenter", { pointerType: "touch" });
+  assert.equal(lab.root.querySelector(".dl-tip"), null);
+  event(lab.cards[0], "pointerenter", { pointerType: "mouse" });
+  assert.ok(lab.root.querySelector(".dl-tip"));
+  event(lab.cards[0], "pointerleave", { pointerType: "mouse" });
+  assert.equal(lab.root.querySelector(".dl-tip"), null);
+});
+
+test("the opening draft (autoPick false) pulses but never auto-picks", (t) => {
+  const lab = setup(t, false, { autoPick: false });
+  ready(lab);
+  assert.deepEqual(lab.scheduled.filter((s) => s.kind === "Timeout" && s.ms >= PULSE_MS), [{ kind: "Timeout", ms: PULSE_MS }]);
+  lab.advance(AUTO_MS * 3);
+  assert.ok(lab.cards[1].classList.contains("pulse"));
+  assert.equal(lab.releases.length, 0);
+  event(lab.cards[1], "click", { detail: 1 });
+  assert.deepEqual(lab.releases, [lab.day.draft[1]]);
+});
+
+test("other reels still auto-pick the middle card", (t) => {
+  const lab = setup(t);
+  ready(lab);
+  lab.advance(AUTO_MS);
   assert.deepEqual(lab.releases, [lab.day.draft[1]]);
 });

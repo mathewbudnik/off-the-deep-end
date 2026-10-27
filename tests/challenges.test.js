@@ -387,9 +387,13 @@ test("a pick event won on the tier's last frame does not start a pick", () => {
   w.challenge.reward = "pick"; w.challenge.progress = 5.99;
   w.player.x = 100; w.player.y = 100;
   w.tierT = TIER_SECONDS - DT / 2;
+  w.player.hp = w.player.maxHp * 0.4;
   update(w, DT, idle);
   assert.equal(w.state, "tierClear");
   assert.equal(w.pendingPick, null);
+  assert.ok(Math.abs(w.player.hp / w.player.maxHp - 0.7) < 0.01, "paid as a 30% heal");
+  assert.equal(w.challenge.reward, "heal");
+  assert.equal(w.eventPickDue, null);
 });
 
 test("levelUp raises one owned augment, deterministic per seed", () => {

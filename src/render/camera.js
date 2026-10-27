@@ -1,9 +1,9 @@
 // Follow camera: centre (x, y) in arena units, leading the swim direction, smoothed, clamped so the view stays inside the arena.
 // A view is { scale, cw, ch }: canvas pixels per arena unit and the canvas size in pixels. Visual only.
-import { ARENA, VIEW } from "../world.js";
+import { ARENA, VIEW, VIEW_MAX, LOOK_AHEAD } from "../world.js";
 
-export const VIEW_MAX = { w: 360, h: 400 };
-export const LOOK_AHEAD = 0.2, CAM_SMOOTH = 8;
+export { VIEW_MAX, LOOK_AHEAD };
+export const CAM_SMOOTH = 8;
 
 // Pixels per arena unit: about VIEW across a phone, never showing more than VIEW_MAX.
 export function viewScale(cw, ch) {
