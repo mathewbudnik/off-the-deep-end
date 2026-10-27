@@ -21,7 +21,7 @@ import { SHOP_SECONDS } from "./ui/shop.js";
 import { buyFromPod } from "./pods.js";
 
 const SPEND_FROM_TIER = 4, MAX_REROLLS = 8;
-const NEAR = 220, CROWD = 70, CROWD_N = 4, GOAL_WEIGHT = 1.2;
+const NEAR = 220, CROWD = 70, CROWD_N = 4, GOAL_WEIGHT = 1.2, FLICK = 0.05, BEND = (18 * Math.PI) / 180;
 const TIER_RANK = { common: 0, rare: 1, prismatic: 2, mythic: 3 };
 
 // The point worth walking to: an unfinished holdZone circle, else the nearest untaken canister, else a pod with a wanted offer.
@@ -40,7 +40,8 @@ function goal(world, podWant) {
   return null;
 }
 
-// Kite: flee the weighted centroid of nearby enemies, drift toward the arena centre, dash when crowded.
+// Kite: flee the weighted centroid of nearby enemies, drift toward the arena centre, dash when crowded,
+// and flick-aim (darts follow the swim heading) for the frame a shot is due.
 export function autopilot(world, podWant = null) {
   const p = world.player;
   let fx = 0, fy = 0, close = 0;
@@ -65,7 +66,23 @@ export function autopilot(world, podWant = null) {
   const l = Math.hypot(mx, my);
   if (l > 1) { mx /= l; my /= l; }
   const noDash = world.challenge?.status === "active" && world.challenge.type === "noDash";
-  return { mx, my, dash: close >= CROWD_N && !noDash };
+  const dash = close >= CROWD_N && !noDash;
+  // Darts fly along the swim heading, so just before a shot is due flick the stick into the nearest enemy's
+  // ±25° magnetism cone, bent as far toward the kite direction as the cone allows.
+  if (!dash && world.fireT >= 1 / world.stats.fireRate - FLICK) {
+    let aim = null, ad = Infinity;
+    for (const e of world.enemies) {
+      if (e.dead || !(e.hp > 0)) continue;
+      const d = Math.hypot(e.x - p.x, e.y - p.y);
+      if (d > 0 && d < ad) { aim = e; ad = d; }
+    }
+    if (aim) {
+      const ax = (aim.x - p.x) / ad, ay = (aim.y - p.y) / ad;
+      const off = Math.atan2(ax * my - ay * mx, ax * mx + ay * my), turn = Math.max(-BEND, Math.min(BEND, off));
+      mx = ax * Math.cos(turn) - ay * Math.sin(turn); my = ax * Math.sin(turn) + ay * Math.cos(turn);
+    }
+  }
+  return { mx, my, dash };
 }
 
 const labCost = (id) => priceOf(id);
