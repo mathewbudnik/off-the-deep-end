@@ -5,11 +5,12 @@
 //   finalChoice --chooseEndless(true)--> endless, --chooseEndless(false)--> result; death anywhere -> result.
 //   endless --boss dies--> finalChoice --chooseEndless(true)--> reward --takeReward(id|null)--> endless (healed REWARD_HEAL).
 // The attempt is spent in release(), before the first fight. The run keeps the key it was created with.
-// result = { key, build: id[], tierReached, cleared, clearTime?, endless?: { tier, bosses }, reactions: name[] }
+// result = { key, build: id[], tierReached, cleared, clearTime?, endless?: { tier, bosses }, reactions: name[], path: pickLog[], dive }
 import { buildDay } from "./daily.js";
 import { reelOffers, rewardOffers } from "./offers.js";
 import { hash, mulberry } from "./rng.js";
 import { REACTIONS } from "./reactions.js";
+import { diveNumber } from "./ui/briefing.js";
 import { createWorld, resumeEndless, startEndless, startTier, takePick, update } from "./world.js";
 
 const REWARD_HEAL = 0.4;
@@ -31,6 +32,7 @@ export function createGame(key, storage, { rngSeed } = {}) {
     const result = {
       key, build: [...game.owned.keys()], tierReached: w.tier, cleared,
       reactions: REACTIONS.filter((r) => w.events.seen.has(r.id)).map((r) => r.name),
+      path: w.pickLog.map((e) => ({ source: e.source, offers: [...e.offers], pick: e.pick })), dive: diveNumber(key),
     };
     if (w.clearTime != null) result.clearTime = w.clearTime;
     if (w.endless) result.endless = { tier: w.tier, bosses: w.bossesBeaten };

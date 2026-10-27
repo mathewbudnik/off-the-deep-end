@@ -4,6 +4,7 @@ import { BOSS_LAYERS, bossForDay } from "../bosses.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENTS, calculateDamage } from "../elements.js";
 import { FINAL_TIER } from "../waves.js";
 import { ensureStyle, h, formatTime } from "./lab.js";
+import { showWeb } from "./web.js";
 
 export { formatTime };
 
@@ -39,7 +40,7 @@ export function autopsyText(result) {
 
 // Victory card: no strain, counter or build, so it can be posted before others have played.
 function solvedText(result) {
-  const lines = [`INTO THE DEEP #${result.key} 🤿`, `Result: DIVE SOLVED 🏆 (${formatTime(result.clearTime ?? 0)})`];
+  const lines = [`INTO THE DEEP #${result.dive ?? result.key} 🤿`, `Result: DIVE SOLVED 🏆 (${formatTime(result.clearTime ?? 0)})`];
   if (result.endless) {
     const { tier, bosses } = result.endless;
     lines.push(`Endless: Reached Tier ${tier} (${bosses} boss${bosses === 1 ? "" : "es"} beaten)`);
@@ -48,7 +49,7 @@ function solvedText(result) {
   return lines.join("\n");
 }
 
-// result = { key, build: id[], tierReached, cleared, clearTime?, endless?: { tier, bosses }, reactions?: string[] }
+// result = { key, build: id[], tierReached, cleared, clearTime?, endless?: { tier, bosses }, reactions?: string[], path?: pickLog, dive?: number }
 export function shareText(result) {
   if (result.cleared) return solvedText(result);
   const icons = result.build.map((id) => getAugment(id)?.icon ?? "").join("") || "(none)";
@@ -91,6 +92,7 @@ export function showResult(root, result, { onShare, note, share = defaultShare }
   if (note) screen.append(h("div", "dl-title", note));
   if (result.cleared) screen.append(h("div", "dl-title", "DIVE SOLVED"), h("div", "dl-pre", text));
   else screen.append(h("div", "dl-title", "Daily Autopsy 🔬"), h("div", "dl-pre", autopsyText(result)), h("div", "dl-pre", text));
+  if (result.path) showWeb(screen, result); // older saved results have no path
   if (result.reactions && result.reactions.length) {
     screen.append(h("div", "dl-hint", "Found this run"), ...result.reactions.map((n) => h("div", "dl-react", n)));
   }
