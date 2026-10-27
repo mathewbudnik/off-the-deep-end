@@ -1,0 +1,80 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { AUGMENTS } from "../src/augments.js";
+import { REACTIONS } from "../src/reactions.js";
+import { AUGMENT_COPY } from "../src/ui/augment-copy.js";
+
+test("presentation copy covers exactly the 49 existing augment ids", () => {
+  assert.equal(AUGMENTS.length, 49);
+  assert.equal(Object.getPrototypeOf(AUGMENT_COPY), Object.prototype);
+  assert.deepEqual(Object.keys(AUGMENT_COPY).sort(), AUGMENTS.map((a) => a.id).sort());
+});
+
+test("each entry contains only concise plain-text headline and flavor", () => {
+  for (const [id, copy] of Object.entries(AUGMENT_COPY)) {
+    assert.deepEqual(Object.keys(copy).sort(), ["flavor", "headline"], id);
+    for (const [field, text] of Object.entries(copy)) {
+      assert.equal(typeof text, "string", `${id}.${field}`);
+      assert.equal(text, text.trim(), `${id}.${field}`);
+      assert.match(text, /^[A-Za-z0-9][A-Za-z0-9 ,;:'%().-]*$/, `${id}.${field}`);
+      assert.doesNotMatch(text, /\s{2,}|https?:|\b(?:combo|synergy|best|strongest|overpowered)\b/i, id);
+      const words = text.split(/\s+/).length;
+      assert.ok(words >= 3 && words <= (field === "headline" ? 5 : 12), `${id}.${field}: ${words} words`);
+    }
+    assert.match(copy.flavor, /^[^.?!]+\.$/, `${id}: one flavor sentence`);
+  }
+});
+
+test("copy reveals neither hidden pair names nor other augment names", () => {
+  const normalize = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  for (const a of AUGMENTS) {
+    const copy = AUGMENT_COPY[a.id];
+    const text = ` ${normalize(`${copy.headline} ${copy.flavor}`)} `;
+    for (const r of REACTIONS) {
+      assert.ok(!text.includes(` ${normalize(r.name)} `), `${a.id} reveals ${r.id}`);
+      assert.ok(!text.includes(` ${normalize(r.id)} `), `${a.id} reveals ${r.id}`);
+    }
+    for (const b of AUGMENTS) {
+      if (a.id !== b.id) assert.ok(!text.includes(` ${normalize(b.name)} `), `${a.id} mentions ${b.id}`);
+    }
+  }
+});
+
+test("conditional headlines retain their health conditions", () => {
+  assert.match(AUGMENT_COPY["desperado-dose"].headline, /below half health/i);
+  assert.match(AUGMENT_COPY["glass-cannon-heart"].headline, /at full health/i);
+  assert.match(AUGMENT_COPY["last-gasp-glory"].headline, /below 30% health/i);
+});
+
+test("scaling headlines identify what is counted, including held coins", () => {
+  for (const [id, condition] of [
+    ["bloodlust-meter", /damage per kill/i],
+    ["hoarders-hunger", /damage per held coin/i],
+    ["veterans-itch", /damage per survived tier/i],
+    ["level-up-lunacy", /damage per level/i],
+    ["kill-spree-fever", /fire rate per kill/i],
+  ]) assert.match(AUGMENT_COPY[id].headline, condition, id);
+});
+
+test("kill and dash headlines preserve their triggers and helper uncertainty", () => {
+  for (const a of AUGMENTS) {
+    if (a.kind === "onKill") assert.match(AUGMENT_COPY[a.id].headline, /\bkills?\b/i, a.id);
+    if (a.kind === "onDash") assert.match(AUGMENT_COPY[a.id].headline, /\bdash(?:ing)?\b/i, a.id);
+  }
+  assert.match(AUGMENT_COPY["mini-me-maker"].headline, /\bmay\b.*\bhelpers?\b/i);
+  for (const id of ["gut-snack", "fountain-fangs"]) {
+    assert.match(AUGMENT_COPY[id].headline, /\bheal\b/i, id);
+    assert.doesNotMatch(`${AUGMENT_COPY[id].headline} ${AUGMENT_COPY[id].flavor}`, /lifesteal|on hit/i, id);
+  }
+});
+
+test("copy avoids mechanics absent from combat, including wall bounces and clone taunts", () => {
+  for (const [id, copy] of Object.entries(AUGMENT_COPY)) {
+    assert.doesNotMatch(`${copy.headline} ${copy.flavor}`, /\b(?:lifesteal|homing|invulnerab\w*|immortal\w*|taunt\w*|decoys?|walls?|unlimited|uncapped)\b/i, id);
+  }
+  for (const id of ["beefcake-gland", "ironclad-liver", "immortal-meat-pact"]) {
+    assert.match(AUGMENT_COPY[id].headline, /health capacity/i, id);
+  }
+  assert.match(AUGMENT_COPY["fizzy-legs"].headline, /dash.*recharge/i);
+  assert.match(AUGMENT_COPY["echo-of-violence"].headline, /hit again/i);
+});
