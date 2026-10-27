@@ -14,7 +14,7 @@ const make = () => {
   const day = buildDay("2026-10-24");
   return createWorld(day, new Map(), rngFor(day.seedKey, "run"));
 };
-const spec = (type) => ({ tier: 1, type, at: 5, reward: 99999, zone: { x: 100, y: 200, r: 45 }, edge: 0,
+const spec = (type) => ({ tier: 1, type, at: 5, reward: "heal", zone: { x: 100, y: 200, r: 45 }, edge: 0,
   canisters: [{ x: 50, y: 60 }, { x: 80, y: 90 }, { x: 120, y: 60 }, { x: 200, y: 300 }],
   waypoints: [{ x: 60, y: 100 }, { x: 200, y: 200 }, { x: 100, y: 400 }] });
 
@@ -68,12 +68,16 @@ test("challengeHudText gives the right title and ring for each type", () => {
   assert.equal(challengeHudText(w), null);
   const at = (type, f) => { const v = make(); startChallenge(v, spec(type)); f?.(v, v.challenge); return challengeHudText(v); };
   let h = at("holdZone", (v, c) => { c.progress = 3; });
-  assert.equal(h.title, CHALLENGE_DEFS.holdZone.label); assert.equal(h.detail, CHALLENGE_DEFS.holdZone.detail);
-  assert.equal(h.reward, 99999); assert.equal(h.ring, 0.5); assert.equal(h.timeLeft, TIER_SECONDS);
+  assert.equal(h.title, CHALLENGE_DEFS.holdZone.label); assert.equal(h.detail, undefined);
+  assert.equal(h.reward, "heal"); assert.equal(h.ring, 0.5); assert.equal(h.timeLeft, 14);
   assert.equal(at("untouched", (v, c) => { c.progress = 4; }).ring, 0.5);
   assert.equal(at("closeCall", (v, c) => { c.progress = 1; }).ring, 0.2);
-  assert.equal(at("noDash", (v) => { v.tierT = TIER_SECONDS / 2; }).ring, 0.5);
-  assert.equal(at("noDash", (v) => { v.tierT = TIER_SECONDS / 2; }).timeLeft, TIER_SECONDS / 2);
+  assert.equal(at("noDash", (v, c) => { c.t = 6; }).ring, 0.5);
+  assert.equal(at("noDash", (v, c) => { c.t = 6; }).timeLeft, 6);
+  h = at("vent", (v, c) => { c.t = 2; });
+  assert.equal(h.ring, 0.25); assert.equal(h.timeLeft, 6);
+  h = at("elite", (v, c) => { c.t = 2; const e = v.enemies.find((q) => q.id === c.eliteId); e.hp = e.maxHp / 2; });
+  assert.equal(h.ring, 0.5); assert.equal(h.timeLeft, 10);
   h = at("frenzy", (v, c) => {
     v.killLog.push(...[0, 1, 2, 3, 4].map((i) => ({ t: c.startT + i, id: i, near: 99 })), { t: c.startT + 20, id: 9, near: 99 });
   });
@@ -107,6 +111,27 @@ test("the HUD line fits: the measured title text is under 340 units", () => {
     assert.ok(line, type);
     assert.ok(line.length * 6.5 < 340, `${type}: ${line}`);
   }
+});
+
+test("banner draws the label for 1 s then the corner tag", () => {
+  for (const type of CHALLENGE_TYPES) {
+    const label = CHALLENGE_DEFS[type].label, w = make();
+    startChallenge(w, spec(type));
+    const t0 = w.t;
+    w.t = t0 + 0.5;
+    let rec = run(w);
+    assert.ok(rec.texts.includes(label), type);
+    assert.ok(!rec.texts.some((t) => /^\d+s$/.test(t)), `${type}: no tag during the banner`);
+    w.t = t0 + 1.2;
+    rec = run(w);
+    assert.equal(rec.texts.filter((t) => t === label).length, 1, type);
+    assert.ok(rec.texts.some((t) => /^\d+s$/.test(t)), `${type}: tag shows seconds`);
+    assert.ok(rec.texts.includes({ pick: "\u{1F381}", heal: "\u271A", levelUp: "\u2B06" }.heal));
+  }
+  const w = make(); startChallenge(w, spec("holdZone")); w.challenge.status = "won"; w.t += 0.5;
+  assert.ok(!run(w).texts.includes(CHALLENGE_DEFS.holdZone.label)); // nothing once it is over
+  const done = make(); startChallenge(done, spec("holdZone")); done.challenge.status = "won"; done.hud = { since: done.t, kind: "won" };
+  assert.ok(!run(done).texts.includes("Done"));
 });
 
 test("an active challenge zone adds arcs", () => {

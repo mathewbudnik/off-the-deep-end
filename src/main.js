@@ -103,7 +103,7 @@ function sync() {
   } else if (shown === "reel") {
     screen = showReel(ui, { offers: game.reelOffers, owned: game.owned, title: `FLOOR ${game.world.tier} CLEAR` }, (id) => { game.takeReel(id); flashHero(); sync(); });
   } else if (shown === "pick") {
-    screen = showReel(ui, { offers: game.world.pendingPick.offers, owned: game.owned, title: "SUPPLY POD" }, (id) => { game.takePick(id); flashHero(); sync(); });
+    screen = showReel(ui, { offers: game.world.pendingPick.offers, owned: game.owned, title: game.world.pendingPick.source === "event" ? "BONUS PICK" : "SUPPLY POD" }, (id) => { game.takePick(id); flashHero(); sync(); });
   } else if (shown === "reward") {
     screen = showReel(ui, { offers: game.rewardOffers, owned: game.owned, title: "BOSS DOWN" }, (id) => { game.takeReward(id); flashHero(); sync(); });
   } else if (shown === "finalChoice") {

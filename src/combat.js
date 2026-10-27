@@ -161,7 +161,7 @@ export function onKill(world, enemy) {
   player.xp += xpForKill(enemy);
   player.level = levelFromXp(player.xp);
   world.kills++;
-  world.events.kills?.push({ x: enemy.x, y: enemy.y, type: enemy.type, elite: enemy.type === "boss" });
+  world.events.kills?.push({ x: enemy.x, y: enemy.y, type: enemy.type, elite: !!enemy.elite || enemy.type === "boss" });
   world.killLog?.push({ t: world.t, id: enemy.id, near: Math.hypot(enemy.x - player.x, enemy.y - player.y) });
 
   for (const { h, f } of hooks) {

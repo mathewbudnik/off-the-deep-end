@@ -7,7 +7,9 @@
 // Arena is 450x800 logical units (portrait). Enemy count is capped (world.cap, from the tier plan).
 // world.owned is the caller's Map (takePick and pod buys mutate it; stats are rebuilt every frame).
 //
-// Challenges (challenges.js): world.challenges is the seeded schedule; update starts the tier's one at its time and ticks it.
+// Events (challenges.js): world.challenges[tier - 1] is the tier's seeded Spec[]; update starts the next one (world.eventNext) at its time, postponed until
+// EVENT_GAP s after the active one ended and dropped if it no longer fits before the surge, and ticks it. A won "pick" reward sets world.eventPickDue;
+// like a pod it opens the pick (source "event") after the frame's tier-end check. A vent event slows and pushes the player in movePlayer.
 // world.challenge, the hunt's marked enemy and world.vip (keepAway drone, null | {x,y,r,wp}) are cleared by clearField; dashCount and lastHurtT are its signals.
 //
 // Pods (pods.js): world.podSpecs are the tier's seeded pods (world.pods[tier - 1] for tiers 1-5, [endlessPod] in endless); update lands the next one (world.podNext) at its time
@@ -31,9 +33,9 @@
 import { rngFor } from "./rng.js";
 import { buildStats } from "./augments.js";
 import { onDash, resolveHit, applyDamage, tickEffects } from "./combat.js";
-import { podOffers } from "./offers.js";
+import { podOffers, rewardOffers } from "./offers.js";
 import { endlessPod, landPod, podSchedule, tickPod } from "./pods.js";
-import { challengeSchedule, endTierChallenge, startChallenge, tickChallenge } from "./challenges.js";
+import { CHALLENGE_DEFS, EVENT_END_LIMIT, EVENT_GAP, EVENT_MAX, applyHeal, challengeSchedule, endTierChallenge, startChallenge, tickChallenge } from "./challenges.js";
 import { ENEMY_TYPES, FINAL_TIER, OPENING_PACK, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
 
 export const ARENA = { w: 450, h: 800 };
@@ -92,7 +94,7 @@ export function createWorld(day, owned, rng) {
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [] },
-    vip: null, dashCount: 0, lastHurtT: -Infinity, challenge: null, challenges: challengeSchedule(day.seedKey),
+    vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, lastHurtT: -Infinity, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null,
     nextId: 1, spawnAcc: 0, lungerAcc: 0, fireT: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
   };
@@ -105,7 +107,7 @@ export function createWorld(day, owned, rng) {
 function clearField(world) {
   world.enemies = []; world.shots = []; world.enemyShots = []; world.effects = []; world.helpers = [];
   world.spawnAcc = 0; world.lungerAcc = 0;
-  world.challenge = null; world.vip = null; world.pod = null;
+  world.challenge = null; world.vip = null; world.pod = null; world.eventPickDue = null;
 }
 
 export function startTier(world, tier) {
@@ -115,6 +117,7 @@ export function startTier(world, tier) {
   world.endless = false;
   world.bossSpawned = false;
   world.podNext = 0;
+  world.eventNext = 0;
   world.podSpecs = world.pods[tier - 1] ?? [];
   world.plan = isBossTier(tier) ? bossWave(world.day.seedKey, tier) : tierPlan(world.day.seedKey, tier);
   clearField(world);
@@ -227,10 +230,15 @@ function movePlayer(world, dt, input) {
   world.prevDash = !!input.dash;
   const bursting = world.dashLeft > 0;
   const [dx, dy] = bursting ? world.moveFacing : dir;
-  const speed = stats.speed * (bursting ? DASH_SPEED : 1);
+  const c = world.challenge, vent = c && c.type === "vent" && c.status === "active" && dist(p, c.vent) <= c.vent.r ? c.vent : null; // water vent: slows and pushes, never hurts
+  const speed = stats.speed * (bursting ? DASH_SPEED : 1) * (vent ? CHALLENGE_DEFS.vent.slow : 1);
   if (bursting || len > 0) {
     p.x = Math.min(ARENA.w, Math.max(0, p.x + dx * speed * dt));
     p.y = Math.min(ARENA.h, Math.max(0, p.y + dy * speed * dt));
+  }
+  if (vent) {
+    p.x = Math.min(ARENA.w, Math.max(0, p.x + Math.cos(vent.dir) * CHALLENGE_DEFS.vent.push * dt));
+    p.y = Math.min(ARENA.h, Math.max(0, p.y + Math.sin(vent.dir) * CHALLENGE_DEFS.vent.push * dt));
   }
   world.dashLeft = Math.max(0, world.dashLeft - dt);
 }
@@ -446,6 +454,29 @@ export function update(world, dt, input) {
   if (world.state !== "fight") return;
   advance(world, dt, input);
   openPod(world);
+  openEventPick(world);
+}
+
+// A won "pick" event opens a free pick and freezes the world, after the tier-end check like openPod. With nothing left to offer it heals instead.
+function openEventPick(world) {
+  const c = world.eventPickDue;
+  if (world.state !== "fight" || !c) return;
+  world.eventPickDue = null;
+  const offers = rewardOffers(world.day, world.picks, "ev" + c.tier + c.type, world.owned);
+  if (!offers.length) { applyHeal(world); return; }
+  world.pendingPick = { source: "event", offers };
+  world.state = "pick";
+}
+
+// Starts the tier's next event when it is due: not while one is active, 5 s after the last ended, dropped (with the rest) if it could no longer end before the surge.
+function scheduleEvents(world) {
+  const specs = world.challenges[world.tier - 1], spec = specs?.[world.eventNext], c = world.challenge;
+  if (world.endless || !spec || c?.status === "active") return;
+  const at = Math.max(spec.at, c ? c.endT + EVENT_GAP : 0);
+  if (world.tierT < at) return;
+  world.eventNext++;
+  if (at + EVENT_MAX[spec.type] <= EVENT_END_LIMIT) startChallenge(world, spec);
+  else world.eventNext = specs.length;
 }
 
 function advance(world, dt, input) {
@@ -462,8 +493,7 @@ function advance(world, dt, input) {
   stepAllies(world, dt);
   tickEffects(world, dt);
   contactDamage(world, dt);
-  const spec = world.challenges[world.tier - 1];
-  if (!world.endless && !world.challenge && spec && world.tierT >= spec.at) startChallenge(world, spec);
+  scheduleEvents(world);
   tickChallenge(world, dt);
   const pspec = world.podSpecs[world.podNext];
   if (pspec && world.tierT >= pspec.at) {

@@ -59,7 +59,7 @@ export function podPos(pod) {
 // Avoids the active challenge zone and this tier's scheduled one (it may start after the pod lands).
 export function landPod(world, spec, offers) {
   const p = world.player;
-  const zones = [world.challenge?.zone, world.challenges?.[spec.tier - 1]?.zone].filter(Boolean);
+  const zones = [world.challenge?.zone, ...(world.challenges?.[spec.tier - 1] ?? []).map((s) => s.zone)].filter(Boolean);
   const outside = (c) => !zones.some((z) => dist(c, z) < z.r + 30);
   const farthest = (list) => list.reduce((best, k) => (dist(k, p) > dist(best, p) ? k : best));
   const cs = spec.candidates;

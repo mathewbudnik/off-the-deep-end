@@ -135,10 +135,10 @@ test("no pod survives the tier end", () => {
 test("a pod avoids the zone of this tier's challenge even before it starts", () => {
   const w = make();
   w.challenge = null;
-  w.challenges = [{ tier: 1, type: "holdZone", at: 20, zone: { x: 180, y: 320, r: 60 } }];
+  w.challenges = [[{ tier: 1, type: "holdZone", at: 20, zone: { x: 180, y: 320, r: 60 } }]];
   w.player.x = 10; w.player.y = 10;
   const pod = landPod(w, { tier: 1, at: 5, candidates: [{ x: 200, y: 330 }, { x: 300, y: 600 }, { x: 60, y: 60 }, { x: 50, y: 50 }, { x: 70, y: 70 }, { x: 40, y: 40 }] }, []);
-  assert.ok(dist(pod, w.challenges[0].zone) >= 90);
+  assert.ok(dist(pod, w.challenges[0][0].zone) >= 90);
 });
 
 test("the fallback prefers an outside-zone candidate", () => {

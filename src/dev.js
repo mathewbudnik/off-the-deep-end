@@ -42,12 +42,13 @@ const FALLBACK = {
   holdZone: { zone: { ...pt(180, 320), r: CHALLENGE_DEFS.holdZone.r } },
   hunt: { edge: 0, along: 0.5 },
   collector: { canisters: [pt(80, 160), pt(280, 160), pt(80, 480), pt(280, 480)] },
+  elite: { kind: "runner", edge: 0, along: 0.5 },
   keepAway: { waypoints: [pt(100, 200), pt(260, 320), pt(120, 460)] },
 };
 
 function challengeSpec(world, type) {
-  const found = [...world.challenges, ...challengeSchedule(world.day.seedKey)].find((s) => s?.type === type);
-  return { ...(found ?? { reward: CHALLENGE_DEFS[type].reward, at: 0, ...FALLBACK[type] }), type, tier: world.tier };
+  const found = [...world.challenges.flat(), ...challengeSchedule(world.day.seedKey).flat()].find((s) => s?.type === type);
+  return { ...(found ?? { reward: "heal", at: 0, ...FALLBACK[type] }), type, tier: world.tier };
 }
 
 const CSS = `

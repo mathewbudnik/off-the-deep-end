@@ -5,7 +5,7 @@
 import { ARENA } from "../world.js";
 import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER } from "../waves.js";
 import { formatTime } from "../ui/lab.js";
-import { CHALLENGE_DEFS } from "../challenges.js";
+import { CHALLENGE_DEFS, EVENT_MAX } from "../challenges.js";
 import { POD, podPos } from "../pods.js";
 import { PALETTE } from "./palette.js";
 import { drawHero } from "./hero.js";
@@ -15,7 +15,7 @@ import { fxDraw } from "./fx.js";
 import { viewScale, createCamera, worldToScreen } from "./camera.js";
 
 const HUD_W = 360, HUD_H = 640, HUD_RIGHT = HUD_W - 48, CULL = 40; // HUD_RIGHT keeps the mute button's corner clear
-const GOLD = PALETTE.hope.peach, TEXT = PALETTE.term.text, HUNT_ESCAPE = 12, HOLD_SECONDS = { holdZone: 6, untouched: 8 }, KEEP_SECONDS = 10, GO_SECONDS = 0.6, FRENZY = { kills: 10, span: 6 };
+const GOLD = PALETTE.hope.peach, TEXT = PALETTE.term.text, GO_SECONDS = 0.6;
 
 // View for a canvas of cw x ch device pixels: world scale (pixels per arena unit) plus the HUD strip transform.
 export function computeView(cw, ch) {
@@ -25,30 +25,34 @@ export function computeView(cw, ch) {
 
 const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); };
 
-// What the challenge HUD line shows for the active challenge, or null. ring runs 0..1, timeLeft is seconds or null.
+export const REWARD_ICON = { pick: "\u{1F381}", heal: "\u271A", levelUp: "\u2B06" };
+const BANNER_SECONDS = 1, ELITE_WINDUP = 1.5;
+
+// What the corner tag shows for the active event, or null. ring runs 0..1, timeLeft is seconds.
 export function challengeHudText(world) {
   const c = world.challenge;
   if (!c || c.status !== "active") return null;
-  const def = CHALLENGE_DEFS[c.type], tierLeft = TIER_SECONDS - world.tierT;
-  let ring = 0, timeLeft = tierLeft;
-  if (c.type === "holdZone" || c.type === "untouched") ring = c.progress / HOLD_SECONDS[c.type];
+  const def = CHALLENGE_DEFS[c.type];
+  let ring = 0, timeLeft = EVENT_MAX[c.type] - c.t;
+  if (c.type === "holdZone" || c.type === "untouched") ring = c.progress / def.hold;
   else if (c.type === "frenzy") {
     const ts = world.killLog.filter((k) => k.t >= c.startT).map((k) => k.t);
     let best = 0;
     for (let i = 0, j = 0; i < ts.length; i++) {
-      while (ts[i] - ts[j] > FRENZY.span) j++;
+      while (ts[i] - ts[j] > def.span) j++;
       best = Math.max(best, i - j + 1);
     }
-    ring = best / FRENZY.kills;
+    ring = best / def.kills;
   } else if (c.type === "closeCall") ring = c.progress / def.kills;
   else if (c.type === "hunt") {
     const m = world.enemies.find((e) => e.id === c.markedId);
     ring = m ? 1 - m.hp / m.maxHp : 0;
-    timeLeft = HUNT_ESCAPE - c.t;
+  } else if (c.type === "elite") {
+    const e = world.enemies.find((q) => q.id === c.eliteId);
+    ring = e ? 1 - e.hp / e.maxHp : 1;
   } else if (c.type === "collector") { ring = c.progress / c.canisters.length; timeLeft = c.fadeT; }
-  else if (c.type === "keepAway") { ring = c.t / KEEP_SECONDS; timeLeft = KEEP_SECONDS - c.t; }
-  else if (c.type === "noDash") ring = world.tierT / TIER_SECONDS;
-  return { title: def.label, detail: def.detail, reward: c.reward, ring: Math.min(1, Math.max(0, ring)), timeLeft: Math.max(0, timeLeft) };
+  else ring = c.t / EVENT_MAX[c.type]; // keepAway, noDash and vent run on the clock
+  return { title: def.label, reward: c.reward, ring: Math.min(1, Math.max(0, ring)), timeLeft: Math.max(0, timeLeft) };
 }
 
 function drawEffects(ctx, world) {
@@ -65,6 +69,19 @@ function drawEffects(ctx, world) {
   ctx.globalAlpha = 1;
 }
 
+// The vent: a sheen-blue disc with bubbles drifting along its push direction.
+function drawVent(ctx, v, t) {
+  ctx.globalAlpha = 0.28; ctx.fillStyle = PALETTE.world.sheen; circle(ctx, v.x, v.y, v.r); ctx.fill();
+  ctx.globalAlpha = 0.8; ctx.strokeStyle = PALETTE.world.sheen; ctx.lineWidth = 2; ctx.setLineDash([4, 5]); ctx.stroke(); ctx.setLineDash([]);
+  const cx = Math.cos(v.dir), cy = Math.sin(v.dir);
+  for (let i = 0; i < 9; i++) {
+    const u = (t * 0.5 + i / 9) % 1, side = ((i * 37) % 9 - 4) / 4 * v.r * 0.7;
+    ctx.globalAlpha = Math.sin(u * Math.PI) * 0.8;
+    circle(ctx, v.x + cx * (u - 0.5) * v.r * 1.6 - cy * side, v.y + cy * (u - 0.5) * v.r * 1.6 + cx * side, 2 + (i % 3)); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
 function drawMarkers(ctx, world) {
   const c = world.challenge;
   if (c && c.status === "active") {
@@ -73,6 +90,7 @@ function drawMarkers(ctx, world) {
       ctx.globalAlpha = inside ? 0.32 : 0.15; ctx.fillStyle = GOLD; circle(ctx, c.zone.x, c.zone.y, c.zone.r); ctx.fill();
       ctx.globalAlpha = 0.9; ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.stroke(); ctx.setLineDash([]);
     }
+    if (c.vent) drawVent(ctx, c.vent, world.t);
     if (c.type === "collector") {
       ctx.fillStyle = PALETTE.hope.pink;
       for (const q of c.canisters) {
@@ -163,7 +181,7 @@ function drawEnemy(ctx, world, e) {
   const a = enemyAnim(e, world), base = `mutants/${SHEET_BASE[e.type] || e.type}`;
   const name = getSheet(`${base}_${a.name}`) ? `${base}_${a.name}` : `${base}_idle`, sheet = getSheet(name);
   const flash = e.stunT > 0;
-  if (!sheet || !drawSprite(ctx, name, frameAt(sheet, a.t), e.x, e.y, { flip: a.flip })) {
+  if (!sheet || !drawSprite(ctx, name, frameAt(sheet, a.t), e.x, e.y, { flip: a.flip, scale: e.elite ? CHALLENGE_DEFS.elite.radiusMult : 1 })) {
     ctx.fillStyle = flash ? PALETTE.flash : def.colour; circle(ctx, e.x, e.y, e.radius); ctx.fill();
   } else if (flash) whiten(ctx, name, frameAt(sheet, a.t), e.x, e.y, a.flip);
   if (e.mode === "windup") {
@@ -171,28 +189,47 @@ function drawEnemy(ctx, world, e) {
     ctx.globalAlpha = 0.55 + 0.45 * Math.sin(world.t * 40); ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2;
     circle(ctx, e.x, e.y, e.radius + 4 + 6 * k); ctx.stroke(); ctx.globalAlpha = 1;
   }
+  if (e.elite) { // danger yellow only for the ambush wind-up, then a cool ring
+    const c = world.challenge, windup = c && c.eliteId === e.id && c.t < ELITE_WINDUP;
+    ctx.globalAlpha = windup ? 0.55 + 0.45 * Math.sin(world.t * 30) : 0.8; ctx.strokeStyle = windup ? PALETTE.danger : PALETTE.mutant[5]; ctx.lineWidth = 2;
+    circle(ctx, e.x, e.y, e.radius + 4); ctx.stroke(); ctx.globalAlpha = 1;
+  }
   if (e.type === "marked") {
     ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.lineDashOffset = -world.t * 20;
     circle(ctx, e.x, e.y, e.radius + 5); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
   }
 }
 
+// The event banner (icon + label at 30% height, scale-in like GO, BANNER_SECONDS), then the corner tag under the HP bar: ring, label, seconds left, reward icon.
+// A win flashes the reward icon, a loss strikes the label. Visual only; the banner reads the event's start time, the flashes read world.hud.
 function drawChallengeHud(ctx, world) {
-  const h = challengeHudText(world);
+  const h = challengeHudText(world), c = world.challenge;
   ctx.textBaseline = "top"; ctx.shadowColor = "rgba(0,0,0,0.9)"; ctx.shadowBlur = 3; ctx.font = "700 11px system-ui, sans-serif";
-  if (h) {
+  const age = c ? world.t - c.startT : Infinity;
+  if (h && age >= 0 && age < BANNER_SECONDS) {
+    const k = age / BANNER_SECONDS, s = 0.6 + 0.4 * Math.min(1, k * 3);
+    ctx.save();
+    ctx.translate(HUD_W / 2, HUD_H * 0.3); ctx.scale(s, s);
+    ctx.globalAlpha = 1 - k * k * k; ctx.fillStyle = c.type === "elite" ? PALETTE.danger : c.type === "vent" ? TEXT : GOLD;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.shadowBlur = 8; ctx.font = "900 34px system-ui, sans-serif";
+    ctx.fillText(h.title, 0, 0);
+    ctx.font = "700 22px system-ui, sans-serif"; ctx.fillStyle = GOLD; ctx.fillText(REWARD_ICON[h.reward] ?? "", 0, -34);
+    ctx.restore();
+    ctx.textBaseline = "top"; ctx.shadowColor = "rgba(0,0,0,0.9)"; ctx.shadowBlur = 3;
+  } else if (h) {
     ctx.strokeStyle = "rgba(0,0,0,0.5)"; ctx.lineWidth = 3; circle(ctx, 15, 50, 7); ctx.stroke();
     ctx.strokeStyle = GOLD; ctx.beginPath(); ctx.arc(15, 50, 7, -Math.PI / 2, -Math.PI / 2 + h.ring * Math.PI * 2); ctx.stroke();
     ctx.fillStyle = TEXT; ctx.textAlign = "left"; ctx.fillText(h.title, 28, 44);
-    ctx.textAlign = "right"; ctx.fillText(`${Math.ceil(h.timeLeft)}s`, HUD_RIGHT, 44);
+    const w = ctx.measureText(h.title).width;
+    ctx.fillText(`${Math.ceil(h.timeLeft)}s`, 28 + w + 8, 44);
+    ctx.fillStyle = GOLD; ctx.fillText(REWARD_ICON[h.reward] ?? "", 28 + w + 34, 44);
   }
-  const hud = world.hud, age = hud ? world.t - hud.since : Infinity, c = world.challenge;
-  if (c && hud && age >= 0) {
+  const hud = world.hud, since = hud ? world.t - hud.since : Infinity;
+  if (c && hud && since >= 0 && since < 1) {
     const def = CHALLENGE_DEFS[c.type];
     ctx.textAlign = "center"; ctx.font = "700 18px system-ui, sans-serif";
-    if (hud.kind === "start" && age < 1.5) { ctx.fillStyle = TEXT; ctx.fillText(def.detail, HUD_W / 2, 90); }
-    else if (hud.kind === "won" && age < 1) { ctx.fillStyle = GOLD; ctx.fillText("Done", HUD_W / 2, 90 - age * 12); }
-    else if (hud.kind === "failed" && age < 1) {
+    if (hud.kind === "won") { ctx.fillStyle = GOLD; ctx.fillText(REWARD_ICON[c.reward] ?? "", HUD_W / 2, 90 - since * 12); }
+    else if (hud.kind === "failed") {
       ctx.fillStyle = TEXT; ctx.fillText(def.label, HUD_W / 2, 90);
       const w = ctx.measureText(def.label).width;
       ctx.fillRect(HUD_W / 2 - w / 2, 99, w, 2);

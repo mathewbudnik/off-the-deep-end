@@ -1,27 +1,41 @@
-// Challenges: one seeded optional goal per tier (tiers 1-7, chance 0.7), started by world.js at a fixed time.
-// challengeSchedule(seedKey) -> (null | Spec)[FINAL_TIER - 1], index i = tier i+1. Everything is seeded, never player-triggered.
-// Runtime: world.challenge = null | { ...spec, status: "active" | "won" | "failed", progress, t, startT, dashes0 }.
-// A finished challenge stays as a record until the tier ends. The reward field on a spec is inert until Task 10 replaces it with items.
+// Chaos events (the file keeps its challenges name): up to two seeded timed events per regular floor, one at a time, floor 1 none.
+// challengeSchedule(seedKey) -> Spec[][], index i = tier i+1 (tiers 1-5). Spec = { tier, type, at, reward: "pick" | "heal" | "levelUp", ...params }.
+// An event is dropped from the schedule if it could not end before TIER_SECONDS - SURGE_SECONDS (EVENT_MAX is each type's max duration), and the
+// second one starts at least EVENT_MAX + 5 s after the first. At runtime world.js postpones a due event until EVENT_GAP s after the active one ends.
+// Runtime: world.challenge = null | { ...spec, status: "active" | "won" | "failed", progress, t, startT, endT, dashes0 }.
+// A finished event stays as a record until the tier ends. Winning pays its reward: heal +30% max hp, levelUp +1 on a seeded owned augment below L3,
+// pick sets world.eventPickDue (world.js opens the "BONUS PICK" reel after the frame's tier-end check, like a pod).
 // world.events.challenge holds only the latest change { type, status: "start" | "won" | "failed", reward }; main.js drains it.
 // hunt: a marked enemy (c.markedId) spawns at the seeded edge/along (nothing drawn from spawnRng), flees, and must die within 12 s or it escapes unpaid.
 // collector: c.canisters [{x,y,taken}] are touched within 20 units; c.fadeT counts 10 s down.
 // keepAway: world.vip drone loops the 3 waypoints at 40 u/s; any enemy touching it fails; surviving 10 s wins.
-// finish removes the marked enemy, canisters and drone.
+// elite: one runner or swarmer (c.eliteId) with elite: true, hp x4, radius x1.4, damage x1.5 spawns at the seeded edge/along; killing it within 12 s wins.
+// vent: c.vent {x,y,r,dir} placed from rngFor(seedKey, "vent"+tier) inside the view-sized box around the player at start; for 8 s world.js slows (x0.6) and pushes (40 u/s)
+//   the player inside it. It never damages and always wins at 8 s (reward heal).
+// finish removes the marked enemy, canisters and drone (the elite and the vent zone just stop mattering).
 import { rngFor } from "./rng.js";
-import { FINAL_TIER, TIER_SECONDS } from "./waves.js";
-import { ARENA, spawnEnemy } from "./world.js";
+import { FINAL_TIER, SURGE_SECONDS, TIER_SECONDS } from "./waves.js";
+import { ARENA, VIEW, spawnEnemy, takePick } from "./world.js";
 
-export const CHALLENGE_TYPES = ["holdZone", "noDash", "untouched", "hunt", "frenzy", "collector", "closeCall", "keepAway"];
+export const CHALLENGE_TYPES = ["holdZone", "noDash", "untouched", "hunt", "frenzy", "collector", "closeCall", "keepAway", "elite", "vent"];
+// Labels are caps of at most 3 words (the banner and corner tag show nothing else).
 export const CHALLENGE_DEFS = {
-  holdZone: { label: "Hold the zone", detail: "Stay in the circle 6s", minWindow: 14, reward: 140, r: 45, hold: 6 },
-  noDash: { label: "No dash", detail: "Don't dash this tier", minWindow: 12, reward: 110, latestAt: 12 },
-  untouched: { label: "Untouched", detail: "No damage for 8s", minWindow: 14, reward: 140, hold: 8 },
-  hunt: { label: "Hunt the marked", detail: "Kill the marked one", minWindow: 14, reward: 180 },
-  frenzy: { label: "Frenzy", detail: "10 kills in 6s", minWindow: 12, reward: 140, kills: 10, span: 6 },
-  collector: { label: "Collector", detail: "Grab all 4 canisters", minWindow: 12, reward: 155 },
-  closeCall: { label: "Close call", detail: "5 point-blank kills", minWindow: 15, reward: 155, kills: 5, near: 50 },
-  keepAway: { label: "Keep away", detail: "Guard the drone 10s", minWindow: 14, reward: 180 },
+  holdZone: { label: "HOLD ZONE", r: 45, hold: 6 },
+  noDash: { label: "NO DASH" },
+  untouched: { label: "UNTOUCHED", hold: 8 },
+  hunt: { label: "HUNT IT" },
+  frenzy: { label: "FRENZY", kills: 10, span: 6 },
+  collector: { label: "GRAB ALL" },
+  closeCall: { label: "CLOSE CALL", kills: 5, near: 50 },
+  keepAway: { label: "GUARD DRONE" },
+  elite: { label: "ELITE!", hpMult: 4, radiusMult: 1.4, dmgMult: 1.5 },
+  vent: { label: "VENT!", r: 55, slow: 0.6, push: 40 },
 };
+export const EVENT_MAX = { holdZone: 14, noDash: 12, untouched: 14, hunt: 12, frenzy: 12, collector: 10, closeCall: 15, keepAway: 10, elite: 12, vent: 8 };
+export const EVENT_GAP = 5; // seconds of nothing between two events
+export const EVENT_END_LIMIT = TIER_SECONDS - SURGE_SECONDS; // an event must be able to end by here
+export const REWARDS = ["pick", "heal", "levelUp"];
+const EVENTS_PER_TIER = [0, 1, 1, 2, 2], HEAL_FRAC = 0.3;
 
 const between = (rng, lo, hi) => lo + rng() * (hi - lo);
 // Ranges below were tuned on the 360x640 arena; scaled lazily (world.js and this module import each other).
@@ -33,17 +47,25 @@ function params(type, rng) {
   if (type === "hunt") return { edge: Math.floor(rng() * 4), along: rng() };
   if (type === "collector") return { canisters: [point(rng), point(rng), point(rng), point(rng)] };
   if (type === "keepAway") return { waypoints: [point(rng), point(rng), point(rng)] };
+  if (type === "elite") return { kind: rng() < 0.5 ? "runner" : "swarmer", edge: Math.floor(rng() * 4), along: rng() };
   return {};
 }
 
 export function challengeSchedule(seedKey) {
   const rng = rngFor(seedKey, "challenges"), out = [];
   for (let tier = 1; tier < FINAL_TIER; tier++) {
-    if (rng() >= 0.7) { out.push(null); continue; }
-    const type = CHALLENGE_TYPES[Math.floor(rng() * CHALLENGE_TYPES.length)], def = CHALLENGE_DEFS[type];
-    const latest = def.latestAt ?? TIER_SECONDS - def.minWindow;
-    const at = Math.round(between(rng, 3, latest) * 10) / 10;
-    out.push({ tier, type, at, reward: def.reward, ...params(type, rngFor(seedKey, "challenge" + tier)) });
+    const specs = [];
+    let earliest = 3;
+    for (let i = 0; i < EVENTS_PER_TIER[tier - 1]; i++) {
+      const type = CHALLENGE_TYPES[Math.floor(rng() * CHALLENGE_TYPES.length)];
+      const reward = type === "vent" ? "heal" : REWARDS[Math.floor(rng() * REWARDS.length)];
+      const latest = EVENT_END_LIMIT - EVENT_MAX[type];
+      const at = Math.round(between(rng, earliest, latest) * 10) / 10;
+      if (at > latest || at < earliest) break; // the window is too short: drop this and any later event
+      specs.push({ tier, type, at, reward, ...params(type, rngFor(seedKey, "challenge" + tier + "." + i)) });
+      earliest = at + EVENT_MAX[type] + EVENT_GAP;
+    }
+    out.push(specs);
   }
   return out;
 }
@@ -52,16 +74,44 @@ function push(world, type, status, reward) {
   world.events.challenge = { type, status, reward };
 }
 
-const HUNT_ESCAPE = 12, VIP_SPEED = 40, VIP_HOLD = 10, CANISTER_REACH = 20, CANISTER_FADE = 10;
+const HUNT_ESCAPE = 12, VIP_SPEED = 40, VIP_HOLD = 10, CANISTER_REACH = 20, CANISTER_FADE = 10, NO_DASH_HOLD = 12, VENT_HOLD = 8;
+
+// Makes room for a challenge enemy on a full field by replacing the oldest plain grunt.
+function makeRoom(world) {
+  if (world.enemies.length + (world.vip ? 1 : 0) >= world.cap) {
+    const i = world.enemies.findIndex((e) => e.type !== "boss" && e.type !== "marked" && !e.elite);
+    if (i >= 0) world.enemies.splice(i, 1);
+  }
+}
+
+const farFrom = (p, q, d) => Math.hypot(p.x - q.x, p.y - q.y) >= d;
+
+// The vent zone: seeded in the VIEW-sized box around the player, never on the player (resampled a few times, then taken as is).
+function placeVent(world, tier) {
+  const rng = rngFor(world.day.seedKey, "vent" + tier), p = world.player, r = CHALLENGE_DEFS.vent.r;
+  let v;
+  for (let i = 0; i < 6; i++) {
+    v = {
+      x: Math.min(ARENA.w, Math.max(0, Math.round(p.x + (rng() - 0.5) * VIEW.w))),
+      y: Math.min(ARENA.h, Math.max(0, Math.round(p.y + (rng() - 0.5) * VIEW.h))), r, dir: rng() * Math.PI * 2,
+    };
+    if (farFrom(p, v, r + 10)) break;
+  }
+  return v;
+}
 
 export function startChallenge(world, spec) {
   const c = world.challenge = { ...spec, status: "active", progress: 0, t: 0, startT: world.t, dashes0: world.dashCount };
   if (spec.type === "hunt") {
-    if (world.enemies.length + (world.vip ? 1 : 0) >= world.cap) {
-      const i = world.enemies.findIndex((e) => e.type !== "boss" && e.type !== "marked");
-      if (i >= 0) world.enemies.splice(i, 1);
-    }
+    makeRoom(world);
     c.markedId = spawnEnemy(world, "marked", world.plan.hpMult, world.plan.dmgMult, spec.edge, spec.along).id;
+  } else if (spec.type === "elite") {
+    makeRoom(world);
+    const d = CHALLENGE_DEFS.elite, e = spawnEnemy(world, spec.kind ?? "runner", world.plan.hpMult, world.plan.dmgMult, spec.edge, spec.along);
+    e.elite = true; e.hp *= d.hpMult; e.maxHp *= d.hpMult; e.radius *= d.radiusMult; e.dmg *= d.dmgMult;
+    c.eliteId = e.id;
+  } else if (spec.type === "vent") {
+    c.vent = placeVent(world, spec.tier);
   } else if (spec.type === "collector") {
     c.canisters = spec.canisters.map((q) => ({ x: q.x, y: q.y, taken: false }));
     c.fadeT = CANISTER_FADE;
@@ -71,12 +121,32 @@ export function startChallenge(world, spec) {
   push(world, spec.type, "start", spec.reward);
 }
 
+export function applyHeal(world) {
+  const p = world.player;
+  p.hp = Math.min(p.maxHp, p.hp + HEAL_FRAC * p.maxHp);
+}
+
+// One owned augment below L3 (sorted ids, seeded by tier) gets +1 through the normal pick path. Returns false when none qualifies.
+function levelUp(world, tier) {
+  const ids = [...world.owned].filter(([, l]) => l < 3).map(([id]) => id).sort();
+  if (!ids.length) return false;
+  const id = ids[Math.floor(rngFor(world.day.seedKey, "lvl" + tier)() * ids.length)];
+  return takePick(world, "event", [id], id);
+}
+
+function payout(world, c) {
+  if (c.reward === "pick") world.eventPickDue = c;
+  else if (c.reward === "levelUp") { if (!levelUp(world, c.tier)) applyHeal(world); }
+  else if (c.reward === "heal") applyHeal(world);
+}
+
 function finish(world, status) {
   const c = world.challenge;
-  c.status = status;
+  c.status = status; c.endT = world.tierT;
   if (c.type === "hunt") world.enemies = world.enemies.filter((e) => e.id !== c.markedId);
   else if (c.type === "collector") c.canisters = [];
   else if (c.type === "keepAway") world.vip = null;
+  if (status === "won") payout(world, c);
   push(world, c.type, status, c.reward);
 }
 
@@ -91,6 +161,7 @@ export function tickChallenge(world, dt) {
     if (c.progress >= def.hold) finish(world, "won");
   } else if (c.type === "noDash") {
     if (world.dashCount > c.dashes0) finish(world, "failed");
+    else if (c.t >= NO_DASH_HOLD) finish(world, "won");
   } else if (c.type === "untouched") {
     c.progress = world.t - Math.max(c.startT, world.lastHurtT);
     if (c.progress >= def.hold) finish(world, "won");
@@ -117,12 +188,18 @@ export function tickChallenge(world, dt) {
     else { v.x += ((w.x - v.x) / d) * step; v.y += ((w.y - v.y) / d) * step; }
     if (world.enemies.some((e) => !e.dead && e.hp > 0 && Math.hypot(e.x - v.x, e.y - v.y) <= e.radius + v.r)) finish(world, "failed");
     else if (c.t >= VIP_HOLD) finish(world, "won");
+  } else if (c.type === "elite") {
+    if (mine.some((k) => k.id === c.eliteId)) finish(world, "won");
+  } else if (c.type === "vent") {
+    c.progress = c.t;
+    if (c.t >= VENT_HOLD) finish(world, "won");
   }
+  if (c.status === "active" && c.t >= EVENT_MAX[c.type]) finish(world, "failed");
 }
 
-// Called once when the tier clock hits TIER_SECONDS: surviving noDash wins, anything else still active fails.
+// Called once when the tier clock hits TIER_SECONDS: anything still active fails (events normally end well before).
 export function endTierChallenge(world) {
   const c = world.challenge;
   if (!c || c.status !== "active") return;
-  finish(world, c.type === "noDash" ? "won" : "failed");
+  finish(world, "failed");
 }

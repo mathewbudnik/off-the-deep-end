@@ -1,11 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, spawnEnemy, startTier, update, ARENA } from "../src/world.js";
+import { createWorld, spawnEnemy, startTier, update, ARENA, VIEW } from "../src/world.js";
+import { takePick } from "../src/world.js";
 import { applyDamage } from "../src/combat.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
-import { TIER_SECONDS, FINAL_TIER } from "../src/waves.js";
-import { CHALLENGE_DEFS, CHALLENGE_TYPES, challengeSchedule, startChallenge, tickChallenge, endTierChallenge } from "../src/challenges.js";
+import { TIER_SECONDS, FINAL_TIER, SURGE_SECONDS } from "../src/waves.js";
+import { rewardOffers } from "../src/offers.js";
+import { CHALLENGE_DEFS, CHALLENGE_TYPES, EVENT_MAX, challengeSchedule, startChallenge, tickChallenge, endTierChallenge } from "../src/challenges.js";
 
 const DT = 1 / 60;
 const idle = { mx: 0, my: 0, dash: false };
@@ -21,31 +23,56 @@ const quiet = (type) => {
   const w = god(make());
   w.challenges = [];
   w.plan.spawnRate = () => 0; w.spawnAcc = 0; w.enemies = [];
-  const spec = { tier: 1, type, at: 0, reward: 30, zone: { x: 100, y: 100, r: 45 } };
+  const spec = { tier: 1, type, at: 0, reward: "heal", zone: { x: 100, y: 100, r: 45 } };
   startChallenge(w, spec);
   return w;
 };
-const first = (type) => { for (const k of days(365)) { const s = challengeSchedule(k).find((x) => x && x.type === type); if (s) return s; } };
+const first = (type) => { for (const k of days(365)) { const s = challengeSchedule(k).flat().find((x) => x.type === type); if (s) return s; } };
 
-test("schedule is identical for the same seedKey and has 7 entries", () => {
+test("schedule is identical for the same seedKey and has one list per regular tier", () => {
   const a = challengeSchedule("2026-10-24"), b = challengeSchedule("2026-10-24");
   assert.deepEqual(a, b);
   assert.equal(a.length, FINAL_TIER - 1);
 });
 
-test("every scheduled challenge fits its window, over 365 days", () => {
-  for (const k of days(365)) for (const s of challengeSchedule(k)) {
-    if (!s) continue;
-    assert.ok(s.at >= 3 && s.at + CHALLENGE_DEFS[s.type].minWindow <= TIER_SECONDS, `${k} ${s.type} ${s.at}`);
-    if (s.type === "noDash") assert.ok(s.at <= 12);
+test("tier 1 has no events", () => {
+  for (const k of days(365)) assert.deepEqual(challengeSchedule(k)[0], []);
+});
+
+test("every scheduled event fits before the surge and rewards are seeded items, over 365 days", () => {
+  for (const k of days(365)) challengeSchedule(k).forEach((list, i) => {
+    assert.ok(list.length <= [0, 1, 1, 2, 2][i]);
+    for (const s of list) {
+      assert.equal(s.tier, i + 1);
+      assert.ok(s.at >= 3 && s.at + EVENT_MAX[s.type] <= TIER_SECONDS - SURGE_SECONDS, `${k} ${s.type} ${s.at}`);
+      assert.ok(["pick", "heal", "levelUp"].includes(s.reward));
+      if (s.type === "vent") assert.equal(s.reward, "heal");
+    }
+  });
+});
+
+test("tiers 4-5 events are at least EVENT_MAX+5 apart and end before the surge", () => {
+  for (const k of days(365)) for (const list of challengeSchedule(k).slice(3)) {
+    for (let i = 1; i < list.length; i++) assert.ok(list[i].at >= list[i - 1].at + EVENT_MAX[list[i - 1].type] + 5, `${k}`);
+    for (const s of list) assert.ok(s.at + EVENT_MAX[s.type] <= TIER_SECONDS - SURGE_SECONDS);
   }
 });
 
-test("across 365 days every type appears and some tiers have none", () => {
-  const seen = new Set(); let none = 0;
-  for (const k of days(365)) for (const s of challengeSchedule(k)) { if (s) seen.add(s.type); else none++; }
+test("across 365 days every type appears and tiers 2-3 always have one", () => {
+  const seen = new Set();
+  for (const k of days(365)) challengeSchedule(k).forEach((list, i) => {
+    for (const s of list) seen.add(s.type);
+    if (i === 1 || i === 2) assert.equal(list.length, 1);
+  });
   assert.deepEqual([...seen].sort(), [...CHALLENGE_TYPES].sort());
-  assert.ok(none > 0);
+});
+
+test("every label is at most 3 words", () => {
+  for (const type of CHALLENGE_TYPES) {
+    const l = CHALLENGE_DEFS[type].label;
+    assert.ok(l.split(/\s+/).length <= 3 && l === l.toUpperCase(), l);
+    assert.equal(CHALLENGE_DEFS[type].detail, undefined);
+  }
 });
 
 test("seeded params exist for the Task 6 types", () => {
@@ -60,7 +87,7 @@ test("holdZone is won once after 6 s inside", () => {
   const w = quiet("holdZone");
   for (let i = 0; i < 8 / DT; i++) { w.player.x = 100; w.player.y = 100; update(w, DT, idle); }
   assert.equal(w.challenge.status, "won");
-  assert.deepEqual(w.events.challenge, { type: "holdZone", status: "won", reward: 30 });
+  assert.deepEqual(w.events.challenge, { type: "holdZone", status: "won", reward: "heal" });
 });
 
 test("holdZone outside the circle never progresses", () => {
@@ -70,15 +97,14 @@ test("holdZone outside the circle never progresses", () => {
   assert.equal(w.challenge.progress, 0);
 });
 
-test("noDash: a dash after start fails it; no dash pays at tier end", () => {
+test("noDash: a dash after start fails it; 12 s without one wins", () => {
   const a = quiet("noDash");
   update(a, DT, { mx: 1, my: 0, dash: true });
   assert.equal(a.challenge.status, "failed");
   const b = quiet("noDash");
   run(b, 5);
   assert.equal(b.challenge.status, "active");
-  b.tierT = TIER_SECONDS;
-  update(b, DT, idle);
+  run(b, 7.5);
   assert.equal(b.challenge.status, "won");
 });
 
@@ -141,9 +167,10 @@ test("endTierChallenge leaves a finished challenge alone", () => {
 
 test("the world starts the tier's scheduled challenge at its seeded time, never earlier", () => {
   let key, spec;
-  for (const k of days(365)) { const s = challengeSchedule(k)[0]; if (s && s.type === "noDash") { key = k; spec = s; break; } }
+  for (const k of days(365)) { const s = challengeSchedule(k)[1][0]; if (s.type === "noDash") { key = k; spec = s; break; } }
   const w = god(make(key));
-  assert.equal(w.challenges[0].at, spec.at);
+  startTier(w, 2);
+  assert.equal(w.challenges[1][0].at, spec.at);
   assert.equal(w.events.challenge, null);
   while (w.tierT < spec.at - 0.05) { update(w, DT, idle); assert.equal(w.challenge, null); }
   run(w, 0.2);
@@ -161,6 +188,15 @@ const live = (type, over = {}) => {
   startChallenge(w, { ...first(type), at: 0, ...over });
   return w;
 };
+
+test("a holdZone that is never held fails at its 14 s limit", () => {
+  const w = quiet("holdZone");
+  w.player.x = 300; w.player.y = 400;
+  run(w, 13.8);
+  assert.equal(w.challenge.status, "active");
+  run(w, 0.5);
+  assert.equal(w.challenge.status, "failed");
+});
 
 test("hunt spawns one marked enemy counted in the cap; killing it wins", () => {
   const w = live("hunt");
@@ -276,7 +312,7 @@ test("no hunt, collector or keepAway entity survives into the next tier", () => 
 
 test("hunt: the marked enemy spawns at the same position whatever the kill history", () => {
   const key = "2026-10-24";
-  const spec = challengeSchedule(key).find((s) => s?.type === "hunt") ?? { tier: 1, type: "hunt", at: 5, reward: 130, edge: 2, along: 0.37 };
+  const spec = challengeSchedule(key).flat().find((s) => s.type === "hunt") ?? { tier: 1, type: "hunt", at: 5, reward: "heal", edge: 2, along: 0.37 };
   assert.ok(spec.along >= 0 && spec.along < 1);
   const pos = (kills) => {
     const w = createWorld(buildDay(key), new Map(), rngFor(key, "run"));
@@ -286,4 +322,162 @@ test("hunt: the marked enemy spawns at the same position whatever the kill histo
     return [e.x, e.y];
   };
   assert.deepEqual(pos(0), pos(7));
+});
+
+// Task 10: scheduling, rewards, elite, vent
+const evSpec = (type, over = {}) => ({ tier: 2, type, at: 0, reward: "heal", ...over });
+const calm = (key) => {
+  const w = god(make(key));
+  w.challenges = []; w.plan.spawnRate = () => 0; w.spawnAcc = 0; w.enemies = [];
+  return w;
+};
+
+test("a late event waits for the active one plus 5 s", () => {
+  const w = calm();
+  w.challenges = [[], [evSpec("noDash", { at: 0.5 }), evSpec("vent", { at: 1 })]];
+  startTier(w, 2);
+  while (w.tierT < 1) update(w, DT, idle);
+  assert.equal(w.challenge.type, "noDash"); // the vent was due at 1 s
+  update(w, DT, { mx: 0, my: 0, dash: true });
+  assert.equal(w.challenge.status, "failed");
+  const endT = w.challenge.endT;
+  while (w.tierT < endT + 4.9) { update(w, DT, idle); assert.equal(w.challenge.type, "noDash"); }
+  run(w, 0.3);
+  assert.equal(w.challenge.type, "vent");
+  assert.equal(w.challenge.status, "active");
+});
+
+test("an event that no longer fits after the wait is dropped", () => {
+  const w = calm();
+  w.challenges = [[], [evSpec("holdZone", { at: 3, zone: { x: 300, y: 600, r: 45 } }), evSpec("noDash", { at: 5 })]];
+  startTier(w, 2);
+  w.player.x = 100; w.player.y = 100; // far from the zone: the holdZone runs its full 14 s and fails at 17
+  while (w.tierT < 24.5 && w.state === "fight") update(w, DT, idle);
+  assert.equal(w.challenge.type, "holdZone");
+  assert.equal(w.challenge.status, "failed");
+});
+
+test("winning a heal event heals 30%", () => {
+  const w = quiet("holdZone");
+  w.player.hp = w.player.maxHp * 0.4;
+  w.challenge.reward = "heal";
+  for (let i = 0; i < 7 / DT; i++) { w.player.x = 100; w.player.y = 100; update(w, DT, idle); }
+  assert.equal(w.challenge.status, "won");
+  assert.ok(Math.abs(w.player.hp / w.player.maxHp - 0.7) < 0.01);
+});
+
+test("winning a pick event enters pick state with event offers", () => {
+  const w = quiet("holdZone");
+  w.challenge.reward = "pick";
+  for (let i = 0; i < 7 / DT && w.state === "fight"; i++) { w.player.x = 100; w.player.y = 100; update(w, DT, idle); }
+  assert.equal(w.state, "pick");
+  assert.equal(w.pendingPick.source, "event");
+  assert.deepEqual(w.pendingPick.offers, rewardOffers(w.day, w.picks, "ev" + w.challenge.tier + "holdZone", w.owned));
+  const before = w.t;
+  update(w, DT, idle);
+  assert.equal(w.t, before); // frozen
+});
+
+test("a pick event won on the tier's last frame does not start a pick", () => {
+  const w = quiet("holdZone");
+  w.challenge.reward = "pick"; w.challenge.progress = 5.99;
+  w.player.x = 100; w.player.y = 100;
+  w.tierT = TIER_SECONDS - DT / 2;
+  update(w, DT, idle);
+  assert.equal(w.state, "tierClear");
+  assert.equal(w.pendingPick, null);
+});
+
+test("levelUp raises one owned augment, deterministic per seed", () => {
+  const level = (key) => {
+    const w = quiet("holdZone");
+    w.day.seedKey = key;
+    const [x, y] = w.day.draft.filter((id) => id !== "rage-juice");
+    w.owned = new Map([["rage-juice", 1], [x, 2], [y, 3]]);
+    const before = new Map(w.owned);
+    w.challenge.reward = "levelUp";
+    for (let i = 0; i < 7 / DT; i++) { w.player.x = 100; w.player.y = 100; update(w, DT, idle); }
+    return { up: [...w.owned].filter(([id, l]) => l !== before.get(id)).map(([id]) => id), maxed: y, log: w.pickLog.at(-1).source };
+  };
+  const seen = new Set();
+  for (const k of days(30)) {
+    const a = level(k), b = level(k);
+    assert.deepEqual(a, b);
+    assert.equal(a.up.length, 1);
+    assert.notEqual(a.up[0], a.maxed); // L3 is never raised
+    assert.equal(a.log, "event");
+    seen.add(a.up[0]);
+  }
+  assert.equal(seen.size, 2);
+});
+
+test("levelUp with nothing below L3 heals instead", () => {
+  const w = quiet("holdZone");
+  w.owned = new Map([["rage-juice", 3]]);
+  w.player.hp = w.player.maxHp * 0.5;
+  w.challenge.reward = "levelUp";
+  for (let i = 0; i < 7 / DT; i++) { w.player.x = 100; w.player.y = 100; update(w, DT, idle); }
+  assert.ok(w.player.hp / w.player.maxHp > 0.75);
+});
+
+test("elite spawns with elite flag and 4x hp; killing it wins", () => {
+  const w = calm();
+  startChallenge(w, evSpec("elite", { kind: "swarmer", edge: 0, along: 0.5 }));
+  const e = w.enemies.find((x) => x.elite);
+  assert.equal(w.enemies.length, 1);
+  assert.equal(w.challenge.eliteId, e.id);
+  assert.ok(Math.abs(e.maxHp - 25 * w.plan.hpMult * 4) < 1e-9 && e.hp === e.maxHp);
+  assert.ok(Math.abs(e.radius - 10 * 1.4) < 1e-9);
+  assert.ok(Math.abs(e.dmg - 8 * w.plan.dmgMult * 1.5) < 1e-9);
+  e.x = w.player.x + 30; e.y = w.player.y;
+  e.hp = 0.001;
+  applyDamage(w, e, 50, {});
+  assert.equal(w.events.kills.at(-1).elite, true);
+  update(w, DT, idle);
+  assert.equal(w.challenge.status, "won");
+  const f = calm();
+  startChallenge(f, evSpec("elite", { kind: "runner", edge: 1, along: 0.5 }));
+  f.enemies[0].hp = f.enemies[0].maxHp = 1e9;
+  run(f, 11.9);
+  assert.equal(f.challenge.status, "active");
+  run(f, 0.3);
+  assert.equal(f.challenge.status, "failed");
+});
+
+test("vent slows and pushes but never damages", () => {
+  const w = calm();
+  startChallenge(w, evSpec("vent"));
+  const v = w.challenge.vent;
+  assert.equal(v.r, 55);
+  assert.ok(Math.abs(v.x - w.player.x) <= VIEW.w / 2 + 0.5 && Math.abs(v.y - w.player.y) <= VIEW.h / 2 + 0.5);
+  w.player.x = v.x; w.player.y = v.y; w.player.hp = w.player.maxHp;
+  const hp = w.player.hp;
+  const x0 = w.player.x, y0 = w.player.y;
+  update(w, DT, idle);
+  assert.ok(Math.abs(Math.hypot(w.player.x - x0, w.player.y - y0) - 40 * DT) < 1e-6);
+  assert.ok(Math.abs((w.player.x - x0) - Math.cos(v.dir) * 40 * DT) < 1e-6);
+  // swimming across the push at x0.6 speed
+  v.dir = 0;
+  const swim = (world, cx, cy) => { world.player.x = cx; world.player.y = cy; for (let i = 0; i < 10; i++) update(world, DT, { mx: 0, my: 1, dash: false }); return world.player.y - cy; };
+  const out = calm();
+  const free = swim(out, 200, 300), slow = swim(w, v.x, v.y);
+  assert.ok(Math.abs(slow - free * 0.6) < 1e-6, `${slow} vs ${free}`);
+  assert.equal(w.player.hp, hp);
+  assert.equal(w.state, "fight");
+});
+
+test("vent wins after 8 s of surviving and heals", () => {
+  const w = calm();
+  startChallenge(w, evSpec("vent"));
+  w.player.hp = w.player.maxHp * 0.5;
+  run(w, 7.8);
+  assert.equal(w.challenge.status, "active");
+  run(w, 0.4);
+  assert.equal(w.challenge.status, "won");
+  assert.ok(w.player.hp / w.player.maxHp > 0.79);
+});
+
+test("vent placement is deterministic for the run and tier", () => {
+  const at = () => { const w = calm(); startChallenge(w, evSpec("vent")); return w.challenge.vent; };
+  assert.deepEqual(at(), at());
 });
