@@ -53,7 +53,7 @@ test("shareText for a cleared run with endless", () => {
   const build = ["prism-splitter", "pocket-boom", "needle-nose"];
   assert.equal(
     shareText({ key: "2026-10-24", build, tierReached: 6, cleared: true, clearTime: 372, endless: { tier: 8, bosses: 2 } }),
-    "INTO THE DEEP #2026-10-24 🤿\nResult: DIVE SOLVED 🏆 (6:12)\nEndless: Reached Tier 8 (2 bosses beaten)\n[🟩🟩🟩🟩🟩🟩🟩🏆]"
+    "INTO THE DEEP #2026-10-24 🤿\nResult: DIVE SOLVED 🏆 (6:12)\nEndless: Reached Tier 8 (2 bosses beaten)\n[🟩🟩🟩🟩🟩🏆]"
   );
 });
 

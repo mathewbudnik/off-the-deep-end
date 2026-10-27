@@ -25,9 +25,11 @@ export function setGod(world, on) {
 
 // The Play button: release the run, jump to the start tier (9 = endless, as after a real final clear), optionally god mode.
 export function devStart(game, { build, tier = 1, god = false }) {
-  game.release(build);
+  game.dive();
+  game.release(null);
   const w = game.world;
   if (!w) return null;
+  for (const [id, lvl] of build) w.owned.set(id, lvl);
   if (tier === 9) { w.bossesBeaten = 1; w.clearTime = w.runTime; startEndless(w); game.state = "endless"; }
   else if (tier > 1) startTier(w, tier);
   if (god) setGod(w, true);

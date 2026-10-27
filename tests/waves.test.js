@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  TIER_SECONDS, FINAL_TIER, BOSS_AT, ENDLESS_HARD_AFTER, ENEMY_TYPES,
+  TIER_SECONDS, FINAL_TIER, BOSS_AT, SURGE_SECONDS, ENDLESS_HARD_AFTER, ENEMY_TYPES,
   tierPlan, bossWave, isBossTier, lungerFrom, endlessPressure, pickType,
 } from '../src/waves.js';
 import { PALETTE } from '../src/render/palette.js';
@@ -15,9 +15,22 @@ function ratesAt(plan) {
 }
 
 test('constants match the v2 spec', () => {
-  assert.equal(TIER_SECONDS, 30);
-  assert.equal(FINAL_TIER, 8);
-  assert.equal(BOSS_AT, 15);
+  assert.equal(TIER_SECONDS, 25);
+  assert.equal(FINAL_TIER, 6);
+  assert.equal(BOSS_AT, 2);
+  assert.equal(SURGE_SECONDS, 6);
+});
+
+test('tier plan surges in the last 6 s', () => {
+  const plan = tierPlan(KEY, 2);
+  assert.ok(plan.spawnRate(20) >= 2 * plan.spawnRate(18) * 0.9);
+  assert.ok(plan.spawnRate(TIER_SECONDS - SURGE_SECONDS) >= 1.9 * plan.spawnRate(TIER_SECONDS - SURGE_SECONDS - 0.01));
+});
+
+test('boss floor does not surge and spawns the boss at 2 s', () => {
+  const plan = bossWave(KEY, FINAL_TIER);
+  assert.equal(plan.spawns[0].at, 2);
+  assert.ok(plan.spawnRate(22) < 1.2 * plan.spawnRate(18));
 });
 
 test('tier-1 grunts die in 2 or 3 base shots', () => {
@@ -77,9 +90,9 @@ test('bossWave has exactly one boss at BOSS_AT and the boss is never in a mix', 
   assert.equal(plan.mix.boss, undefined);
 });
 
-test('isBossTier: 8, 13, 18 true; 1, 7, 9, 12 false', () => {
-  for (const t of [8, 13, 18]) assert.equal(isBossTier(t), true, String(t));
-  for (const t of [1, 7, 9, 12]) assert.equal(isBossTier(t), false, String(t));
+test('isBossTier: 6, 11, 16 true; 1, 5, 7, 12 false', () => {
+  for (const t of [6, 11, 16]) assert.equal(isBossTier(t), true, String(t));
+  for (const t of [1, 5, 7, 12]) assert.equal(isBossTier(t), false, String(t));
 });
 
 test('tierPlan is identical for the same key and tier', () => {

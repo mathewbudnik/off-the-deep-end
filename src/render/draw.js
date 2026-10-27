@@ -218,7 +218,7 @@ function drawHud(ctx, world) {
   const p = world.player;
   ctx.textBaseline = "top"; ctx.fillStyle = TEXT; ctx.font = "700 12px system-ui, sans-serif";
   ctx.textAlign = "left";
-  ctx.fillText(world.endless ? `ENDLESS · Tier ${world.tier}` : `Tier ${world.tier}/${FINAL_TIER}`, 8, 8);
+  ctx.fillText(world.endless ? `ENDLESS · Tier ${world.tier}` : world.tier >= FINAL_TIER ? "BOSS" : `FLOOR ${world.tier}/${FINAL_TIER - 1}`, 8, 8);
   ctx.textAlign = "center";
   const left = world.endless ? world.endlessT : TIER_SECONDS - world.tierT;
   ctx.fillText(formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), HUD_W / 2, 8);

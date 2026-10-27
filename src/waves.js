@@ -58,10 +58,11 @@
 // rates and multipliers are fixed per tier.
 import { rngFor } from "./rng.js";
 
-export const TIER_SECONDS = 30;
-export const FINAL_TIER = 8;
+export const TIER_SECONDS = 25;
+export const SURGE_SECONDS = 6; // the last seconds of a non-boss floor: the spawn rate doubles
+export const FINAL_TIER = 6; // the boss floor; floors 1-5 are the regular ones
 export const FINAL_GRACE_SECONDS = 90; // final tier: escalation starts this long after TIER_SECONDS
-export const BOSS_AT = 15;
+export const BOSS_AT = 2;
 export const ENDLESS_BOSS_EVERY = 5;
 export const ENDLESS_HARD_AFTER = 180;
 const LUNGER_SHARE = 0.4; // lunger spawns per second as a share of the grunt rate, added on top of it
@@ -105,8 +106,9 @@ function mixFor(key, rng, tier) {
 export function tierPlan(key, tier) {
   const rng = rngFor(key, "waves" + tier);
   const base = 1.0 + 0.15 * (tier - 1);
+  const surge = (t) => (!isBossTier(tier) && t >= TIER_SECONDS - SURGE_SECONDS ? 2 : 1);
   return {
-    spawnRate: (t) => base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS),
+    spawnRate: (t) => base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS) * surge(t),
     mix: mixFor(key, rng, tier),
     lungerRate: (t) => (tier >= lungerFrom(key) ? LUNGER_SHARE * base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS) : 0),
     hpMult: Math.pow(1.42, Math.min(tier, FINAL_TIER) - 1),

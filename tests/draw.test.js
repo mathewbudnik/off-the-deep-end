@@ -6,6 +6,7 @@ import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
 import { CHALLENGE_TYPES, CHALLENGE_DEFS, startChallenge } from "../src/challenges.js";
 import { landPod } from "../src/pods.js";
+import { TIER_SECONDS } from "../src/waves.js";
 import { podOffers } from "../src/daily.js";
 import { draw, computeView, challengeHudText, breachPoints, breachFrame, edgeArrows } from "../src/render/draw.js";
 
@@ -68,11 +69,11 @@ test("challengeHudText gives the right title and ring for each type", () => {
   const at = (type, f) => { const v = make(); startChallenge(v, spec(type)); f?.(v, v.challenge); return challengeHudText(v); };
   let h = at("holdZone", (v, c) => { c.progress = 3; });
   assert.equal(h.title, CHALLENGE_DEFS.holdZone.label); assert.equal(h.detail, CHALLENGE_DEFS.holdZone.detail);
-  assert.equal(h.reward, 99999); assert.equal(h.ring, 0.5); assert.equal(h.timeLeft, 30);
+  assert.equal(h.reward, 99999); assert.equal(h.ring, 0.5); assert.equal(h.timeLeft, TIER_SECONDS);
   assert.equal(at("untouched", (v, c) => { c.progress = 4; }).ring, 0.5);
   assert.equal(at("closeCall", (v, c) => { c.progress = 1; }).ring, 0.2);
-  assert.equal(at("noDash", (v) => { v.tierT = 15; }).ring, 0.5);
-  assert.equal(at("noDash", (v) => { v.tierT = 15; }).timeLeft, 15);
+  assert.equal(at("noDash", (v) => { v.tierT = TIER_SECONDS / 2; }).ring, 0.5);
+  assert.equal(at("noDash", (v) => { v.tierT = TIER_SECONDS / 2; }).timeLeft, TIER_SECONDS / 2);
   h = at("frenzy", (v, c) => {
     v.killLog.push(...[0, 1, 2, 3, 4].map((i) => ({ t: c.startT + i, id: i, near: 99 })), { t: c.startT + 20, id: 9, near: 99 });
   });
@@ -94,7 +95,7 @@ test("HUD shows ENDLESS · Tier 10 in endless", () => {
   assert.ok(rec.texts.includes("ENDLESS · Tier 10"));
   assert.ok(rec.texts.includes("1:15"));
   const f = run(make());
-  assert.ok(f.texts.includes("Tier 1/8"));
+  assert.ok(f.texts.includes("FLOOR 1/5"));
 });
 
 test("the HUD line fits: the measured title text is under 340 units", () => {
@@ -176,7 +177,7 @@ test("world pass is translated so the camera centre is the canvas centre", () =>
 test("HUD text is drawn with the hud transform, not the camera", () => {
   const w = make(), view = computeView(390, 844), c = fakeCtx();
   draw(c, w, view, null, null, null, { x: 200, y: 300 });
-  const label = c.rec.labels.find((l) => l.text === "Tier 1/8");
+  const label = c.rec.labels.find((l) => l.text === "FLOOR 1/5");
   assert.ok(label);
   assert.ok(near(label.transform, [view.hud.scale, 0, 0, view.hud.scale, view.hud.ox, 0]), String(label.transform));
   assert.ok(view.hud.ox >= 0 && view.hud.ox + 360 * view.hud.scale <= 390 + 1e-9);

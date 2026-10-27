@@ -59,7 +59,7 @@ test("seeded params exist for the Task 6 types", () => {
 test("reward scales with tier", () => {
   const byTier = {};
   for (const k of days(365)) for (const s of challengeSchedule(k)) if (s && s.type === "holdZone") byTier[s.tier] = s.reward;
-  assert.ok(byTier[6] > byTier[1]);
+  assert.ok(byTier[5] > byTier[1]);
 });
 
 test("holdZone pays once after 6 s inside and adds to challengeGold", () => {

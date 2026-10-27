@@ -10,7 +10,6 @@ import { computeView, draw, drawStick } from "./render/draw.js";
 import { NumberPool } from "./render/numbers.js";
 import { REACTIONS } from "./reactions.js";
 import { showLab, ensureStyle, h, applyUiArt } from "./ui/lab.js";
-import { showShop } from "./ui/shop.js";
 import { showResult } from "./ui/result.js";
 import { showPodBar, podBarTarget } from "./ui/pod.js";
 import { showReward } from "./ui/reward.js";
@@ -95,18 +94,17 @@ let shown = null, screen = null;
 function sync() {
   music.setState(game.state);
   if (game.state === shown) return;
-  if (game.state === "lab" && !assetsReady) return;
+  if ((game.state === "briefing" || game.state === "lab") && !assetsReady) return;
   shown = game.state;
   screen?.destroy();
   screen = null;
   readInput.enabled = shown === "fight" || shown === "endless";
-  if (shown === "lab") {
-    screen = showLab(ui, game.day, (owned) => { game.release(owned); sync(); startLoop(); });
-  } else if (shown === "shop") {
-    const w = game.world, c = w.challenge;
-    const bonus = c?.type === "noDash" && c.status === "won" ? `No dash +${c.reward}` : null; // the only challenge that pays at tier end
-    screen = showShop(ui, { bonus, offers: game.day.shops[w.tier - 1], tier: w.tier, key: game.key, wallet: w.wallet, owned: game.owned, mythicPreview: game.day.mythicPreview },
-      () => { game.shopDone(); sync(); });
+  if (shown === "briefing") {
+    screen = showPlaceholder(ui, "BRIEFING", "DIVE", () => { game.dive(); sync(); }); // Task 12 builds the real briefing
+  } else if (shown === "lab") {
+    screen = showLab(ui, game.day, (owned) => { game.release([...owned.keys()][0]); sync(); startLoop(); });
+  } else if (shown === "reel") {
+    screen = showPlaceholder(ui, `FLOOR ${game.world.tier} CLEAR`, "Continue", () => { game.takeReel(null); sync(); }); // Task 8 builds the real reel
   } else if (shown === "reward") {
     screen = showReward(ui, game.rewardOffers, game.owned, (id) => { game.takeReward(id); sync(); });
   } else if (shown === "finalChoice") {
@@ -116,6 +114,15 @@ function sync() {
   } else if (shown === "locked") {
     screen = showLocked();
   }
+}
+
+function showPlaceholder(root, title, label, onTap) {
+  const box = h("div", "dl dl-final");
+  const btn = h("button", "dl-btn", label);
+  btn.addEventListener("click", () => { box.remove(); onTap(); });
+  box.append(h("div", "dl-title", title), btn);
+  root.appendChild(box);
+  return { destroy: () => box.remove() };
 }
 
 function showLocked() {

@@ -36,9 +36,9 @@ test("autopsyText follows the classified briefing wording", () => {
 });
 
 test("victory share card is DIVE SOLVED and spoiler-free", () => {
-  const r = { key: "2026-01-01", build: ["smoldering-spit", "daisy-zapper"], tierReached: 8, cleared: true, clearTime: 164 };
+  const r = { key: "2026-01-01", build: ["smoldering-spit", "daisy-zapper"], tierReached: 6, cleared: true, clearTime: 164 };
   const t = shareText(r);
-  assert.equal(t, "INTO THE DEEP #2026-01-01 🤿\nResult: DIVE SOLVED 🏆 (2:44)\n[🟩🟩🟩🟩🟩🟩🟩🏆]");
+  assert.equal(t, "INTO THE DEEP #2026-01-01 🤿\nResult: DIVE SOLVED 🏆 (2:44)\n[🟩🟩🟩🟩🟩🏆]");
   for (const word of ["Sentinel", "SENTINEL", "Radiation", "Nanites", "Plasma", "🔥", "⚡"]) assert.ok(!t.includes(word), word);
 });
 

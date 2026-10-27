@@ -4,14 +4,14 @@
 // update(world, dt, input) with input {mx, my, dash}, mx/my in [-1,1]. state: "fight" | "tierClear" |
 // "dead" | "finalClear" | "bossClear"; update does nothing unless state is "fight".
 // Arena is 450x800 logical units (portrait). Enemy count is capped (world.cap, from the tier plan).
-// world.owned is the caller's Map (shop buys mutate it; stats are rebuilt every frame).
+// world.owned is the caller's Map (takePick and pod buys mutate it; stats are rebuilt every frame).
 //
 // Challenges (challenges.js): world.challenges is the seeded schedule; update starts the tier's one at its time and ticks it.
 // world.challenge, the hunt's marked enemy and world.vip (keepAway drone, null | {x,y,r,wp}) are cleared by clearField; dashCount and lastHurtT are its signals.
 //
-// Pods (pods.js): world.podSpec is the tier's seeded pod (world.pods for tiers 1-7, endlessPod in endless); update lands it (world.pod, null | pod) at its time and ticks it. clearField removes it.
+// Pods (pods.js): world.podSpec is the tier's seeded pod (world.pods for tiers 1-5, endlessPod in endless); update lands it (world.pod, null | pod) at its time and ticks it. clearField removes it.
 //
-// Endless (startEndless after the tier-8 boss): no shop, no reset. Tiers roll every TIER_SECONDS keeping enemies, a boss tier every ENDLESS_BOSS_EVERY;
+// Endless (startEndless after the tier-6 boss): no reel, no reset. Tiers roll every TIER_SECONDS keeping enemies, a boss tier every ENDLESS_BOSS_EVERY;
 // endlessPressure(endlessT) scales spawn hp/damage and the cap. A boss tier holds until its boss dies (bossClear); resumeEndless continues after the pick.
 //
 // Events: this file only PUSHES to world.events.damage (and world.events.challenge, the latest challenge change). The renderer/game drains it each frame
@@ -68,10 +68,23 @@ function refreshStats(world) {
   player.hp = Math.min(player.hp, player.maxHp);
 }
 
+// The one place a pick lands (opening draft, reel, pod, event, reward): validates the offer and level cap, raises owned, logs it.
+// A null id logs a skip. Returns false (and logs nothing) for an id that was not offered or is already level 3.
+export function takePick(world, source, offers, id) {
+  if (id != null) {
+    if (!offers.includes(id) || (world.owned.get(id) || 0) >= 3) return false;
+    world.owned.set(id, (world.owned.get(id) || 0) + 1);
+    world.picks.push(id);
+  }
+  world.pickLog.push({ source, offers: [...offers], pick: id ?? null });
+  refreshStats(world);
+  return true;
+}
+
 export function createWorld(day, owned, rng) {
   const world = {
     day, rng, spawnRng: rngFor(day.seedKey, "spawns"), owned, t: 0, runTime: 0, tier: 1, tierT: 0, endless: false, endlessT: 0, bossesBeaten: 0, state: "fight",
-    tiersSurvived: 0, kills: 0, clearTime: null, bonusMaxHp: 0,
+    tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0,
     wallet: createRunWallet(), player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [] },

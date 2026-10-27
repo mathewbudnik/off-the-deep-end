@@ -9,11 +9,19 @@ const KEY = "2026-10-24";
 const DT = 0.05;
 const idle = { mx: 0, my: 0, dash: false };
 
+// A game that has dived and released: lab -> fight with the first draft card as the opening pick.
+function started(storage = createStorage()) {
+  const g = createGame(KEY, storage);
+  g.dive();
+  g.release(g.day.draft[0]);
+  return g;
+}
+
 // Plays a god-mode run (huge max hp) up to the given state.
 function playTo(game, target, guard = 40000) {
   game.world.bonusMaxHp = 1e9; game.world.player.hp = 1e9;
   for (let i = 0; i < guard && game.state !== target; i++) {
-    if (game.state === "shop") { game.shopDone(); game.world.bonusMaxHp = 1e9; game.world.player.hp = 1e9; continue; }
+    if (game.state === "reel") { game.takeReel(null); game.world.bonusMaxHp = 1e9; game.world.player.hp = 1e9; continue; }
     if (game.state === "finalChoice" || game.state === "reward") break; // callers choose
     for (const e of game.world.enemies) if (e.type === "boss") e.hp = 0; // keep the test fast
     game.step(DT, idle);
@@ -34,38 +42,54 @@ function playToEndlessBossClear(game) {
   assert.equal(game.state, "finalChoice");
 }
 
-// Plays a mortal run (no god mode) until the result screen, skipping shops.
+// Plays a mortal run (no god mode) until the result screen, skipping reels.
 function playToResult(game, guard = 60000) {
   for (let i = 0; i < guard && game.state !== "result"; i++) {
-    if (game.state === "shop") game.shopDone(); else game.step(DT, idle);
+    if (game.state === "reel") game.takeReel(null); else game.step(DT, idle);
   }
   assert.equal(game.state, "result");
 }
 
-test("fresh key with empty storage starts in lab; release spends the attempt", () => {
+test("new game starts at briefing; dive goes to lab; release(id) spends the attempt and starts tier 1 owning id at L1", () => {
   const storage = createStorage();
   const g = createGame(KEY, storage);
+  assert.equal(g.state, "briefing");
+  g.release(g.day.draft[0]); // not allowed before dive
+  assert.equal(g.state, "briefing");
+  assert.equal(storage.getAttempt(KEY), null);
+  g.dive();
   assert.equal(g.state, "lab");
-  g.release(new Map([["rage-juice", 1]]));
+  g.release(g.day.draft[0]);
   assert.equal(g.state, "fight");
+  assert.equal(g.world.tier, 1);
+  assert.equal(g.owned.get(g.day.draft[0]), 1);
+  assert.equal(g.owned.size, 1);
   const g2 = createGame(KEY, storage);
   assert.equal(g2.state, "locked");
   assert.equal(g2.abandoned, true);
   assert.equal(g2.result, null);
 });
 
-test("releasing with no augments still starts tier 1", () => {
+test("dive does not spend the attempt", () => {
+  const storage = createStorage();
+  const g = createGame(KEY, storage);
+  g.dive();
+  assert.equal(storage.getAttempt(KEY), null);
+  assert.equal(createGame(KEY, storage).state, "briefing");
+});
+
+test("release with an id outside the draft starts tier 1 with nothing owned", () => {
   const g = createGame(KEY, createStorage());
-  g.release(new Map());
+  g.dive();
+  g.release("not-in-the-draft");
   assert.equal(g.state, "fight");
-  assert.equal(g.world.tier, 1);
+  assert.equal(g.owned.size, 0);
   g.step(DT, idle);
 });
 
 test("death goes to result, saves it, and a reload is locked with that result", () => {
   const storage = createStorage();
-  const g = createGame(KEY, storage);
-  g.release(new Map());
+  const g = started(storage);
   playToResult(g);
   assert.equal(g.result.cleared, false);
   assert.equal(g.result.key, KEY);
@@ -75,19 +99,58 @@ test("death goes to result, saves it, and a reload is locked with that result", 
   assert.notEqual(g2.abandoned, true);
 });
 
-test("tier clear opens the shop, shopDone starts the next tier", () => {
-  const g = createGame(KEY, createStorage());
-  g.release(new Map());
-  playTo(g, "shop");
+test("tier clear goes to reel; takeReel(id) starts the next tier and logs the pick", () => {
+  const g = started();
+  playTo(g, "reel");
   assert.equal(g.world.tier, 1);
-  g.shopDone();
+  assert.deepEqual(g.reelOffers, []);
+  g.reelOffers = [g.day.draft[1]]; // Task 6 fills real offers
+  g.takeReel(g.day.draft[1]);
   assert.equal(g.state, "fight");
+  assert.equal(g.world.tier, 2);
+  assert.equal(g.owned.get(g.day.draft[1]), 1);
+  assert.deepEqual(g.world.pickLog.at(-1), { source: "reel", offers: [g.day.draft[1]], pick: g.day.draft[1] });
+});
+
+test("takeReel(null) logs a skip and continues", () => {
+  const g = started();
+  playTo(g, "reel");
+  g.takeReel(null);
+  assert.equal(g.state, "fight");
+  assert.equal(g.world.tier, 2);
+  assert.equal(g.world.pickLog.at(-1).pick, null);
+  assert.equal(g.world.pickLog.at(-1).source, "reel");
+  assert.equal(g.owned.size, 1);
+});
+
+test("takeReel with an id not offered is a skip; takeReel twice advances one tier only", () => {
+  const g = started();
+  playTo(g, "reel");
+  g.reelOffers = [g.day.draft[1]];
+  g.takeReel(g.day.draft[2]);
+  assert.equal(g.owned.has(g.day.draft[2]), false);
+  g.takeReel(null);
   assert.equal(g.world.tier, 2);
 });
 
+test("picks and pickLog record draft then reel picks in order", () => {
+  const g = started();
+  const [a, b] = g.day.draft;
+  playTo(g, "reel");
+  g.reelOffers = [b, a];
+  g.takeReel(b);
+  playTo(g, "reel");
+  g.reelOffers = [a];
+  g.takeReel(a);
+  const w = g.world;
+  assert.deepEqual(w.picks, [a, b, a]);
+  assert.deepEqual(w.pickLog.map((p) => p.source), ["draft", "reel", "reel"]);
+  assert.deepEqual(w.pickLog[0], { source: "draft", offers: g.day.draft, pick: a });
+  assert.equal(g.owned.get(a), 2);
+});
+
 test("End after the day's boss gives a cleared result without endless", () => {
-  const g = createGame(KEY, createStorage());
-  g.release(new Map());
+  const g = started();
   playTo(g, "finalChoice");
   assert.equal(g.world.tier, FINAL_TIER);
   g.chooseEndless(false);
@@ -100,8 +163,7 @@ test("End after the day's boss gives a cleared result without endless", () => {
 
 test("Continue enters endless; dying gives result.endless {tier, bosses: 1}", () => {
   const storage = createStorage();
-  const g = createGame(KEY, storage);
-  g.release(new Map());
+  const g = started(storage);
   playTo(g, "finalChoice");
   g.chooseEndless(true);
   assert.equal(g.state, "endless");
@@ -115,8 +177,7 @@ test("Continue enters endless; dying gives result.endless {tier, bosses: 1}", ()
 });
 
 test("after an endless boss: Continue opens reward with <=3 offers, takeReward levels the pick and heals 40%", () => {
-  const g = createGame(KEY, createStorage());
-  g.release(new Map());
+  const g = started();
   playToEndlessBossClear(g);
   assert.equal(g.world.bossesBeaten, 2);
   g.chooseEndless(true);
@@ -124,18 +185,17 @@ test("after an endless boss: Continue opens reward with <=3 offers, takeReward l
   assert.ok(g.rewardOffers.length >= 1 && g.rewardOffers.length <= 3);
   const id = g.rewardOffers[0], before = g.owned.get(id) || 0, tier = g.world.tier;
   const p = g.world.player;
-  p.maxHp = 100; p.hp = 10; g.world.bonusMaxHp = 0;
+  p.hp = 10; g.world.bonusMaxHp = 0;
   g.takeReward(id);
   assert.equal(g.owned.get(id), before + 1);
   assert.equal(g.state, "endless");
   assert.equal(g.world.tier, tier + 1);
   assert.equal(g.world.state, "fight");
-  assert.ok(Math.abs(p.hp - 50) < 1e-9, `hp ${p.hp}`);
+  assert.ok(Math.abs(p.hp - (10 + 0.4 * p.maxHp)) < 1e-9, `hp ${p.hp}`);
 });
 
 test("takeReward(null) still heals and resumes", () => {
-  const g = createGame(KEY, createStorage());
-  g.release(new Map());
+  const g = started();
   playToEndlessBossClear(g);
   g.chooseEndless(true);
   const owned = new Map(g.owned), p = g.world.player;
@@ -147,8 +207,7 @@ test("takeReward(null) still heals and resumes", () => {
 });
 
 test("rewardOffers never contains a level-3 augment", () => {
-  const g = createGame(KEY, createStorage());
-  g.release(new Map());
+  const g = started();
   playToEndlessBossClear(g);
   for (const id of rewardOffers(KEY, 2, new Map()).concat(rewardOffers(KEY, 3, new Map()))) g.owned.set(id, 3);
   g.chooseEndless(true);
@@ -158,27 +217,16 @@ test("rewardOffers never contains a level-3 augment", () => {
 });
 
 test("End after an endless boss gives a cleared result with endless {tier, bosses: 2}", () => {
-  const g = createGame(KEY, createStorage());
-  g.release(new Map());
+  const g = started();
   playToEndlessBossClear(g);
   g.chooseEndless(false);
   assert.equal(g.state, "result");
   assert.deepEqual(g.result.endless, { tier: FINAL_TIER + 5, bosses: 2 });
 });
 
-test("shopDone twice advances one tier only", () => {
-  const g = createGame(KEY, createStorage());
-  g.release(new Map());
-  playTo(g, "shop");
-  g.shopDone();
-  g.shopDone();
-  assert.equal(g.world.tier, 2);
-});
-
 test("attempt records carry v: 2", () => {
   const storage = createStorage();
-  const g = createGame(KEY, storage);
-  g.release(new Map());
+  const g = started(storage);
   assert.equal(storage.getAttempt(KEY).v, 2);
   playToResult(g);
   assert.equal(storage.getAttempt(KEY).v, 2);
@@ -187,8 +235,7 @@ test("attempt records carry v: 2", () => {
 
 test("the run keeps its key after the clock passes midnight", () => {
   const RealDate = Date;
-  const g = createGame(KEY, createStorage());
-  g.release(new Map());
+  const g = started();
   globalThis.Date = class extends RealDate { constructor(...a) { a.length ? super(...a) : super("2026-10-25T00:05:00"); } };
   try {
     g.step(DT, idle);
@@ -200,8 +247,7 @@ test("the run keeps its key after the clock passes midnight", () => {
 
 test("same key and same input give the same run", () => {
   const run = () => {
-    const g = createGame(KEY, createStorage());
-    g.release(new Map([["rage-juice", 1]]));
+    const g = started();
     for (let i = 0; i < 400; i++) g.step(DT, idle);
     return [g.world.kills, g.world.enemies.length, g.world.player.hp];
   };
@@ -233,8 +279,9 @@ test("storage: round-trips through a localStorage-like backend with prefix", () 
 test("a second tab cannot release once the attempt is spent", () => {
   const storage = createStorage();
   const a = createGame(KEY, storage), b = createGame(KEY, storage);
-  a.release(new Map([["rage-juice", 1]]));
-  b.release(new Map([["rage-juice", 1]]));
+  a.dive(); b.dive();
+  a.release(a.day.draft[0]);
+  b.release(b.day.draft[0]);
   assert.equal(b.world, null);
   assert.equal(b.state, "locked");
 });

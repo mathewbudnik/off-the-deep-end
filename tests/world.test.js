@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, startTier, startEndless, update, spawnEnemy, spawnPoint, ARENA, VIEW } from "../src/world.js";
+import { createWorld, takePick, startTier, startEndless, update, spawnEnemy, spawnPoint, ARENA, VIEW } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
 import { TIER_SECONDS, FINAL_TIER, ENDLESS_BOSS_EVERY } from "../src/waves.js";
@@ -730,4 +730,31 @@ test("a player in a corner still gets spawns outside view when the arena allows"
   for (const edge of [0, 1, 2, 3]) for (const along of [0, 0.5, 1]) {
     assert.ok(!inView(w.player, spawnPoint(w, edge, along, 12)), `edge ${edge} along ${along}`);
   }
+});
+
+test("takePick validates the offer and level, raises owned, records picks and pickLog", () => {
+  const w = make(new Map());
+  assert.deepEqual(w.picks, []);
+  assert.deepEqual(w.pickLog, []);
+  assert.equal(takePick(w, "draft", ["rage-juice", "smoldering-spit"], "rage-juice"), true);
+  assert.equal(w.owned.get("rage-juice"), 1);
+  assert.equal(takePick(w, "reel", ["rage-juice"], "smoldering-spit"), false); // not offered
+  assert.equal(w.owned.has("smoldering-spit"), false);
+  w.owned.set("rage-juice", 3);
+  assert.equal(takePick(w, "pod", ["rage-juice"], "rage-juice"), false); // already L3
+  assert.equal(w.owned.get("rage-juice"), 3);
+  assert.equal(takePick(w, "reel", ["rage-juice"], null), true); // skip
+  assert.deepEqual(w.picks, ["rage-juice"]);
+  assert.deepEqual(w.pickLog, [
+    { source: "draft", offers: ["rage-juice", "smoldering-spit"], pick: "rage-juice" },
+    { source: "reel", offers: ["rage-juice"], pick: null },
+  ]);
+});
+
+test("takePick refreshes stats", () => {
+  const w = make(new Map());
+  const before = w.stats.damage;
+  takePick(w, "draft", ["rage-juice"], "rage-juice");
+  assert.notDeepEqual(w.stats, make(new Map()).stats);
+  assert.equal(before, make(new Map()).stats.damage);
 });

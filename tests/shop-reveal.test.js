@@ -186,7 +186,7 @@ test("entry cycles only icons while seeded offers, descriptions and prices stay 
 });
 
 test("locks follow rarity rather than row order, including the mythic preview", (t) => {
-  const shop = setup(t, { coins: 200 }), rows = shop.rows(), locked = new Map();
+  const shop = setup(t, { coins: 200, tier: 3 }), rows = shop.rows(), locked = new Map();
   assert.equal(rows.length, 4);
   for (let elapsed = 0; elapsed < 1200; elapsed += 10) {
     shop.advance(10);

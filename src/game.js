@@ -1,6 +1,7 @@
-// Run state machine (no DOM). States: "locked" | "lab" | "fight" | "shop" | "finalChoice" | "reward" | "endless" | "result".
+// Run state machine (no DOM). States: "locked" | "briefing" | "lab" | "fight" | "reel" | "pick" | "finalChoice" | "reward" | "endless" | "result".
 //   createGame(key, storage, {rngSeed?}) -> game
-//   lab --release(owned)--> fight --step--> shop --shopDone--> fight ... --> finalChoice
+//   briefing --dive()--> lab --release(id)--> fight --step--> reel --takeReel(id|null)--> fight ... --> finalChoice
+//   ("pick" is defined for pod/event picks and populated in Task 9; game.reelOffers is set by the caller, [] until then.)
 //   finalChoice --chooseEndless(true)--> endless, --chooseEndless(false)--> result; death anywhere -> result.
 //   endless --boss dies--> finalChoice --chooseEndless(true)--> reward --takeReward(id|null)--> endless (healed REWARD_HEAL).
 // The attempt is spent in release(), before the first fight. The run keeps the key it was created with.
@@ -8,7 +9,7 @@
 import { buildDay, rewardOffers } from "./daily.js";
 import { hash, mulberry } from "./rng.js";
 import { REACTIONS } from "./reactions.js";
-import { createWorld, resumeEndless, startEndless, startTier, update } from "./world.js";
+import { createWorld, resumeEndless, startEndless, startTier, takePick, update } from "./world.js";
 
 const REWARD_HEAL = 0.4;
 
@@ -16,7 +17,7 @@ export function createGame(key, storage, { rngSeed } = {}) {
   const attempt = storage.getAttempt(key);
   const game = {
     key, day: buildDay(key), owned: null, world: null, result: null,
-    state: attempt ? "locked" : "lab",
+    state: attempt ? "locked" : "briefing", reelOffers: [],
   };
   if (attempt) {
     game.result = attempt.result ?? null;
@@ -37,13 +38,18 @@ export function createGame(key, storage, { rngSeed } = {}) {
     storage.saveResult(key, result);
   }
 
-  game.release = (owned) => {
+  game.dive = () => {
+    if (game.state === "briefing") game.state = "lab";
+  };
+
+  game.release = (id) => {
     if (game.state !== "lab") return;
     const spent = storage.getAttempt(key); // another tab may have spent today's attempt since this page loaded
     if (spent) { game.state = "locked"; game.result = spent.result ?? null; game.abandoned = !spent.result; return; }
     storage.startAttempt(key);
-    game.owned = owned;
-    game.world = createWorld(game.day, owned, mulberry(rngSeed ?? hash(key + "|run")));
+    game.world = createWorld(game.day, new Map(), mulberry(rngSeed ?? hash(key + "|run")));
+    game.owned = game.world.owned;
+    takePick(game.world, "draft", game.day.draft, id);
     game.state = "fight";
   };
 
@@ -52,12 +58,14 @@ export function createGame(key, storage, { rngSeed } = {}) {
     const w = game.world;
     update(w, dt, input);
     if (w.state === "dead") finish(w.clearTime != null);
-    else if (w.state === "tierClear") game.state = "shop";
+    else if (w.state === "tierClear") { game.reelOffers = []; game.state = "reel"; }
     else if (w.state === "finalClear" || w.state === "bossClear") game.state = "finalChoice";
   };
 
-  game.shopDone = () => {
-    if (game.state !== "shop") return;
+  game.takeReel = (id) => {
+    if (game.state !== "reel") return;
+    takePick(game.world, "reel", game.reelOffers, id);
+    game.reelOffers = [];
     startTier(game.world, game.world.tier + 1);
     game.state = "fight";
   };
@@ -72,7 +80,7 @@ export function createGame(key, storage, { rngSeed } = {}) {
 
   game.takeReward = (id) => {
     if (game.state !== "reward") return;
-    if (id != null && game.rewardOffers.includes(id) && (game.owned.get(id) || 0) < 3) game.owned.set(id, (game.owned.get(id) || 0) + 1);
+    takePick(game.world, "reward", game.rewardOffers, id);
     resumeEndless(game.world, REWARD_HEAL);
     game.state = "endless";
   };

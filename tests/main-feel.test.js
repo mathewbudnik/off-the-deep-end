@@ -10,6 +10,8 @@ import { mulberry } from "../src/rng.js";
 class Element extends EventTarget {
   constructor() { super(); this.style = {}; this.children = []; }
   appendChild(child) { this.children.push(child); }
+  append(...kids) { this.children.push(...kids); }
+  remove() {}
   setAttribute() {}
   getContext() { return {}; }
 }
@@ -61,6 +63,8 @@ async function boot(t, sim = false) {
     // Asset settlement enables the lab screen through main's normal sync path.
     await new Promise((resolve) => setImmediate(resolve));
   } finally { hooks.deregister(); }
+  const box = ui.children.at(-1); // the briefing placeholder: tapping its button dives into the lab
+  box.children.at(-1).dispatchEvent(new Event("click"));
   state.release(new Map()); // Normal lab release starts the actual RAF loop.
   return {
     game: state.game, input, musicUpdates, renders, motion,
