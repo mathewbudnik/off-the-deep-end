@@ -15,6 +15,12 @@ test("draw.js has no hex colour literal at all (every colour comes from PALETTE)
   assert.deepEqual(src.match(/#[0-9a-fA-F]{3,8}\b/g), null);
 });
 
+test("draw.js has no rgba literal (shade comes from PALETTE.shade)", () => {
+  const src = readFileSync(new URL("../src/render/draw.js", import.meta.url), "utf8");
+  assert.equal(/rgba?\(/.test(src), false);
+  assert.ok(PALETTE.shade);
+});
+
 test("index.html page colours come from the palette", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   assert.ok(html.includes(PALETTE.world.abyss) && html.includes(PALETTE.term.text));

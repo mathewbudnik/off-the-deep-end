@@ -221,7 +221,8 @@ test("enemies outside the visible rect plus 40 units are not drawn", () => {
   assert.ok(c.rec.arcAt.some(([x, y]) => x === close.x && y === close.y), "near enemy drawn");
 });
 
-// Edge arrows (screen pixels, inset 18 px from the canvas edge).
+// Edge arrows (screen pixels, inset ARROW_INSET HUD units x hud.scale from the canvas edge).
+const INSET = (view) => 28 * view.hud.scale;
 const arrowSetup = () => {
   const w = make(), view = computeView(390, 844), cam = { x: 225, y: 400 };
   w.enemies = [];
@@ -240,7 +241,7 @@ test("an off-screen pod to the right gives an arrow on the right edge pointing r
   w.pod = fakePod(cam.x + view.cw / view.scale, cam.y);
   const a = edgeArrows(w, cam, view);
   assert.equal(a.length, 1);
-  assert.ok(Math.abs(a[0].x - (view.cw - 18)) < 1e-6);
+  assert.ok(Math.abs(a[0].x - (view.cw - INSET(view))) < 1e-6);
   assert.ok(Math.abs(a[0].y - view.ch / 2) < 1e-6);
   assert.ok(Math.abs(a[0].angle) < 1e-6);
   assert.equal(a[0].tone, "hope");
@@ -279,4 +280,31 @@ test("draw: plating overlay drawn for a plating boss", () => {
   const plating = hexes("plating"), others = ["barrier", "flesh", "swarm"].map(hexes);
   assert.equal(plating - others[0], 6, "six hex plates");
   assert.deepEqual(others, [others[0], others[0], others[0]]);
+});
+
+test("computeView takes the top safe-area inset into hud.oy and the HUD is drawn below it", () => {
+  assert.equal(computeView(390, 844).hud.oy, 0);
+  const view = computeView(780, 1688, 94), w = make(), c = fakeCtx();
+  assert.equal(view.hud.oy, 94);
+  draw(c, w, view, null, null, null, { x: 200, y: 300 });
+  const label = c.rec.labels.find((l) => l.text === "FLOOR 1/5");
+  assert.equal(label.transform[5], 94);
+});
+
+test("edge arrows at the top clear the top safe-area inset", () => {
+  const w = make(), view = computeView(780, 1688, 94), cam = { x: 225, y: 400 };
+  w.enemies = [];
+  w.pod = fakePod(cam.x, cam.y - view.ch / view.scale);
+  const a = edgeArrows(w, cam, view);
+  assert.equal(a.length, 1);
+  assert.ok(a[0].y >= 94 + INSET(view) - 1e-6, String(a[0].y));
+});
+
+test("the boss bar stays clear of the right 48 HUD units reserved for the mute button", () => {
+  const w = make(), c = fakeCtx();
+  spawnEnemy(w, "boss", 1, 1);
+  draw(c, w, computeView(360, 640), null, null, null, { x: 200, y: 300 });
+  const bars = c.rec.rects.filter((r) => r.kind === "fill" && r.h === 8 && r.y === 58);
+  assert.ok(bars.length >= 3);
+  assert.ok(bars.every((r) => r.x + r.w <= 360 - 48 + 1e-9), JSON.stringify(bars));
 });

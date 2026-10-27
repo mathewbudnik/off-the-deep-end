@@ -19,9 +19,10 @@ const HUD_W = 360, HUD_H = 640, HUD_RIGHT = HUD_W - 48, CULL = 40; // HUD_RIGHT 
 const GOLD = PALETTE.hope.peach, TEXT = PALETTE.term.text, GO_SECONDS = 0.6;
 
 // View for a canvas of cw x ch device pixels: world scale (pixels per arena unit) plus the HUD strip transform.
-export function computeView(cw, ch) {
+// topInset (canvas pixels, default 0) is the top safe area: the HUD and top edge arrows sit below it.
+export function computeView(cw, ch, topInset = 0) {
   const hs = Math.min(cw / HUD_W, ch / HUD_H);
-  return { scale: viewScale(cw, ch), cw, ch, hud: { scale: hs, ox: (cw - HUD_W * hs) / 2, oy: 0 } };
+  return { scale: viewScale(cw, ch), cw, ch, hud: { scale: hs, ox: (cw - HUD_W * hs) / 2, oy: topInset } };
 }
 
 const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); };
@@ -247,7 +248,7 @@ function drawChallengeHud(ctx, world) {
     ctx.restore();
     ctx.textBaseline = "top";
   } else if (h) {
-    ctx.strokeStyle = "rgba(0,0,0,0.5)"; ctx.lineWidth = 3; circle(ctx, 15, 50, 7); ctx.stroke();
+    ctx.strokeStyle = PALETTE.shade; ctx.lineWidth = 3; circle(ctx, 15, 50, 7); ctx.stroke();
     ctx.strokeStyle = GOLD; ctx.beginPath(); ctx.arc(15, 50, 7, -Math.PI / 2, -Math.PI / 2 + h.ring * Math.PI * 2); ctx.stroke();
     ctx.textAlign = "left"; outlined(ctx, h.title, 28, 44, TEXT, 11);
     const w = ctx.measureText(h.title).width;
@@ -292,10 +293,10 @@ function drawHud(ctx, world) {
   ctx.textAlign = "left"; outlined(ctx, `Lv ${p.level}`, 124, 23, TEXT, 12);
   const boss = world.enemies.find((e) => e.type === "boss");
   if (boss) {
-    const gap = 2, seg = (HUD_W - 80 - gap * 2) / 3, cur = boss.boss ? boss.boss.phaseIndex : 0, frac = Math.max(0, boss.hp / boss.maxHp);
+    const gap = 2, seg = (HUD_RIGHT - 40 - gap * 2) / 3, cur = boss.boss ? boss.boss.phaseIndex : 0, frac = Math.max(0, boss.hp / boss.maxHp);
     for (let i = 0; i < 3; i++) { // one segment per layer: spent layers are empty, the current one drains, later ones wait full and dim
       const x = 40 + i * (seg + gap);
-      ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(x, 58, seg, 8);
+      ctx.fillStyle = PALETTE.shade; ctx.fillRect(x, 58, seg, 8);
       if (i < cur) continue;
       ctx.globalAlpha = i === cur ? 1 : 0.4; ctx.fillStyle = PALETTE.mutant[5];
       ctx.fillRect(x, 58, seg * (i === cur ? frac : 1), 8); ctx.globalAlpha = 1;
@@ -351,7 +352,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   ctx.restore();
 }
 
-const ARROW_INSET = 18, ARROW_SIZE = 14;
+const ARROW_INSET = 28, ARROW_SIZE = 14; // HUD units: clears the timer and the mute button's corner
 
 // Arrows (canvas pixels) for off-screen targets: the live pod, hunt mark and drone (hope), elites and the boss (danger).
 export function edgeArrows(world, cam, view) {
@@ -362,11 +363,12 @@ export function edgeArrows(world, cam, view) {
     if (e.type === "marked") targets.push([e, "hope"]);
     else if (e.type === "boss" || e.elite) targets.push([e, "danger"]);
   }
-  const cx = view.cw / 2, cy = view.ch / 2, hx = cx - ARROW_INSET, hy = cy - ARROW_INSET, out = [];
+  const inset = ARROW_INSET * view.hud.scale, top = view.hud.oy + inset;
+  const cx = view.cw / 2, cy = view.ch / 2, hx = cx - inset, out = [];
   for (const [t, tone] of targets) {
     const s = worldToScreen(view, cam, t.x, t.y), dx = s.x - cx, dy = s.y - cy;
     if (Math.abs(dx) <= cx && Math.abs(dy) <= cy) continue;
-    const k = Math.min(hx / Math.abs(dx), hy / Math.abs(dy));
+    const k = Math.min(hx / Math.abs(dx), (dy < 0 ? cy - top : cy - inset) / Math.abs(dy));
     out.push({ x: cx + dx * k, y: cy + dy * k, angle: Math.atan2(dy, dx), tone });
   }
   return out;

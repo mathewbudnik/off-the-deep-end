@@ -75,6 +75,18 @@ muteBtn.addEventListener("click", (e) => {
 updateMuteBtn();
 (cv.parentElement || document.body).appendChild(muteBtn);
 
+// Top safe-area inset in CSS px, read once through a hidden probe (0 where env() is unsupported or there is no DOM).
+const topInset = (() => {
+  try {
+    const d = document.createElement("div");
+    d.style.cssText = "position:absolute;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px)";
+    document.body.appendChild(d);
+    const v = parseFloat(getComputedStyle(d).paddingTop) || 0;
+    d.remove();
+    return v;
+  } catch { return 0; }
+})();
+
 let dpr = 1, view = computeView(1, 1);
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -83,7 +95,7 @@ function resize() {
   const h = rect && rect.height > 0 ? rect.height : (window.innerHeight || 640);
   cv.width = Math.round(w * dpr);
   cv.height = Math.round(h * dpr);
-  view = computeView(cv.width, cv.height);
+  view = computeView(cv.width, cv.height, topInset * dpr);
   if (game.world) frame(0);
 }
 window.addEventListener("resize", resize);
