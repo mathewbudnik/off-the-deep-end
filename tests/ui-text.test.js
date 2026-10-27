@@ -53,21 +53,20 @@ test("formatTime gives m:ss", () => {
 
 test("shareText for a cleared run with endless", () => {
   const build = ["prism-splitter", "pocket-boom", "needle-nose"];
-  const icons = build.map((id) => getAugment(id).icon).join("");
   assert.equal(
     shareText({ key: "2026-10-24", build, tierReached: 6, cleared: true, clearTime: 372, endless: { tier: 8, bosses: 2 } }),
-    `Daily Lab 2026-10-24\nBuild: ${icons}\nCleared 6:12 · Endless: tier 8, bosses beaten 2`
+    "INTO THE DEEP #2026-10-24 🤿\nResult: DIVE SOLVED 🏆 (6:12)\nEndless: Reached Tier 8 (2 bosses beaten)\n[🟩🟩🟩🟩🟩🟩🟩🏆]"
   );
 });
 
 test("shareText for a cleared run without endless omits it", () => {
   const t = shareText({ key: "2026-10-24", build: ["rage-juice"], tierReached: 6, cleared: true, clearTime: 372 });
-  assert.ok(t.endsWith("Cleared 6:12"));
+  assert.ok(!t.includes("Endless"));
 });
 
 test("shareText handles a v1 result with overtime", () => {
   const t = shareText({ key: "2026-10-24", build: ["rage-juice"], tierReached: 6, cleared: true, clearTime: 372, overtime: 100 });
-  assert.ok(t.endsWith("\nCleared 6:12"));
+  assert.ok(t.includes("\nResult: DIVE SOLVED 🏆 (6:12)\n"));
 });
 
 test("a v1 attempt record without v still locks the day", () => {
