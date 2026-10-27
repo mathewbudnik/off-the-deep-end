@@ -60,7 +60,7 @@ function nearestEnemy(world, from) {
   return best;
 }
 
-function refreshStats(world) {
+export function refreshStats(world) {
   const { player } = world;
   world.stats = buildStats(world.owned, player.level, { kills: world.kills, tiersSurvived: world.tiersSurvived, hpFrac: player.hp / player.maxHp }, world.wallet.coins);
   world.stats.maxHp += world.bonusMaxHp;

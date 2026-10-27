@@ -285,3 +285,13 @@ test("a second tab cannot release once the attempt is spent", () => {
   assert.equal(b.world, null);
   assert.equal(b.state, "locked");
 });
+
+test("releasing with a max-hp pick starts tier 1 at full health", () => {
+  const g = createGame("2026-01-01", createStorage()); // this day's draft offers beefcake-gland
+  assert.ok(g.day.draft.includes("beefcake-gland"));
+  g.dive();
+  g.release("beefcake-gland");
+  const p = g.world.player;
+  assert.ok(p.maxHp > 100);
+  assert.equal(p.hp, p.maxHp);
+});

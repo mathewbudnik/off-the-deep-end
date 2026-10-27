@@ -50,6 +50,7 @@ export function createGame(key, storage, { rngSeed } = {}) {
     game.world = createWorld(game.day, new Map(), mulberry(rngSeed ?? hash(key + "|run")));
     game.owned = game.world.owned;
     takePick(game.world, "draft", game.day.draft, id);
+    game.world.player.hp = game.world.player.maxHp; // the draft may raise max hp; start at full
     game.state = "fight";
   };
 

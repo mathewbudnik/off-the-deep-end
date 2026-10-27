@@ -12,7 +12,7 @@ import { createStorage } from "./storage.js";
 import { shopPrice } from "./economy.js";
 import { getAugment } from "./augments.js";
 import { rngFor } from "./rng.js";
-import { ARENA } from "./world.js";
+import { ARENA, refreshStats } from "./world.js";
 import { CHALLENGE_DEFS } from "./challenges.js";
 import { FINAL_TIER } from "./waves.js";
 import { buyFromPod } from "./pods.js";
@@ -129,6 +129,7 @@ export function simulateRun(key, strategy, seed = 0, opts = {}) {
   game.dive();
   game.release(opts.owned ? null : strat.draft(game.day));
   if (opts.owned) for (const [id, lvl] of opts.owned) game.owned.set(id, lvl); // forced build: the opening draft is skipped
+  refreshStats(game.world); game.world.player.hp = game.world.player.maxHp;
   let guard = 0, challengesWon = 0, lastEarned = 0, finiteEarned = null;
   const earnedByTier = []; // gold earned in each completed floor 1-5 (read at its reel)
   const podWant = (pod) => strat.pod(pod.offers, game.world.wallet, game.owned, game.world.tier);

@@ -2,7 +2,7 @@
 // devBuild(preset) is pure; showDevKit(root, { game, sync, startLoop }) builds a terminal-styled drawer and drives the live game and world.
 import { AUGMENTS } from "./augments.js";
 import { ensureStyle, h } from "./ui/lab.js";
-import { startTier, startEndless } from "./world.js";
+import { startTier, startEndless, refreshStats } from "./world.js";
 import { landPod, endlessPod } from "./pods.js";
 import { podOffers } from "./daily.js";
 import { CHALLENGE_TYPES, CHALLENGE_DEFS, challengeSchedule, startChallenge } from "./challenges.js";
@@ -30,6 +30,7 @@ export function devStart(game, { build, tier = 1, god = false }) {
   const w = game.world;
   if (!w) return null;
   for (const [id, lvl] of build) w.owned.set(id, lvl);
+  refreshStats(w); w.player.hp = w.player.maxHp;
   if (tier === 9) { w.bossesBeaten = 1; w.clearTime = w.runTime; startEndless(w); game.state = "endless"; }
   else if (tier > 1) startTier(w, tier);
   if (god) setGod(w, true);
