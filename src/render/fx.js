@@ -153,8 +153,15 @@ function paintStatic(g, fx) {
   }
 }
 
+// Blits the part of a 2x arena-sized canvas inside rect ({x0,y0,x1,y1} in arena units, clamped to the arena; whole arena without one).
+function blitArena(ctx, c, rect) {
+  const x0 = Math.max(0, Math.floor(rect ? rect.x0 : 0)), y0 = Math.max(0, Math.floor(rect ? rect.y0 : 0));
+  const x1 = Math.min(W, Math.ceil(rect ? rect.x1 : W)), y1 = Math.min(H, Math.ceil(rect ? rect.y1 : H));
+  if (x1 > x0 && y1 > y0) ctx.drawImage(c, x0 * 2, y0 * 2, (x1 - x0) * 2, (y1 - y0) * 2, x0, y0, x1 - x0, y1 - y0);
+}
+
 // Static floor + walls rendered once per set of loaded world sheets (browser). Without a DOM, paints straight to ctx.
-function drawFloor(ctx, fx) {
+function drawFloor(ctx, fx, rect) {
   if (!browser()) { paintStatic(ctx, fx); return; }
   let s = gfx.get(fx);
   if (!s) gfx.set(fx, s = { floor: null, sig: null, decal: null, fadeT: 0, lastStain: -1e9, props: [], decals: [] });
@@ -166,10 +173,10 @@ function drawFloor(ctx, fx) {
       const g = s.floor.getContext("2d"); g.scale(2, 2); paintStatic(g, fx);
     }
   }
-  ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(s.floor, 0, 0, W, H); ctx.restore();
+  ctx.save(); ctx.imageSmoothingEnabled = false; blitArena(ctx, s.floor, rect); ctx.restore();
 }
 
-function drawStains(ctx, fx) {
+function drawStains(ctx, fx, rect) {
   if (!browser()) return;
   let s = gfx.get(fx);
   if (!s) gfx.set(fx, s = { floor: null, sig: null, decal: null, fadeT: 0, lastStain: -1e9, props: [], decals: [] });
@@ -187,7 +194,7 @@ function drawStains(ctx, fx) {
     s.fadeT = fx.t;
     g.save(); g.globalCompositeOperation = "destination-out"; g.globalAlpha = 0.5 / STAIN_LIFE * 2; g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.restore();
   }
-  ctx.save(); ctx.globalAlpha = 0.6; ctx.imageSmoothingEnabled = false; ctx.drawImage(s.decal, 0, 0, W, H); ctx.restore();
+  ctx.save(); ctx.globalAlpha = 0.6; ctx.imageSmoothingEnabled = false; blitArena(ctx, s.decal, rect); ctx.restore();
 }
 
 function drawDebris(ctx, fx) {
@@ -207,11 +214,12 @@ function drawBubble(ctx, b) {
   ctx.globalAlpha = 0.55; ctx.strokeStyle = PALETTE.term.text; ctx.lineWidth = 1; circle(ctx, b.x, b.y, b.r); ctx.stroke();
 }
 
-export function fxDraw(ctx, fx, world, layer) {
+// rect (optional, arena units) limits the floor and stain blits to the visible area.
+export function fxDraw(ctx, fx, world, layer, rect) {
   ctx.save();
   if (layer === "floor") {
-    drawFloor(ctx, fx);
-    drawStains(ctx, fx);
+    drawFloor(ctx, fx, rect);
+    drawStains(ctx, fx, rect);
     ctx.fillStyle = PALETTE.world.sheen;
     for (const b of fx.blobs) {
       const x = b.x + Math.sin(fx.t * b.sp * 4 + b.ph) * 30, y = b.y + Math.cos(fx.t * b.sp * 3 + b.ph) * 30;

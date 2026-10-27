@@ -1,4 +1,5 @@
-// Canvas drawing: shapes only, coloured from PALETTE. The 360x640 logical arena is scaled to fit the canvas (letterboxed).
+// Canvas drawing: shapes only, coloured from PALETTE. The world pass follows the camera (camera.js); the HUD pass draws a
+// 360x640 virtual strip, centred horizontally and anchored to the top, in screen space.
 // The hero is drawn by hero.js (layered suit, or a mint circle without art);
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
 import { ARENA } from "../world.js";
@@ -11,13 +12,15 @@ import { drawHero } from "./hero.js";
 import { getSheet, drawSprite, SPRITE_K } from "./assets.js";
 import { frameAt, enemyAnim } from "./anim.js";
 import { fxDraw } from "./fx.js";
+import { viewScale, createCamera } from "./camera.js";
 
+const HUD_W = 360, HUD_H = 640, HUD_RIGHT = HUD_W - 48, CULL = 40; // HUD_RIGHT keeps the mute button's corner clear
 const GOLD = PALETTE.hope.peach, TEXT = PALETTE.term.text, HUNT_ESCAPE = 12, HOLD_SECONDS = { holdZone: 6, untouched: 8 }, KEEP_SECONDS = 10, GO_SECONDS = 0.6, FRENZY = { kills: 10, span: 6 };
 
-// View for a canvas of cw x ch device pixels: uniform scale plus centring offset.
+// View for a canvas of cw x ch device pixels: world scale (pixels per arena unit) plus the HUD strip transform.
 export function computeView(cw, ch) {
-  const scale = Math.min(cw / ARENA.w, ch / ARENA.h);
-  return { scale, ox: (cw - ARENA.w * scale) / 2, oy: (ch - ARENA.h * scale) / 2, cw, ch };
+  const hs = Math.min(cw / HUD_W, ch / HUD_H);
+  return { scale: viewScale(cw, ch), cw, ch, hud: { scale: hs, ox: (cw - HUD_W * hs) / 2, oy: 0 } };
 }
 
 const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); };
@@ -181,18 +184,18 @@ function drawChallengeHud(ctx, world) {
     ctx.strokeStyle = "rgba(0,0,0,0.5)"; ctx.lineWidth = 3; circle(ctx, 15, 50, 7); ctx.stroke();
     ctx.strokeStyle = GOLD; ctx.beginPath(); ctx.arc(15, 50, 7, -Math.PI / 2, -Math.PI / 2 + h.ring * Math.PI * 2); ctx.stroke();
     ctx.fillStyle = TEXT; ctx.textAlign = "left"; ctx.fillText(`${h.title} · +${h.reward}`, 28, 44);
-    ctx.textAlign = "right"; ctx.fillText(`${Math.ceil(h.timeLeft)}s`, ARENA.w - 8, 44);
+    ctx.textAlign = "right"; ctx.fillText(`${Math.ceil(h.timeLeft)}s`, HUD_RIGHT, 44);
   }
   const hud = world.hud, age = hud ? world.t - hud.since : Infinity, c = world.challenge;
   if (c && hud && age >= 0) {
     const def = CHALLENGE_DEFS[c.type];
     ctx.textAlign = "center"; ctx.font = "700 18px system-ui, sans-serif";
-    if (hud.kind === "start" && age < 1.5) { ctx.fillStyle = TEXT; ctx.fillText(def.detail, ARENA.w / 2, 90); }
-    else if (hud.kind === "won" && age < 1) { ctx.fillStyle = GOLD; ctx.fillText(`+${c.reward}`, ARENA.w / 2, 90 - age * 12); }
+    if (hud.kind === "start" && age < 1.5) { ctx.fillStyle = TEXT; ctx.fillText(def.detail, HUD_W / 2, 90); }
+    else if (hud.kind === "won" && age < 1) { ctx.fillStyle = GOLD; ctx.fillText(`+${c.reward}`, HUD_W / 2, 90 - age * 12); }
     else if (hud.kind === "failed" && age < 1) {
-      ctx.fillStyle = TEXT; ctx.fillText(def.label, ARENA.w / 2, 90);
+      ctx.fillStyle = TEXT; ctx.fillText(def.label, HUD_W / 2, 90);
       const w = ctx.measureText(def.label).width;
-      ctx.fillRect(ARENA.w / 2 - w / 2, 99, w, 2);
+      ctx.fillRect(HUD_W / 2 - w / 2, 99, w, 2);
     }
   }
   ctx.shadowBlur = 0; ctx.shadowColor = "transparent";
@@ -204,7 +207,7 @@ function drawGo(ctx, world) {
   if (!(age >= 0 && age < GO_SECONDS)) return;
   const k = age / GO_SECONDS;
   ctx.save();
-  ctx.translate(ARENA.w / 2, ARENA.h * 0.35); ctx.scale(0.6 + 0.4 * Math.min(1, k * 3), 0.6 + 0.4 * Math.min(1, k * 3));
+  ctx.translate(HUD_W / 2, HUD_H * 0.35); ctx.scale(0.6 + 0.4 * Math.min(1, k * 3), 0.6 + 0.4 * Math.min(1, k * 3));
   ctx.globalAlpha = 1 - k * k; ctx.fillStyle = GOLD; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.shadowColor = "rgba(0,0,0,0.9)"; ctx.shadowBlur = 8; ctx.font = "900 56px system-ui, sans-serif";
   ctx.fillText(world.endless ? `TIER ${world.tier} · GO` : "GO", 0, 0);
@@ -218,32 +221,38 @@ function drawHud(ctx, world) {
   ctx.fillText(world.endless ? `ENDLESS · Tier ${world.tier}` : `Tier ${world.tier}/${FINAL_TIER}`, 8, 8);
   ctx.textAlign = "center";
   const left = world.endless ? world.endlessT : TIER_SECONDS - world.tierT;
-  ctx.fillText(formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), ARENA.w / 2, 8);
+  ctx.fillText(formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), HUD_W / 2, 8);
   ctx.textAlign = "right"; ctx.fillStyle = GOLD;
-  ctx.fillText(`${world.wallet.coins.toLocaleString("en-US")} coins`, ARENA.w - 8, 8);
+  ctx.fillText(`${world.wallet.coins.toLocaleString("en-US")} coins`, HUD_RIGHT, 8);
   ctx.fillStyle = PALETTE.world.plate; ctx.fillRect(8, 26, 110, 7);
   ctx.fillStyle = PALETTE.hero.main; ctx.fillRect(8, 26, 110 * Math.max(0, p.hp / p.maxHp), 7);
   ctx.textAlign = "left"; ctx.fillStyle = TEXT; ctx.fillText(`Lv ${p.level}`, 124, 23);
   const boss = world.enemies.find((e) => e.type === "boss");
   if (boss) {
-    ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(40, 58, ARENA.w - 80, 8);
-    ctx.fillStyle = PALETTE.mutant[5]; ctx.fillRect(40, 58, (ARENA.w - 80) * Math.max(0, boss.hp / boss.maxHp), 8);
+    ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(40, 58, HUD_W - 80, 8);
+    ctx.fillStyle = PALETTE.mutant[5]; ctx.fillRect(40, 58, (HUD_W - 80) * Math.max(0, boss.hp / boss.maxHp), 8);
   }
   drawChallengeHud(ctx, world);
 }
 
-// Draws one frame. `pool` (optional NumberPool) is drawn in arena coordinates; `fx` (optional, fx.js) adds the living station layers;
-// `shake` (optional {x,y}, arena units) offsets the arena view.
-export function draw(ctx, world, view, pool, fx, shake) {
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = PALETTE.world.abyss; ctx.fillRect(0, 0, view.cw, view.ch);
-  ctx.setTransform(view.scale, 0, 0, view.scale, view.ox + (shake ? shake.x * view.scale : 0), view.oy + (shake ? shake.y * view.scale : 0));
+// The visible arena rect for a view and camera, grown by `pad` units.
+function visibleRect(view, cam, pad) {
+  const hw = view.cw / view.scale / 2 + pad, hh = view.ch / view.scale / 2 + pad;
+  return { x0: cam.x - hw, y0: cam.y - hh, x1: cam.x + hw, y1: cam.y + hh };
+}
+const inRect = (r, o) => o.x >= r.x0 && o.x <= r.x1 && o.y >= r.y0 && o.y <= r.y1;
+
+// The arena, camera-transformed and clipped to ARENA. Things outside the visible rect plus CULL units are skipped.
+function drawWorld(ctx, world, view, pool, fx, shake, cam) {
+  const s = view.scale, r = visibleRect(view, cam, CULL);
+  ctx.setTransform(s, 0, 0, s, view.cw / 2 - cam.x * s + (shake ? shake.x * s : 0), view.ch / 2 - cam.y * s + (shake ? shake.y * s : 0));
   ctx.fillStyle = PALETTE.world.deep; ctx.fillRect(0, 0, ARENA.w, ARENA.h);
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, ARENA.w, ARENA.h); ctx.clip();
-  if (fx) fxDraw(ctx, fx, world, "floor");
+  if (fx) fxDraw(ctx, fx, world, "floor", r);
   drawEffects(ctx, world);
   drawMarkers(ctx, world);
+  const enemies = world.enemies.filter((e) => inRect(r, e));
   ctx.save();
   ctx.fillStyle = PALETTE.world.abyss;
   ctx.globalAlpha = 0.35;
@@ -251,27 +260,45 @@ export function draw(ctx, world, view, pool, fx, shake) {
     ctx.save(); ctx.translate(world.player.x, world.player.y + 11); ctx.scale(1, 0.45);
     circle(ctx, 0, 0, 11); ctx.fill(); ctx.restore();
   }
-  for (const e of world.enemies) {
+  for (const e of enemies) {
     if (e.dead) continue;
     ctx.save(); ctx.translate(e.x, e.y + e.radius * 0.7); ctx.scale(1, 0.45);
     circle(ctx, 0, 0, e.radius * 0.95); ctx.fill(); ctx.restore();
   }
   ctx.restore();
-  for (const e of world.enemies) drawEnemy(ctx, world, e);
+  for (const e of enemies) drawEnemy(ctx, world, e);
+  const shots = world.shots.filter((q) => inRect(r, q)), enemyShots = world.enemyShots.filter((q) => inRect(r, q));
   const ps = getSheet("hero/shot_player");
-  if (ps) { for (const s of world.shots) drawSprite(ctx, "hero/shot_player", frameAt(ps, world.t), s.x, s.y, { scale: 1.5 }); }
-  else { ctx.fillStyle = PALETTE.hero.hi; for (const s of world.shots) { circle(ctx, s.x, s.y, 3); ctx.fill(); } }
+  if (ps) { for (const q of shots) drawSprite(ctx, "hero/shot_player", frameAt(ps, world.t), q.x, q.y, { scale: 1.5 }); }
+  else { ctx.fillStyle = PALETTE.hero.hi; for (const q of shots) { circle(ctx, q.x, q.y, 3); ctx.fill(); } }
   const es = getSheet("hero/shot_enemy");
-  if (es) { for (const s of world.enemyShots) drawSprite(ctx, "hero/shot_enemy", frameAt(es, world.t), s.x, s.y, { scale: 1.5 }); }
-  else { ctx.fillStyle = PALETTE.danger; for (const s of world.enemyShots) { circle(ctx, s.x, s.y, 3.5); ctx.fill(); } }
+  if (es) { for (const q of enemyShots) drawSprite(ctx, "hero/shot_enemy", frameAt(es, world.t), q.x, q.y, { scale: 1.5 }); }
+  else { ctx.fillStyle = PALETTE.danger; for (const q of enemyShots) { circle(ctx, q.x, q.y, 3.5); ctx.fill(); } }
   ctx.fillStyle = PALETTE.hero.hi;
   for (const h of world.helpers) { circle(ctx, h.x, h.y, 4); ctx.fill(); }
   drawHero(ctx, world);
   if (fx) fxDraw(ctx, fx, world, "over");
   if (pool) pool.draw(ctx);
+  ctx.restore();
+}
+
+// HUD, challenge HUD and GO on the 360-wide screen-space HUD strip.
+function drawScreen(ctx, world, view) {
+  const { scale, ox, oy } = view.hud;
+  ctx.setTransform(scale, 0, 0, scale, ox, oy);
+  ctx.save();
   drawHud(ctx, world);
   drawGo(ctx, world);
   ctx.restore();
+}
+
+// Draws one frame. `pool` (optional NumberPool) and `fx` (optional, fx.js) draw in arena coordinates under the camera;
+// `shake` (optional {x,y}, arena units) offsets the world pass; `cam` ({x,y}, camera.js) is the view centre (default: the player).
+export function draw(ctx, world, view, pool, fx, shake, cam) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = PALETTE.world.abyss; ctx.fillRect(0, 0, view.cw, view.ch);
+  drawWorld(ctx, world, view, pool, fx, shake, cam || createCamera(world));
+  drawScreen(ctx, world, view);
 }
 
 // Floating thumbstick, drawn in client-pixel space (dpr = canvas pixels per client pixel).

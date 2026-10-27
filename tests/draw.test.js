@@ -19,16 +19,16 @@ const spec = (type) => ({ tier: 1, type, at: 5, reward: 99999, zone: { x: 100, y
 
 function fakeCtx() {
   const texts = [];
-  const rec = { texts, arcs: 0, rects: [], labels: [] };
+  const rec = { texts, arcs: 0, arcAt: [], rects: [], labels: [], transforms: [] };
   let state = { globalAlpha: 1, fillStyle: "#000000", strokeStyle: "#000000", lineWidth: 1, transform: [1, 0, 0, 1, 0, 0] };
   const stack = [];
   const rectangle = (kind, x, y, w, h) => rec.rects.push({ kind, x, y, w, h, ...state });
-  const target = { fillText: (s) => texts.push(String(s)), arc: () => { rec.arcs++; }, measureText: (s) => ({ width: String(s).length * 6.5 }) };
+  const target = { fillText: (s) => texts.push(String(s)), arc: (x, y) => { rec.arcs++; rec.arcAt.push([x, y]); }, measureText: (s) => ({ width: String(s).length * 6.5 }) };
   Object.assign(target, {
     fillText: (s) => { texts.push(String(s)); rec.labels.push({ text: String(s), ...state }); },
     fillRect: (...args) => rectangle("fill", ...args),
     strokeRect: (...args) => rectangle("stroke", ...args),
-    setTransform: (...transform) => { state.transform = transform; },
+    setTransform: (...transform) => { state.transform = transform; rec.transforms.push(transform); },
     save: () => stack.push({ ...state }),
     restore: () => { state = stack.pop(); },
   });
@@ -158,4 +158,38 @@ test("draw does not stroke a siren perimeter when the player is hurt", () => {
     draw(c, w, computeView(390, 844));
     assert.equal(c.rec.rects.filter((r) => r.strokeStyle === PALETTE.siren && r.kind === "stroke").length, 0);
   }
+});
+
+const near = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
+
+test("world pass is translated so the camera centre is the canvas centre", () => {
+  const w = make(), view = computeView(390, 844), cam = { x: 200, y: 300 }, s = view.scale;
+  let c = fakeCtx();
+  draw(c, w, view, null, null, null, cam);
+  assert.deepEqual(c.rec.transforms[0], [1, 0, 0, 1, 0, 0]);
+  assert.ok(near(c.rec.transforms[1], [s, 0, 0, s, 195 - 200 * s, 422 - 300 * s]), String(c.rec.transforms[1]));
+  c = fakeCtx();
+  draw(c, w, view, null, null, { x: 2, y: -1 }, cam);
+  assert.ok(near(c.rec.transforms[1], [s, 0, 0, s, 195 - 200 * s + 2 * s, 422 - 300 * s - s]), String(c.rec.transforms[1]));
+});
+
+test("HUD text is drawn with the hud transform, not the camera", () => {
+  const w = make(), view = computeView(390, 844), c = fakeCtx();
+  draw(c, w, view, null, null, null, { x: 200, y: 300 });
+  const label = c.rec.labels.find((l) => l.text === "Tier 1/8");
+  assert.ok(label);
+  assert.ok(near(label.transform, [view.hud.scale, 0, 0, view.hud.scale, view.hud.ox, 0]), String(label.transform));
+  assert.ok(view.hud.ox >= 0 && view.hud.ox + 360 * view.hud.scale <= 390 + 1e-9);
+});
+
+test("enemies outside the visible rect plus 40 units are not drawn", () => {
+  const w = make(), view = computeView(390, 844), cam = { x: w.player.x, y: w.player.y };
+  w.enemies.length = 0;
+  const far = spawnEnemy(w, "swarmer", 1, 1), close = spawnEnemy(w, "swarmer", 1, 1);
+  Object.assign(far, { x: 5, y: 5 });
+  Object.assign(close, { x: cam.x + 30, y: cam.y - 20 });
+  const c = fakeCtx();
+  draw(c, w, view, null, null, null, cam);
+  assert.ok(!c.rec.arcAt.some(([x, y]) => x === 5 && y === 5), "far enemy culled");
+  assert.ok(c.rec.arcAt.some(([x, y]) => x === close.x && y === close.y), "near enemy drawn");
 });

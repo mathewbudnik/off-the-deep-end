@@ -19,6 +19,7 @@ import { buyFromPod } from "./pods.js";
 import { PALETTE } from "./render/palette.js";
 import { loadAssets, settleOrTimeout } from "./render/assets.js";
 import { createFx, fxEvents, fxUpdate } from "./render/fx.js";
+import { createCamera, updateCamera } from "./render/camera.js";
 import { hash, mulberry } from "./rng.js";
 import { freezeForFrame, shakeFor, shakeOffset } from "./render/feel.js";
 import { createMusic } from "./audio.js";
@@ -147,7 +148,7 @@ function syncPodBar(w) {
 }
 
 // ---- frame loop ----
-let fx = null, fxFor = null, shakeRng = null, freeze = { until: 0, lastAt: -1 }, shake = null;
+let fx = null, cam = null, fxFor = null, shakeRng = null, freeze = { until: 0, lastAt: -1 }, shake = null;
 let lastHurtT = -Infinity;
 let lastMusic = performance.now();
 function musicTick(now) {
@@ -165,7 +166,7 @@ function frame(dt) {
   if (fxFor !== w) {
     freeze = { until: 0, lastAt: -1 };
     shake = null; lastHurtT = w.lastHurtT;
-    fx = createFx(hash(w.day.seedKey + "|fx")); shakeRng = mulberry(hash(w.day.seedKey + "|shake")); fxFor = w;
+    fx = createFx(hash(w.day.seedKey + "|fx")); cam = createCamera(w); shakeRng = mulberry(hash(w.day.seedKey + "|shake")); fxFor = w;
   }
   const now = performance.now() / 1000;
   if (dt > 0 && (sim || now >= freeze.until) && (game.state === "fight" || game.state === "endless")) game.step(dt, readInput());
@@ -183,7 +184,8 @@ function frame(dt) {
   syncPodBar(w);
   const off = shake && shakeOffset(shake, now, shakeRng);
   if (shake && !off) shake = null;
-  draw(ctx, w, view, pool, fx, off);
+  updateCamera(cam, w, dt, view);
+  draw(ctx, w, view, pool, fx, off, cam);
   if (dpr) drawStick(ctx, readInput.stick, readInput.stickRadius, dpr);
   sync();
 }

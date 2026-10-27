@@ -1,0 +1,70 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ARENA, VIEW } from "../src/world.js";
+import { VIEW_MAX, createCamera, updateCamera, viewScale, worldToScreen } from "../src/render/camera.js";
+
+const phone = () => ({ scale: viewScale(390, 844), cw: 390, ch: 844 });
+const fakeWorld = (x, y, moving = false, facing = [0, -1]) => ({ player: { x, y, moving }, moveFacing: facing });
+const visible = (cam, view) => {
+  const hw = view.cw / view.scale / 2, hh = view.ch / view.scale / 2;
+  return { left: cam.x - hw, right: cam.x + hw, top: cam.y - hh, bottom: cam.y + hh };
+};
+
+test("viewScale on a 390x844 phone shows ~180 units across", () => {
+  const across = 390 / viewScale(390, 844);
+  assert.ok(across >= 175 && across <= 185, String(across));
+});
+
+test("viewScale on 1440x900 never shows more than VIEW_MAX", () => {
+  const s = viewScale(1440, 900);
+  assert.ok(1440 / s <= VIEW_MAX.w + 1e-9 && 900 / s <= VIEW_MAX.h + 1e-9);
+});
+
+test("viewScale on 320x568 shows at most VIEW_MAX", () => {
+  const s = viewScale(320, 568);
+  assert.ok(320 / s <= VIEW_MAX.w + 1e-9 && 568 / s <= VIEW_MAX.h + 1e-9);
+});
+
+test("createCamera centres on the player", () => {
+  assert.deepEqual(createCamera(fakeWorld(100, 200)), { x: 100, y: 200 });
+});
+
+test("updateCamera clamps inside the arena with the player in a corner", () => {
+  const w = fakeWorld(0, 0), view = phone(), cam = createCamera(w);
+  updateCamera(cam, w, 1 / 60, view);
+  const r = visible(cam, view);
+  assert.ok(r.left >= 0 && r.top >= 0, JSON.stringify(r));
+  const far = fakeWorld(ARENA.w, ARENA.h), c2 = createCamera(far);
+  updateCamera(c2, far, 1 / 60, view);
+  const r2 = visible(c2, view);
+  assert.ok(r2.right <= ARENA.w + 1e-9 && r2.bottom <= ARENA.h + 1e-9, JSON.stringify(r2));
+});
+
+test("updateCamera centres on the arena on an axis the view covers", () => {
+  const w = fakeWorld(10, 10), view = { scale: 1, cw: 600, ch: 900 }, cam = createCamera(w);
+  updateCamera(cam, w, 1 / 60, view);
+  assert.deepEqual(cam, { x: ARENA.w / 2, y: ARENA.h / 2 });
+});
+
+test("updateCamera leads in the swim direction", () => {
+  const w = fakeWorld(ARENA.w / 2, ARENA.h / 2, true, [1, 0]), view = phone(), cam = createCamera(w);
+  for (let i = 0; i < 120; i++) updateCamera(cam, w, 1 / 60, view);
+  assert.ok(cam.x > w.player.x + 0.15 * VIEW.w, String(cam.x));
+});
+
+test("updateCamera is still when the player is still", () => {
+  const w = fakeWorld(ARENA.w / 2, ARENA.h / 2, true, [1, 0]), view = phone(), cam = createCamera(w);
+  for (let i = 0; i < 120; i++) updateCamera(cam, w, 1 / 60, view);
+  w.player.moving = false;
+  for (let i = 0; i < 600; i++) updateCamera(cam, w, 1 / 60, view);
+  const at = { ...cam };
+  for (let i = 0; i < 60; i++) updateCamera(cam, w, 1 / 60, view);
+  assert.ok(Math.abs(cam.x - at.x) < 1e-6 && Math.abs(cam.y - at.y) < 1e-6);
+});
+
+test("worldToScreen puts the camera centre at the canvas centre", () => {
+  const view = phone(), cam = { x: 200, y: 300 };
+  assert.deepEqual(worldToScreen(view, cam, 200, 300), { x: 195, y: 422 });
+  const p = worldToScreen(view, cam, 210, 300);
+  assert.ok(Math.abs(p.x - (195 + 10 * view.scale)) < 1e-9);
+});

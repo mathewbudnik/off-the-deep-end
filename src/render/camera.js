@@ -1,0 +1,29 @@
+// Follow camera: centre (x, y) in arena units, leading the swim direction, smoothed, clamped so the view stays inside the arena.
+// A view is { scale, cw, ch }: canvas pixels per arena unit and the canvas size in pixels. Visual only.
+import { ARENA, VIEW } from "../world.js";
+
+export const VIEW_MAX = { w: 360, h: 400 };
+export const LOOK_AHEAD = 0.2, CAM_SMOOTH = 8;
+
+// Pixels per arena unit: about VIEW across a phone, never showing more than VIEW_MAX.
+export function viewScale(cw, ch) {
+  return Math.max(cw / VIEW_MAX.w, ch / VIEW_MAX.h, Math.min(cw / VIEW.w, ch / VIEW.h));
+}
+
+export const createCamera = (world) => ({ x: world.player.x, y: world.player.y });
+
+// Keeps the visible span inside the arena on one axis; centres on the arena when the span covers it.
+const clampAxis = (c, half, size) => (half * 2 >= size ? size / 2 : Math.min(size - half, Math.max(half, c)));
+
+export function updateCamera(cam, world, dt, view) {
+  const p = world.player, lead = p.moving ? LOOK_AHEAD * VIEW.w : 0;
+  const tx = p.x + world.moveFacing[0] * lead, ty = p.y + world.moveFacing[1] * lead;
+  const k = 1 - Math.exp(-CAM_SMOOTH * Math.max(0, dt));
+  cam.x += (tx - cam.x) * k;
+  cam.y += (ty - cam.y) * k;
+  cam.x = clampAxis(cam.x, view.cw / view.scale / 2, ARENA.w);
+  cam.y = clampAxis(cam.y, view.ch / view.scale / 2, ARENA.h);
+  return cam;
+}
+
+export const worldToScreen = (view, cam, x, y) => ({ x: view.cw / 2 + (x - cam.x) * view.scale, y: view.ch / 2 + (y - cam.y) * view.scale });
