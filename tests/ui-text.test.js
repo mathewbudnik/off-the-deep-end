@@ -170,3 +170,7 @@ test("devStart: god survives heavy damage, tier start, endless start matches the
   assert.equal(w3.bossesBeaten, 1);
   assert.equal(w3.clearTime, w3.runTime);
 });
+
+test("DOM titles clear the mute button (44px side padding)", () => {
+  assert.match(lab.TERMINAL_CSS, /\.dl-title\{[^}]*padding:0 44px/);
+});

@@ -191,7 +191,7 @@ test("direct hit element cycles the build's non-kinetic elements by shotN (sorte
   const t = enemy("a", 50, 0, { hp: 1e6 });
   const w = makeWorld({ owned: ["smoldering-spit", "frostbite-fang"], enemies: [t], stats: { crit: 0 } });
   const seen = [];
-  for (let n = 0; n < 4; n++) { w.shotN = n; seen.push(resolveHit(attackerOf(w), t, 10, w).find((e) => e.source === "hit").element); }
+  for (let n = 0; n < 4; n++) { w.shotN = 99; seen.push(resolveHit({ ...attackerOf(w), shotN: n }, t, 10, w).find((e) => e.source === "hit").element); }
   assert.deepEqual(seen, ["cryo", "plasma", "cryo", "plasma"]);
 });
 

@@ -58,7 +58,7 @@ const CSS = `
 .dl-dev[hidden]{display:none}
 .dl-dev .row{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .dl-dev .dl-btn{min-width:0;min-height:30px;padding:5px 8px;font-size:12px;margin:0}
-.dl-dev select,.dl-dev label{font:12px system-ui,sans-serif;color:var(--ink)}
+.dl-dev select,.dl-dev label{font:12px system-ui,sans-serif;color:var(--fg)}
 .dl-dev select{background:var(--panel);border:1px solid var(--dim);border-radius:4px;padding:2px}
 .dl-dev .pick{max-height:150px;overflow-y:auto;border:1px solid var(--dim);border-radius:4px;padding:2px 4px}
 .dl-dev .pick div{display:flex;justify-content:space-between;align-items:center;gap:6px}

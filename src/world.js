@@ -347,7 +347,7 @@ function stepShots(world, dt) {
     s.y += t ? dy * first : s.vy * travelT;
     s.life -= dt;
     if (t) {
-      resolveHit(attacker, t, world.stats.damage, world);
+      resolveHit({ ...attacker, shotN: s.n }, t, world.stats.damage, world);
       if (alive(t)) {
         const boss = t.type === "boss";
         t.stunT = Math.max(t.stunT || 0, boss ? FLINCH_SECONDS / 2 : FLINCH_SECONDS);
@@ -397,6 +397,7 @@ function autoFire(world, dt) {
     world.fireT -= interval;
     const [fx, fy] = world.facing;
     const shot = { x: p.x, y: p.y, vx: fx * SHOT_SPEED, vy: fy * SHOT_SPEED, target };
+    shot.n = world.shotN; // dart index, so its element in resolveHit is exact
     initializeShot(shot);
     world.shots.push(shot);
     if (!shot.done) { world.shotN++; world.lastShotT = world.t; }

@@ -193,7 +193,7 @@ export function resolveHit(attacker, target, base, world) {
   const { stats, owned, rng } = attacker;
   const crit = rng() < stats.crit;
   const els = [...buildElements(owned)].sort(); // a mixed build throws a rainbow: one element per shot, cycling
-  const element = els.length ? els[(world.shotN || 0) % els.length] : ELEMENTS.KINETIC;
+  const element = els.length ? els[(attacker.shotN ?? world.shotN ?? 0) % els.length] : ELEMENTS.KINETIC;
   applyDamage(world, target, crit ? base * stats.critMult : base, { source: "hit", crit, element });
   for (const hook of hooksOf(owned, "onHit")) onHitHook(world, attacker, target, base, hook);
   const px = world.player.x, py = world.player.y;
