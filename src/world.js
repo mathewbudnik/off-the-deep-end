@@ -3,7 +3,7 @@
 //
 // update(world, dt, input) with input {mx, my, dash}, mx/my in [-1,1]. state: "fight" | "tierClear" |
 // "dead" | "finalClear" | "bossClear"; update does nothing unless state is "fight".
-// Arena is 360x640 logical units (portrait). Enemy count is capped (world.cap, from the tier plan).
+// Arena is 450x800 logical units (portrait). Enemy count is capped (world.cap, from the tier plan).
 // world.owned is the caller's Map (shop buys mutate it; stats are rebuilt every frame).
 //
 // Challenges (challenges.js): world.challenges is the seeded schedule; update starts the tier's one at its time and ticks it.
@@ -35,7 +35,8 @@ import { endlessPod, landPod, podSchedule, tickPod } from "./pods.js";
 import { challengeSchedule, endTierChallenge, startChallenge, tickChallenge } from "./challenges.js";
 import { ENEMY_TYPES, FINAL_TIER, OPENING_PACK, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
 
-export const ARENA = { w: 360, h: 640 };
+export const ARENA = { w: 450, h: 800 };
+export const VIEW = { w: 180, h: 320 }; // nominal phone view in world units
 const EVENT_CAP = 300, EVENT_CAP_SMALL = 64, KILL_LOG_CAP = 64;
 const PLAYER_HURT = 9, PLAYER_PUSH = 8, SHOT_SPEED = 520, ENEMY_SHOT_SPEED = 180;
 // One arena diagonal bounds flight time; the margin allows hits on enemies entering at an edge.
@@ -141,11 +142,25 @@ export function resumeEndless(world, healFrac) {
   world.spawnAcc = world.plan.burst;
 }
 
+// A point just outside the VIEW rectangle around the player (edge 0 left, 1 right, 2 top, 3 bottom; along runs across that side), clamped to the arena plus margin.
+// If clamping pulls it back into the view it is mirrored to the opposite side.
+export function spawnPoint(world, edge, along, margin) {
+  const { x: px, y: py } = world.player, hw = VIEW.w / 2 + margin, hh = VIEW.h / 2 + margin;
+  const clamp = (v, max) => Math.min(max + margin, Math.max(-margin, v));
+  const horiz = edge < 2;
+  let x = horiz ? px + (edge === 0 ? -hw : hw) : px - hw + along * 2 * hw;
+  let y = horiz ? py - hh + along * 2 * hh : py + (edge === 2 ? -hh : hh);
+  x = clamp(x, ARENA.w); y = clamp(y, ARENA.h);
+  if (Math.abs(x - px) <= VIEW.w / 2 && Math.abs(y - py) <= VIEW.h / 2) {
+    if (horiz) x = clamp(px + (edge === 0 ? hw : -hw), ARENA.w); else y = clamp(py + (edge === 2 ? hh : -hh), ARENA.h);
+  }
+  return { x, y };
+}
+
 export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) {
   const def = ENEMY_TYPES[type], rng = world.spawnRng;
-  const edge = forceEdge ?? Math.floor(rng() * 4), along = forceAlong ?? rng(), m = def.radius + 6;
-  const x = edge === 0 ? -m : edge === 1 ? ARENA.w + m : along * ARENA.w;
-  const y = edge === 2 ? -m : edge === 3 ? ARENA.h + m : along * ARENA.h;
+  const edge = forceEdge ?? Math.floor(rng() * 4), along = forceAlong ?? rng();
+  const { x, y } = spawnPoint(world, edge, along, def.radius + 6);
   const hp = def.hp * hpMult;
   const e = { id: world.nextId++, type, x, y, hp, maxHp: hp, radius: def.radius, coins: Math.max(1, Math.round(def.coins * coinScale(world.tier))), xp: def.xp, status: {}, dmg: def.damage * dmgMult, dmgMult, speedMult: world.endless ? endlessPressure(world.endlessT).speedMult : 1, fireT: def.fireEvery || 0 };
   if (def.lunge) Object.assign(e, { mode: "chase", modeT: 0, lx: 0, ly: 0, hitThisLunge: false });

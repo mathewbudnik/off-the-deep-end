@@ -10,7 +10,7 @@
 import { rngFor } from "./rng.js";
 import { coinScale, earn } from "./economy.js";
 import { FINAL_TIER, TIER_SECONDS } from "./waves.js";
-import { spawnEnemy } from "./world.js";
+import { ARENA, spawnEnemy } from "./world.js";
 
 export const CHALLENGE_TYPES = ["holdZone", "noDash", "untouched", "hunt", "frenzy", "collector", "closeCall", "keepAway"];
 export const CHALLENGE_DEFS = {
@@ -25,10 +25,12 @@ export const CHALLENGE_DEFS = {
 };
 
 const between = (rng, lo, hi) => lo + rng() * (hi - lo);
-const point = (rng) => ({ x: Math.round(between(rng, 40, 320)), y: Math.round(between(rng, 100, 540)) });
+// Ranges below were tuned on the 360x640 arena; scaled lazily (world.js and this module import each other).
+const sx = () => ARENA.w / 360, sy = () => ARENA.h / 640;
+const point = (rng) => ({ x: Math.round(between(rng, 40 * sx(), 320 * sx())), y: Math.round(between(rng, 100 * sy(), 540 * sy())) });
 
 function params(type, rng) {
-  if (type === "holdZone") return { zone: { x: Math.round(between(rng, 60, 300)), y: Math.round(between(rng, 120, 520)), r: CHALLENGE_DEFS.holdZone.r } };
+  if (type === "holdZone") return { zone: { x: Math.round(between(rng, 60 * sx(), 300 * sx())), y: Math.round(between(rng, 120 * sy(), 520 * sy())), r: CHALLENGE_DEFS.holdZone.r } };
   if (type === "hunt") return { edge: Math.floor(rng() * 4), along: rng() };
   if (type === "collector") return { canisters: [point(rng), point(rng), point(rng), point(rng)] };
   if (type === "keepAway") return { waypoints: [point(rng), point(rng), point(rng)] };

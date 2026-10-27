@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, spawnEnemy, startTier, update } from "../src/world.js";
+import { createWorld, spawnEnemy, startTier, update, ARENA } from "../src/world.js";
 import { applyDamage } from "../src/combat.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
@@ -53,7 +53,7 @@ test("seeded params exist for the Task 6 types", () => {
   assert.ok(h.edge >= 0 && h.edge <= 3);
   assert.equal(c.canisters.length, 4);
   assert.equal(k.waypoints.length, 3);
-  for (const p of [...c.canisters, ...k.waypoints]) assert.ok(p.x >= 40 && p.x <= 320 && p.y >= 100 && p.y <= 540);
+  for (const p of [...c.canisters, ...k.waypoints]) assert.ok(p.x >= 40 * ARENA.w / 360 && p.x <= 320 * ARENA.w / 360 && p.y >= 100 * ARENA.h / 640 && p.y <= 540 * ARENA.h / 640);
 });
 
 test("reward scales with tier", () => {
@@ -202,10 +202,10 @@ test("hunt spawns one marked enemy counted in the cap; killing it pays reward pl
 
 test("hunt: the marked enemy flees from the player and stays inside the arena margin", () => {
   const w = live("hunt"), m = w.enemies[0];
-  m.x = 180; m.y = 320; w.player.x = 170; w.player.y = 320;
+  m.x = ARENA.w / 2; m.y = ARENA.h / 2; w.player.x = m.x - 10; w.player.y = m.y;
   run(w, 5);
-  assert.ok(m.x > 180);
-  assert.ok(m.x <= 348 && m.y >= 12 && m.y <= 628);
+  assert.ok(m.x > ARENA.w / 2);
+  assert.ok(m.x <= ARENA.w - 12 && m.y >= 12 && m.y <= ARENA.h - 12);
 });
 
 test("hunt fails after 12 s and the marked enemy vanishes without paying", () => {

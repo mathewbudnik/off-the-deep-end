@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, startTier, startEndless, update, spawnEnemy } from "../src/world.js";
+import { createWorld, startTier, startEndless, update, spawnEnemy, spawnPoint, ARENA, VIEW } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
 import { TIER_SECONDS, FINAL_TIER, ENDLESS_BOSS_EVERY } from "../src/waves.js";
@@ -537,9 +537,9 @@ test("legacy darts initialize direction once on their first tick", () => {
 test("darts expire after one arena diagonal of flight", () => {
   const { w, e } = feedbackWorld("swarmer", 300, 100);
   w.fireT = -1e9;
-  const diagonal = Math.hypot(360, 640);
-  w.shots.push({ x: 0, y: 0, vx: 520 * 360 / diagonal, vy: 520 * 640 / diagonal, target: e });
-  update(w, 1.4, idle);
+  const diagonal = Math.hypot(ARENA.w, ARENA.h);
+  w.shots.push({ x: 0, y: 0, vx: 520 * ARENA.w / diagonal, vy: 520 * ARENA.h / diagonal, target: e });
+  update(w, diagonal / 520 - 0.01, idle);
   assert.equal(w.shots.length, 1);
   update(w, 0.02, idle);
   assert.equal(w.shots.length, 0);
@@ -557,7 +557,7 @@ test("an expiring dart cannot hit beyond its remaining lifetime", () => {
 test("darts expire outside the arena margin before their lifetime ends", () => {
   const { w, e } = feedbackWorld("swarmer", 300, 300);
   w.fireT = -1e9;
-  w.shots.push({ x: 355, y: 100, vx: 520, vy: 0, target: e });
+  w.shots.push({ x: ARENA.w - 5, y: 100, vx: 520, vy: 0, target: e });
   update(w, 0.1, idle);
   assert.equal(w.shots.length, 0);
 });
@@ -649,7 +649,7 @@ test("floor 1 opens on frame 0 with 5 swarmers at the bulkheads and no random bu
   const w = make();
   assert.equal(w.enemies.length, 5);
   assert.ok(w.enemies.every((e) => e.type === "swarmer"));
-  assert.ok(w.enemies.every((e) => e.x < 0 || e.x > 360 || e.y < 0 || e.y > 640), "all at an arena edge");
+  assert.ok(w.enemies.every((e) => Math.abs(e.x - w.player.x) > VIEW.w / 2 || Math.abs(e.y - w.player.y) > VIEW.h / 2), "all just outside the view");
   assert.equal(w.spawnAcc, 0);
   update(w, DT, idle);
   assert.equal(w.enemies.length, 5);
@@ -657,7 +657,7 @@ test("floor 1 opens on frame 0 with 5 swarmers at the bulkheads and no random bu
 
 test("the opener rushes the player: the pack closes in within 3 s", () => {
   const w = god(make());
-  const near = () => w.enemies.filter((e) => Math.hypot(e.x - w.player.x, e.y - w.player.y) < 160).length;
+  const near = () => w.enemies.filter((e) => Math.hypot(e.x - w.player.x, e.y - w.player.y) < 60).length;
   assert.equal(near(), 0);
   w.plan.spawnRate = () => 0;
   run(w, 3);
@@ -699,4 +699,35 @@ test("lunge hits a player inside the 26 px cone ahead of the lunger", () => {
   update(w, 1e-6, idle);
   assert.ok(e.hitThisLunge);
   assert.ok(w.player.hp < hp);
+});
+
+test("player starts at the arena centre", () => {
+  const w = make();
+  assert.deepEqual([ARENA.w, ARENA.h, w.player.x, w.player.y], [450, 800, 225, 400]);
+});
+
+const inView = (p, q) => Math.abs(q.x - p.x) <= VIEW.w / 2 && Math.abs(q.y - p.y) <= VIEW.h / 2;
+
+test("spawnPoint lands outside the view rectangle around the player", () => {
+  const w = make();
+  for (const edge of [0, 1, 2, 3]) for (const along of [0, 0.5, 1]) {
+    assert.ok(!inView(w.player, spawnPoint(w, edge, along, 12)), `edge ${edge} along ${along}`);
+  }
+});
+
+test("spawnPoint stays within ARENA expanded by margin", () => {
+  const w = make(), m = 20;
+  w.player.x = 5; w.player.y = 5;
+  for (const edge of [0, 1, 2, 3]) for (const along of [0, 0.5, 1]) {
+    const q = spawnPoint(w, edge, along, m);
+    assert.ok(q.x >= -m && q.x <= ARENA.w + m && q.y >= -m && q.y <= ARENA.h + m, `edge ${edge} along ${along}`);
+  }
+});
+
+test("a player in a corner still gets spawns outside view when the arena allows", () => {
+  const w = make();
+  w.player.x = 5; w.player.y = 5;
+  for (const edge of [0, 1, 2, 3]) for (const along of [0, 0.5, 1]) {
+    assert.ok(!inView(w.player, spawnPoint(w, edge, along, 12)), `edge ${edge} along ${along}`);
+  }
 });

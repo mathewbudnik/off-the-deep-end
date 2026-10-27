@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, startTier, update } from "../src/world.js";
+import { createWorld, startTier, update, ARENA } from "../src/world.js";
 import { AUGMENTS } from "../src/augments.js";
 import { buildDay, podOffers } from "../src/daily.js";
 import { shopPrice } from "../src/economy.js";
@@ -39,7 +39,7 @@ test("podSchedule is seeded, has 7 entries, some null, at within [4,18]", () => 
       specs++;
       assert.ok(e.at >= 4 && e.at <= 18);
       assert.equal(e.candidates.length, 6);
-      for (const c of e.candidates) assert.ok(c.x >= POD.radius && c.x <= 360 - POD.radius && c.y >= POD.radius && c.y <= 640 - POD.radius);
+      for (const c of e.candidates) assert.ok(c.x >= POD.radius && c.x <= ARENA.w - POD.radius && c.y >= POD.radius && c.y <= ARENA.h - POD.radius);
     }
   }
   assert.ok(nulls > 0 && specs > 0);
@@ -129,7 +129,7 @@ test("buying an unaffordable offer is refused and costs nothing", () => {
 test("a closed pod cannot be bought from", () => {
   const w = make();
   w.player.x = 10; w.player.y = 10;
-  landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 300, y: 500 }) }, podOffers(w.day.seedKey, 1));
+  landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: ARENA.w - 60, y: 500 }) }, podOffers(w.day.seedKey, 1));
   w.wallet.coins = 1e6;
   land(w);
   assert.equal(buyFromPod(w, w.pod.offers[0]), false);
@@ -197,23 +197,23 @@ test("leaving closes the pod, and a remote buy is refused", () => {
 test("a landed pod starts flying from an edge and lands after 0.5 s", () => {
   const w = make();
   w.player.x = 10; w.player.y = 10;
-  const pod = landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 300, y: 500 }) }, []);
+  const pod = landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: ARENA.w - 60, y: 500 }) }, []);
   assert.equal(pod.state, "flying");
   assert.equal(pod.side, "right");
-  assert.deepEqual(pod.from, { x: 360, y: 500 });
+  assert.deepEqual(pod.from, { x: ARENA.w, y: 500 });
   assert.deepEqual(podPos(pod), pod.from);
   tickPod(w, 0.25);
   assert.equal(pod.state, "flying");
-  assert.ok(podPos(pod).x < 360 && podPos(pod).x > 300);
+  assert.ok(podPos(pod).x < ARENA.w && podPos(pod).x > ARENA.w - 60);
   tickPod(w, 0.25);
   assert.equal(pod.state, "landed");
-  assert.deepEqual(podPos(pod), { x: 300, y: 500 });
+  assert.deepEqual(podPos(pod), { x: ARENA.w - 60, y: 500 });
 });
 
 test("life does not tick while flying", () => {
   const w = make();
   w.player.x = 10; w.player.y = 10;
-  const pod = landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 300, y: 500 }) }, []);
+  const pod = landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: ARENA.w - 60, y: 500 }) }, []);
   tickPod(w, 0.4);
   assert.equal(pod.life, POD.life);
   tickPod(w, 0.1);
@@ -241,7 +241,7 @@ test("from-side is never the bottom edge", () => {
     for (const c of spec.candidates) {
       const pod = landPod(w, { ...spec, candidates: Array(6).fill(c) }, []);
       assert.ok(["top", "left", "right"].includes(pod.side));
-      assert.ok(pod.from.y < 640);
+      assert.ok(pod.from.y < ARENA.h);
       assert.deepEqual(pod, landPod(w, { ...spec, candidates: Array(6).fill(c) }, []), "deterministic");
     }
   }

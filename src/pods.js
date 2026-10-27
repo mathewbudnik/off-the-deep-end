@@ -5,17 +5,18 @@
 import { rngFor } from "./rng.js";
 import { shopBuy } from "./economy.js";
 import { FINAL_TIER } from "./waves.js";
+import { ARENA } from "./world.js";
 
 export const POD = { radius: 26, life: 6, clearance: 80, chance: 0.6 };
 export const ARRIVE_SECONDS = 0.5;
 const BAR_BAND = 560;
-const CANDIDATES = 6, AT_MIN = 4, AT_SPAN = 14, ARENA_W = 360, ARENA_H = 640;
+const CANDIDATES = 6, AT_MIN = 4, AT_SPAN = 14;
 
 function makeSpec(rng, tier) {
   const at = AT_MIN + rng() * AT_SPAN;
   const candidates = [];
   for (let i = 0; i < CANDIDATES; i++) {
-    candidates.push({ x: POD.radius + rng() * (ARENA_W - 2 * POD.radius), y: POD.radius + rng() * (ARENA_H - 2 * POD.radius) });
+    candidates.push({ x: POD.radius + rng() * (ARENA.w - 2 * POD.radius), y: POD.radius + rng() * (ARENA.h - 2 * POD.radius) });
   }
   return { tier, at, candidates };
 }
@@ -38,7 +39,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 // The breach: the nearest of the top, left and right edges (never the bottom; a landing in the bottom band, under the pod bar, uses the top). Geometry only, no rng.
 function entry({ x, y }) {
   if (y > BAR_BAND) return { side: "top", from: { x, y: 0 } };
-  const d = [[y, "top", { x, y: 0 }], [x, "left", { x: 0, y }], [ARENA_W - x, "right", { x: ARENA_W, y }]].reduce((a, b) => (b[0] < a[0] ? b : a));
+  const d = [[y, "top", { x, y: 0 }], [x, "left", { x: 0, y }], [ARENA.w - x, "right", { x: ARENA.w, y }]].reduce((a, b) => (b[0] < a[0] ? b : a));
   return { side: d[1], from: d[2] };
 }
 
