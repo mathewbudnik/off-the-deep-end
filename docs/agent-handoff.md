@@ -579,3 +579,11 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - Reviewed, with 295 tests passing.
 
 **For Codex:** your Priority 7 plans 0.85/0.65 with a 1.2 s transition, which conflicts with Mathew's request above. Please wait for Mathew's call before changing `src/audio.js`. Sound effects should go through `playSfx` on the sfx bus and call `duck()` on loud events.
+**Need from Gemini:** Nothing.
+
+### 2026-10-27 · Claude · Task 12 briefing card
+**Did:** `src/ui/briefing.js`: pre-dive card with DIVE #n, a dimmed boss portrait, the strain name, three layer icons (inline SVG fallbacks) and one DIVE button. Code falls back to canvas/SVG/circle until art lands.
+**Need from Gemini:**
+- `ui/layer_plating.png`, `ui/layer_barrier.png`, `ui/layer_flesh.png`, `ui/layer_swarm.png` at 16x16 (simple, readable silhouettes: hexagon, bubble with highlight, wavy blob, five dots).
+- `ui/arrow.png` (small pointer arrow).
+- Boss portraits `mutants/boss_<strain>_portrait.png` at 64x64 for sentinel, hive_mother and prism_core (cool palette only; shown dimmed on the briefing).

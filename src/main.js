@@ -11,6 +11,7 @@ import { NumberPool } from "./render/numbers.js";
 import { REACTIONS } from "./reactions.js";
 import { showLab, showReel, ensureStyle, h, applyUiArt } from "./ui/lab.js";
 import { showResult } from "./ui/result.js";
+import { showBriefing } from "./ui/briefing.js";
 import { showFinalChoice } from "./ui/final.js";
 import { PALETTE } from "./render/palette.js";
 import { loadAssets, settleOrTimeout } from "./render/assets.js";
@@ -97,7 +98,7 @@ function sync() {
   screen = null;
   readInput.enabled = shown === "fight" || shown === "endless";
   if (shown === "briefing") {
-    screen = showPlaceholder(ui, "BRIEFING", "DIVE", () => { game.dive(); sync(); }); // Task 12 builds the real briefing
+    screen = showBriefing(ui, game.day, () => { game.dive(); sync(); });
   } else if (shown === "lab") {
     screen = showLab(ui, game.day, (id) => { game.release(id); flashHero(); sync(); startLoop(); });
   } else if (shown === "reel") {
@@ -117,15 +118,6 @@ function sync() {
 
 // Whitens the hero briefly after a pick (drawHero reads world.pickFlashT).
 function flashHero() { if (game.world) game.world.pickFlashT = game.world.t; }
-
-function showPlaceholder(root, title, label, onTap) {
-  const box = h("div", "dl dl-final");
-  const btn = h("button", "dl-btn", label);
-  btn.addEventListener("click", () => { box.remove(); onTap(); });
-  box.append(h("div", "dl-title", title), btn);
-  root.appendChild(box);
-  return { destroy: () => box.remove() };
-}
 
 function showLocked() {
   if (game.result) return showResult(ui, game.result, { note: "Come back tomorrow" });

@@ -7,7 +7,7 @@ import { ensureStyle, h, formatTime } from "./lab.js";
 
 export { formatTime };
 
-const STRAIN_NAMES = { sentinel: "THE SENTINEL", hive_mother: "THE HIVE MOTHER", prism_core: "THE PRISM CORE" };
+export const STRAIN_NAMES = { sentinel: "THE SENTINEL", hive_mother: "THE HIVE MOTHER", prism_core: "THE PRISM CORE" };
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 // The day's boss, its layers, the intended counter (strong element for each of the first two layers)
