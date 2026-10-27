@@ -33,13 +33,14 @@ import { onDash, resolveHit, applyDamage, tickEffects } from "./combat.js";
 import { podOffers } from "./daily.js";
 import { endlessPod, landPod, podSchedule, tickPod } from "./pods.js";
 import { challengeSchedule, endTierChallenge, startChallenge, tickChallenge } from "./challenges.js";
-import { ENEMY_TYPES, FINAL_TIER, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
+import { ENEMY_TYPES, FINAL_TIER, OPENING_PACK, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
 
 export const ARENA = { w: 360, h: 640 };
 const EVENT_CAP = 300, EVENT_CAP_SMALL = 64, KILL_LOG_CAP = 64;
-const PLAYER_RADIUS = 10, SHOT_SPEED = 520, ENEMY_SHOT_SPEED = 180;
+const PLAYER_HURT = 9, PLAYER_PUSH = 8, SHOT_SPEED = 520, ENEMY_SHOT_SPEED = 180;
 // One arena diagonal bounds flight time; the margin allows hits on enemies entering at an edge.
 const SHOT_RANGE = Math.hypot(ARENA.w, ARENA.h), SHOT_MARGIN = 32;
+const DART_LEN = 18, DART_W = 6; // player dart attack capsule (handoff 4.1); the shot point is its centre
 const AIM_CONE_COS = Math.cos((25 * Math.PI) / 180); // Paradigm 2 front-arc magnetism: ±25° of the swim heading
 const DASH_TIME = 0.18, DASH_SPEED = 3.2, IFRAMES = 0.3;
 export const FLINCH_SECONDS = 0.08, KNOCKBACK = 4;
@@ -101,6 +102,10 @@ export function startTier(world, tier) {
   clearField(world);
   world.cap = world.plan.cap;
   world.spawnAcc = world.plan.burst;
+  if (tier === 1) { // Floor 1 opens on frame 0 with the swarmer pack rushing from the bulkheads, in place of the random burst
+    world.spawnAcc = 0;
+    for (const s of OPENING_PACK) spawnEnemy(world, s.type, world.plan.hpMult, world.plan.dmgMult, s.edge, s.along);
+  }
   world.player.hp = world.player.maxHp;
   world.state = "fight";
 }
@@ -267,13 +272,14 @@ function stepShots(world, dt) {
     if (s.done || !(speed > 0) || !Number.isFinite(speed) || !Number.isFinite(s.x) || !Number.isFinite(s.y) || !(s.life > 0) || !Number.isFinite(s.life)) {
       s.done = true; continue;
     }
-    const travelT = Math.min(dt, s.life), dx = s.vx * travelT, dy = s.vy * travelT;
+    const travelT = Math.min(dt, s.life), tip = (DART_LEN - DART_W) / 2;
+    const dx = s.vx * travelT + (s.vx / speed) * tip, dy = s.vy * travelT + (s.vy / speed) * tip; // sweep the capsule's front core
     const lengthSq = dx * dx + dy * dy;
     let t = null, first = Infinity;
     for (const e of world.enemies) {
       if (!alive(e)) continue;
       const px = e.x - s.x, py = e.y - s.y;
-      const outside = px * px + py * py - e.radius * e.radius;
+      const r = e.radius + DART_W / 2, outside = px * px + py * py - r * r;
       let entry = 0;
       if (outside > 0) {
         if (lengthSq === 0) continue;
@@ -283,8 +289,8 @@ function stepShots(world, dt) {
       }
       if (entry >= 0 && entry <= 1 && entry < first) { first = entry; t = e; }
     }
-    s.x += dx * (t ? first : 1);
-    s.y += dy * (t ? first : 1);
+    s.x += t ? dx * first : s.vx * travelT;
+    s.y += t ? dy * first : s.vy * travelT;
     s.life -= dt;
     if (t) {
       resolveHit(attacker, t, world.stats.damage, world);
@@ -304,7 +310,7 @@ function stepShots(world, dt) {
   const p = world.player;
   for (const s of world.enemyShots) {
     s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
-    if (Math.hypot(s.x - p.x, s.y - p.y) <= PLAYER_RADIUS + 3) { hurtPlayer(world, s.dmg); s.life = 0; }
+    if (Math.hypot(s.x - p.x, s.y - p.y) <= PLAYER_HURT + 3) { hurtPlayer(world, s.dmg); s.life = 0; }
   }
   world.enemyShots = world.enemyShots.filter((s) => s.life > 0);
 }
@@ -363,11 +369,35 @@ function stepAllies(world, dt) {
   }
 }
 
+// Pushboxes: enemies shove each other apart and are pushed off the player (who is never moved). A dashing player passes through.
+function separate(world) {
+  const p = world.player, es = world.enemies.filter(alive);
+  const push = (e) => ENEMY_TYPES[e.type].push ?? e.radius;
+  for (let i = 0; i < es.length; i++) {
+    const a = es[i];
+    for (let j = i + 1; j < es.length; j++) {
+      const b = es[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), overlap = push(a) + push(b) - d;
+      if (overlap <= 0 || !(d > 0)) continue;
+      const k = overlap / (2 * d);
+      a.x -= dx * k; a.y -= dy * k; b.x += dx * k; b.y += dy * k;
+    }
+    if (world.dashLeft > 0) continue;
+    const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy), overlap = push(a) + PLAYER_PUSH - d;
+    if (overlap > 0 && d > 0) { a.x += (dx / d) * overlap; a.y += (dy / d) * overlap; }
+  }
+}
+
 function contactDamage(world, dt) {
+  const p = world.player;
   for (const e of world.enemies) {
-    if (!alive(e) || ENEMY_TYPES[e.type].ranged || dist(e, world.player) > e.radius + PLAYER_RADIUS) continue;
-    if (!e.mode || e.mode === "chase") hurtPlayer(world, e.dmg * dt);
-    else if (e.mode === "lunge" && !e.hitThisLunge && !(e.stunT > 0)) { e.hitThisLunge = true; hurtPlayer(world, ENEMY_TYPES[e.type].lunge.damage * e.dmgMult); }
+    const def = ENEMY_TYPES[e.type], d = dist(e, p);
+    if (!alive(e) || def.ranged) continue;
+    if (e.mode === "lunge") { // the lunge hits a cone.length reach in front of the lunger, once per lunge
+      const ahead = (p.x - e.x) * e.lx + (p.y - e.y) * e.ly >= 0;
+      if (ahead && d <= def.lunge.cone + PLAYER_HURT && !e.hitThisLunge && !(e.stunT > 0)) { e.hitThisLunge = true; hurtPlayer(world, def.lunge.damage * e.dmgMult); }
+    } else if (!e.mode || e.mode === "chase") {
+      if (d <= e.radius + PLAYER_HURT) hurtPlayer(world, e.dmg * dt);
+    }
   }
 }
 
@@ -380,6 +410,7 @@ export function update(world, dt, input) {
   movePlayer(world, dt, input);
   spawnWave(world, dt);
   moveEnemies(world, dt);
+  separate(world);
   autoFire(world, dt);
   stepShots(world, dt);
   stepAllies(world, dt);

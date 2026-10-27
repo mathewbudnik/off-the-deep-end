@@ -391,7 +391,7 @@ test("shot metadata starts empty and advances only on actual player fire", () =>
   assert.equal(w.shotN, 0);
   assert.equal(w.lastShotT, -Infinity);
   assert.equal(w.player.backpedaling, false);
-  w.spawnAcc = 0; w.lungerAcc = 0;
+  w.enemies = []; w.spawnAcc = 0; w.lungerAcc = 0; // clear the floor-1 opener
   w.plan = { ...w.plan, spawnRate: () => 0, lungerRate: () => 0 };
   w.fireT = 1 / w.stats.fireRate;
   update(w, DT, idle);
@@ -501,7 +501,7 @@ test("a swept dart hits the first living intercept even when it crosses the whol
 test("swept collision orders circle entry points rather than enemy centers", () => {
   const { w, e: target } = feedbackWorld("swarmer", 300, 100);
   const grazing = spawnEnemy(w, "swarmer", 1, 1, 0, 0);
-  Object.assign(grazing, { x: 100, y: 109, speedMult: 0 });
+  Object.assign(grazing, { x: 100, y: 112, speedMult: 0 });
   const first = spawnEnemy(w, "swarmer", 1, 1, 0, 0);
   Object.assign(first, { x: 105, y: 100, speedMult: 0 });
   shootAt(w, target, 0, 100);
@@ -510,7 +510,7 @@ test("swept collision orders circle entry points rather than enemy centers", () 
 });
 
 test("a dart misses enemies outside its straight swept path", () => {
-  const { w, e } = feedbackWorld("swarmer", 100, 110);
+  const { w, e } = feedbackWorld("swarmer", 100, 114); // 1 px outside hurtbox 10 + capsule half-width 3
   w.fireT = -1e9;
   w.shots.push({ x: 0, y: 100, vx: 520, vy: 0, target: e });
   update(w, 0.3, idle);
@@ -546,7 +546,7 @@ test("darts expire after one arena diagonal of flight", () => {
 });
 
 test("an expiring dart cannot hit beyond its remaining lifetime", () => {
-  const { w, e } = feedbackWorld("swarmer", 120, 100);
+  const { w, e } = feedbackWorld("swarmer", 130, 100); // capsule tip after 0.01 s reaches 111.2, hurtbox+3 starts at 117
   w.fireT = -1e9;
   w.shots.push({ x: 100, y: 100, vx: 520, vy: 0, life: 0.01, target: e });
   update(w, 0.1, idle);
@@ -643,4 +643,60 @@ test("kill and dash event lists are trimmed to 64", () => {
   for (let i = 0; i < 100; i++) { w.events.kills.push({}); w.events.dash.push({}); }
   update(w, DT, idle);
   assert.equal(w.events.kills.length, 64); assert.equal(w.events.dash.length, 64);
+});
+
+test("floor 1 opens on frame 0 with 5 swarmers at the bulkheads and no random burst", () => {
+  const w = make();
+  assert.equal(w.enemies.length, 5);
+  assert.ok(w.enemies.every((e) => e.type === "swarmer"));
+  assert.ok(w.enemies.every((e) => e.x < 0 || e.x > 360 || e.y < 0 || e.y > 640), "all at an arena edge");
+  assert.equal(w.spawnAcc, 0);
+  update(w, DT, idle);
+  assert.equal(w.enemies.length, 5);
+});
+
+test("the opener rushes the player: the pack closes in within 3 s", () => {
+  const w = god(make());
+  const near = () => w.enemies.filter((e) => Math.hypot(e.x - w.player.x, e.y - w.player.y) < 160).length;
+  assert.equal(near(), 0);
+  w.plan.spawnRate = () => 0;
+  run(w, 3);
+  assert.ok(near() + w.kills >= 4, `${near()} near, ${w.kills} killed`);
+});
+
+test("pushboxes: enemies separate from each other and from the player, not while dashing", () => {
+  const w = god(make());
+  w.plan.spawnRate = () => 0; w.plan.lungerRate = () => 0; w.spawnAcc = 0; w.enemies = []; w.shots = [];
+  w.stats.fireRate = 1e-9; w.fireT = 0;
+  const a = spawnEnemy(w, "swarmer", 1e9, 0), b = spawnEnemy(w, "swarmer", 1e9, 0);
+  a.x = b.x = 100; a.y = 100; b.y = 101;
+  w.player.x = 300; w.player.y = 600;
+  update(w, 1e-6, idle);
+  assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 18 - 1e-6);
+  a.x = w.player.x; a.y = w.player.y - 1;
+  update(w, 1e-6, idle);
+  assert.ok(Math.hypot(a.x - w.player.x, a.y - w.player.y) >= 9 + 8 - 1e-6);
+});
+
+test("dart capsule: a shot grazing 3 px outside the hurtbox still hits", () => {
+  const w = god(make());
+  w.plan.spawnRate = () => 0; w.plan.lungerRate = () => 0; w.spawnAcc = 0; w.enemies = []; w.shots = [];
+  const e = spawnEnemy(w, "swarmer", 1e9, 0);
+  e.x = 200; e.y = 100 + 10 + 2.5; e.speedMult = 0; // hurtbox edge 2.5 px off the line of fire
+  w.shots.push({ x: 100, y: 100, vx: 520, vy: 0, life: 2 });
+  w.stats.fireRate = 1e-9; w.fireT = 0;
+  const hp = e.hp;
+  run(w, 0.3);
+  assert.ok(e.hp < hp);
+});
+
+test("lunge hits a player inside the 26 px cone ahead of the lunger", () => {
+  const w = god(make());
+  w.plan.spawnRate = () => 0; w.plan.lungerRate = () => 0; w.spawnAcc = 0; w.enemies = []; w.shots = [];
+  const e = spawnEnemy(w, "lunger", 1e9, 1);
+  Object.assign(e, { mode: "lunge", modeT: 1, lx: 0, ly: 1, hitThisLunge: false, x: w.player.x, y: w.player.y - 34 });
+  const hp = w.player.hp; w.iframes = 0;
+  update(w, 1e-6, idle);
+  assert.ok(e.hitThisLunge);
+  assert.ok(w.player.hp < hp);
 });

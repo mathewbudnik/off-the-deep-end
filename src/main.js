@@ -52,7 +52,7 @@ style.textContent = `
 @keyframes dl-banner{0%{transform:scale(.6);opacity:0}12%{transform:scale(1.15);opacity:1}25%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}
 .dl.dl-final{justify-content:center;align-items:center;gap:12px;background:${PALETTE.term.panel}D9}
 .dl-final .dl-btn{min-width:220px}
-.dl-mute-btn{position:fixed;top:calc(96px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));z-index:999;min-width:32px;min-height:32px;pointer-events:auto;
+.dl-mute-btn{position:absolute;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:999;min-width:32px;min-height:32px;pointer-events:auto;
   background:${PALETTE.term.panel}D9;color:${PALETTE.hero.hi};border:1px solid ${PALETTE.hero.main}66;
   border-radius:4px;font:700 13px system-ui,sans-serif;padding:4px 8px;cursor:pointer;line-height:1.2;
   box-shadow:0 2px 8px rgba(0,0,0,0.5);user-select:none;-webkit-user-select:none;transition:opacity .2s,background .2s}
@@ -74,13 +74,16 @@ muteBtn.addEventListener("click", (e) => {
   updateMuteBtn();
 });
 updateMuteBtn();
-document.body.appendChild(muteBtn);
+(cv.parentElement || document.body).appendChild(muteBtn);
 
 let dpr = 1, view = computeView(1, 1);
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
-  cv.width = Math.round(window.innerWidth * dpr);
-  cv.height = Math.round(window.innerHeight * dpr);
+  const rect = typeof cv.getBoundingClientRect === "function" ? cv.getBoundingClientRect() : null;
+  const w = rect && rect.width > 0 ? rect.width : (window.innerWidth || 360);
+  const h = rect && rect.height > 0 ? rect.height : (window.innerHeight || 640);
+  cv.width = Math.round(w * dpr);
+  cv.height = Math.round(h * dpr);
   view = computeView(cv.width, cv.height);
   if (game.world) frame(0);
 }

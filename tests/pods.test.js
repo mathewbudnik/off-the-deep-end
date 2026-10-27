@@ -76,6 +76,7 @@ test("update lands the tier's pod at its time, and clearField removes it", () =>
   const key = keys(60).find((k) => podSchedule(k)[0]);
   const w = make(key);
   w.bonusMaxHp = 1e9;
+  update(w, DT, idle); w.player.hp = w.player.maxHp; // survive the floor-1 opener
   w.plan.spawnRate = () => 0;
   const at = w.pods[0].at;
   while (w.tierT < at - 0.05) update(w, DT, idle);

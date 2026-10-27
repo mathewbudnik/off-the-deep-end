@@ -196,7 +196,7 @@ test('ENEMY_TYPES is exactly swarmer, runner, lunger, marked, boss with the requ
     assert.ok(Number.isInteger(e.coins) && e.coins > 0, `${name}.coins`);
     assert.ok(Number.isInteger(e.xp) && e.xp > 0, `${name}.xp`);
   }
-  assert.deepEqual(ENEMY_TYPES.lunger.lunge, { range: 140, windup: 0.6, speed: 430, time: 0.32, recover: 0.9, damage: 22 });
+  assert.deepEqual(ENEMY_TYPES.lunger.lunge, { range: 140, windup: 0.6, speed: 430, time: 0.32, recover: 0.9, damage: 22, cone: 26 });
   assert.equal(ENEMY_TYPES.marked.flees, true);
 });
 
@@ -225,4 +225,12 @@ test('no enemy is mint or warm', () => {
     assert.ok(h < 140 || h > 175, `${name} is mint (hue ${h.toFixed(1)})`);
     assert.ok(!(h <= 45 && s > 0.5), `${name} is warm (hue ${h.toFixed(1)}, sat ${s.toFixed(2)})`);
   }
+});
+
+test('hurtboxes and pushboxes match handoff 4.1', () => {
+  const box = (t) => [ENEMY_TYPES[t].radius, ENEMY_TYPES[t].push];
+  assert.deepEqual(box('swarmer'), [10, 9]);
+  assert.deepEqual(box('runner'), [8, 7]);
+  assert.deepEqual(box('lunger'), [14, 12]);
+  assert.equal(ENEMY_TYPES.lunger.lunge.cone, 26);
 });

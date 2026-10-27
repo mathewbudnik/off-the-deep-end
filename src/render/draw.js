@@ -255,11 +255,26 @@ export function draw(ctx, world, view, pool, fx, shake) {
   if (fx) fxDraw(ctx, fx, world, "floor");
   drawEffects(ctx, world);
   drawMarkers(ctx, world);
+  ctx.save();
+  ctx.fillStyle = PALETTE.world.abyss;
+  ctx.globalAlpha = 0.35;
+  if (world.player && world.player.hp > 0) {
+    ctx.save(); ctx.translate(world.player.x, world.player.y + 11); ctx.scale(1, 0.45);
+    circle(ctx, 0, 0, 11); ctx.fill(); ctx.restore();
+  }
+  for (const e of world.enemies) {
+    if (e.dead) continue;
+    ctx.save(); ctx.translate(e.x, e.y + e.radius * 0.7); ctx.scale(1, 0.45);
+    circle(ctx, 0, 0, e.radius * 0.95); ctx.fill(); ctx.restore();
+  }
+  ctx.restore();
   for (const e of world.enemies) drawEnemy(ctx, world, e);
-  ctx.fillStyle = PALETTE.hero.hi;
-  for (const s of world.shots) { circle(ctx, s.x, s.y, 3); ctx.fill(); }
-  ctx.fillStyle = PALETTE.danger;
-  for (const s of world.enemyShots) { circle(ctx, s.x, s.y, 3.5); ctx.fill(); }
+  const ps = getSheet("hero/shot_player");
+  if (ps) { for (const s of world.shots) drawSprite(ctx, "hero/shot_player", frameAt(ps, world.t), s.x, s.y, { scale: 1.5 }); }
+  else { ctx.fillStyle = PALETTE.hero.hi; for (const s of world.shots) { circle(ctx, s.x, s.y, 3); ctx.fill(); } }
+  const es = getSheet("hero/shot_enemy");
+  if (es) { for (const s of world.enemyShots) drawSprite(ctx, "hero/shot_enemy", frameAt(es, world.t), s.x, s.y, { scale: 1.5 }); }
+  else { ctx.fillStyle = PALETTE.danger; for (const s of world.enemyShots) { circle(ctx, s.x, s.y, 3.5); ctx.fill(); } }
   ctx.fillStyle = PALETTE.hero.hi;
   for (const h of world.helpers) { circle(ctx, h.x, h.y, 4); ctx.fill(); }
   drawHero(ctx, world);

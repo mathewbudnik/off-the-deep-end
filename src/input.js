@@ -26,17 +26,23 @@ export function createInput(el) {
 
   const onPointerDown = (e) => {
     if (e.pointerType === "mouse" || !readInput.enabled) return;
-    const left = e.clientX < window.innerWidth * 0.6;
+    const r = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth };
+    const cx = e.clientX - (r.left || 0), cy = e.clientY - (r.top || 0);
+    const left = cx < (r.width || window.innerWidth) * 0.6;
     if (left && stickId === null) {
       stickId = e.pointerId;
-      stick = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
+      stick = { x0: cx, y0: cy, x: cx, y: cy };
     } else {
       dashQueued = true;
     }
     e.preventDefault();
   };
   const onPointerMove = (e) => {
-    if (e.pointerId === stickId && stick) { stick.x = e.clientX; stick.y = e.clientY; }
+    if (e.pointerId === stickId && stick) {
+      const r = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : { left: 0, top: 0 };
+      stick.x = e.clientX - (r.left || 0);
+      stick.y = e.clientY - (r.top || 0);
+    }
   };
   const onPointerEnd = (e) => {
     if (e.pointerId === stickId) { stickId = null; stick = null; }

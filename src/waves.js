@@ -67,13 +67,18 @@ export const ENDLESS_HARD_AFTER = 180;
 const LUNGER_SHARE = 0.4; // lunger spawns per second as a share of the grunt rate, added on top of it
 
 // Mutant colours from the art-spec palette (src/render/palette.js): muted violets and greys, never mint or warm.
+// radius is the hurtbox (shots, contact); push is the pushbox (separation, defaults to radius); lunge.cone is the lunge reach (handoff 4.1).
 export const ENEMY_TYPES = {
-  swarmer: { hp: 25, speed: 75, damage: 8, radius: 9, coins: 1, xp: 1, colour: "#6F5A86" },
-  runner: { hp: 18, speed: 115, damage: 6, radius: 7, coins: 1, xp: 2, colour: "#5E6B8A" },
-  lunger: { hp: 30, speed: 55, damage: 6, radius: 10, coins: 2, xp: 3, colour: "#9C93B5", lunge: { range: 140, windup: 0.6, speed: 430, time: 0.32, recover: 0.9, damage: 22 } },
+  swarmer: { hp: 25, speed: 75, damage: 8, radius: 10, push: 9, coins: 1, xp: 1, colour: "#6F5A86" },
+  runner: { hp: 18, speed: 115, damage: 6, radius: 8, push: 7, coins: 1, xp: 2, colour: "#5E6B8A" },
+  lunger: { hp: 30, speed: 55, damage: 6, radius: 14, push: 12, coins: 2, xp: 3, colour: "#9C93B5", lunge: { range: 140, windup: 0.6, speed: 430, time: 0.32, recover: 0.9, damage: 22, cone: 26 } },
   marked: { hp: 120, speed: 70, damage: 0, radius: 11, coins: 10, xp: 5, colour: "#B08F8A", flees: true },
   boss: { hp: 900, speed: 45, damage: 25, radius: 34, coins: 25, xp: 50, colour: "#4D3F63" },
 };
+
+// Floor 1 opener: 5 swarmers placed at the bulkheads on frame 0 ([edge, along] as spawnEnemy: 0 left, 1 right, 2 top, 3 bottom).
+// Fixed positions, so the opener draws nothing from spawnRng. The first one comes from the top, into the starting heading.
+export const OPENING_PACK = [[2, 0.5], [0, 0.3], [1, 0.3], [0, 0.7], [1, 0.7]].map(([edge, along]) => ({ type: "swarmer", edge, along }));
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
