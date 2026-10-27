@@ -1,5 +1,5 @@
 // Reel screen: the shared 3-card slot-reel for the opening draft, between-floor picks and endless rewards. Cards spin, lock left to right, one tap picks.
-// Also hosts the shared UI helpers (style injection, formatTime, countdown, timeBar, cardText) used by shop, result, reward and the final choice.
+// Also hosts the shared UI helpers (style injection, formatTime, countdown, timeBar, cardText) used by the pod bar, result and the final choice.
 // Every screen is a glowing station terminal (scanlines, glow, flicker-on); frame, button and rarity-tile art arrive via CSS variables once the sheets load.
 // No DOM access at import time, so Node tests can import this module.
 import { getAugment } from "../augments.js";
@@ -72,8 +72,8 @@ export const TERMINAL_CSS = `
 @keyframes dl-on{0%{opacity:0}30%{opacity:.85}45%{opacity:.25}65%{opacity:1}80%{opacity:.7}100%{opacity:1}}
 .dl-lab{padding:calc(8px + env(safe-area-inset-top,0px)) calc(10px + env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px))}
 @keyframes dl-reel{from{transform:translateY(-4px);opacity:.55}to{transform:translateY(4px);opacity:1}}
-.dl-draft{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-items:stretch}
-.dl-draft .dl-card{position:relative;min-width:0;background:var(--panel);border:2px solid var(--common);border-radius:10px;padding:10px 6px;
+.dl-draft{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-items:center;align-content:center}
+.dl-draft .dl-card{position:relative;min-width:0;max-height:260px;min-height:200px;margin:12px 0;background:var(--panel);border:2px solid var(--common);border-radius:10px;padding:10px 6px;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;cursor:pointer;overflow:hidden;
   box-shadow:0 0 14px ${PALETTE.term.text}33;transition:transform .12s,box-shadow .12s}
 .dl-draft .dl-card.rare{border-color:var(--rare)}
@@ -90,7 +90,7 @@ export const TERMINAL_CSS = `
 @keyframes dl-pulse{to{transform:scale(1.06);box-shadow:0 0 22px ${PALETTE.hope.orange}}}
 .dl-tip{position:absolute;left:10px;right:10px;bottom:16px;background:var(--bg);border:2px solid var(--ink);border-radius:8px;padding:8px 10px;
   font-size:12px;white-space:pre-wrap;text-align:center;pointer-events:none;z-index:2}
-@keyframes dl-lock{0%{transform:scale(1.1);box-shadow:0 0 0 4px var(--accent)}100%{transform:scale(1)}}
+@keyframes dl-lock{0%{box-shadow:0 0 0 6px var(--accent)}100%{box-shadow:0 0 14px ${PALETTE.term.text}33}}
 @media (prefers-reduced-motion:reduce){.dl,.dl-podbar,.dl-bar.low i,.dl-draft .revealing .dl-ic,.dl-draft .dl-card.lock,.dl-draft .dl-card.pulse{animation:none}}
 .dl-has-frame .dl{border:8px solid transparent;border-image:var(--dl-frame) 8 fill/8px stretch;box-shadow:none;image-rendering:pixelated}
 .dl *{box-sizing:border-box}
@@ -103,8 +103,8 @@ export const TERMINAL_CSS = `
 .dl-hint{text-align:center;color:var(--dim);font-size:12px}
 .dl-ic{display:inline-flex;align-items:center;justify-content:center;flex:none;border:2px solid ${PALETTE.term.text};border-radius:6px;background:${PALETTE.world.abyss} var(--tile,none) center/100% 100% no-repeat;
   image-rendering:pixelated;line-height:1;text-shadow:none}
-.dl-ic.s1{width:32px;height:32px;font-size:18px}.dl-ic.s2{width:60px;height:60px;font-size:30px}
-.dl-ic img{image-rendering:pixelated}.dl-ic.s1 img{width:24px;height:24px}.dl-ic.s2 img{width:48px;height:48px}
+.dl-ic.s1{width:32px;height:32px;font-size:18px}.dl-ic.s2{width:60px;height:60px;font-size:30px}.dl-ic.s3{width:84px;height:84px;font-size:44px}
+.dl-ic img{image-rendering:pixelated}.dl-ic.s1 img{width:24px;height:24px}.dl-ic.s2 img{width:48px;height:48px}.dl-ic.s3 img{width:72px;height:72px}
 .dl-ic.rare{border-color:${PALETTE.hope.pink}}.dl-ic.prismatic{border-color:${PALETTE.hope.peach}}.dl-ic.mythic{border-color:${PALETTE.hope.orange}}
 .dl-has-tiles .dl-ic{border-color:transparent}
 .dl-has-tiles .dl-ic.common{--tile:var(--dl-tile-common)}.dl-has-tiles .dl-ic.rare{--tile:var(--dl-tile-rare)}
@@ -178,22 +178,29 @@ export function showReel(root, { offers, owned, title, labels }, onPick) {
   let done = false;
   let revealing = offers.length > 0 && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   let reelTimer = null, pressTimer = null, pressed = false, tip = null;
-  const timers = [];
+  const timers = [], autoTimers = [];
+  let armed = false;
 
   const screen = h("div", "dl dl-lab");
   const grid = h("div", "dl-draft");
   screen.append(h("div", "dl-title", title), grid);
   root.appendChild(screen);
 
-  const hideTip = () => { clearTimeout(pressTimer); tip?.remove(); tip = null; };
+  const hideTip = () => {
+    clearTimeout(pressTimer);
+    if (!tip) return;
+    tip.remove(); tip = null;
+    if (!done && armed) armAuto(); // auto-pick restarts when the tooltip closes
+  };
   const showTip = (id) => {
     hideTip();
+    disarmAuto(); // the auto-pick waits while the tooltip is open
     const c = AUGMENT_COPY[id], a = getAugment(id);
     tip = h("div", "dl-tip", [c?.headline, c?.flavor, a.line].filter(Boolean).join("\n"));
     screen.appendChild(tip);
   };
 
-  const cardIcon = (id) => { const a = getAugment(id), ic = iconEl(id, a.tier, 2); ic.setAttribute("aria-hidden", "true"); return ic; };
+  const cardIcon = (id) => { const a = getAugment(id), ic = iconEl(id, a.tier, 3); ic.setAttribute("aria-hidden", "true"); return ic; };
   const cards = offers.map((id, i) => {
     const a = getAugment(id), lvl = owned.get(id) || 0, el = AUGMENT_ELEMENT_MAP[id];
     const c = h("div", `dl-card ${a.tier}`);
@@ -229,15 +236,20 @@ export function showReel(root, { offers, owned, title, labels }, onPick) {
     clearInterval(reelTimer);
     clearTimeout(pressTimer);
     for (const t of timers) clearTimeout(t);
+    disarmAuto();
     screen.remove();
   }
 
   // After the last lock: pulse the middle card, then take it.
+  function disarmAuto() { for (const t of autoTimers.splice(0)) clearTimeout(t); }
   function armAuto() {
+    armed = true;
+    disarmAuto();
     for (const c of cards) c.setAttribute("aria-disabled", "false");
     const mid = cards[1] ?? cards[0], id = offers[cards[1] ? 1 : 0];
-    timers.push(setTimeout(() => mid.classList.add("pulse"), PULSE_MS));
-    timers.push(setTimeout(() => choose(id), AUTO_MS));
+    mid.classList.remove("pulse");
+    autoTimers.push(setTimeout(() => mid.classList.add("pulse"), PULSE_MS));
+    autoTimers.push(setTimeout(() => choose(id), AUTO_MS));
   }
 
   if (!offers.length) {

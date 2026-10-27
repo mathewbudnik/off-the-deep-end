@@ -4,7 +4,7 @@ import { buildDay, DRAFT_BRANCHES } from "../src/daily.js";
 import { counterIds } from "../src/offers.js";
 import { getAugment } from "../src/augments.js";
 import { createMusic } from "../src/audio.js";
-import { showReel, DRAFT_LABELS, DRAFT_LOCK_MS, REEL_TICK_MS, PULSE_MS, AUTO_MS } from "../src/ui/lab.js";
+import { TERMINAL_CSS, showReel, DRAFT_LABELS, DRAFT_LOCK_MS, REEL_TICK_MS, PULSE_MS, AUTO_MS } from "../src/ui/lab.js";
 import { ELEMENT_COLOUR } from "../src/render/palette.js";
 import { AUGMENT_ELEMENT_MAP } from "../src/elements.js";
 
@@ -283,4 +283,27 @@ test("0 offers renders Continue which calls onPick(null)", (t) => {
   event(btn, "click", { detail: 1 });
   assert.deepEqual(lab.releases, [null]);
   assert.equal(lab.pending.size, 0);
+});
+
+test("cards size to content: grid centres them, no stretch, capped height, lock pop does not scale", () => {
+  const rule = (sel) => TERMINAL_CSS.match(new RegExp(`${sel.replace(/[.]/g, "\\.")}\\{([^}]*)\\}`))[1];
+  const grid = rule(".dl-draft"), card = rule(".dl-draft .dl-card");
+  assert.ok(!/stretch/.test(grid) && /align-items:center/.test(grid));
+  assert.ok(/max-height:\d+px/.test(card));
+  assert.ok(!/scale\(1\.1\)/.test(TERMINAL_CSS.match(/@keyframes dl-lock\{.*\}\}?/)[0]), "lock pop must not overflow onto the title");
+});
+
+test("the auto-pick pauses while the tooltip is open and restarts when it closes", (t) => {
+  const lab = setup(t);
+  ready(lab);
+  lab.advance(3000);
+  event(lab.cards[0], "pointerdown", {});
+  lab.advance(450);
+  lab.advance(AUTO_MS * 2); // tooltip held open far past the auto-pick
+  assert.equal(lab.releases.length, 0);
+  event(lab.cards[0], "pointerup", {});
+  lab.advance(AUTO_MS - 10);
+  assert.equal(lab.releases.length, 0, "full countdown restarts");
+  lab.advance(10);
+  assert.deepEqual(lab.releases, [lab.day.draft[1]]);
 });
