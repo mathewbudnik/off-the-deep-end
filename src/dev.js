@@ -4,7 +4,7 @@ import { AUGMENTS } from "./augments.js";
 import { ensureStyle, h } from "./ui/lab.js";
 import { startTier, startEndless, refreshStats } from "./world.js";
 import { landPod, endlessPod } from "./pods.js";
-import { podOffers } from "./daily.js";
+import { podOffers } from "./offers.js";
 import { CHALLENGE_TYPES, CHALLENGE_DEFS, challengeSchedule, startChallenge } from "./challenges.js";
 import { applyDamage } from "./combat.js";
 
@@ -128,7 +128,7 @@ export function showDevKit(root, { game, sync, startLoop }) {
     row(
       btn("Spawn pod", live((w) => {
         const spec = { ...(w.pods.find(Boolean) ?? endlessPod(w.day.seedKey, w.tier)), tier: w.tier };
-        landPod(w, spec, podOffers(w.day.seedKey, w.tier, []));
+        landPod(w, spec, podOffers(w.day, w.picks, w.tier, 0, w.owned));
         w.podLanded = true; // the tier's natural pod must not replace it
       })),
       btn("Kill all", live((w) => { for (const e of [...w.enemies]) applyDamage(w, e, 1e12, { source: "augment" }); })),

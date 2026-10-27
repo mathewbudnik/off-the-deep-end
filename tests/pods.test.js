@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createWorld, startTier, update, ARENA } from "../src/world.js";
 import { AUGMENTS } from "../src/augments.js";
-import { buildDay, podOffers } from "../src/daily.js";
+import { buildDay } from "../src/daily.js";
+import { podOffers } from "../src/offers.js";
 import { shopPrice } from "../src/economy.js";
 import { rngFor } from "../src/rng.js";
 import { FINAL_TIER } from "../src/waves.js";
@@ -22,7 +23,7 @@ const opened = () => {
   const w = make();
   const spec = { tier: 1, at: 0, candidates: Array(6).fill({ x: 200, y: 300 }) };
   w.player.x = 200; w.player.y = 300;
-  landPod(w, spec, podOffers(w.day.seedKey, 1));
+  landPod(w, spec, podOffers(w.day, w.picks, 1, 0, w.owned));
   land(w);
   tickPod(w, DT);
   return w;
@@ -89,20 +90,6 @@ test("update lands the tier's pod at its time, and clearField removes it", () =>
   assert.equal(w.pod, null, "only one pod lands per tier");
 });
 
-test("podOffers are 3 distinct real augments and avoid the following shop's offers", () => {
-  const real = new Set(AUGMENTS.map((a) => a.id));
-  for (const k of keys(100)) {
-    const day = buildDay(k);
-    for (let t = 1; t < FINAL_TIER; t++) {
-      const o = podOffers(day.seedKey, t, day.shops[t - 1]);
-      assert.equal(new Set(o).size, 3);
-      for (const id of o) { assert.ok(real.has(id)); assert.ok(!day.shops[t - 1].includes(id)); }
-    }
-    assert.equal(podOffers(day.seedKey, 12).length, 3);
-  }
-  assert.deepEqual(podOffers("x", 2), podOffers("x", 2));
-});
-
 test("buyFromPod charges shopPrice at the current tier and consumes the pod; a second buy is refused", () => {
   const w = opened();
   const [a, b] = w.pod.offers;
@@ -129,7 +116,7 @@ test("buying an unaffordable offer is refused and costs nothing", () => {
 test("a closed pod cannot be bought from", () => {
   const w = make();
   w.player.x = 10; w.player.y = 10;
-  landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: ARENA.w - 60, y: 500 }) }, podOffers(w.day.seedKey, 1));
+  landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: ARENA.w - 60, y: 500 }) }, podOffers(w.day, w.picks, 1, 0, w.owned));
   w.wallet.coins = 1e6;
   land(w);
   assert.equal(buyFromPod(w, w.pod.offers[0]), false);
@@ -138,7 +125,7 @@ test("a closed pod cannot be bought from", () => {
 test("pod opens on the first tick inside", () => {
   const w = make();
   w.player.x = 200; w.player.y = 300;
-  landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 200, y: 300 }) }, podOffers(w.day.seedKey, 1));
+  landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 200, y: 300 }) }, podOffers(w.day, w.picks, 1, 0, w.owned));
   assert.equal(w.pod.open, false);
   land(w);
   tickPod(w, DT);
@@ -224,7 +211,7 @@ test("life does not tick while flying", () => {
 test("a flying pod cannot open or sell", () => {
   const w = make();
   w.player.x = 200; w.player.y = 300;
-  landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 200, y: 300 }) }, podOffers(w.day.seedKey, 1));
+  landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 200, y: 300 }) }, podOffers(w.day, w.picks, 1, 0, w.owned));
   tickPod(w, 0.2);
   assert.equal(w.pod.open, false);
   w.wallet.coins = 1e6;

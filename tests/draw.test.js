@@ -7,7 +7,7 @@ import { rngFor } from "../src/rng.js";
 import { CHALLENGE_TYPES, CHALLENGE_DEFS, startChallenge } from "../src/challenges.js";
 import { landPod } from "../src/pods.js";
 import { TIER_SECONDS } from "../src/waves.js";
-import { podOffers } from "../src/daily.js";
+import { podOffers } from "../src/offers.js";
 import { draw, computeView, challengeHudText, breachPoints, breachFrame, edgeArrows } from "../src/render/draw.js";
 
 const make = () => {
@@ -56,7 +56,7 @@ test("draw runs on a fresh world, a world with each challenge type active, a pod
   const e = spawnEnemy(l, "lunger", 1, 1);
   for (const [mode, modeT] of [["windup", 0.3], ["lunge", 0.1], ["recover", 0.5]]) { Object.assign(e, { mode, modeT, lx: 1, ly: 0 }); run(l); }
   const p = make();
-  landPod(p, { tier: 1, at: 0, candidates: Array(6).fill({ x: 200, y: 300 }) }, podOffers(p.day.seedKey, 1));
+  landPod(p, { tier: 1, at: 0, candidates: Array(6).fill({ x: 200, y: 300 }) }, podOffers(p.day, p.picks, 1, 0, p.owned));
   run(p);
   p.pod.open = true; p.pod.life = 1; run(p);
   const n = make();

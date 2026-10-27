@@ -5,7 +5,6 @@ import { REACTIONS } from "../src/reactions.js";
 import { PALETTE } from "../src/render/palette.js";
 
 const lab = await import("../src/ui/lab.js");
-const shop = await import("../src/ui/shop.js");
 const result = await import("../src/ui/result.js");
 const pod = await import("../src/ui/pod.js");
 const reward = await import("../src/ui/reward.js");
@@ -16,14 +15,12 @@ const { shareText } = result;
 
 test("ui modules import in Node without touching the DOM", () => {
   assert.equal(typeof lab.showLab, "function");
-  assert.equal(typeof shop.showShop, "function");
   assert.equal(typeof result.showResult, "function");
   assert.equal(typeof pod.showPodBar, "function");
   assert.equal(typeof reward.showReward, "function");
 });
 
-test("SHOP_SECONDS is 8, CHOICE_SECONDS 5, REWARD_SECONDS 6", async () => {
-  assert.equal(shop.SHOP_SECONDS, 8);
+test("CHOICE_SECONDS is 5, REWARD_SECONDS 6", async () => {
   assert.equal(reward.REWARD_SECONDS, 6);
   assert.equal((await import("../src/ui/final.js")).CHOICE_SECONDS, 5);
 });
@@ -32,14 +29,6 @@ test("countdown clamps and returns frac", () => {
   assert.deepEqual(countdown(0, 0, 8), { left: 8, frac: 1 });
   assert.deepEqual(countdown(0, 4000, 8), { left: 4, frac: 0.5 });
   assert.deepEqual(countdown(0, 99999, 8), { left: 0, frac: 0 });
-});
-
-test("shopSecondsLeft counts down and clamps at 0", () => {
-  const { shopSecondsLeft } = shop;
-  assert.equal(shopSecondsLeft(0, 0), 8);
-  assert.equal(shopSecondsLeft(0, 7001), 1);
-  assert.equal(shopSecondsLeft(0, 8000), 0);
-  assert.equal(shopSecondsLeft(0, 99999), 0);
 });
 
 test("formatTime gives m:ss", () => {

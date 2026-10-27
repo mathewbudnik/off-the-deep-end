@@ -30,7 +30,7 @@ import { rngFor } from "./rng.js";
 import { buildStats } from "./augments.js";
 import { coinScale, createRunWallet } from "./economy.js";
 import { onDash, resolveHit, applyDamage, tickEffects } from "./combat.js";
-import { podOffers } from "./daily.js";
+import { podOffers } from "./offers.js";
 import { endlessPod, landPod, podSchedule, tickPod } from "./pods.js";
 import { challengeSchedule, endTierChallenge, startChallenge, tickChallenge } from "./challenges.js";
 import { ENEMY_TYPES, FINAL_TIER, OPENING_PACK, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
@@ -450,7 +450,7 @@ export function update(world, dt, input) {
   const pspec = world.podSpec;
   if (!world.podLanded && pspec && world.tierT >= pspec.at) {
     world.podLanded = true;
-    landPod(world, pspec, podOffers(world.day.seedKey, world.tier, world.endless ? [] : world.day.shops[world.tier - 1] ?? []));
+    landPod(world, pspec, podOffers(world.day, world.picks, world.tier, 0, world.owned));
   }
   tickPod(world, dt);
   world.enemies = world.enemies.filter(alive);

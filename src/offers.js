@@ -1,0 +1,96 @@
+// Offers on the middle path: every reel, pod and reward offer is seeded by the day plus the ordered picks so far,
+// so the same day and the same picks always show the same cards, and a different pick changes what comes next.
+//   Synergy lean   : slot 0 draws from ids that link to what the player already owns (reaction partner or shared element).
+//   Counter guarantee: reels 1-3 always hold an id strong against that floor's boss layer when one is left to offer.
+import { AUGMENTS, TIERS, getAugment } from "./augments.js";
+import { weightsFor } from "./daily.js";
+import { AUGMENT_ELEMENT_MAP, ELEMENTS, calculateDamage } from "./elements.js";
+import { BOSS_LAYERS, bossForDay } from "./bosses.js";
+import { REACTIONS } from "./reactions.js";
+import { rngFor, pick, shuffle } from "./rng.js";
+import { pickType } from "./waves.js";
+
+const idsOf = (tier) => AUGMENTS.filter((a) => a.tier === tier).map((a) => a.id);
+const level = (owned, id) => owned.get(id) || 0;
+
+// Ids that complete a reaction with an owned id, or share a non-kinetic element with one. Never an owned level-3 id.
+export function linkedIds(owned) {
+  const out = new Set();
+  for (const [id, lvl] of owned) {
+    if (lvl < 1) continue;
+    for (const r of REACTIONS) if (r.needs.includes(id)) for (const other of r.needs) if (other !== id) out.add(other);
+    const el = AUGMENT_ELEMENT_MAP[id];
+    if (el && el !== ELEMENTS.KINETIC) for (const a of AUGMENTS) if (AUGMENT_ELEMENT_MAP[a.id] === el) out.add(a.id);
+  }
+  for (const id of [...out]) if (!getAugment(id) || level(owned, id) >= 3) out.delete(id);
+  return out;
+}
+
+// Ids whose element is strong against boss layer `layerIndex` of the day's boss strain.
+export function counterIds(dayKey, layerIndex) {
+  const layer = BOSS_LAYERS[bossForDay(dayKey)][layerIndex];
+  const out = new Set();
+  for (const a of AUGMENTS) {
+    const el = AUGMENT_ELEMENT_MAP[a.id];
+    if (el && calculateDamage(el, layer, 1).isStrong) out.add(a.id);
+  }
+  return out;
+}
+
+// One id from `pool` (already filtered), rarity chosen by `weights` among the rarities present.
+function drawOne(rng, weights, pool) {
+  const left = {};
+  for (const t of TIERS) if (pool.some((id) => getAugment(id).tier === t)) left[t] = weights[t];
+  if (!Object.keys(left).length) return null;
+  const tier = pickType(rng, left);
+  return pick(rng, pool.filter((id) => getAugment(id).tier === tier));
+}
+
+// Up to 3 distinct offers: lean slot first, then weighted draws, then shuffled. Returns { out, lean } (lean = the leaned id).
+function build(rng, weights, owned, repair) {
+  const valid = (id) => getAugment(id) && level(owned, id) < 3;
+  const linked = linkedIds(owned);
+  const out = [];
+  let lean = null;
+  const linkedPool = AUGMENTS.map((a) => a.id).filter((id) => linked.has(id) && valid(id));
+  if (linkedPool.length) { lean = drawOne(rng, weights, linkedPool); out.push(lean); }
+  while (out.length < 3) {
+    const id = drawOne(rng, weights, AUGMENTS.map((a) => a.id).filter((x) => valid(x) && !out.includes(x)));
+    if (id == null) break;
+    out.push(id);
+  }
+  const shuffled = shuffle(rng, out);
+  return repair ? repair(shuffled, { rng, linked, lean, valid }) : shuffled;
+}
+
+// Reel `n` (1-5 between floors, or "e"+k): the 3-card draft after a cleared floor.
+export function reelOffers(day, picks, n, owned) {
+  const rng = rngFor(day.seedKey, "reel" + n + "|" + picks.join(","));
+  const weights = weightsFor(Math.min(typeof n === "number" ? n : 5, 5) - 1);
+  const counterLayer = n === 1 || n === 2 || n === 3 ? n - 1 : -1;
+  return build(rng, weights, owned, counterLayer < 0 ? null : (offers, { rng: r, linked, lean, valid }) => {
+    const counters = counterIds(day.key, counterLayer);
+    if (offers.some((id) => counters.has(id))) return offers;
+    const pool = [...counters].filter((id) => valid(id) && !offers.includes(id));
+    if (!pool.length) return offers;
+    // Replace the last slot that is not linked; failing that, the last slot that is not the lean card.
+    let at = -1;
+    for (let i = offers.length - 1; i >= 0 && at < 0; i--) if (!linked.has(offers[i])) at = i;
+    for (let i = offers.length - 1; i >= 0 && at < 0; i--) if (offers[i] !== lean) at = i;
+    const out = [...offers];
+    out[at] = pick(r, pool);
+    return out;
+  });
+}
+
+// Drop-pod offers in tier `tier`, pod number `podIndex` (same lean, no counter rule).
+export function podOffers(day, picks, tier, podIndex, owned) {
+  const rng = rngFor(day.seedKey, "pod" + tier + "#" + podIndex + "|" + picks);
+  return build(rng, weightsFor(Math.min(tier - 1, 4)), owned);
+}
+
+// Endless boss reward `k` (last-floor weights).
+export function rewardOffers(day, picks, k, owned) {
+  const rng = rngFor(day.seedKey, "reward" + k + "|" + picks);
+  return build(rng, weightsFor(4), owned);
+}

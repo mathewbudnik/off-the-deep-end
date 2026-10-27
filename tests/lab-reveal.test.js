@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildDay, DRAFT_BRANCHES } from "../src/daily.js";
+import { counterIds } from "../src/offers.js";
 import { getAugment } from "../src/augments.js";
 import { createMusic } from "../src/audio.js";
 import { showLab, DRAFT_LABELS, DRAFT_LOCK_MS, REEL_TICK_MS } from "../src/ui/lab.js";
@@ -108,7 +109,7 @@ test("the draft shows exactly three cards: day.draft in branch order with labels
   assert.equal(lab.cards.length, 3);
   lab.cards.forEach((card, i) => {
     const a = getAugment(lab.day.draft[i]);
-    assert.ok(DRAFT_BRANCHES[i].includes(a.id));
+    assert.ok(DRAFT_BRANCHES[i].includes(a.id) || (i === 0 && counterIds(lab.day.key, 0).has(a.id)));
     assert.equal(card.querySelector(".br").textContent, DRAFT_LABELS[i]);
     assert.equal(card.querySelector(".nm").textContent, a.name);
     assert.equal(card.querySelector(".ln").textContent, a.line);

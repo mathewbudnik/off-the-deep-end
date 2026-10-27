@@ -6,7 +6,8 @@
 //   endless --boss dies--> finalChoice --chooseEndless(true)--> reward --takeReward(id|null)--> endless (healed REWARD_HEAL).
 // The attempt is spent in release(), before the first fight. The run keeps the key it was created with.
 // result = { key, build: id[], tierReached, cleared, clearTime?, endless?: { tier, bosses }, reactions: name[] }
-import { buildDay, rewardOffers } from "./daily.js";
+import { buildDay } from "./daily.js";
+import { reelOffers, rewardOffers } from "./offers.js";
 import { hash, mulberry } from "./rng.js";
 import { REACTIONS } from "./reactions.js";
 import { createWorld, resumeEndless, startEndless, startTier, takePick, update } from "./world.js";
@@ -59,7 +60,7 @@ export function createGame(key, storage, { rngSeed } = {}) {
     const w = game.world;
     update(w, dt, input);
     if (w.state === "dead") finish(w.clearTime != null);
-    else if (w.state === "tierClear") { game.reelOffers = []; game.state = "reel"; }
+    else if (w.state === "tierClear") { game.reelOffers = reelOffers(game.day, w.picks, w.tier, game.owned); game.state = "reel"; }
     else if (w.state === "finalClear" || w.state === "bossClear") game.state = "finalChoice";
   };
 
@@ -75,7 +76,7 @@ export function createGame(key, storage, { rngSeed } = {}) {
     if (game.state !== "finalChoice") return;
     const w = game.world;
     if (!go) finish(true);
-    else if (w.endless) { game.rewardOffers = rewardOffers(game.day.seedKey, w.bossesBeaten, game.owned); game.state = "reward"; }
+    else if (w.endless) { game.rewardOffers = rewardOffers(game.day, w.picks, "e" + w.bossesBeaten, game.owned); game.state = "reward"; }
     else { startEndless(w); game.state = "endless"; }
   };
 

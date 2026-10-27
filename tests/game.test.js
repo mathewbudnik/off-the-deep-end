@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createGame } from "../src/game.js";
 import { createStorage } from "../src/storage.js";
 import { FINAL_TIER } from "../src/waves.js";
-import { rewardOffers } from "../src/daily.js";
+import { rewardOffers } from "../src/offers.js";
 
 const KEY = "2026-10-24";
 const DT = 0.05;
@@ -103,13 +103,13 @@ test("tier clear goes to reel; takeReel(id) starts the next tier and logs the pi
   const g = started();
   playTo(g, "reel");
   assert.equal(g.world.tier, 1);
-  assert.deepEqual(g.reelOffers, []);
-  g.reelOffers = [g.day.draft[1]]; // Task 6 fills real offers
-  g.takeReel(g.day.draft[1]);
+  assert.ok(g.reelOffers.length >= 1 && g.reelOffers.length <= 3);
+  const offered = [...g.reelOffers], first = offered[0];
+  g.takeReel(first);
   assert.equal(g.state, "fight");
   assert.equal(g.world.tier, 2);
-  assert.equal(g.owned.get(g.day.draft[1]), 1);
-  assert.deepEqual(g.world.pickLog.at(-1), { source: "reel", offers: [g.day.draft[1]], pick: g.day.draft[1] });
+  assert.equal(g.owned.get(first), 1);
+  assert.deepEqual(g.world.pickLog.at(-1), { source: "reel", offers: offered, pick: first });
 });
 
 test("takeReel(null) logs a skip and continues", () => {
@@ -209,7 +209,7 @@ test("takeReward(null) still heals and resumes", () => {
 test("rewardOffers never contains a level-3 augment", () => {
   const g = started();
   playToEndlessBossClear(g);
-  for (const id of rewardOffers(KEY, 2, new Map()).concat(rewardOffers(KEY, 3, new Map()))) g.owned.set(id, 3);
+  for (const id of rewardOffers(g.day, [], "e2", new Map()).concat(rewardOffers(g.day, [], "e3", new Map()))) g.owned.set(id, 3);
   g.chooseEndless(true);
   for (const id of g.rewardOffers) assert.ok((g.owned.get(id) || 0) < 3, id);
   g.takeReward(g.rewardOffers[0] ?? null);
