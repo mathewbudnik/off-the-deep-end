@@ -1,5 +1,5 @@
 // The mutating hero (art-spec section 4): base suit + stage damage layers + up to 2 augment pieces per body slot, drawn as a paper doll.
-// heroLayers is pure (no asset lookups); drawHero skips any sheet that isn't loaded and falls back to the mint circle plus a dot per occupied slot.
+// heroLayers is pure (no asset lookups); drawHero skips any stage/piece sheet that isn't loaded, and falls back to a mint circle if the base suit isn't.
 import { getAugment } from "../augments.js";
 import { PALETTE } from "./palette.js";
 import { getSheet, drawSprite } from "./assets.js";
@@ -12,8 +12,6 @@ const LEVEL_SCALE = [1, 1, 1.15, 1.3];
 const LEVEL_GLOW = [0, 0, 0.18, 0.32];
 const FEET = 14; // hero sprite anchor is at the feet; the hit circle is centred on the player
 const SECOND_OFFSET = [3, 2]; // world units, so a slot's second piece doesn't cover the first
-const DOT_AT = { back: [-9, -2], legs: [0, 10], armL: [-11, 2], aura: [0, 3], armR: [11, 2], helmet: [0, -11] };
-const DOT_COLOUR = { back: PALETTE.hero.tank, legs: PALETTE.hero.shade, armL: PALETTE.hero.tankShade, aura: PALETTE.hero.glint, armR: PALETTE.hero.hi, helmet: PALETTE.hero.visor };
 const FALLBACK_BASE = { frameW: 64, frameH: 64, frames: 1, anchor: [32, 60] };
 const shotState = new WeakMap(); // World -> WeakMap<Player, last observed shotN>; never written onto the sim.
 const SHOT_WINDOW = 0.1;
@@ -96,20 +94,17 @@ export function heroLayers(owned, anim = "idle") {
 }
 
 // Sheet to draw for an animation: "hit" may be named flinch; anything missing falls back to idle.
-function baseSheet(anim) {
-  const names = anim === "hit" ? ["hero/hero_s0_hit", "hero/hero_s0_flinch"] : [`hero/hero_s0_${anim}`];
-  for (const n of [...names, "hero/hero_s0_idle"]) if (getSheet(n)) return n;
+function baseSheet(anim, skin = "diver") {
+  const prefix = skin === "octo" && getSheet("hero/hero_octo_idle") ? "hero/hero_octo_" : "hero/hero_s0_";
+  const names = anim === "hit" ? [`${prefix}hit`, `${prefix}flinch`] : [`${prefix}${anim}`];
+  for (const n of [...names, `${prefix}idle`, "hero/hero_s0_idle"]) if (getSheet(n)) return n;
   return null;
 }
 
-function fallback(ctx, p, layers) {
+function fallback(ctx, p) {
   ctx.fillStyle = PALETTE.hero.main;
   ctx.beginPath(); ctx.arc(p.x, p.y, 10, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = PALETTE.hero.hi; ctx.lineWidth = 2; ctx.stroke();
-  for (const slot of new Set(layers.filter((l) => l.kind === "piece").map((l) => l.slot))) {
-    ctx.fillStyle = DOT_COLOUR[slot];
-    ctx.beginPath(); ctx.arc(p.x + DOT_AT[slot][0], p.y + DOT_AT[slot][1], 2.5, 0, Math.PI * 2); ctx.fill();
-  }
 }
 
 const DEFAULT_AT = { helmet: [0.5, 0.12], armL: [0.25, 0.5], armR: [0.75, 0.5], back: [0.5, 0.45], legs: [0.5, 0.85], aura: [0.5, 0.5] }; // fractions of the frame
@@ -177,24 +172,20 @@ export function drawHero(ctx, world) {
     // Smooth 2 Hz pulse in simulation time; drawSprite multiplies this alpha for every layer.
     ctx.globalAlpha *= reducedMotion ? 0.55 : 0.775 - 0.225 * Math.cos(world.t * Math.PI * 4);
   }
-  const baseName = baseSheet(anim.name), base = baseName && getSheet(baseName);
+  const skin = world.skin || "diver";
+  const baseName = baseSheet(anim.name, skin), base = baseName && getSheet(baseName);
   const flip = world.facing[0] < 0, fx = p.x, fy = p.y + FEET;
   const frame = base ? heroFrame(base, anim, p.backpedaling) : 0;
-  if (!base) fallback(ctx, p, layers);
+  if (!base) fallback(ctx, p);
   else {
     const seen = {};
     for (const l of layers) {
       if (l.kind === "base") { drawSprite(ctx, baseName, frame, fx, fy, { flip }); continue; }
       const sheet = getSheet(l.name);
-      if (!sheet && l.kind === "stage") continue;
+      if (!sheet) continue; // stage/piece art not delivered yet: draw nothing rather than a floating dot
       const k = l.kind === "piece" ? seen[l.slot] = (seen[l.slot] || 0) + 1 : 1;
       const at = pieceAnchor(base, frame, l.slot, flip), off = k > 1 ? SECOND_OFFSET : [0, 0];
       const x = fx + at[0] + off[0] * (flip ? -1 : 1), y = fy + at[1] + off[1];
-      if (!sheet) {
-        ctx.fillStyle = DOT_COLOUR[l.slot];
-        ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI * 2); ctx.fill();
-        continue;
-      }
       const f = heroFrame(sheet, anim, p.backpedaling), scale = LEVEL_SCALE[l.level] ?? 1.3;
       drawSprite(ctx, l.name, f, x, y, { flip, scale });
       if (l.level >= 2) {

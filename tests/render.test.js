@@ -428,7 +428,7 @@ test("drawHero fallback pulses smoothly at 2 Hz in world time without consuming 
     drawHero(ctx, w);
     assert.deepEqual(w, before);
     const alpha = ctx.calls.find((c) => c.op === "fill").alpha;
-    assert.ok(ctx.calls.some((c) => c.op === "arc" && c.args[2] === 2.5), "mutation fallback remains visible");
+    assert.ok(!ctx.calls.some((c) => c.op === "arc" && c.args[2] === 2.5), "no floating mutation dots");
     assert.ok(ctx.calls.some((c) => c.op === "rect"), "weapon fallback remains visible");
     for (const c of ctx.calls) near(c.alpha, alpha);
     return alpha;
@@ -514,8 +514,7 @@ test("drawHero loaded sheets preserve attachments, reverse only walks, and use o
         assert.equal(piece[0].args[1], body.args[1]);
         const x = left ? 89 + i : 111 - i, y = 201 - i;
         near(piece[0].matrix[4], x); near(piece[0].matrix[5], y);
-        const dot = ctx.calls.find((c) => c.op === "arc" && c.args[2] === 2.5);
-        assert.deepEqual(dot.args.slice(0, 2), [x + (left ? -3 : 3), y + 2], "second piece offset is preserved");
+        assert.ok(!ctx.calls.some((c) => c.op === "arc"), "pieces without art draw nothing, not a floating dot");
         const gun = ctx.calls.find((c) => c.op === "rect");
         near(gun.matrix[4], x); near(gun.matrix[5], y);
       }
@@ -593,8 +592,7 @@ test("drawHero sprites share the pulse across body, stage, mutation glow, weapon
       const images = imagesFor(ctx, name); assert.equal(images.length, 2, "mutation retains body and glow passes");
       near(images[0].alpha, 0.8 * alpha); near(images[1].alpha, 0.8 * alpha * glow);
     }
-    const dot = ctx.calls.find((c) => c.op === "arc" && c.args[2] === 2.5);
-    assert.ok(dot, "missing mutation art keeps its identity dot"); near(dot.alpha, 0.8 * alpha);
+    assert.ok(!ctx.calls.some((c) => c.op === "arc"), "missing mutation art draws no floating dot");
     near(ctx.globalAlpha, 0.8);
     assert.equal(ctx.globalCompositeOperation, "source-over"); assert.equal(ctx.imageSmoothingEnabled, true);
   }
