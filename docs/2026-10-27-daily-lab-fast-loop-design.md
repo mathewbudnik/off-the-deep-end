@@ -34,7 +34,7 @@ Mathew's verdict on the current build [M]:
 | ~2:15 | **Boss**, about 45 s, 3 layers. [M] |
 | ~3:00 | Win: the spoiler-free "DIVE SOLVED" share card. Lose: the autopsy. [M] |
 
-The total is about 3 minutes [M]. That gives 5 floors (FINAL_TIER 5, was 8) of 25 s (was 30) [C]. Endless after the boss stays as in v2 §8, with tiers now 25 s [C].
+The total is about 3 minutes [M]. That gives 5 floors of 25 s (was 30) plus a boss floor, so FINAL_TIER is 6 (was 8) with tier 6 being the boss floor [C]. Endless after the boss stays as in v2 §8, with tiers now 25 s [C].
 
 ## 3. Camera and scale [M: camera follows]
 
