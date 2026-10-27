@@ -13,14 +13,14 @@ test("formatDamage formats small, comma and suffixed numbers", () => {
   assert.equal(formatDamage(12.6), "13");
 });
 
-test("NumberPool spawns, ages out and merges rapid hits on one target", () => {
+test("NumberPool spawns, ages out and merges rapid status ticks on one target", () => {
   const pool = new NumberPool();
-  pool.spawn({ targetId: 1, amount: 10, crit: false, source: "hit", x: 5, y: 5 });
-  pool.spawn({ targetId: 1, amount: 15, crit: false, source: "hit", x: 5, y: 5 });
+  pool.spawn({ targetId: 1, amount: 10, crit: false, source: "augment", tick: true, x: 5, y: 5 });
+  pool.spawn({ targetId: 1, amount: 15, crit: false, source: "augment", tick: true, x: 5, y: 5 });
   assert.equal(pool.items.length, 1);
   assert.equal(pool.items[0].amount, 25);
   pool.update(0.2);
-  pool.spawn({ targetId: 1, amount: 5, crit: false, source: "hit", x: 5, y: 5 });
+  pool.spawn({ targetId: 1, amount: 5, crit: false, source: "augment", tick: true, x: 5, y: 5 });
   assert.equal(pool.items.length, 2);
   pool.spawn({ targetId: 2, amount: 5, crit: true, source: "hit", x: 5, y: 5 });
   assert.equal(pool.items.length, 3);
@@ -48,4 +48,67 @@ test("numbers: strong tone draws larger than resist", () => {
   assert.ok(strong.size > plain.size && plain.size > resist.size);
   assert.equal(strong.fill, ELEMENT_COLOUR.plasma);
   assert.equal(resist.fill, PALETTE.term.dim);
+});
+
+import { mulberry } from "../src/rng.js";
+const recCtx = () => {
+  const fills = [], sizes = [];
+  return { fills, sizes, ctx: new Proxy({ fillText(t) { fills.push([t, this.fillStyle]); sizes.push(parseInt(/(\d+)px/.exec(this.font)[1], 10)); }, strokeText() {} },
+    { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } }) };
+};
+
+test("NumberPool does not merge two direct hits on one target", () => {
+  const pool = new NumberPool(mulberry(1));
+  pool.spawn({ targetId: 1, amount: 10, crit: false, source: "hit", x: 5, y: 5, element: "plasma" });
+  pool.spawn({ targetId: 1, amount: 15, crit: false, source: "hit", x: 5, y: 5, element: "cryo" });
+  assert.equal(pool.items.length, 2);
+});
+
+test("NumberPool still merges status ticks on one target within the window", () => {
+  const pool = new NumberPool(mulberry(1));
+  pool.spawn({ targetId: 1, amount: 3, crit: false, source: "augment", x: 5, y: 5, element: "plasma", tick: true });
+  pool.spawn({ targetId: 1, amount: 3, crit: false, source: "augment", x: 5, y: 5, element: "plasma", tick: true });
+  assert.equal(pool.items.length, 1);
+  assert.equal(pool.items[0].amount, 6);
+});
+
+test("NumberPool caps at 90, dropping the oldest", () => {
+  const pool = new NumberPool(mulberry(1));
+  for (let i = 0; i < 120; i++) pool.spawn({ targetId: i, amount: i + 1, crit: false, source: "hit", x: 0, y: 0 });
+  assert.equal(pool.items.length, 90);
+  assert.equal(pool.items[0].amount, 31);
+});
+
+test("crit number fill is PALETTE.crit and larger, with a CRIT! tag", () => {
+  const pool = new NumberPool(mulberry(1));
+  pool.spawn({ targetId: 1, amount: 99, crit: true, source: "hit", x: 5, y: 5, element: "plasma" });
+  pool.update(0.5);
+  const r = recCtx(); pool.draw(r.ctx);
+  assert.deepEqual(r.fills.find(([t]) => t === "99"), ["99", PALETTE.crit]);
+  assert.ok(r.fills.some(([t]) => t === "CRIT!"));
+  assert.ok(r.sizes[0] >= 20);
+});
+
+test("element number fill is ELEMENT_COLOUR[element]; no element is kinetic white", () => {
+  for (const el of ["plasma", "radiation", "nanites", "cryo", "gravity"]) {
+    const pool = new NumberPool(mulberry(1));
+    pool.spawn({ targetId: 1, amount: 7, crit: false, source: "hit", x: 5, y: 5, element: el });
+    pool.update(0.5);
+    const r = recCtx(); pool.draw(r.ctx);
+    assert.equal(r.fills[0][1], ELEMENT_COLOUR[el]);
+  }
+  const pool = new NumberPool(mulberry(1));
+  pool.spawn({ targetId: 1, amount: 7, crit: false, source: "hit", x: 5, y: 5 });
+  pool.update(0.5);
+  const r = recCtx(); pool.draw(r.ctx);
+  assert.equal(r.fills[0][1], ELEMENT_COLOUR.kinetic);
+});
+
+test("numbers launch on a seeded arc and fall under gravity", () => {
+  const a = new NumberPool(mulberry(7)), b = new NumberPool(mulberry(7));
+  for (const p of [a, b]) p.spawn({ targetId: 1, amount: 5, crit: false, source: "hit", x: 0, y: 0 });
+  assert.equal(a.items[0].vx, b.items[0].vx);
+  assert.ok(Math.abs(a.items[0].vx) <= 40 && a.items[0].vy === -90);
+  a.update(0.1);
+  assert.ok(a.items[0].vy > -90 && a.items[0].y < 0);
 });

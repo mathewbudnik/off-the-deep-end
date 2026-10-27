@@ -186,3 +186,29 @@ test("helpers and clones carry the owning augment's level factor (their shots sc
   assert.ok(helper(2).f > helper(1).f);
   assert.ok(clone(3).f > clone(2).f);
 });
+
+test("direct hit element cycles the build's non-kinetic elements by shotN (sorted)", () => {
+  const t = enemy("a", 50, 0, { hp: 1e6 });
+  const w = makeWorld({ owned: ["smoldering-spit", "frostbite-fang"], enemies: [t], stats: { crit: 0 } });
+  const seen = [];
+  for (let n = 0; n < 4; n++) { w.shotN = n; seen.push(resolveHit(attackerOf(w), t, 10, w).find((e) => e.source === "hit").element); }
+  assert.deepEqual(seen, ["cryo", "plasma", "cryo", "plasma"]);
+});
+
+test("kinetic-only build hits are kinetic", () => {
+  const t = enemy("a", 50, 0, { hp: 1e6 });
+  const w = makeWorld({ owned: ["rage-juice"], enemies: [t], stats: { crit: 0 } });
+  w.shotN = 3;
+  assert.equal(resolveHit(attackerOf(w), t, 10, w).find((e) => e.source === "hit").element, "kinetic");
+});
+
+test("burn ticks are plasma; augment hook damage uses its augment's element", () => {
+  const t = enemy("a", 50, 0, { hp: 1e6, status: { burn: { dps: 10, life: 3, acc: 0 } } });
+  const w = makeWorld({ enemies: [t] });
+  tickEffects(w, 0.5);
+  assert.equal(w.events.damage.at(-1).element, "plasma");
+  const t2 = enemy("b", 50, 0, { hp: 1e6 }), near = enemy("c", 90, 0, { hp: 1e6 });
+  const w2 = makeWorld({ owned: ["daisy-zapper"], enemies: [t2, near], stats: { crit: 0 } });
+  const aug = resolveHit(attackerOf(w2), t2, 10, w2).find((e) => e.source === "augment");
+  assert.equal(aug.element, "nanites");
+});

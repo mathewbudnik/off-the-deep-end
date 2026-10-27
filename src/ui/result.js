@@ -54,7 +54,7 @@ function solvedText(result) {
 export function shareText(result) {
   if (result.cleared) return solvedText(result);
   const icons = result.build.map((id) => getAugment(id)?.icon ?? "").join("") || "(none)";
-  return `Daily Lab ${result.key}\nBuild: ${icons}\nTier ${result.tierReached}`;
+  return `Daily Lab #${result.dive ?? result.key}\nBuild: ${icons}\nTier ${result.tierReached}`;
 }
 
 // Returns "shared" | "copied" | "cancelled" | "failed". Native share first, then clipboard, then execCommand.

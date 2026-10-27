@@ -100,10 +100,13 @@ test("augment icon falls back to emoji when no icon asset", () => {
   assert.deepEqual(seen, ["icons/icon_rage-juice"]);
 });
 
-test("terminal CSS includes scanlines, glow and flicker", () => {
+test("terminal CSS includes scanlines, comic outline and flicker", () => {
   const css = lab.TERMINAL_CSS;
   assert.match(css, /repeating-linear-gradient/);
-  assert.match(css, /text-shadow:[^;]*99/);
+  assert.match(css, /-webkit-text-stroke:2px var\(--ink\)/);
+  assert.match(css, /text-shadow:2px 2px 0 var\(--ink\)/);
+  assert.ok(!/text-shadow:[^;]*\d+px \d+px [1-9]\d*px/.test(css), "no blurred glow shadows");
+  assert.ok(css.includes("Pixelify Sans"));
   assert.match(css, /@keyframes dl-on/);
   assert.match(css, /animation:dl-on 180ms/);
   assert.ok(!css.includes(PALETTE.siren), "siren red is moving light only, never a solid UI colour");

@@ -14,6 +14,7 @@ import { showResult } from "./ui/result.js";
 import { showBriefing } from "./ui/briefing.js";
 import { showFinalChoice } from "./ui/final.js";
 import { PALETTE } from "./render/palette.js";
+import { FONT } from "./render/type.js";
 import { loadAssets, settleOrTimeout } from "./render/assets.js";
 import { createFx, fxEvents, fxUpdate } from "./render/fx.js";
 import { createCamera, updateCamera } from "./render/camera.js";
@@ -40,20 +41,20 @@ const cv = document.getElementById("cv");
 const ui = document.getElementById("ui");
 const ctx = cv.getContext("2d");
 const readInput = createInput(cv);
-const pool = new NumberPool();
+let pool = new NumberPool(); // replaced per world with a day-seeded one (arc velocities are never Math.random)
 cv.style.touchAction = "none";
 
 const style = document.createElement("style");
 style.textContent = `
-.dl-banner{position:absolute;left:0;right:0;top:30%;text-align:center;font:900 clamp(32px,10vw,64px)/1 system-ui,sans-serif;
-  color:${PALETTE.hope.orange};text-shadow:0 3px 0 ${PALETTE.world.abyss},0 0 24px ${PALETTE.hope.orange};letter-spacing:.04em;pointer-events:none;animation:dl-banner 1.5s ease-out forwards}
+.dl-banner{position:absolute;left:0;right:0;top:30%;text-align:center;font:700 clamp(32px,10vw,64px)/1 ${FONT};
+  color:${PALETTE.crit};paint-order:stroke fill;-webkit-text-stroke:6px ${PALETTE.ink};text-shadow:3px 3px 0 ${PALETTE.ink};letter-spacing:.04em;pointer-events:none;animation:dl-banner 1.5s ease-out forwards}
 @keyframes dl-banner{0%{transform:scale(.6);opacity:0}12%{transform:scale(1.15);opacity:1}25%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}
 .dl.dl-final{justify-content:center;align-items:center;gap:12px;background:${PALETTE.term.panel}D9}
 .dl-final .dl-btn{min-width:220px}
 .dl-mute-btn{position:absolute;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:999;min-width:32px;min-height:32px;pointer-events:auto;
-  background:${PALETTE.term.panel}D9;color:${PALETTE.hero.hi};border:1px solid ${PALETTE.hero.main}66;
-  border-radius:4px;font:700 13px system-ui,sans-serif;padding:4px 8px;cursor:pointer;line-height:1.2;
-  box-shadow:0 2px 8px rgba(0,0,0,0.5);user-select:none;-webkit-user-select:none;transition:opacity .2s,background .2s}
+  background:${PALETTE.term.panel}D9;color:${PALETTE.hero.hi};border:3px solid ${PALETTE.hero.main};
+  border-radius:0;font:700 13px ${FONT};padding:4px 8px;cursor:pointer;line-height:1.2;
+  box-shadow:3px 3px 0 ${PALETTE.ink};user-select:none;-webkit-user-select:none;transition:opacity .2s,background .2s}
 .dl-mute-btn:hover{background:${PALETTE.term.screen};border-color:${PALETTE.hero.hi}}`;
 document.head.appendChild(style);
 ensureStyle();
@@ -155,6 +156,7 @@ function frame(dt) {
   if (fxFor !== w) {
     freeze = { until: 0, lastAt: -1 };
     shake = null; lastHurtT = w.lastHurtT;
+    pool = new NumberPool(mulberry(hash(w.day.seedKey + "|numbers")));
     fx = createFx(hash(w.day.seedKey + "|fx")); cam = createCamera(w); shakeRng = mulberry(hash(w.day.seedKey + "|shake")); fxFor = w;
   }
   const now = performance.now() / 1000;

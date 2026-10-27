@@ -8,6 +8,7 @@ import { formatTime } from "../ui/lab.js";
 import { CHALLENGE_DEFS, EVENT_MAX } from "../challenges.js";
 import { POD, podPos } from "../pods.js";
 import { PALETTE } from "./palette.js";
+import { font, outlined } from "./type.js";
 import { drawHero } from "./hero.js";
 import { getSheet, drawSprite, SPRITE_K } from "./assets.js";
 import { frameAt, enemyAnim } from "./anim.js";
@@ -233,38 +234,37 @@ function drawEnemy(ctx, world, e) {
 // A win flashes the reward icon, a loss strikes the label. Visual only; the banner reads the event's start time, the flashes read world.hud.
 function drawChallengeHud(ctx, world) {
   const h = challengeHudText(world), c = world.challenge;
-  ctx.textBaseline = "top"; ctx.shadowColor = "rgba(0,0,0,0.9)"; ctx.shadowBlur = 3; ctx.font = "700 11px system-ui, sans-serif";
+  ctx.textBaseline = "top"; ctx.font = font(11);
   const age = c ? world.t - c.startT : Infinity;
   if (h && age >= 0 && age < BANNER_SECONDS) {
     const k = age / BANNER_SECONDS, s = 0.6 + 0.4 * Math.min(1, k * 3);
     ctx.save();
     ctx.translate(HUD_W / 2, HUD_H * 0.3); ctx.scale(s, s);
-    ctx.globalAlpha = 1 - k * k * k; ctx.fillStyle = c.type === "elite" ? PALETTE.danger : c.type === "vent" ? TEXT : GOLD;
-    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.shadowBlur = 8; ctx.font = "900 34px system-ui, sans-serif";
-    ctx.fillText(h.title, 0, 0);
-    ctx.font = "700 22px system-ui, sans-serif"; ctx.fillStyle = GOLD; ctx.fillText(REWARD_ICON[h.reward] ?? "", 0, -34);
+    ctx.globalAlpha = 1 - k * k * k;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(34);
+    outlined(ctx, h.title, 0, 0, PALETTE.crit, 34); // comic yellow banner
+    ctx.font = font(22); outlined(ctx, REWARD_ICON[h.reward] ?? "", 0, -34, PALETTE.crit, 22);
     ctx.restore();
-    ctx.textBaseline = "top"; ctx.shadowColor = "rgba(0,0,0,0.9)"; ctx.shadowBlur = 3;
+    ctx.textBaseline = "top";
   } else if (h) {
     ctx.strokeStyle = "rgba(0,0,0,0.5)"; ctx.lineWidth = 3; circle(ctx, 15, 50, 7); ctx.stroke();
     ctx.strokeStyle = GOLD; ctx.beginPath(); ctx.arc(15, 50, 7, -Math.PI / 2, -Math.PI / 2 + h.ring * Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = TEXT; ctx.textAlign = "left"; ctx.fillText(h.title, 28, 44);
+    ctx.textAlign = "left"; outlined(ctx, h.title, 28, 44, TEXT, 11);
     const w = ctx.measureText(h.title).width;
-    ctx.fillText(`${Math.ceil(h.timeLeft)}s`, 28 + w + 8, 44);
-    ctx.fillStyle = GOLD; ctx.fillText(REWARD_ICON[h.reward] ?? "", 28 + w + 34, 44);
+    outlined(ctx, `${Math.ceil(h.timeLeft)}s`, 28 + w + 8, 44, TEXT, 11);
+    outlined(ctx, REWARD_ICON[h.reward] ?? "", 28 + w + 34, 44, GOLD, 11);
   }
   const hud = world.hud, since = hud ? world.t - hud.since : Infinity;
   if (c && hud && since >= 0 && since < 1) {
     const def = CHALLENGE_DEFS[c.type];
-    ctx.textAlign = "center"; ctx.font = "700 18px system-ui, sans-serif";
-    if (hud.kind === "won") { ctx.fillStyle = GOLD; ctx.fillText(REWARD_ICON[c.reward] ?? "", HUD_W / 2, 90 - since * 12); }
+    ctx.textAlign = "center"; ctx.font = font(18);
+    if (hud.kind === "won") outlined(ctx, REWARD_ICON[c.reward] ?? "", HUD_W / 2, 90 - since * 12, GOLD, 18);
     else if (hud.kind === "failed") {
-      ctx.fillStyle = TEXT; ctx.fillText(def.label, HUD_W / 2, 90);
+      outlined(ctx, def.label, HUD_W / 2, 90, TEXT, 18);
       const w = ctx.measureText(def.label).width;
-      ctx.fillRect(HUD_W / 2 - w / 2, 99, w, 2);
+      ctx.fillStyle = TEXT; ctx.fillRect(HUD_W / 2 - w / 2, 99, w, 2);
     }
   }
-  ctx.shadowBlur = 0; ctx.shadowColor = "transparent";
 }
 
 // "GO" (endless: "TIER N · GO") scales in and fades out over GO_SECONDS of world time after a tier starts. Visual only.
@@ -274,23 +274,22 @@ function drawGo(ctx, world) {
   const k = age / GO_SECONDS;
   ctx.save();
   ctx.translate(HUD_W / 2, HUD_H * 0.35); ctx.scale(0.6 + 0.4 * Math.min(1, k * 3), 0.6 + 0.4 * Math.min(1, k * 3));
-  ctx.globalAlpha = 1 - k * k; ctx.fillStyle = GOLD; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.shadowColor = "rgba(0,0,0,0.9)"; ctx.shadowBlur = 8; ctx.font = "900 56px system-ui, sans-serif";
-  ctx.fillText(world.endless ? `TIER ${world.tier} · GO` : "GO", 0, 0);
+  ctx.globalAlpha = 1 - k * k; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(56);
+  outlined(ctx, world.endless ? `TIER ${world.tier} · GO` : "GO", 0, 0, PALETTE.crit, 56);
   ctx.restore();
 }
 
 function drawHud(ctx, world) {
   const p = world.player;
-  ctx.textBaseline = "top"; ctx.fillStyle = TEXT; ctx.font = "700 12px system-ui, sans-serif";
+  ctx.textBaseline = "top"; ctx.font = font(12);
   ctx.textAlign = "left";
-  ctx.fillText(world.endless ? `ENDLESS · Tier ${world.tier}` : world.tier >= FINAL_TIER ? "BOSS" : `FLOOR ${world.tier}/${FINAL_TIER - 1}`, 8, 8);
+  outlined(ctx, world.endless ? `ENDLESS · Tier ${world.tier}` : world.tier >= FINAL_TIER ? "BOSS" : `FLOOR ${world.tier}/${FINAL_TIER - 1}`, 8, 8, TEXT, 12);
   ctx.textAlign = "center";
   const left = world.endless ? world.endlessT : TIER_SECONDS - world.tierT;
-  ctx.fillText(formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), HUD_W / 2, 8);
+  outlined(ctx, formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), HUD_W / 2, 8, TEXT, 12);
   ctx.fillStyle = PALETTE.world.plate; ctx.fillRect(8, 26, 110, 7);
   ctx.fillStyle = PALETTE.hero.main; ctx.fillRect(8, 26, 110 * Math.max(0, p.hp / p.maxHp), 7);
-  ctx.textAlign = "left"; ctx.fillStyle = TEXT; ctx.fillText(`Lv ${p.level}`, 124, 23);
+  ctx.textAlign = "left"; outlined(ctx, `Lv ${p.level}`, 124, 23, TEXT, 12);
   const boss = world.enemies.find((e) => e.type === "boss");
   if (boss) {
     const gap = 2, seg = (HUD_W - 80 - gap * 2) / 3, cur = boss.boss ? boss.boss.phaseIndex : 0, frac = Math.max(0, boss.hp / boss.maxHp);
@@ -380,7 +379,8 @@ function drawArrows(ctx, world, view, cam) {
     ctx.save();
     ctx.translate(a.x, a.y); ctx.rotate(a.angle);
     ctx.fillStyle = a.tone === "danger" ? PALETTE.danger : PALETTE.hope.orange;
-    ctx.beginPath(); ctx.moveTo(r, 0); ctx.lineTo(-r, -r * 0.8); ctx.lineTo(-r, r * 0.8); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 3; ctx.lineJoin = "miter";
+    ctx.beginPath(); ctx.moveTo(r, 0); ctx.lineTo(-r, -r * 0.8); ctx.lineTo(-r, r * 0.8); ctx.closePath(); ctx.stroke(); ctx.fill();
     ctx.restore();
   }
 }

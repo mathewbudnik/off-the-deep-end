@@ -5,6 +5,7 @@ import { BOSS_LAYERS, bossForDay } from "../bosses.js";
 import { ELEMENTS, AUGMENT_ELEMENT_MAP, calculateDamage } from "../elements.js";
 import { REACTIONS } from "../reactions.js";
 import { PALETTE, ELEMENT_COLOUR } from "../render/palette.js";
+import { FONT } from "../render/type.js";
 import { ensureStyle, h } from "./lab.js";
 
 const ELEMENT_LIST = Object.values(ELEMENTS).filter((e) => e !== ELEMENTS.KINETIC);
@@ -108,7 +109,7 @@ export function showWeb(root, result) {
   for (const l of model.links) {
     if (l.kind !== "reaction" && l.kind !== "nearMiss") continue;
     const [x1, y1] = pos.get(l.a) ?? [0, 0], [x2, y2] = pos.get(l.b) ?? [0, 0];
-    svg.appendChild(s("text", { x: (x1 + x2) / 2, y: (y1 + y2) / 2 - 4, "text-anchor": "middle", "font-size": 11, fill: l.kind === "reaction" ? PALETTE.hope.orange : PALETTE.term.dim }, l.kind === "reaction" ? l.name : "?"));
+    svg.appendChild(s("text", { x: (x1 + x2) / 2, y: (y1 + y2) / 2 - 4, "text-anchor": "middle", "font-size": 11, "font-family": FONT, stroke: PALETTE.ink, "stroke-width": 3, "paint-order": "stroke fill", fill: l.kind === "reaction" ? PALETTE.hope.orange : PALETTE.term.dim }, l.kind === "reaction" ? l.name : "?"));
   }
   for (const n of model.nodes) {
     const [x, y] = pos.get(n.id);
@@ -116,8 +117,8 @@ export function showWeb(root, result) {
     const fill = n.kind === "element" ? ELEMENT_COLOUR[n.id] : n.kind === "pick" ? PALETTE.term.panel : PALETTE.world.plate;
     const stroke = n.kind === "element" ? (n.counter ? PALETTE.hope.peach : PALETTE.world.edge) : PALETTE.term.text;
     const circle = s("circle", { cx: x, cy: y, r: n.kind === "pick" ? 14 : n.kind === "element" ? 11 : 10, fill, stroke, "stroke-width": n.counter ? 3 : 1.5 });
-    if (n.counter) circle.setAttribute("style", `filter:drop-shadow(0 0 5px ${PALETTE.hope.peach})`);
-    g.append(circle, s("text", { x, y: y + 5, "text-anchor": "middle", "font-size": n.kind === "pick" ? 14 : 12 }, n.kind === "element" ? ELEMENT_ICON[n.id] : getAugment(n.aug)?.icon ?? "?"));
+    if (n.counter) circle.setAttribute("style", `filter:drop-shadow(2px 2px 0 ${PALETTE.hope.peach})`);
+    g.append(circle, s("text", { x, y: y + 5, "text-anchor": "middle", "font-size": n.kind === "pick" ? 14 : 12, "font-family": FONT }, n.kind === "element" ? ELEMENT_ICON[n.id] : getAugment(n.aug)?.icon ?? "?"));
     g.addEventListener("click", () => { const [name, line] = describe(n); info.textContent = `${name} - ${line}`; });
     svg.appendChild(g);
   }

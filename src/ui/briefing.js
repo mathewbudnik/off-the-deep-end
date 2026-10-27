@@ -43,8 +43,8 @@ function portrait() {
 
 const CSS = `
 .dl-brief{justify-content:center;align-items:center;gap:18px;text-align:center}
-.dl-brief-boss{filter:brightness(.15) drop-shadow(0 0 14px ${PALETTE.world.sheen});max-width:70%;height:auto;image-rendering:pixelated}
-.dl-brief-boss-dot{width:96px;height:96px;border-radius:50%;background:${PALETTE.world.plate};box-shadow:0 0 28px ${PALETTE.world.sheen}}
+.dl-brief-boss{filter:brightness(.15) drop-shadow(3px 3px 0 ${PALETTE.ink});max-width:70%;height:auto;image-rendering:pixelated}
+.dl-brief-boss-dot{width:96px;height:96px;border-radius:0;background:${PALETTE.world.plate};border:3px solid ${PALETTE.ink};box-shadow:3px 3px 0 ${PALETTE.ink}}
 .dl-brief-icons{display:flex;gap:22px;opacity:0;animation:dl-brief-in .6s ease-out .2s forwards}
 .dl-brief .dl-btn{min-width:200px;opacity:0;animation:dl-brief-in .6s ease-out .2s forwards}
 @keyframes dl-brief-in{to{opacity:1}}`;

@@ -66,3 +66,9 @@ test("showResult root is opaque and scrollable", async (t) => {
   assert.match(screen.style.background, /^#[0-9a-f]{6}$/i);
   assert.equal(screen.style.overflowY, "auto");
 });
+
+test("loss share text uses the dive number, falling back to the key", () => {
+  const base = { key: "2026-01-01", build: [], tierReached: 3, cleared: false };
+  assert.ok(shareText({ ...base, dive: 7 }).startsWith("Daily Lab #7\n"));
+  assert.ok(shareText(base).startsWith("Daily Lab #2026-01-01\n"));
+});

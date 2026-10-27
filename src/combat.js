@@ -52,6 +52,9 @@ export function buildElements(owned) {
   return out;
 }
 
+// The damage element of an augment's own hooks (kinetic when it has none).
+const elementOf = (id) => AUGMENT_ELEMENT_MAP[id] || ELEMENTS.KINETIC;
+
 // 1.5x (tone "strong", with the matching element) if any owned element is strong against the layer; otherwise 0.5x (tone "resist").
 export function bossLayerMultiplier(elements, layer) {
   for (const element of elements) if (calculateDamage(element, layer, 1).isStrong) return { mult: LAYER_STRONG, tone: "strong", element };
@@ -66,7 +69,8 @@ function applyBossDamage(world, enemy, amount, meta) {
   const { mult, tone, element } = bossLayerMultiplier(buildElements(world.owned), layer);
   const res = damageBoss(boss, amount * mult, ELEMENTS.KINETIC);
   const ev = { targetId: enemy.id, amount: amount * mult, crit: !!meta.crit, source: meta.source || "augment", x: enemy.x, y: enemy.y, tone };
-  if (element) ev.element = element;
+  if (element || meta.element) ev.element = element || meta.element;
+  if (meta.tick) ev.tick = true;
   if (meta.reactionId) { ev.reactionId = meta.reactionId; ev.colour = meta.colour; }
   enemy.hp = boss.hp; enemy.maxHp = boss.maxHp;
   world.events.damage.push(ev);
@@ -82,6 +86,8 @@ export function applyDamage(world, enemy, amount, meta = {}) {
   if (!alive(enemy)) return null;
   if (enemy.boss) return applyBossDamage(world, enemy, amount, meta);
   const ev = { targetId: enemy.id, amount, crit: !!meta.crit, source: meta.source || "augment", x: enemy.x, y: enemy.y };
+  if (meta.element) ev.element = meta.element;
+  if (meta.tick) ev.tick = true;
   if (meta.reactionId) { ev.reactionId = meta.reactionId; ev.colour = meta.colour; }
   enemy.hp -= amount;
   world.events.damage.push(ev);
@@ -107,7 +113,7 @@ const hooksOf = (owned, hook) => {
   const out = [];
   for (const [id, lvl] of owned) {
     const a = getAugment(id);
-    for (const h of (a && a.hooks) || []) if (h.hook === hook) out.push({ h, f: levelFactor(lvl) });
+    for (const h of (a && a.hooks) || []) if (h.hook === hook) out.push({ h, f: levelFactor(lvl), id });
   }
   return out;
 };
@@ -153,9 +159,9 @@ function fireReactions(world, owned, stats, rng, on, ox, oy, dir) {
   }
 }
 
-function onHitHook(world, atk, target, base, { h, f }) {
+function onHitHook(world, atk, target, base, { h, f, id }) {
   const dmg = base * (h.dmgMult || 1) * f;
-  const hitExtra = (t, amount) => applyDamage(world, t, amount, { source: "augment" });
+  const hitExtra = (t, amount) => applyDamage(world, t, amount, { source: "augment", element: elementOf(id) });
   switch (h.effect) {
     case "chain": for (const t of nearby(world, target.x, target.y, CHAIN_RANGE, [target]).slice(0, h.n)) hitExtra(t, dmg); break;
     case "split": for (const t of nearby(world, target.x, target.y, SPLIT_RANGE, [target]).slice(0, h.n)) hitExtra(t, dmg); break;
@@ -177,7 +183,7 @@ function onHitHook(world, atk, target, base, { h, f }) {
       break;
     }
     case "doubleHit": hitExtra(target, base * (h.dmgMult || 1) * f); break;
-    case "burn": if (alive(target)) applyBurn(target, h.dps * f, h.dur, { source: "augment" }); break;
+    case "burn": if (alive(target)) applyBurn(target, h.dps * f, h.dur, { source: "augment", element: ELEMENTS.PLASMA }); break;
     case "slow": if (alive(target)) applySlow(target, Math.min(0.9, h.pct * f), h.dur); break;
   }
 }
@@ -186,7 +192,9 @@ export function resolveHit(attacker, target, base, world) {
   const start = world.events.damage.length;
   const { stats, owned, rng } = attacker;
   const crit = rng() < stats.crit;
-  applyDamage(world, target, crit ? base * stats.critMult : base, { source: "hit", crit });
+  const els = [...buildElements(owned)].sort(); // a mixed build throws a rainbow: one element per shot, cycling
+  const element = els.length ? els[(world.shotN || 0) % els.length] : ELEMENTS.KINETIC;
+  applyDamage(world, target, crit ? base * stats.critMult : base, { source: "hit", crit, element });
   for (const hook of hooksOf(owned, "onHit")) onHitHook(world, attacker, target, base, hook);
   const px = world.player.x, py = world.player.y;
   const len = Math.hypot(target.x - px, target.y - py);
@@ -205,17 +213,17 @@ export function onKill(world, enemy) {
   world.events.kills?.push({ x: enemy.x, y: enemy.y, type: enemy.type, elite: !!enemy.elite || enemy.type === "boss" });
   world.killLog?.push({ t: world.t, id: enemy.id, near: Math.hypot(enemy.x - player.x, enemy.y - player.y) });
 
-  for (const { h, f } of hooks) {
+  for (const { h, f, id } of hooks) {
     switch (h.effect) {
       case "explode":
-        for (const t of nearby(world, enemy.x, enemy.y, h.radius)) applyDamage(world, t, stats.damage * h.dmgMult * f, { source: "augment" });
+        for (const t of nearby(world, enemy.x, enemy.y, h.radius)) applyDamage(world, t, stats.damage * h.dmgMult * f, { source: "augment", element: elementOf(id) });
         break;
       case "heal": player.hp = Math.min(player.maxHp, player.hp + h.amount * f); break;
       case "helper":
         if (roll(rng, h.chance)) for (let i = 0; i < h.n; i++) world.helpers.push({ x: player.x, y: player.y, life: h.dur, f });
         break;
       case "blackHole":
-        world.effects.push({ kind: "blackHole", x: enemy.x, y: enemy.y, radius: h.radius, dps: h.dps * f, life: h.dur, acc: 0, source: "augment" });
+        world.effects.push({ kind: "blackHole", x: enemy.x, y: enemy.y, radius: h.radius, dps: h.dps * f, life: h.dur, acc: 0, source: "augment", element: elementOf(id) });
         break;
     }
   }
@@ -224,16 +232,16 @@ export function onKill(world, enemy) {
 
 export function onDash(world) {
   const { owned, stats, rng, player } = world;
-  for (const { h, f } of hooksOf(owned, "onDash")) {
+  for (const { h, f, id } of hooksOf(owned, "onDash")) {
     switch (h.effect) {
       case "shockwave":
-        for (const t of nearby(world, player.x, player.y, h.radius)) applyDamage(world, t, stats.damage * h.dmgMult * f, { source: "augment" });
+        for (const t of nearby(world, player.x, player.y, h.radius)) applyDamage(world, t, stats.damage * h.dmgMult * f, { source: "augment", element: elementOf(id) });
         break;
       case "clones":
         for (let i = 0; i < h.n; i++) world.effects.push({ kind: "clone", x: player.x, y: player.y, life: h.dur, f });
         break;
       case "trail":
-        world.effects.push({ kind: "zone", x: player.x, y: player.y, radius: TRAIL_RADIUS, dps: h.dps * f, life: h.dur, acc: 0, source: "augment" });
+        world.effects.push({ kind: "zone", x: player.x, y: player.y, radius: TRAIL_RADIUS, dps: h.dps * f, life: h.dur, acc: 0, source: "augment", element: elementOf(id) });
         break;
     }
   }
@@ -254,7 +262,7 @@ export function tickEffects(world, dt) {
     const { burn, slow } = e.status;
     if (burn) {
       const n = drain(burn, dt);
-      if (n > 0) applyDamage(world, e, n, { source: burn.source || "augment", reactionId: burn.reactionId, colour: burn.colour });
+      if (n > 0) applyDamage(world, e, n, { source: burn.source || "augment", reactionId: burn.reactionId, colour: burn.colour, element: ELEMENTS.PLASMA, tick: true });
       if ((burn.life -= dt) <= 1e-9) delete e.status.burn;
     }
     if (slow && (slow.life -= dt) <= 1e-9) delete e.status.slow;
@@ -263,7 +271,7 @@ export function tickEffects(world, dt) {
     if (fx.kind !== "clone") {
       const n = drain(fx, dt);
       for (const t of nearby(world, fx.x, fx.y, fx.radius)) {
-        if (n > 0) applyDamage(world, t, n, { source: fx.source, reactionId: fx.reactionId, colour: fx.colour });
+        if (n > 0) applyDamage(world, t, n, { source: fx.source, reactionId: fx.reactionId, colour: fx.colour, element: fx.element, tick: true });
         if (fx.kind === "blackHole" && alive(t)) {
           const d = dist(t, fx.x, fx.y);
           if (d > 1) { const s = Math.min(d, PULL_SPEED * dt) / d; t.x += (fx.x - t.x) * s; t.y += (fx.y - t.y) * s; }

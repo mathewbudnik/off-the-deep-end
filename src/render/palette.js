@@ -8,12 +8,15 @@ export const PALETTE = {
   flash: "#FFFFFF", // neutral white hit flash
   danger: "#F4E04D",
   siren: "#FF4058",
-  element: { lime: "#B8E63C", violet: "#9B5DE5", navy: "#3F5BD6", cyan: "#4FD8F0" }, // element pips on reel cards
+  element: { plasma: "#FF8A1A", radiation: "#A8FF3E", nanites: "#C06BFF", cryo: "#7FE6FF", gravity: "#4D7BFF" }, // Borderlands-bright element colours (pips, numbers)
+  ink: "#07060F", // near-black comic outline
+  loot: { common: "#F4F1E8", rare: "#3EC1FF", prismatic: "#B05CFF", mythic: "#FF9F1A" }, // rarity colours
+  crit: "#FFE03A",
   term: { text: "#C9B8FF", panel: "#0E0C26", dim: "#8A86A8" },
 };
 
-// Reel-card element pip colours. Kinetic has no pip.
+// Element colours for reel pips and damage numbers. Kinetic is white.
 export const ELEMENT_COLOUR = {
-  plasma: PALETTE.hope.orange, radiation: PALETTE.element.lime, nanites: PALETTE.element.violet,
-  gravity: PALETTE.element.navy, cryo: PALETTE.element.cyan,
+  plasma: PALETTE.element.plasma, radiation: PALETTE.element.radiation, nanites: PALETTE.element.nanites,
+  cryo: PALETTE.element.cryo, gravity: PALETTE.element.gravity, kinetic: PALETTE.loot.common,
 };
