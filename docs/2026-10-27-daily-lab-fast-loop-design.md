@@ -121,7 +121,20 @@ This **overrides v2 §4**. [M]
 - The fun is reading the random offers and building synergies from them: duplicates level up, there are hidden pair reactions, sets transform you, and elements counter the boss.
 - Every pick should feel like it could start or finish a combo.
 
-Builder note [C]: the reel generator should lean slightly toward offering something that pairs with what you already own, for example one card in three linked to an owned augment's set, element or reaction. That way synergies show up often without being guaranteed. All of it is seeded per day.
+**Offer seeding: the middle path** [M]:
+- Same day, same choices, same offers.
+- The opening reel is identical for everyone.
+- Every later reel and pod offer is seeded by **the day plus the picks made so far**. Two players who pick the same get exactly the same offers, and they branch once they choose differently.
+
+Luck never favours one player over another; only choices differ.
+
+**Synergy lean** [M: increased likelihood for pairs]:
+- Because the offers know your build, the generator leans toward cards that pair with what you own. For example, about 1 card in 3 is linked to an owned augment's set, element or reaction. [C: the ratio]
+- Synergies show up often but are never guaranteed.
+
+**Counter guarantee on every path** [C]:
+- The §13b counter guarantee must hold on every pick path, not just one. That's about 3^5 reel paths a day (pod picks add a bounded number more).
+- The annual seed audit checks all of them.
 
 Scarcity now comes from limited picks instead:
 - about 5 reel picks;
@@ -129,6 +142,21 @@ Scarcity now comes from limited picks instead:
 - event rewards.
 
 That fits v2's "about 7–9 augments, never everything" target. Mythics come only from the floor 4/5 reels or a lucky pod.
+
+## 9b. The synergy web (end of run) [M]
+
+After every run, win or lose, show a **web of the run's build and paths**. [M]
+
+What it shows [C]:
+- **Your path:** one node per pick, in order (reel 1 → reel 2 → … plus pod picks).
+- **The road not taken:** the two cards you passed at each reel, as dim side nodes.
+- **Synergy links between your augments:** found pair reactions and set progress are lit lines. Links you were one pick away from show as faint dotted lines marked "?". Hidden reactions stay hidden until discovered (v2 rule), so an undiscovered link never shows its name.
+- **The boss counter:** element nodes ring the web, and today's counters glow on the autopsy.
+
+How it looks and behaves [C]:
+- It's icons and lines only, no paragraphs. Tap a node for its name and short line.
+- It's built from data the run already has (picks, offers seen, reactions fired). No new sim state is needed beyond logging the offers seen at each pick.
+- **Sharing:** the share card stays spoiler-free text. The web is an in-game screen, and an optional image of it can come later.
 
 ## 10. The boss puzzle ("Connections") [M]
 
