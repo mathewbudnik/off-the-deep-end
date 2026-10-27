@@ -5,7 +5,8 @@ import { takePick } from "../src/world.js";
 import { applyDamage } from "../src/combat.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
-import { TIER_SECONDS, FINAL_TIER, SURGE_SECONDS } from "../src/waves.js";
+import { TIER_SECONDS, FINAL_TIER } from "../src/waves.js";
+import { AUGMENTS } from "../src/augments.js";
 import { rewardOffers } from "../src/offers.js";
 import { CHALLENGE_DEFS, CHALLENGE_TYPES, EVENT_MAX, challengeSchedule, startChallenge, tickChallenge, endTierChallenge } from "../src/challenges.js";
 
@@ -44,18 +45,21 @@ test("every scheduled event fits before the surge and rewards are seeded items, 
     assert.ok(list.length <= [0, 1, 1, 2, 2][i]);
     for (const s of list) {
       assert.equal(s.tier, i + 1);
-      assert.ok(s.at >= 3 && s.at + EVENT_MAX[s.type] <= TIER_SECONDS - SURGE_SECONDS, `${k} ${s.type} ${s.at}`);
+      assert.ok(s.at >= 2 && s.at + EVENT_MAX[s.type] <= TIER_SECONDS, `${k} ${s.type} ${s.at}`);
       assert.ok(["pick", "heal", "levelUp"].includes(s.reward));
       if (s.type === "vent") assert.equal(s.reward, "heal");
     }
   });
 });
 
-test("tiers 4-5 events are at least EVENT_MAX+5 apart and end before the surge", () => {
+test("tiers 4-5 events are at least EVENT_MAX+5 apart and end before tier end", () => {
+  let pairs = 0;
   for (const k of days(365)) for (const list of challengeSchedule(k).slice(3)) {
+    if (list.length === 2) pairs++;
     for (let i = 1; i < list.length; i++) assert.ok(list[i].at >= list[i - 1].at + EVENT_MAX[list[i - 1].type] + 5, `${k}`);
-    for (const s of list) assert.ok(s.at + EVENT_MAX[s.type] <= TIER_SECONDS - SURGE_SECONDS);
+    for (const s of list) assert.ok(s.at + EVENT_MAX[s.type] <= TIER_SECONDS);
   }
+  assert.ok(pairs > 0, "some tier-4/5 schedule has two events");
 });
 
 test("across 365 days every type appears and tiers 2-3 always have one", () => {
@@ -418,6 +422,19 @@ test("levelUp with nothing below L3 heals instead", () => {
   w.challenge.reward = "levelUp";
   for (let i = 0; i < 7 / DT; i++) { w.player.x = 100; w.player.y = 100; update(w, DT, idle); }
   assert.ok(w.player.hp / w.player.maxHp > 0.75);
+  assert.equal(w.challenge.reward, "heal"); // the HUD icon follows the fallback
+  assert.equal(w.events.challenge.reward, "heal");
+});
+
+test("a pick event with nothing to offer falls back to heal and says so", () => {
+  const w = quiet("holdZone");
+  w.owned = new Map(AUGMENTS.map((x) => [x.id, 3]));
+  w.player.hp = w.player.maxHp * 0.5;
+  w.challenge.reward = "pick";
+  for (let i = 0; i < 7 / DT && w.state === "fight"; i++) { w.player.x = 100; w.player.y = 100; update(w, DT, idle); }
+  assert.equal(w.state, "fight");
+  assert.equal(w.challenge.reward, "heal");
+  assert.ok(w.player.hp / w.player.maxHp > 0.75);
 });
 
 test("elite spawns with elite flag and 4x hp; killing it wins", () => {
@@ -442,6 +459,7 @@ test("elite spawns with elite flag and 4x hp; killing it wins", () => {
   assert.equal(f.challenge.status, "active");
   run(f, 0.3);
   assert.equal(f.challenge.status, "failed");
+  assert.ok(!f.enemies.some((e) => e.elite)); // a failed elite leaves the field
 });
 
 test("vent slows and pushes but never damages", () => {

@@ -1,6 +1,6 @@
 // Chaos events (the file keeps its challenges name): up to two seeded timed events per regular floor, one at a time, floor 1 none.
 // challengeSchedule(seedKey) -> Spec[][], index i = tier i+1 (tiers 1-5). Spec = { tier, type, at, reward: "pick" | "heal" | "levelUp", ...params }.
-// An event is dropped from the schedule if it could not end before TIER_SECONDS - SURGE_SECONDS (EVENT_MAX is each type's max duration), and the
+// An event is dropped from the schedule if it could not end by TIER_SECONDS, so it may run into the surge (EVENT_MAX is each type's max duration), and the
 // second one starts at least EVENT_MAX + 5 s after the first. At runtime world.js postpones a due event until EVENT_GAP s after the active one ends.
 // Runtime: world.challenge = null | { ...spec, status: "active" | "won" | "failed", progress, t, startT, endT, dashes0 }.
 // A finished event stays as a record until the tier ends. Winning pays its reward: heal +30% max hp, levelUp +1 on a seeded owned augment below L3,
@@ -12,9 +12,9 @@
 // elite: one runner or swarmer (c.eliteId) with elite: true, hp x4, radius x1.4, damage x1.5 spawns at the seeded edge/along; killing it within 12 s wins.
 // vent: c.vent {x,y,r,dir} placed from rngFor(seedKey, "vent"+tier) inside the view-sized box around the player at start; for 8 s world.js slows (x0.6) and pushes (40 u/s)
 //   the player inside it. It never damages and always wins at 8 s (reward heal).
-// finish removes the marked enemy, canisters and drone (the elite and the vent zone just stop mattering).
+// finish removes the marked enemy, canisters and drone, and a failed elite (the vent zone just stops mattering).
 import { rngFor } from "./rng.js";
-import { FINAL_TIER, SURGE_SECONDS, TIER_SECONDS } from "./waves.js";
+import { FINAL_TIER, TIER_SECONDS } from "./waves.js";
 import { ARENA, VIEW, spawnEnemy, takePick } from "./world.js";
 
 export const CHALLENGE_TYPES = ["holdZone", "noDash", "untouched", "hunt", "frenzy", "collector", "closeCall", "keepAway", "elite", "vent"];
@@ -33,9 +33,9 @@ export const CHALLENGE_DEFS = {
 };
 export const EVENT_MAX = { holdZone: 14, noDash: 12, untouched: 14, hunt: 12, frenzy: 12, collector: 10, closeCall: 15, keepAway: 10, elite: 12, vent: 8 };
 export const EVENT_GAP = 5; // seconds of nothing between two events
-export const EVENT_END_LIMIT = TIER_SECONDS - SURGE_SECONDS; // an event must be able to end by here
+export const EVENT_END_LIMIT = TIER_SECONDS; // an event must be able to end by here (events may run into the surge)
 export const REWARDS = ["pick", "heal", "levelUp"];
-const EVENTS_PER_TIER = [0, 1, 1, 2, 2], HEAL_FRAC = 0.3;
+const EVENT_START_MIN = 2, EVENTS_PER_TIER = [0, 1, 1, 2, 2], HEAL_FRAC = 0.3;
 
 const between = (rng, lo, hi) => lo + rng() * (hi - lo);
 // Ranges below were tuned on the 360x640 arena; scaled lazily (world.js and this module import each other).
@@ -55,7 +55,7 @@ export function challengeSchedule(seedKey) {
   const rng = rngFor(seedKey, "challenges"), out = [];
   for (let tier = 1; tier < FINAL_TIER; tier++) {
     const specs = [];
-    let earliest = 3;
+    let earliest = EVENT_START_MIN;
     for (let i = 0; i < EVENTS_PER_TIER[tier - 1]; i++) {
       const type = CHALLENGE_TYPES[Math.floor(rng() * CHALLENGE_TYPES.length)];
       const reward = type === "vent" ? "heal" : REWARDS[Math.floor(rng() * REWARDS.length)];
@@ -136,7 +136,7 @@ function levelUp(world, tier) {
 
 function payout(world, c) {
   if (c.reward === "pick") world.eventPickDue = c;
-  else if (c.reward === "levelUp") { if (!levelUp(world, c.tier)) applyHeal(world); }
+  else if (c.reward === "levelUp") { if (!levelUp(world, c.tier)) { c.reward = "heal"; applyHeal(world); } }
   else if (c.reward === "heal") applyHeal(world);
 }
 
@@ -146,6 +146,7 @@ function finish(world, status) {
   if (c.type === "hunt") world.enemies = world.enemies.filter((e) => e.id !== c.markedId);
   else if (c.type === "collector") c.canisters = [];
   else if (c.type === "keepAway") world.vip = null;
+  else if (c.type === "elite" && status === "failed") world.enemies = world.enemies.filter((e) => e.id !== c.eliteId); // failing costs only the reward
   if (status === "won") payout(world, c);
   push(world, c.type, status, c.reward);
 }

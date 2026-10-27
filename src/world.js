@@ -463,7 +463,7 @@ function openEventPick(world) {
   if (world.state !== "fight" || !c) return;
   world.eventPickDue = null;
   const offers = rewardOffers(world.day, world.picks, "ev" + c.tier + c.type, world.owned);
-  if (!offers.length) { applyHeal(world); return; }
+  if (!offers.length) { c.reward = "heal"; applyHeal(world); return; }
   world.pendingPick = { source: "event", offers };
   world.state = "pick";
 }
