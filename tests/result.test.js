@@ -46,3 +46,23 @@ test("victory share card adds the endless line when endless was played", () => {
   const t = shareText({ key: "2026-01-01", build: [], tierReached: 14, cleared: true, clearTime: 164, endless: { tier: 14, bosses: 1 } });
   assert.ok(t.includes("\nEndless: Reached Tier 14 (1 boss beaten)\n"));
 });
+
+test("shareText falls back to the key when result.dive is missing", () => {
+  assert.ok(shareText({ key: "2026-01-01", build: [], tierReached: 6, cleared: true, clearTime: 1 }).startsWith("INTO THE DEEP #2026-01-01 "));
+});
+
+test("showResult root is opaque and scrollable", async (t) => {
+  const prev = Object.getOwnPropertyDescriptor(globalThis, "document");
+  class El { constructor(tag) { this.tagName = tag; this.children = []; this.style = {}; this.className = ""; }
+    set textContent(v) { this.children = []; } get textContent() { return ""; }
+    appendChild(c) { this.children.push(c); return c; } append(...cs) { cs.forEach((c) => this.appendChild(c)); }
+    remove() {} setAttribute() {} addEventListener() {} }
+  globalThis.document = { head: new El("head"), getElementById: () => null, createElement: (x) => new El(x), createElementNS: (_n, x) => new El(x) };
+  t.after(() => { if (prev) Object.defineProperty(globalThis, "document", prev); else delete globalThis.document; });
+  const { showResult } = await import("../src/ui/result.js");
+  const root = new El("main");
+  showResult(root, { key: "2026-01-01", build: [], tierReached: 2, cleared: false, path: [] });
+  const screen = root.children[0];
+  assert.match(screen.style.background, /^#[0-9a-f]{6}$/i);
+  assert.equal(screen.style.overflowY, "auto");
+});

@@ -1,17 +1,13 @@
 // Briefing card shown before each dive: dive number, a dimmed boss portrait, the strain name and three layer icons (no hint words).
 // No DOM access at import time, so Node tests can import this module.
+import { diveNumber } from "../daily.js";
 import { BOSS_LAYERS, bossForDay } from "../bosses.js";
 import { PALETTE } from "../render/palette.js";
 import { getSheet } from "../render/assets.js";
 import { STRAIN_NAMES } from "./result.js";
 import { ensureStyle, h } from "./lab.js";
 
-const FIRST_DIVE = Date.UTC(2026, 9, 27);
-
-// Days since 2026-10-27 plus 1, in UTC like bossForDay.
-export function diveNumber(key) {
-  return Math.round((new Date(`${key}T00:00:00Z`).getTime() - FIRST_DIVE) / 86400000) + 1;
-}
+export { diveNumber };
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const ICONS = {

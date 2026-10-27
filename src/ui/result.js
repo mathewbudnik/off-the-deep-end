@@ -2,6 +2,7 @@
 import { getAugment } from "../augments.js";
 import { BOSS_LAYERS, bossForDay } from "../bosses.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENTS, calculateDamage } from "../elements.js";
+import { PALETTE } from "../render/palette.js";
 import { FINAL_TIER } from "../waves.js";
 import { ensureStyle, h, formatTime } from "./lab.js";
 import { showWeb } from "./web.js";
@@ -86,7 +87,8 @@ export async function defaultShare(text) {
 export function showResult(root, result, { onShare, note, share = defaultShare } = {}) {
   ensureStyle();
   const screen = h("div", "dl");
-  screen.style.justifyContent = "center";
+  // Opaque and scrollable: the frozen fight must not show through.
+  Object.assign(screen.style, { justifyContent: "safe center", background: PALETTE.term.panel, overflowY: "auto" });
   const text = shareText(result);
   const btn = h("button", "dl-btn", "Share");
   if (note) screen.append(h("div", "dl-title", note));

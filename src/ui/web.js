@@ -86,7 +86,7 @@ function layout(model, visits) {
 
 function describe(n) {
   if (n.kind === "element") return [cap(n.id), n.counter ? "Today's boss is weak to this." : "Not a counter today."];
-  const a = getAugment(n.aug);
+  const a = getAugment(n.aug) ?? { name: n.aug, line: "" };
   return [`${a.name}${n.kind === "passed" ? " (passed)" : ""}`, a.line];
 }
 

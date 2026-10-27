@@ -49,3 +49,10 @@ function buildDraft(key) {
 export function buildDay(key) {
   return { key, seedKey: key, draft: buildDraft(key) };
 }
+
+const FIRST_DIVE = Date.UTC(2026, 9, 27);
+
+// Days since 2026-10-27 plus 1, in UTC like bossForDay.
+export function diveNumber(key) {
+  return Math.round((new Date(`${key}T00:00:00Z`).getTime() - FIRST_DIVE) / 86400000) + 1;
+}
