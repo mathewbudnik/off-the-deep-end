@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, takePick, startTier, startEndless, update, spawnEnemy, spawnPoint, ARENA, VIEW } from "../src/world.js";
+import { createWorld, handleLayerBreaks, takePick, startTier, startEndless, update, spawnEnemy, spawnPoint, ARENA, VIEW } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
 import { TIER_SECONDS, FINAL_TIER, ENDLESS_BOSS_EVERY } from "../src/waves.js";
@@ -804,6 +804,7 @@ test("breaking layer 0 moves to layer 1, pushes layerBreak, spawns 4 swarmers, s
   assert.equal(w.events.layerBreak.length, 1);
   assert.equal(w.events.layerBreak[0].layer, first);
   assert.equal(w.events.layerBreak[0].next, boss.boss.layer);
+  handleLayerBreaks(w); handleLayerBreaks(w); // idempotent per event
   assert.equal(w.enemies.filter((e) => e.type === "swarmer").length, 4);
   assert.equal(boss.speedMult, speed * 1.25);
 });
@@ -829,4 +830,16 @@ test("final layer break kills the boss and clears the run", () => {
   assert.equal(boss.hp, 0);
   update(w, DT, idle);
   assert.equal(w.state, "finalClear");
+});
+
+test("strong path: a radiation build deals 1.5x to a plating layer with tone strong and the element", () => {
+  const { w, boss } = bossWorld(new Map([["overcharged-spleen", 1]]));
+  boss.boss.layer = "plating";
+  const before = boss.boss.hp;
+  applyDamage(w, boss, 10, { source: "hit" });
+  assert.equal(before - boss.boss.hp, 15);
+  const ev = w.events.damage.at(-1);
+  assert.equal(ev.tone, "strong");
+  assert.equal(ev.element, "radiation");
+  assert.equal(ev.amount, 15);
 });

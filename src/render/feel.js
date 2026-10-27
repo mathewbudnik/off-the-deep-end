@@ -14,7 +14,12 @@ export function freezeAfter(state, events, now) {
 // Staged for main integration before event drain. State adds optional lastHitAt (seconds, like now).
 // A layer break (6th arg, world.events.layerBreak) freezes 0.15 s, ignoring the gap and the hit budget.
 export function freezeForFrame(state, kills, damage, enemies, now, layerBreak) {
-  if (layerBreak?.length) state = { ...state, until: Math.max(state.until, now + LAYER_BREAK_FREEZE) };
+  const next = freezeBase(state, kills, damage, enemies, now);
+  // Applied last so the kill freeze cap (0.1 s) can never shorten it.
+  return layerBreak?.length ? { ...next, until: Math.max(next.until, now + LAYER_BREAK_FREEZE) } : next;
+}
+
+function freezeBase(state, kills, damage, enemies, now) {
   if (kills?.length) {
     const next = freezeAfter(state, kills, now);
     return next === state ? state : { ...state, ...next };

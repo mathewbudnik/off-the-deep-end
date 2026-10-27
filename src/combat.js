@@ -25,7 +25,6 @@ import { activeReactions } from "./reactions.js";
 import { xpForKill, levelFromXp } from "./progression.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENTS, calculateDamage } from "./elements.js";
 import { damageBoss } from "./bosses.js";
-import { spawnEnemy } from "./world.js"; // import cycle: only called at runtime, never at load
 
 const CHAIN_RANGE = 120, SPLIT_RANGE = 100, PIERCE_RANGE = 90, BOUNCE_RANGE = 150, LIGHTNING_RANGE = 250, BURST_RANGE = 200;
 const BEAM_WIDTH = 8, TRAIL_RADIUS = 24, PULL_SPEED = 60;
@@ -41,7 +40,7 @@ function nearby(world, x, y, range, skip = []) {
     .sort((a, b) => dist(a, x, y) - dist(b, x, y));
 }
 
-export const LAYER_RESIST = 0.5, LAYER_STRONG = 1.5, LAYER_BREAK_SWARMERS = 4, LAYER_BREAK_SPEEDUP = 1.25;
+export const LAYER_RESIST = 0.5, LAYER_STRONG = 1.5, LAYER_BREAK_SPEEDUP = 1.25;
 
 // The non-kinetic elements of the owned augment ids.
 export function buildElements(owned) {
@@ -60,7 +59,7 @@ export function bossLayerMultiplier(elements, layer) {
 }
 
 // Boss damage: scaled by the layer matchup, then routed through damageBoss (kinetic = neutral there, the multiplier is already applied).
-// e.hp / e.maxHp mirror the current layer. A layer break pushes events.layerBreak, adds 4 swarmers and speeds the boss up.
+// e.hp / e.maxHp mirror the current layer. A layer break pushes events.layerBreak (world.js then spawns the swarmers) and speeds the boss up.
 function applyBossDamage(world, enemy, amount, meta) {
   const boss = enemy.boss, layer = boss.layer;
   if (boss.transitionRemaining > 0) return null;
@@ -73,9 +72,8 @@ function applyBossDamage(world, enemy, amount, meta) {
   world.events.damage.push(ev);
   if (res.isDead) { enemy.hp = 0; onKill(world, enemy); }
   else if (res.layerBroken) {
-    world.events.layerBreak?.push({ x: enemy.x, y: enemy.y, layer, next: boss.layer });
+    world.events.layerBreak?.push({ x: enemy.x, y: enemy.y, layer, next: boss.layer, dmgMult: enemy.dmgMult ?? 1 });
     enemy.speedMult = (enemy.speedMult ?? 1) * LAYER_BREAK_SPEEDUP;
-    for (let edge = 0; edge < LAYER_BREAK_SWARMERS; edge++) spawnEnemy(world, "swarmer", world.plan?.hpMult ?? 1, enemy.dmgMult ?? 1, edge, 0.5);
   }
   return ev;
 }

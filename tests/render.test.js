@@ -612,3 +612,8 @@ test("a layer break freezes 0.15 s ignoring the gap and shakes with amp 6", () =
   assert.deepEqual(shakeFor([], lb), { amp: 6, dur: 0.25 });
   assert.equal(shakeFor([], []), null);
 });
+
+test("a layer break in the same frame as a kill still freezes the full 0.15 s", () => {
+  const lb = [{ x: 0, y: 0, layer: "plating", next: "barrier" }], kills = [{ x: 0, y: 0, type: "boss", elite: true }];
+  assert.equal(freezeForFrame({ until: 0, lastAt: -1 }, kills, [], [], 10, lb).until, 10.15);
+});

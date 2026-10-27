@@ -217,6 +217,15 @@ function spawnWave(world, dt) {
   }
 }
 
+// Each new layerBreak event (pushed by combat) brings 4 swarmers in from the four edges: forced edges, no rng draw.
+export function handleLayerBreaks(world) {
+  for (const ev of world.events.layerBreak) {
+    if (ev.handled) continue;
+    ev.handled = true;
+    for (let edge = 0; edge < 4; edge++) spawnEnemy(world, "swarmer", world.plan?.hpMult ?? 1, ev.dmgMult ?? 1, edge, 0.5);
+  }
+}
+
 function movePlayer(world, dt, input) {
   const p = world.player, { stats } = world;
   const len = Math.hypot(input.mx, input.my);
@@ -507,6 +516,7 @@ function advance(world, dt, input) {
     if (offers.length) landPod(world, pspec, offers);
   }
   tickPod(world, dt);
+  handleLayerBreaks(world);
   for (const e of world.enemies) if (e.boss) tickBoss(e.boss, dt);
   world.enemies = world.enemies.filter(alive);
 
