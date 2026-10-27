@@ -6,11 +6,11 @@
 //
 // kinds: stat {stats} | onHit/onKill/onDash {hooks, optional stats}
 //   | conditional {when:"hpBelow"|"hpFull", value?, mods}
-//   | scaling {per:"kill"|"tier"|"coin"|"level", mods (per unit), cap (max units)}
+//   | scaling {per:"kill"|"tier"|"level", mods (per unit), cap (max units)}
 //
 // Hook effect vocabulary (for combat.js):
 //   onHit : chain{n,dmgMult} pierce{n} bounce{n} split{n,dmgMult} burn{dps,dur} slow{pct,dur} doubleHit{dmgMult}
-//   onKill: explode{radius,dmgMult} coinBonus{pct|mult} heal{amount} helper{n,dur} blackHole{radius,dur,dps}
+//   onKill: explode{radius,dmgMult} heal{amount} helper{n,dur} blackHole{radius,dur,dps}
 //   onDash: shockwave{radius,dmgMult} clones{n,dur} trail{dps,dur}
 import { levelStats } from "./progression.js";
 
@@ -22,14 +22,14 @@ export function baseStats() {
   return { damage: 10, fireRate: 3, crit: 0.05, critMult: 2, maxHp: 100, speed: 140, dashCd: 1.6 };
 }
 
-const A = (id, name, tier, icon, line, kind, extra, price) => ({ id, name, tier, icon, line, kind, ...extra, ...(price ? { price } : {}) });
-const stat = (id, n, t, i, l, stats, p) => A(id, n, t, i, l, "stat", { stats }, p);
-const hit = (id, n, t, i, l, hook, p, stats) => A(id, n, t, i, l, "onHit", { hooks: [{ hook: "onHit", ...hook }], ...(stats ? { stats } : {}) }, p);
-const kill = (id, n, t, i, l, hook, p, stats) => A(id, n, t, i, l, "onKill", { hooks: [{ hook: "onKill", ...hook }], ...(stats ? { stats } : {}) }, p);
-const dash = (id, n, t, i, l, hook, p) => A(id, n, t, i, l, "onDash", { hooks: [{ hook: "onDash", ...hook }] }, p);
-const cond = (id, n, t, i, l, when, value, mods, p) => A(id, n, t, i, l, "conditional", { when, value, mods }, p);
-// cap = max counted units, keeps growth sane (kill 150, tier 6, coin 300, level 30 by default).
-const scale = (id, n, t, i, l, per, mods, cap, p) => A(id, n, t, i, l, "scaling", { per, mods, cap }, p);
+const A = (id, name, tier, icon, line, kind, extra) => ({ id, name, tier, icon, line, kind, ...extra });
+const stat = (id, n, t, i, l, stats) => A(id, n, t, i, l, "stat", { stats });
+const hit = (id, n, t, i, l, hook, stats) => A(id, n, t, i, l, "onHit", { hooks: [{ hook: "onHit", ...hook }], ...(stats ? { stats } : {}) });
+const kill = (id, n, t, i, l, hook, stats) => A(id, n, t, i, l, "onKill", { hooks: [{ hook: "onKill", ...hook }], ...(stats ? { stats } : {}) });
+const dash = (id, n, t, i, l, hook) => A(id, n, t, i, l, "onDash", { hooks: [{ hook: "onDash", ...hook }] });
+const cond = (id, n, t, i, l, when, value, mods) => A(id, n, t, i, l, "conditional", { when, value, mods });
+// cap = max counted units, keeps growth sane (kill 150, tier 6, level 30 by default).
+const scale = (id, n, t, i, l, per, mods, cap) => A(id, n, t, i, l, "scaling", { per, mods, cap });
 
 export const AUGMENTS = [
   // ---- common ----
@@ -46,46 +46,46 @@ export const AUGMENTS = [
   hit("boing-bullets", "Boing Bullets", "common", "🏀", "Shots bounce off walls once", { effect: "bounce", n: 1 }),
   hit("smoldering-spit", "Smoldering Spit", "common", "🔥", "Hits set foes on fire", { effect: "burn", dps: 3, dur: 3 }),
   kill("pocket-boom", "Pocket Boom", "common", "💣", "Kills pop a small blast", { effect: "explode", radius: 40, dmgMult: 0.6 }),
-  kill("loot-goblin", "Loot Goblin", "common", "🪙", "Kills drop 25% more coins", { effect: "coinBonus", pct: 0.25 }),
+  kill("loot-goblin", "Loot Goblin", "common", "🪙", "Kills patch you up", { effect: "heal", amount: 2 }),
   kill("gut-snack", "Gut Snack", "common", "🍖", "Kills restore 1 health", { effect: "heal", amount: 1 }),
   dash("skid-marks", "Skid Marks", "common", "🛞", "Dashing leaves a burning streak", { effect: "trail", dps: 4, dur: 2 }),
   scale("bloodlust-meter", "Bloodlust Meter", "common", "🩸", "+1% damage per kill", "kill", { damagePct: 0.01 }, 150),
   cond("desperado-dose", "Desperado Dose", "common", "💉", "+30% damage below half health", "hpBelow", 0.5, { damagePct: 0.3 }),
 
   // ---- rare ----
-  hit("prism-splitter", "Prism Splitter", "rare", "🔱", "Hits release two weak shards", { effect: "split", n: 2, dmgMult: 0.4 }, 3),
-  hit("frostbite-fang", "Frostbite Fang", "rare", "🧊", "Hits slow enemies by 35%", { effect: "slow", pct: 0.35, dur: 2 }, 3),
-  hit("chain-gang-grin", "Chain Gang Grin", "rare", "⛓️", "Hits arc to three foes", { effect: "chain", n: 3, dmgMult: 0.6 }, 4),
-  hit("pilot-light", "Pilot Light", "rare", "🕯️", "Hits ignite foes for heavy damage", { effect: "burn", dps: 8, dur: 4 }, 3),
-  stat("overcharged-spleen", "Overcharged Spleen", "rare", "🧪", "+30% damage, +10% fire rate", { damagePct: 0.3, fireRatePct: 0.1 }, 3),
-  stat("cheetah-glands", "Cheetah Glands", "rare", "🐆", "+20% speed, +10% fire rate", { speedPct: 0.2, fireRatePct: 0.1 }, 3),
-  stat("lucky-tooth", "Lucky Tooth", "rare", "🍀", "+12% crit, crits hit harder", { crit: 0.12, critMult: 0.3 }, 3),
-  stat("ironclad-liver", "Ironclad Liver", "rare", "🛡️", "+50 max health", { maxHp: 50 }, 3),
-  kill("revenge-pinata", "Revenge Pinata", "rare", "🪅", "Kills burst in a big blast", { effect: "explode", radius: 70, dmgMult: 1 }, 4),
-  kill("fountain-fangs", "Fountain Fangs", "rare", "🧛", "Kills restore 3 health", { effect: "heal", amount: 3 }, 3),
-  kill("mini-me-maker", "Mini-Me Maker", "rare", "🤖", "Kills may spawn a helper", { effect: "helper", n: 1, dur: 8, chance: 0.15 }, 4),
-  dash("quake-boots", "Quake Boots", "rare", "🥾", "Dashing sends out a shockwave", { effect: "shockwave", radius: 80, dmgMult: 1.5 }, 4),
-  dash("mirage-mojo", "Mirage Mojo", "rare", "🪞", "Dashing leaves a decoy clone", { effect: "clones", n: 1, dur: 4 }, 4),
-  scale("hoarders-hunger", "Hoarder's Hunger", "rare", "💰", "+0.2% damage per coin held", "coin", { damagePct: 0.002 }, 300, 4),
-  scale("veterans-itch", "Veteran's Itch", "rare", "🎖️", "+10% damage per tier survived", "tier", { damagePct: 0.1 }, 6, 4),
-  cond("glass-cannon-heart", "Glass Cannon Heart", "rare", "🔮", "+25% damage at full health", "hpFull", 1, { damagePct: 0.25 }, 3),
+  hit("prism-splitter", "Prism Splitter", "rare", "🔱", "Hits release two weak shards", { effect: "split", n: 2, dmgMult: 0.4 }),
+  hit("frostbite-fang", "Frostbite Fang", "rare", "🧊", "Hits slow enemies by 35%", { effect: "slow", pct: 0.35, dur: 2 }),
+  hit("chain-gang-grin", "Chain Gang Grin", "rare", "⛓️", "Hits arc to three foes", { effect: "chain", n: 3, dmgMult: 0.6 }),
+  hit("pilot-light", "Pilot Light", "rare", "🕯️", "Hits ignite foes for heavy damage", { effect: "burn", dps: 8, dur: 4 }),
+  stat("overcharged-spleen", "Overcharged Spleen", "rare", "🧪", "+30% damage, +10% fire rate", { damagePct: 0.3, fireRatePct: 0.1 }),
+  stat("cheetah-glands", "Cheetah Glands", "rare", "🐆", "+20% speed, +10% fire rate", { speedPct: 0.2, fireRatePct: 0.1 }),
+  stat("lucky-tooth", "Lucky Tooth", "rare", "🍀", "+12% crit, crits hit harder", { crit: 0.12, critMult: 0.3 }),
+  stat("ironclad-liver", "Ironclad Liver", "rare", "🛡️", "+50 max health", { maxHp: 50 }),
+  kill("revenge-pinata", "Revenge Pinata", "rare", "🪅", "Kills burst in a big blast", { effect: "explode", radius: 70, dmgMult: 1 }),
+  kill("fountain-fangs", "Fountain Fangs", "rare", "🧛", "Kills restore 3 health", { effect: "heal", amount: 3 }),
+  kill("mini-me-maker", "Mini-Me Maker", "rare", "🤖", "Kills may spawn a helper", { effect: "helper", n: 1, dur: 8, chance: 0.15 }),
+  dash("quake-boots", "Quake Boots", "rare", "🥾", "Dashing sends out a shockwave", { effect: "shockwave", radius: 80, dmgMult: 1.5 }),
+  dash("mirage-mojo", "Mirage Mojo", "rare", "🪞", "Dashing leaves a decoy clone", { effect: "clones", n: 1, dur: 4 }),
+  scale("hoarders-hunger", "Hoarder's Hunger", "rare", "💰", "Damage grows with every kill", "kill", { damagePct: 0.002 }, 300),
+  scale("veterans-itch", "Veteran's Itch", "rare", "🎖️", "+10% damage per tier survived", "tier", { damagePct: 0.1 }, 6),
+  cond("glass-cannon-heart", "Glass Cannon Heart", "rare", "🔮", "+25% damage at full health", "hpFull", 1, { damagePct: 0.25 }),
 
   // ---- prismatic ----
-  stat("bullet-hose-gland", "Bullet Hose Gland", "prismatic", "🚿", "+40% fire rate", { fireRatePct: 0.4 }, 6),
-  stat("crit-cathedral", "Crit Cathedral", "prismatic", "⛪", "+20% crit, +0.8 crit damage", { crit: 0.2, critMult: 0.8 }, 6),
-  stat("wrecking-skull", "Wrecking Skull", "prismatic", "💀", "+50% damage", { damagePct: 0.5 }, 6),
-  hit("ricochet-rapture", "Ricochet Rapture", "prismatic", "🎱", "Shots bounce three times", { effect: "bounce", n: 3 }, 6),
-  hit("skewer-storm", "Skewer Storm", "prismatic", "🍢", "Shots pass through three enemies", { effect: "pierce", n: 3 }, 6),
-  kill("volcano-burp", "Volcano Burp", "prismatic", "🌋", "Kills erupt in a huge blast", { effect: "explode", radius: 110, dmgMult: 2 }, 7),
-  dash("phase-stomp", "Phase Stomp", "prismatic", "💥", "Dashing unleashes a giant shockwave", { effect: "shockwave", radius: 140, dmgMult: 3 }, 7),
-  scale("level-up-lunacy", "Level-Up Lunacy", "prismatic", "📈", "+3% damage per level", "level", { damagePct: 0.03 }, 30, 6),
-  scale("kill-spree-fever", "Kill Spree Fever", "prismatic", "🌪️", "+0.5% fire rate per kill", "kill", { fireRatePct: 0.005 }, 200, 6),
-  cond("last-gasp-glory", "Last Gasp Glory", "prismatic", "☠️", "+60% damage, +15% crit near death", "hpBelow", 0.3, { damagePct: 0.6, crit: 0.15 }, 7),
+  stat("bullet-hose-gland", "Bullet Hose Gland", "prismatic", "🚿", "+40% fire rate", { fireRatePct: 0.4 }),
+  stat("crit-cathedral", "Crit Cathedral", "prismatic", "⛪", "+20% crit, +0.8 crit damage", { crit: 0.2, critMult: 0.8 }),
+  stat("wrecking-skull", "Wrecking Skull", "prismatic", "💀", "+50% damage", { damagePct: 0.5 }),
+  hit("ricochet-rapture", "Ricochet Rapture", "prismatic", "🎱", "Shots bounce three times", { effect: "bounce", n: 3 }),
+  hit("skewer-storm", "Skewer Storm", "prismatic", "🍢", "Shots pass through three enemies", { effect: "pierce", n: 3 }),
+  kill("volcano-burp", "Volcano Burp", "prismatic", "🌋", "Kills erupt in a huge blast", { effect: "explode", radius: 110, dmgMult: 2 }),
+  dash("phase-stomp", "Phase Stomp", "prismatic", "💥", "Dashing unleashes a giant shockwave", { effect: "shockwave", radius: 140, dmgMult: 3 }),
+  scale("level-up-lunacy", "Level-Up Lunacy", "prismatic", "📈", "+3% damage per level", "level", { damagePct: 0.03 }, 30),
+  scale("kill-spree-fever", "Kill Spree Fever", "prismatic", "🌪️", "+0.5% fire rate per kill", "kill", { fireRatePct: 0.005 }, 200),
+  cond("last-gasp-glory", "Last Gasp Glory", "prismatic", "☠️", "+60% damage, +15% crit near death", "hpBelow", 0.3, { damagePct: 0.6, crit: 0.15 }),
 
   // ---- mythic ----
   hit("echo-of-violence", "Echo of Violence", "mythic", "🔁", "Every hit lands twice", { effect: "doubleHit", dmgMult: 1 }),
   kill("black-hole-burps", "Black Hole Burps", "mythic", "🕳️", "Kills open swallowing black holes", { effect: "blackHole", radius: 90, dur: 3, dps: 25 }),
-  kill("midas-apocalypse", "Midas Apocalypse", "mythic", "👑", "Triple coins, +15% damage", { effect: "coinBonus", mult: 3 }, undefined, { damagePct: 0.15 }),
+  kill("midas-apocalypse", "Midas Apocalypse", "mythic", "👑", "Every kill bursts, +15% damage", { effect: "explode", radius: 70, dmgMult: 1.5 }, { damagePct: 0.15 }),
   dash("shadow-legion", "Shadow Legion", "mythic", "🌑", "Dashing summons three shadow clones", { effect: "clones", n: 3, dur: 6 }),
   stat("immortal-meat-pact", "Immortal Meat Pact", "mythic", "🧬", "+150 max health, +30% damage", { maxHp: 150, damagePct: 0.3 }),
 ];
@@ -96,11 +96,11 @@ export const getAugment = (id) => BY_ID.get(id);
 const KEYS = ["damagePct", "fireRatePct", "crit", "critMult", "maxHp", "speedPct", "dashCdPct"];
 const round = (x) => Math.round(x * 1e9) / 1e9;
 
-export function buildStats(owned, playerLevel, ctx = {}, coins = ctx.coins || 0) {
+export function buildStats(owned, playerLevel, ctx = {}) {
   const sum = Object.fromEntries(KEYS.map((k) => [k, 0]));
   const add = (mods, f = 1) => { for (const k of KEYS) if (mods && mods[k]) sum[k] += mods[k] * f; };
   add(levelStats(playerLevel));
-  const units = { kill: ctx.kills || 0, tier: ctx.tiersSurvived || 0, coin: coins, level: playerLevel || 1 };
+  const units = { kill: ctx.kills || 0, tier: ctx.tiersSurvived || 0, level: playerLevel || 1 };
   const hp = ctx.hpFrac ?? 1;
   for (const [id, lvl] of owned) {
     const a = BY_ID.get(id);

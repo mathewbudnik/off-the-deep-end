@@ -1,14 +1,13 @@
 // Challenges: one seeded optional goal per tier (tiers 1-7, chance 0.7), started by world.js at a fixed time.
 // challengeSchedule(seedKey) -> (null | Spec)[FINAL_TIER - 1], index i = tier i+1. Everything is seeded, never player-triggered.
 // Runtime: world.challenge = null | { ...spec, status: "active" | "won" | "failed", progress, t, startT, dashes0 }.
-// A finished challenge stays as a record until the tier ends. Won pays earn(wallet, reward) and adds to world.challengeGold.
+// A finished challenge stays as a record until the tier ends. The reward field on a spec is inert until Task 10 replaces it with items.
 // world.events.challenge holds only the latest change { type, status: "start" | "won" | "failed", reward }; main.js drains it.
 // hunt: a marked enemy (c.markedId) spawns at the seeded edge/along (nothing drawn from spawnRng), flees, and must die within 12 s or it escapes unpaid.
 // collector: c.canisters [{x,y,taken}] are touched within 20 units; c.fadeT counts 10 s down.
 // keepAway: world.vip drone loops the 3 waypoints at 40 u/s; any enemy touching it fails; surviving 10 s wins.
 // finish removes the marked enemy, canisters and drone.
 import { rngFor } from "./rng.js";
-import { coinScale, earn } from "./economy.js";
 import { FINAL_TIER, TIER_SECONDS } from "./waves.js";
 import { ARENA, spawnEnemy } from "./world.js";
 
@@ -44,7 +43,7 @@ export function challengeSchedule(seedKey) {
     const type = CHALLENGE_TYPES[Math.floor(rng() * CHALLENGE_TYPES.length)], def = CHALLENGE_DEFS[type];
     const latest = def.latestAt ?? TIER_SECONDS - def.minWindow;
     const at = Math.round(between(rng, 3, latest) * 10) / 10;
-    out.push({ tier, type, at, reward: Math.round(def.reward * coinScale(tier)), ...params(type, rngFor(seedKey, "challenge" + tier)) });
+    out.push({ tier, type, at, reward: def.reward, ...params(type, rngFor(seedKey, "challenge" + tier)) });
   }
   return out;
 }
@@ -78,7 +77,6 @@ function finish(world, status) {
   if (c.type === "hunt") world.enemies = world.enemies.filter((e) => e.id !== c.markedId);
   else if (c.type === "collector") c.canisters = [];
   else if (c.type === "keepAway") world.vip = null;
-  if (status === "won") { earn(world.wallet, c.reward); world.challengeGold += c.reward; }
   push(world, c.type, status, c.reward);
 }
 

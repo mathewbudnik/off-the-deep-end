@@ -5,7 +5,6 @@ import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
 import { TIER_SECONDS, FINAL_TIER, ENDLESS_BOSS_EVERY } from "../src/waves.js";
 import { applyDamage } from "../src/combat.js";
-import { coinScale } from "../src/economy.js";
 import { ENEMY_TYPES } from "../src/waves.js";
 
 const DT = 1 / 60;
@@ -23,7 +22,6 @@ test("two identical worlds stay in lockstep for 600 frames", () => {
   for (let i = 0; i < 600; i++) { update(a, DT, idle); update(b, DT, idle); }
   assert.equal(a.enemies.length, b.enemies.length);
   assert.equal(a.player.hp, b.player.hp);
-  assert.equal(a.wallet.coins, b.wallet.coins);
 });
 
 test("a surviving world reaches tierClear after TIER_SECONDS", () => {
@@ -33,11 +31,10 @@ test("a surviving world reaches tierClear after TIER_SECONDS", () => {
   assert.ok(w.tierT >= TIER_SECONDS);
 });
 
-test("kills award coins and xp", () => {
+test("kills award xp", () => {
   const w = god(make());
   run(w, 20);
   assert.ok(w.kills > 0);
-  assert.ok(w.wallet.coins > 0);
   assert.ok(w.player.xp > 0);
   assert.ok(w.events.damage.length <= 300);
 });
@@ -85,7 +82,7 @@ test("endless tiers roll every 30 s without clearing enemies or healing", () => 
   assert.equal(w.endless, true);
   assert.equal(w.tier, FINAL_TIER + 1);
   run(w, 10);
-  const marker = { id: 9999, type: "swarmer", x: 5, y: 5, hp: 1e12, maxHp: 1e12, radius: 9, coins: 0, xp: 0, status: {}, dmg: 0 };
+  const marker = { id: 9999, type: "swarmer", x: 5, y: 5, hp: 1e12, maxHp: 1e12, radius: 9, xp: 0, status: {}, dmg: 0 };
   w.enemies.push(marker);
   w.player.hp = w.player.maxHp - 100;
   const hp = w.player.hp;
@@ -160,7 +157,7 @@ test("dash moves the player quickly and respects cooldown", () => {
 test("ally shots (helpers, clones) scale with their level factor", () => {
   const dmg = (f) => {
     const w = god(make(new Map()));
-    w.enemies = [{ id: 999, type: "swarmer", x: w.player.x + 20, y: w.player.y, hp: 1e9, maxHp: 1e9, radius: 9, coins: 0, xp: 0, status: {}, dmg: 0 }];
+    w.enemies = [{ id: 999, type: "swarmer", x: w.player.x + 20, y: w.player.y, hp: 1e9, maxHp: 1e9, radius: 9, xp: 0, status: {}, dmg: 0 }];
     w.helpers.push({ x: w.player.x, y: w.player.y, life: 10, f, fireT: 10 });
     w.events.damage.length = 0;
     update(w, DT, idle);
@@ -189,7 +186,7 @@ test("finalClear removes the remaining enemies from the field", () => {
   god(w);
   w.tierT = TIER_SECONDS;
   w.bossSpawned = true;
-  w.enemies = [{ id: 5, type: "swarmer", x: 10, y: 10, hp: 1e9, maxHp: 1e9, radius: 9, coins: 0, xp: 0, status: {}, dmg: 0 }];
+  w.enemies = [{ id: 5, type: "swarmer", x: 10, y: 10, hp: 1e9, maxHp: 1e9, radius: 9, xp: 0, status: {}, dmg: 0 }];
   update(w, DT, idle);
   assert.equal(w.state, "finalClear");
   assert.equal(w.enemies.length, 0);
@@ -221,16 +218,6 @@ test("spawn positions do not depend on combat rng use", () => {
   const pos = (w) => w.enemies.slice(0, 5).map((e) => [e.x, e.y]);
   assert.equal(a.enemies.length >= 5, true);
   assert.deepEqual(pos(a), pos(b));
-});
-
-test("tier-3 enemies carry coinScale(3) times their base coins", () => {
-  const w = make();
-  startTier(w, 3);
-  for (const type of Object.keys(ENEMY_TYPES)) {
-    const e = spawnEnemy(w, type, 1, 1);
-    assert.equal(e.coins, Math.max(1, Math.round(ENEMY_TYPES[type].coins * coinScale(3))), type);
-  }
-  assert.equal(spawnEnemy(w, "lunger", 1, 1).coins, 3); // 2 x 1.44
 });
 
 test("killLog is trimmed to the last 64 kills", () => {

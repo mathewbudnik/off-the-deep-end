@@ -28,7 +28,6 @@
 // world.bonusMaxHp (default 0) is added to stats.maxHp each frame: a test/harness hook for god builds.
 import { rngFor } from "./rng.js";
 import { buildStats } from "./augments.js";
-import { coinScale, createRunWallet } from "./economy.js";
 import { onDash, resolveHit, applyDamage, tickEffects } from "./combat.js";
 import { podOffers } from "./offers.js";
 import { endlessPod, landPod, podSchedule, tickPod } from "./pods.js";
@@ -62,7 +61,7 @@ function nearestEnemy(world, from) {
 
 export function refreshStats(world) {
   const { player } = world;
-  world.stats = buildStats(world.owned, player.level, { kills: world.kills, tiersSurvived: world.tiersSurvived, hpFrac: player.hp / player.maxHp }, world.wallet.coins);
+  world.stats = buildStats(world.owned, player.level, { kills: world.kills, tiersSurvived: world.tiersSurvived, hpFrac: player.hp / player.maxHp });
   world.stats.maxHp += world.bonusMaxHp;
   player.maxHp = world.stats.maxHp;
   player.hp = Math.min(player.hp, player.maxHp);
@@ -85,10 +84,10 @@ export function createWorld(day, owned, rng) {
   const world = {
     day, rng, spawnRng: rngFor(day.seedKey, "spawns"), owned, t: 0, runTime: 0, tier: 1, tierT: 0, endless: false, endlessT: 0, bossesBeaten: 0, state: "fight",
     tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0,
-    wallet: createRunWallet(), player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
+    player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [] },
-    vip: null, dashCount: 0, lastHurtT: -Infinity, challenge: null, challengeGold: 0, challenges: challengeSchedule(day.seedKey),
+    vip: null, dashCount: 0, lastHurtT: -Infinity, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpec: null, pod: null, podLanded: false,
     nextId: 1, spawnAcc: 0, lungerAcc: 0, fireT: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
   };
@@ -175,7 +174,7 @@ export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) 
   const edge = forceEdge ?? Math.floor(rng() * 4), along = forceAlong ?? rng();
   const { x, y } = spawnPoint(world, edge, along, def.radius + 6);
   const hp = def.hp * hpMult;
-  const e = { id: world.nextId++, type, x, y, hp, maxHp: hp, radius: def.radius, coins: Math.max(1, Math.round(def.coins * coinScale(world.tier))), xp: def.xp, status: {}, dmg: def.damage * dmgMult, dmgMult, speedMult: world.endless ? endlessPressure(world.endlessT).speedMult : 1, fireT: def.fireEvery || 0 };
+  const e = { id: world.nextId++, type, x, y, hp, maxHp: hp, radius: def.radius, xp: def.xp, status: {}, dmg: def.damage * dmgMult, dmgMult, speedMult: world.endless ? endlessPressure(world.endlessT).speedMult : 1, fireT: def.fireEvery || 0 };
   if (def.lunge) Object.assign(e, { mode: "chase", modeT: 0, lx: 0, ly: 0, hitThisLunge: false });
   world.enemies.push(e);
   return e;

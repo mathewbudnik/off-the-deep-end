@@ -183,7 +183,7 @@ function drawChallengeHud(ctx, world) {
   if (h) {
     ctx.strokeStyle = "rgba(0,0,0,0.5)"; ctx.lineWidth = 3; circle(ctx, 15, 50, 7); ctx.stroke();
     ctx.strokeStyle = GOLD; ctx.beginPath(); ctx.arc(15, 50, 7, -Math.PI / 2, -Math.PI / 2 + h.ring * Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = TEXT; ctx.textAlign = "left"; ctx.fillText(`${h.title} · +${h.reward}`, 28, 44);
+    ctx.fillStyle = TEXT; ctx.textAlign = "left"; ctx.fillText(h.title, 28, 44);
     ctx.textAlign = "right"; ctx.fillText(`${Math.ceil(h.timeLeft)}s`, HUD_RIGHT, 44);
   }
   const hud = world.hud, age = hud ? world.t - hud.since : Infinity, c = world.challenge;
@@ -191,7 +191,7 @@ function drawChallengeHud(ctx, world) {
     const def = CHALLENGE_DEFS[c.type];
     ctx.textAlign = "center"; ctx.font = "700 18px system-ui, sans-serif";
     if (hud.kind === "start" && age < 1.5) { ctx.fillStyle = TEXT; ctx.fillText(def.detail, HUD_W / 2, 90); }
-    else if (hud.kind === "won" && age < 1) { ctx.fillStyle = GOLD; ctx.fillText(`+${c.reward}`, HUD_W / 2, 90 - age * 12); }
+    else if (hud.kind === "won" && age < 1) { ctx.fillStyle = GOLD; ctx.fillText("Done", HUD_W / 2, 90 - age * 12); }
     else if (hud.kind === "failed" && age < 1) {
       ctx.fillStyle = TEXT; ctx.fillText(def.label, HUD_W / 2, 90);
       const w = ctx.measureText(def.label).width;
@@ -222,8 +222,6 @@ function drawHud(ctx, world) {
   ctx.textAlign = "center";
   const left = world.endless ? world.endlessT : TIER_SECONDS - world.tierT;
   ctx.fillText(formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), HUD_W / 2, 8);
-  ctx.textAlign = "right"; ctx.fillStyle = GOLD;
-  ctx.fillText(`${world.wallet.coins.toLocaleString("en-US")} coins`, HUD_RIGHT, 8);
   ctx.fillStyle = PALETTE.world.plate; ctx.fillRect(8, 26, 110, 7);
   ctx.fillStyle = PALETTE.hero.main; ctx.fillRect(8, 26, 110 * Math.max(0, p.hp / p.maxHp), 7);
   ctx.textAlign = "left"; ctx.fillStyle = TEXT; ctx.fillText(`Lv ${p.level}`, 124, 23);

@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { simulateRun } from "../src/harness.js";
 import { AUGMENTS } from "../src/augments.js";
-import { shopPrice } from "../src/economy.js";
 import { ENDLESS_BOSS_EVERY, FINAL_TIER } from "../src/waves.js";
 
 const ENDLESS_CAP = 600; // a god build must die in endless before this many endless seconds
@@ -34,19 +33,6 @@ test("good runs end with 6-10 distinct augments", { todo: "retuned in fast-loop 
   for (const [i, rs] of deep.entries()) assert.ok(rs.length >= 10, `${GOOD[i]}: only ${rs.length} runs reached tier 6`);
   const m = median(deep.flat().map((r) => r.augments)); // pooled: saveForBig is bimodal (found a prismatic or not), greedyCheap sits high
   assert.ok(m >= 6 && m <= 10, `median augments ${m}`);
-});
-
-test("a mythic costs about 2-4 tiers of income", { todo: "retuned in fast-loop Task 14" }, () => {
-  const per = GOOD.flatMap(runsOf).filter((r) => r.tierReached >= 5).flatMap((r) => r.earnedByTier.slice(0, 4));
-  assert.ok(per.length >= 40, "enough tier samples");
-  const income = median(per), mythic = shopPrice(AUGMENTS.find((a) => a.tier === "mythic").id, 4);
-  assert.ok(2 * income <= mythic && mythic <= 4 * income, `mythic ${mythic} vs median tier income ${income}`);
-});
-
-test("challenge gold is a real share of income", { todo: "retuned in fast-loop Task 14" }, () => {
-  const rs = GOOD.flatMap(runsOf);
-  const share = sum(rs.map((r) => r.challengeGold)) / sum(rs.map((r) => r.finiteEarned)); // endless has no challenges, so it is excluded
-  assert.ok(share >= 0.35 && share <= 0.6, `challenge share ${share}`);
 });
 
 test("no augment build is close to maxed", () => {

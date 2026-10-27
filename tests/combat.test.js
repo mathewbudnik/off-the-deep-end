@@ -7,7 +7,7 @@ const ALWAYS = () => 0; // every proc/crit roll succeeds
 const NEVER = () => 0.99; // every chance roll fails
 
 function enemy(id, x, y, extra = {}) {
-  return { id, type: "swarmer", x, y, hp: 100, maxHp: 100, radius: 8, coins: 2, xp: 1, status: {}, ...extra };
+  return { id, type: "swarmer", x, y, hp: 100, maxHp: 100, radius: 8, xp: 1, status: {}, ...extra };
 }
 
 // Stub world with plain data, matching the T6 world contract.
@@ -19,7 +19,6 @@ function makeWorld({ owned = [], enemies = [], rng = NEVER, stats = {} } = {}) {
     player: { x: 0, y: 0, hp: 50, maxHp: 100, xp: 0, level: 1 },
     owned: map,
     stats: { ...buildStats(map, 1), ...stats },
-    wallet: { coins: 0 },
     enemies,
     effects: [],
     helpers: [],
@@ -136,12 +135,11 @@ test("onDash clones and trail create timed effects that expire", () => {
   assert.equal(w.effects.length, 0);
 });
 
-test("a kill awards coins and xp exactly once", () => {
-  const t = enemy("a", 50, 0, { hp: 5, coins: 4, xp: 5 });
+test("a kill awards xp exactly once", () => {
+  const t = enemy("a", 50, 0, { hp: 5, xp: 5 });
   const w = makeWorld({ owned: ["loot-goblin"], enemies: [t], stats: { crit: 0 } });
   resolveHit(attackerOf(w), t, 10, w);
   onKill(w, t); // second call must be a no-op
-  assert.equal(w.wallet.coins, 5); // 4 x 1.25
   assert.equal(w.player.xp, 5);
   assert.equal(w.kills, 1);
   assert.ok(t.dead);

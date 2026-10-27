@@ -203,10 +203,10 @@ test('pickType is weighted', () => {
 test('ENEMY_TYPES is exactly swarmer, runner, lunger, marked, boss with the required fields', () => {
   assert.deepEqual(Object.keys(ENEMY_TYPES), ['swarmer', 'runner', 'lunger', 'marked', 'boss']);
   for (const [name, e] of Object.entries(ENEMY_TYPES)) {
-    for (const field of ['hp', 'speed', 'damage', 'radius', 'coins', 'xp', 'colour']) {
+    for (const field of ['hp', 'speed', 'damage', 'radius', 'xp', 'colour']) {
       assert.notEqual(e[field], undefined, `${name}.${field}`);
     }
-    assert.ok(Number.isInteger(e.coins) && e.coins > 0, `${name}.coins`);
+    assert.equal('coins' in e, false, `${name}.coins`);
     assert.ok(Number.isInteger(e.xp) && e.xp > 0, `${name}.xp`);
   }
   assert.deepEqual(ENEMY_TYPES.lunger.lunge, { range: 140, windup: 0.6, speed: 430, time: 0.32, recover: 0.9, damage: 22, cone: 26 });

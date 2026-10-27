@@ -46,10 +46,10 @@ test("conditional headlines retain their health conditions", () => {
   assert.match(AUGMENT_COPY["last-gasp-glory"].headline, /below 30% health/i);
 });
 
-test("scaling headlines identify what is counted, including held coins", () => {
+test("scaling headlines identify what is counted, including per-kill damage", () => {
   for (const [id, condition] of [
     ["bloodlust-meter", /damage per kill/i],
-    ["hoarders-hunger", /damage per held coin/i],
+    ["hoarders-hunger", /damage per kill/i],
     ["veterans-itch", /damage per survived tier/i],
     ["level-up-lunacy", /damage per level/i],
     ["kill-spree-fever", /fire rate per kill/i],

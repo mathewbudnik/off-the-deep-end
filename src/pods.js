@@ -1,11 +1,10 @@
-// Drop pods: a seeded pod lands at a fixed time in tiers 1-7 (and every endless tier) and sells 3 augments at the current shop price.
+// Drop pods: a seeded pod lands at a fixed time in tiers 1-7 (and every endless tier) and offers 3 augments.
 // It crashes in from the nearest top/left/right arena edge (state "flying", ARRIVE_SECONDS, ease-out), then is "landed"; life (6 s) only counts down once landed.
 // A landed pod is open on the first tick the player is inside its radius (leaving closes it); one buy consumes it. A flying pod is never open. The fight never pauses.
 // PodSpec = { tier, at, candidates: [{x,y}] x 6 }. Positions are seeded; landPod picks one that is clear of the player and any challenge zone.
 import { rngFor } from "./rng.js";
-import { shopBuy } from "./economy.js";
 import { FINAL_TIER } from "./waves.js";
-import { ARENA } from "./world.js";
+import { ARENA, takePick } from "./world.js";
 
 export const POD = { radius: 26, life: 6, clearance: 80, chance: 0.6 };
 export const ARRIVE_SECONDS = 0.5;
@@ -79,7 +78,7 @@ export function tickPod(world, dt) {
 export function buyFromPod(world, id) {
   const pod = world.pod;
   if (!pod || pod.state !== "landed" || !pod.open || pod.bought || !pod.offers.includes(id)) return false;
-  if (!shopBuy(world.wallet, world.owned, id, world.tier)) return false;
+  if (!takePick(world, "pod", pod.offers, id)) return false;
   pod.bought = true;
   world.pod = null;
   return true;

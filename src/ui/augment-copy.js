@@ -53,8 +53,8 @@ export const AUGMENT_COPY = {
     flavor: "Pocket inspection is now conducted at arm's length.",
   },
   "loot-goblin": {
-    headline: "Increase Coin Drops On Kills",
-    flavor: "Loose change has contaminated the evidence drawer.",
+    headline: "Heal A Little On Kills",
+    flavor: "The evidence drawer now contains a small, unexplained bandage.",
   },
   "gut-snack": {
     headline: "Heal After Each Kill",
@@ -125,8 +125,8 @@ export const AUGMENT_COPY = {
     flavor: "The attendance sheet contains an unexplained duplicate.",
   },
   "hoarders-hunger": {
-    headline: "Gain Damage Per Held Coin",
-    flavor: "The cash drawer has been reassigned to specimen storage.",
+    headline: "Gain Damage Per Kill",
+    flavor: "The tally sheet has been reassigned to specimen storage.",
   },
   "veterans-itch": {
     headline: "Gain Damage Per Survived Tier",
@@ -185,8 +185,8 @@ export const AUGMENT_COPY = {
     flavor: "The sample's volume is listed as pending retrieval.",
   },
   "midas-apocalypse": {
-    headline: "Multiply Coin Drops On Kills",
-    flavor: "The accounting scale has been requisitioned by pathology.",
+    headline: "Burst On Every Kill",
+    flavor: "The tally sheet has been requisitioned by pathology.",
   },
   "shadow-legion": {
     headline: "Dash To Leave Three Clones",

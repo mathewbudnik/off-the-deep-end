@@ -56,18 +56,10 @@ test("seeded params exist for the Task 6 types", () => {
   for (const p of [...c.canisters, ...k.waypoints]) assert.ok(p.x >= 40 * ARENA.w / 360 && p.x <= 320 * ARENA.w / 360 && p.y >= 100 * ARENA.h / 640 && p.y <= 540 * ARENA.h / 640);
 });
 
-test("reward scales with tier", () => {
-  const byTier = {};
-  for (const k of days(365)) for (const s of challengeSchedule(k)) if (s && s.type === "holdZone") byTier[s.tier] = s.reward;
-  assert.ok(byTier[5] > byTier[1]);
-});
-
-test("holdZone pays once after 6 s inside and adds to challengeGold", () => {
-  const w = quiet("holdZone"), before = w.wallet.coins;
+test("holdZone is won once after 6 s inside", () => {
+  const w = quiet("holdZone");
   for (let i = 0; i < 8 / DT; i++) { w.player.x = 100; w.player.y = 100; update(w, DT, idle); }
   assert.equal(w.challenge.status, "won");
-  assert.equal(w.wallet.coins - before, 30);
-  assert.equal(w.challengeGold, 30);
   assert.deepEqual(w.events.challenge, { type: "holdZone", status: "won", reward: 30 });
 });
 
@@ -82,13 +74,12 @@ test("noDash: a dash after start fails it; no dash pays at tier end", () => {
   const a = quiet("noDash");
   update(a, DT, { mx: 1, my: 0, dash: true });
   assert.equal(a.challenge.status, "failed");
-  const b = quiet("noDash"), before = b.wallet.coins;
+  const b = quiet("noDash");
   run(b, 5);
   assert.equal(b.challenge.status, "active");
   b.tierT = TIER_SECONDS;
   update(b, DT, idle);
   assert.equal(b.challenge.status, "won");
-  assert.equal(b.wallet.coins - before, 30);
 });
 
 test("untouched resets when hurt", () => {
@@ -130,15 +121,13 @@ test("frenzy and closeCall count only kills after start", () => {
   assert.equal(c.challenge.status, "won");
 });
 
-test("a challenge active at tier end fails, pays nothing and is gone next tier", () => {
-  const w = quiet("holdZone"), before = w.wallet.coins;
+test("a challenge active at tier end fails and is gone next tier", () => {
+  const w = quiet("holdZone");
   w.player.x = 300; w.player.y = 400;
   w.tierT = TIER_SECONDS;
   update(w, DT, idle);
   assert.equal(w.state, "tierClear");
   assert.equal(w.challenge.status, "failed");
-  assert.equal(w.wallet.coins, before);
-  assert.equal(w.challengeGold, 0);
   startTier(w, 2);
   assert.equal(w.challenge, null);
 });
@@ -173,7 +162,7 @@ const live = (type, over = {}) => {
   return w;
 };
 
-test("hunt spawns one marked enemy counted in the cap; killing it pays reward plus its coins", () => {
+test("hunt spawns one marked enemy counted in the cap; killing it wins", () => {
   const w = live("hunt");
   const m = w.enemies.find((e) => e.type === "marked");
   assert.equal(w.enemies.length, 1);
@@ -190,13 +179,12 @@ test("hunt spawns one marked enemy counted in the cap; killing it pays reward pl
   assert.equal(x.enemies.length, n);
   assert.equal(x.enemies.filter((e) => e.type === "marked").length, 1);
   // kill it
-  const y = live("hunt"), mk = y.enemies[0], before = y.wallet.coins;
+  const y = live("hunt"), mk = y.enemies[0];
   y.player.x = mk.x; y.player.y = mk.y;
   mk.hp = 0.001;
   applyDamage(y, mk, 50, {});
   update(y, DT, idle);
   assert.equal(y.challenge.status, "won");
-  assert.equal(y.wallet.coins - before, y.challenge.reward + mk.coins);
   assert.equal(y.enemies.length, 0);
 });
 
@@ -208,35 +196,32 @@ test("hunt: the marked enemy flees from the player and stays inside the arena ma
   assert.ok(m.x <= ARENA.w - 12 && m.y >= 12 && m.y <= ARENA.h - 12);
 });
 
-test("hunt fails after 12 s and the marked enemy vanishes without paying", () => {
-  const w = live("hunt"), before = w.wallet.coins;
+test("hunt fails after 12 s and the marked enemy vanishes", () => {
+  const w = live("hunt");
   w.enemies[0].hp = w.enemies[0].maxHp = 1e9; // it must survive the auto-fire
   run(w, 11.5);
   assert.equal(w.challenge.status, "active");
   run(w, 1);
   assert.equal(w.challenge.status, "failed");
   assert.equal(w.enemies.length, 0);
-  assert.equal(w.wallet.coins, before);
 });
 
 test("collector wins when the player touches all 4 canisters; fails after 10 s otherwise", () => {
-  const w = live("collector"), before = w.wallet.coins;
+  const w = live("collector");
   assert.equal(w.challenge.canisters.length, 4);
   for (const q of [...w.challenge.canisters]) { w.player.x = q.x; w.player.y = q.y; update(w, DT, idle); }
   assert.equal(w.challenge.status, "won");
-  assert.equal(w.wallet.coins - before, w.challenge.reward);
   assert.deepEqual(w.challenge.canisters, []);
-  const f = live("collector", { canisters: [{ x: 40, y: 100 }, { x: 40, y: 540 }, { x: 320, y: 100 }, { x: 320, y: 540 }] }), b2 = f.wallet.coins;
+  const f = live("collector", { canisters: [{ x: 40, y: 100 }, { x: 40, y: 540 }, { x: 320, y: 100 }, { x: 320, y: 540 }] });
   f.player.x = 180; f.player.y = 320;
   run(f, 9.8);
   assert.equal(f.challenge.status, "active");
   run(f, 0.5);
   assert.equal(f.challenge.status, "failed");
-  assert.equal(f.wallet.coins, b2);
 });
 
 test("keepAway starts a drone at the first waypoint; it loops the waypoints and wins after 10 s untouched", () => {
-  const w = live("keepAway"), wp = w.challenge.waypoints, before = w.wallet.coins;
+  const w = live("keepAway"), wp = w.challenge.waypoints;
   assert.deepEqual([w.vip.x, w.vip.y, w.vip.r], [wp[0].x, wp[0].y, 8]);
   run(w, 5);
   assert.ok(w.vip);
@@ -244,7 +229,6 @@ test("keepAway starts a drone at the first waypoint; it loops the waypoints and 
   run(w, 5.2);
   assert.equal(w.challenge.status, "won");
   assert.equal(w.vip, null);
-  assert.equal(w.wallet.coins - before, w.challenge.reward);
 });
 
 test("keepAway fails when an enemy touches the drone and wins after 10 s untouched", () => {

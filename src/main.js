@@ -148,7 +148,7 @@ function syncPodBar(w) {
   const pod = podBarTarget(game.state, w);
   if (pod !== podBarFor) {
     podBar?.destroy();
-    podBar = pod ? showPodBar(ui, { offers: pod.offers, tier: w.tier, wallet: w.wallet, owned: game.owned }, (id) => { buyFromPod(w, id); }) : null;
+    podBar = pod ? showPodBar(ui, { offers: pod.offers, owned: game.owned }, (id) => { buyFromPod(w, id); }) : null;
     podBarFor = pod;
   }
   podBar?.update();

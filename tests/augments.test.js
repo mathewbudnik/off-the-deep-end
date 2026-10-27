@@ -59,7 +59,7 @@ test("every augment has a unique icon", () => {
 });
 
 test("multi-effect augments state all their effects in the line", () => {
-  assert.match(getAugment("midas-apocalypse").line, /coins/i);
+  assert.match(getAugment("midas-apocalypse").line, /bursts/i);
   assert.match(getAugment("midas-apocalypse").line, /damage/i);
   assert.match(getAugment("last-gasp-glory").line, /damage/i);
   assert.match(getAugment("last-gasp-glory").line, /crit/i);

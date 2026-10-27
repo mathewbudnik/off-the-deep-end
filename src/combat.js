@@ -1,8 +1,8 @@
 // Combat: turns hits, kills and dashes into DamageEvents, applying augment hooks and hidden reactions.
 //
 // Works on a plain world object (T6 contract):
-//   { t, rng, player:{x,y,hp,maxHp,xp,level}, owned:Map, stats, wallet:{coins},
-//     enemies:[{id,x,y,hp,radius,coins,xp,status:{burn?,slow?},dead?}], effects:[], helpers:[],
+//   { t, rng, player:{x,y,hp,maxHp,xp,level}, owned:Map, stats,
+//     enemies:[{id,x,y,hp,radius,xp,status:{burn?,slow?},dead?}], effects:[], helpers:[],
 //     events:{firstReaction, seen:Set, damage:[], kills?:[]}, kills }  (onKill also pushes events.kills {x,y,type,elite} when present)
 // Every DamageEvent {targetId, amount, crit, source, reactionId?, colour?, x, y} is pushed to
 // world.events.damage and returned by the entry point that produced it.
@@ -17,12 +17,11 @@
 // split = n nearest others at dmgMult; pierce = n enemies behind the target (farther from the player)
 // nearest to the target. Reaction burst = n nearest enemies, one shard each. Only source:"hit" events run
 // onHit hooks, so augment/reaction damage never re-triggers them. Hook damage numbers (dmgMult, dps,
-// amount, heal, coins, pct) scale by levelFactor of the owning augment (reaction: max of its two levels).
+// amount, heal, pct) scale by levelFactor of the owning augment (reaction: max of its two levels).
 // Level rule for every effect: its DAMAGE is multiplied by the level factor f (counts such as n stay fixed).
 // That covers pierce/bounce/doubleHit extra hits and helper/clone shots (helpers and clones remember f).
 import { getAugment, levelFactor } from "./augments.js";
 import { activeReactions } from "./reactions.js";
-import { earn } from "./economy.js";
 import { xpForKill, levelFromXp } from "./progression.js";
 
 const CHAIN_RANGE = 120, SPLIT_RANGE = 100, PIERCE_RANGE = 90, BOUNCE_RANGE = 150, LIGHTNING_RANGE = 250, BURST_RANGE = 200;
@@ -93,7 +92,6 @@ function fireReactions(world, owned, stats, rng, on, ox, oy, dir) {
         world.effects.push({ kind: "zone", x: ox, y: oy, radius: e.radius, dps: e.dps * f, life: e.dur, acc: 0, ...meta });
         break;
       case "lifeNova": blast(); world.player.hp = Math.min(world.player.maxHp, world.player.hp + e.heal * f); break;
-      case "goldBlast": blast(); earn(world.wallet, Math.max(1, Math.round(e.coins * f))); break;
       case "lightning": for (const t of nearby(world, ox, oy, LIGHTNING_RANGE).slice(0, e.n)) applyDamage(world, t, dmg, meta); break;
       case "burst": for (const t of nearby(world, ox, oy, BURST_RANGE).slice(0, e.n)) applyDamage(world, t, dmg, meta); break;
       case "beam": {
@@ -160,14 +158,6 @@ export function onKill(world, enemy) {
   enemy.dead = true;
   const { owned, stats, rng, player } = world;
   const hooks = hooksOf(owned, "onKill");
-  let coinMult = 1, pct = 0;
-  for (const { h, f } of hooks) {
-    if (h.effect !== "coinBonus") continue;
-    if (h.pct) pct += h.pct * f;
-    if (h.mult) coinMult *= 1 + (h.mult - 1) * f;
-  }
-  const coins = enemy.coins > 0 ? Math.max(1, Math.round(enemy.coins * (1 + pct) * coinMult)) : 0;
-  if (coins) earn(world.wallet, coins);
   player.xp += xpForKill(enemy);
   player.level = levelFromXp(player.xp);
   world.kills++;

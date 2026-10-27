@@ -1,7 +1,6 @@
 // Pod bar: a fixed bottom strip of three compact buy buttons shown while the player stands in an open pod.
 // Only the bar itself takes pointer events, so the arena keeps its touch input. No DOM access at import time.
 import { getAugment } from "../augments.js";
-import { shopPrice } from "../economy.js";
 import { ensureStyle, h, iconEl } from "./lab.js";
 import { PALETTE } from "../render/palette.js";
 
@@ -15,7 +14,7 @@ const CSS = `
 .dl-podbar .dl-btn{color:${PALETTE.term.text}}
 .dl-podbar .dl-ic{width:auto;height:auto;border:0;background:none;display:inline-flex;vertical-align:middle;font-size:14px}
 .dl-podbar .dl-ic img{width:24px;height:24px}
-.dl-podbar .pp{color:${PALETTE.hope.peach};font-weight:800}`;
+`;
 
 function ensurePodStyle() {
   ensureStyle();
@@ -32,7 +31,7 @@ export function podBarTarget(state, world) {
   return (state === "fight" || state === "endless") && pod?.state === "landed" && pod.open && !pod.bought ? pod : null;
 }
 
-export function showPodBar(root, { offers, tier, wallet, owned }, onBuy) {
+export function showPodBar(root, { offers, owned }, onBuy) {
   ensurePodStyle();
   const bar = h("div", "dl-podbar");
   const buttons = offers.map((id) => {
@@ -40,21 +39,15 @@ export function showPodBar(root, { offers, tier, wallet, owned }, onBuy) {
     const btn = h("button", "dl-btn");
     const name = h("span", "pn");
     name.append(iconEl(id, a.tier, 1), ` ${a.name}`);
-    const price = h("span", "pp");
-    btn.append(name, price);
+    btn.append(name);
     btn.addEventListener("click", () => onBuy(id));
     bar.appendChild(btn);
-    return { id, btn, price };
+    return { id, btn };
   });
   root.appendChild(bar);
 
   function update() {
-    for (const { id, btn, price } of buttons) {
-      const lvl = owned.get(id) || 0;
-      const cost = shopPrice(id, tier);
-      price.textContent = lvl >= 3 ? "Max" : `${cost}`;
-      btn.disabled = lvl >= 3 || wallet.coins < cost;
-    }
+    for (const { id, btn } of buttons) btn.disabled = (owned.get(id) || 0) >= 3;
   }
   update();
   return { update, destroy: () => bar.remove() };

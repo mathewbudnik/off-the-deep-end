@@ -14,7 +14,6 @@
 //   burst{n,dmgMult}                  n shards fired radially
 //   beam{length,dmgMult}              piercing line along the shot direction
 //   lifeNova{radius,dmgMult,heal}     blast that also heals the player
-//   goldBlast{radius,dmgMult,coins}   blast that drops bonus coins
 //   singularity{radius,dur,dps}       black hole that pulls and grinds foes
 import { AUGMENTS } from "./augments.js";
 
@@ -49,7 +48,7 @@ export const REACTIONS = [
   R("napalm-pinata", "NAPALM PINATA", "pilot-light", "revenge-pinata",
     { on: "onKill", effect: "firestorm", radius: 120, dmgMult: 5, dps: 18, dur: 4, chance: 0.4, colour: "#ff6a1a" }),
   R("cash-cow", "CASH COW", "loot-goblin", "hoarders-hunger",
-    { on: "onKill", effect: "goldBlast", radius: 90, dmgMult: 4, coins: 5, chance: 0.3, colour: "#ffd700" }),
+    { on: "onKill", effect: "nova", radius: 90, dmgMult: 4, chance: 0.3, colour: "#ffd700" }),
   R("thunder-crit", "THUNDER CRIT", "daisy-zapper", "lucky-tooth",
     { on: "onHit", effect: "lightning", n: 5, dmgMult: 3, chance: 0.2, colour: "#ffe066" }),
   R("echo-storm", "ECHO STORM", "echo-of-violence", "chain-gang-grin",
@@ -73,7 +72,7 @@ export const REACTIONS = [
   R("eclipse", "ECLIPSE", "shadow-legion", "phase-stomp",
     { on: "onDash", effect: "nova", radius: 220, dmgMult: 9, colour: "#b983ff" }),
   R("golden-age", "GOLDEN AGE", "midas-apocalypse", "wrecking-skull",
-    { on: "onKill", effect: "goldBlast", radius: 130, dmgMult: 6, coins: 12, chance: 0.35, colour: "#ffc233" }),
+    { on: "onKill", effect: "nova", radius: 130, dmgMult: 6, chance: 0.35, colour: "#ffc233" }),
   R("blood-opera", "BLOOD OPERA", "fountain-fangs", "immortal-meat-pact",
     { on: "onKill", effect: "lifeNova", radius: 140, dmgMult: 6, heal: 10, chance: 0.35, colour: "#ff3d6e" }),
 ];

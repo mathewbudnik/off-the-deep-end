@@ -61,7 +61,7 @@ export function applyUiArt(root = document.documentElement, look = getSheet) {
 }
 
 export const TERMINAL_CSS = `
-.dl{--bg:${PALETTE.term.panel};--panel:${PALETTE.world.deep};--ink:${PALETTE.term.text};--dim:${PALETTE.term.text}99;--accent:${PALETTE.hope.orange};--coin:${PALETTE.hope.peach};
+.dl{--bg:${PALETTE.term.panel};--panel:${PALETTE.world.deep};--ink:${PALETTE.term.text};--dim:${PALETTE.term.text}99;--accent:${PALETTE.hope.orange};
   --common:${PALETTE.world.sheen};--rare:${PALETTE.hope.peach};--prism:linear-gradient(135deg,${PALETTE.hope.pink},${PALETTE.hope.orange});--mythic:${PALETTE.hero.tank};
   position:absolute;inset:0;box-sizing:border-box;background:var(--bg);color:var(--ink);pointer-events:auto;
   font:14px/1.25 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;
@@ -107,7 +107,6 @@ export const TERMINAL_CSS = `
 .dl-btn:active:not(:disabled){background:${PALETTE.world.abyss};border-bottom-width:2px;padding-top:2px}
 .dl-btn:disabled{opacity:.45;cursor:default}
 .dl-btn.alt{color:var(--ink)}
-.dl-btn.buy{color:var(--coin)}
 .dl-has-btn .dl-btn{border:6px solid transparent;border-image:var(--dl-btn) 6 fill/6px stretch;background:none;padding:0 12px;image-rendering:pixelated}
 .dl-has-btn .dl-btn:active:not(:disabled){border-image-source:var(--dl-btn-down);padding-top:0}
 .dl-has-btn .dl-btn:disabled{border-image-source:var(--dl-btn-off)}
@@ -117,8 +116,6 @@ export const TERMINAL_CSS = `
 .dl-offer.prismatic{border:2px solid transparent;background:linear-gradient(var(--panel),var(--panel)) padding-box,var(--prism) border-box}
 .dl-offer .ic{font-size:30px}.dl-offer .dl-ic{font-size:30px}.dl-offer .tx{flex:1;min-width:0}.dl-offer .nm{font-weight:700}.dl-offer .ln{font-size:12px;color:var(--dim)}
 .dl-offer.ghost{opacity:.5;filter:grayscale(.6)}
-.dl-coins{color:var(--coin);font-weight:700;font-size:18px}
-.dl-bonus{color:var(--coin);font-size:14px;font-weight:700}
 .dl-title{font-size:20px;font-weight:800;text-align:center}
 .dl-pre{user-select:text;-webkit-user-select:text;white-space:pre-wrap;background:var(--panel);border-radius:10px;padding:12px;font-size:16px;text-align:center;line-height:1.5}
 .dl-react{color:var(--accent);text-align:center;font-weight:700}

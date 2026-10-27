@@ -4,7 +4,6 @@ import { createWorld, startTier, update, ARENA } from "../src/world.js";
 import { AUGMENTS } from "../src/augments.js";
 import { buildDay } from "../src/daily.js";
 import { podOffers } from "../src/offers.js";
-import { shopPrice } from "../src/economy.js";
 import { rngFor } from "../src/rng.js";
 import { FINAL_TIER } from "../src/waves.js";
 import { ARRIVE_SECONDS, POD, buyFromPod, endlessPod, landPod, podPos, podSchedule, tickPod } from "../src/pods.js";
@@ -90,25 +89,20 @@ test("update lands the tier's pod at its time, and clearField removes it", () =>
   assert.equal(w.pod, null, "only one pod lands per tier");
 });
 
-test("buyFromPod charges shopPrice at the current tier and consumes the pod; a second buy is refused", () => {
+test("buyFromPod is free, takes the pick, logs it and consumes the pod; a second buy is refused", () => {
   const w = opened();
   const [a, b] = w.pod.offers;
-  w.tier = 3;
-  w.wallet.coins = shopPrice(a, 3) + shopPrice(b, 3);
   assert.equal(buyFromPod(w, a), true);
-  assert.equal(w.wallet.coins, shopPrice(b, 3));
   assert.equal(w.owned.get(a), 1);
   assert.equal(w.pod, null);
+  assert.deepEqual(w.pickLog.at(-1), { source: "pod", offers: [a, b, w.pickLog.at(-1).offers[2]], pick: a });
   assert.equal(buyFromPod(w, b), false);
-  assert.equal(w.wallet.coins, shopPrice(b, 3));
+  assert.equal(w.owned.has(b), false);
 });
 
-test("buying an unaffordable offer is refused and costs nothing", () => {
+test("buyFromPod refuses an id that is not on offer", () => {
   const w = opened();
-  const id = w.pod.offers[0];
-  w.wallet.coins = shopPrice(id, w.tier) - 1;
-  assert.equal(buyFromPod(w, id), false);
-  assert.equal(w.wallet.coins, shopPrice(id, w.tier) - 1);
+  assert.equal(buyFromPod(w, "no-such-augment"), false);
   assert.equal(w.owned.size, 0);
   assert.ok(w.pod && !w.pod.bought);
 });
@@ -117,7 +111,6 @@ test("a closed pod cannot be bought from", () => {
   const w = make();
   w.player.x = 10; w.player.y = 10;
   landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: ARENA.w - 60, y: 500 }) }, podOffers(w.day, w.picks, 1, 0, w.owned));
-  w.wallet.coins = 1e6;
   land(w);
   assert.equal(buyFromPod(w, w.pod.offers[0]), false);
 });
@@ -172,12 +165,10 @@ test("the fallback prefers an outside-zone candidate", () => {
 test("leaving closes the pod, and a remote buy is refused", () => {
   const w = opened();
   const id = w.pod.offers[0];
-  w.wallet.coins = 1e6;
   w.player.x = 10; w.player.y = 10;
   tickPod(w, DT);
   assert.equal(w.pod.open, false);
   assert.equal(buyFromPod(w, id), false);
-  assert.equal(w.wallet.coins, 1e6);
   assert.equal(w.owned.size, 0);
 });
 
@@ -214,7 +205,6 @@ test("a flying pod cannot open or sell", () => {
   landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 200, y: 300 }) }, podOffers(w.day, w.picks, 1, 0, w.owned));
   tickPod(w, 0.2);
   assert.equal(w.pod.open, false);
-  w.wallet.coins = 1e6;
   w.pod.open = true;
   assert.equal(buyFromPod(w, w.pod.offers[0]), false);
   assert.equal(w.owned.size, 0);
