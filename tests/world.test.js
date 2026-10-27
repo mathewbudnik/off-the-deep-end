@@ -6,8 +6,10 @@ import { rngFor } from "../src/rng.js";
 import { TIER_SECONDS, FINAL_TIER, ENDLESS_BOSS_EVERY } from "../src/waves.js";
 import { applyDamage } from "../src/combat.js";
 import { ENEMY_TYPES } from "../src/waves.js";
+import { bossForDay, BOSS_LAYERS, tickBoss } from "../src/bosses.js";
 
 const DT = 1 / 60;
+function killBoss(w, boss) { for (let i = 0; i < 3; i++) { applyDamage(w, boss, 1e12, { source: "augment" }); tickBoss(boss.boss, 1); } }
 const idle = { mx: 0, my: 0, dash: false };
 const make = (owned = new Map([["rage-juice", 1], ["smoldering-spit", 1]])) => {
   const day = buildDay("2026-10-24");
@@ -68,7 +70,7 @@ test("final tier needs the boss dead for finalClear", () => {
   assert.equal(w.state, "fight");
   const boss = w.enemies.find((e) => e.type === "boss");
   assert.ok(boss, "boss spawned");
-  applyDamage(w, boss, 1e12, { source: "augment" });
+  killBoss(w, boss);
   update(w, DT, idle);
   assert.equal(w.state, "finalClear");
   assert.equal(w.clearTime, w.runTime);
@@ -104,7 +106,7 @@ test("tier 13 is a boss tier: the counter holds until the boss dies, then state 
   assert.equal(w.tier, FINAL_TIER + ENDLESS_BOSS_EVERY);
   const boss = w.enemies.find((e) => e.type === "boss");
   assert.ok(boss, "boss spawned");
-  applyDamage(w, boss, 1e12, { source: "augment" });
+  killBoss(w, boss);
   update(w, DT, idle);
   assert.equal(w.state, "bossClear");
   assert.equal(w.bossesBeaten, 1);
@@ -115,7 +117,7 @@ test("tier-8 boss sets bossesBeaten to 1", () => {
   const w = god(make());
   startTier(w, FINAL_TIER);
   run(w, TIER_SECONDS + 5);
-  applyDamage(w, w.enemies.find((e) => e.type === "boss"), 1e12, { source: "augment" });
+  killBoss(w, w.enemies.find((e) => e.type === "boss"));
   update(w, DT, idle);
   assert.equal(w.state, "finalClear");
   assert.equal(w.bossesBeaten, 1);
@@ -746,4 +748,85 @@ test("takePick refreshes stats", () => {
   takePick(w, "draft", ["rage-juice"], "rage-juice");
   assert.notDeepEqual(w.stats, make(new Map()).stats);
   assert.equal(before, make(new Map()).stats.damage);
+});
+
+// --- Task 11: the boss puzzle ---
+import { bossLayerMultiplier, buildElements } from "../src/combat.js";
+
+const bossWorld = (owned) => {
+  const w = god(make(owned ?? new Map()));
+  startTier(w, FINAL_TIER);
+  run(w, TIER_SECONDS + 5);
+  const boss = w.enemies.find((e) => e.type === "boss");
+  assert.ok(boss, "boss spawned");
+  w.enemies = [boss]; w.events.damage.length = 0; w.events.layerBreak.length = 0;
+  return { w, boss };
+};
+const breakLayer = (w, boss) => { applyDamage(w, boss, 1e12, { source: "augment" }); tickBoss(boss.boss, 1); };
+
+test("boss spawns with today's strain layers", () => {
+  const { boss } = bossWorld();
+  const strain = bossForDay("2026-10-24");
+  assert.equal(boss.boss.strainId, strain);
+  assert.equal(boss.boss.layer, BOSS_LAYERS[strain][0]);
+  assert.equal(boss.hp, boss.boss.hp);
+  assert.equal(boss.maxHp, boss.boss.maxHp);
+});
+
+test("a counter element deals 3x the damage of a non-counter", () => {
+  const layer = BOSS_LAYERS[bossForDay("2026-10-24")][0];
+  const strong = { plating: "radiation", barrier: "nanites", flesh: "plasma", swarm: "gravity" }[layer];
+  const weak = strong === "plasma" ? "cryo" : "plasma";
+  assert.deepEqual(bossLayerMultiplier(new Set([strong]), layer), { mult: 1.5, tone: "strong", element: strong });
+  assert.equal(bossLayerMultiplier(new Set([weak]), layer).mult, 0.5);
+  assert.equal(bossLayerMultiplier(new Set([strong]), layer).mult / bossLayerMultiplier(new Set(), layer).mult, 3);
+  assert.deepEqual([...buildElements(new Map([["smoldering-spit", 1], ["rage-juice", 1]]))], ["plasma"]);
+});
+
+test("kinetic-only build deals resist damage to every layer", () => {
+  const { w, boss } = bossWorld();
+  for (let i = 0; i < 3; i++) {
+    const before = boss.boss.hp;
+    applyDamage(w, boss, 10, { source: "hit" });
+    assert.equal(before - boss.boss.hp, 5);
+    assert.equal(w.events.damage.at(-1).tone, "resist");
+    breakLayer(w, boss);
+    if (i < 2) assert.ok(boss.boss.phaseIndex === i + 1);
+  }
+});
+
+test("breaking layer 0 moves to layer 1, pushes layerBreak, spawns 4 swarmers, speeds the boss", () => {
+  const { w, boss } = bossWorld();
+  const first = boss.boss.layer, speed = boss.speedMult;
+  applyDamage(w, boss, 1e12, { source: "augment" });
+  assert.equal(boss.boss.phaseIndex, 1);
+  assert.equal(boss.hp, boss.boss.hp);
+  assert.equal(w.events.layerBreak.length, 1);
+  assert.equal(w.events.layerBreak[0].layer, first);
+  assert.equal(w.events.layerBreak[0].next, boss.boss.layer);
+  assert.equal(w.enemies.filter((e) => e.type === "swarmer").length, 4);
+  assert.equal(boss.speedMult, speed * 1.25);
+});
+
+test("no damage during transition", () => {
+  const { w, boss } = bossWorld();
+  applyDamage(w, boss, 1e12, { source: "augment" });
+  const hp = boss.boss.hp, events = w.events.damage.length;
+  applyDamage(w, boss, 50, { source: "hit" });
+  assert.equal(boss.boss.hp, hp);
+  assert.equal(w.events.damage.length, events);
+  tickBoss(boss.boss, 1);
+  applyDamage(w, boss, 50, { source: "hit" });
+  assert.ok(boss.boss.hp < hp);
+});
+
+test("final layer break kills the boss and clears the run", () => {
+  const { w, boss } = bossWorld();
+  breakLayer(w, boss); breakLayer(w, boss);
+  assert.ok(!boss.dead);
+  applyDamage(w, boss, 1e12, { source: "augment" });
+  assert.ok(boss.dead);
+  assert.equal(boss.hp, 0);
+  update(w, DT, idle);
+  assert.equal(w.state, "finalClear");
 });

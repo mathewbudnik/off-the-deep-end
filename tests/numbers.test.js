@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { formatDamage, NumberPool } from "../src/render/numbers.js";
+import { PALETTE, ELEMENT_COLOUR } from "../src/render/palette.js";
 
 test("formatDamage formats small, comma and suffixed numbers", () => {
   assert.equal(formatDamage(999), "999");
@@ -30,4 +31,21 @@ test("NumberPool spawns, ages out and merges rapid hits on one target", () => {
 test("formatDamage rounds before choosing the unit", () => {
   assert.equal(formatDamage(999_999.6), "1.0M");
   assert.equal(formatDamage(999_999.4), "999,999");
+});
+
+test("numbers: strong tone draws larger than resist", () => {
+  const sizes = [], fills = [];
+  const ctx = new Proxy({ fillText() { sizes.push(parseInt(/(\d+)px/.exec(this.font)[1], 10)); fills.push(this.fillStyle); }, strokeText() {} },
+    { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
+  const size = (tone, element) => {
+    sizes.length = 0; fills.length = 0;
+    const pool = new NumberPool();
+    pool.spawn({ targetId: 1, amount: 10, crit: false, source: "hit", x: 5, y: 5, tone, element });
+    pool.update(0.5); pool.draw(ctx);
+    return { size: sizes[0], fill: fills[0] };
+  };
+  const strong = size("strong", "plasma"), resist = size("resist"), plain = size(undefined);
+  assert.ok(strong.size > plain.size && plain.size > resist.size);
+  assert.equal(strong.fill, ELEMENT_COLOUR.plasma);
+  assert.equal(resist.fill, PALETTE.term.dim);
 });

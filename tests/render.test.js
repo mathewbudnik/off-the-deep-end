@@ -237,6 +237,7 @@ test("freezeForFrame ignores real augment and reaction burn ticks on a living bo
   for (const source of ["augment", "reaction"]) {
     const w = createWorld(day, new Map(), mulberry(1));
     const e = spawnEnemy(w, "boss", 1, 1);
+    delete e.boss; // layerless, so the burn tick is a plain 1 damage
     e.status.burn = { dps: 10, life: 2, acc: 0, source };
     tickEffects(w, 0.1);
     assert.equal(w.events.damage.length, 1);
@@ -601,4 +602,13 @@ test("drawHero sprites share the pulse across body, stage, mutation glow, weapon
     near(ctx.globalAlpha, 0.8);
     assert.equal(ctx.globalCompositeOperation, "source-over"); assert.equal(ctx.imageSmoothingEnabled, true);
   }
+});
+
+test("a layer break freezes 0.15 s ignoring the gap and shakes with amp 6", () => {
+  const lb = [{ x: 0, y: 0, layer: "plating", next: "barrier" }];
+  const state = { until: 0, lastAt: 9.99 };
+  assert.equal(freezeForFrame(state, [], [], [], 10, lb).until, 10.15);
+  assert.equal(freezeForFrame(state, [], [], [], 10, []), state);
+  assert.deepEqual(shakeFor([], lb), { amp: 6, dur: 0.25 });
+  assert.equal(shakeFor([], []), null);
 });

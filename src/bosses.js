@@ -25,10 +25,13 @@ export function getBossPhaseHp(phaseIndex, tier = 1) {
 }
 
 // hp/maxHp describe the current layer; phaseIndex is zero-based.
-export function createBoss(strainId, tier = 1) {
+// hpScale (default 1) multiplies every layer's hp; it is only stored when it is not 1.
+export function createBoss(strainId, tier = 1, hpScale = 1) {
   if (!Object.hasOwn(BOSS_LAYERS, strainId)) throw new RangeError(`Unknown boss strain: ${strainId}`);
-  const hp = getBossPhaseHp(0, tier);
-  return { strainId, tier, phaseIndex: 0, layer: BOSS_LAYERS[strainId][0], hp, maxHp: hp, transitionRemaining: 0, dead: false };
+  const hp = Math.round(getBossPhaseHp(0, tier) * hpScale);
+  const boss = { strainId, tier, phaseIndex: 0, layer: BOSS_LAYERS[strainId][0], hp, maxHp: hp, transitionRemaining: 0, dead: false };
+  if (hpScale !== 1) boss.hpScale = hpScale;
+  return boss;
 }
 
 // Advance explicitly in simulation seconds; never consult the wall clock.
@@ -54,7 +57,7 @@ export function damageBoss(boss, baseDamage, element) {
   } else {
     boss.phaseIndex++;
     boss.layer = BOSS_LAYERS[boss.strainId][boss.phaseIndex];
-    boss.hp = boss.maxHp = getBossPhaseHp(boss.phaseIndex, boss.tier);
+    boss.hp = boss.maxHp = Math.round(getBossPhaseHp(boss.phaseIndex, boss.tier) * (boss.hpScale ?? 1));
     boss.transitionRemaining = 0.5;
   }
   return result;

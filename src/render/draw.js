@@ -171,6 +171,34 @@ function whiten(ctx, name, frame, x, y, flip) {
   ctx.restore();
 }
 
+// The boss's current layer drawn over its sprite: plating = 6 grey hex plates, barrier = translucent bubble, flesh = pulsing violet rim, swarm = 10 orbiting dots.
+function drawBossLayer(ctx, world, e) {
+  const layer = e.boss.layer, r = e.radius;
+  ctx.save();
+  if (layer === "plating") {
+    ctx.fillStyle = PALETTE.mutant[2]; ctx.strokeStyle = PALETTE.world.edge; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.85;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2, px = e.x + Math.cos(a) * r * 0.78, py = e.y + Math.sin(a) * r * 0.78;
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) { const b = (k / 6) * Math.PI * 2 + a; ctx[k ? "lineTo" : "moveTo"](px + Math.cos(b) * r * 0.36, py + Math.sin(b) * r * 0.36); }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+  } else if (layer === "barrier") {
+    ctx.globalAlpha = 0.35; ctx.fillStyle = PALETTE.world.sheen; circle(ctx, e.x, e.y, r + 6); ctx.fill();
+    ctx.globalAlpha = 0.6; ctx.strokeStyle = PALETTE.world.sheen; ctx.lineWidth = 2; ctx.stroke();
+  } else if (layer === "flesh") {
+    ctx.globalAlpha = 0.55 + 0.35 * Math.sin(world.t * 5); ctx.strokeStyle = PALETTE.mutant[5]; ctx.lineWidth = 3;
+    circle(ctx, e.x, e.y, r + 3); ctx.stroke();
+  } else if (layer === "swarm") {
+    ctx.fillStyle = PALETTE.mutant[1]; ctx.globalAlpha = 0.9;
+    for (let i = 0; i < 10; i++) {
+      const a = world.t * 2.4 + (i / 10) * Math.PI * 2;
+      circle(ctx, e.x + Math.cos(a) * (r + 8), e.y + Math.sin(a) * (r + 8), 3); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 function drawEnemy(ctx, world, e) {
   const def = ENEMY_TYPES[e.type];
   if (e.mode === "lunge") {
@@ -184,6 +212,7 @@ function drawEnemy(ctx, world, e) {
   if (!sheet || !drawSprite(ctx, name, frameAt(sheet, a.t), e.x, e.y, { flip: a.flip, scale: e.elite ? CHALLENGE_DEFS.elite.radiusMult : 1 })) {
     ctx.fillStyle = flash ? PALETTE.flash : def.colour; circle(ctx, e.x, e.y, e.radius); ctx.fill();
   } else if (flash) whiten(ctx, name, frameAt(sheet, a.t), e.x, e.y, a.flip);
+  if (e.boss && !e.boss.dead) drawBossLayer(ctx, world, e);
   if (e.mode === "windup") {
     const k = 1 - e.modeT / def.lunge.windup;
     ctx.globalAlpha = 0.55 + 0.45 * Math.sin(world.t * 40); ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2;
@@ -264,8 +293,14 @@ function drawHud(ctx, world) {
   ctx.textAlign = "left"; ctx.fillStyle = TEXT; ctx.fillText(`Lv ${p.level}`, 124, 23);
   const boss = world.enemies.find((e) => e.type === "boss");
   if (boss) {
-    ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(40, 58, HUD_W - 80, 8);
-    ctx.fillStyle = PALETTE.mutant[5]; ctx.fillRect(40, 58, (HUD_W - 80) * Math.max(0, boss.hp / boss.maxHp), 8);
+    const gap = 2, seg = (HUD_W - 80 - gap * 2) / 3, cur = boss.boss ? boss.boss.phaseIndex : 0, frac = Math.max(0, boss.hp / boss.maxHp);
+    for (let i = 0; i < 3; i++) { // one segment per layer: spent layers are empty, the current one drains, later ones wait full and dim
+      const x = 40 + i * (seg + gap);
+      ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(x, 58, seg, 8);
+      if (i < cur) continue;
+      ctx.globalAlpha = i === cur ? 1 : 0.4; ctx.fillStyle = PALETTE.mutant[5];
+      ctx.fillRect(x, 58, seg * (i === cur ? frac : 1), 8); ctx.globalAlpha = 1;
+    }
   }
   drawChallengeHud(ctx, world);
 }

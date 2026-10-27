@@ -179,7 +179,7 @@ for (const kind of ["boss hit", "elite kill"]) {
     const app = await boot(t);
     const trigger = (w) => {
       if (kind === "boss hit") hit(w);
-      else { const e = spawnEnemy(w, "boss", 1, 1); applyDamage(w, e, e.hp, { source: "hit" }); }
+      else { const e = spawnEnemy(w, "boss", 1, 1); delete e.boss; applyDamage(w, e, e.hp, { source: "hit" }); } // layerless elite
     };
     trigger(app.game.world);
     app.tick(10_010);
@@ -229,7 +229,7 @@ test("player damage never sets a shake", async (t) => {
 
 test("main clears active elite kill shake on a new world", async (t) => {
   const app = await boot(t), old = app.game.world;
-  const e = hit(old); applyDamage(old, e, e.hp, { source: "hit" });
+  const e = hit(old); delete e.boss; applyDamage(old, e, e.hp, { source: "hit" }); // layerless elite
   app.tick(10_010);
   assert.ok(app.renders.at(-1)[5]);
   app.game.world = createWorld(app.game.day, new Map(), mulberry(7));
@@ -244,6 +244,7 @@ for (const kind of ["elite", "burst"]) {
       const app = await boot(t, true), w = app.game.world;
       for (let i = 0; i < (kind === "elite" ? 1 : 5); i++) {
         const e = spawnEnemy(w, kind === "elite" ? "boss" : "swarmer", 1, 1);
+        delete e.boss; // layerless: a one-hit elite kill, not a layer break
         applyDamage(w, e, e.hp, { source: "hit" });
       }
       if (hurt) w.enemyShots.push({ ...w.player, vx: 0, vy: 0, life: 1, dmg: 1 });

@@ -263,3 +263,19 @@ test("boss arrow tone is danger; elites too; marked and drone are hope", () => {
   const a = edgeArrows(w, cam, view);
   assert.deepEqual(a.map((k) => k.tone), ["hope", "danger", "danger", "hope"]);
 });
+
+test("draw: plating overlay drawn for a plating boss", () => {
+  const w = make();
+  const boss = spawnEnemy(w, "boss", 1, 1);
+  boss.x = w.player.x; boss.y = w.player.y - 20;
+  const hexes = (layer) => {
+    boss.boss.layer = layer;
+    let closed = 0;
+    const c = fakeCtx(), ctx = new Proxy(c, { get: (t, k) => (k === "closePath" ? () => { closed++; } : t[k]) });
+    draw(ctx, w, computeView(750, 1280));
+    return closed;
+  };
+  const plating = hexes("plating"), others = ["barrier", "flesh", "swarm"].map(hexes);
+  assert.equal(plating - others[0], 6, "six hex plates");
+  assert.deepEqual(others, [others[0], others[0], others[0]]);
+});

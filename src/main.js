@@ -167,13 +167,14 @@ function frame(dt) {
   }
   const now = performance.now() / 1000;
   if (dt > 0 && (sim || now >= freeze.until) && (game.state === "fight" || game.state === "endless")) game.step(dt, readInput());
-  freeze = freezeForFrame(freeze, w.events.kills, w.events.damage, w.enemies, now); // read before FX and number drains
+  freeze = freezeForFrame(freeze, w.events.kills, w.events.damage, w.enemies, now, w.events.layerBreak); // read before FX and number drains
   lastHurtT = w.lastHurtT; // Player damage never shakes the screen; token stays consumed.
-  const sk = shakeFor(w.events.kills);
+  const sk = shakeFor(w.events.kills, w.events.layerBreak);
   if (sk) shake = { ...sk, at: now };
   fxEvents(fx, w);
   for (const ev of w.events.damage) pool.spawn(ev);
   w.events.damage.length = 0;
+  w.events.layerBreak.length = 0;
   pool.update(dt);
   fxUpdate(fx, dt, w);
   if (w.events.firstReaction) { showBanner(w.events.firstReaction); w.events.firstReaction = null; }

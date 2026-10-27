@@ -23,6 +23,9 @@
 import { getAugment, levelFactor } from "./augments.js";
 import { activeReactions } from "./reactions.js";
 import { xpForKill, levelFromXp } from "./progression.js";
+import { AUGMENT_ELEMENT_MAP, ELEMENTS, calculateDamage } from "./elements.js";
+import { damageBoss } from "./bosses.js";
+import { spawnEnemy } from "./world.js"; // import cycle: only called at runtime, never at load
 
 const CHAIN_RANGE = 120, SPLIT_RANGE = 100, PIERCE_RANGE = 90, BOUNCE_RANGE = 150, LIGHTNING_RANGE = 250, BURST_RANGE = 200;
 const BEAM_WIDTH = 8, TRAIL_RADIUS = 24, PULL_SPEED = 60;
@@ -38,8 +41,48 @@ function nearby(world, x, y, range, skip = []) {
     .sort((a, b) => dist(a, x, y) - dist(b, x, y));
 }
 
+export const LAYER_RESIST = 0.5, LAYER_STRONG = 1.5, LAYER_BREAK_SWARMERS = 4, LAYER_BREAK_SPEEDUP = 1.25;
+
+// The non-kinetic elements of the owned augment ids.
+export function buildElements(owned) {
+  const out = new Set();
+  for (const id of owned.keys()) {
+    const el = AUGMENT_ELEMENT_MAP[id];
+    if (el && el !== ELEMENTS.KINETIC) out.add(el);
+  }
+  return out;
+}
+
+// 1.5x (tone "strong", with the matching element) if any owned element is strong against the layer; otherwise 0.5x (tone "resist").
+export function bossLayerMultiplier(elements, layer) {
+  for (const element of elements) if (calculateDamage(element, layer, 1).isStrong) return { mult: LAYER_STRONG, tone: "strong", element };
+  return { mult: LAYER_RESIST, tone: "resist" };
+}
+
+// Boss damage: scaled by the layer matchup, then routed through damageBoss (kinetic = neutral there, the multiplier is already applied).
+// e.hp / e.maxHp mirror the current layer. A layer break pushes events.layerBreak, adds 4 swarmers and speeds the boss up.
+function applyBossDamage(world, enemy, amount, meta) {
+  const boss = enemy.boss, layer = boss.layer;
+  if (boss.transitionRemaining > 0) return null;
+  const { mult, tone, element } = bossLayerMultiplier(buildElements(world.owned), layer);
+  const res = damageBoss(boss, amount * mult, ELEMENTS.KINETIC);
+  const ev = { targetId: enemy.id, amount: amount * mult, crit: !!meta.crit, source: meta.source || "augment", x: enemy.x, y: enemy.y, tone };
+  if (element) ev.element = element;
+  if (meta.reactionId) { ev.reactionId = meta.reactionId; ev.colour = meta.colour; }
+  enemy.hp = boss.hp; enemy.maxHp = boss.maxHp;
+  world.events.damage.push(ev);
+  if (res.isDead) { enemy.hp = 0; onKill(world, enemy); }
+  else if (res.layerBroken) {
+    world.events.layerBreak?.push({ x: enemy.x, y: enemy.y, layer, next: boss.layer });
+    enemy.speedMult = (enemy.speedMult ?? 1) * LAYER_BREAK_SPEEDUP;
+    for (let edge = 0; edge < LAYER_BREAK_SWARMERS; edge++) spawnEnemy(world, "swarmer", world.plan?.hpMult ?? 1, enemy.dmgMult ?? 1, edge, 0.5);
+  }
+  return ev;
+}
+
 export function applyDamage(world, enemy, amount, meta = {}) {
   if (!alive(enemy)) return null;
+  if (enemy.boss) return applyBossDamage(world, enemy, amount, meta);
   const ev = { targetId: enemy.id, amount, crit: !!meta.crit, source: meta.source || "augment", x: enemy.x, y: enemy.y };
   if (meta.reactionId) { ev.reactionId = meta.reactionId; ev.colour = meta.colour; }
   enemy.hp -= amount;

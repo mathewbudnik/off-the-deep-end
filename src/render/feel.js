@@ -1,6 +1,7 @@
 // Game feel helpers (pure): frame freeze and earned screen shake offsets. Boss hits freeze 60 ms at most once per 1 s and never within 0.5 s of a kill freeze; player damage has no border, freeze or shake.
 export const FREEZE = { normal: 0.033, elite: 0.1, cap: 0.1, gap: 0.12 };
 export const SHAKE = { amp: 4, dur: 0.25, burst: 5 };
+const LAYER_BREAK_FREEZE = 0.15, LAYER_BREAK_SHAKE = 6;
 const HIT_FREEZE = { dur: 0.06, gap: 1.0 }; // Start-to-start gap: at most 6% hit-freeze duty cycle; also refused within 0.5 s of a kill freeze.
 
 // state {until, lastAt} -> new state. Skips (returns state) when there are no kills or the last freeze began under FREEZE.gap ago.
@@ -11,7 +12,9 @@ export function freezeAfter(state, events, now) {
 }
 
 // Staged for main integration before event drain. State adds optional lastHitAt (seconds, like now).
-export function freezeForFrame(state, kills, damage, enemies, now) {
+// A layer break (6th arg, world.events.layerBreak) freezes 0.15 s, ignoring the gap and the hit budget.
+export function freezeForFrame(state, kills, damage, enemies, now, layerBreak) {
+  if (layerBreak?.length) state = { ...state, until: Math.max(state.until, now + LAYER_BREAK_FREEZE) };
   if (kills?.length) {
     const next = freezeAfter(state, kills, now);
     return next === state ? state : { ...state, ...next };
@@ -25,7 +28,8 @@ export function freezeForFrame(state, kills, damage, enemies, now) {
 }
 
 // Shake only for an elite/boss kill or 5+ kills in one frame; never for player damage.
-export function shakeFor(events) {
+export function shakeFor(events, layerBreak) {
+  if (layerBreak?.length) return { amp: LAYER_BREAK_SHAKE, dur: SHAKE.dur };
   if (!events || !events.length) return null;
   return events.some((k) => k.elite) || events.length >= SHAKE.burst ? { amp: SHAKE.amp, dur: SHAKE.dur } : null;
 }
