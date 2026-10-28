@@ -8,7 +8,7 @@ import { CHALLENGE_TYPES, CHALLENGE_DEFS, startChallenge } from "../src/challeng
 import { landPod } from "../src/pods.js";
 import { TIER_SECONDS, BUILD_END } from "../src/waves.js";
 import { podOffers } from "../src/offers.js";
-import { draw, computeView, challengeHudText, breachPoints, breachFrame, edgeArrows, cueText, countdownFrac } from "../src/render/draw.js";
+import { draw, computeView, challengeHudText, REWARD_ICON, breachPoints, breachFrame, edgeArrows, cueText, countdownFrac } from "../src/render/draw.js";
 import { startTier, FLOOR_CARD_SECONDS, CLEAR_SECONDS } from "../src/world.js";
 import { skipCue } from "./skip-cue.js";
 
@@ -70,7 +70,7 @@ test("challengeHudText gives the right title and ring for each type", () => {
   assert.equal(challengeHudText(w), null);
   const at = (type, f) => { const v = make(); startChallenge(v, spec(type)); f?.(v, v.challenge); return challengeHudText(v); };
   let h = at("holdZone", (v, c) => { c.progress = 3; });
-  assert.equal(h.title, CHALLENGE_DEFS.holdZone.label); assert.equal(h.detail, undefined);
+  assert.equal(h.title, CHALLENGE_DEFS.holdZone.label); assert.equal(h.goal, "STAND IN THE ZONE"); assert.equal(h.progressText, "Zone 3/6s");
   assert.equal(h.reward, "heal"); assert.equal(h.ring, 0.5); assert.equal(h.timeLeft, 12);
   assert.equal(at("untouched", (v, c) => { c.progress = 4; }).ring, 0.5);
   assert.equal(at("closeCall", (v, c) => { c.progress = 1; }).ring, 0.2);
@@ -83,11 +83,11 @@ test("challengeHudText gives the right title and ring for each type", () => {
   h = at("frenzy", (v, c) => {
     v.killLog.push(...[0, 1, 2, 3, 4].map((i) => ({ t: c.startT + i, id: i, near: 99 })), { t: c.startT + 20, id: 9, near: 99 });
   });
-  assert.equal(h.ring, 0.5);
+  assert.equal(h.ring, 0.5); assert.equal(h.progressText, "5/10 kills");
   h = at("hunt", (v, c) => { c.t = 3; const m = v.enemies.find((e) => e.id === c.markedId); m.hp = m.maxHp / 4; });
   assert.equal(h.ring, 0.75); assert.equal(h.timeLeft, 9);
   h = at("collector", (v, c) => { c.canisters[0].taken = true; c.progress = 1; c.fadeT = 7; });
-  assert.equal(h.ring, 0.25); assert.equal(h.timeLeft, 7);
+  assert.equal(h.ring, 0.25); assert.equal(h.timeLeft, 7); assert.equal(h.progressText, "1/4 grabbed");
   h = at("keepAway", (v, c) => { c.t = 4; });
   assert.equal(h.ring, 0.4); assert.equal(h.timeLeft, 6);
   const v = make(); startChallenge(v, spec("holdZone")); v.challenge.status = "won";
@@ -109,31 +109,44 @@ test("the HUD line fits: the measured title text is under 340 units", () => {
     const w = make();
     startChallenge(w, spec(type));
     const rec = run(w);
-    const line = rec.texts.find((s) => s.includes(CHALLENGE_DEFS[type].label));
+    const line = rec.texts.find((s) => s.includes(CHALLENGE_DEFS[type].goal));
     assert.ok(line, type);
     assert.ok(line.length * 6.5 < 340, `${type}: ${line}`);
   }
 });
 
-test("banner draws the label for 1 s then the corner tag", () => {
+test("the event card shows the goal and REWARD during an event cue, the tracker shows goal and progress after it", () => {
   for (const type of CHALLENGE_TYPES) {
-    const label = CHALLENGE_DEFS[type].label, w = make();
+    const goal = CHALLENGE_DEFS[type].goal, w = make();
     startChallenge(w, spec(type));
-    const t0 = w.t;
-    w.t = t0 + 0.5;
-    let rec = run(w);
-    assert.ok(rec.texts.includes(label), type);
-    assert.ok(!rec.texts.some((t) => /^\d+s$/.test(t)), `${type}: no tag during the banner`);
-    w.t = t0 + 1.2;
+    let rec = run(cueAt(w, "event", 0.5, 0.2));
+    assert.ok(rec.texts.includes(goal), type);
+    assert.ok(rec.texts.includes("REWARD"), type);
+    assert.ok(!rec.texts.includes(challengeHudText(w).progressText), `${type}: no tracker during the card`);
+    w.state = "fight"; w.cue = null;
     rec = run(w);
-    assert.equal(rec.texts.filter((t) => t === label).length, 1, type);
-    assert.ok(rec.texts.some((t) => /^\d+s$/.test(t)), `${type}: tag shows seconds`);
-    assert.ok(rec.texts.includes({ pick: "\u{1F381}", heal: "\u271A", levelUp: "\u2B06" }.heal));
+    assert.equal(rec.texts.filter((t) => t === goal).length, 1, type);
+    assert.ok(rec.texts.includes(challengeHudText(w).progressText), `${type}: tracker shows progress`);
+    assert.ok(rec.texts.includes(REWARD_ICON.heal));
+    assert.ok(rec.labels.find((l) => l.text === goal).fillStyle !== undefined);
   }
-  const w = make(); startChallenge(w, spec("holdZone")); w.challenge.status = "won"; w.t += 0.5;
-  assert.ok(!run(w).texts.includes(CHALLENGE_DEFS.holdZone.label)); // nothing once it is over
-  const done = make(); startChallenge(done, spec("holdZone")); done.challenge.status = "won"; done.hud = { since: done.t, kind: "won" };
-  assert.ok(!run(done).texts.includes("Done"));
+  const w = make(); startChallenge(w, spec("holdZone")); w.challenge.status = "won";
+  assert.ok(!run(w).texts.includes(CHALLENGE_DEFS.holdZone.goal)); // nothing once it is over
+});
+
+test("DONE (green, with the reward icon) and MISSED (grey) stamp for 1 s after an event ends", () => {
+  const stampOf = (kind, since) => {
+    const w = make(); startChallenge(w, spec("holdZone")); w.challenge.status = kind;
+    w.hud = { since: w.t - since, kind };
+    return run(w);
+  };
+  let rec = stampOf("won", 0.3);
+  const done = rec.labels.find((l) => l.text === "DONE");
+  assert.ok(done && done.fillStyle === PALETTE.done);
+  assert.ok(rec.texts.includes(REWARD_ICON.heal));
+  rec = stampOf("failed", 0.3);
+  assert.ok(rec.texts.includes("MISSED") && !rec.texts.includes("DONE") && !rec.texts.includes(REWARD_ICON.heal));
+  for (const kind of ["won", "failed"]) assert.ok(!stampOf(kind, 1.1).texts.some((t) => t === "DONE" || t === "MISSED"));
 });
 
 test("an active challenge zone adds arcs", () => {

@@ -29,15 +29,18 @@ export function computeView(cw, ch, topInset = 0) {
 const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); };
 
 export const REWARD_ICON = { pick: "\u{1F381}", heal: "\u271A", levelUp: "\u2B06" };
-const BANNER_SECONDS = 1, ELITE_WINDUP = 1.5;
+const END_STAMP_SECONDS = 1, ELITE_WINDUP = 1.5;
 
 // What the corner tag shows for the active event, or null. ring runs 0..1, timeLeft is seconds.
 export function challengeHudText(world) {
   const c = world.challenge;
   if (!c || c.status !== "active") return null;
   const def = CHALLENGE_DEFS[c.type];
-  let ring = 0, timeLeft = EVENT_MAX[c.type] - c.t;
-  if (c.type === "holdZone" || c.type === "untouched") ring = c.progress / def.hold;
+  let ring = 0, timeLeft = EVENT_MAX[c.type] - c.t, progressText = "";
+  if (c.type === "holdZone" || c.type === "untouched") {
+    ring = c.progress / def.hold;
+    progressText = `${c.type === "holdZone" ? "Zone" : "Clean"} ${Math.floor(c.progress)}/${def.hold}s`;
+  }
   else if (c.type === "frenzy") {
     const ts = world.killLog.filter((k) => k.t >= c.startT).map((k) => k.t);
     let best = 0;
@@ -45,17 +48,18 @@ export function challengeHudText(world) {
       while (ts[i] - ts[j] > def.span) j++;
       best = Math.max(best, i - j + 1);
     }
-    ring = best / def.kills;
-  } else if (c.type === "closeCall") ring = c.progress / def.kills;
+    ring = best / def.kills; progressText = `${best}/${def.kills} kills`;
+  } else if (c.type === "closeCall") { ring = c.progress / def.kills; progressText = `${c.progress}/${def.kills} close`; }
   else if (c.type === "hunt") {
     const m = world.enemies.find((e) => e.id === c.markedId);
-    ring = m ? 1 - m.hp / m.maxHp : 0;
+    ring = m ? 1 - m.hp / m.maxHp : 0; progressText = "Hunt: 1 left";
   } else if (c.type === "elite") {
     const e = world.enemies.find((q) => q.id === c.eliteId);
-    ring = e ? 1 - e.hp / e.maxHp : 1;
-  } else if (c.type === "collector") { ring = c.progress / c.canisters.length; timeLeft = c.fadeT; }
+    ring = e ? 1 - e.hp / e.maxHp : 1; progressText = `Elite ${Math.round(ring * 100)}%`;
+  } else if (c.type === "collector") { ring = c.progress / c.canisters.length; timeLeft = c.fadeT; progressText = `${c.progress}/${c.canisters.length} grabbed`; }
   else ring = c.t / EVENT_MAX[c.type]; // keepAway, noDash and vent run on the clock
-  return { title: def.label, reward: c.reward, ring: Math.min(1, Math.max(0, ring)), timeLeft: Math.max(0, timeLeft) };
+  if (!progressText) progressText = `${Math.ceil(Math.max(0, timeLeft))}s left`;
+  return { title: def.label, goal: def.goal, progressText, reward: c.reward, ring: Math.min(1, Math.max(0, ring)), timeLeft: Math.max(0, timeLeft) };
 }
 
 function drawEffects(ctx, world) {
@@ -232,40 +236,28 @@ function drawEnemy(ctx, world, e) {
   }
 }
 
-// The event banner (icon + label at 30% height, scale-in like GO, BANNER_SECONDS), then the corner tag under the HP bar: ring, label, seconds left, reward icon.
-// A win flashes the reward icon, a loss strikes the label. Visual only; the banner reads the event's start time, the flashes read world.hud.
+// The goal tracker under the HP bar: ring, goal (small), progress and the reward icon. The event card is drawn during the cue (drawCueCard).
+// The end stamps (green DONE + reward icon, grey MISSED) show for END_STAMP_SECONDS at 30% height. Visual only; the stamps read world.hud.
 function drawChallengeHud(ctx, world) {
   const h = challengeHudText(world), c = world.challenge;
   ctx.textBaseline = "top"; ctx.font = font(11);
-  const age = c ? world.t - c.startT : Infinity;
-  if (h && age >= 0 && age < BANNER_SECONDS) {
-    const k = age / BANNER_SECONDS, s = 0.6 + 0.4 * Math.min(1, k * 3);
-    ctx.save();
-    ctx.translate(HUD_W / 2, HUD_H * 0.3); ctx.scale(s, s);
-    ctx.globalAlpha = 1 - k * k * k;
-    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(34);
-    outlined(ctx, h.title, 0, 0, PALETTE.crit, 34); // comic yellow banner
-    ctx.font = font(22); outlined(ctx, REWARD_ICON[h.reward] ?? "", 0, -34, PALETTE.crit, 22);
-    ctx.restore();
-    ctx.textBaseline = "top";
-  } else if (h) {
-    ctx.strokeStyle = PALETTE.shade; ctx.lineWidth = 3; circle(ctx, 15, 50, 7); ctx.stroke();
-    ctx.strokeStyle = GOLD; ctx.beginPath(); ctx.arc(15, 50, 7, -Math.PI / 2, -Math.PI / 2 + h.ring * Math.PI * 2); ctx.stroke();
-    ctx.textAlign = "left"; outlined(ctx, h.title, 28, 44, TEXT, 11);
-    const w = ctx.measureText(h.title).width;
-    outlined(ctx, `${Math.ceil(h.timeLeft)}s`, 28 + w + 8, 44, TEXT, 11);
-    outlined(ctx, REWARD_ICON[h.reward] ?? "", 28 + w + 34, 44, GOLD, 11);
+  if (h && world.state !== "cue") {
+    ctx.strokeStyle = PALETTE.shade; ctx.lineWidth = 3; circle(ctx, 15, 42, 7); ctx.stroke();
+    ctx.strokeStyle = GOLD; ctx.beginPath(); ctx.arc(15, 42, 7, -Math.PI / 2, -Math.PI / 2 + h.ring * Math.PI * 2); ctx.stroke();
+    ctx.textAlign = "left"; outlined(ctx, h.goal, 28, 35, TEXT, 11);
+    outlined(ctx, h.progressText, 28, 47, TEXT, 11);
+    const w = ctx.measureText(h.progressText).width;
+    outlined(ctx, REWARD_ICON[h.reward] ?? "", 28 + w + 8, 47, GOLD, 11);
   }
   const hud = world.hud, since = hud ? world.t - hud.since : Infinity;
-  if (c && hud && since >= 0 && since < 1) {
-    const def = CHALLENGE_DEFS[c.type];
-    ctx.textAlign = "center"; ctx.font = font(18);
-    if (hud.kind === "won") outlined(ctx, REWARD_ICON[c.reward] ?? "", HUD_W / 2, 90 - since * 12, GOLD, 18);
-    else if (hud.kind === "failed") {
-      outlined(ctx, def.label, HUD_W / 2, 90, TEXT, 18);
-      const w = ctx.measureText(def.label).width;
-      ctx.fillStyle = TEXT; ctx.fillRect(HUD_W / 2 - w / 2, 99, w, 2);
-    }
+  if (c && hud && since >= 0 && since < END_STAMP_SECONDS && (hud.kind === "won" || hud.kind === "failed")) {
+    const won = hud.kind === "won", k = since / END_STAMP_SECONDS, s = 0.6 + 0.4 * Math.min(1, k * 3);
+    ctx.save();
+    ctx.translate(HUD_W / 2, HUD_H * 0.3); ctx.scale(s, s);
+    ctx.globalAlpha = 1 - k * k; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(40);
+    outlined(ctx, won ? "DONE" : "MISSED", 0, 0, won ? PALETTE.done : PALETTE.missed, 40);
+    if (won) { ctx.font = font(26); outlined(ctx, REWARD_ICON[c.reward] ?? "", 0, 38, GOLD, 26); }
+    ctx.restore();
   }
 }
 
@@ -297,7 +289,25 @@ function stamp(ctx, text, y, size, age, life) {
 }
 
 // Floor card: screen dimmed to ~60% black, big comic text, the 3-2-1 count and the boss strain's portrait under it.
+// Event card: ~40% dim, the goal in big comic text, the reward icon with "REWARD" under it. Animated from the cue's own clock.
+function drawEventCard(ctx, world, view) {
+  const cue = world.cue, c = world.challenge, h = challengeHudText(world);
+  if (!h || !c) return;
+  const k = (cue.total - cue.left) / cue.total, s = 0.6 + 0.4 * Math.min(1, k * 4);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 0.4; ctx.fillStyle = PALETTE.ink; ctx.fillRect(0, 0, view.cw, view.ch);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(HUD_W / 2, HUD_H * 0.38); ctx.scale(s, s);
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = font(30); outlined(ctx, h.goal, 0, 0, PALETTE.crit, 30);
+  ctx.font = font(44); outlined(ctx, REWARD_ICON[h.reward] ?? "", 0, 62, GOLD, 44);
+  ctx.font = font(14); outlined(ctx, "REWARD", 0, 100, TEXT, 14);
+  ctx.restore();
+}
+
 function drawCueCard(ctx, world, view) {
+  if (world.state === "cue" && world.cue && world.cue.kind === "event") { drawEventCard(ctx, world, view); return; }
   const cue = world.cue, text = cueText(world);
   if (!text) return;
   if (cue.kind === "clear") { stamp(ctx, text.big, HUD_H * 0.35, 40, cue.total - cue.left, cue.total); return; }

@@ -18,18 +18,18 @@ import { BUILD_END, FINAL_TIER, OPEN_SECONDS } from "./waves.js";
 import { ARENA, VIEW, healPlayer, spawnEnemy, takePick } from "./world.js";
 
 export const CHALLENGE_TYPES = ["holdZone", "noDash", "untouched", "hunt", "frenzy", "collector", "closeCall", "keepAway", "elite", "vent"];
-// Labels are caps of at most 3 words (the banner and corner tag show nothing else).
+// Labels are caps of at most 3 words; goal is the event card's and tracker's line (caps, 5 words or fewer).
 export const CHALLENGE_DEFS = {
-  holdZone: { label: "HOLD ZONE", r: 45, hold: 6 },
-  noDash: { label: "NO DASH" },
-  untouched: { label: "UNTOUCHED", hold: 8 },
-  hunt: { label: "HUNT IT" },
-  frenzy: { label: "FRENZY", kills: 10, span: 6 },
-  collector: { label: "GRAB ALL" },
-  closeCall: { label: "CLOSE CALL", kills: 5, near: 50 },
-  keepAway: { label: "GUARD DRONE" },
-  elite: { label: "ELITE!", hpMult: 4, radiusMult: 1.4, dmgMult: 1.5 },
-  vent: { label: "VENT!", r: 55, slow: 0.6, push: 40 },
+  holdZone: { label: "HOLD ZONE", goal: "STAND IN THE ZONE", r: 45, hold: 6 },
+  noDash: { label: "NO DASH", goal: "DON'T DASH" },
+  untouched: { label: "UNTOUCHED", goal: "DON'T GET HIT", hold: 8 },
+  hunt: { label: "HUNT IT", goal: "KILL THE MARKED ONE" },
+  frenzy: { label: "FRENZY", goal: "KILL 10 FAST", kills: 10, span: 6 },
+  collector: { label: "GRAB ALL", goal: "GRAB ALL CANISTERS" },
+  closeCall: { label: "CLOSE CALL", goal: "KILL 5 UP CLOSE", kills: 5, near: 50 },
+  keepAway: { label: "GUARD DRONE", goal: "GUARD THE DRONE" },
+  elite: { label: "ELITE!", goal: "KILL THE ELITE", hpMult: 4, radiusMult: 1.4, dmgMult: 1.5 },
+  vent: { label: "VENT!", goal: "SURVIVE THE VENT", r: 55, slow: 0.6, push: 40 },
 };
 export const EVENT_MAX = { holdZone: 12, noDash: 12, untouched: 12, hunt: 12, frenzy: 12, collector: 10, closeCall: 12, keepAway: 10, elite: 12, vent: 8 };
 export const EVENT_GAP = 5; // seconds of nothing between two events

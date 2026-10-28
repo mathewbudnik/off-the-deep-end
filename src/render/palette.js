@@ -13,6 +13,7 @@ export const PALETTE = {
   ink: "#07060F", // near-black comic outline
   loot: { common: "#F4F1E8", rare: "#3EC1FF", prismatic: "#B05CFF", mythic: "#FF9F1A" }, // rarity colours
   crit: "#FFE03A",
+  done: "#5BE38A", missed: "#9A98B0", // event end stamps: green DONE, grey MISSED
   term: { text: "#C9B8FF", panel: "#0E0C26", dim: "#8A86A8" },
 };
 
