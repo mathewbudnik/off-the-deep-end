@@ -101,7 +101,7 @@ export function createWorld(day, owned, rng) {
     cue: null, tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0,
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
-    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [] },
+    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [] },
     vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, lastHurtT: -Infinity, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null,
     nextId: 1, spawnAcc: 0, lungerAcc: 0, fireT: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
@@ -200,6 +200,7 @@ export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) 
     e.hp = e.boss.hp; e.maxHp = e.boss.maxHp;
   }
   if (def.lunge) Object.assign(e, { mode: "chase", modeT: 0, lx: 0, ly: 0, hitThisLunge: false });
+  if (type === "boss") world.events.hint.push("boss");
   world.enemies.push(e);
   return e;
 }
@@ -527,7 +528,7 @@ function scheduleEvents(world) {
   const at = Math.max(spec.at, c ? c.endT + EVENT_GAP : 0);
   if (world.tierT < at) return;
   world.eventNext++;
-  if (at + EVENT_MAX[spec.type] <= EVENT_END_LIMIT) { startChallenge(world, spec); startCue(world, "event", EVENT_CARD_SECONDS); }
+  if (at + EVENT_MAX[spec.type] <= EVENT_END_LIMIT) { startChallenge(world, spec); world.events.hint.push("event:" + spec.type); startCue(world, "event", EVENT_CARD_SECONDS); }
   else world.eventNext = specs.length;
 }
 
@@ -551,7 +552,7 @@ function advance(world, dt, input) {
   if (pspec && world.tierT >= pspec.at) {
     world.podNext++;
     const offers = podOffers(world.day, world.picks, world.tier, pspec.index, world.owned);
-    if (offers.length) landPod(world, pspec, offers);
+    if (offers.length) { landPod(world, pspec, offers); world.events.hint.push("pod"); }
   }
   tickPod(world, dt);
   handleLayerBreaks(world);
@@ -560,7 +561,7 @@ function advance(world, dt, input) {
 
   const d = world.events.damage;
   if (d.length > EVENT_CAP) d.splice(0, d.length - EVENT_CAP);
-  for (const l of [world.events.kills, world.events.dash, world.events.layerBreak, world.events.heal, world.events.hurt]) if (l.length > EVENT_CAP_SMALL) l.splice(0, l.length - EVENT_CAP_SMALL);
+  for (const l of [world.events.kills, world.events.dash, world.events.layerBreak, world.events.heal, world.events.hurt, world.events.hint]) if (l.length > EVENT_CAP_SMALL) l.splice(0, l.length - EVENT_CAP_SMALL);
   if (world.killLog.length > KILL_LOG_CAP) world.killLog.splice(0, world.killLog.length - KILL_LOG_CAP);
   if (world.player.hp <= 0) { world.player.hp = 0; world.cue = null; world.state = "dead"; return; } // dead always wins over a cue started this frame
   const bossDown = world.bossSpawned && !world.enemies.some((e) => e.type === "boss");

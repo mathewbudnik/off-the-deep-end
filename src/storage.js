@@ -22,7 +22,18 @@ export function createStorage(backend) {
     } catch { return null; }
   }
 
+  // Hints: "hint:<kind>" -> true. No `started` check; storage that throws just means the hint shows again (memory still stops a repeat this session).
+  function hintSeen(kind) {
+    try { if (backend && backend.getItem(PREFIX + "hint:" + kind) != null) return true; } catch { /* fall through to memory */ }
+    return memory.has("hint:" + kind);
+  }
+  function markHint(kind) {
+    try { memory.set("hint:" + kind, "true"); backend?.setItem(PREFIX + "hint:" + kind, "true"); } catch { /* memory copy is enough */ }
+  }
+
   return {
+    hintSeen,
+    markHint,
     getAttempt: read,
     startAttempt: (key) => write(key, { started: true, v: 2 }),
     saveResult: (key, result) => write(key, { started: true, v: 2, result }),

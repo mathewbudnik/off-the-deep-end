@@ -5,6 +5,7 @@
 import { dayKey } from "./rng.js";
 import { createGame } from "./game.js";
 import { createStorage } from "./storage.js";
+import { createHintQueue } from "./ui/hints.js";
 import { createInput } from "./input.js";
 import { computeView, draw, drawStick } from "./render/draw.js";
 import { NumberPool } from "./render/numbers.js";
@@ -31,6 +32,7 @@ let backend;
 try { backend = dev || (sim && params.has("fresh")) ? undefined : window.localStorage; } catch { backend = undefined; }
 const storage = createStorage(backend);
 const game = createGame(key, storage);
+const hints = createHintQueue(document.getElementById("ui"), storage);
 const music = createMusic("audio/theme.m4a");
 
 // Optional art: sprites appear as they load; UI frame/button/tile art is applied once all sheets are in.
@@ -181,6 +183,8 @@ function frame(dt) {
   for (const ev of w.events.damage) pool.spawn(ev);
   w.events.damage.length = 0;
   w.events.layerBreak.length = 0;
+  for (const k of w.events.hint) hints.push(k);
+  w.events.hint.length = 0;
   pool.update(dt);
   fxUpdate(fx, w.cue?.kind === "clear" ? dt * 0.35 : dt, w); // the floor-clear breather slows time
   if (w.events.firstReaction) { showBanner(w.events.firstReaction); w.events.firstReaction = null; }

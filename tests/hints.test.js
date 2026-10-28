@@ -1,0 +1,68 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createStorage } from "../src/storage.js";
+import { HINTS, createHintQueue, HINT_SECONDS } from "../src/ui/hints.js";
+import { CHALLENGE_TYPES } from "../src/challenges.js";
+import { createWorld, startTier, update } from "../src/world.js";
+import { buildDay } from "../src/daily.js";
+import { rngFor } from "../src/rng.js";
+import { skipCue } from "./skip-cue.js";
+
+const fakeRoot = () => {
+  const shown = [];
+  return {
+    shown,
+    ownerDocument: { createElement: () => ({ style: {}, remove() { this.gone = true; } }) },
+    appendChild(e) { shown.push(e); },
+  };
+};
+const throwing = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
+
+test("every hint kind has a line of at most 60 characters", () => {
+  const kinds = ["pod", "boss", ...CHALLENGE_TYPES.map((t) => "event:" + t)];
+  for (const k of kinds) assert.ok(HINTS[k] && HINTS[k].length <= 60, k);
+});
+
+test("a kind is shown once and never again with the same storage", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const store = new Map();
+  const backend = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  const root = fakeRoot();
+  const q = createHintQueue(root, createStorage(backend));
+  q.push("pod"); q.push("pod");
+  assert.equal(root.shown.length, 1);
+  t.mock.timers.tick(HINT_SECONDS * 1000);
+  assert.ok(root.shown[0].gone);
+  q.push("pod");
+  assert.equal(root.shown.length, 1);
+  q.destroy();
+  const again = fakeRoot(); // a new session on the same device
+  const q2 = createHintQueue(again, createStorage(backend));
+  q2.push("pod");
+  assert.equal(again.shown.length, 0);
+  q2.push("boss"); // other kinds still show, one at a time
+  q2.push("event:hunt");
+  assert.equal(again.shown.length, 1);
+  t.mock.timers.tick(HINT_SECONDS * 1000);
+  assert.equal(again.shown.length, 2);
+  q2.destroy();
+});
+
+test("storage that throws never breaks hints; memory stops a repeat in the session", () => {
+  const s = createStorage(throwing);
+  assert.equal(s.hintSeen("pod"), false);
+  assert.doesNotThrow(() => s.markHint("pod"));
+  assert.equal(s.hintSeen("pod"), true);
+});
+
+test("the world pushes a pod hint on landing and an event hint when a hunt starts", () => {
+  const day = buildDay("2026-10-24");
+  const w = skipCue(createWorld(day, new Map(), rngFor(day.seedKey, "run")));
+  w.events.hint.length = 0;
+  w.podSpecs = [{ tier: 1, at: 0, index: 0, candidates: Array(6).fill({ x: 100, y: 100 }) }]; w.podNext = 0;
+  update(w, 1 / 60, { mx: 0, my: 0, dash: false });
+  assert.ok(w.events.hint.includes("pod"), JSON.stringify(w.events.hint));
+  w.challenges[w.tier - 1] = [{ tier: w.tier, type: "hunt", at: 0, reward: "heal" }]; w.eventNext = 0; w.challenge = null;
+  update(w, 1 / 60, { mx: 0, my: 0, dash: false });
+  assert.ok(w.events.hint.includes("event:hunt"), JSON.stringify(w.events.hint));
+});
