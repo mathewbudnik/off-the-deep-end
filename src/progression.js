@@ -18,7 +18,7 @@ export function levelFromXp(xp) {
   return level;
 }
 
-// Mods granted by the player's level: +4% damage and and no health (hearts come from augments).
+// Mods granted by the player's level: +4% damage and no health (hearts come from augments).
 export function levelStats(level) {
   const n = Math.max(0, (level | 0) - 1);
   return { damagePct: 0.04 * n, maxHp: 0 };

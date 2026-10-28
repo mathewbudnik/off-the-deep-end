@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld } from "../src/world.js";
+import { createWorld, CLEAR_SECONDS } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor, hash } from "../src/rng.js";
 import { createFx, fxEvents, fxUpdate, fxDraw, CAPS } from "../src/render/fx.js";
@@ -146,4 +146,21 @@ test("a boss touch (2 hearts) spawns one flying heart per lost heart, from each 
   w.events.hurt.push({ x: 0, y: 0, hearts: 2, left: 3 });
   fxEvents(fx, w);
   assert.deepEqual(fx.hearts.map((h) => h.slot), [3, 4]);
+});
+
+test("a 2-heart touch at 1 heart left never makes a negative HUD slot", () => {
+  const w = make(), fx = fresh(w);
+  w.events.hurt.push({ x: 0, y: 0, hearts: 2, left: -1 });
+  fxEvents(fx, w);
+  assert.deepEqual(fx.hearts.map((h) => h.slot), [0, 0]);
+});
+
+test("a 20-enemy clear chain has popped every goo burst by 70% of the clear cue at the 0.35x slow-mo rate", () => {
+  const w = make(), fx = fresh(w);
+  w.events.cleared.push(...kills(20));
+  fxEvents(fx, w);
+  assert.equal(fx.goo.length, 20);
+  let t = 0;
+  while (t < CLEAR_SECONDS * 0.7 && fx.goo.length) { fxUpdate(fx, 0.016 * 0.35, w); t += 0.016; } // main.js runs fx at dt * 0.35 during the clear cue
+  assert.equal(fx.goo.length, 0, `${fx.goo.length} pops left at ${t.toFixed(2)} s of cue`);
 });

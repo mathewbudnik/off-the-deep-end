@@ -379,3 +379,23 @@ test("other reels still auto-pick the middle card", (t) => {
   lab.advance(AUTO_MS);
   assert.deepEqual(lab.releases, [lab.day.draft[1]]);
 });
+
+test("while reeling the counter mark is hidden and the combo glow waits; each card glows once it locks", (t) => {
+  assert.match(TERMINAL_CSS, /\.revealing \.counter[^{]*\{[^}]*visibility:hidden/);
+  const lab = setup(t, false, {
+    owned: new Map([["skid-marks", 1]]),
+    offers: ["jet-heels", "smoldering-spit", "daisy-zapper"], labels: null,
+  });
+  const [combo, plain] = lab.cards;
+  assert.ok(combo.classList.contains("revealing") && !combo.classList.contains("comboing"), "no glow while spinning");
+  lab.advance(DRAFT_LOCK_MS[0]);
+  assert.ok(!combo.classList.contains("revealing") && combo.classList.contains("comboing"), "glows once locked");
+  assert.ok(plain.classList.contains("revealing") && !plain.classList.contains("comboing"));
+  lab.advance(DRAFT_LOCK_MS.at(-1));
+  assert.ok(!plain.classList.contains("comboing"), "a card without a combo never glows");
+});
+
+test("the lab overlay stacks above the hint toast", () => {
+  assert.match(TERMINAL_CSS, /\.dl\{[^}]*z-index:1;/);
+  assert.doesNotMatch(TERMINAL_CSS, /\.dl-draft \.lv/);
+});

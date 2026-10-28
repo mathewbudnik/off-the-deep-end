@@ -67,7 +67,7 @@ export function applyUiArt(root = document.documentElement, look = getSheet) {
 export const TERMINAL_CSS = `
 .dl{--bg:${PALETTE.term.panel};--panel:${PALETTE.world.deep};--ink:${PALETTE.ink};--fg:${PALETTE.term.text};--dim:${PALETTE.term.dim};--accent:${PALETTE.crit};
   --common:${PALETTE.loot.common};--rare:${PALETTE.loot.rare};--prism:${PALETTE.loot.prismatic};--mythic:${PALETTE.loot.mythic};
-  position:absolute;inset:0;box-sizing:border-box;background:var(--bg);color:var(--fg);pointer-events:auto;
+  position:absolute;z-index:1;inset:0;box-sizing:border-box;background:var(--bg);color:var(--fg);pointer-events:auto;
   font:400 14px/1.25 ${FONT};display:flex;flex-direction:column;
   padding:8px 10px;gap:6px;overflow-x:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;
   paint-order:stroke fill;-webkit-text-stroke:2px var(--ink);text-shadow:2px 2px 0 var(--ink);
@@ -90,7 +90,6 @@ export const TERMINAL_CSS = `
 .dl-draft .nm{font-size:14px;font-weight:700;color:var(--common);-webkit-text-stroke:3px var(--ink)}
 .dl-draft .dl-card.rare .nm{color:var(--rare)}.dl-draft .dl-card.prismatic .nm{color:var(--prism)}.dl-draft .dl-card.mythic .nm{color:var(--mythic)}
 .dl-draft .pip{width:10px;height:10px;border-radius:0;flex:none;border:2px solid var(--ink)}
-.dl-draft .lv{font-size:11px;font-weight:700;color:var(--accent)}
 .dl-draft .dl-card.prismatic{border-color:var(--prism)}.dl-draft .dl-card.mythic{border-color:var(--mythic)}
 .dl-draft .dl-card.pulse{animation:dl-pulse .6s ease-in-out infinite alternate}
 @keyframes dl-pulse{to{transform:scale(1.06)}}
@@ -100,7 +99,7 @@ export const TERMINAL_CSS = `
 .dl-draft .combo{font-size:11px;font-weight:700;color:${PALETTE.crit};animation:dl-glow .8s ease-in-out infinite alternate}
 .dl-draft .dl-card.comboing{box-shadow:3px 3px 0 var(--ink),0 0 10px 2px ${PALETTE.crit}}
 @keyframes dl-glow{from{opacity:.65}to{opacity:1}}
-.dl-draft .revealing .line,.dl-draft .revealing .combo,.dl-draft .revealing .tag{visibility:hidden}
+.dl-draft .revealing .line,.dl-draft .revealing .combo,.dl-draft .revealing .tag,.dl-draft .revealing .counter{visibility:hidden}
 .dl-draft .counter{position:absolute;top:4px;right:4px;width:24px;height:24px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(2px 2px 0 var(--ink))}
 .dl-draft .counter-dot{background:${PALETTE.world.plate};border:2px solid var(--ink)}
 .dl-strip{flex:none;display:flex;flex-wrap:wrap;gap:4px 8px;justify-content:center;align-items:center;min-height:36px}
@@ -239,6 +238,7 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true, 
   };
 
   const cardIcon = (id) => { const a = getAugment(id), ic = iconEl(id, a.tier, 3); ic.setAttribute("aria-hidden", "true"); return ic; };
+  const combos = new Set(); // cards whose glow waits for their lock
   const cards = offers.map((id, i) => {
     const a = getAugment(id), lvl = owned.get(id) || 0, el = AUGMENT_ELEMENT_MAP[id];
     const c = h("div", `dl-card ${a.tier}`);
@@ -256,7 +256,7 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true, 
     }
     tx.appendChild(h("span", "line", cardLine(id, lvl)));
     const combo = comboFor(id, owned);
-    if (combo) { c.classList.add("comboing"); tx.appendChild(h("span", "combo", `⚡ Combos with ${combo.partner} → ${combo.reaction}`)); }
+    if (combo) { combos.add(c); if (!revealing) c.classList.add("comboing"); tx.appendChild(h("span", "combo", `⚡ Combos with ${combo.partner} → ${combo.reaction}`)); }
     c.append(cardIcon(id), tx);
     if (dayKey && isBossCounter(dayKey, id)) c.appendChild(counterMark());
     c.addEventListener("click", () => { if (pressed) { pressed = false; return; } choose(id); });
@@ -334,6 +334,7 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true, 
         card.querySelector(".ic").replaceWith(cardIcon(offers[i]));
         card.classList.remove("revealing");
         card.classList.add("lock");
+        if (combos.has(card)) card.classList.add("comboing");
         audio.playReelLock(i);
         if (i === cards.length - 1) {
           clearInterval(reelTimer);

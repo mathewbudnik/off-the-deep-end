@@ -1,7 +1,7 @@
 // The living flooded station (art-spec section 6): floor, walls, siren, caustics, ripples, bubbles, debris, leaks, sparks, stains, death bursts.
 // Visual only: fx reads the world and never writes to it. Each effect draws a sprite when its sheet is loaded, else a shape in PALETTE colours.
 // All randomness is mulberry(seed), seed = hash(seedKey + "|fx"). Canvases (static floor layer) are browser-only and kept outside the fx state.
-import { ARENA } from "../world.js";
+import { ARENA, CLEAR_SECONDS } from "../world.js";
 import { hash, mulberry } from "../rng.js";
 import { PALETTE } from "./palette.js";
 import { drawSprite, getSheet, sheetNames, SPRITE_K } from "./assets.js";
@@ -11,6 +11,7 @@ import { ENEMY_TYPES } from "../waves.js";
 export const CAPS = { ripples: 40, bubbles: 60, leak: 30, sparks: 20, bursts: 24, parts: 64, stains: 40, goo: 40, hearts: 6 };
 const HEART_LIFE = 0.8;
 const GOO_STAGGER = 0.06; // seconds between pops in the floor-clear chain
+const GOO_BUDGET = CLEAR_SECONDS * 0.35 * 0.7; // fx time (the breather runs fx at 0.35x): every pop fires by ~70% of the clear cue
 const W = ARENA.w, H = ARENA.h, TILE = 16, STAIN_LIFE = 4, SIREN = { x: W / 2, y: -10, speed: 0.9, sweep: 1.1, half: 0.18, len: 760, alpha: 0.05 };
 const TAU = Math.PI * 2;
 const gfx = new WeakMap(); // fx -> { floor, sig, props, decals }
@@ -62,10 +63,10 @@ export function fxEvents(fx, world) {
     for (let i = 0; i < 2; i++) push(fx.bubbles, { x: k.x + (fx.rng() - 0.5) * 16, y: k.y, vy: -(18 + fx.rng() * 14), wob: fx.rng() * TAU, r: 1.5 + fx.rng() * 1.5 }, CAPS.bubbles);
     scatter(fx, k.x, k.y, 60, 70);
   }
-  ev.cleared.forEach((c, i) => { if (okXY(c)) push(fx.goo, { x: c.x, y: c.y, wait: i * GOO_STAGGER }, CAPS.goo); });
+  ev.cleared.forEach((c, i) => { if (okXY(c)) push(fx.goo, { x: c.x, y: c.y, wait: i * Math.min(GOO_STAGGER, GOO_BUDGET / ev.cleared.length) }, CAPS.goo); });
   ev.cleared.length = 0;
   for (const d of ev.dash) if (okXY(d)) scatter(fx, d.x, d.y, 40, 90);
-  for (const h of ev.hurt ?? []) for (let i = 0; i < h.hearts; i++) push(fx.hearts, { slot: h.left + i, age: 0, life: HEART_LIFE, dx: 6 + fx.rng() * 10 }, CAPS.hearts); // each lost heart cracks and flies off its HUD slot
+  for (const h of ev.hurt ?? []) for (let i = 0; i < h.hearts; i++) push(fx.hearts, { slot: Math.max(0, h.left + i), age: 0, life: HEART_LIFE, dx: 6 + fx.rng() * 10 }, CAPS.hearts); // each lost heart cracks and flies off its HUD slot
   if (ev.hurt) ev.hurt.length = 0;
   ev.kills.length = 0;
   ev.dash.length = 0;

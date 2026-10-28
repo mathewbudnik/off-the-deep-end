@@ -6,6 +6,7 @@ import { CHALLENGE_TYPES } from "../src/challenges.js";
 import { createWorld, startTier, update } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
+import { TERMINAL_CSS } from "../src/ui/lab.js";
 import { skipCue } from "./skip-cue.js";
 
 const fakeRoot = () => {
@@ -65,4 +66,13 @@ test("the world pushes a pod hint on landing and an event hint when a hunt start
   w.challenges[w.tier - 1] = [{ tier: w.tier, type: "hunt", at: 0, reward: "heal" }]; w.eventNext = 0; w.challenge = null;
   update(w, 1 / 60, { mx: 0, my: 0, dash: false });
   assert.ok(w.events.hint.includes("event:hunt"), JSON.stringify(w.events.hint));
+});
+
+test("the toast sits below the .dl overlays so it never covers the cards", () => {
+  const root = fakeRoot();
+  const q = createHintQueue(root, createStorage({ getItem: () => null, setItem() {} }));
+  q.push("pod");
+  const z = Number(/z-index:\s*(-?\d+)/.exec(root.shown[0].style.cssText)[1]);
+  assert.ok(z < Number(/\.dl\{[^}]*z-index:(\d+)/.exec(TERMINAL_CSS)[1]));
+  q.destroy();
 });

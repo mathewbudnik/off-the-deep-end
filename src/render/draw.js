@@ -303,6 +303,8 @@ function drawEventCard(ctx, world, view) {
   ctx.restore();
 }
 
+const CUE_PORTRAIT_Y = 0.23; // fraction of HUD_H: the sprite stands on this line, between the HP row and the FLOOR title
+
 function drawCueCard(ctx, world, view) {
   if (world.state === "cue" && world.cue && world.cue.kind === "event") { drawEventCard(ctx, world, view); return; }
   const cue = world.cue, text = cueText(world);
@@ -316,9 +318,11 @@ function drawCueCard(ctx, world, view) {
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.font = font(48); outlined(ctx, text.big, HUD_W / 2, HUD_H * 0.3, PALETTE.crit, 48);
   if (!boss) { ctx.font = font(64); outlined(ctx, text.small, HUD_W / 2, HUD_H * 0.42, PALETTE.crit, 64); }
-  if (!boss) ctx.filter = "brightness(.15)"; // floors 1-5 show the threat as a silhouette, like the briefing; the boss floor shows it in full
-  drawSprite(ctx, name, 0, HUD_W / 2, HUD_H * (boss ? 0.62 : 0.6), { scale: boss ? 1.6 : 0.8 });
-  if (!boss) ctx.filter = "none";
+  // The portrait sits above the title (its feet at CUE_PORTRAIT_Y) so it never covers the diver at screen centre.
+  // Floors 1-5 show the threat as a dark silhouette, like the briefing (a cached tint, since older iOS ignores ctx.filter); the boss floor shows it in full.
+  const scale = boss ? 1.6 : 0.8, y = HUD_H * CUE_PORTRAIT_Y;
+  if (!boss) { if (!drawTinted(ctx, name, 0, HUD_W / 2, y, { scale, colour: PALETTE.ink, alpha: 0.92 })) drawSprite(ctx, name, 0, HUD_W / 2, y, { scale, alpha: 0.15 }); }
+  else drawSprite(ctx, name, 0, HUD_W / 2, y, { scale });
   ctx.restore();
 }
 
@@ -401,14 +405,16 @@ function drawHearts(ctx, world, fx) {
   }
 }
 
+const HUD_TEXT_Y = 11; // the countdown bar fills y 4-9 and the text has a 1 px outline, so start below it
+
 function drawHud(ctx, world, fx) {
   const p = world.player;
   ctx.textBaseline = "top"; ctx.font = font(12);
   ctx.textAlign = "left";
-  outlined(ctx, world.endless ? `ENDLESS · Tier ${world.tier}` : world.tier >= FINAL_TIER ? "BOSS" : `FLOOR ${world.tier}/${FINAL_TIER - 1}`, 8, 8, TEXT, 12);
+  outlined(ctx, world.endless ? `ENDLESS · Tier ${world.tier}` : world.tier >= FINAL_TIER ? "BOSS" : `FLOOR ${world.tier}/${FINAL_TIER - 1}`, 8, HUD_TEXT_Y, TEXT, 12);
   ctx.textAlign = "center";
   const left = world.endless ? world.endlessT : TIER_SECONDS - world.tierT;
-  outlined(ctx, formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), HUD_W / 2, 8, TEXT, 12);
+  outlined(ctx, formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), HUD_W / 2, HUD_TEXT_Y, TEXT, 12);
   drawHearts(ctx, world, fx);
   ctx.textAlign = "left"; outlined(ctx, `Lv ${p.level}`, heartsEnd(heartSlots(p.hp, p.maxHp).length) + 6, 23, TEXT, 12);
   const boss = world.enemies.find((e) => e.type === "boss");

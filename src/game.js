@@ -13,7 +13,7 @@ import { hash, mulberry } from "./rng.js";
 import { REACTIONS } from "./reactions.js";
 import { createWorld, resumeEndless, startEndless, startTier, takePick, update } from "./world.js";
 
-const REWARD_HEAL = 2 // hearts;
+const REWARD_HEAL = 2; // hearts
 
 export function createGame(key, storage, { rngSeed } = {}) {
   const attempt = storage.getAttempt(key);

@@ -169,19 +169,6 @@ test("cueText counts 3-2-1 over the floor card, says BOSS on floor 6, FLOOR CLEA
   assert.equal(cueText(cueAt(make(), "event", 0.5, 0.1)), null);
 });
 
-test("the floor card portrait is dimmed on floors 1-5 and full brightness on the boss floor", () => {
-  const filters = (w) => {
-    const log = [], c = fakeCtx();
-    const px = new Proxy(c, { set: (t, k, v) => { if (k === "filter") log.push(v); return Reflect.set(t, k, v); } });
-    draw(px, w, computeView(750, 1280));
-    return log;
-  };
-  const f = filters(cueAt(make(), "floor", FLOOR_CARD_SECONDS, 0.1));
-  assert.deepEqual(f, ["brightness(.15)", "none"]);
-  const b = make(); startTier(b, 6); skipCue(b);
-  assert.deepEqual(filters(cueAt(b, "floor", FLOOR_CARD_SECONDS, 0.1)), []);
-});
-
 test("the FLOOR CLEAR stamp fades out before its cue ends", () => {
   const alphaAt = (el) => run(cueAt(make(), "clear", CLEAR_SECONDS, el)).labels.find((l) => l.text === "FLOOR CLEAR").globalAlpha;
   assert.ok(alphaAt(CLEAR_SECONDS - 0.05) < 0.1 && alphaAt(0.2) > 0.8);
@@ -437,4 +424,75 @@ test("a hurt: the diver is hidden at a blink-off phase, drawn at an on phase, an
     assert.ok(off.every((d) => d.alpha === 0) || off.length === 0, "hidden phase draws nothing visible");
     assert.ok(heroDraws(0.05).length > heroDraws(0.5).length, "the red tint adds a stamped silhouette");
   } finally { if (doc === undefined) delete globalThis.document; else globalThis.document = doc; }
+});
+
+// Loads the boss sheet (160x160, anchor 80,150, as in the manifest) and, when asked, a fake document so drawTinted can stamp a silhouette.
+async function withBossSheet(fn, { dom = false } = {}) {
+  const { loadAssets } = await import("../src/render/assets.js");
+  globalThis.Image = class { set src(_) { setTimeout(() => this.onload()); } };
+  globalThis.fetch = async () => ({ ok: true, json: async () => [{ file: "mutants/boss_amalgam_idle.png", frameW: 160, frameH: 160, frames: 1, anchor: [80, 150] }] });
+  const doc = globalThis.document;
+  if (dom) globalThis.document = { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }), width: 0, height: 0, isSilhouette: true }) };
+  try { await loadAssets("x/"); } finally { delete globalThis.Image; delete globalThis.fetch; }
+  try { return fn(); } finally { if (doc === undefined) delete globalThis.document; else globalThis.document = doc; }
+}
+
+// Every drawImage during the floor card: the source, the alpha and the vertical span it covers on the HUD.
+const portraitDraws = (w) => {
+  const out = [], c = fakeCtx();
+  let ty = 0; const stack = [];
+  const ctx = new Proxy(c, {
+    get: (t, k) => k === "save" ? () => { stack.push(ty); t.save(); } : k === "restore" ? () => { ty = stack.pop(); t.restore(); }
+      : k === "translate" ? (x, y) => { ty += y; } : k === "setTransform" ? (...a) => { ty = 0; t.setTransform(...a); }
+      : k === "drawImage" ? (img, ...a) => { const [dy, , dh] = a.slice(-3); out.push({ img, alpha: t.globalAlpha, top: ty + dy, bottom: ty + dy + dh }); } : t[k],
+    set: (t, k, v) => { t[k] = v; return true; },
+  });
+  draw(ctx, w, computeView(750, 1280));
+  return out.filter((d) => d.bottom - d.top > 32); // the boss portrait, not the small world sprites other tests loaded
+};
+const HUD_CENTRE = 320;
+
+test("the floor card portrait stays clear of the diver at HUD centre on floors 1-5 and on the boss floor", async () => {
+  await withBossSheet(() => {
+    const small = portraitDraws(cueAt(make(), "floor", FLOOR_CARD_SECONDS, 0.1));
+    const b = make(); startTier(b, 6); skipCue(b);
+    const big = portraitDraws(cueAt(b, "floor", FLOOR_CARD_SECONDS, 0.1));
+    for (const [name, draws] of [["small", small], ["boss", big]]) {
+      assert.equal(draws.length, 1, name);
+      assert.ok(draws[0].bottom < HUD_CENTRE - 40 && draws[0].top >= 0, `${name} spans ${draws[0].top}..${draws[0].bottom}`);
+    }
+    assert.ok(big[0].bottom - big[0].top > small[0].bottom - small[0].top, "the boss portrait is the larger one");
+  });
+});
+
+test("floors 1-5 show the portrait as a dark cached silhouette (no ctx.filter); the boss floor draws the sheet in full", async () => {
+  await withBossSheet(() => {
+    const log = [], c = fakeCtx();
+    const px = new Proxy(c, { set: (t, k, v) => { if (k === "filter") log.push(v); return Reflect.set(t, k, v); } });
+    const w = cueAt(make(), "floor", FLOOR_CARD_SECONDS, 0.1);
+    draw(px, w, computeView(750, 1280));
+    assert.deepEqual(log, [], "ctx.filter is never set");
+    const small = portraitDraws(w);
+    assert.ok(small[0].img.isSilhouette && small[0].alpha >= 0.9, "a tinted silhouette canvas at high alpha");
+    const b = make(); startTier(b, 6); skipCue(b);
+    const big = portraitDraws(cueAt(b, "floor", FLOOR_CARD_SECONDS, 0.1));
+    assert.ok(!big[0].img.isSilhouette && big[0].alpha === 1, "the boss sheet itself, full brightness");
+  }, { dom: true });
+});
+
+test("without a DOM the floors 1-5 portrait falls back to a faint sprite, never a bright one", async () => {
+  await withBossSheet(() => {
+    const small = portraitDraws(cueAt(make(), "floor", FLOOR_CARD_SECONDS, 0.1));
+    assert.equal(small.length, 1);
+    assert.ok(small[0].alpha <= 0.2);
+  });
+});
+
+test("the HUD text starts below the countdown bar (y 4-9) so they never touch", () => {
+  const ys = [], c = fakeCtx();
+  const ctx = new Proxy(c, { get: (t, k) => k === "fillText" ? (text, x, y) => { ys.push({ text: String(text), y }); t.fillText(text); } : t[k], set: (t, k, v) => { t[k] = v; return true; } });
+  draw(ctx, make(), computeView(750, 1280));
+  const top = ys.filter((l) => l.text.startsWith("FLOOR 1/") || /^\d+:\d\d$/.test(l.text));
+  assert.equal(top.length, 2, "floor label and timer drawn");
+  assert.ok(top.every((l) => l.y >= 11), JSON.stringify(top));
 });
