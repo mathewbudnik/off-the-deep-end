@@ -1320,6 +1320,213 @@
         32,
         48
       ]
+    },
+    "hero/hero_s0_idle_80.png": {
+      "file": "hero/hero_s0_idle_80.png",
+      "name": "Hero Stage 0 Authentic Idle (Front-Facing 80x80)",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 4,
+      "anchor": [
+        40,
+        72
+      ],
+      "fps": 4,
+      "loop": true
+    },
+    "hero/hero_s0_armed_pistol.png": {
+      "file": "hero/hero_s0_armed_pistol.png",
+      "name": "Hero Stage 0 Armed (Dead Space Plasma Cutter)",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 4,
+      "anchor": [
+        40,
+        72
+      ],
+      "fps": 4,
+      "loop": true
+    },
+    "hero/hero_s0_armed_rifle.png": {
+      "file": "hero/hero_s0_armed_rifle.png",
+      "name": "Hero Stage 0 Armed (Rapid Plasma Carbine)",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 4,
+      "anchor": [
+        40,
+        72
+      ],
+      "fps": 4,
+      "loop": true
+    },
+    "hero/hero_s0_armed_shotgun.png": {
+      "file": "hero/hero_s0_armed_shotgun.png",
+      "name": "Hero Stage 0 Armed (Trench Double-Barrel Shotgun)",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 4,
+      "anchor": [
+        40,
+        72
+      ],
+      "fps": 4,
+      "loop": true
+    },
+    "hero/hero_weapon_plasma_pistol.png": {
+      "file": "hero/hero_weapon_plasma_pistol.png",
+      "name": "Weapon: Dead Space Plasma Cutter",
+      "frameW": 44,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "hero/hero_weapon_plasma_rifle.png": {
+      "file": "hero/hero_weapon_plasma_rifle.png",
+      "name": "Weapon: Rapid Plasma Carbine",
+      "frameW": 48,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        14,
+        12
+      ]
+    },
+    "hero/hero_weapon_trench_shotgun.png": {
+      "file": "hero/hero_weapon_trench_shotgun.png",
+      "name": "Weapon: Trench Double-Barrel Shotgun",
+      "frameW": 48,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        14,
+        12
+      ]
+    },
+    "hero/hero_s0_walk_80.png": {
+      "file": "hero/hero_s0_walk_80.png",
+      "name": "Hero Stage 0 Walk (Front-Facing 80x80 Armed)",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 6,
+      "anchor": [
+        40,
+        72
+      ],
+      "fps": 10,
+      "loop": true
+    },
+    "hero/hero_s0_flinch_80.png": {
+      "file": "hero/hero_s0_flinch_80.png",
+      "name": "Hero Stage 0 Flinch (Front-Facing 80x80 Gold Visor)",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 2,
+      "anchor": [
+        40,
+        72
+      ],
+      "fps": 10,
+      "loop": false
+    },
+    "world/prop_sunken_wood_crate.png": {
+      "file": "world/prop_sunken_wood_crate.png",
+      "name": "Destructible: Sunken Wooden Crate",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        28
+      ]
+    },
+    "world/prop_wood_crate_break.png": {
+      "file": "world/prop_wood_crate_break.png",
+      "name": "FX: Sunken Wooden Crate Break",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 10,
+      "loop": false,
+      "anchor": [
+        16,
+        28
+      ]
+    },
+    "world/prop_metal_cargo_box.png": {
+      "file": "world/prop_metal_cargo_box.png",
+      "name": "Destructible: Industrial Metal Cargo Box",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        28
+      ]
+    },
+    "world/prop_metal_box_break.png": {
+      "file": "world/prop_metal_box_break.png",
+      "name": "FX: Industrial Metal Box Break",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 10,
+      "loop": false,
+      "anchor": [
+        16,
+        28
+      ]
+    },
+    "world/prop_hazard_barrel_plasma.png": {
+      "file": "world/prop_hazard_barrel_plasma.png",
+      "name": "Destructible: Volatile 55-Gal Plasma Barrel",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        28
+      ]
+    },
+    "world/prop_barrel_plasma_break.png": {
+      "file": "world/prop_barrel_plasma_break.png",
+      "name": "FX: Plasma Barrel Explosion Burst",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 10,
+      "loop": false,
+      "anchor": [
+        16,
+        28
+      ]
+    },
+    "world/prop_chemical_vat.png": {
+      "file": "world/prop_chemical_vat.png",
+      "name": "Destructible: Glass Chemical Containment Vat",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        28
+      ]
+    },
+    "world/prop_chemical_vat_break.png": {
+      "file": "world/prop_chemical_vat_break.png",
+      "name": "FX: Chemical Vat Glass Splash",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 10,
+      "loop": false,
+      "anchor": [
+        16,
+        28
+      ]
     }
   }
 }

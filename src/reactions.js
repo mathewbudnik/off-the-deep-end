@@ -66,9 +66,9 @@ export const REACTIONS = [
 
   // ---- mythics ----
   R("absolute-zero", "ABSOLUTE ZERO", "frostbite-fang", "black-hole-burps",
-    { on: "onKill", effect: "singularity", radius: 120, dur: 4, dps: 60, chance: 0.4, colour: "#c084fc" }),
+    { on: "onKill", effect: "singularity", radius: 90, dur: 3, dps: 35, chance: 0.25, colour: "#c084fc" }),
   R("event-horizon", "EVENT HORIZON", "black-hole-burps", "volcano-burp",
-    { on: "onKill", effect: "singularity", radius: 160, dur: 5, dps: 90, chance: 0.35, colour: "#a855f7" }),
+    { on: "onKill", effect: "singularity", radius: 110, dur: 3, dps: 45, chance: 0.2, colour: "#a855f7" }),
   R("eclipse", "ECLIPSE", "shadow-legion", "phase-stomp",
     { on: "onDash", effect: "nova", radius: 220, dmgMult: 9, colour: "#b983ff" }),
   R("golden-age", "GOLDEN AGE", "midas-apocalypse", "wrecking-skull",

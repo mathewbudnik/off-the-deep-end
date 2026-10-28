@@ -86,7 +86,7 @@ export const AUGMENTS = [
 
   // ---- mythic ----
   hit("echo-of-violence", "Echo of Violence", "mythic", "🔁", "Every hit lands twice", { effect: "doubleHit", dmgMult: 1 }),
-  kill("black-hole-burps", "Black Hole Burps", "mythic", "🕳️", "Kills open swallowing black holes", { effect: "blackHole", radius: 90, dur: 3, dps: 25 }),
+  kill("black-hole-burps", "Black Hole Burps", "mythic", "🕳️", "Kills may open swallowing black holes", { effect: "blackHole", radius: 70, dur: 2.5, dps: 18, chance: 0.3 }),
   kill("midas-apocalypse", "Midas Apocalypse", "mythic", "👑", "Every kill bursts, +15% damage", { effect: "explode", radius: 70, dmgMult: 1.5 }, { damagePct: 0.15 }),
   dash("shadow-legion", "Shadow Legion", "mythic", "🌑", "Dashing summons three shadow clones", { effect: "clones", n: 3, dur: 6 }),
   stat("immortal-meat-pact", "Immortal Meat Pact", "mythic", "🧬", "+3 hearts, +30% damage", { maxHp: 3, damagePct: 0.3 }),

@@ -30,6 +30,9 @@ const BEAM_WIDTH = 8, TRAIL_RADIUS = 24, PULL_SPEED = 60;
 export const KILL_HEAL_GAP = 8;
 // One reaction hit does at most this share of a normal enemy's max hp (bosses are exempt).
 export const REACTION_HP_CAP = 0.5;
+// At most this many black holes (augment or reaction) at once; a kill while the cap is full opens none. Mathew 2026-10-28: holes chained into screen wipes.
+export const BLACK_HOLE_CAP = 2;
+const holeRoom = (world) => world.effects.filter((fx) => fx.kind === "blackHole").length < BLACK_HOLE_CAP;
 function killHeal(world) {
   if (world.t - (world.lastKillHealT ?? -Infinity) < KILL_HEAL_GAP) return false;
   if (healPlayer(world, 1) <= 0) return false; // a no-op heal at full hearts does not burn the cooldown
@@ -171,7 +174,7 @@ function fireReactions(world, owned, stats, rng, on, ox, oy, dir) {
         break;
       }
       case "singularity":
-        world.effects.push({ kind: "blackHole", x: ox, y: oy, radius: e.radius, dps: e.dps * f, life: e.dur, acc: 0, ...meta });
+        if (holeRoom(world)) world.effects.push({ kind: "blackHole", x: ox, y: oy, radius: e.radius, dps: e.dps * f, life: e.dur, acc: 0, ...meta });
         break;
     }
   }
@@ -230,7 +233,7 @@ export function onKill(world, enemy) {
         if (roll(rng, h.chance)) for (let i = 0; i < h.n; i++) world.helpers.push({ x: player.x, y: player.y, life: h.dur, f });
         break;
       case "blackHole":
-        world.effects.push({ kind: "blackHole", x: enemy.x, y: enemy.y, radius: h.radius, dps: h.dps * f, life: h.dur, acc: 0, source: "augment", element: elementOf(id) });
+        if (roll(rng, h.chance) && holeRoom(world)) world.effects.push({ kind: "blackHole", x: enemy.x, y: enemy.y, radius: h.radius, dps: h.dps * f, life: h.dur, acc: 0, source: "augment", element: elementOf(id) });
         break;
     }
   }

@@ -8,6 +8,7 @@
 // The attempt is spent in release(), before the first fight. The run keeps the key it was created with.
 // result = { key, build: id[], tierReached, cleared, clearTime?, endless?: { tier, bosses }, reactions: name[], path: pickLog[], dive }
 import { buildDay, diveNumber } from "./daily.js";
+import { weaponForDay } from "./shots.js";
 import { reelOffers, rewardOffers } from "./offers.js";
 import { hash, mulberry } from "./rng.js";
 import { REACTIONS } from "./reactions.js";
@@ -18,7 +19,7 @@ const REWARD_HEAL = 2; // hearts
 export function createGame(key, storage, { rngSeed } = {}) {
   const attempt = storage.getAttempt(key);
   const game = {
-    key, day: buildDay(key), owned: null, world: null, result: null,
+    key, day: { ...buildDay(key), weapon: weaponForDay(key) }, owned: null, world: null, result: null, // day.weapon: the Gun of the Day, the same for everyone
     state: attempt ? "locked" : "briefing", reelOffers: [],
   };
   if (attempt) {

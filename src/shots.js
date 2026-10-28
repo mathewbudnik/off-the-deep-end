@@ -1,6 +1,7 @@
 // Shared weapon and projectile composition. This module has no world/combat dependencies.
 // A fired shot keeps the returned record frozen; only its position, velocity and collision state mutate.
 import { getAugment, levelFactor } from "./augments.js";
+import { rngFor } from "./rng.js";
 
 export const SHOT_CAPS = Object.freeze({ pierce: 8, bounce: 8, split: 8, generation: 1 });
 export const BOUNCE_RANGE = 150, SPLIT_RANGE = 100, SPLIT_FLIGHT_RANGE = 180;
@@ -36,8 +37,30 @@ export const BASE_SHOT = freeze({
   splitDamageMult: 0,
   proc: { coefficient: 1, generation: 0 },
   visual: { sprite: "hero/shot_player", scale: 1.5, colour: "#7CF5D0" },
+  rateMult: 1,
+  sway: 0,
+  gun: { sprite: "hero/hero_weapon_dartgun", tip: [22, 12] },
   sources: [],
 });
+
+// Gun of the Day (Mathew, 2026-10-27; docs/2026-10-27 GDD): the day's weapon is the base record every augment modifies.
+// rateMult scales the build's fire rate, damageMult the build's damage per projectile. count projectiles leave per trigger in an
+// even fan `spread` radians wide (only the first one procs on-hit effects). sway is a deterministic per-trigger aim wobble.
+// procEvery: only every Nth trigger runs on-hit effects (the rifle's stream would otherwise proc twice as often as any other gun).
+// gun is the held sprite and its muzzle point in sprite pixels. "dart" is the pre-weapon default (unit tests, bare worlds).
+const DEG = Math.PI / 180;
+export const WEAPONS = freeze({
+  dart: BASE_SHOT,
+  pistol: { ...BASE_SHOT, weaponId: "plasma-pistol", rateMult: 1.6 / 3, damageMult: 2.4, speed: 360, length: 22, width: 9,
+    visual: { ...BASE_SHOT.visual, scale: 2.4 }, gun: { sprite: "hero/hero_weapon_plasma_pistol", tip: [43, 12] } },
+  rifle: { ...BASE_SHOT, weaponId: "plasma-rifle", rateMult: 5.5 / 3, damageMult: 0.6, procEvery: 2, speed: 560, length: 16, width: 5, sway: 6 * DEG,
+    visual: { ...BASE_SHOT.visual, scale: 1.2 }, gun: { sprite: "hero/hero_weapon_plasma_rifle", tip: [47, 12] } },
+  shotgun: { ...BASE_SHOT, weaponId: "trench-shotgun", rateMult: 1.3 / 3, damageMult: 0.95, count: 6, spread: 30 * DEG, speed: 450, range: 260, length: 12, width: 6,
+    visual: { ...BASE_SHOT.visual, scale: 1.1 }, gun: { sprite: "hero/hero_weapon_trench_shotgun", tip: [47, 11] } },
+});
+export const WEAPON_IDS = ["pistol", "rifle", "shotgun"];
+export const WEAPON_NAMES = { dart: "DART GUN", pistol: "PLASMA PISTOL", rifle: "PLASMA RIFLE", shotgun: "TRENCH SHOTGUN" };
+export const weaponForDay = (key) => WEAPON_IDS[Math.floor(rngFor(key, "weapon")() * WEAPON_IDS.length)];
 
 // Collision counts are additive and capped; levels keep the existing damage-factor rule.
 // Sources are sorted so map insertion order cannot change the result.
@@ -64,8 +87,8 @@ export function composeShotSpec(owned, base = BASE_SHOT) {
     pierce: Math.min(SHOT_CAPS.pierce, sum("pierce")),
     bounce: Math.min(SHOT_CAPS.bounce, sum("bounce")),
     split: Math.min(SHOT_CAPS.split, sum("split")),
-    secondaryDamageMult: followupDamage,
-    splitDamageMult,
+    secondaryDamageMult: followupDamage * base.damageMult,
+    splitDamageMult: splitDamageMult * base.damageMult,
     proc: { ...base.proc },
     visual: { ...base.visual, scale: base.visual.scale * (1 + 0.08 * (maxLevel - 1)) },
     sources: behaviors.map(({ id, level, effect }) => ({ id, level, effect })),

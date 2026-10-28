@@ -130,11 +130,12 @@ function drawWeapon(ctx, world, x, y, flip) {
   const age = world.t - world.lastShotT;
   const fresh = shotN > 0 && age >= 0 && age < SHOT_WINDOW;
   const flash = fresh && shotN > previous, recoil = fresh ? 1.5 * (1 - age / SHOT_WINDOW) : 0;
-  const gunName = "hero/hero_weapon_dartgun", gun = getSheet(gunName);
+  const held = world.shotSpec?.gun, gunName = held && getSheet(held.sprite) ? held.sprite : "hero/hero_weapon_dartgun", gun = getSheet(gunName);
+  const tip = gunName === held?.sprite ? held.tip : GUN_TIP; // the Gun of the Day's muzzle, else the dartgun's
   // Bound the optional art to a small hand-held silhouette at every viewport scale.
   const scale = gun ? Math.min(1, 28 / gun.frameW, 24 / gun.frameH) : 1;
-  const muzzleX = gun ? (GUN_TIP[0] - gun.anchor[0]) * 0.5 * scale : 12;
-  const muzzleY = gun ? (GUN_TIP[1] - gun.anchor[1]) * 0.5 * scale : 0;
+  const muzzleX = gun ? (tip[0] - gun.anchor[0]) * 0.5 * scale : 12;
+  const muzzleY = gun ? (tip[1] - gun.anchor[1]) * 0.5 * scale : 0;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(Math.atan2(world.facing[1], world.facing[0]));

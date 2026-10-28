@@ -14,7 +14,7 @@ import { rngFor } from "./rng.js";
 import { ARENA, refreshStats } from "./world.js";
 import { CHALLENGE_DEFS } from "./challenges.js";
 import { ENEMY_TYPES, FINAL_TIER } from "./waves.js";
-import { linkedIds } from "./offers.js";
+import { counterIds, linkedIds } from "./offers.js";
 
 const REEL_SECONDS = 3; // estimated menu time per reel pick, for the session estimate
 const NEAR = 220, CROWD = 70, CROWD_N = 4, GOAL_WEIGHT = 1.2;
@@ -111,8 +111,22 @@ const synergyPick = (offers, owned) => {
 // firstCard: always the first card shown.
 const firstPick = (offers, owned) => available(offers, owned)[0] ?? null;
 
+// synergy reads the briefing's WEAK TO, as a player would: until the build owns a counter for each of the boss's first two layers,
+// an offered counter for a missing layer wins; otherwise the plain synergy rule.
+function synergyStrategy(key) {
+  const counters = [0, 1].map((i) => counterIds(key, i));
+  const pick = (offers, owned) => {
+    for (const c of counters) {
+      if ([...owned.keys()].some((id) => c.has(id))) continue;
+      const hit = available(offers, owned).filter((i) => c.has(i));
+      if (hit.length) return synergyPick(hit, owned);
+    }
+    return synergyPick(offers, owned);
+  };
+  return { draft: (day) => pick(day.draft, new Map()), reel: pick, pod: pick };
+}
+
 const STRATEGIES = {
-  synergy: { draft: (day) => synergyPick(day.draft, new Map()), reel: synergyPick, pod: synergyPick },
   firstCard: { draft: (day) => firstPick(day.draft, new Map()), reel: firstPick, pod: firstPick },
 };
 
@@ -132,7 +146,7 @@ function randomStrategy(key, seed) {
 
 export function simulateRun(key, strategy, seed = 0, opts = {}) {
   const dt = opts.dt ?? 1 / 20;
-  const strat = strategy === "random" ? randomStrategy(key, seed) : STRATEGIES[strategy];
+  const strat = strategy === "random" ? randomStrategy(key, seed) : strategy === "synergy" ? synergyStrategy(key) : STRATEGIES[strategy];
   if (!strat) throw new Error("unknown strategy " + strategy);
   const game = createGame(key, createStorage(), { rngSeed: seed * 7919 + 1 });
   game.dive();

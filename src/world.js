@@ -35,7 +35,7 @@
 import { rngFor } from "./rng.js";
 import { buildStats } from "./augments.js";
 import { onDash, resolveHit, applyDamage, tickEffects } from "./combat.js";
-import { BASE_SHOT, composeShotSpec, splitShotSpec } from "./shots.js";
+import { BASE_SHOT, WEAPONS, composeShotSpec, splitShotSpec } from "./shots.js";
 import { podOffers, rewardOffers } from "./offers.js";
 import { endlessPod, landPod, podSchedule, tickPod } from "./pods.js";
 import { CHALLENGE_DEFS, EVENT_END_LIMIT, EVENT_GAP, EVENT_MAX, applyHeal, challengeSchedule, endTierChallenge, startChallenge, tickChallenge } from "./challenges.js";
@@ -53,7 +53,7 @@ const PLAYER_HURT = 9, PLAYER_PUSH = 8, ENEMY_SHOT_SPEED = 180;
 const SHOT_MARGIN = 32, MAX_COLLISIONS_PER_STEP = 32, MAX_PLAYER_SHOTS = 512;
 const DASH_TIME = 0.18, DASH_SPEED = 3.2, IFRAMES = 0.3;
 export const FLOOR_CARD_SECONDS = 2.0, EVENT_CARD_SECONDS = 0.5, CLEAR_SECONDS = 1.5; // cue lengths (not fight time)
-export const HURT_IFRAMES = 1.0, BOSS_TOUCH_HEARTS = 2, HURT_PUSH = 14;
+export const HURT_IFRAMES = 1.0, BOSS_TOUCH_HEARTS = 1, HURT_PUSH = 14;
 export const FLINCH_SECONDS = 0.08, KNOCKBACK = 10;
 const HELPER_ORBIT = 40, FLEE_MARGIN = 12;
 
@@ -76,10 +76,11 @@ export function refreshStats(world) {
   world.stats.maxHp += world.bonusMaxHp;
   player.maxHp = world.stats.maxHp;
   player.hp = Math.min(player.hp, player.maxHp);
-  const shotKey = [...world.owned].map(([id, level]) => `${id}:${level}`).sort().join("|");
+  const shotKey = (world.weapon ?? "dart") + "#" + [...world.owned].map(([id, level]) => `${id}:${level}`).sort().join("|");
   if (world.shotKey !== shotKey) {
     world.shotKey = shotKey;
-    world.shotSpec = composeShotSpec(world.owned);
+    world.shotSpec = composeShotSpec(world.owned, WEAPONS[world.weapon] ?? BASE_SHOT);
+    world.pelletSpec = world.shotSpec.count > 1 || world.shotSpec.procEvery > 1 ? Object.freeze({ ...world.shotSpec, proc: Object.freeze({ ...world.shotSpec.proc, coefficient: 0 }) }) : world.shotSpec; // extra pellets never proc
   }
 }
 
@@ -101,7 +102,7 @@ export function takePick(world, source, offers, id) {
 
 export function createWorld(day, owned, rng) {
   const world = {
-    day, rng, spawnRng: rngFor(day.seedKey, "spawns"), owned, t: 0, runTime: 0, tier: 1, tierT: 0, endless: false, endlessT: 0, bossesBeaten: 0, state: "fight",
+    day, rng, spawnRng: rngFor(day.seedKey, "spawns"), owned, weapon: day.weapon ?? "dart", t: 0, runTime: 0, tier: 1, tierT: 0, endless: false, endlessT: 0, bossesBeaten: 0, state: "fight",
     cue: null, tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0,
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
@@ -542,17 +543,24 @@ function autoFire(world, dt) {
   const p = world.player, target = nearestEnemy(world, p), d = target ? dist(target, p) : 0;
   if (d > 0) world.facing = [(target.x - p.x) / d, (target.y - p.y) / d];
   p.backpedaling = p.moving && world.moveFacing[0] * world.facing[0] + world.moveFacing[1] * world.facing[1] < 0;
-  const interval = 1 / world.stats.fireRate;
+  const spec = world.shotSpec, interval = 1 / (world.stats.fireRate * (spec.rateMult ?? 1));
   world.fireT = Math.min(world.fireT + dt, interval + dt);
   while (world.fireT >= interval) {
     if (!world.enemies.some(alive) || world.shots.length >= MAX_PLAYER_SHOTS) break;
     world.fireT -= interval;
-    const [fx, fy] = world.facing, spec = world.shotSpec;
-    const shot = { x: p.x, y: p.y, vx: fx * spec.speed, vy: fy * spec.speed, spec };
-    shot.n = world.shotN; // dart index, so its element in resolveHit is exact
-    initializeShot(shot);
-    world.shots.push(shot);
-    if (!shot.done) { world.shotN++; world.lastShotT = world.t; }
+    // One trigger: count projectiles in an even fan around the aim (plus the rifle's deterministic sway), all sharing this dart index.
+    const n = Math.max(1, spec.count | 0), aim = Math.atan2(world.facing[1], world.facing[0]) + (spec.sway ? Math.sin(world.shotN * 2.3) * spec.sway : 0);
+    let fired = false;
+    for (let i = 0; i < n && world.shots.length < MAX_PLAYER_SHOTS; i++) {
+      const procs = i === 0 && world.shotN % (spec.procEvery || 1) === 0, a = aim + (n > 1 ? (i / (n - 1) - 0.5) * spec.spread : 0), s = procs ? spec : world.pelletSpec;
+      const [ux, uy] = n === 1 && !spec.sway ? world.facing : [Math.cos(a), Math.sin(a)]; // a lone straight dart flies exactly along the aim
+      const shot = { x: p.x, y: p.y, vx: ux * s.speed, vy: uy * s.speed, spec: s };
+      shot.n = world.shotN; // dart index, so its element in resolveHit is exact
+      initializeShot(shot);
+      world.shots.push(shot);
+      fired ||= !shot.done;
+    }
+    if (fired) { world.shotN++; world.lastShotT = world.t; }
   }
 }
 
