@@ -27,6 +27,8 @@ const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 const sim = local && params.has("sim"); // dev hooks (day override, __game) only on a local server
 const dev = local && params.has("dev");
+// Playtest build: the dev kit and a "Reset run" button are available everywhere (the published link too). Set false for release.
+const PLAYTEST = true;
 const key = ((sim || dev) && /^\d{4}-\d{2}-\d{2}$/.test(params.get("key") || "") && params.get("key")) || dayKey(new Date());
 let backend;
 try { backend = dev || (sim && params.has("fresh")) ? undefined : window.localStorage; } catch { backend = undefined; }
@@ -125,7 +127,7 @@ function sync() {
   } else if (shown === "finalChoice") {
     screen = showFinalChoice(ui, (cont) => { game.chooseEndless(cont); sync(); });
   } else if (shown === "result") {
-    screen = showResult(ui, game.result);
+    screen = showResult(ui, game.result, { onReset });
   } else if (shown === "locked") {
     screen = showLocked();
   }
@@ -134,11 +136,15 @@ function sync() {
 // Whitens the hero briefly after a pick (drawHero reads world.pickFlashT).
 function flashHero() { if (game.world) game.world.pickFlashT = game.world.t; }
 
+// Playtest only: forget today's attempt and start fresh.
+const onReset = PLAYTEST ? () => { storage.clearAttempt(key); location.reload(); } : undefined;
+
 function showLocked() {
-  if (game.result) return showResult(ui, game.result, { note: "Come back tomorrow" });
+  if (game.result) return showResult(ui, game.result, { note: "Come back tomorrow", onReset });
   const box = h("div", "dl");
   box.style.justifyContent = "center";
   box.append(h("div", "dl-title", "Come back tomorrow"), h("div", "dl-hint", "Today's run was abandoned."));
+  if (onReset) { const b = h("button", "dl-btn", "Reset run"); b.addEventListener("click", onReset); box.appendChild(b); }
   ui.appendChild(box);
   return { destroy: () => box.remove() };
 }
@@ -225,6 +231,6 @@ function startLoop() {
 
 resize();
 sync();
-if (dev) import("./dev.js").then((m) => m.showDevKit(document.body, { game, sync, startLoop }));
+if (dev || PLAYTEST) import("./dev.js").then((m) => m.showDevKit(document.body, { game, sync, startLoop, onReset }));
 if (sim) { window.__game = game; window.__start = startLoop; window.__frame = frame; window.__challenges = import("./challenges.js"); import("./harness.js").then((m) => { window.__simulateRun = m.simulateRun; }); }
 else if (game.world) startLoop();

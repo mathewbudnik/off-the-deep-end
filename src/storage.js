@@ -37,5 +37,10 @@ export function createStorage(backend) {
     getAttempt: read,
     startAttempt: (key) => write(key, { started: true, v: 2 }),
     saveResult: (key, result) => write(key, { started: true, v: 2, result }),
+    // Playtest reset: forgets the day's attempt (and result) so the day can be played again.
+    clearAttempt(key) {
+      memory.delete(key);
+      try { backend?.removeItem(PREFIX + key); } catch { /* memory copy is already gone */ }
+    },
   };
 }

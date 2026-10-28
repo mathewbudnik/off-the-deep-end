@@ -52,7 +52,7 @@ function challengeSpec(world, type) {
 }
 
 const CSS = `
-.dl-devbtn{position:fixed;top:6px;right:6px;z-index:60;pointer-events:auto;font:700 11px system-ui,sans-serif;padding:4px 8px;border-radius:6px;cursor:pointer;
+.dl-devbtn{position:fixed;bottom:calc(6px + env(safe-area-inset-bottom));left:6px;z-index:60;pointer-events:auto;font:700 11px system-ui,sans-serif;padding:4px 8px;border-radius:6px;cursor:pointer;
   background:#0E0C26;color:#C9B8FF;border:1px solid #C9B8FF88}
 .dl.dl-dev{position:fixed;inset:auto 0 0 0;z-index:59;max-height:58vh;overflow-y:auto;overflow-x:hidden;padding-top:6px;animation:none;font-size:12px}
 .dl-dev[hidden]{display:none}
@@ -64,7 +64,8 @@ const CSS = `
 .dl-dev .pick div{display:flex;justify-content:space-between;align-items:center;gap:6px}
 .dl-dev .pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}`;
 
-export function showDevKit(root, { game, sync, startLoop }) {
+// onReset (optional) adds a "Reset run" button that forgets today's attempt and reloads.
+export function showDevKit(root, { game, sync, startLoop, onReset }) {
   ensureStyle();
   const st = document.createElement("style");
   st.textContent = CSS;
@@ -112,7 +113,7 @@ export function showDevKit(root, { game, sync, startLoop }) {
   god.type = "checkbox";
   god.onchange = () => { if (world()) setGod(world(), god.checked); };
   const play = btn("Play", () => {
-    if (game.state !== "lab") return say("Already playing");
+    if (game.state !== "lab" && game.state !== "briefing") return say(onReset ? "Already playing: Reset run first" : "Already playing");
     devStart(game, { build: build(), tier: +tier.value, god: god.checked });
     sync();
     startLoop();
@@ -122,7 +123,8 @@ export function showDevKit(root, { game, sync, startLoop }) {
   const drawer = h("div", "dl dl-dev");
   drawer.hidden = true;
   drawer.append(
-    h("div", "dl-hd", "DEV KIT (nothing is saved)"),
+    h("div", "dl-hd", onReset ? "DEV KIT" : "DEV KIT (nothing is saved)"),
+    ...(onReset ? [row(btn("Reset run", onReset))] : []),
     row(...DEV_PRESETS.map((p) => btn(p, () => preset(p)))),
     pick,
     row(h("label", "", "Start tier "), tier, h("label", "", " God "), god, play),

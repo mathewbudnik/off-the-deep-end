@@ -84,7 +84,8 @@ export async function defaultShare(text) {
   return "failed";
 }
 
-export function showResult(root, result, { onShare, note, share = defaultShare } = {}) {
+// onReset (playtest builds only) adds a "Reset run" button that replays the day.
+export function showResult(root, result, { onShare, onReset, note, share = defaultShare } = {}) {
   ensureStyle();
   const screen = h("div", "dl");
   // Opaque and scrollable: the frozen fight must not show through.
@@ -99,6 +100,11 @@ export function showResult(root, result, { onShare, note, share = defaultShare }
     screen.append(h("div", "dl-hint", "Found this run"), ...result.reactions.map((n) => h("div", "dl-react", n)));
   }
   screen.appendChild(btn);
+  if (onReset) {
+    const reset = h("button", "dl-btn", "Reset run");
+    reset.addEventListener("click", onReset);
+    screen.appendChild(reset);
+  }
   root.appendChild(screen);
 
   btn.addEventListener("click", async () => {
