@@ -65,7 +65,7 @@ export function fxEvents(fx, world) {
   ev.cleared.forEach((c, i) => { if (okXY(c)) push(fx.goo, { x: c.x, y: c.y, wait: i * GOO_STAGGER }, CAPS.goo); });
   ev.cleared.length = 0;
   for (const d of ev.dash) if (okXY(d)) scatter(fx, d.x, d.y, 40, 90);
-  for (const h of ev.hurt ?? []) push(fx.hearts, { slot: h.left, age: 0, life: HEART_LIFE, dx: 6 + fx.rng() * 10 }, CAPS.hearts); // the lost heart cracks and flies off its HUD slot
+  for (const h of ev.hurt ?? []) for (let i = 0; i < h.hearts; i++) push(fx.hearts, { slot: h.left + i, age: 0, life: HEART_LIFE, dx: 6 + fx.rng() * 10 }, CAPS.hearts); // each lost heart cracks and flies off its HUD slot
   if (ev.hurt) ev.hurt.length = 0;
   ev.kills.length = 0;
   ev.dash.length = 0;

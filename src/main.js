@@ -187,10 +187,10 @@ function frame(dt) {
       if (cs.amp > left) shake = { ...cs, at: now };
     }
   }
+  if (w.events.hurt.length) playHurt(); // first, so the shared blip throttle never silences it; read (like the freeze above) before fxEvents drains the hurt events
   if (w.events.damage.some((ev) => ev.crit)) playCrit(); // one combat sound per frame: crit over kill over hit
   else if (w.events.kills.length) playKill();
   else if (w.events.damage.some((ev) => ev.amount > 0 && !ev.tick)) playHit();
-  if (w.events.hurt.length) playHurt(); // hurt events are read (freeze above, sound here) before fxEvents drains them
   fxEvents(fx, w);
   w.events.heal.length = 0;
   for (const ev of w.events.damage) pool.spawn(ev);

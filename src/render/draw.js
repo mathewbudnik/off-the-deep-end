@@ -10,7 +10,7 @@ import { POD, podPos } from "../pods.js";
 import { PALETTE } from "./palette.js";
 import { font, outlined } from "./type.js";
 import { drawHero } from "./hero.js";
-import { getSheet, drawSprite, SPRITE_K } from "./assets.js";
+import { getSheet, drawSprite, drawTinted, SPRITE_K } from "./assets.js";
 import { frameAt, enemyAnim } from "./anim.js";
 import { fxDraw } from "./fx.js";
 import { depthFor, drawDepth } from "./depth.js";
@@ -162,29 +162,10 @@ function drawBreach(ctx, pod, t) {
 
 const SHEET_BASE = { swarmer: "swarmer", runner: "runner", lunger: "lunger", marked: "marked_target", boss: "boss_amalgam" };
 
-// White hit flash for a sprite: a white silhouette cached per sprite frame (source-atop fill), stamped over the sprite. Browser only (no-op without document).
 const FLASH_SECONDS = 0.05, SQUASH_SECONDS = 0.1, SQUASH = 0.15;
-const silhouettes = new Map();
-function silhouette(name, frame, s) {
-  const f = ((frame % s.frames) + s.frames) % s.frames, key = `${name}#${f}`;
-  let c = silhouettes.get(key);
-  if (c && c.img === s.img) return c.cv;
-  const cv = document.createElement("canvas"), t = cv.getContext("2d");
-  if (!t) return null;
-  cv.width = s.frameW; cv.height = s.frameH;
-  t.drawImage(s.img, f * s.frameW, 0, s.frameW, s.frameH, 0, 0, s.frameW, s.frameH);
-  t.globalCompositeOperation = "source-atop"; t.fillStyle = PALETTE.flash; t.fillRect(0, 0, cv.width, cv.height);
-  silhouettes.set(key, { cv, img: s.img });
-  return cv;
-}
+// whiten: the white hit flash (a tinted silhouette from assets.js).
 function whiten(ctx, name, frame, x, y, flip, sx = 1, sy = 1, scale = 1) {
-  if (typeof document === "undefined") return;
-  const s = getSheet(name), cv = s && silhouette(name, frame, s);
-  if (!cv) return;
-  const k = SPRITE_K * scale;
-  ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(x, y); if (flip) ctx.scale(-1, 1); ctx.scale(sx, sy);
-  ctx.drawImage(cv, -s.anchor[0] * k, -s.anchor[1] * k, s.frameW * k, s.frameH * k);
-  ctx.restore();
+  drawTinted(ctx, name, frame, x, y, { flip, sx, sy, scale, colour: PALETTE.flash });
 }
 
 // The boss's current layer drawn over its sprite: plating = 6 grey hex plates, barrier = translucent bubble, flesh = pulsing violet rim, swarm = 10 orbiting dots.
@@ -378,7 +359,7 @@ function drawRhythm(ctx, world, view) {
 // ---- hearts ----
 const HEART = [[1, 0, 2], [4, 0, 2], [0, 1, 7], [0, 2, 7], [1, 3, 5], [2, 4, 3], [3, 5, 1]]; // [x, y, width] rows of the 7x6 prototype heart
 const MAX_HEARTS_SHOWN = 10;
-const HEARTS_X = 8, HEARTS_Y = 25, BEAT_HZ = 1.2, EDGE_ALPHA_MAX = 0.3;
+const HEARTS_X = 8, HEARTS_MID = 27.5, BEAT_HZ = 1.2, BEAT_GROW = 0.12, EDGE_ALPHA_MAX = 0.3; // the row stays above y 35 (the event tracker), even at full beat
 
 // One slot per heart, at most 10: "full" for each heart in hand, "empty" for the rest.
 export function heartSlots(hp, maxHp) {
@@ -386,8 +367,9 @@ export function heartSlots(hp, maxHp) {
 }
 
 // Cell size shrinks with the row so ten hearts still fit before the level text.
-const heartCell = (n) => (n > 6 ? 1.5 : 2);
-const heartStep = (n) => 8 * heartCell(n); // 7 cells of heart plus a 1 cell gap
+const heartCell = (n) => (n > 6 ? 1.25 : 1.5);
+const heartStep = (n) => 8 * heartCell(n);
+const heartsTop = (n) => HEARTS_MID - 3 * heartCell(n); // 7 cells of heart plus a 1 cell gap
 const heartsEnd = (n) => HEARTS_X + n * heartStep(n);
 
 // The pixel heart with an ink outline; (x, y) is its top-left in HUD units.
@@ -405,13 +387,13 @@ function drawHeart(ctx, x, y, cell, colour, shine, alpha = 1) {
 function drawHearts(ctx, world, fx) {
   const p = world.player, slots = heartSlots(p.hp, p.maxHp), n = slots.length, cell = heartCell(n), step = heartStep(n);
   slots.forEach((s, i) => {
-    const beat = p.hp === 1 && i === 0 ? 1 + 0.18 * Math.max(0, Math.sin(world.t * Math.PI * 2 * BEAT_HZ)) : 1;
+    const beat = p.hp === 1 && i === 0 ? 1 + BEAT_GROW * Math.max(0, Math.sin(world.t * Math.PI * 2 * BEAT_HZ)) : 1;
     const size = 7 * cell * beat; // grows around the heart's centre
-    drawHeart(ctx, HEARTS_X + i * step - (size - 7 * cell) / 2, HEARTS_Y - (size - 6 * cell) / 2, cell * beat, s === "full" ? PALETTE.heart.full : PALETTE.heart.empty, s === "full");
+    drawHeart(ctx, HEARTS_X + i * step - (size - 7 * cell) / 2, heartsTop(n) - (size - 6 * cell) / 2, cell * beat, s === "full" ? PALETTE.heart.full : PALETTE.heart.empty, s === "full");
   });
   for (const h of fx?.hearts ?? []) {
     const k = h.age / h.life;
-    const x = HEARTS_X + h.slot * step + h.dx * h.age, y = HEARTS_Y - 40 * h.age + 90 * h.age * h.age;
+    const x = HEARTS_X + h.slot * step + h.dx * h.age, y = heartsTop(n) - 40 * h.age + 90 * h.age * h.age;
     drawHeart(ctx, x, y, cell, PALETTE.heart.full, true, 1 - k);
     ctx.globalAlpha = 1 - k; ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 1; // the crack
     ctx.beginPath(); ctx.moveTo(x + 3.5 * cell, y); ctx.lineTo(x + 2.5 * cell, y + 2.5 * cell); ctx.lineTo(x + 4 * cell, y + 3.5 * cell); ctx.lineTo(x + 3 * cell, y + 6 * cell); ctx.stroke();

@@ -406,3 +406,35 @@ test("the diver draws while flashing red after a hurt and blinking through the i
   w.player.hurtT = 0.55;
   assert.doesNotThrow(() => run(w));
 });
+
+test("the hearts row (outline and beat included) stays above y 35, for 5 and 10 hearts", () => {
+  for (const [hp, max] of [[5, 5], [1, 5], [10, 10], [1, 10]]) for (const t of [0, 0.2, 0.208, 0.4]) {
+    const w = make(); w.player.hp = hp; w.player.maxHp = max; w.t = t;
+    const colours = new Set([PALETTE.ink, PALETTE.heart.full, PALETTE.heart.empty, PALETTE.heart.shine]);
+    const cells = run(w).rects.filter((r) => r.kind === "fill" && colours.has(r.fillStyle) && r.w <= 14 && r.h <= 5 && r.y < 60 && r.y > 12);
+    assert.ok(cells.length > 0);
+    assert.ok(Math.max(...cells.map((r) => r.y + r.h)) < 35, `hp ${hp}/${max} t ${t}`);
+  }
+});
+
+test("a hurt: the diver is hidden at a blink-off phase, drawn at an on phase, and red-tinted at hurtT 0.05", async () => {
+  const { loadAssets } = await import("../src/render/assets.js");
+  globalThis.Image = class { set src(_) { setTimeout(() => this.onload()); } };
+  globalThis.fetch = async () => ({ ok: true, json: async () => [{ file: "hero/hero_s0_idle.png", frameW: 32, frameH: 32, frames: 1, anchor: [16, 28], slots: [{}] }] });
+  const doc = globalThis.document;
+  globalThis.document = { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }), width: 0, height: 0 }) };
+  try { await loadAssets("x/"); } finally { delete globalThis.Image; delete globalThis.fetch; }
+  try {
+    const heroDraws = (hurtT) => {
+      const w = make(); w.player.hurtT = hurtT; w.iframes = 1;
+      const imgs = [], c = fakeCtx();
+      const ctx = new Proxy(c, { get: (t, k) => k === "drawImage" ? (img, ...a) => imgs.push({ alpha: t.globalAlpha }) : t[k], set: (t, k, v) => { t[k] = v; return true; } });
+      draw(ctx, w, computeView(750, 1280));
+      return imgs;
+    };
+    const on = heroDraws(0.25), off = heroDraws(0.15);
+    assert.ok(on.some((d) => d.alpha > 0), "visible phase draws the diver");
+    assert.ok(off.every((d) => d.alpha === 0) || off.length === 0, "hidden phase draws nothing visible");
+    assert.ok(heroDraws(0.05).length > heroDraws(0.5).length, "the red tint adds a stamped silhouette");
+  } finally { if (doc === undefined) delete globalThis.document; else globalThis.document = doc; }
+});

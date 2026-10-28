@@ -3,7 +3,7 @@
 import { getAugment } from "../augments.js";
 import { HURT_IFRAMES } from "../world.js";
 import { PALETTE } from "./palette.js";
-import { getSheet, drawSprite } from "./assets.js";
+import { getSheet, drawSprite, drawTinted } from "./assets.js";
 import { frameAt, heroAnim } from "./anim.js";
 
 export const SLOT_ORDER = ["back", "base", "legs", "armL", "aura", "armR", "helmet"];
@@ -182,12 +182,14 @@ export function drawHero(ctx, world) {
   const skin = world.skin || "diver";
   const baseName = baseSheet(anim.name, skin), base = baseName && getSheet(baseName);
   const flip = world.facing[0] < 0, fx = p.x, fy = p.y + FEET;
+  const flashing = p.hurtT < HURT_FLASH && !hidden, redA = 0.55 * (1 - p.hurtT / HURT_FLASH);
+  let tinted = false;
   const frame = base ? heroFrame(base, anim, p.backpedaling) : 0;
   if (!base) fallback(ctx, p);
   else {
     const seen = {};
     for (const l of layers) {
-      if (l.kind === "base") { drawSprite(ctx, baseName, frame, fx, fy, { flip }); continue; }
+      if (l.kind === "base") { drawSprite(ctx, baseName, frame, fx, fy, { flip }); if (flashing) tinted = drawTinted(ctx, baseName, frame, fx, fy, { flip, colour: PALETTE.heart.full, alpha: redA }) || tinted; continue; }
       const sheet = getSheet(l.name);
       if (!sheet) continue; // stage/piece art not delivered yet: draw nothing rather than a floating dot
       const k = l.kind === "piece" ? seen[l.slot] = (seen[l.slot] || 0) + 1 : 1;
@@ -195,6 +197,7 @@ export function drawHero(ctx, world) {
       const x = fx + at[0] + off[0] * (flip ? -1 : 1), y = fy + at[1] + off[1];
       const f = heroFrame(sheet, anim, p.backpedaling), scale = LEVEL_SCALE[l.level] ?? 1.3;
       drawSprite(ctx, l.name, f, x, y, { flip, scale });
+      if (flashing) drawTinted(ctx, l.name, f, x, y, { flip, scale, colour: PALETTE.heart.full, alpha: redA });
       if (l.level >= 2) {
         ctx.save(); ctx.globalCompositeOperation = "lighter";
         drawSprite(ctx, l.name, f, x, y, { flip, scale, alpha: LEVEL_GLOW[Math.min(3, l.level)] });
@@ -205,12 +208,12 @@ export function drawHero(ctx, world) {
   const hand = pieceAnchor(base || FALLBACK_BASE, frame, "armR", flip);
   drawWeapon(ctx, world, fx + hand[0], fy + hand[1], flip);
   const sincePick = world.t - (world.pickFlashT ?? -1);
-  if (sincePick >= 0 && sincePick < PICK_FLASH) { // pick flash: a fading white bloom over the hero
+  if (sincePick >= 0 && sincePick < PICK_FLASH && !hidden) { // pick flash: a fading white bloom over the hero
     ctx.globalAlpha = 0.7 * (1 - sincePick / PICK_FLASH); ctx.fillStyle = PALETTE.flash;
     ctx.beginPath(); ctx.arc(p.x, p.y, 11, 0, Math.PI * 2); ctx.fill();
   }
-  if (p.hurtT < HURT_FLASH && !hidden) { // red flash over the diver
-    ctx.globalAlpha = 0.5 * (1 - p.hurtT / HURT_FLASH); ctx.fillStyle = PALETTE.heart.full;
+  if (flashing && !tinted) { // no sprite to tint (no DOM or no art): a red disc instead
+    ctx.globalAlpha = redA; ctx.fillStyle = PALETTE.heart.full;
     ctx.beginPath(); ctx.arc(p.x, p.y, 11, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();

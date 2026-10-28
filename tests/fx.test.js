@@ -140,3 +140,10 @@ test("a hurt event spawns one flying heart and fxEvents drains the hurt events",
   fxUpdate(fx, 1, w);
   assert.equal(fx.hearts.length, 0, "the heart is gone after its flight");
 });
+
+test("a boss touch (2 hearts) spawns one flying heart per lost heart, from each lost slot", () => {
+  const w = make(), fx = fresh(w);
+  w.events.hurt.push({ x: 0, y: 0, hearts: 2, left: 3 });
+  fxEvents(fx, w);
+  assert.deepEqual(fx.hearts.map((h) => h.slot), [3, 4]);
+});

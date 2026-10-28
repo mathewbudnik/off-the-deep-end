@@ -97,3 +97,29 @@ export function drawSprite(ctx, name, frame, x, y, { flip = false, scale = 1, al
   ctx.restore();
   return true;
 }
+
+// A single-colour silhouette of a sprite frame (source-atop fill), cached per frame and colour, stamped over the sprite for hit flashes.
+// Browser only: returns false (draws nothing) without a document or the sheet, so callers can fall back to a shape.
+const silhouettes = new Map();
+function silhouette(name, frame, s, colour) {
+  const f = ((frame % s.frames) + s.frames) % s.frames, key = `${name}#${f}#${colour}`;
+  let c = silhouettes.get(key);
+  if (c && c.img === s.img) return c.cv;
+  const cv = document.createElement("canvas"), t = cv.getContext("2d");
+  if (!t) return null;
+  cv.width = s.frameW; cv.height = s.frameH;
+  t.drawImage(s.img, f * s.frameW, 0, s.frameW, s.frameH, 0, 0, s.frameW, s.frameH);
+  t.globalCompositeOperation = "source-atop"; t.fillStyle = colour; t.fillRect(0, 0, cv.width, cv.height);
+  silhouettes.set(key, { cv, img: s.img });
+  return cv;
+}
+export function drawTinted(ctx, name, frame, x, y, { flip = false, sx = 1, sy = 1, scale = 1, colour, alpha = 1 }) {
+  if (typeof document === "undefined") return false;
+  const s = getSheet(name), cv = s && silhouette(name, frame, s, colour);
+  if (!cv) return false;
+  const k = SPRITE_K * scale;
+  ctx.save(); ctx.imageSmoothingEnabled = false; ctx.globalAlpha *= alpha; ctx.translate(x, y); if (flip) ctx.scale(-1, 1); ctx.scale(sx, sy);
+  ctx.drawImage(cv, -s.anchor[0] * k, -s.anchor[1] * k, s.frameW * k, s.frameH * k);
+  ctx.restore();
+  return true;
+}
