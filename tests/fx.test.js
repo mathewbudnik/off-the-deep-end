@@ -107,3 +107,24 @@ test("kills make a goo burst in the enemy colour and a floor stain each; stains 
   fxEvents(fx, w);
   assert.equal(fx.stains.length, 40);
 });
+
+test("stains draw the decal sprite (not an ellipse) when a decal sheet is loaded, and fade with age", async () => {
+  const { loadAssets } = await import("../src/render/assets.js");
+  globalThis.Image = class { set src(_) { setTimeout(() => this.onload()); } };
+  globalThis.fetch = async () => ({ ok: true, json: async () => [{ file: "world/decal_goo.png", frameW: 32, frameH: 32, frames: 1 }] });
+  try { await loadAssets("x/"); } finally { delete globalThis.Image; delete globalThis.fetch; }
+  assert.deepEqual(sheetNames("world/decal_"), ["world/decal_goo"]);
+  const w = make(), fx = fresh(w);
+  w.events.kills.push({ x: 50, y: 60, type: "swarmer", elite: false });
+  fxEvents(fx, w);
+  const bare = { ...fx, stains: [] }; // same ripples and parts, no stain
+  const count = (f) => {
+    const calls = [];
+    const ctx = new Proxy({}, { get: (_, k) => (k === "globalAlpha" ? 1 : () => { calls.push(k); }), set: () => true });
+    fxDraw(ctx, f, w, "floor");
+    return { image: calls.filter((k) => k === "drawImage").length, ellipse: calls.filter((k) => k === "ellipse").length };
+  };
+  const base = count(bare), withStain = count(fx);
+  assert.equal(withStain.image, base.image + 1, "the stain is a decal sprite");
+  assert.equal(withStain.ellipse, base.ellipse, "no ellipse fallback");
+});

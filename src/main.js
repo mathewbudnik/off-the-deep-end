@@ -179,7 +179,14 @@ function frame(dt) {
   lastHurtT = w.lastHurtT; // Player damage never shakes the screen; token stays consumed.
   const sk = shakeFor(w.events.kills, w.events.layerBreak);
   if (sk) shake = { ...sk, at: now };
-  else { const cs = critShakeFor(w.events.damage, now, lastCritShakeAt); if (cs) { shake = { ...cs, at: now }; lastCritShakeAt = now; } }
+  else {
+    const cs = critShakeFor(w.events.damage, now, lastCritShakeAt);
+    if (cs) { // a crit never replaces a larger shake that is still running
+      lastCritShakeAt = now;
+      const left = shake ? shake.amp * Math.max(0, 1 - (now - shake.at) / shake.dur) : 0;
+      if (cs.amp > left) shake = { ...cs, at: now };
+    }
+  }
   if (w.events.damage.some((ev) => ev.crit)) playCrit(); // one combat sound per frame: crit over kill over hit
   else if (w.events.kills.length) playKill();
   else if (w.events.damage.some((ev) => ev.amount > 0 && !ev.tick)) playHit();

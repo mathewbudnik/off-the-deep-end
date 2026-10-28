@@ -2,8 +2,8 @@
 export const FREEZE = { normal: 0.033, elite: 0.1, cap: 0.1, gap: 0.12 };
 export const SHAKE = { amp: 4, dur: 0.25, burst: 5 };
 const LAYER_BREAK_FREEZE = 0.15, LAYER_BREAK_SHAKE = 6;
-const HIT_FREEZE = { dur: 0.06, crit: 0.04, gap: 1.0 };
-const CRIT_SHAKE = { amp: 1.5, dur: 0.15, gap: 0.5 }; // Start-to-start gap: at most 6% hit-freeze duty cycle; also refused within 0.5 s of a kill freeze.
+const HIT_FREEZE = { dur: 0.06, crit: 0.04, gap: 1.0 }; // Start-to-start gap: at most 6% hit-freeze duty cycle; also refused within 0.5 s of a kill freeze.
+const CRIT_SHAKE = { amp: 1.5, dur: 0.15, gap: 0.5 };
 
 // state {until, lastAt} -> new state. Skips (returns state) when there are no kills or the last freeze began under FREEZE.gap ago.
 export function freezeAfter(state, events, now) {

@@ -4,7 +4,7 @@
 import { ARENA } from "../world.js";
 import { hash, mulberry } from "../rng.js";
 import { PALETTE } from "./palette.js";
-import { drawSprite, getSheet, sheetNames } from "./assets.js";
+import { drawSprite, getSheet, sheetNames, SPRITE_K } from "./assets.js";
 import { frameAt } from "./anim.js";
 import { ENEMY_TYPES } from "../waves.js";
 
@@ -102,7 +102,7 @@ export function fxUpdate(fx, dt, world) {
     push(fx.bursts, { x: g.x, y: g.y, age: 0 }, CAPS.bursts);
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * TAU + rng() * 0.6, s = 25 + rng() * 25;
-      push(fx.parts, { x: g.x, y: g.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, age: 0, life: 0.5, r: 2 + rng() * 1.5 }, CAPS.parts);
+      push(fx.parts, { x: g.x, y: g.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, age: 0, life: 0.5, r: 2 + rng() * 1.5, colour: gooColour(g.type) }, CAPS.parts);
     }
     push(fx.stains, { x: g.x, y: g.y, u: rng(), age: 0, colour: gooColour(g.type) }, CAPS.stains);
     push(fx.bubbles, { x: g.x, y: g.y, vy: -(18 + rng() * 14), wob: rng() * TAU, r: 1.5 + rng() * 1.5 }, CAPS.bubbles);
@@ -196,10 +196,39 @@ function drawFloor(ctx, fx, rect) {
   ctx.save(); ctx.imageSmoothingEnabled = false; blitArena(ctx, s.floor, rect); ctx.restore();
 }
 
-// Goo stains: one flat ellipse per stain in the enemy's colour, fading linearly over STAIN_LIFE. Drawn in the floor layer, under the depth darkness.
+// A decal frame tinted toward the goo colour, cached per sheet and colour (browser only; null elsewhere).
+const tinted = new Map();
+function tintedDecal(name, colour) {
+  if (!browser()) return null;
+  const sh = getSheet(name), key = `${name}|${colour}`;
+  if (!sh) return null;
+  let c = tinted.get(key);
+  if (c && c.img === sh.img) return c.cv;
+  const cv = canvas(sh.frameW, sh.frameH), t = cv.getContext("2d");
+  if (!t) return null;
+  t.drawImage(sh.img, 0, 0, sh.frameW, sh.frameH, 0, 0, sh.frameW, sh.frameH);
+  t.globalCompositeOperation = "source-atop"; t.globalAlpha = 0.6; t.fillStyle = colour; t.fillRect(0, 0, sh.frameW, sh.frameH);
+  tinted.set(key, { cv, img: sh.img });
+  return cv;
+}
+
+// Goo stains: the floor decal sprites tinted to the enemy's colour (a flat ellipse when no decal sheet is loaded), fading over STAIN_LIFE.
+// Drawn in the floor layer, under the depth darkness.
 function drawStains(ctx, fx) {
+  const names = sheetNames("world/decal_");
   for (const st of fx.stains) {
-    ctx.globalAlpha = 0.5 * (1 - st.age / STAIN_LIFE); ctx.fillStyle = st.colour || PALETTE.mutant[1];
+    const alpha = 0.5 * (1 - st.age / STAIN_LIFE), colour = st.colour || PALETTE.mutant[1];
+    if (names.length) {
+      const name = names[Math.floor(st.u * names.length)], cv = tintedDecal(name, colour), sh = getSheet(name);
+      if (cv) {
+        const k = SPRITE_K;
+        ctx.save(); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = alpha;
+        ctx.drawImage(cv, st.x - sh.anchor[0] * k, st.y - sh.anchor[1] * k, sh.frameW * k, sh.frameH * k);
+        ctx.restore();
+      } else drawSprite(ctx, name, 0, st.x, st.y, { alpha });
+      continue;
+    }
+    ctx.globalAlpha = alpha; ctx.fillStyle = colour;
     ctx.beginPath(); ctx.ellipse(st.x, st.y, 8 + st.u * 6, 5 + st.u * 4, st.u * TAU, 0, TAU); ctx.fill();
   }
   ctx.globalAlpha = 1;
