@@ -200,8 +200,8 @@ test('pickType is weighted', () => {
   assert.ok(share > 0.7 && share < 0.8, `swarmer share ${share}`);
 });
 
-test('ENEMY_TYPES is exactly swarmer, runner, lunger, marked, boss with the required fields', () => {
-  assert.deepEqual(Object.keys(ENEMY_TYPES), ['swarmer', 'runner', 'lunger', 'marked', 'boss']);
+test('ENEMY_TYPES is exactly swarmer, runner, lunger, marked, spitter, eel, puffer, boss with the required fields', () => {
+  assert.deepEqual(Object.keys(ENEMY_TYPES), ['swarmer', 'runner', 'lunger', 'marked', 'spitter', 'eel', 'puffer', 'boss']);
   for (const [name, e] of Object.entries(ENEMY_TYPES)) {
     for (const field of ['hp', 'speed', 'damage', 'radius', 'xp', 'colour']) {
       assert.notEqual(e[field], undefined, `${name}.${field}`);

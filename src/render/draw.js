@@ -160,7 +160,9 @@ function drawBreach(ctx, pod, t) {
   }
 }
 
-const SHEET_BASE = { swarmer: "swarmer", runner: "runner", lunger: "lunger", marked: "marked_target", boss: "boss_amalgam" };
+// Specials borrow a mutant sheet until their own art lands (placeholder): spitter = runner, eel = lunger, puffer = a larger swarmer. A rim in their own colour tells them apart.
+const SHEET_BASE = { swarmer: "swarmer", runner: "runner", lunger: "lunger", marked: "marked_target", boss: "boss_amalgam", spitter: "runner", eel: "lunger", puffer: "swarmer" };
+const SPECIAL_SCALE = { puffer: 1.3 }, EEL_ANIM = { aim: "windup", beam: "lunge" }, SPIT_TELL = 0.35; // spitter glows this long before a shot
 
 const FLASH_SECONDS = 0.05, SQUASH_SECONDS = 0.1, SQUASH = 0.15;
 // whiten: the white hit flash (a tinted silhouette from assets.js).
@@ -196,18 +198,53 @@ function drawBossLayer(ctx, world, e) {
   ctx.restore();
 }
 
+// Wind-ups and attacks of the specials, under the body: the eel's locked aim line (thin, dashed, brightening) and its beam,
+// the spitter's charge dot toward the player, the puffer's swell ring. All in danger yellow, the attack colour.
+function drawSpecialTell(ctx, world, e, def) {
+  const p = world.player;
+  ctx.save();
+  if (def.beam && (e.mode === "aim" || e.mode === "beam")) {
+    const B = def.beam, x1 = e.x + e.bx * B.length, y1 = e.y + e.by * B.length;
+    ctx.strokeStyle = PALETTE.danger; ctx.lineCap = "round";
+    if (e.mode === "aim") {
+      const k = 1 - e.modeT / B.windup;
+      ctx.globalAlpha = 0.3 + 0.6 * k; ctx.lineWidth = 1 + k; ctx.setLineDash([6, 5]); ctx.lineDashOffset = -world.t * 40;
+      ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
+    } else {
+      ctx.globalAlpha = 0.45; ctx.lineWidth = B.width + 6; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(x1, y1); ctx.stroke();
+      ctx.globalAlpha = 1; ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = B.width * 0.5; ctx.stroke();
+    }
+  } else if (def.ranged) {
+    const d = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+    if (d <= def.range * 0.8 && e.fireT < SPIT_TELL) {
+      const k = 1 - e.fireT / SPIT_TELL;
+      ctx.globalAlpha = 0.5 + 0.5 * k; ctx.fillStyle = PALETTE.danger;
+      circle(ctx, e.x + ((p.x - e.x) / d) * (e.radius + 2), e.y + ((p.y - e.y) / d) * (e.radius + 2), 1.5 + 2.5 * k); ctx.fill();
+    }
+  } else if (def.burst && e.burstT < def.burst.windup) {
+    const k = 1 - e.burstT / def.burst.windup;
+    ctx.globalAlpha = 0.5 + 0.5 * Math.sin(world.t * 40); ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2;
+    circle(ctx, e.x, e.y, e.radius * (1 + 0.3 * k) + 4); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawEnemy(ctx, world, e) {
   const def = ENEMY_TYPES[e.type];
+  const special = !!(def.beam || def.ranged || def.burst);
+  if (special) drawSpecialTell(ctx, world, e, def);
   if (e.mode === "lunge") {
     ctx.globalAlpha = 0.6; ctx.strokeStyle = PALETTE.mutant[3]; ctx.lineWidth = e.radius; ctx.lineCap = "round";
     ctx.beginPath(); ctx.moveTo(e.x - e.lx * 22, e.y - e.ly * 22); ctx.lineTo(e.x, e.y); ctx.stroke();
     ctx.lineCap = "butt"; ctx.globalAlpha = 1;
   }
   const a = enemyAnim(e, world), base = `mutants/${SHEET_BASE[e.type] || e.type}`;
+  if (def.beam && EEL_ANIM[a.name]) a.name = EEL_ANIM[a.name];
   const name = getSheet(`${base}_${a.name}`) ? `${base}_${a.name}` : `${base}_idle`, sheet = getSheet(name);
   const age = world.t - (e.hitT ?? -Infinity), flash = age < FLASH_SECONDS;
   const sq = age >= 0 && age < SQUASH_SECONDS ? SQUASH * (1 - age / SQUASH_SECONDS) : 0, sx = 1 + sq, sy = 1 - sq; // squash and stretch after a hit
-  const scale = e.elite ? CHALLENGE_DEFS.elite.radiusMult : 1;
+  const swell = def.burst && e.burstT < def.burst.windup ? 1 + 0.25 * (1 - e.burstT / def.burst.windup) : 1;
+  const scale = (e.elite ? CHALLENGE_DEFS.elite.radiusMult : 1) * (SPECIAL_SCALE[e.type] ?? 1) * swell;
   ctx.save(); ctx.translate(e.x, e.y); ctx.scale(sx, sy); ctx.translate(-e.x, -e.y);
   if (!sheet || !drawSprite(ctx, name, frameAt(sheet, a.t), e.x, e.y, { flip: a.flip, scale })) {
     ctx.fillStyle = flash ? PALETTE.flash : def.colour; circle(ctx, e.x, e.y, e.radius); ctx.fill();
@@ -216,6 +253,7 @@ function drawEnemy(ctx, world, e) {
   if (depthFor(world.tier, world.endless).dark >= OUTLINE_DARK) { // the dark swallows silhouettes: a 1 px rim in the mutant's own colour
     ctx.strokeStyle = def.colour; ctx.lineWidth = 1; circle(ctx, e.x, e.y, e.radius + 1); ctx.stroke();
   }
+  if (special) { ctx.globalAlpha = 0.9; ctx.strokeStyle = def.colour; ctx.lineWidth = 2; circle(ctx, e.x, e.y, e.radius * swell + 2); ctx.stroke(); ctx.globalAlpha = 1; }
   if (e.boss && !e.boss.dead) drawBossLayer(ctx, world, e);
   if (e.mode === "windup") {
     const k = 1 - e.modeT / def.lunge.windup;
