@@ -15,6 +15,20 @@ From Mathew's review of the home screen mockups and the arena.
 - Breathing idle: 4 frames, and only the chest and pack rise by 1 px. The legs and feet do not move between frames.
 - Keep the established look: mint suit, gold visor, lavender pack visible over the shoulders, no backpack-only back view.
 
+**Match the existing character exactly (Mathew, after the first concept sheet).** The "Full Chromakey Concept Sheet" drifted into a different character. Poses 1 and 2 on it are the right stance; the body is wrong. See `docs/art-ref/2026-10-28-hero-reference.png` (our hero on the left, the concept on the right).
+
+Keep, from our hero (`_explore/hero_halo_v4_64.png`, `hero/hero_s0_walk.png`):
+
+- **Halo-style Spartan diver**, not a cartoon astronaut.
+- Tall, slim, realistic proportions (about 7–8 heads) with athletic limbs. Not chibi: no short legs, no big hands.
+- An **angular Spartan helmet** with a narrow gold visor slit and a crest. Not a round bubble helmet with a big faceplate.
+- Segmented armour plates on the chest, shoulders and thighs, with the teal undersuit showing at the joints.
+- A **small, flat lavender EVA pack** sitting flush between the shoulder blades, with collar tubes. Not a big round tank sticking out.
+- Boots are part of the mint armour, in the same teal family. No separate dark grey boots.
+- Colours: armour mint `#7CF5D0` with shade `#3FC9A4`, a gold visor, a lavender pack `#B9A4FF`.
+
+Same character, new pose: redraw poses 1–2 on this model.
+
 **Files**
 
 | File | Size | Frames | Notes |
