@@ -13,8 +13,10 @@ import { drawHero } from "./hero.js";
 import { getSheet, drawSprite, SPRITE_K } from "./assets.js";
 import { frameAt, enemyAnim } from "./anim.js";
 import { fxDraw } from "./fx.js";
+import { depthFor, drawDepth } from "./depth.js";
 import { viewScale, createCamera, worldToScreen } from "./camera.js";
 
+const OUTLINE_DARK = 0.45;
 const HUD_W = 360, HUD_H = 640, HUD_RIGHT = HUD_W - 48, CULL = 40; // HUD_RIGHT keeps the mute button's corner clear
 const GOLD = PALETTE.hope.peach, TEXT = PALETTE.term.text;
 const SURGE_STAMP_SECONDS = 1.2, TIER_STAMP_SECONDS = 1;
@@ -219,6 +221,9 @@ function drawEnemy(ctx, world, e) {
   if (!sheet || !drawSprite(ctx, name, frameAt(sheet, a.t), e.x, e.y, { flip: a.flip, scale: e.elite ? CHALLENGE_DEFS.elite.radiusMult : 1 })) {
     ctx.fillStyle = flash ? PALETTE.flash : def.colour; circle(ctx, e.x, e.y, e.radius); ctx.fill();
   } else if (flash) whiten(ctx, name, frameAt(sheet, a.t), e.x, e.y, a.flip);
+  if (depthFor(world.tier, world.endless).dark >= OUTLINE_DARK) { // the dark swallows silhouettes: a 1 px rim in the mutant's own colour
+    ctx.strokeStyle = def.colour; ctx.lineWidth = 1; circle(ctx, e.x, e.y, e.radius + 1); ctx.stroke();
+  }
   if (e.boss && !e.boss.dead) drawBossLayer(ctx, world, e);
   if (e.mode === "windup") {
     const k = 1 - e.modeT / def.lunge.windup;
@@ -391,6 +396,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, ARENA.w, ARENA.h); ctx.clip();
   if (fx) fxDraw(ctx, fx, world, "floor", r);
+  drawDepth(ctx, world, cam, view, world.t);
   drawEffects(ctx, world);
   drawMarkers(ctx, world);
   const enemies = world.enemies.filter((e) => inRect(r, e));
