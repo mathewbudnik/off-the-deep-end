@@ -436,3 +436,10 @@ test("reel lock plays a falling thud under a chime that rises with each lock ind
     }
   });
 });
+
+test("soundThrottle is false within 50 ms and true after it; hit, kill and crit no-op without a context", () => {
+  assert.equal(audioModule.soundThrottle(1, 1.049), false);
+  assert.equal(audioModule.soundThrottle(1, 1.05), true);
+  assert.equal(audioModule.soundThrottle(-Infinity, 0), true);
+  for (const fn of [audioModule.playHit, audioModule.playKill, audioModule.playCrit]) assert.doesNotThrow(() => fn());
+});

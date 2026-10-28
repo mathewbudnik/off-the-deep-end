@@ -20,10 +20,10 @@ class Element extends EventTarget {
 let instance = 0;
 async function boot(t, sim = false) {
   let now = 10_000;
-  const pending = [], musicUpdates = [], renders = [];
+  const pending = [], musicUpdates = [], renders = [], sounds = [];
   const input = Object.assign(() => { input.reads++; return input.controls; }, { reads: 0, controls: { mx: 1, my: 0, dash: false } });
   const motion = { matches: false };
-  const state = { input, renders, music: { muted: false, setState() {}, update: (dt) => musicUpdates.push(dt) } };
+  const state = { input, renders, sounds, music: { muted: false, setState() {}, update: (dt) => musicUpdates.push(dt) } };
   const cv = new Element(), ui = new Element(), win = new EventTarget();
   Object.assign(win, { innerWidth: 360, innerHeight: 640, devicePixelRatio: 1 });
   const globals = {
@@ -46,7 +46,10 @@ async function boot(t, sim = false) {
     [url("game.js"), `import { createGame as real } from ${JSON.stringify(url("game.js?real"))};
       export function createGame(...args) { return globalThis.__mainFeel.game = real(...args); }`],
     [url("input.js"), "export function createInput() { return globalThis.__mainFeel.input; }"],
-    [url("audio.js"), "export function createMusic() { return globalThis.__mainFeel.music; }"],
+    [url("audio.js"), `export function createMusic() { return globalThis.__mainFeel.music; }
+      export const playHit = () => globalThis.__mainFeel.sounds.push("hit");
+      export const playKill = () => globalThis.__mainFeel.sounds.push("kill");
+      export const playCrit = () => globalThis.__mainFeel.sounds.push("crit");`],
     [url("render/draw.js"), `export * from ${JSON.stringify(url("render/draw.js?real"))};
       export function draw(...args) { globalThis.__mainFeel.renders.push(args); }
       export function drawStick() {}`],
@@ -68,7 +71,7 @@ async function boot(t, sim = false) {
   box.children.at(-1).dispatchEvent(new Event("click"));
   state.release(new Map()); skipCue(state.game.world); // Normal lab release starts the actual RAF loop.
   return {
-    game: state.game, input, musicUpdates, renders, motion,
+    game: state.game, input, musicUpdates, renders, sounds, motion,
     tick(at) {
       now = at;
       const callbacks = pending.splice(0);
@@ -278,4 +281,34 @@ test("main redraws leave gameplay and spawn RNG streams unchanged", async (t) =>
     streams.push([w.rng(), w.spawnRng(), w.player.hp, w.t]);
   }
   assert.deepEqual(streams[1], streams[0]);
+});
+
+test("a crit adds a 0.04 s hit-stop outside the freeze gap, and none inside it", async () => {
+  const { freezeForFrame, critShakeFor } = await import("../src/render/feel.js");
+  const crit = [{ targetId: 9, amount: 5, crit: true, source: "hit" }], plain = [{ targetId: 9, amount: 5, crit: false, source: "hit" }];
+  const fresh = freezeForFrame({ until: 0, lastAt: -1 }, [], crit, [], 10);
+  assert.ok(Math.abs(fresh.until - 10.04) < 1e-9);
+  assert.equal(freezeForFrame({ until: 0, lastAt: -1 }, [], plain, [], 10).until, 0);
+  assert.equal(freezeForFrame(fresh, [], crit, [], 10.5), fresh, "inside the 1 s hit-freeze gap");
+  assert.ok(freezeForFrame(fresh, [], crit, [], 11.1).until > 11.1);
+  assert.deepEqual(critShakeFor(crit, 10, -Infinity), { amp: 1.5, dur: 0.15 });
+  assert.equal(critShakeFor(crit, 10.3, 10), null, "at most once per 0.5 s");
+  assert.ok(critShakeFor(crit, 10.5, 10));
+  assert.equal(critShakeFor(plain, 20, -Infinity), null);
+});
+
+test("main triggers one combat sound per frame: crit over kill over hit", async (t) => {
+  const app = await boot(t), w = app.game.world;
+  const ev = (extra) => ({ targetId: 1, amount: 3, crit: false, source: "hit", x: 50, y: 50, ...extra });
+  w.events.damage.push(ev({ crit: true }), ev({}));
+  w.events.kills.push({ x: 50, y: 50, type: "swarmer", elite: false });
+  app.tick(10_010);
+  assert.deepEqual(app.sounds, ["crit"]);
+  w.events.damage.push(ev({}));
+  w.events.kills.push({ x: 50, y: 50, type: "swarmer", elite: false });
+  app.tick(10_030);
+  assert.deepEqual(app.sounds, ["crit", "kill"]);
+  w.events.damage.push(ev({}));
+  app.tick(10_050);
+  assert.deepEqual(app.sounds, ["crit", "kill", "hit"]);
 });

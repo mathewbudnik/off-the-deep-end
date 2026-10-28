@@ -7,6 +7,7 @@ import { createFx, fxEvents, fxUpdate, fxDraw, CAPS } from "../src/render/fx.js"
 import { sheetNames } from "../src/render/assets.js";
 import { draw, computeView } from "../src/render/draw.js";
 import { skipCue } from "./skip-cue.js";
+import { ENEMY_TYPES } from "../src/waves.js";
 
 const make = () => {
   const day = buildDay("2026-10-24");
@@ -88,4 +89,21 @@ test("fxEvents turns 5 cleared entries into 5 staggered goo bursts and empties t
   for (let i = 1; i < waits.length; i++) assert.ok(waits[i] - waits[i - 1] >= 0.05);
   for (let i = 0; i < 40; i++) fxUpdate(fx, 0.05, w);
   assert.equal(fx.goo.length, 0);
+});
+
+test("kills make a goo burst in the enemy colour and a floor stain each; stains cap at 40 and fade out over 4 s", () => {
+  const w = make(), fx = fresh(w);
+  w.events.kills.push(...kills(3).map((k) => ({ ...k, type: "swarmer" })));
+  fxEvents(fx, w);
+  assert.equal(fx.bursts.length, 3);
+  assert.equal(fx.stains.length, 3);
+  assert.equal(fx.stains[0].colour, ENEMY_TYPES.swarmer.colour);
+  assert.ok(fx.parts.every((q) => q.colour === ENEMY_TYPES.swarmer.colour));
+  fxUpdate(fx, 3.9, w);
+  assert.equal(fx.stains.length, 3);
+  fxUpdate(fx, 0.2, w);
+  assert.equal(fx.stains.length, 0);
+  w.events.kills.push(...kills(50));
+  fxEvents(fx, w);
+  assert.equal(fx.stains.length, 40);
 });

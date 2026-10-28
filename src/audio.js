@@ -43,6 +43,15 @@ export function playReelLock(index = 0) {
   activeMusicInstance?.playReelLock(index);
 }
 
+export function playHit() { activeMusicInstance?.playHit(); }
+export function playKill() { activeMusicInstance?.playKill(); }
+export function playCrit() { activeMusicInstance?.playCrit(); }
+
+// True when a sound may play: at least `gap` seconds since the last one (all times in seconds).
+export function soundThrottle(last, now, gap = 0.05) {
+  return now - last >= gap;
+}
+
 function readMuted() {
   try { return window.localStorage.getItem(STORAGE_KEY) === "true"; } catch { return false; }
 }
@@ -62,7 +71,7 @@ export function createMusic(src = "audio/theme.m4a") {
   let duckT = Infinity;
 
   // Web Audio and the element are created lazily on the first gesture.
-  let audioCtx = null, musicBus = null, sfxBus = null, audio = null;
+  let audioCtx = null, musicBus = null, sfxBus = null, audio = null, lastBlipAt = -Infinity;
   let playing = false; // play() has resolved
   let listening = false;
   let applied = -1; // last gain/volume written, to skip redundant writes
@@ -220,6 +229,33 @@ export function createMusic(src = "audio/theme.m4a") {
       };
       oscillator.start(now);
       oscillator.stop(now + duration);
+    },
+
+    // Combat blips (hit, kill pop, crit): one short oscillator each, sharing one 50 ms throttle so they never stack into noise.
+    playHit() { this.blip({ type: "square", from: 220, to: 140, peak: 0.05, duration: 0.05 }); },
+    playKill() { this.blip({ type: "triangle", from: 300, to: 90, peak: 0.08, duration: 0.11 }); },
+    playCrit() { this.blip({ type: "sine", from: 740, to: 1480, peak: 0.07, duration: 0.09 }); },
+    blip(v) {
+      if (!audioCtx || !sfxBus || muted || !unlocked()) return;
+      const now = audioCtx.currentTime;
+      if (!soundThrottle(lastBlipAt, now)) return;
+      lastBlipAt = now;
+      const oscillator = audioCtx.createOscillator();
+      const envelope = audioCtx.createGain();
+      oscillator.type = v.type;
+      oscillator.frequency.setValueAtTime(v.from, now);
+      oscillator.frequency.exponentialRampToValueAtTime(v.to, now + v.duration);
+      envelope.gain.setValueAtTime(0, now);
+      envelope.gain.linearRampToValueAtTime(v.peak, now + 0.003);
+      envelope.gain.linearRampToValueAtTime(0, now + v.duration);
+      oscillator.connect(envelope);
+      envelope.connect(sfxBus);
+      oscillator.onended = () => {
+        oscillator.disconnect();
+        envelope.disconnect();
+      };
+      oscillator.start(now);
+      oscillator.stop(now + v.duration);
     },
 
     // Draft card lock: a falling low thud under a chime that climbs a fourth per card (index 0, 1, 2 left to right).

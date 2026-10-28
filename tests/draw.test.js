@@ -222,11 +222,11 @@ test("the floor card, countdown bar, HOLD ON stamp, edge pulse, FLOOR CLEAR and 
   assert.ok(!run(e).texts.includes("TIER 8"));
 });
 
-test("draw handles a stunned enemy (white flash fallback) and a shake offset", () => {
+test("draw handles a just-hit enemy (white flash fallback) and a shake offset", () => {
   const w = make();
   const e = spawnEnemy(w, "swarmer", 1, 1);
   e.x = w.player.x + 20; e.y = w.player.y; // spawns are off-screen now: put it in view
-  e.stunT = 0.1;
+  e.hitT = w.t;
   const fills = [];
   const c = new Proxy({ fillText() {}, arc() {}, measureText: () => ({ width: 1 }) }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { if (k === "fillStyle") fills.push(v); return true; } });
   draw(c, w, computeView(750, 1280), null, null, { x: 2, y: -1 });

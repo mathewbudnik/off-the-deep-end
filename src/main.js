@@ -20,8 +20,8 @@ import { loadAssets, settleOrTimeout } from "./render/assets.js";
 import { createFx, fxEvents, fxUpdate } from "./render/fx.js";
 import { createCamera, updateCamera } from "./render/camera.js";
 import { hash, mulberry } from "./rng.js";
-import { freezeForFrame, shakeFor, shakeOffset } from "./render/feel.js";
-import { createMusic } from "./audio.js";
+import { freezeForFrame, shakeFor, critShakeFor, shakeOffset } from "./render/feel.js";
+import { createMusic, playHit, playKill, playCrit } from "./audio.js";
 
 const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -153,7 +153,7 @@ function showBanner(id) {
 
 // ---- frame loop ----
 let fx = null, cam = null, fxFor = null, shakeRng = null, freeze = { until: 0, lastAt: -1 }, shake = null;
-let lastHurtT = -Infinity;
+let lastHurtT = -Infinity, lastCritShakeAt = -Infinity;
 let lastMusic = performance.now();
 function musicTick(now) {
   const dt = Math.min(0.1, (now - lastMusic) / 1000);
@@ -169,7 +169,7 @@ function frame(dt) {
   if (!w) return;
   if (fxFor !== w) {
     freeze = { until: 0, lastAt: -1 };
-    shake = null; lastHurtT = w.lastHurtT;
+    shake = null; lastHurtT = w.lastHurtT; lastCritShakeAt = -Infinity;
     pool = new NumberPool(mulberry(hash(w.day.seedKey + "|numbers")));
     fx = createFx(hash(w.day.seedKey + "|fx")); cam = createCamera(w); shakeRng = mulberry(hash(w.day.seedKey + "|shake")); fxFor = w;
   }
@@ -179,6 +179,10 @@ function frame(dt) {
   lastHurtT = w.lastHurtT; // Player damage never shakes the screen; token stays consumed.
   const sk = shakeFor(w.events.kills, w.events.layerBreak);
   if (sk) shake = { ...sk, at: now };
+  else { const cs = critShakeFor(w.events.damage, now, lastCritShakeAt); if (cs) { shake = { ...cs, at: now }; lastCritShakeAt = now; } }
+  if (w.events.damage.some((ev) => ev.crit)) playCrit(); // one combat sound per frame: crit over kill over hit
+  else if (w.events.kills.length) playKill();
+  else if (w.events.damage.some((ev) => ev.amount > 0 && !ev.tick)) playHit();
   fxEvents(fx, w);
   for (const ev of w.events.damage) pool.spawn(ev);
   w.events.damage.length = 0;

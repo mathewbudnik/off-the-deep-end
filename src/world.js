@@ -55,7 +55,7 @@ const DART_LEN = 18, DART_W = 6; // player dart attack capsule (handoff 4.1); th
 const DASH_TIME = 0.18, DASH_SPEED = 3.2, IFRAMES = 0.3;
 export const FLOOR_CARD_SECONDS = 2.0, EVENT_CARD_SECONDS = 0.5, CLEAR_SECONDS = 1.5; // cue lengths (not fight time)
 export const HURT_IFRAMES = 1.0, BOSS_TOUCH_HEARTS = 2, HURT_PUSH = 14;
-export const FLINCH_SECONDS = 0.08, KNOCKBACK = 4;
+export const FLINCH_SECONDS = 0.08, KNOCKBACK = 10;
 const HELPER_ORBIT = 40, FLEE_MARGIN = 12;
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);

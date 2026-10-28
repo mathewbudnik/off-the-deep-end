@@ -162,21 +162,28 @@ function drawBreach(ctx, pod, t) {
 
 const SHEET_BASE = { swarmer: "swarmer", runner: "runner", lunger: "lunger", marked: "marked_target", boss: "boss_amalgam" };
 
-// White hit flash for a sprite: draw it on a cached temp canvas, fill white with source-atop, stamp the result. Browser only (no-op without document).
-let flashCv = null;
-function whiten(ctx, name, frame, x, y, flip) {
+// White hit flash for a sprite: a white silhouette cached per sprite frame (source-atop fill), stamped over the sprite. Browser only (no-op without document).
+const FLASH_SECONDS = 0.05, SQUASH_SECONDS = 0.1, SQUASH = 0.15;
+const silhouettes = new Map();
+function silhouette(name, frame, s) {
+  const f = ((frame % s.frames) + s.frames) % s.frames, key = `${name}#${f}`;
+  let c = silhouettes.get(key);
+  if (c && c.img === s.img) return c.cv;
+  const cv = document.createElement("canvas"), t = cv.getContext("2d");
+  if (!t) return null;
+  cv.width = s.frameW; cv.height = s.frameH;
+  t.drawImage(s.img, f * s.frameW, 0, s.frameW, s.frameH, 0, 0, s.frameW, s.frameH);
+  t.globalCompositeOperation = "source-atop"; t.fillStyle = PALETTE.flash; t.fillRect(0, 0, cv.width, cv.height);
+  silhouettes.set(key, { cv, img: s.img });
+  return cv;
+}
+function whiten(ctx, name, frame, x, y, flip, sx = 1, sy = 1, scale = 1) {
   if (typeof document === "undefined") return;
-  const s = getSheet(name);
-  flashCv ||= document.createElement("canvas");
-  const c = flashCv, t = c.getContext("2d");
-  if (!t) return;
-  if (c.width !== s.frameW || c.height !== s.frameH) { c.width = s.frameW; c.height = s.frameH; }
-  t.globalCompositeOperation = "source-over"; t.clearRect(0, 0, c.width, c.height);
-  t.drawImage(s.img, (((frame % s.frames) + s.frames) % s.frames) * s.frameW, 0, s.frameW, s.frameH, 0, 0, s.frameW, s.frameH);
-  t.globalCompositeOperation = "source-atop"; t.fillStyle = PALETTE.flash; t.fillRect(0, 0, c.width, c.height);
-  const k = SPRITE_K;
-  ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(x, y); if (flip) ctx.scale(-1, 1);
-  ctx.drawImage(c, -s.anchor[0] * k, -s.anchor[1] * k, s.frameW * k, s.frameH * k);
+  const s = getSheet(name), cv = s && silhouette(name, frame, s);
+  if (!cv) return;
+  const k = SPRITE_K * scale;
+  ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(x, y); if (flip) ctx.scale(-1, 1); ctx.scale(sx, sy);
+  ctx.drawImage(cv, -s.anchor[0] * k, -s.anchor[1] * k, s.frameW * k, s.frameH * k);
   ctx.restore();
 }
 
@@ -217,10 +224,14 @@ function drawEnemy(ctx, world, e) {
   }
   const a = enemyAnim(e, world), base = `mutants/${SHEET_BASE[e.type] || e.type}`;
   const name = getSheet(`${base}_${a.name}`) ? `${base}_${a.name}` : `${base}_idle`, sheet = getSheet(name);
-  const flash = e.stunT > 0;
-  if (!sheet || !drawSprite(ctx, name, frameAt(sheet, a.t), e.x, e.y, { flip: a.flip, scale: e.elite ? CHALLENGE_DEFS.elite.radiusMult : 1 })) {
+  const age = world.t - (e.hitT ?? -Infinity), flash = age < FLASH_SECONDS;
+  const sq = age >= 0 && age < SQUASH_SECONDS ? SQUASH * (1 - age / SQUASH_SECONDS) : 0, sx = 1 + sq, sy = 1 - sq; // squash and stretch after a hit
+  const scale = e.elite ? CHALLENGE_DEFS.elite.radiusMult : 1;
+  ctx.save(); ctx.translate(e.x, e.y); ctx.scale(sx, sy); ctx.translate(-e.x, -e.y);
+  if (!sheet || !drawSprite(ctx, name, frameAt(sheet, a.t), e.x, e.y, { flip: a.flip, scale })) {
     ctx.fillStyle = flash ? PALETTE.flash : def.colour; circle(ctx, e.x, e.y, e.radius); ctx.fill();
-  } else if (flash) whiten(ctx, name, frameAt(sheet, a.t), e.x, e.y, a.flip);
+  } else if (flash) whiten(ctx, name, frameAt(sheet, a.t), e.x, e.y, a.flip, 1, 1, scale);
+  ctx.restore();
   if (depthFor(world.tier, world.endless).dark >= OUTLINE_DARK) { // the dark swallows silhouettes: a 1 px rim in the mutant's own colour
     ctx.strokeStyle = def.colour; ctx.lineWidth = 1; circle(ctx, e.x, e.y, e.radius + 1); ctx.stroke();
   }

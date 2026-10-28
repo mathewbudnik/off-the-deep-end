@@ -74,6 +74,7 @@ function applyBossDamage(world, enemy, amount, meta) {
   if (meta.tick) ev.tick = true;
   if (meta.reactionId) { ev.reactionId = meta.reactionId; ev.colour = meta.colour; }
   enemy.hp = boss.hp; enemy.maxHp = boss.maxHp;
+  if (!meta.tick) enemy.hitT = world.t;
   world.events.damage.push(ev);
   if (res.isDead) { enemy.hp = 0; onKill(world, enemy); }
   else if (res.layerBroken) {
@@ -91,6 +92,7 @@ export function applyDamage(world, enemy, amount, meta = {}) {
   if (meta.tick) ev.tick = true;
   if (meta.reactionId) { ev.reactionId = meta.reactionId; ev.colour = meta.colour; }
   enemy.hp -= amount;
+  if (!meta.tick) enemy.hitT = world.t; // render: white flash and squash
   world.events.damage.push(ev);
   if (enemy.hp <= 0) onKill(world, enemy);
   return ev;

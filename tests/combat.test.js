@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveHit, onKill, onDash, tickEffects } from "../src/combat.js";
+import { resolveHit, onKill, onDash, tickEffects, applyDamage } from "../src/combat.js";
 import { buildStats } from "../src/augments.js";
 
 const ALWAYS = () => 0; // every proc/crit roll succeeds
@@ -212,4 +212,14 @@ test("burn ticks are plasma; augment hook damage uses its augment's element", ()
   const w2 = makeWorld({ owned: ["daisy-zapper"], enemies: [t2, near], stats: { crit: 0 } });
   const aug = resolveHit(attackerOf(w2), t2, 10, w2).find((e) => e.source === "augment");
   assert.equal(aug.element, "nanites");
+});
+
+test("applyDamage stamps hitT with world.t on a hit, but not on a status tick", () => {
+  const e = enemy(1, 0, 0), w = makeWorld({ enemies: [e] });
+  w.t = 3.5;
+  applyDamage(w, e, 5, { source: "hit" });
+  assert.equal(e.hitT, 3.5);
+  w.t = 4;
+  applyDamage(w, e, 1, { source: "augment", tick: true });
+  assert.equal(e.hitT, 3.5);
 });

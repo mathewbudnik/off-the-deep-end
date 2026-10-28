@@ -484,7 +484,7 @@ test("a swept dart hits the first living intercept even when it crosses the whol
   update(w, 0.5, idle); // travels 260 units, beyond both intercepts
   assert.deepEqual(w.events.damage.filter((ev) => ev.source === "hit").map((ev) => ev.targetId), [first.id]);
   assert.equal(first.stunT, 0.08);
-  assert.equal(first.x, 104);
+  assert.equal(first.x, 110);
   assert.equal(w.shots.length, 0);
 });
 
@@ -567,12 +567,12 @@ test("invalid dart directions expire safely without choosing another target", ()
   assert.equal(w.events.damage.filter((ev) => ev.source === "hit").length, 0);
 });
 
-test("a shot hit stuns for 0.08 s and knocks back 4 units", () => {
+test("a shot hit stuns for 0.08 s and knocks back 10 units", () => {
   const { w, e } = feedbackWorld("swarmer", 100, 100);
   shootAt(w, e, 100, 105); // shot comes from below, so the push is up (-y)
   update(w, DT, idle);
   assert.ok(Math.abs(e.stunT - 0.08) < 1e-9);
-  assert.ok(Math.abs(e.x - 100) < 1e-6 && Math.abs(e.y - 96) < 1e-6);
+  assert.ok(Math.abs(e.x - 100) < 1e-6 && Math.abs(e.y - 90) < 1e-6);
   for (let i = 0; i < 6; i++) update(w, DT, idle);
   assert.equal(e.stunT, 0);
 });

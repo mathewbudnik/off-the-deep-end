@@ -2,7 +2,8 @@
 export const FREEZE = { normal: 0.033, elite: 0.1, cap: 0.1, gap: 0.12 };
 export const SHAKE = { amp: 4, dur: 0.25, burst: 5 };
 const LAYER_BREAK_FREEZE = 0.15, LAYER_BREAK_SHAKE = 6;
-const HIT_FREEZE = { dur: 0.06, gap: 1.0 }; // Start-to-start gap: at most 6% hit-freeze duty cycle; also refused within 0.5 s of a kill freeze.
+const HIT_FREEZE = { dur: 0.06, crit: 0.04, gap: 1.0 };
+const CRIT_SHAKE = { amp: 1.5, dur: 0.15, gap: 0.5 }; // Start-to-start gap: at most 6% hit-freeze duty cycle; also refused within 0.5 s of a kill freeze.
 
 // state {until, lastAt} -> new state. Skips (returns state) when there are no kills or the last freeze began under FREEZE.gap ago.
 export function freezeAfter(state, events, now) {
@@ -29,7 +30,10 @@ function freezeBase(state, kills, damage, enemies, now) {
   const hit = damage?.some((ev) => ev.source === "hit" && ev.amount > 0 &&
     enemies.some((e) => e.id === ev.targetId && e.type === "boss" && !e.dead && e.hp > 0));
   // Combat classifies only type "boss" as elite; augment/reaction status damage is never a direct hit.
-  return hit ? { ...state, until: now + HIT_FREEZE.dur, lastHitAt: now } : state;
+  if (hit) return { ...state, until: now + HIT_FREEZE.dur, lastHitAt: now };
+  // A crit hit-stop shares the same budget (gap and kill-freeze rules above).
+  const crit = damage?.some((ev) => ev.crit && ev.amount > 0);
+  return crit ? { ...state, until: now + HIT_FREEZE.crit, lastHitAt: now } : state;
 }
 
 // Shake only for an elite/boss kill or 5+ kills in one frame; never for player damage.
@@ -37,6 +41,12 @@ export function shakeFor(events, layerBreak) {
   if (layerBreak?.length) return { amp: LAYER_BREAK_SHAKE, dur: SHAKE.dur };
   if (!events || !events.length) return null;
   return events.some((k) => k.elite) || events.length >= SHAKE.burst ? { amp: SHAKE.amp, dur: SHAKE.dur } : null;
+}
+
+// A small shake for a crit, at most once per 0.5 s: returns {amp, dur} or null. lastAt is the time of the previous crit shake.
+export function critShakeFor(damage, now, lastAt = -Infinity) {
+  if (now - lastAt < CRIT_SHAKE.gap || !damage?.some((ev) => ev.crit && ev.amount > 0)) return null;
+  return { amp: CRIT_SHAKE.amp, dur: CRIT_SHAKE.dur };
 }
 
 // Decaying random offset for an active shake {amp, dur, at} at time `now`; null once decayed. rng is a seeded mulberry.
