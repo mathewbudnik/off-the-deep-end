@@ -1,51 +1,56 @@
-// Briefing card shown before each dive: dive number, a dimmed boss portrait, the strain name and three layer icons (no hint words).
+// Briefing card shown before each dive: dive number, a grey "?" unknown-specimen box (the boss look stays secret), the strain name
+// and a WEAK TO row: the elements strong against the boss's layers, in layer order (code-drawn circles, no portrait, no emoji).
+// This is the only boss hint in the game.
 // No DOM access at import time, so Node tests can import this module.
 import { diveNumber } from "../daily.js";
 import { BOSS_LAYERS, bossForDay } from "../bosses.js";
-import { PALETTE } from "../render/palette.js";
-import { getSheet } from "../render/assets.js";
+import { ELEMENTS, calculateDamage } from "../elements.js";
+import { PALETTE, ELEMENT_COLOUR } from "../render/palette.js";
 import { STRAIN_NAMES } from "./result.js";
 import { ensureStyle, h } from "./lab.js";
 
 export { diveNumber };
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-const ICONS = {
-  plating: [["polygon", { points: "12,2 21,7 21,17 12,22 3,17 3,7" }]],
-  barrier: [["circle", { cx: 12, cy: 12, r: 9 }], ["path", { d: "M7 12a5 5 0 0 1 5-5", "stroke-linecap": "round" }]],
-  flesh: [["path", { d: "M4 13c0-5 4-9 9-8 4 1 7 4 7 8s-4 7-8 6c-2 0-3 1-5 0-2-1-3-3-3-6z" }]],
-  swarm: [[[6, 6], [17, 7], [12, 12], [6, 17], [17, 17]].map(([cx, cy]) => ["circle", { cx, cy, r: 2.2 }])].flat(),
-};
 const el = (tag, attrs) => {
   const e = document.createElementNS ? document.createElementNS(SVG_NS, tag) : document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
   return e;
 };
 
-function layerIcon(layer) {
-  const svg = el("svg", { viewBox: "0 0 24 24", width: 40, height: 40, fill: "none", stroke: PALETTE.term.text, "stroke-width": 2, "stroke-linejoin": "round", "data-layer": layer });
-  svg.setAttribute("class", "dl-brief-icon");
-  for (const [tag, attrs] of ICONS[layer]) svg.appendChild(el(tag, attrs));
-  return svg;
+// The elements strong against the strain's layers (calculateDamage isStrong, the rule bossLayerMultiplier uses), one group per layer in layer order, de-duplicated.
+export function weakElements(strain) {
+  const seen = new Set();
+  return BOSS_LAYERS[strain].map((layer) => Object.values(ELEMENTS).filter((e) => calculateDamage(e, layer, 1).isStrong && !seen.has(e) && seen.add(e)));
 }
 
-// Boss frame 0 at 2x on a canvas, or a plain circle when the sheet is missing.
-function portrait() {
-  const s = getSheet("mutants/boss_amalgam_idle");
-  const cv = s?.img ? h("canvas", "dl-brief-boss") : null;
-  const ctx = cv?.getContext?.("2d");
-  if (!ctx) return h("div", "dl-brief-boss dl-brief-boss-dot");
-  cv.width = s.frameW * 2; cv.height = s.frameH * 2;
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(s.img, 0, 0, s.frameW, s.frameH, 0, 0, cv.width, cv.height);
-  return cv;
+// A filled circle in the element's colour with its name under it in caps.
+function elementMark(element, small) {
+  const r = small ? 11 : 16, d = r * 2 + 4;
+  const svg = el("svg", { viewBox: `0 0 ${d} ${d}`, width: d, height: d });
+  svg.appendChild(el("circle", { cx: d / 2, cy: d / 2, r, fill: ELEMENT_COLOUR[element], stroke: PALETTE.ink, "stroke-width": 2 }));
+  const box = h("div", "dl-brief-el");
+  box.setAttribute("data-element", element);
+  box.append(svg, h("div", small ? "dl-brief-elname dl-brief-small" : "dl-brief-elname", element.toUpperCase()));
+  return box;
+}
+
+// A grey "unknown specimen" box: the boss stays hidden until its floor.
+function unknownBox() {
+  const b = h("div", "dl-brief-unknown", "?");
+  b.setAttribute("aria-label", "Unknown specimen");
+  return b;
 }
 
 const CSS = `
 .dl-brief{justify-content:center;align-items:center;gap:18px;text-align:center}
-.dl-brief-boss{filter:brightness(.15) drop-shadow(3px 3px 0 ${PALETTE.ink});max-width:70%;height:auto;image-rendering:pixelated}
-.dl-brief-boss-dot{width:96px;height:96px;border-radius:0;background:${PALETTE.world.plate};border:3px solid ${PALETTE.ink};box-shadow:3px 3px 0 ${PALETTE.ink}}
-.dl-brief-icons{display:flex;gap:22px;opacity:0;animation:dl-brief-in .6s ease-out .2s forwards}
+.dl-brief-unknown{width:96px;height:96px;display:flex;align-items:center;justify-content:center;font-size:56px;border-radius:14px;background:#6B6B73;color:${PALETTE.ink};border:4px solid ${PALETTE.ink};box-shadow:3px 3px 0 ${PALETTE.ink}}
+.dl-brief-weak{display:flex;flex-direction:column;align-items:center;gap:8px;opacity:0;animation:dl-brief-in .6s ease-out .2s forwards}
+.dl-brief-weak-label{font-size:14px;color:${PALETTE.term.dim}}
+.dl-brief-els{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}
+.dl-brief-el{display:flex;flex-direction:column;align-items:center;gap:4px}
+.dl-brief-elname{font-size:12px;color:${PALETTE.term.text}}
+.dl-brief-small{font-size:10px}
 .dl-brief .dl-btn{min-width:200px;opacity:0;animation:dl-brief-in .6s ease-out .2s forwards}
 @keyframes dl-brief-in{to{opacity:1}}`;
 
@@ -57,12 +62,13 @@ export function showBriefing(root, day, onDive) {
   }
   const strain = bossForDay(day.key);
   const box = h("div", "dl dl-brief");
-  const icons = h("div", "dl-brief-icons");
-  icons.append(...BOSS_LAYERS[strain].map(layerIcon));
+  const weak = h("div", "dl-brief-weak"), els = h("div", "dl-brief-els");
+  weakElements(strain).forEach((group) => els.append(...group.map((e) => elementMark(e, group.length > 1))));
+  weak.append(h("div", "dl-brief-weak-label", "WEAK TO"), els);
   const btn = h("button", "dl-btn", "DIVE");
   let done = false;
   btn.addEventListener("click", () => { if (done) return; done = true; onDive(); });
-  box.append(h("div", "dl-title", `DIVE #${diveNumber(day.key)}`), portrait(), h("div", "dl-title", STRAIN_NAMES[strain]), icons, btn);
+  box.append(h("div", "dl-title", `DIVE #${diveNumber(day.key)}`), unknownBox(), h("div", "dl-title", STRAIN_NAMES[strain]), weak, btn);
   root.appendChild(box);
   return { destroy: () => box.remove() };
 }

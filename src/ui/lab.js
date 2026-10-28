@@ -7,8 +7,6 @@ import { PALETTE, ELEMENT_COLOUR } from "../render/palette.js";
 import { FONT } from "../render/type.js";
 import { AUGMENT_ELEMENT_MAP } from "../elements.js";
 import { AUGMENT_COPY, cardLine } from "./augment-copy.js";
-import { comboFor } from "../reactions.js";
-import { isBossCounter } from "../offers.js";
 import { getSheet } from "../render/assets.js";
 import * as audio from "../audio.js";
 
@@ -96,12 +94,7 @@ export const TERMINAL_CSS = `
 .dl-draft .tx{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
 .dl-draft .tag{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--dim)}
 .dl-draft .line{font-size:12px;font-weight:700;color:var(--fg)}
-.dl-draft .combo{font-size:11px;font-weight:700;color:${PALETTE.crit};animation:dl-glow .8s ease-in-out infinite alternate}
-.dl-draft .dl-card.comboing{box-shadow:3px 3px 0 var(--ink),0 0 10px 2px ${PALETTE.crit}}
-@keyframes dl-glow{from{opacity:.65}to{opacity:1}}
-.dl-draft .revealing .line,.dl-draft .revealing .combo,.dl-draft .revealing .tag,.dl-draft .revealing .counter{visibility:hidden}
-.dl-draft .counter{position:absolute;top:4px;right:4px;width:24px;height:24px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(2px 2px 0 var(--ink))}
-.dl-draft .counter-dot{background:${PALETTE.world.plate};border:2px solid var(--ink)}
+.dl-draft .revealing .line,.dl-draft .revealing .tag{visibility:hidden}
 .dl-strip{flex:none;display:flex;flex-wrap:wrap;gap:4px 8px;justify-content:center;align-items:center;min-height:36px}
 .dl-strip .sitem{display:inline-flex;align-items:center;gap:2px}.dl-strip .sl{font-size:10px;color:var(--dim)}
 @media (max-width:519px){
@@ -187,22 +180,6 @@ export function h(tag, cls, text) {
   return e;
 }
 
-// Small boss-strain mark for cards that counter today's boss: boss frame 0 on a canvas, or a plain square when the sheet is missing.
-function counterMark() {
-  const s = getSheet("mutants/boss_amalgam_idle");
-  const cv = s?.img ? h("canvas", "counter") : null;
-  const ctx = cv?.getContext?.("2d");
-  let mark = cv;
-  if (!ctx) mark = h("div", "counter counter-dot");
-  else {
-    cv.width = s.frameW; cv.height = s.frameH;
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(s.img, 0, 0, s.frameW, s.frameH, 0, 0, cv.width, cv.height);
-  }
-  mark.setAttribute("title", "Counters today's boss");
-  return mark;
-}
-
 export const PULSE_MS = 5000;
 export const AUTO_MS = 8000;
 export const LONG_PRESS_MS = 450;
@@ -210,7 +187,7 @@ export const LONG_PRESS_MS = 450;
 // One reel for every pick (opening draft, between floors, endless reward). Cards spin, lock left to right, one tap picks.
 // The middle card pulses PULSE_MS after the last lock and is auto-picked at AUTO_MS (unless autoPick is false: the opening draft must not spend the day's attempt without a tap).
 // With no offers: one Continue button.
-export function showReel(root, { offers, owned, title, labels, autoPick = true, dayKey }, onPick) {
+export function showReel(root, { offers, owned, title, labels, autoPick = true }, onPick) {
   ensureStyle();
   let done = false;
   let revealing = offers.length > 0 && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -238,7 +215,6 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true, 
   };
 
   const cardIcon = (id) => { const a = getAugment(id), ic = iconEl(id, a.tier, 3); ic.setAttribute("aria-hidden", "true"); return ic; };
-  const combos = new Set(); // cards whose glow waits for their lock
   const cards = offers.map((id, i) => {
     const a = getAugment(id), lvl = owned.get(id) || 0, el = AUGMENT_ELEMENT_MAP[id];
     const c = h("div", `dl-card ${a.tier}`);
@@ -255,10 +231,7 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true, 
       tx.appendChild(tag);
     }
     tx.appendChild(h("span", "line", cardLine(id, lvl)));
-    const combo = comboFor(id, owned);
-    if (combo) { combos.add(c); if (!revealing) c.classList.add("comboing"); tx.appendChild(h("span", "combo", `⚡ Combos with ${combo.partner} → ${combo.reaction}`)); }
     c.append(cardIcon(id), tx);
-    if (dayKey && isBossCounter(dayKey, id)) c.appendChild(counterMark());
     c.addEventListener("click", () => { if (pressed) { pressed = false; return; } choose(id); });
     c.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" && e.key !== " ") return;
@@ -334,7 +307,6 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true, 
         card.querySelector(".ic").replaceWith(cardIcon(offers[i]));
         card.classList.remove("revealing");
         card.classList.add("lock");
-        if (combos.has(card)) card.classList.add("comboing");
         audio.playReelLock(i);
         if (i === cards.length - 1) {
           clearInterval(reelTimer);
@@ -349,5 +321,5 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true, 
 
 // Opening draft: day.draft on the shared reel; onRelease(id).
 export function showLab(root, day, onRelease) {
-  return showReel(root, { offers: day.draft, owned: new Map(), title: "Pick your starter", labels: DRAFT_LABELS, autoPick: false, dayKey: day.key }, onRelease);
+  return showReel(root, { offers: day.draft, owned: new Map(), title: "Pick your starter", labels: DRAFT_LABELS, autoPick: false }, onRelease);
 }

@@ -85,14 +85,3 @@ export function reachableReactions(ids) {
   const set = new Set(ids);
   return REACTIONS.filter((r) => r.needs.every((id) => set.has(id))).length;
 }
-
-// The first reaction (in REACTIONS order) this id would complete with an owned partner and that is not active yet, as display names.
-export function comboFor(id, owned) {
-  for (const r of REACTIONS) {
-    if (!r.needs.includes(id)) continue;
-    const others = r.needs.filter((n) => n !== id);
-    if (!others.every((n) => owned.has(n)) || r.needs.every((n) => owned.has(n))) continue;
-    return { partner: getAugment(others[0]).name, reaction: r.name };
-  }
-  return null;
-}

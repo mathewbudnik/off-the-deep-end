@@ -248,7 +248,7 @@ test("owned card shows Lv1→Lv2 in its effect line", (t) => {
   assert.doesNotMatch(lab.cards[1].querySelector(".line").textContent, /Lv\d/);
 });
 
-test("every card shows one effect line and an element tag; only a comboing card shows the combo row", (t) => {
+test("every card shows one effect line and an element tag, and no combo row", (t) => {
   const lab = setup(t, false, {
     owned: new Map([["skid-marks", 1], ["rage-juice", 2]]),
     offers: ["jet-heels", "smoldering-spit", "daisy-zapper"], labels: null,
@@ -258,10 +258,7 @@ test("every card shows one effect line and an element tag; only a comboing card 
   assert.equal(lab.cards[0].querySelector(".line").textContent, "+12% speed");
   assert.equal(lab.cards[1].querySelector(".tag").textContent, "Plasma");
   assert.equal(lab.cards[0].querySelector(".tag"), null, "kinetic has no tag");
-  assert.equal(lab.cards[0].querySelector(".combo").textContent, "⚡ Combos with Skid Marks → AFTERBURNER");
-  assert.equal(lab.cards[1].querySelector(".combo"), null);
-  assert.equal(lab.cards[2].querySelector(".combo"), null);
-  assert.ok(lab.cards[0].classList.contains("comboing"));
+  for (const c of lab.cards) { assert.equal(c.querySelector(".combo"), null); assert.ok(!c.classList.contains("comboing")); }
 });
 
 test("the build strip lists every owned augment with its level", (t) => {
@@ -270,16 +267,6 @@ test("the build strip lists every owned augment with its level", (t) => {
   ready(lab);
   const items = lab.root.querySelectorAll(".sitem");
   assert.deepEqual(items.map((i) => i.querySelector(".sl").textContent), ["Lv1", "Lv2", "Lv3"]);
-});
-
-test("a card that counters today's boss carries the counter mark", (t) => {
-  const key = "2026-10-25";
-  const isC = (id) => [0, 1, 2].some((l) => counterIds(key, l).has(id));
-  const hit = AUGMENTS.find((a) => isC(a.id)).id, miss = AUGMENTS.find((a) => !isC(a.id)).id;
-  const lab = setup(t, false, { offers: [hit, miss, hit], dayKey: key });
-  ready(lab);
-  assert.equal(lab.cards[0].querySelector(".counter").getAttribute("title"), "Counters today's boss");
-  assert.equal(lab.cards[1].querySelector(".counter"), null);
 });
 
 test("a long press tip shows headline and flavor only, not the effect line", (t) => {
@@ -380,19 +367,11 @@ test("other reels still auto-pick the middle card", (t) => {
   assert.deepEqual(lab.releases, [lab.day.draft[1]]);
 });
 
-test("while reeling the counter mark is hidden and the combo glow waits; each card glows once it locks", (t) => {
-  assert.match(TERMINAL_CSS, /\.revealing \.counter[^{]*\{[^}]*visibility:hidden/);
-  const lab = setup(t, false, {
-    owned: new Map([["skid-marks", 1]]),
-    offers: ["jet-heels", "smoldering-spit", "daisy-zapper"], labels: null,
-  });
-  const [combo, plain] = lab.cards;
-  assert.ok(combo.classList.contains("revealing") && !combo.classList.contains("comboing"), "no glow while spinning");
-  lab.advance(DRAFT_LOCK_MS[0]);
-  assert.ok(!combo.classList.contains("revealing") && combo.classList.contains("comboing"), "glows once locked");
-  assert.ok(plain.classList.contains("revealing") && !plain.classList.contains("comboing"));
+test("no card ever carries a counter mark, combo row or combo glow", (t) => {
+  assert.doesNotMatch(TERMINAL_CSS, /counter|combo|dl-glow/);
+  const lab = setup(t, false, { owned: new Map([["skid-marks", 1]]), offers: ["jet-heels", "smoldering-spit", "daisy-zapper"], labels: null, dayKey: "2026-10-25" });
   lab.advance(DRAFT_LOCK_MS.at(-1));
-  assert.ok(!plain.classList.contains("comboing"), "a card without a combo never glows");
+  for (const c of lab.cards) assert.ok(!c.querySelector(".counter") && !c.querySelector(".combo") && !c.classList.contains("comboing"));
 });
 
 test("the lab overlay stacks above the hint toast", () => {

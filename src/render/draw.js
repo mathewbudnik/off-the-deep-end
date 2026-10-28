@@ -285,7 +285,7 @@ function stamp(ctx, text, y, size, age, life) {
   ctx.restore();
 }
 
-// Floor card: screen dimmed to ~60% black, big comic text, the 3-2-1 count and the boss strain's portrait under it.
+// Floor card: screen dimmed to ~60% black, big comic text and the 3-2-1 count; the boss floor adds the boss portrait (the reveal).
 // Event card: ~40% dim, the goal in big comic text, the reward icon with "REWARD" under it. Animated from the cue's own clock.
 function drawEventCard(ctx, world, view) {
   const cue = world.cue, c = world.challenge, h = challengeHudText(world);
@@ -318,11 +318,9 @@ function drawCueCard(ctx, world, view) {
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.font = font(48); outlined(ctx, text.big, HUD_W / 2, HUD_H * 0.3, PALETTE.crit, 48);
   if (!boss) { ctx.font = font(64); outlined(ctx, text.small, HUD_W / 2, HUD_H * 0.42, PALETTE.crit, 64); }
-  // The portrait sits above the title (its feet at CUE_PORTRAIT_Y) so it never covers the diver at screen centre.
-  // Floors 1-5 show the threat as a dark silhouette, like the briefing (a cached tint, since older iOS ignores ctx.filter); the boss floor shows it in full.
-  const scale = boss ? 1.6 : 0.8, y = HUD_H * CUE_PORTRAIT_Y;
-  if (!boss) { if (!drawTinted(ctx, name, 0, HUD_W / 2, y, { scale, colour: PALETTE.ink, alpha: 0.92 })) drawSprite(ctx, name, 0, HUD_W / 2, y, { scale, alpha: 0.15 }); }
-  else drawSprite(ctx, name, 0, HUD_W / 2, y, { scale });
+  // Floors 1-5 show no portrait (the briefing keeps the boss secret). The boss floor reveals it in full,
+  // above the title (its feet at CUE_PORTRAIT_Y) so it never covers the diver at screen centre.
+  if (boss) drawSprite(ctx, name, 0, HUD_W / 2, HUD_H * CUE_PORTRAIT_Y, { scale: 1.6 });
   ctx.restore();
 }
 
