@@ -80,6 +80,7 @@ export function showDevKit(root, { game, sync, startLoop, onReset }) {
   const btn = (label, fn) => { const b = h("button", "dl-btn", label); b.onclick = fn; return b; };
   const row = (...kids) => { const r = h("div", "row"); r.append(...kids); return r; };
   const note = h("div", "dl-hint", "");
+  note.style.whiteSpace = "pre-wrap";
   const say = (t) => { note.textContent = t; };
   const live = (fn) => () => (world() ? (fn(world()), say("")) : say("Press Play first"));
 
@@ -135,6 +136,7 @@ export function showDevKit(root, { game, sync, startLoop, onReset }) {
         w.podNext = w.podSpecs.length; // the tier's natural pods must not replace it
       })),
       btn("Kill all", live((w) => { for (const e of [...w.enemies]) applyDamage(w, e, 1e12, { source: "augment" }); })),
+      btn("Shot spec", () => { note.textContent = world() ? JSON.stringify(world().shotSpec, null, 2) : "Press Play first"; }),
     ),
     row(type, btn("Start challenge", live((w) => { w.vip = null; startChallenge(w, challengeSpec(w, type.value)); }))),
     note,

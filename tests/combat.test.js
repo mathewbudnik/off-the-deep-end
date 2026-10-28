@@ -168,19 +168,17 @@ test("heal on kill restores 1 heart every N kills, capped at max hearts", () => 
   assert.equal(w.player.hp, 5);
 });
 
-// ---- level scaling: every hook effect gets stronger with level (final review item 4) ----
+// ---- level scaling: every hook effect gets stronger with level (physical shots are in shots.test.js) ----
 const totalDamage = (w) => w.events.damage.reduce((s, e) => s + e.amount, 0);
-for (const id of ["needle-nose", "boing-bullets", "echo-of-violence"]) {
-  test(`${id}: level 2 deals more total damage than level 1`, () => {
-    const run = (lvl) => {
-      const t = enemy("a", 50, 0, { hp: 1e6 });
-      const w = makeWorld({ owned: [[id, lvl]], enemies: [t, enemy("b", 80, 0, { hp: 1e6 }), enemy("c", 110, 0, { hp: 1e6 })], stats: { crit: 0 } });
-      resolveHit(attackerOf(w), t, 10, w);
-      return totalDamage(w);
-    };
-    assert.ok(run(2) > run(1), id);
-  });
-}
+test("echo-of-violence: level 2 deals more total damage than level 1", () => {
+  const run = (lvl) => {
+    const t = enemy("a", 50, 0, { hp: 1e6 });
+    const w = makeWorld({ owned: [["echo-of-violence", lvl]], enemies: [t], stats: { crit: 0 } });
+    resolveHit(attackerOf(w), t, 10, w);
+    return totalDamage(w);
+  };
+  assert.ok(run(2) > run(1));
+});
 
 test("helpers and clones carry the owning augment's level factor (their shots scale by it)", () => {
   const helper = (lvl) => { const d = enemy("d", 0, 0, { hp: 0 }); const w = makeWorld({ owned: [["mini-me-maker", lvl]], enemies: [d] }); w.rng = ALWAYS; onKill(w, d); return w.helpers[0]; };

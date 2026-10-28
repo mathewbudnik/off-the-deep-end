@@ -12,14 +12,10 @@
 //   world.effects: {kind:"zone"|"blackHole"|"clone", x, y, radius?, dps?, life, acc?, source, reactionId?, colour?}
 //   world.helpers: {x, y, life}
 //
-// Projectile effects (pierce, bounce, split) cannot be simulated without the shot system, so they are
-// approximated as immediate extra hits on nearby enemies: bounce = next nearest unhit enemy, n times;
-// split = n nearest others at dmgMult; pierce = n enemies behind the target (farther from the player)
-// nearest to the target. Reaction burst = n nearest enemies, one shard each. Only source:"hit" events run
-// onHit hooks, so augment/reaction damage never re-triggers them. Hook damage numbers (dmgMult, dps,
-// amount, heal, pct) scale by levelFactor of the owning augment (reaction: max of its two levels).
-// Level rule for every effect: its DAMAGE is multiplied by the level factor f (counts such as n stay fixed).
-// That covers pierce/bounce/doubleHit extra hits and helper/clone shots (helpers and clones remember f).
+// Pierce, bounce and split are physical projectile behaviors in world.js/shots.js. Reaction burst = n nearest
+// enemies, one shard each. Only full-proc source:"hit" events run onHit hooks, so secondary/augment/reaction
+// damage never re-triggers them. Hook damage numbers (dmgMult, dps, amount, heal, pct) scale by levelFactor
+// of the owning augment (reaction: max of its two levels). Counts stay fixed; helpers and clones remember f.
 import { getAugment, levelFactor } from "./augments.js";
 import { activeReactions } from "./reactions.js";
 import { xpForKill, levelFromXp } from "./progression.js";
@@ -27,7 +23,7 @@ import { AUGMENT_ELEMENT_MAP, ELEMENTS, calculateDamage } from "./elements.js";
 import { damageBoss } from "./bosses.js";
 import { healPlayer } from "./world.js";
 
-const CHAIN_RANGE = 120, SPLIT_RANGE = 100, PIERCE_RANGE = 90, BOUNCE_RANGE = 150, LIGHTNING_RANGE = 250, BURST_RANGE = 200;
+const CHAIN_RANGE = 120, LIGHTNING_RANGE = 250, BURST_RANGE = 200;
 const BEAM_WIDTH = 8, TRAIL_RADIUS = 24, PULL_SPEED = 60;
 
 // On-kill heals (lifeNova reaction, heal-on-kill augments) share one cooldown of fight time.
@@ -179,24 +175,6 @@ function onHitHook(world, atk, target, base, { h, f, id }) {
   const hitExtra = (t, amount) => applyDamage(world, t, amount, { source: "augment", element: elementOf(id) });
   switch (h.effect) {
     case "chain": for (const t of nearby(world, target.x, target.y, CHAIN_RANGE, [target]).slice(0, h.n)) hitExtra(t, dmg); break;
-    case "split": for (const t of nearby(world, target.x, target.y, SPLIT_RANGE, [target]).slice(0, h.n)) hitExtra(t, dmg); break;
-    case "pierce": {
-      const behind = (t) => dist(t, world.player.x, world.player.y) > dist(target, world.player.x, world.player.y);
-      for (const t of nearby(world, target.x, target.y, PIERCE_RANGE, [target]).filter(behind).slice(0, h.n)) hitExtra(t, base * f);
-      break;
-    }
-    case "bounce": {
-      const done = [target];
-      let cur = target;
-      for (let i = 0; i < h.n; i++) {
-        const next = nearby(world, cur.x, cur.y, BOUNCE_RANGE, done)[0];
-        if (!next) break;
-        hitExtra(next, base * f);
-        done.push(next);
-        cur = next;
-      }
-      break;
-    }
     case "doubleHit": hitExtra(target, base * (h.dmgMult || 1) * f); break;
     case "burn": if (alive(target)) applyBurn(target, h.dps * f, h.dur, { source: "augment", element: ELEMENTS.PLASMA }); break;
     case "slow": if (alive(target)) applySlow(target, Math.min(0.9, h.pct * f), h.dur); break;
@@ -206,10 +184,12 @@ function onHitHook(world, atk, target, base, { h, f, id }) {
 export function resolveHit(attacker, target, base, world) {
   const start = world.events.damage.length;
   const { stats, owned, rng } = attacker;
-  const crit = rng() < stats.crit;
+  const direct = (attacker.procCoefficient ?? 1) > 0;
+  const crit = direct && rng() < stats.crit;
   const els = [...buildElements(owned)].sort(); // a mixed build throws a rainbow: one element per shot, cycling
   const element = els.length ? els[(attacker.shotN ?? world.shotN ?? 0) % els.length] : ELEMENTS.KINETIC;
-  applyDamage(world, target, crit ? base * stats.critMult : base, { source: "hit", crit, element });
+  applyDamage(world, target, crit ? base * stats.critMult : base, { source: direct ? "hit" : "augment", crit, element });
+  if (!direct) return world.events.damage.slice(start);
   for (const hook of hooksOf(owned, "onHit")) onHitHook(world, attacker, target, base, hook);
   const px = world.player.x, py = world.player.y;
   const len = Math.hypot(target.x - px, target.y - py);

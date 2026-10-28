@@ -463,9 +463,13 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   ctx.restore();
   for (const e of enemies) drawEnemy(ctx, world, e);
   const shots = world.shots.filter((q) => inRect(r, q)), enemyShots = world.enemyShots.filter((q) => inRect(r, q));
-  const ps = getSheet("hero/shot_player");
-  if (ps) { for (const q of shots) drawSprite(ctx, "hero/shot_player", frameAt(ps, world.t), q.x, q.y, { scale: 1.5 }); }
-  else { ctx.fillStyle = PALETTE.hero.hi; for (const q of shots) { circle(ctx, q.x, q.y, 3); ctx.fill(); } }
+  for (const q of shots) {
+    const visual = q.spec?.visual || { sprite: "hero/shot_player", scale: 1.5, colour: PALETTE.hero.hi }, sheet = getSheet(visual.sprite);
+    ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(Math.atan2(q.vy, q.vx));
+    if (sheet) drawSprite(ctx, visual.sprite, frameAt(sheet, world.t), 0, 0, { scale: visual.scale });
+    else { ctx.fillStyle = visual.colour; circle(ctx, 0, 0, (q.spec?.width || 6) / 2); ctx.fill(); }
+    ctx.restore();
+  }
   const es = getSheet("hero/shot_enemy");
   if (es) { for (const q of enemyShots) drawSprite(ctx, "hero/shot_enemy", frameAt(es, world.t), q.x, q.y, { scale: 1.5 }); }
   else { ctx.fillStyle = PALETTE.danger; for (const q of enemyShots) { circle(ctx, q.x, q.y, 3.5); ctx.fill(); } }
