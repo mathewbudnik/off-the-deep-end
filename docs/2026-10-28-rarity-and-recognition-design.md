@@ -51,7 +51,7 @@ Class V is the moment this note is really for: the lab literally has no category
 
 Rarity is meant to feel substantial. Because Anomaly is its own axis, a floor-4 death can still be a Class V specimen, and that is a run worth sharing. A cleared Class I run is a good run too, just a common one.
 
-Name options for the overall idea: **Anomaly** (recommended), **Mutation Index**, **Specimen Class**, **Genome Rarity**. *Anomaly* is short, already in the game's register ("EXPERIMENT TERMINATED"), and reads as a compliment.
+**Name: Anomaly** (Mathew, 2026-10-28). It is short, already in the game's register ("EXPERIMENT TERMINATED") and reads as a compliment.
 
 ### 3.3 Discoveries: the in-run moment
 
@@ -128,10 +128,10 @@ Decided by Mathew, 2026-10-28:
 2. **No depth score.** It reads as a copy of Krillion's underwater depth. Daily Lab uses its own lab framing: the specimen file, Anomaly class and discoveries (§3.2, §3.3).
 3. **Rarity should feel substantial and cool.** It gets its own axis (Anomaly), not a small bonus on survival.
 4. **Finding a rare reaction should feel unique and satisfying.** Hence the in-run NEW TO SCIENCE moment and the lab notebook (§3.3).
+5. **The rating is called Anomaly**, Class I to V, with Unclassified at the top (§3.2).
 
 Still open:
 
-- The name: *Anomaly* (recommended), *Mutation Index*, *Specimen Class* or *Genome Rarity*.
 - Do discoveries count against today's seed only, or all-time? Suggested: rarity is always measured against today's seed; the notebook keeps all-time discoveries.
 - What counts as a discovery beyond named reactions? The list will grow with Chunk 2's items.
 
