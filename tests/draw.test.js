@@ -6,9 +6,10 @@ import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
 import { CHALLENGE_TYPES, CHALLENGE_DEFS, startChallenge } from "../src/challenges.js";
 import { landPod } from "../src/pods.js";
-import { TIER_SECONDS } from "../src/waves.js";
+import { TIER_SECONDS, BUILD_END } from "../src/waves.js";
 import { podOffers } from "../src/offers.js";
-import { draw, computeView, challengeHudText, breachPoints, breachFrame, edgeArrows } from "../src/render/draw.js";
+import { draw, computeView, challengeHudText, breachPoints, breachFrame, edgeArrows, cueText, countdownFrac } from "../src/render/draw.js";
+import { startTier, FLOOR_CARD_SECONDS, CLEAR_SECONDS } from "../src/world.js";
 import { skipCue } from "./skip-cue.js";
 
 const make = () => {
@@ -141,14 +142,53 @@ test("an active challenge zone adds arcs", () => {
   assert.ok(run(w).arcs > a.arcs);
 });
 
-test("the tier-start GO shows for 0.6 s of world time", () => {
+const cueAt = (w, kind, total, elapsed) => { w.state = "cue"; w.cue = { kind, total, left: total - elapsed }; return w; };
+
+test("cueText counts 3-2-1 over the floor card, says BOSS on floor 6, FLOOR CLEAR on a clear cue, null in a fight", () => {
+  const w = skipCue(make()); startTier(w, 3); skipCue(w);
+  assert.equal(cueText(w), null);
+  assert.deepEqual(cueText(cueAt(w, "floor", FLOOR_CARD_SECONDS, 0)), { big: "FLOOR 3", small: "3" });
+  assert.equal(cueText(cueAt(w, "floor", FLOOR_CARD_SECONDS, FLOOR_CARD_SECONDS * 0.5)).small, "2");
+  assert.equal(cueText(cueAt(w, "floor", FLOOR_CARD_SECONDS, FLOOR_CARD_SECONDS * 0.9)).small, "1");
+  const b = make(); startTier(b, 6);
+  assert.equal(cueText(cueAt(b, "floor", FLOOR_CARD_SECONDS, 0)).big, "BOSS");
+  assert.deepEqual(cueText(cueAt(make(), "clear", CLEAR_SECONDS, 0.3)), { big: "FLOOR CLEAR", small: "" });
+  assert.equal(cueText(cueAt(make(), "event", 0.5, 0.1)), null);
+});
+
+test("countdownFrac runs 1 to 0 over the floor, is null on the boss floor, and uses tier time in endless", () => {
   const w = make();
-  w.tierStartT = w.t = 10.2;
-  assert.ok(run(w).texts.some((t) => t.includes("GO")));
-  w.t = 10.7;
-  assert.ok(run(w).texts.some((t) => t.includes("GO")));
-  w.t = 10.9;
+  assert.equal(countdownFrac(w), 1);
+  w.tierT = 10; assert.ok(Math.abs(countdownFrac(w) - 0.6) < 1e-9);
+  w.tierT = TIER_SECONDS + 3; assert.equal(countdownFrac(w), 0);
+  const b = make(); startTier(b, 6); assert.equal(countdownFrac(b), null);
+  const e = make(); e.endless = true; e.tier = 8; e.tierT = 5; e.endlessT = 100;
+  assert.ok(Math.abs(countdownFrac(e) - 0.8) < 1e-9);
+});
+
+test("the floor card, countdown bar, HOLD ON stamp, edge pulse, FLOOR CLEAR and TIER N stamps draw; GO is gone", () => {
+  const w = make();
   assert.ok(!run(w).texts.some((t) => t.includes("GO")));
+  const barOf = (rec) => rec.rects.filter((r) => r.kind === "fill" && r.y === 4 && r.h === 5).at(-1); // the fill is drawn after the track
+  const bar = barOf(run(w));
+  assert.ok(bar && bar.fillStyle === PALETTE.hero.main);
+  w.tierT = w.t = BUILD_END + 0.3;
+  assert.ok(run(w).texts.includes("HOLD ON!"));
+  assert.equal(barOf(run(w)).fillStyle, PALETTE.siren);
+  w.tierT = w.t = BUILD_END + 2;
+  assert.ok(!run(w).texts.includes("HOLD ON!"));
+  const edge = run(w).rects.filter((r) => r.kind === "fill" && r.fillStyle === PALETTE.siren && !(r.y === 4 && r.h === 5) && r.w > 0);
+  assert.ok(edge.length > 0 && edge.every((r) => r.globalAlpha > 0 && r.globalAlpha <= 0.25), "edge pulse is faint");
+  w.tierT = w.t = 10;
+  assert.equal(run(w).rects.filter((r) => r.fillStyle === PALETTE.siren).length, 0);
+  const f = cueAt(make(), "floor", FLOOR_CARD_SECONDS, 0);
+  const t = run(f).texts;
+  assert.ok(t.includes("FLOOR 1") && t.includes("3"));
+  assert.ok(run(cueAt(make(), "clear", CLEAR_SECONDS, 0.5)).texts.includes("FLOOR CLEAR"));
+  const e = make(); e.endless = true; e.tier = 8; e.tierStartT = e.t = 20.5;
+  assert.ok(run(e).texts.includes("TIER 8"));
+  e.t = 21.6;
+  assert.ok(!run(e).texts.includes("TIER 8"));
 });
 
 test("draw handles a stunned enemy (white flash fallback) and a shake offset", () => {

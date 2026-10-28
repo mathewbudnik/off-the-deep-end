@@ -182,7 +182,7 @@ function frame(dt) {
   w.events.damage.length = 0;
   w.events.layerBreak.length = 0;
   pool.update(dt);
-  fxUpdate(fx, dt, w);
+  fxUpdate(fx, w.cue?.kind === "clear" ? dt * 0.35 : dt, w); // the floor-clear breather slows time
   if (w.events.firstReaction) { showBanner(w.events.firstReaction); w.events.firstReaction = null; }
   if (w.events.challenge) { w.hud = { since: w.t, kind: w.events.challenge.status }; w.events.challenge = null; }
   const off = shake && shakeOffset(shake, now, shakeRng);

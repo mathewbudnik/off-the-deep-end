@@ -77,3 +77,15 @@ test("fxDraw runs on a no-DOM ctx for both layers, and draw accepts fx", () => {
 test("sheetNames returns nothing when no sheets are loaded", () => {
   assert.deepEqual(sheetNames("world/floor_"), []);
 });
+
+test("fxEvents turns 5 cleared entries into 5 staggered goo bursts and empties the list", () => {
+  const w = make(), fx = fresh(w);
+  w.events.cleared.push(...kills(5));
+  fxEvents(fx, w);
+  assert.equal(w.events.cleared.length, 0);
+  assert.equal(fx.goo.length, 5);
+  const waits = fx.goo.map((g) => g.wait).sort((a, b) => a - b);
+  for (let i = 1; i < waits.length; i++) assert.ok(waits[i] - waits[i - 1] >= 0.05);
+  for (let i = 0; i < 40; i++) fxUpdate(fx, 0.05, w);
+  assert.equal(fx.goo.length, 0);
+});

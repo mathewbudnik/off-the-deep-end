@@ -3,7 +3,7 @@
 // The hero is drawn by hero.js (layered suit, or a mint circle without art);
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
 import { ARENA } from "../world.js";
-import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER } from "../waves.js";
+import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER, BUILD_END, phaseAt } from "../waves.js";
 import { formatTime } from "../ui/lab.js";
 import { CHALLENGE_DEFS, EVENT_MAX } from "../challenges.js";
 import { POD, podPos } from "../pods.js";
@@ -16,7 +16,8 @@ import { fxDraw } from "./fx.js";
 import { viewScale, createCamera, worldToScreen } from "./camera.js";
 
 const HUD_W = 360, HUD_H = 640, HUD_RIGHT = HUD_W - 48, CULL = 40; // HUD_RIGHT keeps the mute button's corner clear
-const GOLD = PALETTE.hope.peach, TEXT = PALETTE.term.text, GO_SECONDS = 0.6;
+const GOLD = PALETTE.hope.peach, TEXT = PALETTE.term.text;
+const SURGE_STAMP_SECONDS = 1.2, TIER_STAMP_SECONDS = 1, CLEAR_STAMP_SECONDS = 0.4;
 
 // View for a canvas of cw x ch device pixels: world scale (pixels per arena unit) plus the HUD strip transform.
 // topInset (canvas pixels, default 0) is the top safe area: the HUD and top edge arrows sit below it.
@@ -268,16 +269,74 @@ function drawChallengeHud(ctx, world) {
   }
 }
 
-// "GO" (endless: "TIER N · GO") scales in and fades out over GO_SECONDS of world time after a tier starts. Visual only.
-function drawGo(ctx, world) {
-  const age = world.t - world.tierStartT;
-  if (!(age >= 0 && age < GO_SECONDS)) return;
-  const k = age / GO_SECONDS;
+// 1 -> 0 over the floor (tier time); null on the boss floor, which has no clock.
+export function countdownFrac(world) {
+  if (!world.endless && world.tier >= FINAL_TIER) return null;
+  return Math.min(1, Math.max(0, 1 - world.tierT / TIER_SECONDS));
+}
+
+// The big and small line of a cue card, or null. The count derives from the cue's own clock (world.t is frozen during a cue).
+export function cueText(world) {
+  const cue = world.cue;
+  if (world.state !== "cue" || !cue) return null;
+  if (cue.kind === "clear") return { big: "FLOOR CLEAR", small: "" };
+  if (cue.kind !== "floor") return null;
+  const big = world.tier >= FINAL_TIER ? "BOSS" : `FLOOR ${world.tier}`;
+  const third = Math.min(2, Math.max(0, Math.floor(((cue.total - cue.left) / cue.total) * 3)));
+  return { big, small: String(3 - third) };
+}
+
+// A stamp that scales in over its first third and fades out; age/life in seconds.
+function stamp(ctx, text, y, size, age, life) {
+  const k = age / life, s = 0.6 + 0.4 * Math.min(1, k * 3);
   ctx.save();
-  ctx.translate(HUD_W / 2, HUD_H * 0.35); ctx.scale(0.6 + 0.4 * Math.min(1, k * 3), 0.6 + 0.4 * Math.min(1, k * 3));
-  ctx.globalAlpha = 1 - k * k; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(56);
-  outlined(ctx, world.endless ? `TIER ${world.tier} · GO` : "GO", 0, 0, PALETTE.crit, 56);
+  ctx.translate(HUD_W / 2, y); ctx.scale(s, s);
+  ctx.globalAlpha = 1 - k * k; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(size);
+  outlined(ctx, text, 0, 0, PALETTE.crit, size);
   ctx.restore();
+}
+
+// Floor card: screen dimmed to ~60% black, big comic text, the 3-2-1 count and the boss strain's portrait under it.
+function drawCueCard(ctx, world, view) {
+  const cue = world.cue, text = cueText(world);
+  if (!text) return;
+  if (cue.kind === "clear") { stamp(ctx, text.big, HUD_H * 0.35, 40, Math.min(CLEAR_STAMP_SECONDS, cue.total - cue.left), CLEAR_STAMP_SECONDS * 1.5); return; }
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 0.6; ctx.fillStyle = PALETTE.ink; ctx.fillRect(0, 0, view.cw, view.ch);
+  ctx.restore();
+  const boss = world.tier >= FINAL_TIER, name = "mutants/boss_amalgam_idle";
+  ctx.save();
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = font(48); outlined(ctx, text.big, HUD_W / 2, HUD_H * 0.3, PALETTE.crit, 48);
+  if (!boss) { ctx.font = font(64); outlined(ctx, text.small, HUD_W / 2, HUD_H * 0.42, PALETTE.crit, 64); }
+  drawSprite(ctx, name, 0, HUD_W / 2, HUD_H * (boss ? 0.62 : 0.6), { scale: boss ? 1.6 : 0.8 });
+  ctx.restore();
+}
+
+// Top countdown bar (full HUD width, red in the surge) and the surge's "HOLD ON!" stamp plus slow red edge pulse.
+function drawRhythm(ctx, world, view) {
+  const frac = countdownFrac(world);
+  if (frac === null) return;
+  const surge = !world.endless && phaseAt(world.tier, world.tierT) === "surge";
+  ctx.fillStyle = PALETTE.world.plate; ctx.fillRect(0, 4, HUD_W, 5);
+  ctx.fillStyle = surge ? PALETTE.siren : PALETTE.hero.main; ctx.fillRect(0, 4, HUD_W * frac, 5);
+  if (surge && world.state !== "cue") {
+    const into = world.tierT - BUILD_END;
+    if (into < SURGE_STAMP_SECONDS) stamp(ctx, "HOLD ON!", HUD_H * 0.35, 48, into, SURGE_STAMP_SECONDS);
+    const pulse = 0.5 + 0.5 * Math.sin(world.tierT * Math.PI * 2); // ~1 Hz
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = PALETTE.siren;
+    [[24, 0], [16, 1], [8, 2]].forEach(([w]) => { // stacked edge strips fake a soft vignette; the three alphas sum to 0.25 at the very edge
+      ctx.globalAlpha = (0.25 / 3) * pulse;
+      const sw = w * view.hud.scale;
+      ctx.fillRect(0, 0, sw, view.ch); ctx.fillRect(view.cw - sw, 0, sw, view.ch);
+      ctx.fillRect(0, 0, view.cw, sw); ctx.fillRect(0, view.ch - sw, view.cw, sw);
+    });
+    ctx.restore();
+  }
+  if (world.endless && world.t - world.tierStartT < TIER_STAMP_SECONDS && world.t >= world.tierStartT) {
+    stamp(ctx, `TIER ${world.tier}`, HUD_H * 0.35, 48, world.t - world.tierStartT, TIER_STAMP_SECONDS);
+  }
 }
 
 function drawHud(ctx, world) {
@@ -387,14 +446,15 @@ function drawArrows(ctx, world, view, cam) {
   }
 }
 
-// HUD, challenge HUD and GO on the 360-wide screen-space HUD strip.
+// HUD, challenge HUD, floor rhythm and cue card on the 360-wide screen-space HUD strip.
 function drawScreen(ctx, world, view, cam) {
   drawArrows(ctx, world, view, cam);
   const { scale, ox, oy } = view.hud;
   ctx.setTransform(scale, 0, 0, scale, ox, oy);
   ctx.save();
   drawHud(ctx, world);
-  drawGo(ctx, world);
+  drawRhythm(ctx, world, view);
+  drawCueCard(ctx, world, view);
   ctx.restore();
 }
 

@@ -7,7 +7,8 @@ import { PALETTE } from "./palette.js";
 import { drawSprite, getSheet, sheetNames } from "./assets.js";
 import { frameAt } from "./anim.js";
 
-export const CAPS = { ripples: 40, bubbles: 60, leak: 30, sparks: 20, bursts: 24, parts: 64, stains: 48 };
+export const CAPS = { ripples: 40, bubbles: 60, leak: 30, sparks: 20, bursts: 24, parts: 64, stains: 48, goo: 40 };
+const GOO_STAGGER = 0.06; // seconds between pops in the floor-clear chain
 const W = ARENA.w, H = ARENA.h, TILE = 16, STAIN_LIFE = 20, SIREN = { x: W / 2, y: -10, speed: 0.9, sweep: 1.1, half: 0.18, len: 760, alpha: 0.05 };
 const TAU = Math.PI * 2;
 const gfx = new WeakMap(); // fx -> { floor, floorSig, decal, fadeT }
@@ -18,7 +19,7 @@ const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); };
 
 export function createFx(seed) {
   const rng = mulberry(typeof seed === "string" ? hash(seed) : seed >>> 0), r = (a, b) => a + (b - a) * rng();
-  const fx = { rng, t: 0, stepT: 0, bubbleT: 0, tankT: 0, sparkT: r(2, 4), sigT: 0, ripples: [], bubbles: [], bursts: [], parts: [], sparks: [], leakParts: [], stains: [] };
+  const fx = { rng, t: 0, stepT: 0, bubbleT: 0, tankT: 0, sparkT: r(2, 4), sigT: 0, ripples: [], bubbles: [], bursts: [], goo: [], parts: [], sparks: [], leakParts: [], stains: [] };
   fx.tiles = Array.from({ length: Math.ceil(W / TILE) * Math.ceil(H / TILE) }, rng);
   fx.pools = Array.from({ length: 5 }, () => ({ x: r(40, W - 40), y: r(60, H - 60), rx: r(20, 40), ry: r(10, 22) }));
   fx.wall = [];
@@ -57,6 +58,8 @@ export function fxEvents(fx, world) {
     for (let i = 0; i < 2; i++) push(fx.bubbles, { x: k.x + (fx.rng() - 0.5) * 16, y: k.y, vy: -(18 + fx.rng() * 14), wob: fx.rng() * TAU, r: 1.5 + fx.rng() * 1.5 }, CAPS.bubbles);
     scatter(fx, k.x, k.y, 60, 70);
   }
+  ev.cleared.forEach((c, i) => { if (okXY(c)) push(fx.goo, { x: c.x, y: c.y, wait: i * GOO_STAGGER }, CAPS.goo); });
+  ev.cleared.length = 0;
   for (const d of ev.dash) if (okXY(d)) scatter(fx, d.x, d.y, 40, 90);
   ev.kills.length = 0;
   ev.dash.length = 0;
@@ -90,6 +93,18 @@ export function fxUpdate(fx, dt, world) {
     fx.sparkT = 2 + rng() * 2;
     for (let i = 0; i < 5; i++) push(fx.sparks, { x: fx.panel.x, y: fx.panel.y, vx: (rng() - 0.5) * 60, vy: 10 + rng() * 40, age: 0, life: 0.5 + rng() * 0.4 }, CAPS.sparks);
   }
+  for (const g of fx.goo) g.wait -= dt;
+  for (const g of fx.goo.filter((q) => q.wait <= 0)) { // the chain pops: a death burst, ripple, goo spray, stain and a bubble
+    push(fx.ripples, { x: g.x, y: g.y, age: 0, life: 1, r: 30 }, CAPS.ripples);
+    push(fx.bursts, { x: g.x, y: g.y, age: 0 }, CAPS.bursts);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU + rng() * 0.6, s = 25 + rng() * 25;
+      push(fx.parts, { x: g.x, y: g.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, age: 0, life: 0.5, r: 2 + rng() * 1.5 }, CAPS.parts);
+    }
+    push(fx.stains, { x: g.x, y: g.y, u: rng() }, CAPS.stains);
+    push(fx.bubbles, { x: g.x, y: g.y, vy: -(18 + rng() * 14), wob: rng() * TAU, r: 1.5 + rng() * 1.5 }, CAPS.bubbles);
+  }
+  fx.goo = fx.goo.filter((q) => q.wait > 0);
   for (const r of fx.ripples) r.age += dt;
   fx.ripples = fx.ripples.filter((r) => r.age < r.life);
   for (const b of fx.bursts) b.age += dt;
