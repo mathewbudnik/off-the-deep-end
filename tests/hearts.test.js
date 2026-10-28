@@ -6,13 +6,14 @@ import { onKill } from "../src/combat.js";
 import { AUGMENTS, MAX_HEARTS, buildStats, levelFactor } from "../src/augments.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
+import { skipCue } from "./skip-cue.js";
 
 const DT = 1 / 60;
 const idle = { mx: 0, my: 0, dash: false };
 // A quiet world: nothing spawns, no enemies, player at the arena centre with full hearts.
 const quiet = (owned = new Map()) => {
   const day = buildDay("2026-10-24");
-  const w = createWorld(day, owned, rngFor(day.seedKey, "run"));
+  const w = skipCue(createWorld(day, owned, rngFor(day.seedKey, "run")));
   w.plan.spawnRate = () => 0; w.spawnAcc = 0; w.enemies = []; w.shots = [];
   refreshStats(w); w.player.hp = w.player.maxHp;
   return w;

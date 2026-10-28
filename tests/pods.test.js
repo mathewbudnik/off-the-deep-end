@@ -5,14 +5,15 @@ import { AUGMENTS } from "../src/augments.js";
 import { buildDay } from "../src/daily.js";
 import { podOffers } from "../src/offers.js";
 import { rngFor } from "../src/rng.js";
-import { FINAL_TIER, SURGE_SECONDS, TIER_SECONDS } from "../src/waves.js";
+import { BUILD_END, FINAL_TIER, OPEN_SECONDS, TIER_SECONDS } from "../src/waves.js";
 import { ARRIVE_SECONDS, POD, endlessPod, landPod, podPos, podSchedule, tickPod } from "../src/pods.js";
+import { skipCue } from "./skip-cue.js";
 
 const DT = 1 / 60;
 const idle = { mx: 0, my: 0, dash: false };
 const make = (key = "2026-10-24") => {
   const day = buildDay(key);
-  return createWorld(day, new Map(), rngFor(day.seedKey, "run"));
+  return skipCue(createWorld(day, new Map(), rngFor(day.seedKey, "run")));
 };
 const keys = (n) => Array.from({ length: n }, (_, i) => buildDay(new Date(2026, 0, 1 + i).toISOString().slice(0, 10)).seedKey);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -28,7 +29,7 @@ const opened = () => {
   return w;
 };
 
-test("podSchedule is seeded: 1,1,1,2,2 pods for tiers 1-5, at within [3, 13], candidates in the arena", () => {
+test("podSchedule is seeded: 1,1,1,2,2 pods for tiers 1-5, at within [5, 19], candidates in the arena", () => {
   assert.deepEqual(podSchedule("2026-10-24"), podSchedule("2026-10-24"));
   for (const k of keys(100)) {
     const s = podSchedule(k);
@@ -36,7 +37,7 @@ test("podSchedule is seeded: 1,1,1,2,2 pods for tiers 1-5, at within [3, 13], ca
     s.forEach((list, ti) => list.forEach((e, i) => {
       assert.equal(e.tier, ti + 1);
       assert.equal(e.index, i);
-      assert.ok(e.at >= 3 && e.at <= TIER_SECONDS - SURGE_SECONDS - POD.life);
+      assert.ok(e.at >= OPEN_SECONDS && e.at <= BUILD_END);
       assert.equal(e.candidates.length, 6);
       for (const c of e.candidates) assert.ok(c.x >= POD.radius && c.x <= ARENA.w - POD.radius && c.y >= POD.radius && c.y <= ARENA.h - POD.radius);
     }));
@@ -84,7 +85,8 @@ test("a pod never lands inside an active challenge zone", () => {
 
 test("update lands each of the tier's pods at its time, one at a time, and clearField removes it", () => {
   const w = make(keys(60).find((k) => podSchedule(k)[3].length === 2));
-  startTier(w, 4);
+  startTier(w, 4); skipCue(w);
+  w.challenges = w.challenges.map(() => []); // no event card in the way
   w.bonusMaxHp = 1e9;
   update(w, DT, idle); w.player.hp = w.player.maxHp;
   w.plan.spawnRate = () => 0;
@@ -128,7 +130,7 @@ test("pod despawns after 6 s", () => {
 
 test("no pod survives the tier end", () => {
   const w = opened();
-  startTier(w, 2);
+  startTier(w, 2); skipCue(w);
   assert.equal(w.pod, null);
 });
 
@@ -199,7 +201,7 @@ test("a tier ending mid-flight clears the pod", () => {
   const w = make();
   landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 200, y: 300 }) }, []);
   tickPod(w, 0.2);
-  startTier(w, 2);
+  startTier(w, 2); skipCue(w);
   assert.equal(w.pod, null);
 });
 
@@ -241,7 +243,7 @@ test("tier end on the same frame as entering a pod resolves the tier end, no pic
   landedOnPlayer(w);
   w.tierT = TIER_SECONDS - DT / 2;
   update(w, DT, idle);
-  assert.equal(w.state, "tierClear");
+  assert.equal(w.cue.kind, "clear");
   assert.equal(w.pendingPick, null);
 });
 

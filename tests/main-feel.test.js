@@ -4,6 +4,7 @@ import { registerHooks } from "node:module";
 import { createWorld, spawnEnemy } from "../src/world.js";
 import { applyDamage, resolveHit } from "../src/combat.js";
 import { mulberry } from "../src/rng.js";
+import { skipCue } from "./skip-cue.js";
 
 // Keep main, game.step, combat, feel, FX event drain and NumberPool real. Replace
 // browser boundaries with loader hooks so the normal `node --test` needs no flags.
@@ -65,7 +66,7 @@ async function boot(t, sim = false) {
   } finally { hooks.deregister(); }
   const box = ui.children.at(-1); // the briefing placeholder: tapping its button dives into the lab
   box.children.at(-1).dispatchEvent(new Event("click"));
-  state.release(new Map()); // Normal lab release starts the actual RAF loop.
+  state.release(new Map()); skipCue(state.game.world); // Normal lab release starts the actual RAF loop.
   return {
     game: state.game, input, musicUpdates, renders, motion,
     tick(at) {
@@ -184,7 +185,7 @@ for (const kind of ["boss hit", "elite kill"]) {
     trigger(app.game.world);
     app.tick(10_010);
     const old = app.game.world, oldTime = old.t;
-    const fresh = createWorld(app.game.day, new Map(), mulberry(7));
+    const fresh = skipCue(createWorld(app.game.day, new Map(), mulberry(7)));
     app.game.world = fresh;
     trigger(fresh);
     const x = fresh.player.x;
@@ -232,7 +233,7 @@ test("main clears active elite kill shake on a new world", async (t) => {
   const e = hit(old); delete e.boss; applyDamage(old, e, e.hp, { source: "hit" }); // layerless elite
   app.tick(10_010);
   assert.ok(app.renders.at(-1)[5]);
-  app.game.world = createWorld(app.game.day, new Map(), mulberry(7));
+  app.game.world = skipCue(createWorld(app.game.day, new Map(), mulberry(7)));
   app.tick(10_020);
   assert.equal(app.renders.at(-1)[5], null, "new worlds inherit no active shake");
 });

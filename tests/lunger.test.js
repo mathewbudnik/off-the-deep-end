@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createWorld, spawnEnemy, update as stepWorld } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
+import { skipCue } from "./skip-cue.js";
 
 const DT = 1 / 60;
 const update = (w, dt, input) => { w.shots.length = 0; stepWorld(w, dt, input); }; // player shots would flinch the lunger; these tests are about its own timers
@@ -11,7 +12,7 @@ const step = (w, seconds) => { for (let i = 0; i < Math.round(seconds / DT); i++
 // One immortal lunger at (180, 200), player at (180, 320), nothing else spawning.
 const setup = () => {
   const day = buildDay("2026-10-24");
-  const w = createWorld(day, new Map(), rngFor(day.seedKey, "run"));
+  const w = skipCue(createWorld(day, new Map(), rngFor(day.seedKey, "run")));
   w.bonusMaxHp = 1e4; update(w, DT, idle);
   w.plan.spawnRate = () => 0; w.spawnAcc = 0; w.enemies = [];
   w.player.hp = w.player.maxHp; w.player.x = 180; w.player.y = 320;

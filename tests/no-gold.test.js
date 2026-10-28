@@ -5,6 +5,7 @@ import { REACTIONS } from "../src/reactions.js";
 import { createWorld, startTier, update } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
+import { skipCue } from "./skip-cue.js";
 
 test("no augment mentions coins or gold in its line", () => {
   for (const a of AUGMENTS) assert.doesNotMatch(a.line, /coin|gold|cash|money/i, a.id);
@@ -25,7 +26,7 @@ test("buildStats has no coin unit", () => {
 
 test("killing an enemy never creates world.wallet", () => {
   const day = buildDay("2026-10-24");
-  const w = createWorld(day, new Map([["rage-juice", 1]]), rngFor(day.seedKey, "run"));
+  const w = skipCue(createWorld(day, new Map([["rage-juice", 1]]), rngFor(day.seedKey, "run")));
   w.bonusMaxHp = 1e9;
   for (let i = 0; i < 20 * 60; i++) update(w, 1 / 60, { mx: 0, my: 0, dash: false });
   assert.ok(w.kills > 0);

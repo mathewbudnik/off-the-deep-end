@@ -4,6 +4,7 @@
 //   fight|endless --step (landed pod entered)--> pick --takePick(id|null)--> back to fight|endless (game.resumeState). The world is frozen meanwhile; world.pendingPick = { source, offers }.
 //   finalChoice --chooseEndless(true)--> endless, --chooseEndless(false)--> result; death anywhere -> result.
 //   endless --boss dies--> finalChoice --chooseEndless(true)--> reward --takeReward(id|null)--> endless (healed REWARD_HEAL hearts).
+// A world cue (floor card, event card, clear breather: world.state "cue") keeps game.state at "fight"/"endless", so step keeps running it; only a finished clear cue (tierClear) moves the game to "reel".
 // The attempt is spent in release(), before the first fight. The run keeps the key it was created with.
 // result = { key, build: id[], tierReached, cleared, clearTime?, endless?: { tier, bosses }, reactions: name[], path: pickLog[], dive }
 import { buildDay, diveNumber } from "./daily.js";

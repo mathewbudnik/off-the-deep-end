@@ -3,10 +3,10 @@
 // A landed pod is open while the player is inside its radius. Entering it (world.js openPod) removes the pod and pauses the fight for a 3-card pick
 // (world.state "pick", world.pendingPick). A flying pod is never open.
 // PodSpec = { tier, index, at, candidates: [{x,y}] x 6 }. Positions are seeded; landPod picks one that is clear of the player and any challenge zone.
-// `at` is seeded in [AT_MIN, TIER_SECONDS - SURGE_SECONDS - life] (endless: up to TIER_SECONDS - life), so a pod never lands in the last `life` seconds of a tier;
+// `at` is seeded in [OPEN_SECONDS, BUILD_END] (the build window; endless: [AT_MIN, TIER_SECONDS - life]);
 // two pods on a floor are at least GAP seconds apart (more than life + ARRIVE_SECONDS, so at most one pod is live).
 import { rngFor } from "./rng.js";
-import { SURGE_SECONDS, TIER_SECONDS } from "./waves.js";
+import { BUILD_END, OPEN_SECONDS, TIER_SECONDS } from "./waves.js";
 import { ARENA } from "./world.js";
 
 export const POD = { radius: 26, life: 6, clearance: 80 };
@@ -19,10 +19,10 @@ function candidatesFor(rng) {
   return out;
 }
 
-// The landing times for n pods in [AT_MIN, latest]: n = 1 anywhere, n = 2 with the second at least GAP after the first.
-function times(rng, n, latest) {
-  if (n === 1) return [AT_MIN + rng() * (latest - AT_MIN)];
-  const first = AT_MIN + rng() * (latest - GAP - AT_MIN);
+// The landing times for n pods in [earliest, latest]: n = 1 anywhere, n = 2 with the second at least GAP after the first.
+function times(rng, n, earliest, latest) {
+  if (n === 1) return [earliest + rng() * (latest - earliest)];
+  const first = earliest + rng() * (latest - GAP - earliest);
   return [first, first + GAP + rng() * (latest - first - GAP)];
 }
 
@@ -30,14 +30,14 @@ function times(rng, n, latest) {
 export function podSchedule(seedKey) {
   const rng = rngFor(seedKey, "pods");
   return PODS_PER_TIER.map((n, ti) => {
-    const ats = times(rng, n, TIER_SECONDS - SURGE_SECONDS - POD.life);
+    const ats = times(rng, n, OPEN_SECONDS, BUILD_END);
     return ats.map((at, index) => ({ tier: ti + 1, index, at, candidates: candidatesFor(rng) }));
   });
 }
 
 export const endlessPod = (seedKey, tier) => {
   const rng = rngFor(seedKey, "endlessPod" + tier);
-  const [at] = times(rng, 1, TIER_SECONDS - POD.life);
+  const [at] = times(rng, 1, AT_MIN, TIER_SECONDS - POD.life);
   return { tier, index: 0, at, candidates: candidatesFor(rng) };
 };
 

@@ -1,20 +1,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, spawnEnemy, startTier, update, ARENA, VIEW } from "../src/world.js";
+import { createWorld, spawnEnemy, startTier, update, ARENA, VIEW, CLEAR_SECONDS } from "../src/world.js";
 import { takePick } from "../src/world.js";
 import { applyDamage } from "../src/combat.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
-import { TIER_SECONDS, FINAL_TIER } from "../src/waves.js";
+import { TIER_SECONDS, FINAL_TIER, OPEN_SECONDS, BUILD_END } from "../src/waves.js";
 import { AUGMENTS } from "../src/augments.js";
 import { rewardOffers } from "../src/offers.js";
 import { CHALLENGE_DEFS, CHALLENGE_TYPES, EVENT_MAX, challengeSchedule, startChallenge, tickChallenge, endTierChallenge } from "../src/challenges.js";
+import { skipCue } from "./skip-cue.js";
 
 const DT = 1 / 60;
 const idle = { mx: 0, my: 0, dash: false };
 const make = (key = "2026-10-24") => {
   const day = buildDay(key);
-  return createWorld(day, new Map([["rage-juice", 1]]), rngFor(day.seedKey, "run"));
+  return skipCue(createWorld(day, new Map([["rage-juice", 1]]), rngFor(day.seedKey, "run")));
 };
 const god = (w) => { w.bonusMaxHp = 1e9; update(w, DT, idle); w.player.hp = w.player.maxHp; return w; };
 const run = (w, seconds, input = idle) => { for (let i = 0; i < seconds / DT && w.state === "fight"; i++) update(w, DT, input); };
@@ -42,24 +43,24 @@ test("tier 1 has no events", () => {
 
 test("every scheduled event fits before the surge and rewards are seeded items, over 365 days", () => {
   for (const k of days(365)) challengeSchedule(k).forEach((list, i) => {
-    assert.ok(list.length <= [0, 1, 1, 2, 2][i]);
+    assert.ok(list.length <= [0, 1, 1, 1, 1][i]);
     for (const s of list) {
       assert.equal(s.tier, i + 1);
-      assert.ok(s.at >= 2 && s.at + EVENT_MAX[s.type] <= TIER_SECONDS, `${k} ${s.type} ${s.at}`);
+      assert.ok(s.at >= OPEN_SECONDS && s.at + EVENT_MAX[s.type] <= BUILD_END, `${k} ${s.type} ${s.at}`);
       assert.ok(["pick", "heal", "levelUp"].includes(s.reward));
       if (s.type === "vent") assert.equal(s.reward, "heal");
     }
   });
 });
 
-test("tiers 4-5 events are at least EVENT_MAX+5 apart and end before tier end", () => {
-  let pairs = 0;
+test("event durations are at most 12 s and tiers 4-5 get at most one event", () => {
+  for (const t of Object.values(EVENT_MAX)) assert.ok(t <= 12);
+  let some = 0;
   for (const k of days(365)) for (const list of challengeSchedule(k).slice(3)) {
-    if (list.length === 2) pairs++;
-    for (let i = 1; i < list.length; i++) assert.ok(list[i].at >= list[i - 1].at + EVENT_MAX[list[i - 1].type] + 5, `${k}`);
-    for (const s of list) assert.ok(s.at + EVENT_MAX[s.type] <= TIER_SECONDS);
+    assert.ok(list.length <= 1);
+    some += list.length;
   }
-  assert.ok(pairs > 0, "some tier-4/5 schedule has two events");
+  assert.ok(some > 0);
 });
 
 test("across 365 days every type appears and tiers 2-3 always have one", () => {
@@ -114,13 +115,13 @@ test("noDash: a dash after start fails it; 12 s without one wins", () => {
 
 test("untouched resets when hurt", () => {
   const w = quiet("untouched");
-  run(w, 5);
+  run(w, 3);
   w.lastHurtT = w.t;
   update(w, DT, idle);
   assert.ok(w.challenge.progress < 0.1);
   run(w, 7);
   assert.equal(w.challenge.status, "active");
-  run(w, 2);
+  run(w, 1.5);
   assert.equal(w.challenge.status, "won");
 });
 
@@ -156,9 +157,11 @@ test("a challenge active at tier end fails and is gone next tier", () => {
   w.player.x = 300; w.player.y = 400;
   w.tierT = TIER_SECONDS;
   update(w, DT, idle);
-  assert.equal(w.state, "tierClear");
+  assert.equal(w.cue.kind, "clear");
   assert.equal(w.challenge.status, "failed");
-  startTier(w, 2);
+  update(w, CLEAR_SECONDS, idle);
+  assert.equal(w.state, "tierClear");
+  startTier(w, 2); skipCue(w);
   assert.equal(w.challenge, null);
 });
 
@@ -173,7 +176,7 @@ test("the world starts the tier's scheduled challenge at its seeded time, never 
   let key, spec;
   for (const k of days(365)) { const s = challengeSchedule(k)[1][0]; if (s.type === "noDash") { key = k; spec = s; break; } }
   const w = god(make(key));
-  startTier(w, 2);
+  startTier(w, 2); skipCue(w);
   assert.equal(w.challenges[1][0].at, spec.at);
   assert.equal(w.events.challenge, null);
   while (w.tierT < spec.at - 0.05) { update(w, DT, idle); assert.equal(w.challenge, null); }
@@ -193,10 +196,10 @@ const live = (type, over = {}) => {
   return w;
 };
 
-test("a holdZone that is never held fails at its 14 s limit", () => {
+test("a holdZone that is never held fails at its 12 s limit", () => {
   const w = quiet("holdZone");
   w.player.x = 300; w.player.y = 400;
-  run(w, 13.8);
+  run(w, 11.8);
   assert.equal(w.challenge.status, "active");
   run(w, 0.5);
   assert.equal(w.challenge.status, "failed");
@@ -298,7 +301,7 @@ test("an enemy closer to the drone than the player chases the drone", () => {
 test("no hunt, collector or keepAway entity survives into the next tier", () => {
   for (const type of ["hunt", "collector", "keepAway"]) {
     const w = live(type);
-    startTier(w, 2);
+    startTier(w, 2); skipCue(w);
     assert.equal(w.challenge, null);
     assert.equal(w.vip, null);
     assert.ok(!w.enemies.some((e) => e.type === "marked"));
@@ -319,7 +322,7 @@ test("hunt: the marked enemy spawns at the same position whatever the kill histo
   const spec = challengeSchedule(key).flat().find((s) => s.type === "hunt") ?? { tier: 1, type: "hunt", at: 5, reward: "heal", edge: 2, along: 0.37 };
   assert.ok(spec.along >= 0 && spec.along < 1);
   const pos = (kills) => {
-    const w = createWorld(buildDay(key), new Map(), rngFor(key, "run"));
+    const w = skipCue(createWorld(buildDay(key), new Map(), rngFor(key, "run")));
     for (let i = 0; i < kills; i++) w.spawnRng(); // a different kill-driven spawn history
     startChallenge(w, spec);
     const e = w.enemies.find((x) => x.id === w.challenge.markedId);
@@ -339,7 +342,7 @@ const calm = (key) => {
 test("a late event waits for the active one plus 5 s", () => {
   const w = calm();
   w.challenges = [[], [evSpec("noDash", { at: 0.5 }), evSpec("vent", { at: 1 })]];
-  startTier(w, 2);
+  startTier(w, 2); skipCue(w);
   while (w.tierT < 1) update(w, DT, idle);
   assert.equal(w.challenge.type, "noDash"); // the vent was due at 1 s
   update(w, DT, { mx: 0, my: 0, dash: true });
@@ -354,9 +357,9 @@ test("a late event waits for the active one plus 5 s", () => {
 test("an event that no longer fits after the wait is dropped", () => {
   const w = calm();
   w.challenges = [[], [evSpec("holdZone", { at: 3, zone: { x: 300, y: 600, r: 45 } }), evSpec("noDash", { at: 5 })]];
-  startTier(w, 2);
-  w.player.x = 100; w.player.y = 100; // far from the zone: the holdZone runs its full 14 s and fails at 17
-  while (w.tierT < 24.5 && w.state === "fight") update(w, DT, idle);
+  startTier(w, 2); skipCue(w);
+  w.player.x = 100; w.player.y = 100; // far from the zone: the holdZone runs its full 12 s and fails at 15, so the noDash due at 20 no longer fits
+  while (w.tierT < 24.5 && (w.state === "fight" || w.state === "cue")) update(w, DT, idle);
   assert.equal(w.challenge.type, "holdZone");
   assert.equal(w.challenge.status, "failed");
 });
@@ -389,7 +392,7 @@ test("a pick event won on the tier's last frame does not start a pick", () => {
   w.tierT = TIER_SECONDS - DT / 2;
   w.player.hp = 2;
   update(w, DT, idle);
-  assert.equal(w.state, "tierClear");
+  assert.equal(w.cue.kind, "clear");
   assert.equal(w.pendingPick, null);
   assert.equal(w.player.hp, 3, "paid as a 30% heal");
   assert.equal(w.challenge.reward, "heal");

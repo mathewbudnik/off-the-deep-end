@@ -9,10 +9,11 @@ import { landPod } from "../src/pods.js";
 import { TIER_SECONDS } from "../src/waves.js";
 import { podOffers } from "../src/offers.js";
 import { draw, computeView, challengeHudText, breachPoints, breachFrame, edgeArrows } from "../src/render/draw.js";
+import { skipCue } from "./skip-cue.js";
 
 const make = () => {
   const day = buildDay("2026-10-24");
-  return createWorld(day, new Map(), rngFor(day.seedKey, "run"));
+  return skipCue(createWorld(day, new Map(), rngFor(day.seedKey, "run")));
 };
 const spec = (type) => ({ tier: 1, type, at: 5, reward: "heal", zone: { x: 100, y: 200, r: 45 }, edge: 0,
   canisters: [{ x: 50, y: 60 }, { x: 80, y: 90 }, { x: 120, y: 60 }, { x: 200, y: 300 }],
@@ -69,7 +70,7 @@ test("challengeHudText gives the right title and ring for each type", () => {
   const at = (type, f) => { const v = make(); startChallenge(v, spec(type)); f?.(v, v.challenge); return challengeHudText(v); };
   let h = at("holdZone", (v, c) => { c.progress = 3; });
   assert.equal(h.title, CHALLENGE_DEFS.holdZone.label); assert.equal(h.detail, undefined);
-  assert.equal(h.reward, "heal"); assert.equal(h.ring, 0.5); assert.equal(h.timeLeft, 14);
+  assert.equal(h.reward, "heal"); assert.equal(h.ring, 0.5); assert.equal(h.timeLeft, 12);
   assert.equal(at("untouched", (v, c) => { c.progress = 4; }).ring, 0.5);
   assert.equal(at("closeCall", (v, c) => { c.progress = 1; }).ring, 0.2);
   assert.equal(at("noDash", (v, c) => { c.t = 6; }).ring, 0.5);

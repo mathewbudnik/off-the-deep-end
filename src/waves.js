@@ -65,7 +65,9 @@
 import { rngFor } from "./rng.js";
 
 export const TIER_SECONDS = 25;
-export const SURGE_SECONDS = 6; // the last seconds of a non-boss floor: the spawn rate doubles
+export const SURGE_SECONDS = 6; // the last seconds of a regular floor: the spawn rate surges
+export const OPEN_SECONDS = 5; // the first seconds of a regular floor: the opening pack, then a low spawn rate, no events
+export const BUILD_END = TIER_SECONDS - SURGE_SECONDS; // the build window is OPEN_SECONDS..BUILD_END (the only time events and pods start)
 export const FINAL_TIER = 6; // the boss floor; floors 1-5 are the regular ones
 export const FINAL_GRACE_SECONDS = 90; // final tier: escalation starts this long after TIER_SECONDS
 export const BOSS_AT = 2;
@@ -112,9 +114,16 @@ function mixFor(key, rng, tier) {
 export function tierPlan(key, tier) {
   const rng = rngFor(key, "waves" + tier);
   const base = 1.0 + 0.35 * (tier - 1);
-  const surge = (t) => (!isBossTier(tier) && t >= TIER_SECONDS - SURGE_SECONDS ? 2 : 1);
+  const grow = (t) => base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS);
+  // Regular floors: x0.6 open, x0.8 rising linearly to x1.3 across the build window, x2.6 in the surge. Boss floors and endless tiers keep the old ramp (no surge).
+  const regular = (t) => {
+    const phase = phaseAt(tier, t);
+    if (phase === "open") return base * 0.6;
+    if (phase === "surge") return base * 2.6;
+    return base * (0.8 + 0.5 * (t - OPEN_SECONDS) / (BUILD_END - OPEN_SECONDS));
+  };
   return {
-    spawnRate: (t) => base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS) * surge(t),
+    spawnRate: tier < FINAL_TIER ? regular : grow,
     mix: mixFor(key, rng, tier),
     lungerRate: (t) => (tier >= lungerFrom(key) ? LUNGER_SHARE * base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS) : 0),
     hpMult: Math.pow(1.65, Math.min(tier, FINAL_TIER) - 1),
@@ -129,6 +138,12 @@ export function bossWave(key, tier) {
 }
 
 export const isBossTier = (tier) => tier === FINAL_TIER || (tier > FINAL_TIER && (tier - FINAL_TIER) % ENDLESS_BOSS_EVERY === 0);
+
+// The floor's arc: "open" (0-5 s), "build" (5-19 s), "surge" (the last 6 s). Boss floors and endless tiers are always "build".
+export function phaseAt(tier, t) {
+  if (tier >= FINAL_TIER) return "build";
+  return t < OPEN_SECONDS ? "open" : t >= BUILD_END ? "surge" : "build";
+}
 
 // Final-tier time backstop: once the final tier's clock passes TIER_SECONDS + FINAL_GRACE_SECONDS (boss still
 // alive), newly spawned enemies get hp and damage multiplied by 2^(seconds past that point / 16), the same

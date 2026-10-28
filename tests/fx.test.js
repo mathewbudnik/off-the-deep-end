@@ -6,10 +6,11 @@ import { rngFor, hash } from "../src/rng.js";
 import { createFx, fxEvents, fxUpdate, fxDraw, CAPS } from "../src/render/fx.js";
 import { sheetNames } from "../src/render/assets.js";
 import { draw, computeView } from "../src/render/draw.js";
+import { skipCue } from "./skip-cue.js";
 
 const make = () => {
   const day = buildDay("2026-10-24");
-  return createWorld(day, new Map(), rngFor(day.seedKey, "run"));
+  return skipCue(createWorld(day, new Map(), rngFor(day.seedKey, "run")));
 };
 const fresh = (w) => createFx(hash(w.day.seedKey + "|fx"));
 const kills = (n) => Array.from({ length: n }, (_, i) => ({ x: 20 + (i * 7) % 320, y: 30 + (i * 13) % 580, type: "swarmer", elite: i % 5 === 0 }));

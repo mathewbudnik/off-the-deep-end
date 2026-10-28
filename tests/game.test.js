@@ -5,6 +5,7 @@ import { createStorage } from "../src/storage.js";
 import { FINAL_TIER } from "../src/waves.js";
 import { rewardOffers } from "../src/offers.js";
 import { landPod, tickPod } from "../src/pods.js";
+import { skipCue } from "./skip-cue.js";
 
 const KEY = "2026-10-24";
 const DT = 0.05;
@@ -15,6 +16,7 @@ function started(storage = createStorage()) {
   const g = createGame(KEY, storage);
   g.dive();
   g.release(g.day.draft[0]);
+  skipCue(g.world);
   return g;
 }
 

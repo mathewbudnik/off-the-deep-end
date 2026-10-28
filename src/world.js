@@ -1,8 +1,10 @@
 // World: the deterministic run simulation shared by the browser and the headless balance harness.
 // Uses only the rng passed to createWorld (never Math.random or Date). Fixed-step friendly.
 //
-// update(world, dt, input) with input {mx, my, dash}, mx/my in [-1,1]. state: "fight" | "tierClear" |
-// "pick" | "dead" | "finalClear" | "bossClear"; update does nothing unless state is "fight", so every clock freezes during a pick.
+// update(world, dt, input) with input {mx, my, dash}, mx/my in [-1,1]. state: "fight" | "cue" | "tierClear" |
+// "pick" | "dead" | "finalClear" | "bossClear"; update does nothing unless state is "fight" (or "cue", which only counts its own timer down), so every clock freezes during a pick.
+// "cue" is a presentation pause, world.cue = { kind: "floor" | "event" | "clear", left, total }: the floor card (FLOOR_CARD_SECONDS, from startTier), the 0.5 s event card (as an event starts)
+// and the floor-clear breather (CLEAR_SECONDS; at TIER_SECONDS enemies are removed into world.events.cleared [{x,y,type}], then tierClear). A cue starts only from "fight", picks open only in "fight", and dead wins over a cue.
 // "pick" is a pod pause: world.pendingPick = { source, offers }; the caller resolves it with takePick and sets state back to "fight".
 // Arena is 450x800 logical units (portrait). Enemy count is capped (world.cap, from the tier plan).
 // world.owned is the caller's Map (takePick and pod buys mutate it; stats are rebuilt every frame).
@@ -51,6 +53,7 @@ const PLAYER_HURT = 9, PLAYER_PUSH = 8, SHOT_SPEED = 520, ENEMY_SHOT_SPEED = 180
 const SHOT_RANGE = Math.hypot(ARENA.w, ARENA.h), SHOT_MARGIN = 32;
 const DART_LEN = 18, DART_W = 6; // player dart attack capsule (handoff 4.1); the shot point is its centre
 const DASH_TIME = 0.18, DASH_SPEED = 3.2, IFRAMES = 0.3;
+export const FLOOR_CARD_SECONDS = 2.0, EVENT_CARD_SECONDS = 0.5, CLEAR_SECONDS = 1.5; // cue lengths (not fight time)
 export const HURT_IFRAMES = 1.0, BOSS_TOUCH_HEARTS = 2, HURT_PUSH = 14;
 export const FLINCH_SECONDS = 0.08, KNOCKBACK = 4;
 const HELPER_ORBIT = 40, FLEE_MARGIN = 12;
@@ -95,10 +98,10 @@ export function takePick(world, source, offers, id) {
 export function createWorld(day, owned, rng) {
   const world = {
     day, rng, spawnRng: rngFor(day.seedKey, "spawns"), owned, t: 0, runTime: 0, tier: 1, tierT: 0, endless: false, endlessT: 0, bossesBeaten: 0, state: "fight",
-    tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0,
+    cue: null, tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0,
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
-    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [] },
+    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [] },
     vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, lastHurtT: -Infinity, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null,
     nextId: 1, spawnAcc: 0, lungerAcc: 0, fireT: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
@@ -133,7 +136,7 @@ export function startTier(world, tier) {
     for (const s of OPENING_PACK) spawnEnemy(world, s.type, world.plan.hpMult, world.plan.dmgMult, s.edge, s.along);
   }
   world.player.hp = world.player.maxHp;
-  world.state = "fight";
+  startCue(world, "floor", FLOOR_CARD_SECONDS); // the floor card, last: the opening pack is already placed, nothing moves or spawns until it ends
 }
 
 // Enters an endless tier without touching the field: enemies, shots and any landed pod stay.
@@ -475,7 +478,22 @@ function openPod(world) {
   world.state = "pick";
 }
 
+// A cue is a presentation pause: world.state "cue", no fight time. kind "floor" (floor card) and "event" (event card) end in "fight", "clear" (floor-clear breather) in "tierClear".
+function startCue(world, kind, seconds) {
+  world.cue = { kind, left: seconds, total: seconds };
+  world.state = "cue";
+}
+
+function tickCue(world, dt) {
+  const cue = world.cue;
+  cue.left -= dt;
+  if (cue.left > 0) return;
+  world.cue = null;
+  world.state = cue.kind === "clear" ? "tierClear" : "fight";
+}
+
 export function update(world, dt, input) {
+  if (world.state === "cue") { tickCue(world, dt); return; }
   if (world.state !== "fight") return;
   advance(world, dt, input);
   openPod(world);
@@ -483,10 +501,10 @@ export function update(world, dt, input) {
   payLostEventPick(world);
 }
 
-// A pick won on the tier's last frame (state is already tierClear, so no pick can open) is paid as a heal and the event's reward says so.
+// A pick won on the tier's last frame (state is already the clear cue, so no pick can open) is paid as a heal and the event's reward says so.
 function payLostEventPick(world) {
   const c = world.eventPickDue;
-  if (!c || world.state !== "tierClear") return;
+  if (!c || world.cue?.kind !== "clear") return;
   world.eventPickDue = null;
   c.reward = "heal"; applyHeal(world);
 }
@@ -509,7 +527,7 @@ function scheduleEvents(world) {
   const at = Math.max(spec.at, c ? c.endT + EVENT_GAP : 0);
   if (world.tierT < at) return;
   world.eventNext++;
-  if (at + EVENT_MAX[spec.type] <= EVENT_END_LIMIT) startChallenge(world, spec);
+  if (at + EVENT_MAX[spec.type] <= EVENT_END_LIMIT) { startChallenge(world, spec); startCue(world, "event", EVENT_CARD_SECONDS); }
   else world.eventNext = specs.length;
 }
 
@@ -544,7 +562,7 @@ function advance(world, dt, input) {
   if (d.length > EVENT_CAP) d.splice(0, d.length - EVENT_CAP);
   for (const l of [world.events.kills, world.events.dash, world.events.layerBreak, world.events.heal, world.events.hurt]) if (l.length > EVENT_CAP_SMALL) l.splice(0, l.length - EVENT_CAP_SMALL);
   if (world.killLog.length > KILL_LOG_CAP) world.killLog.splice(0, world.killLog.length - KILL_LOG_CAP);
-  if (world.player.hp <= 0) { world.player.hp = 0; world.state = "dead"; return; }
+  if (world.player.hp <= 0) { world.player.hp = 0; world.cue = null; world.state = "dead"; return; } // dead always wins over a cue started this frame
   const bossDown = world.bossSpawned && !world.enemies.some((e) => e.type === "boss");
   if (world.endless) {
     if (isBossTier(world.tier)) {
@@ -557,7 +575,10 @@ function advance(world, dt, input) {
   if (world.tierT < TIER_SECONDS) return;
   if (world.tier < FINAL_TIER) {
     endTierChallenge(world);
-    world.tiersSurvived++; world.state = "tierClear";
+    world.tiersSurvived++;
+    world.events.cleared = world.enemies.map((e) => ({ x: e.x, y: e.y, type: e.type })); // the breather pops them: no kills, xp or heals
+    world.enemies = []; world.shots = []; world.enemyShots = []; world.pod = null;
+    startCue(world, "clear", CLEAR_SECONDS);
   } else if (bossDown) {
     world.clearTime = world.runTime; world.bossesBeaten = 1; world.state = "finalClear";
     clearField(world); // nothing stays drawn behind the final-choice overlay

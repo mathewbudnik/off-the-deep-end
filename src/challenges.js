@@ -1,7 +1,7 @@
-// Chaos events (the file keeps its challenges name): up to two seeded timed events per regular floor, one at a time, floor 1 none.
+// Chaos events (the file keeps its challenges name): at most one seeded timed event per regular floor (floors 2-5), floor 1 none.
 // challengeSchedule(seedKey) -> Spec[][], index i = tier i+1 (tiers 1-5). Spec = { tier, type, at, reward: "pick" | "heal" | "levelUp", ...params }.
-// An event is dropped from the schedule if it could not end by TIER_SECONDS, so it may run into the surge (EVENT_MAX is each type's max duration), and the
-// second one starts at least EVENT_MAX + 5 s after the first. At runtime world.js postpones a due event until EVENT_GAP s after the active one ends.
+// An event starts no earlier than OPEN_SECONDS and must end by BUILD_END (EVENT_MAX is each type's max duration, at most 12 s), so it never runs into the surge.
+// world.js starts it behind a 0.5 s event card (a cue, not fight time). At runtime world.js postpones a due event until EVENT_GAP s after the active one ends.
 // Runtime: world.challenge = null | { ...spec, status: "active" | "won" | "failed", progress, t, startT, endT, dashes0 }.
 // A finished event stays as a record until the tier ends. Winning pays its reward: heal +1 heart, levelUp +1 on a seeded owned augment below L3,
 // pick sets world.eventPickDue (world.js opens the "BONUS PICK" reel after the frame's tier-end check, like a pod).
@@ -14,7 +14,7 @@
 //   the player inside it. It never damages and always wins at 8 s (reward heal).
 // finish removes the marked enemy, canisters and drone, and a failed elite (the vent zone just stops mattering).
 import { rngFor } from "./rng.js";
-import { FINAL_TIER, TIER_SECONDS } from "./waves.js";
+import { BUILD_END, FINAL_TIER, OPEN_SECONDS } from "./waves.js";
 import { ARENA, VIEW, healPlayer, spawnEnemy, takePick } from "./world.js";
 
 export const CHALLENGE_TYPES = ["holdZone", "noDash", "untouched", "hunt", "frenzy", "collector", "closeCall", "keepAway", "elite", "vent"];
@@ -31,11 +31,11 @@ export const CHALLENGE_DEFS = {
   elite: { label: "ELITE!", hpMult: 4, radiusMult: 1.4, dmgMult: 1.5 },
   vent: { label: "VENT!", r: 55, slow: 0.6, push: 40 },
 };
-export const EVENT_MAX = { holdZone: 14, noDash: 12, untouched: 14, hunt: 12, frenzy: 12, collector: 10, closeCall: 15, keepAway: 10, elite: 12, vent: 8 };
+export const EVENT_MAX = { holdZone: 12, noDash: 12, untouched: 12, hunt: 12, frenzy: 12, collector: 10, closeCall: 12, keepAway: 10, elite: 12, vent: 8 };
 export const EVENT_GAP = 5; // seconds of nothing between two events
-export const EVENT_END_LIMIT = TIER_SECONDS; // an event must be able to end by here (events may run into the surge)
+export const EVENT_END_LIMIT = BUILD_END; // an event must be able to end by here (the surge starts)
 export const REWARDS = ["pick", "heal", "levelUp"];
-const EVENT_START_MIN = 2, EVENTS_PER_TIER = [0, 1, 1, 2, 2];
+const EVENT_START_MIN = OPEN_SECONDS, EVENTS_PER_TIER = [0, 1, 1, 1, 1];
 
 const between = (rng, lo, hi) => lo + rng() * (hi - lo);
 // Ranges below were tuned on the 360x640 arena; scaled lazily (world.js and this module import each other).

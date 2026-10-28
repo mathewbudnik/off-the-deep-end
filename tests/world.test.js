@@ -1,19 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, handleLayerBreaks, takePick, startTier, startEndless, update, spawnEnemy, spawnPoint, ARENA, VIEW } from "../src/world.js";
+import { createWorld, handleLayerBreaks, takePick, startTier, startEndless, update, spawnEnemy, spawnPoint, ARENA, VIEW, CLEAR_SECONDS } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
 import { TIER_SECONDS, FINAL_TIER, ENDLESS_BOSS_EVERY } from "../src/waves.js";
 import { applyDamage } from "../src/combat.js";
 import { ENEMY_TYPES } from "../src/waves.js";
 import { bossForDay, BOSS_LAYERS, tickBoss } from "../src/bosses.js";
+import { skipCue } from "./skip-cue.js";
 
 const DT = 1 / 60;
 function killBoss(w, boss) { for (let i = 0; i < 3; i++) { applyDamage(w, boss, 1e12, { source: "augment" }); tickBoss(boss.boss, 1); } }
 const idle = { mx: 0, my: 0, dash: false };
 const make = (owned = new Map([["rage-juice", 1], ["smoldering-spit", 1]])) => {
   const day = buildDay("2026-10-24");
-  return createWorld(day, owned, rngFor(day.seedKey, "run"));
+  return skipCue(createWorld(day, owned, rngFor(day.seedKey, "run")));
 };
 // God build: world.bonusMaxHp is added to stats.maxHp every frame, so the player survives everything.
 const god = (w) => { w.bonusMaxHp = 1e9; update(w, DT, idle); w.player.hp = w.player.maxHp; return w; };
@@ -29,8 +30,11 @@ test("two identical worlds stay in lockstep for 600 frames", () => {
 test("a surviving world reaches tierClear after TIER_SECONDS", () => {
   const w = god(make());
   run(w, TIER_SECONDS + 1);
-  assert.equal(w.state, "tierClear");
+  assert.equal(w.state, "cue");
+  assert.equal(w.cue.kind, "clear");
   assert.ok(w.tierT >= TIER_SECONDS);
+  update(w, CLEAR_SECONDS, idle);
+  assert.equal(w.state, "tierClear");
 });
 
 test("kills award xp", () => {
@@ -44,7 +48,7 @@ test("kills award xp", () => {
 test("an unprotected player eventually dies", () => {
   const w = make(new Map());
   for (let tier = 1; tier < FINAL_TIER && w.state !== "dead"; tier++) {
-    startTier(w, tier);
+    startTier(w, tier); skipCue(w);
     run(w, TIER_SECONDS + 1);
   }
   assert.equal(w.state, "dead");
@@ -55,7 +59,7 @@ test("startTier resets the tier clock, heals and clears enemies", () => {
   const w = god(make());
   run(w, 10);
   w.player.hp = 5;
-  startTier(w, 2);
+  startTier(w, 2); skipCue(w);
   assert.equal(w.tier, 2);
   assert.equal(w.tierT, 0);
   assert.equal(w.state, "fight");
@@ -65,7 +69,7 @@ test("startTier resets the tier clock, heals and clears enemies", () => {
 
 test("final tier needs the boss dead for finalClear", () => {
   const w = god(make());
-  startTier(w, FINAL_TIER);
+  startTier(w, FINAL_TIER); skipCue(w);
   run(w, TIER_SECONDS + 5);
   assert.equal(w.state, "fight");
   const boss = w.enemies.find((e) => e.type === "boss");
@@ -115,7 +119,7 @@ test("tier 13 is a boss tier: the counter holds until the boss dies, then state 
 
 test("tier-8 boss sets bossesBeaten to 1", () => {
   const w = god(make());
-  startTier(w, FINAL_TIER);
+  startTier(w, FINAL_TIER); skipCue(w);
   run(w, TIER_SECONDS + 5);
   killBoss(w, w.enemies.find((e) => e.type === "boss"));
   update(w, DT, idle);
@@ -171,7 +175,7 @@ test("ally shots (helpers, clones) scale with their level factor", () => {
 test("final tier always ends: an unkillable boss cannot stall the run past the backstop", () => {
   const w = make(new Map());
   w.bonusMaxHp = 20; // 25 hearts: survives the normal final wave, not the escalation
-  startTier(w, FINAL_TIER);
+  startTier(w, FINAL_TIER); skipCue(w);
   w.player.hp = 1e9;
   const limit = TIER_SECONDS + 90 + 180;
   for (let i = 0; i < (limit + 5) / 0.05 && w.state === "fight"; i++) {
@@ -184,7 +188,7 @@ test("final tier always ends: an unkillable boss cannot stall the run past the b
 
 test("finalClear removes the remaining enemies from the field", () => {
   const w = god(make());
-  startTier(w, FINAL_TIER);
+  startTier(w, FINAL_TIER); skipCue(w);
   god(w);
   w.tierT = TIER_SECONDS;
   w.bossSpawned = true;
@@ -197,7 +201,7 @@ test("finalClear removes the remaining enemies from the field", () => {
 test("enemy count never exceeds world.cap", () => {
   const w = god(make());
   for (let tier = 1; tier <= 3; tier++) {
-    startTier(w, tier);
+    startTier(w, tier); skipCue(w);
     for (let i = 0; i < (TIER_SECONDS + 1) / DT && w.state === "fight"; i++) {
       update(w, DT, idle);
       assert.ok(w.enemies.length <= w.cap, `tier ${tier}: ${w.enemies.length} > ${w.cap}`);
@@ -207,15 +211,15 @@ test("enemy count never exceeds world.cap", () => {
 
 test("a tier opens with burst enemies on its first frame", () => {
   const w = god(make());
-  startTier(w, 2);
+  startTier(w, 2); skipCue(w);
   update(w, DT, idle);
   assert.ok(w.enemies.length >= 5, String(w.enemies.length));
 });
 
 test("spawn positions do not depend on combat rng use", () => {
   const day = buildDay("2026-10-24");
-  const a = createWorld(day, new Map(), rngFor(day.seedKey, "run"));
-  const b = createWorld(day, new Map(), rngFor(day.seedKey, "other"));
+  const a = skipCue(createWorld(day, new Map(), rngFor(day.seedKey, "run")));
+  const b = skipCue(createWorld(day, new Map(), rngFor(day.seedKey, "other")));
   update(a, DT, idle); update(b, DT, idle);
   const pos = (w) => w.enemies.slice(0, 5).map((e) => [e.x, e.y]);
   assert.equal(a.enemies.length >= 5, true);
@@ -232,7 +236,7 @@ test("killLog is trimmed to the last 64 kills", () => {
 
 test("lungers spawn on top of the grunts from lungerFrom on, not instead of them", () => {
   const w = god(make());
-  startTier(w, 4);
+  startTier(w, 4); skipCue(w);
   w.cap = 1000;
   run(w, 10);
   assert.ok(w.enemies.some((e) => e.type === "lunger"));
@@ -243,7 +247,7 @@ test("a tier start sets world.tierStartT to world.t, also for an endless tier ro
   const w = make();
   assert.equal(w.tierStartT, w.t);
   run(w, 2);
-  startTier(w, 2);
+  startTier(w, 2); skipCue(w);
   assert.equal(w.tierStartT, w.t);
   assert.ok(w.t > 0);
   w.t += 5;
@@ -403,7 +407,7 @@ test("shot metadata starts empty and advances only on actual player fire", () =>
   assert.equal(w.lastShotT, w.t);
   assert.ok(w.lastShotT > firstT);
   const n = w.shotN, t = w.lastShotT;
-  startTier(w, 2);
+  startTier(w, 2); skipCue(w);
   assert.equal(w.shotN, n, "tier change preserves the run counter");
   assert.equal(w.lastShotT, t);
   w.state = "tierClear";
@@ -753,7 +757,7 @@ import { bossLayerMultiplier, buildElements } from "../src/combat.js";
 
 const bossWorld = (owned) => {
   const w = god(make(owned ?? new Map()));
-  startTier(w, FINAL_TIER);
+  startTier(w, FINAL_TIER); skipCue(w);
   run(w, TIER_SECONDS + 5);
   const boss = w.enemies.find((e) => e.type === "boss");
   assert.ok(boss, "boss spawned");

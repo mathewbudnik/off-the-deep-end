@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PALETTE } from "../src/render/palette.js";
+import { skipCue } from "./skip-cue.js";
 
 test("PALETTE has the art-spec hexes", () => {
   assert.equal(PALETTE.hero.main, "#7CF5D0");
@@ -209,7 +210,7 @@ const livingBoss = { id: 1, type: "boss", hp: 100 };
 test("freezeForFrame gives 60 ms only to direct hits on the actual boss/elite enemy type", () => {
   const day = buildDay("2026-10-25"), state = { until: 0, lastAt: -1 };
   for (const type of Object.keys(ENEMY_TYPES)) {
-    const w = createWorld(day, new Map(), mulberry(1));
+    const w = skipCue(createWorld(day, new Map(), mulberry(1)));
     const e = spawnEnemy(w, type, 1, 1);
     resolveHit({ stats: w.stats, owned: w.owned, rng: w.rng }, e, 1, w);
     const next = freezeForFrame(state, w.events.kills, w.events.damage, w.enemies, 10);
@@ -241,7 +242,7 @@ test("freezeForFrame ignores player hurt, nonpositive damage, and indirect damag
 test("freezeForFrame ignores real augment and reaction burn ticks on a living boss", () => {
   const day = buildDay("2026-10-25"), state = { until: 0, lastAt: -1 };
   for (const source of ["augment", "reaction"]) {
-    const w = createWorld(day, new Map(), mulberry(1));
+    const w = skipCue(createWorld(day, new Map(), mulberry(1)));
     const e = spawnEnemy(w, "boss", 1, 1);
     delete e.boss; // layerless, so the burn tick is a plain 1 damage
     e.status.burn = { dps: 10, life: 2, acc: 0, source };
