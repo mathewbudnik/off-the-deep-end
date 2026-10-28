@@ -223,3 +223,43 @@ test("applyDamage stamps hitT with world.t on a hit, but not on a status tick", 
   applyDamage(w, e, 1, { source: "augment", tick: true });
   assert.equal(e.hitT, 3.5);
 });
+
+// --- quick fixes: shared on-kill heal cooldown, reaction damage cap ---
+const opera = () => makeWorld({ owned: ["fountain-fangs", "immortal-meat-pact"], rng: ALWAYS, enemies: [] });
+
+test("lifeNova kills within 8 s heal at most 1 heart; a kill after 8 s heals again", () => {
+  const w = opera();
+  w.player.hp = 3; w.player.maxHp = 10;
+  const kill = (t) => { w.t = t; const e = enemy("k" + t, 400, 400, { hp: 1 }); w.enemies.push(e); onKill(w, e); };
+  for (const t of [0, 1, 2, 3, 4, 5, 6, 7]) kill(t);
+  assert.equal(w.player.hp, 4, "one heart in the burst (fountain-fangs heal count not yet reached)");
+  kill(8.5);
+  assert.equal(w.player.hp, 5);
+});
+
+test("heal-on-kill augment keeps its count while the cooldown runs, then heals on the next kill", () => {
+  const w = makeWorld({ owned: ["fountain-fangs"], rng: NEVER });
+  w.player.hp = 3; w.player.maxHp = 10;
+  w.lastKillHealT = 0;
+  const kill = (t) => { w.t = t; const e = enemy("k" + t + "-" + w.enemies.length, 400, 400, { hp: 1 }); w.enemies.push(e); onKill(w, e); };
+  for (let i = 0; i < 9; i++) kill(1 + i * 0.1); // count reaches 8 inside the cooldown
+  assert.equal(w.player.hp, 3);
+  kill(9);
+  assert.equal(w.player.hp, 4);
+});
+
+test("a reaction hit deals at most 50% of a normal enemy's max hp; a second kills it", () => {
+  const t = enemy("a", 50, 0);
+  const w = makeWorld({ enemies: [t] });
+  applyDamage(w, t, 9999, { source: "reaction", reactionId: "r", colour: "#fff" });
+  assert.equal(t.hp, 50);
+  applyDamage(w, t, 9999, { source: "reaction", reactionId: "r", colour: "#fff" });
+  assert.ok(t.dead);
+});
+
+test("non-reaction damage is not capped", () => {
+  const t = enemy("a", 50, 0);
+  const w = makeWorld({ enemies: [t] });
+  applyDamage(w, t, 80, { source: "hit" });
+  assert.equal(t.hp, 20);
+});

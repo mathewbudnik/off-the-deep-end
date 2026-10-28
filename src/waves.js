@@ -51,6 +51,10 @@
 //       Before (hp 1.65, boss x8): clear random 8.9% / firstCard 15.6% / synergy 27.8%; median synergy clear 204 s.
 //       Final: tier hp growth 1.65 -> 1.70, BOSS_HP_MULT 8 -> 7 (hp 1.70 alone: synergy 20% but a 211 s median; 1.75: 13% / 218 s; spawn base slope 0.40/0.45 only moved noise).
 //       After: clear random 10% / firstCard 16.7% / synergy 22.2%; median synergy clear 201 s; random floor 1 deaths 0%.
+//   Quick fixes round 2 (kill-heal 8 s cooldown, swarmer 90 / lunger 65, reaction hits capped at 50% max hp): same 90 runs.
+//       Before retune: clear random 5.6% / firstCard 8.9% / synergy 14.4%; median synergy clear 183 s.
+//       Final: tier hp growth 1.70 -> 1.68, BOSS_HP_MULT 7 -> 7.5 (hp alone pushed the clear under 180 s).
+//       After: clear random 5.6% / firstCard 6.7% / synergy 21.1%; median synergy clear 191 s; random floor 1 deaths 0%.
 // Waves: tier plans, boss waves and endless pressure. Pure data plus rate functions.
 //
 // Shapes (documented decision):
@@ -82,9 +86,9 @@ const LUNGER_SHARE = 0.4; // lunger spawns per second as a share of the grunt ra
 // Mutant colours from the art-spec palette (src/render/palette.js): muted violets and greys, never mint or warm.
 // radius is the hurtbox (shots, contact); push is the pushbox (separation, defaults to radius); lunge.cone is the lunge reach (handoff 4.1).
 export const ENEMY_TYPES = {
-  swarmer: { hp: 25, speed: 75, damage: 8, radius: 10, push: 9, xp: 1, colour: "#6F5A86" },
+  swarmer: { hp: 25, speed: 90, damage: 8, radius: 10, push: 9, xp: 1, colour: "#6F5A86" },
   runner: { hp: 18, speed: 115, damage: 6, radius: 8, push: 7, xp: 2, colour: "#5E6B8A" },
-  lunger: { hp: 30, speed: 55, damage: 6, radius: 14, push: 12, xp: 3, colour: "#9C93B5", lunge: { range: 140, windup: 0.6, speed: 430, time: 0.32, recover: 0.9, damage: 22, cone: 26 } },
+  lunger: { hp: 30, speed: 65, damage: 6, radius: 14, push: 12, xp: 3, colour: "#9C93B5", lunge: { range: 140, windup: 0.6, speed: 430, time: 0.32, recover: 0.9, damage: 22, cone: 26 } },
   marked: { hp: 120, speed: 70, damage: 0, radius: 11, xp: 5, colour: "#B08F8A", flees: true },
   boss: { hp: 900, speed: 45, damage: 25, radius: 34, xp: 50, colour: "#4D3F63" },
 };
@@ -130,8 +134,8 @@ export function tierPlan(key, tier) {
     spawnRate: tier < FINAL_TIER ? regular : grow,
     mix: mixFor(key, rng, tier),
     lungerRate: (t) => (tier >= lungerFrom(key) ? LUNGER_SHARE * base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS) : 0),
-    hpMult: Math.pow(1.70, Math.min(tier, FINAL_TIER) - 1),
-    dmgMult: Math.pow(1.12, Math.min(tier, FINAL_TIER) - 1),
+    hpMult: Math.pow(1.68, Math.min(tier, FINAL_TIER) - 1),
+    dmgMult: Math.pow(1.68, Math.min(tier, FINAL_TIER) - 1),
     cap: Math.min(20, 12 + 2 * (tier - 1)),
     burst: 5,
   };

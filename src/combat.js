@@ -30,6 +30,17 @@ import { healPlayer } from "./world.js";
 const CHAIN_RANGE = 120, SPLIT_RANGE = 100, PIERCE_RANGE = 90, BOUNCE_RANGE = 150, LIGHTNING_RANGE = 250, BURST_RANGE = 200;
 const BEAM_WIDTH = 8, TRAIL_RADIUS = 24, PULL_SPEED = 60;
 
+// On-kill heals (lifeNova reaction, heal-on-kill augments) share one cooldown of fight time.
+export const KILL_HEAL_GAP = 8;
+// One reaction hit does at most this share of a normal enemy's max hp (bosses are exempt).
+export const REACTION_HP_CAP = 0.5;
+function killHeal(world) {
+  if (world.t - (world.lastKillHealT ?? -Infinity) < KILL_HEAL_GAP) return false;
+  world.lastKillHealT = world.t;
+  healPlayer(world, 1);
+  return true;
+}
+
 const alive = (e) => !e.dead && e.hp > 0;
 const dist = (e, x, y) => Math.hypot(e.x - x, e.y - y);
 const roll = (rng, chance) => chance === undefined || rng() < chance;
@@ -87,6 +98,7 @@ function applyBossDamage(world, enemy, amount, meta) {
 export function applyDamage(world, enemy, amount, meta = {}) {
   if (!alive(enemy)) return null;
   if (enemy.boss) return applyBossDamage(world, enemy, amount, meta);
+  if (meta.source === "reaction") amount = Math.min(amount, (enemy.maxHp ?? enemy.hp) * REACTION_HP_CAP);
   const ev = { targetId: enemy.id, amount, crit: !!meta.crit, source: meta.source || "augment", x: enemy.x, y: enemy.y };
   if (meta.element) ev.element = meta.element;
   if (meta.tick) ev.tick = true;
@@ -141,7 +153,7 @@ function fireReactions(world, owned, stats, rng, on, ox, oy, dir) {
         blast((t) => applyBurn(t, e.dps * f, e.dur, meta));
         world.effects.push({ kind: "zone", x: ox, y: oy, radius: e.radius, dps: e.dps * f, life: e.dur, acc: 0, ...meta });
         break;
-      case "lifeNova": blast(); healPlayer(world, 1); break;
+      case "lifeNova": blast(); killHeal(world); break;
       case "lightning": for (const t of nearby(world, ox, oy, LIGHTNING_RANGE).slice(0, e.n)) applyDamage(world, t, dmg, meta); break;
       case "burst": for (const t of nearby(world, ox, oy, BURST_RANGE).slice(0, e.n)) applyDamage(world, t, dmg, meta); break;
       case "beam": {
@@ -223,7 +235,7 @@ export function onKill(world, enemy) {
         break;
       case "heal": { // +1 heart every N kills, counted per augment (higher level, smaller N)
         const hk = (world.healKills ??= new Map()), n = (hk.get(id) ?? 0) + 1;
-        if (n >= Math.max(1, Math.round(h.every / f))) { hk.set(id, 0); healPlayer(world, 1); } else hk.set(id, n);
+        if (n >= Math.max(1, Math.round(h.every / f)) && killHeal(world)) hk.set(id, 0); else hk.set(id, n);
         break;
       }
       case "helper":

@@ -247,3 +247,9 @@ test('hurtboxes and pushboxes match handoff 4.1', () => {
   assert.deepEqual(box('lunger'), [14, 12]);
   assert.equal(ENEMY_TYPES.lunger.lunge.cone, 26);
 });
+
+test('early enemies: swarmer 90, lunger 65, runner stays 115', () => {
+  assert.equal(ENEMY_TYPES.swarmer.speed, 90);
+  assert.equal(ENEMY_TYPES.lunger.speed, 65);
+  assert.equal(ENEMY_TYPES.runner.speed, 115);
+});
