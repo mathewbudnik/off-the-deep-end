@@ -43,7 +43,7 @@
 //       FINAL 2.2% / 11% / 6.7%; median augments (tier 6+) 10 / 10 / 6. Only hpMult changed (final-tier hp x1.42^7).
 //   Fast-loop retune (Task 14; 25 s floors, 3-card reels, pods, synergy/firstCard/random strategies; seeds 1-3 x 30 days = 90 runs per strategy, dt 1/20).
 //       The untouched numbers (base 1.0 + 0.15/tier, hp 1.42^, boss x1) gave clear random 21% / firstCard 36% / synergy 57% and a 150 s clear (the boss died inside the floor clock).
-//       Final: spawn base 1.0 + 0.35 per tier, hpMult 1.65^(tier-1), dmgMult 1.12^ (unchanged), boss hp x8 (world.js BOSS_HP_MULT), LAYER_RESIST 0.5, event rewards unchanged.
+//       Final: spawn base 1.0 + 0.35 per tier, hpMult 1.65^(tier-1) (since retuned, see below), dmgMult 1.12^ (unchanged), boss hp x8 (world.js BOSS_HP_MULT, since retuned), LAYER_RESIST 0.5, event rewards unchanged.
 //       Measured: clear random 3.3% / firstCard 8.9% / synergy 14.4%; median clear time 196 s (synergy); median distinct augments of tier-5+ synergy runs 9;
 //       god build dies in endless before 600 s. Sweeps that failed: base 1.5+0.25 / hp 1.5 (synergy 47%); hp 1.6 + boss x8 + base 1.5 (random 1.7% but 27% of runs die in floor 2);
 //       reward weights pick 1 / heal 2 / levelUp 2 made synergy stronger (24%, 11 augments), reverted.
@@ -51,10 +51,10 @@
 //       Before (hp 1.65, boss x8): clear random 8.9% / firstCard 15.6% / synergy 27.8%; median synergy clear 204 s.
 //       Final: tier hp growth 1.65 -> 1.70, BOSS_HP_MULT 8 -> 7 (hp 1.70 alone: synergy 20% but a 211 s median; 1.75: 13% / 218 s; spawn base slope 0.40/0.45 only moved noise).
 //       After: clear random 10% / firstCard 16.7% / synergy 22.2%; median synergy clear 201 s; random floor 1 deaths 0%.
-//   Quick fixes round 2 (kill-heal 8 s cooldown, swarmer 90 / lunger 65, reaction hits capped at 50% max hp): same 90 runs.
+//   Quick fixes round 2 (kill-heal 8 s cooldown that only starts on a real heal, swarmer 90 / lunger 65, reaction hits capped at 50% max hp): same 90 runs.
 //       Before retune: clear random 5.6% / firstCard 8.9% / synergy 14.4%; median synergy clear 183 s.
-//       Final: tier hp growth 1.70 -> 1.68, BOSS_HP_MULT 7 -> 7.5 (hp alone pushed the clear under 180 s).
-//       After: clear random 5.6% / firstCard 6.7% / synergy 21.1%; median synergy clear 191 s; random floor 1 deaths 0%.
+//       Current: tier hp growth 1.70 -> 1.68, BOSS_HP_MULT 7 -> 7.5 (hp alone pushed the clear under 180 s); dmgMult stays 1.12^(tier-1).
+//       After: clear random 5.6% / firstCard 7.8% / synergy 20.0%; median synergy clear 191 s; random floor 1 deaths 0%.
 // Waves: tier plans, boss waves and endless pressure. Pure data plus rate functions.
 //
 // Shapes (documented decision):
@@ -135,7 +135,7 @@ export function tierPlan(key, tier) {
     mix: mixFor(key, rng, tier),
     lungerRate: (t) => (tier >= lungerFrom(key) ? LUNGER_SHARE * base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS) : 0),
     hpMult: Math.pow(1.68, Math.min(tier, FINAL_TIER) - 1),
-    dmgMult: Math.pow(1.68, Math.min(tier, FINAL_TIER) - 1),
+    dmgMult: Math.pow(1.12, Math.min(tier, FINAL_TIER) - 1),
     cap: Math.min(20, 12 + 2 * (tier - 1)),
     burst: 5,
   };

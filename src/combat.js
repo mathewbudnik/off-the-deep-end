@@ -36,8 +36,8 @@ export const KILL_HEAL_GAP = 8;
 export const REACTION_HP_CAP = 0.5;
 function killHeal(world) {
   if (world.t - (world.lastKillHealT ?? -Infinity) < KILL_HEAL_GAP) return false;
+  if (healPlayer(world, 1) <= 0) return false; // a no-op heal at full hearts does not burn the cooldown
   world.lastKillHealT = world.t;
-  healPlayer(world, 1);
   return true;
 }
 

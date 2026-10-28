@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { resolveHit, onKill, onDash, tickEffects, applyDamage } from "../src/combat.js";
 import { buildStats } from "../src/augments.js";
+import { createBoss } from "../src/bosses.js";
 
 const ALWAYS = () => 0; // every proc/crit roll succeeds
 const NEVER = () => 0.99; // every chance roll fails
@@ -14,7 +15,7 @@ function enemy(id, x, y, extra = {}) {
 function makeWorld({ owned = [], enemies = [], rng = NEVER, stats = {} } = {}) {
   const map = new Map(owned.map((o) => (Array.isArray(o) ? o : [o, 1])));
   return {
-    t: 0,
+    t: 0, lastKillHealT: -Infinity,
     rng,
     player: { x: 0, y: 0, hp: 50, maxHp: 100, xp: 0, level: 1 },
     owned: map,
@@ -262,4 +263,23 @@ test("non-reaction damage is not capped", () => {
   const w = makeWorld({ enemies: [t] });
   applyDamage(w, t, 80, { source: "hit" });
   assert.equal(t.hp, 20);
+});
+
+test("a heal at full hearts does not burn the kill-heal cooldown or the augment count", () => {
+  const w = makeWorld({ owned: ["fountain-fangs"], rng: NEVER });
+  w.player.hp = w.player.maxHp = 10;
+  const kill = (t, id) => { w.t = t; const e = enemy(id, 400, 400, { hp: 1 }); w.enemies.push(e); onKill(w, e); };
+  for (let i = 0; i < 8; i++) kill(1, "f" + i);
+  assert.equal(w.lastKillHealT, -Infinity);
+  w.player.hp = 5;
+  kill(1.5, "g");
+  assert.equal(w.player.hp, 6, "heals right away; the full-hp attempt cost nothing");
+});
+
+test("bosses are not capped by the 50% reaction cap", () => {
+  const w = makeWorld({ rng: NEVER });
+  const b = { id: "b", type: "boss", x: 50, y: 0, radius: 30, status: {}, boss: createBoss("sentinel", 1, 1000) };
+  b.hp = b.boss.hp; b.maxHp = b.boss.maxHp; w.enemies.push(b);
+  const ev = applyDamage(w, b, 9000, { source: "reaction", reactionId: "r", colour: "#fff" });
+  assert.equal(ev.amount, 9000 * 0.5, "only the layer resist applies"); // 4500 > 50% of the 1000-hp-scaled boss, so no cap
 });

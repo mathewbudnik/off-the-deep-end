@@ -253,3 +253,7 @@ test('early enemies: swarmer 90, lunger 65, runner stays 115', () => {
   assert.equal(ENEMY_TYPES.lunger.speed, 65);
   assert.equal(ENEMY_TYPES.runner.speed, 115);
 });
+
+test('dmgMult grows 1.12 per floor (independent of hpMult)', () => {
+  assert.ok(Math.abs(tierPlan(KEY, 3).dmgMult - 1.12 ** 2) < 1e-9);
+});
