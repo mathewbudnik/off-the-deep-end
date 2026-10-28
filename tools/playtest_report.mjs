@@ -6,12 +6,14 @@
 //   node tools/playtest_report.mjs            full run (~10 min), writes docs/playtests/<date>-playtest-report.md
 //   node tools/playtest_report.mjs --quick    smoke run (~1 min), same report shape with fewer days and seeds
 //   --out <path>                              write somewhere else
+//   Next to the .md it writes a .json summary; diff two with tools/playtest_compare.mjs.
 //   --harness-bot                             use the plain harness autopilot (ignores hunt, elite, drone and close-call goals), as tests/balance.test.js does
 //
 // Scenarios: baseline (3 strategies x days x seeds), every augment as a forced first pick, every pair of the top 10 first picks,
 // every reaction pair, each event type forced on floors 2-5, and endless to 600 s (mythic L3 build, with and without god mode).
 // Regular runs stop at the final choice (no endless) so clear rates match tests/balance.test.js.
 import { writeFileSync, mkdirSync } from "node:fs";
+import { execSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createGame } from "../src/game.js";
@@ -367,6 +369,41 @@ P("## Notes for readers", "",
   HARNESS_BOT ? "- The plain autopilot only walks toward holdZone circles, collector canisters and wanted pods, so hunt, elite, keepAway and closeCall win rates measure a bot that ignores the goal." : "- Event goals are simple pulls toward the target; the bot does not plan routes or body-block for the drone, so low event win rates still need a human check.",
   "- Kill-heal on-kill effects share one 8 s cooldown (combat.js KILL_HEAL_GAP), which caps hearts healed per minute.", "");
 
+// ---------- JSON summary (read by tools/playtest_compare.mjs) ----------
+const num = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : null);
+const runStats = (rs) => ({
+  runs: rs.length, clear: num(clearRate(rs)), meanFloor: num(mean(rs.map((r) => r.tierReached))), deaths: deathsByFloor(rs),
+  medianClearS: num(med(rs.filter((r) => r.cleared).map((r) => r.clearTime))), healPerMin: num(perMin(rs, "healed")), hurtPerMin: num(perMin(rs, "hurt")),
+  share: Object.fromEntries(Object.entries(share(rs)).map(([k, v]) => [k, num(v)])),
+});
+let commit = null;
+try { commit = execSync("git rev-parse --short HEAD", { cwd: ROOT }).toString().trim(); } catch { /* not a git checkout */ }
+const summary = {
+  date: DATE, commit, quick: QUICK, harnessBot: HARNESS_BOT, runs: all.length,
+  baseline: Object.fromEntries(Object.entries(base).map(([s, rs]) => [s, runStats(rs)])),
+  boss: Object.fromEntries(["sentinel", "hive_mother", "prism_core"].map((strain, i) => {
+    const [, runs, reached, killed, ttk] = bossRows[i];
+    return [strain, { runs, reached, killed: num(parseFloat(killed) / 100), medianTTK: num(parseFloat(ttk)), diedOnF6: bossRows[i][9] }];
+  })),
+  firstPick: Object.fromEntries(first.map((x) => [x.id, runStats(x.runs)])),
+  reactions: Object.fromEntries(reacts.map(({ r, runs }) => [r.id, {
+    ...runStats(runs), ownShare: num(sum(runs.map((x) => x.reactionDmg[r.id] || 0)) / (sum(runs.map((x) => sum(Object.values(x.dmg)))) || 1)),
+  }])),
+  events: Object.fromEntries(events.map(({ type, runs }) => {
+    const ev = runs.flatMap((r) => r.events), dur = sum(ev.map((x) => x.dur)) / 60 || 1;
+    return [type, { events: ev.length, won: num(rate(ev, (x) => x.status === "won")), diedDuring: ev.filter((x) => x.status === "died").length, hurtPerMin: num(sum(ev.map((x) => x.hurt)) / dur), runClear: num(clearRate(runs)) }];
+  })),
+  endless: Object.fromEntries([["mortal", endlessMortal], ["god", endlessGod], ["godDrafted", endlessGodPlain]].map(([k, rs]) => [k, {
+    runs: rs.length, minEndlessS: num(Math.min(...rs.map((r) => r.endlessT))), maxEndlessS: num(Math.max(...rs.map((r) => r.endlessT))),
+    maxTier: Math.max(...rs.map((r) => r.tierReached)), maxEnemies: Math.max(...rs.map((r) => r.maxEnemies)),
+  }])),
+  outliers: {
+    broken: broken.map((r) => `${r.scenario} ${r.key} s${r.seed}`), neverDie: neverDie.map((x) => x.label), hotFirst: firstHot.map((x) => x.id),
+    alwaysEarly: alwaysEarly.map((x) => x.id), deadReactions: deadReacts.map((x) => x.r.id), lopsidedEvents: lopsided.map((e) => e.type), endlessStalls: stalls,
+  },
+};
+
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, L.join("\n"));
-log("wrote " + OUT);
+writeFileSync(OUT.replace(/\.md$/, "") + ".json", JSON.stringify(summary, null, 1) + "\n");
+log("wrote " + OUT + " and its .json summary");
