@@ -27,7 +27,7 @@
 //
 // Helpers (orbit the player) and clones (stand where dashed) shoot the nearest enemy at half fire
 // rate as instant "augment" hits via applyDamage, so they never trigger onHit hooks.
-// facing is the dart heading: moveFacing (last swim direction), bent onto an enemy within ±25° of it.
+// facing is the unit vector to the nearest living enemy (kept when none is alive); darts fly straight along it at fire time, no homing. moveFacing is the last swim direction (dash, camera).
 // shotN counts valid player shots across tiers; lastShotT is their latest world.t (-Infinity before firing).
 // world.bonusMaxHp (default 0) is added to stats.maxHp each frame: a test/harness hook for god builds.
 import { rngFor } from "./rng.js";
@@ -50,7 +50,6 @@ const PLAYER_HURT = 9, PLAYER_PUSH = 8, SHOT_SPEED = 520, ENEMY_SHOT_SPEED = 180
 // One arena diagonal bounds flight time; the margin allows hits on enemies entering at an edge.
 const SHOT_RANGE = Math.hypot(ARENA.w, ARENA.h), SHOT_MARGIN = 32;
 const DART_LEN = 18, DART_W = 6; // player dart attack capsule (handoff 4.1); the shot point is its centre
-const AIM_CONE_COS = Math.cos((25 * Math.PI) / 180); // Paradigm 2 front-arc magnetism: ±25° of the swim heading
 const DASH_TIME = 0.18, DASH_SPEED = 3.2, IFRAMES = 0.3;
 export const FLINCH_SECONDS = 0.08, KNOCKBACK = 4;
 const HELPER_ORBIT = 40, FLEE_MARGIN = 12;
@@ -378,26 +377,10 @@ function stepShots(world, dt) {
   world.enemyShots = world.enemyShots.filter((s) => s.life > 0);
 }
 
-// Paradigm 2: darts fly along the swim heading (moveFacing), magnetized onto the nearest living
-// enemy centre within AIM_CONE of it. Nothing outside the cone is ever auto-aimed. Holds fire only
-// while the arena has no living enemy.
-function coneTarget(world, heading) {
-  const p = world.player;
-  let best = null, bestD = Infinity;
-  for (const e of world.enemies) {
-    if (!alive(e)) continue;
-    const d = dist(e, p);
-    if (!(d > 0) || d >= bestD || d > SHOT_RANGE) continue;
-    if (((e.x - p.x) * heading[0] + (e.y - p.y) * heading[1]) / d < AIM_CONE_COS) continue;
-    best = e; bestD = d;
-  }
-  return best;
-}
-
 function autoFire(world, dt) {
-  const p = world.player, heading = world.moveFacing, target = coneTarget(world, heading);
-  const d = target ? dist(target, p) : 0;
-  world.facing = target ? [(target.x - p.x) / d, (target.y - p.y) / d] : heading;
+  // Nearest-enemy auto-aim: darts leave straight at the nearest living enemy; holds fire when none is alive.
+  const p = world.player, target = nearestEnemy(world, p), d = target ? dist(target, p) : 0;
+  if (d > 0) world.facing = [(target.x - p.x) / d, (target.y - p.y) / d];
   p.backpedaling = p.moving && world.moveFacing[0] * world.facing[0] + world.moveFacing[1] * world.facing[1] < 0;
   const interval = 1 / world.stats.fireRate;
   world.fireT = Math.min(world.fireT + dt, interval + dt);
@@ -405,7 +388,7 @@ function autoFire(world, dt) {
     if (!world.enemies.some(alive)) break;
     world.fireT -= interval;
     const [fx, fy] = world.facing;
-    const shot = { x: p.x, y: p.y, vx: fx * SHOT_SPEED, vy: fy * SHOT_SPEED, target };
+    const shot = { x: p.x, y: p.y, vx: fx * SHOT_SPEED, vy: fy * SHOT_SPEED };
     shot.n = world.shotN; // dart index, so its element in resolveHit is exact
     initializeShot(shot);
     world.shots.push(shot);
