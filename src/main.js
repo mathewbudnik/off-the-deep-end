@@ -114,6 +114,7 @@ function sync() {
   screen?.destroy();
   screen = null;
   readInput.enabled = shown === "fight" || shown === "endless";
+  if (!readInput.enabled) hints.clear(); // a fight hint never lingers into a menu or the result
   if (shown === "briefing") {
     screen = showBriefing(ui, game.day, () => { game.dive(); sync(); });
   } else if (shown === "lab") {
