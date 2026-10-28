@@ -117,11 +117,11 @@ function sync() {
   } else if (shown === "lab") {
     screen = showLab(ui, game.day, (id) => { game.release(id); flashHero(); sync(); startLoop(); });
   } else if (shown === "reel") {
-    screen = showReel(ui, { offers: game.reelOffers, owned: game.owned, title: `FLOOR ${game.world.tier} CLEAR` }, (id) => { game.takeReel(id); flashHero(); sync(); });
+    screen = showReel(ui, { offers: game.reelOffers, owned: game.owned, title: `FLOOR ${game.world.tier} CLEAR`, dayKey: game.day.key }, (id) => { game.takeReel(id); flashHero(); sync(); });
   } else if (shown === "pick") {
-    screen = showReel(ui, { offers: game.world.pendingPick.offers, owned: game.owned, title: game.world.pendingPick.source === "event" ? "BONUS PICK" : "SUPPLY POD" }, (id) => { game.takePick(id); flashHero(); sync(); });
+    screen = showReel(ui, { offers: game.world.pendingPick.offers, owned: game.owned, title: game.world.pendingPick.source === "event" ? "BONUS PICK" : "SUPPLY POD", dayKey: game.day.key }, (id) => { game.takePick(id); flashHero(); sync(); });
   } else if (shown === "reward") {
-    screen = showReel(ui, { offers: game.rewardOffers, owned: game.owned, title: "BOSS DOWN" }, (id) => { game.takeReward(id); flashHero(); sync(); });
+    screen = showReel(ui, { offers: game.rewardOffers, owned: game.owned, title: "BOSS DOWN", dayKey: game.day.key }, (id) => { game.takeReward(id); flashHero(); sync(); });
   } else if (shown === "finalChoice") {
     screen = showFinalChoice(ui, (cont) => { game.chooseEndless(cont); sync(); });
   } else if (shown === "result") {

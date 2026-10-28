@@ -37,6 +37,10 @@ export function counterIds(dayKey, layerIndex) {
   return out;
 }
 
+export function isBossCounter(dayKey, id) {
+  return [0, 1, 2].some((layer) => counterIds(dayKey, layer).has(id));
+}
+
 // One id from `pool` (already filtered), rarity chosen by `weights` among the rarities present.
 function drawOne(rng, weights, pool) {
   const left = {};

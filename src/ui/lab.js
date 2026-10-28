@@ -6,7 +6,9 @@ import { getAugment } from "../augments.js";
 import { PALETTE, ELEMENT_COLOUR } from "../render/palette.js";
 import { FONT } from "../render/type.js";
 import { AUGMENT_ELEMENT_MAP } from "../elements.js";
-import { AUGMENT_COPY } from "./augment-copy.js";
+import { AUGMENT_COPY, cardLine } from "./augment-copy.js";
+import { comboFor } from "../reactions.js";
+import { isBossCounter } from "../offers.js";
 import { getSheet } from "../render/assets.js";
 import * as audio from "../audio.js";
 
@@ -92,6 +94,22 @@ export const TERMINAL_CSS = `
 .dl-draft .dl-card.prismatic{border-color:var(--prism)}.dl-draft .dl-card.mythic{border-color:var(--mythic)}
 .dl-draft .dl-card.pulse{animation:dl-pulse .6s ease-in-out infinite alternate}
 @keyframes dl-pulse{to{transform:scale(1.06)}}
+.dl-draft .tx{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.dl-draft .tag{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--dim)}
+.dl-draft .line{font-size:12px;font-weight:700;color:var(--fg)}
+.dl-draft .combo{font-size:11px;font-weight:700;color:${PALETTE.crit};animation:dl-glow .8s ease-in-out infinite alternate}
+.dl-draft .dl-card.comboing{box-shadow:3px 3px 0 var(--ink),0 0 10px 2px ${PALETTE.crit}}
+@keyframes dl-glow{from{opacity:.65}to{opacity:1}}
+.dl-draft .revealing .line,.dl-draft .revealing .combo,.dl-draft .revealing .tag{visibility:hidden}
+.dl-draft .counter{position:absolute;top:4px;right:4px;width:24px;height:24px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(2px 2px 0 var(--ink))}
+.dl-draft .counter-dot{background:${PALETTE.world.plate};border:2px solid var(--ink)}
+.dl-strip{flex:none;display:flex;flex-wrap:wrap;gap:4px 8px;justify-content:center;align-items:center;min-height:36px}
+.dl-strip .sitem{display:inline-flex;align-items:center;gap:2px}.dl-strip .sl{font-size:10px;color:var(--dim)}
+@media (max-width:519px){
+.dl-draft{grid-template-columns:1fr;overflow-y:auto;align-content:start}
+.dl-draft .dl-card{flex-direction:row;min-height:0;max-height:none;margin:4px 0;padding:8px 10px;text-align:left;justify-content:flex-start}
+.dl-draft .tx{align-items:flex-start;flex:1}
+}
 .dl-tip{position:absolute;left:10px;right:10px;bottom:16px;background:var(--bg);border:3px solid var(--common);box-shadow:3px 3px 0 var(--ink);padding:8px 10px;
   font-size:12px;white-space:pre-wrap;text-align:center;pointer-events:none;z-index:2}
 @keyframes dl-lock{0%{outline:6px solid var(--accent)}100%{outline:6px solid transparent}}
@@ -170,6 +188,22 @@ export function h(tag, cls, text) {
   return e;
 }
 
+// Small boss-strain mark for cards that counter today's boss: boss frame 0 on a canvas, or a plain square when the sheet is missing.
+function counterMark() {
+  const s = getSheet("mutants/boss_amalgam_idle");
+  const cv = s?.img ? h("canvas", "counter") : null;
+  const ctx = cv?.getContext?.("2d");
+  let mark = cv;
+  if (!ctx) mark = h("div", "counter counter-dot");
+  else {
+    cv.width = s.frameW; cv.height = s.frameH;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(s.img, 0, 0, s.frameW, s.frameH, 0, 0, cv.width, cv.height);
+  }
+  mark.setAttribute("title", "Counters today's boss");
+  return mark;
+}
+
 export const PULSE_MS = 5000;
 export const AUTO_MS = 8000;
 export const LONG_PRESS_MS = 450;
@@ -177,7 +211,7 @@ export const LONG_PRESS_MS = 450;
 // One reel for every pick (opening draft, between floors, endless reward). Cards spin, lock left to right, one tap picks.
 // The middle card pulses PULSE_MS after the last lock and is auto-picked at AUTO_MS (unless autoPick is false: the opening draft must not spend the day's attempt without a tap).
 // With no offers: one Continue button.
-export function showReel(root, { offers, owned, title, labels, autoPick = true }, onPick) {
+export function showReel(root, { offers, owned, title, labels, autoPick = true, dayKey }, onPick) {
   ensureStyle();
   let done = false;
   let revealing = offers.length > 0 && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -199,8 +233,8 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true }
   const showTip = (id) => {
     hideTip();
     disarmAuto(); // the auto-pick waits while the tooltip is open
-    const c = AUGMENT_COPY[id], a = getAugment(id);
-    tip = h("div", "dl-tip", [c?.headline, c?.flavor, a.line].filter(Boolean).join("\n"));
+    const c = AUGMENT_COPY[id];
+    tip = h("div", "dl-tip", [c?.headline, c?.flavor].filter(Boolean).join("\n"));
     screen.appendChild(tip);
   };
 
@@ -211,10 +245,20 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true }
     c.setAttribute("role", "button");
     c.tabIndex = 0;
     c.classList.toggle("revealing", revealing);
-    if (labels?.[i]) c.appendChild(h("span", "br", labels[i]));
-    c.append(cardIcon(id), h("span", "nm", a.name));
-    if (el && el !== "kinetic" && ELEMENT_COLOUR[el]) { const pip = h("span", "pip"); pip.style.background = ELEMENT_COLOUR[el]; c.appendChild(pip); }
-    if (lvl) c.appendChild(h("span", "lv", `Lv${lvl}→Lv${lvl + 1}`));
+    const tx = h("div", "tx");
+    if (labels?.[i]) tx.appendChild(h("span", "br", labels[i]));
+    tx.appendChild(h("span", "nm", a.name));
+    if (el && el !== "kinetic" && ELEMENT_COLOUR[el]) {
+      const tag = h("span", "tag"), pip = h("span", "pip");
+      pip.style.background = ELEMENT_COLOUR[el];
+      tag.append(pip, h("span", "", el[0].toUpperCase() + el.slice(1)));
+      tx.appendChild(tag);
+    }
+    tx.appendChild(h("span", "line", cardLine(id, lvl)));
+    const combo = comboFor(id, owned);
+    if (combo) { c.classList.add("comboing"); tx.appendChild(h("span", "combo", `⚡ Combos with ${combo.partner} → ${combo.reaction}`)); }
+    c.append(cardIcon(id), tx);
+    if (dayKey && isBossCounter(dayKey, id)) c.appendChild(counterMark());
     c.addEventListener("click", () => { if (pressed) { pressed = false; return; } choose(id); });
     c.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" && e.key !== " ") return;
@@ -253,6 +297,16 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true }
     mid.classList.remove("pulse");
     autoTimers.push(setTimeout(() => mid.classList.add("pulse"), PULSE_MS));
     if (autoPick) autoTimers.push(setTimeout(() => choose(id), AUTO_MS));
+  }
+
+  if (owned.size) {
+    const strip = h("div", "dl-strip");
+    for (const [id, lvl] of owned) {
+      const item = h("span", "sitem");
+      item.append(iconEl(id, getAugment(id).tier, 1), h("span", "sl", `Lv${lvl}`));
+      strip.appendChild(item);
+    }
+    screen.appendChild(strip);
   }
 
   if (!offers.length) {
@@ -294,5 +348,5 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true }
 
 // Opening draft: day.draft on the shared reel; onRelease(id).
 export function showLab(root, day, onRelease) {
-  return showReel(root, { offers: day.draft, owned: new Map(), title: "Pick your starter", labels: DRAFT_LABELS, autoPick: false }, onRelease);
+  return showReel(root, { offers: day.draft, owned: new Map(), title: "Pick your starter", labels: DRAFT_LABELS, autoPick: false, dayKey: day.key }, onRelease);
 }

@@ -118,3 +118,12 @@ test("counter guarantee on every path: reels 1, 2, 3 hold a counter for layers 0
     }
   }
 });
+
+test("isBossCounter is true exactly for ids in counterIds of layers 0-2", async () => {
+  const { isBossCounter, counterIds } = await import("../src/offers.js");
+  const { AUGMENTS } = await import("../src/augments.js");
+  const key = "2026-10-25";
+  const all = new Set([0, 1, 2].flatMap((l) => [...counterIds(key, l)]));
+  assert.ok(all.size > 0);
+  for (const a of AUGMENTS) assert.equal(isBossCounter(key, a.id), all.has(a.id), a.id);
+});

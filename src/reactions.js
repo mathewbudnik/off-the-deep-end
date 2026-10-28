@@ -15,7 +15,7 @@
 //   beam{length,dmgMult}              piercing line along the shot direction
 //   lifeNova{radius,dmgMult,heal}     blast that also heals the player
 //   singularity{radius,dur,dps}       black hole that pulls and grinds foes
-import { AUGMENTS } from "./augments.js";
+import { AUGMENTS, getAugment } from "./augments.js";
 
 const R = (id, name, a, b, effect) => ({ id, name, needs: [a, b], effect });
 
@@ -84,4 +84,15 @@ export function activeReactions(owned) {
 export function reachableReactions(ids) {
   const set = new Set(ids);
   return REACTIONS.filter((r) => r.needs.every((id) => set.has(id))).length;
+}
+
+// The first reaction (in REACTIONS order) this id would complete with an owned partner and that is not active yet, as display names.
+export function comboFor(id, owned) {
+  for (const r of REACTIONS) {
+    if (!r.needs.includes(id)) continue;
+    const others = r.needs.filter((n) => n !== id);
+    if (!others.every((n) => owned.has(n)) || r.needs.every((n) => owned.has(n))) continue;
+    return { partner: getAugment(others[0]).name, reaction: r.name };
+  }
+  return null;
 }

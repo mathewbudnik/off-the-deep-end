@@ -41,9 +41,9 @@ test("copy reveals neither hidden pair names nor other augment names", () => {
 });
 
 test("conditional headlines retain their health conditions", () => {
-  assert.match(AUGMENT_COPY["desperado-dose"].headline, /below half health/i);
-  assert.match(AUGMENT_COPY["glass-cannon-heart"].headline, /at full health/i);
-  assert.match(AUGMENT_COPY["last-gasp-glory"].headline, /below 30% health/i);
+  assert.match(AUGMENT_COPY["desperado-dose"].headline, /last hearts/i);
+  assert.match(AUGMENT_COPY["glass-cannon-heart"].headline, /full hearts/i);
+  assert.match(AUGMENT_COPY["last-gasp-glory"].headline, /last heart/i);
 });
 
 test("scaling headlines identify what is counted, including per-kill damage", () => {
@@ -73,8 +73,30 @@ test("copy avoids mechanics absent from combat, including wall bounces and clone
     assert.doesNotMatch(`${copy.headline} ${copy.flavor}`, /\b(?:lifesteal|homing|invulnerab\w*|immortal\w*|taunt\w*|decoys?|walls?|unlimited|uncapped)\b/i, id);
   }
   for (const id of ["beefcake-gland", "ironclad-liver", "immortal-meat-pact"]) {
-    assert.match(AUGMENT_COPY[id].headline, /health capacity/i, id);
+    assert.match(AUGMENT_COPY[id].headline, /hearts?/i, id);
   }
   assert.match(AUGMENT_COPY["fizzy-legs"].headline, /dash.*recharge/i);
   assert.match(AUGMENT_COPY["echo-of-violence"].headline, /hit again/i);
+});
+
+test("no headline talks about the old health bar", () => {
+  for (const [id, c] of Object.entries(AUGMENT_COPY)) assert.doesNotMatch(c.headline, /health|%/i, id);
+});
+
+test("cardLine: level-aware numbers for stat augments, the augment's own line otherwise", async () => {
+  const { cardLine } = await import("../src/ui/augment-copy.js");
+  const { getAugment } = await import("../src/augments.js");
+  assert.equal(cardLine("rage-juice", 0), "+20% damage");
+  const up = cardLine("rage-juice", 1);
+  assert.match(up, /Lv1→Lv2/);
+  assert.match(up, /\+20% damage/);
+  assert.match(up, /\+32% damage/);
+  assert.equal(cardLine("beefcake-gland", 0), "+1 heart");
+  assert.equal(cardLine("ironclad-liver", 0), "+2 hearts");
+  assert.equal(cardLine("beefcake-gland", 1), "Lv1→Lv2: +1 heart → +2 hearts");
+  assert.equal(cardLine("spare-guts", 0), "+1 heart, +5% damage");
+  assert.equal(cardLine("fizzy-legs", 0), "-15% dash cooldown");
+  // cond and kill augments keep their own text so the condition stays visible
+  assert.equal(cardLine("desperado-dose", 0), getAugment("desperado-dose").line);
+  assert.equal(cardLine("pocket-boom", 2), `${getAugment("pocket-boom").line} (Lv2→Lv3)`);
 });

@@ -63,3 +63,11 @@ test("reachableReactions counts reactions contained in an id set", () => {
   assert.ok(reachableReactions([a, b]) >= 1);
   assert.equal(reachableReactions(AUGMENTS.map((x) => x.id)), REACTIONS.length);
 });
+
+test("comboFor names the partner and reaction, and is null when not applicable", async () => {
+  const { comboFor } = await import("../src/reactions.js");
+  assert.equal(comboFor("jet-heels", new Map()), null, "partner not owned");
+  assert.deepEqual(comboFor("jet-heels", new Map([["skid-marks", 1]])), { partner: "Skid Marks", reaction: "AFTERBURNER" });
+  assert.equal(comboFor("jet-heels", new Map([["skid-marks", 1], ["jet-heels", 1]])), null, "already active");
+  assert.equal(comboFor("rage-juice", new Map([["jet-heels", 1]])), null);
+});

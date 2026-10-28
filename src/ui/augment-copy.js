@@ -1,3 +1,5 @@
+import { getAugment, levelFactor } from "../augments.js";
+
 // Presentation only; each augment's original line remains its detailed effect text.
 export const AUGMENT_COPY = {
   "rage-juice": {
@@ -17,7 +19,7 @@ export const AUGMENT_COPY = {
     flavor: "Dental impressions now require thicker plaster.",
   },
   "beefcake-gland": {
-    headline: "Raise Maximum Health Capacity",
+    headline: "Add A Heart",
     flavor: "The specimen exceeds the standard tray dimensions.",
   },
   "jet-heels": {
@@ -29,7 +31,7 @@ export const AUGMENT_COPY = {
     flavor: "Rest periods have been disputed by the knees.",
   },
   "spare-guts": {
-    headline: "Raise Health Capacity And Damage",
+    headline: "Add A Heart And Damage",
     flavor: "Additional organs arrived without an updated packing list.",
   },
   "daisy-zapper": {
@@ -69,7 +71,7 @@ export const AUGMENT_COPY = {
     flavor: "The tally sheet is no longer considered absorbent waste.",
   },
   "desperado-dose": {
-    headline: "Boost Damage Below Half Health",
+    headline: "Stronger On Your Last Hearts",
     flavor: "The red section of the chart needs more ink.",
   },
   "prism-splitter": {
@@ -101,7 +103,7 @@ export const AUGMENT_COPY = {
     flavor: "The tooth has declined a routine probability assessment.",
   },
   "ironclad-liver": {
-    headline: "Raise Maximum Health Capacity",
+    headline: "Add Two Hearts",
     flavor: "The biopsy punch has been sent for repairs.",
   },
   "revenge-pinata": {
@@ -133,7 +135,7 @@ export const AUGMENT_COPY = {
     flavor: "Previous inspection stamps are visible beneath the scar tissue.",
   },
   "glass-cannon-heart": {
-    headline: "Boost Damage At Full Health",
+    headline: "Stronger At Full Hearts",
     flavor: "The pristine sample is being handled with unusual paperwork.",
   },
   "bullet-hose-gland": {
@@ -173,7 +175,7 @@ export const AUGMENT_COPY = {
     flavor: "The tally clerk has requested mechanical assistance.",
   },
   "last-gasp-glory": {
-    headline: "Boost Damage Below 30% Health",
+    headline: "Stronger On Your Last Heart",
     flavor: "The emergency form has been filled out in advance.",
   },
   "echo-of-violence": {
@@ -193,7 +195,29 @@ export const AUGMENT_COPY = {
     flavor: "Three additional signatures appeared on the attendance sheet.",
   },
   "immortal-meat-pact": {
-    headline: "Raise Health Capacity And Damage",
+    headline: "Add Three Hearts And Damage",
     flavor: "The tissue sample requires its own shipping pallet.",
   },
 };
+
+// One-line effect text for a reel card. Plain stat augments get real numbers scaled by level; everything else uses its own line.
+// Level 0 gives the Lv1 effect; level L >= 1 gives "LvL→LvL+1: from → to".
+const STAT_FORMAT = [
+  ["maxHp", (v) => `+${v} ${v === 1 ? "heart" : "hearts"}`],
+  ["damagePct", (v) => `+${v}% damage`],
+  ["fireRatePct", (v) => `+${v}% fire rate`],
+  ["crit", (v) => `+${v}% crit`],
+  ["critMult", (v) => `+${v}% crit damage`],
+  ["speedPct", (v) => `+${v}% speed`],
+  ["dashCdPct", (v) => `-${v}% dash cooldown`],
+];
+const scaled = (key, base, lvl) => key === "maxHp" ? Math.round(base * levelFactor(lvl)) : Math.round(base * levelFactor(lvl) * 100);
+
+export function cardLine(id, level) {
+  const a = getAugment(id);
+  const parts = a.kind === "stat" && a.stats ? STAT_FORMAT.filter(([k]) => a.stats[k]) : [];
+  const text = (lvl) => parts.map(([k, fmt]) => fmt(scaled(k, a.stats[k], lvl))).join(", ");
+  if (!level) return parts.length ? text(1) : a.line;
+  const head = `Lv${level}→Lv${level + 1}`;
+  return parts.length ? `${head}: ${text(level)} → ${text(level + 1)}` : `${a.line} (${head})`;
+}

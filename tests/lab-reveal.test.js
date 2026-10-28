@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildDay, DRAFT_BRANCHES } from "../src/daily.js";
 import { counterIds } from "../src/offers.js";
-import { getAugment } from "../src/augments.js";
+import { getAugment, AUGMENTS } from "../src/augments.js";
+import { AUGMENT_COPY } from "../src/ui/augment-copy.js";
 import { createMusic } from "../src/audio.js";
 import { TERMINAL_CSS, showReel, DRAFT_LABELS, DRAFT_LOCK_MS, REEL_TICK_MS, PULSE_MS, AUTO_MS } from "../src/ui/lab.js";
 import { ELEMENT_COLOUR } from "../src/render/palette.js";
@@ -97,7 +98,7 @@ function setup(t, reducedMotion = false, custom = {}) {
   t.mock.method(music, "playReelTick", (progress, locked = false) => cues.push({ at: Date.now(), kind: locked ? "tick-lock" : "tick", progress }));
   t.mock.method(music, "playReelLock", (index) => cues.push({ at: Date.now(), kind: "lock", index }));
   const offers = custom.offers ?? day.draft;
-  const view = showReel(root, { offers, owned: custom.owned ?? new Map(), title: custom.title ?? "Pick your starter", labels: "labels" in custom ? custom.labels : DRAFT_LABELS, autoPick: custom.autoPick }, (id) => releases.push(id));
+  const view = showReel(root, { offers, owned: custom.owned ?? new Map(), title: custom.title ?? "Pick your starter", labels: "labels" in custom ? custom.labels : DRAFT_LABELS, autoPick: custom.autoPick, dayKey: custom.dayKey }, (id) => releases.push(id));
   t.after(() => view.destroy());
   return {
     root, cards: root.querySelectorAll(".dl-card"), offers, day, originalDay, releases, pending, scheduled, cues, view,
@@ -240,11 +241,53 @@ test("no element pip for kinetic", (t) => {
   assert.ok(lab.cards[1].querySelector(".pip"));
 });
 
-test("owned card shows Lv1→Lv2", (t) => {
+test("owned card shows Lv1→Lv2 in its effect line", (t) => {
   const lab = setup(t, false, { owned: new Map([["smoldering-spit", 1]]), offers: ["smoldering-spit", "daisy-zapper", "rage-juice"] });
   ready(lab);
-  assert.equal(lab.cards[0].querySelector(".lv").textContent, "Lv1→Lv2");
-  assert.equal(lab.cards[1].querySelector(".lv"), null);
+  assert.match(lab.cards[0].querySelector(".line").textContent, /Lv1→Lv2/);
+  assert.doesNotMatch(lab.cards[1].querySelector(".line").textContent, /Lv\d/);
+});
+
+test("every card shows one effect line and an element tag; only a comboing card shows the combo row", (t) => {
+  const lab = setup(t, false, {
+    owned: new Map([["skid-marks", 1], ["rage-juice", 2]]),
+    offers: ["jet-heels", "smoldering-spit", "daisy-zapper"], labels: null,
+  });
+  ready(lab);
+  for (const c of lab.cards) assert.equal(c.querySelectorAll(".line").length, 1);
+  assert.equal(lab.cards[0].querySelector(".line").textContent, "+12% speed");
+  assert.equal(lab.cards[1].querySelector(".tag").textContent, "Plasma");
+  assert.equal(lab.cards[0].querySelector(".tag"), null, "kinetic has no tag");
+  assert.equal(lab.cards[0].querySelector(".combo").textContent, "⚡ Combos with Skid Marks → AFTERBURNER");
+  assert.equal(lab.cards[1].querySelector(".combo"), null);
+  assert.equal(lab.cards[2].querySelector(".combo"), null);
+  assert.ok(lab.cards[0].classList.contains("comboing"));
+});
+
+test("the build strip lists every owned augment with its level", (t) => {
+  const owned = new Map([["skid-marks", 1], ["rage-juice", 2], ["daisy-zapper", 3]]);
+  const lab = setup(t, false, { owned, offers: ["jet-heels", "smoldering-spit", "needle-nose"] });
+  ready(lab);
+  const items = lab.root.querySelectorAll(".sitem");
+  assert.deepEqual(items.map((i) => i.querySelector(".sl").textContent), ["Lv1", "Lv2", "Lv3"]);
+});
+
+test("a card that counters today's boss carries the counter mark", (t) => {
+  const key = "2026-10-25";
+  const isC = (id) => [0, 1, 2].some((l) => counterIds(key, l).has(id));
+  const hit = AUGMENTS.find((a) => isC(a.id)).id, miss = AUGMENTS.find((a) => !isC(a.id)).id;
+  const lab = setup(t, false, { offers: [hit, miss, hit], dayKey: key });
+  ready(lab);
+  assert.equal(lab.cards[0].querySelector(".counter").getAttribute("title"), "Counters today's boss");
+  assert.equal(lab.cards[1].querySelector(".counter"), null);
+});
+
+test("a long press tip shows headline and flavor only, not the effect line", (t) => {
+  const lab = setup(t, false, { offers: ["rage-juice", "smoldering-spit", "daisy-zapper"] });
+  ready(lab);
+  event(lab.cards[0], "pointerdown", {});
+  lab.advance(450);
+  assert.equal(lab.root.querySelector(".dl-tip").textContent, `${AUGMENT_COPY["rage-juice"].headline}\n${AUGMENT_COPY["rage-juice"].flavor}`);
 });
 
 test("pulses the middle card at 5 s and auto-picks it at 8 s after the last lock", (t) => {
