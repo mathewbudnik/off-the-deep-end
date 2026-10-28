@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createStorage } from "../src/storage.js";
-import { HINTS, createHintQueue, HINT_SECONDS } from "../src/ui/hints.js";
+import { HINTS, createHintQueue, HINT_SECONDS, HINT_STALE_SECONDS } from "../src/ui/hints.js";
 import { CHALLENGE_TYPES } from "../src/challenges.js";
 import { createWorld, startTier, update } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
@@ -75,4 +75,40 @@ test("the toast sits below the .dl overlays so it never covers the cards", () =>
   const z = Number(/z-index:\s*(-?\d+)/.exec(root.shown[0].style.cssText)[1]);
   assert.ok(z < Number(/\.dl\{[^}]*z-index:(\d+)/.exec(TERMINAL_CSS)[1]));
   q.destroy();
+});
+
+test("a queued hint that waited too long is dropped unseen and can show later", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const root = fakeRoot(), s = createStorage({ getItem: () => null, setItem() {} });
+  const q = createHintQueue(root, s);
+  q.push("pod"); q.push("boss"); q.push("event:hunt"); // hunt waits two toasts, longer than HINT_STALE_SECONDS
+  assert.ok(2 * HINT_SECONDS > HINT_STALE_SECONDS && HINT_SECONDS < HINT_STALE_SECONDS);
+  t.mock.timers.tick(HINT_SECONDS * 1000);
+  assert.equal(root.shown.length, 2, "boss, second in line, still shows");
+  t.mock.timers.tick(HINT_SECONDS * 1000);
+  assert.equal(root.shown.length, 2, "hunt went stale");
+  assert.equal(s.hintSeen("event:hunt"), false);
+  q.push("event:hunt");
+  assert.equal(root.shown.length, 3);
+  assert.equal(root.shown[2].textContent, HINTS["event:hunt"]);
+  q.destroy();
+});
+
+test("clear() removes the current toast and the queue, and the queue keeps working", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const root = fakeRoot();
+  const q = createHintQueue(root, createStorage({ getItem: () => null, setItem() {} }));
+  q.push("pod"); q.push("boss");
+  q.clear();
+  assert.ok(root.shown[0].gone);
+  t.mock.timers.tick(HINT_SECONDS * 1000);
+  assert.equal(root.shown.length, 1, "the queued boss hint was cleared");
+  q.push("event:hunt");
+  assert.equal(root.shown.length, 2);
+  q.destroy();
+});
+
+test("main.js clears hints whenever input is off (menus, result)", async () => {
+  const src = (await import("node:fs")).readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+  assert.match(src, /if \(!readInput\.enabled\) hints\.clear\(\);/);
 });

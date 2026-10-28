@@ -1,9 +1,12 @@
 // First-time hints: a one-line toast at the bottom the first time a player meets a pod, an event type or the boss.
 // Never pauses the game. Seen-state lives in storage (hintSeen/markHint), which falls back to memory when the backend throws.
+// A queued hint that could not show within HINT_STALE_SECONDS is dropped unseen (it shows the next time), so a toast never lands after its moment;
+// clear() drops the current and queued toasts (main.js calls it when the fight hands off to a menu).
 import { CHALLENGE_TYPES } from "../challenges.js";
 import { FONT } from "../render/type.js";
 
 export const HINT_SECONDS = 2.5;
+export const HINT_STALE_SECONDS = 3;
 export const HINTS = {
   pod: "Swim into a supply pod for a free pick",
   boss: "Each boss layer is weak to one element",
@@ -29,8 +32,9 @@ export function createHintQueue(root, storage) {
   let current = null, el = null, timer = null, dead = false;
 
   function next() {
+    while (pending.length && Date.now() - pending[0].at > HINT_STALE_SECONDS * 1000) pending.shift();
     if (dead || current || !pending.length) return;
-    current = pending.shift();
+    current = pending.shift().kind;
     storage.markHint(current);
     el = (root.ownerDocument ?? document).createElement("div");
     el.className = "dl-hint";
@@ -42,14 +46,19 @@ export function createHintQueue(root, storage) {
 
   return {
     push(kind) {
-      if (dead || !HINTS[kind] || kind === current || pending.includes(kind) || storage.hintSeen(kind)) return;
-      pending.push(kind);
+      if (dead || !HINTS[kind] || kind === current || pending.some((p) => p.kind === kind) || storage.hintSeen(kind)) return;
+      pending.push({ kind, at: Date.now() });
       next();
     },
-    destroy() {
-      dead = true; pending.length = 0;
+    clear() {
+      pending.length = 0;
       if (timer) clearTimeout(timer);
       if (el) el.remove();
+      el = null; current = null; timer = null;
+    },
+    destroy() {
+      dead = true;
+      this.clear();
     },
   };
 }
