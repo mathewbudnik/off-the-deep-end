@@ -16,14 +16,16 @@ const runsOf = (strategy) => cache[strategy] ??= SEEDS.flatMap((seed) =>
   Array.from({ length: DAYS }, (_, i) => simulateRun(keyOf(i + 1), strategy, seed, { dt: DT })));
 const rate = (rs) => rs.filter((r) => r.cleared).length / rs.length;
 
-test("random rarely clears", () => {
-  const r = rate(runsOf("random"));
-  assert.ok(r <= 0.05, `random clear rate ${r}`);
+test("random clears now and then, and almost never dies on floor 1", () => {
+  const rs = runsOf("random"), r = rate(rs);
+  assert.ok(r >= 0.02 && r <= 0.15, `random clear rate ${r}`);
+  const f1 = rs.filter((x) => !x.cleared && x.tierReached === 1).length / rs.length;
+  assert.ok(f1 < 0.1, `random floor 1 deaths ${f1}`);
 });
 
 test("synergy sometimes clears", () => {
   const r = rate(runsOf("synergy"));
-  assert.ok(r >= 0.05 && r <= 0.35, `synergy clear rate ${r}`);
+  assert.ok(r >= 0.15 && r <= 0.30, `synergy clear rate ${r}`);
 });
 
 test("firstCard clears less than synergy", () => {
@@ -38,11 +40,11 @@ test("good runs end with 6-10 distinct augments", () => {
   assert.ok(m >= 6 && m <= 10, `median augments ${m}`);
 });
 
-test("a cleared run lasts 150-210 s of fight time", () => {
+test("a cleared run lasts 180-210 s of fight time", () => {
   const cleared = runsOf("synergy").filter((r) => r.cleared);
   assert.ok(cleared.length >= 5, `only ${cleared.length} cleared runs`);
   const m = median(cleared.map((r) => r.clearTime));
-  assert.ok(m >= 150 && m <= 210, `median clear time ${m}`);
+  assert.ok(m >= 180 && m <= 210, `median clear time ${m}`);
 });
 
 test("no augment build is close to maxed", () => {

@@ -47,6 +47,10 @@
 //       Measured: clear random 3.3% / firstCard 8.9% / synergy 14.4%; median clear time 196 s (synergy); median distinct augments of tier-5+ synergy runs 9;
 //       god build dies in endless before 600 s. Sweeps that failed: base 1.5+0.25 / hp 1.5 (synergy 47%); hp 1.6 + boss x8 + base 1.5 (random 1.7% but 27% of runs die in floor 2);
 //       reward weights pick 1 / heal 2 / levelUp 2 made synergy stronger (24%, 11 augments), reverted.
+//   Hearts retune (playtest fixes Task 11; 5 hearts, 1 per hit, 1.0 s i-frames, open/build/surge floors, nearest-enemy aim, bot no longer flick-aims; same 90 runs, dt 1/20).
+//       Before (hp 1.65, boss x8): clear random 8.9% / firstCard 15.6% / synergy 27.8%; median synergy clear 204 s.
+//       Final: tier hp growth 1.65 -> 1.70, BOSS_HP_MULT 8 -> 7 (hp 1.70 alone: synergy 20% but a 211 s median; 1.75: 13% / 218 s; spawn base slope 0.40/0.45 only moved noise).
+//       After: clear random 10% / firstCard 16.7% / synergy 22.2%; median synergy clear 201 s; random floor 1 deaths 0%.
 // Waves: tier plans, boss waves and endless pressure. Pure data plus rate functions.
 //
 // Shapes (documented decision):
@@ -126,7 +130,7 @@ export function tierPlan(key, tier) {
     spawnRate: tier < FINAL_TIER ? regular : grow,
     mix: mixFor(key, rng, tier),
     lungerRate: (t) => (tier >= lungerFrom(key) ? LUNGER_SHARE * base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS) : 0),
-    hpMult: Math.pow(1.65, Math.min(tier, FINAL_TIER) - 1),
+    hpMult: Math.pow(1.70, Math.min(tier, FINAL_TIER) - 1),
     dmgMult: Math.pow(1.12, Math.min(tier, FINAL_TIER) - 1),
     cap: Math.min(20, 12 + 2 * (tier - 1)),
     burst: 5,
