@@ -51,6 +51,7 @@ const PLAYER_HURT = 9, PLAYER_PUSH = 8, SHOT_SPEED = 520, ENEMY_SHOT_SPEED = 180
 const SHOT_RANGE = Math.hypot(ARENA.w, ARENA.h), SHOT_MARGIN = 32;
 const DART_LEN = 18, DART_W = 6; // player dart attack capsule (handoff 4.1); the shot point is its centre
 const DASH_TIME = 0.18, DASH_SPEED = 3.2, IFRAMES = 0.3;
+export const HURT_IFRAMES = 1.0, BOSS_TOUCH_HEARTS = 2, HURT_PUSH = 14;
 export const FLINCH_SECONDS = 0.08, KNOCKBACK = 4;
 const HELPER_ORBIT = 40, FLEE_MARGIN = 12;
 
@@ -69,7 +70,7 @@ function nearestEnemy(world, from) {
 
 export function refreshStats(world) {
   const { player } = world;
-  world.stats = buildStats(world.owned, player.level, { kills: world.kills, tiersSurvived: world.tiersSurvived, hpFrac: player.hp / player.maxHp });
+  world.stats = buildStats(world.owned, player.level, { kills: world.kills, tiersSurvived: world.tiersSurvived, hpFrac: player.hp / player.maxHp, hearts: player.hp });
   world.stats.maxHp += world.bonusMaxHp;
   player.maxHp = world.stats.maxHp;
   player.hp = Math.min(player.hp, player.maxHp);
@@ -97,7 +98,7 @@ export function createWorld(day, owned, rng) {
     tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0,
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
-    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [] },
+    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [] },
     vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, lastHurtT: -Infinity, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null,
     nextId: 1, spawnAcc: 0, lungerAcc: 0, fireT: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
@@ -158,9 +159,8 @@ export function startEndless(world) {
 }
 
 // After an endless boss (bossClear) and the reward pick.
-export function resumeEndless(world, healFrac) {
-  const p = world.player;
-  p.hp = Math.min(p.maxHp, p.hp + healFrac * p.maxHp);
+export function resumeEndless(world, hearts) {
+  healPlayer(world, hearts);
   rollEndlessTier(world, world.tier + 1);
   world.cap = world.plan.cap;
   world.spawnAcc = world.plan.burst;
@@ -244,7 +244,7 @@ function movePlayer(world, dt, input) {
   world.dashT = Math.max(0, world.dashT - dt);
   world.iframes = Math.max(0, world.iframes - dt);
   if (input.dash && !world.prevDash && world.dashT <= 0) {
-    world.dashT = stats.dashCd; world.dashLeft = DASH_TIME; world.iframes = IFRAMES;
+    world.dashT = stats.dashCd; world.dashLeft = DASH_TIME; world.iframes = Math.max(world.iframes, IFRAMES);
     world.dashCount++;
     world.events.dash.push({ x: p.x, y: p.y, dx: world.moveFacing[0], dy: world.moveFacing[1] });
     onDash(world);
@@ -309,10 +309,28 @@ function moveEnemies(world, dt) {
   }
 }
 
-function hurtPlayer(world, amount) {
+// Heals whole hearts up to max; returns the hearts actually restored.
+export function healPlayer(world, hearts) {
+  const p = world.player, n = Math.max(0, Math.min(p.maxHp - p.hp, hearts));
+  p.hp += n;
+  if (n > 0) world.events.heal?.push({ n });
+  return n;
+}
+
+// A hit costs whole hearts and starts HURT_IFRAMES, so at most one hit lands per window. `from` ({x,y} or null) is the attacker, for the push.
+function hurtPlayer(world, hearts, from) {
   if (world.iframes > 0) return;
-  world.player.hp -= amount;
-  if (amount > 0) { world.lastHurtT = world.t; world.player.hurtT = 0; }
+  const p = world.player;
+  p.hp -= hearts;
+  world.iframes = HURT_IFRAMES;
+  world.lastHurtT = world.t; p.hurtT = 0;
+  if (from) {
+    const d = Math.hypot(p.x - from.x, p.y - from.y);
+    const [ux, uy] = d > 0 ? [(p.x - from.x) / d, (p.y - from.y) / d] : [0, 1];
+    p.x = Math.min(ARENA.w, Math.max(0, p.x + ux * HURT_PUSH));
+    p.y = Math.min(ARENA.h, Math.max(0, p.y + uy * HURT_PUSH));
+  }
+  world.events.hurt.push({ x: p.x, y: p.y, hearts, left: p.hp });
 }
 
 function initializeShot(s) {
@@ -372,7 +390,7 @@ function stepShots(world, dt) {
   const p = world.player;
   for (const s of world.enemyShots) {
     s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
-    if (Math.hypot(s.x - p.x, s.y - p.y) <= PLAYER_HURT + 3) { hurtPlayer(world, s.dmg); s.life = 0; }
+    if (Math.hypot(s.x - p.x, s.y - p.y) <= PLAYER_HURT + 3) { hurtPlayer(world, 1, s); s.life = 0; }
   }
   world.enemyShots = world.enemyShots.filter((s) => s.life > 0);
 }
@@ -441,9 +459,9 @@ function contactDamage(world, dt) {
     if (!alive(e) || def.ranged) continue;
     if (e.mode === "lunge") { // the lunge hits a cone.length reach in front of the lunger, once per lunge
       const ahead = (p.x - e.x) * e.lx + (p.y - e.y) * e.ly >= 0;
-      if (ahead && d <= def.lunge.cone + PLAYER_HURT && !e.hitThisLunge && !(e.stunT > 0)) { e.hitThisLunge = true; hurtPlayer(world, def.lunge.damage * e.dmgMult); }
+      if (ahead && d <= def.lunge.cone + PLAYER_HURT && !e.hitThisLunge && !(e.stunT > 0)) { e.hitThisLunge = true; hurtPlayer(world, 1, e); }
     } else if (!e.mode || e.mode === "chase") {
-      if (d <= e.radius + PLAYER_HURT) hurtPlayer(world, e.dmg * dt);
+      if (d <= e.radius + PLAYER_HURT) hurtPlayer(world, e.type === "boss" ? BOSS_TOUCH_HEARTS : 1, e);
     }
   }
 }
@@ -524,7 +542,7 @@ function advance(world, dt, input) {
 
   const d = world.events.damage;
   if (d.length > EVENT_CAP) d.splice(0, d.length - EVENT_CAP);
-  for (const l of [world.events.kills, world.events.dash, world.events.layerBreak]) if (l.length > EVENT_CAP_SMALL) l.splice(0, l.length - EVENT_CAP_SMALL);
+  for (const l of [world.events.kills, world.events.dash, world.events.layerBreak, world.events.heal, world.events.hurt]) if (l.length > EVENT_CAP_SMALL) l.splice(0, l.length - EVENT_CAP_SMALL);
   if (world.killLog.length > KILL_LOG_CAP) world.killLog.splice(0, world.killLog.length - KILL_LOG_CAP);
   if (world.player.hp <= 0) { world.player.hp = 0; world.state = "dead"; return; }
   const bossDown = world.bossSpawned && !world.enemies.some((e) => e.type === "boss");

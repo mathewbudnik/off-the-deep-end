@@ -361,13 +361,13 @@ test("an event that no longer fits after the wait is dropped", () => {
   assert.equal(w.challenge.status, "failed");
 });
 
-test("winning a heal event heals 30%", () => {
+test("winning a heal event heals 1 heart", () => {
   const w = quiet("holdZone");
-  w.player.hp = w.player.maxHp * 0.4;
+  w.player.hp = 2;
   w.challenge.reward = "heal";
   for (let i = 0; i < 7 / DT; i++) { w.player.x = 100; w.player.y = 100; update(w, DT, idle); }
   assert.equal(w.challenge.status, "won");
-  assert.ok(Math.abs(w.player.hp / w.player.maxHp - 0.7) < 0.01);
+  assert.equal(w.player.hp, 3);
 });
 
 test("winning a pick event enters pick state with event offers", () => {
@@ -387,11 +387,11 @@ test("a pick event won on the tier's last frame does not start a pick", () => {
   w.challenge.reward = "pick"; w.challenge.progress = 5.99;
   w.player.x = 100; w.player.y = 100;
   w.tierT = TIER_SECONDS - DT / 2;
-  w.player.hp = w.player.maxHp * 0.4;
+  w.player.hp = 2;
   update(w, DT, idle);
   assert.equal(w.state, "tierClear");
   assert.equal(w.pendingPick, null);
-  assert.ok(Math.abs(w.player.hp / w.player.maxHp - 0.7) < 0.01, "paid as a 30% heal");
+  assert.equal(w.player.hp, 3, "paid as a 30% heal");
   assert.equal(w.challenge.reward, "heal");
   assert.equal(w.eventPickDue, null);
 });
@@ -422,10 +422,10 @@ test("levelUp raises one owned augment, deterministic per seed", () => {
 test("levelUp with nothing below L3 heals instead", () => {
   const w = quiet("holdZone");
   w.owned = new Map([["rage-juice", 3]]);
-  w.player.hp = w.player.maxHp * 0.5;
+  w.player.hp = 2;
   w.challenge.reward = "levelUp";
   for (let i = 0; i < 7 / DT; i++) { w.player.x = 100; w.player.y = 100; update(w, DT, idle); }
-  assert.ok(w.player.hp / w.player.maxHp > 0.75);
+  assert.equal(w.player.hp, 3);
   assert.equal(w.challenge.reward, "heal"); // the HUD icon follows the fallback
   assert.equal(w.events.challenge.reward, "heal");
 });
@@ -433,12 +433,12 @@ test("levelUp with nothing below L3 heals instead", () => {
 test("a pick event with nothing to offer falls back to heal and says so", () => {
   const w = quiet("holdZone");
   w.owned = new Map(AUGMENTS.map((x) => [x.id, 3]));
-  w.player.hp = w.player.maxHp * 0.5;
+  w.player.hp = 2;
   w.challenge.reward = "pick";
   for (let i = 0; i < 7 / DT && w.state === "fight"; i++) { w.player.x = 100; w.player.y = 100; update(w, DT, idle); }
   assert.equal(w.state, "fight");
   assert.equal(w.challenge.reward, "heal");
-  assert.ok(w.player.hp / w.player.maxHp > 0.75);
+  assert.equal(w.player.hp, 3);
 });
 
 test("elite spawns with elite flag and 4x hp; killing it wins", () => {
@@ -491,12 +491,12 @@ test("vent slows and pushes but never damages", () => {
 test("vent wins after 8 s of surviving and heals", () => {
   const w = calm();
   startChallenge(w, evSpec("vent"));
-  w.player.hp = w.player.maxHp * 0.5;
+  w.player.hp = 2;
   run(w, 7.8);
   assert.equal(w.challenge.status, "active");
   run(w, 0.4);
   assert.equal(w.challenge.status, "won");
-  assert.ok(w.player.hp / w.player.maxHp > 0.79);
+  assert.equal(w.player.hp, 3);
 });
 
 test("vent placement is deterministic for the run and tier", () => {

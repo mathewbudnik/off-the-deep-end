@@ -47,8 +47,8 @@ test("the 3 retuned augments keep id, name, tier and icon and take their new eff
   assert.deepEqual([lg.name, lg.tier, lg.icon], ["Loot Goblin", "common", "🪙"]);
   assert.deepEqual([hh.name, hh.tier, hh.icon], ["Hoarder's Hunger", "rare", "💰"]);
   assert.deepEqual([ma.name, ma.tier, ma.icon], ["Midas Apocalypse", "mythic", "👑"]);
-  assert.equal(lg.line, "Kills patch you up");
-  assert.deepEqual(lg.hooks[0], { hook: "onKill", effect: "heal", amount: 2 });
+  assert.equal(lg.line, "Every 12 kills: +1 heart");
+  assert.deepEqual(lg.hooks[0], { hook: "onKill", effect: "heal", every: 12 });
   assert.equal(hh.line, "Damage grows with every kill");
   assert.deepEqual([hh.per, hh.mods.damagePct, hh.cap], ["kill", 0.002, 300]);
   assert.equal(ma.line, "Every kill bursts, +15% damage");

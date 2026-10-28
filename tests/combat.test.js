@@ -155,15 +155,16 @@ test("onKill appends {t,id,near} to world.killLog", () => {
   assert.deepEqual(w.killLog, [{ t: 7, id: "a", near: 50 }]);
 });
 
-test("heal on kill is capped at max hp and level factor scales hook numbers", () => {
-  const dead = enemy("d", 0, 0, { hp: 0 });
-  const w = makeWorld({ owned: [["fountain-fangs", 2]], enemies: [dead] });
-  w.player.hp = 90;
-  onKill(w, dead);
-  assert.ok(Math.abs(w.player.hp - 94.8) < 1e-9); // 3 x 1.6 at level 2
-  w.player.hp = 98;
-  onKill(w, enemy("d2", 0, 0, { hp: 0 }));
-  assert.equal(w.player.hp, 100);
+test("heal on kill restores 1 heart every N kills, capped at max hearts", () => {
+  const w = makeWorld({ owned: [["fountain-fangs", 2]] }); // every 8 at L1; round(8 / 1.6) = 5 at L2
+  w.player.hp = 1; w.player.maxHp = 5;
+  for (let i = 0; i < 4; i++) onKill(w, enemy("k" + i, 0, 0, { hp: 0 }));
+  assert.equal(w.player.hp, 1);
+  onKill(w, enemy("k4", 0, 0, { hp: 0 }));
+  assert.equal(w.player.hp, 2);
+  w.player.hp = 5;
+  for (let i = 0; i < 5; i++) onKill(w, enemy("m" + i, 0, 0, { hp: 0 }));
+  assert.equal(w.player.hp, 5);
 });
 
 // ---- level scaling: every hook effect gets stronger with level (final review item 4) ----

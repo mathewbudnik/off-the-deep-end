@@ -214,7 +214,7 @@ test("player damage never sets a shake", async (t) => {
   const app = await boot(t), w = app.game.world, hp = w.player.hp;
   w.enemyShots.push({ ...w.player, vx: 0, vy: 0, life: 1, dmg: 4 });
   app.tick(10_010);
-  assert.equal(w.player.hp, hp - 4);
+  assert.equal(w.player.hp, hp - 1);
   assert.equal(w.lastHurtT, w.t, "the actual step supplies the hurt token");
   for (const at of [10_020, 10_060, 10_100, 10_600]) {
     w.enemyShots.push({ ...w.player, vx: 0, vy: 0, life: 1, dmg: 1 });

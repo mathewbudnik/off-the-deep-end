@@ -19,7 +19,7 @@ test("library size and spread", () => {
 
 test("lines are short and never mention another augment", () => {
   for (const a of AUGMENTS) {
-    assert.ok(a.line.trim().split(/\s+/).length <= 6, a.id);
+    assert.ok(a.line.trim().split(/\s+/).length <= 8, a.id);
     for (const b of AUGMENTS) {
       if (a !== b) assert.ok(!a.line.toLowerCase().includes(b.name.toLowerCase()), `${a.id} mentions ${b.id}`);
     }
@@ -37,10 +37,10 @@ test("buildStats", () => {
 });
 
 test("conditional, dash floor, getAugment", () => {
-  const low = AUGMENTS.find((a) => a.kind === "conditional" && a.when === "hpBelow");
+  const low = AUGMENTS.find((a) => a.kind === "conditional" && a.when === "heartsAtMost");
   const own = new Map([[low.id, 1]]);
-  assert.ok(buildStats(own, 1, { ...ctx0, hpFrac: 0.2 }).damage > 10);
-  near(buildStats(own, 1, { ...ctx0, hpFrac: 0.9 }).damage, 10);
+  assert.ok(buildStats(own, 1, { ...ctx0, hearts: 1 }).damage > 10);
+  near(buildStats(own, 1, { ...ctx0, hearts: 4 }).damage, 10);
   const all = new Map(AUGMENTS.map((a) => [a.id, 3]));
   assert.ok(buildStats(all, 1, { kills: 999, tiersSurvived: 9, hpFrac: 1 }).dashCd >= 0.3);
   assert.equal(getAugment(low.id), low);

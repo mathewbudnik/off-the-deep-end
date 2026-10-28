@@ -3,7 +3,7 @@
 // An event is dropped from the schedule if it could not end by TIER_SECONDS, so it may run into the surge (EVENT_MAX is each type's max duration), and the
 // second one starts at least EVENT_MAX + 5 s after the first. At runtime world.js postpones a due event until EVENT_GAP s after the active one ends.
 // Runtime: world.challenge = null | { ...spec, status: "active" | "won" | "failed", progress, t, startT, endT, dashes0 }.
-// A finished event stays as a record until the tier ends. Winning pays its reward: heal +30% max hp, levelUp +1 on a seeded owned augment below L3,
+// A finished event stays as a record until the tier ends. Winning pays its reward: heal +1 heart, levelUp +1 on a seeded owned augment below L3,
 // pick sets world.eventPickDue (world.js opens the "BONUS PICK" reel after the frame's tier-end check, like a pod).
 // world.events.challenge holds only the latest change { type, status: "start" | "won" | "failed", reward }; main.js drains it.
 // hunt: a marked enemy (c.markedId) spawns at the seeded edge/along (nothing drawn from spawnRng), flees, and must die within 12 s or it escapes unpaid.
@@ -15,7 +15,7 @@
 // finish removes the marked enemy, canisters and drone, and a failed elite (the vent zone just stops mattering).
 import { rngFor } from "./rng.js";
 import { FINAL_TIER, TIER_SECONDS } from "./waves.js";
-import { ARENA, VIEW, spawnEnemy, takePick } from "./world.js";
+import { ARENA, VIEW, healPlayer, spawnEnemy, takePick } from "./world.js";
 
 export const CHALLENGE_TYPES = ["holdZone", "noDash", "untouched", "hunt", "frenzy", "collector", "closeCall", "keepAway", "elite", "vent"];
 // Labels are caps of at most 3 words (the banner and corner tag show nothing else).
@@ -35,7 +35,7 @@ export const EVENT_MAX = { holdZone: 14, noDash: 12, untouched: 14, hunt: 12, fr
 export const EVENT_GAP = 5; // seconds of nothing between two events
 export const EVENT_END_LIMIT = TIER_SECONDS; // an event must be able to end by here (events may run into the surge)
 export const REWARDS = ["pick", "heal", "levelUp"];
-const EVENT_START_MIN = 2, EVENTS_PER_TIER = [0, 1, 1, 2, 2], HEAL_FRAC = 0.3;
+const EVENT_START_MIN = 2, EVENTS_PER_TIER = [0, 1, 1, 2, 2];
 
 const between = (rng, lo, hi) => lo + rng() * (hi - lo);
 // Ranges below were tuned on the 360x640 arena; scaled lazily (world.js and this module import each other).
@@ -122,8 +122,7 @@ export function startChallenge(world, spec) {
 }
 
 export function applyHeal(world) {
-  const p = world.player;
-  p.hp = Math.min(p.maxHp, p.hp + HEAL_FRAC * p.maxHp);
+  healPlayer(world, 1);
 }
 
 // One owned augment below L3 (sorted ids, seeded by tier) gets +1 through the normal pick path. Returns false when none qualifies.

@@ -38,13 +38,13 @@ test("lunges along the direction locked at windup end", () => {
   assert.ok(e.y > 200);
 });
 
-test("a lunge hit deals lunge.damage × dmgMult once", () => {
+test("a lunge hit costs exactly one heart, once", () => {
   const { w, e } = setup();
   until(w, e, "lunge");
   const hp = w.player.hp;
   until(w, e, "recover");
   assert.ok(e.hitThisLunge);
-  assert.ok(Math.abs(hp - w.player.hp - 22 * e.dmgMult) < 1e-6);
+  assert.equal(hp - w.player.hp, 1); // a lunge costs one heart whatever dmgMult is
 });
 
 test("after a miss it recovers for 0.9 s without moving, then chases", () => {

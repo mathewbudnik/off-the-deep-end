@@ -170,7 +170,7 @@ test("ally shots (helpers, clones) scale with their level factor", () => {
 
 test("final tier always ends: an unkillable boss cannot stall the run past the backstop", () => {
   const w = make(new Map());
-  w.bonusMaxHp = 1e6; // survives the normal final wave, not the escalation
+  w.bonusMaxHp = 20; // 25 hearts: survives the normal final wave, not the escalation
   startTier(w, FINAL_TIER);
   w.player.hp = 1e9;
   const limit = TIER_SECONDS + 90 + 180;

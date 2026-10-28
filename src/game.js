@@ -3,7 +3,7 @@
 //   briefing --dive()--> lab --release(id)--> fight --step--> reel --takeReel(id|null)--> fight ... --> finalChoice
 //   fight|endless --step (landed pod entered)--> pick --takePick(id|null)--> back to fight|endless (game.resumeState). The world is frozen meanwhile; world.pendingPick = { source, offers }.
 //   finalChoice --chooseEndless(true)--> endless, --chooseEndless(false)--> result; death anywhere -> result.
-//   endless --boss dies--> finalChoice --chooseEndless(true)--> reward --takeReward(id|null)--> endless (healed REWARD_HEAL).
+//   endless --boss dies--> finalChoice --chooseEndless(true)--> reward --takeReward(id|null)--> endless (healed REWARD_HEAL hearts).
 // The attempt is spent in release(), before the first fight. The run keeps the key it was created with.
 // result = { key, build: id[], tierReached, cleared, clearTime?, endless?: { tier, bosses }, reactions: name[], path: pickLog[], dive }
 import { buildDay, diveNumber } from "./daily.js";
@@ -12,7 +12,7 @@ import { hash, mulberry } from "./rng.js";
 import { REACTIONS } from "./reactions.js";
 import { createWorld, resumeEndless, startEndless, startTier, takePick, update } from "./world.js";
 
-const REWARD_HEAL = 0.4;
+const REWARD_HEAL = 2 // hearts;
 
 export function createGame(key, storage, { rngSeed } = {}) {
   const attempt = storage.getAttempt(key);

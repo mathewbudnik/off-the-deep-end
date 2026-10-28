@@ -178,7 +178,7 @@ test("Continue enters endless; dying gives result.endless {tier, bosses: 1}", ()
   assert.equal(storage.getAttempt(KEY).result.cleared, true);
 });
 
-test("after an endless boss: Continue opens reward with <=3 offers, takeReward levels the pick and heals 40%", () => {
+test("after an endless boss: Continue opens reward with <=3 offers, takeReward levels the pick and heals 2 hearts", () => {
   const g = started();
   playToEndlessBossClear(g);
   assert.equal(g.world.bossesBeaten, 2);
@@ -187,13 +187,13 @@ test("after an endless boss: Continue opens reward with <=3 offers, takeReward l
   assert.ok(g.rewardOffers.length >= 1 && g.rewardOffers.length <= 3);
   const id = g.rewardOffers[0], before = g.owned.get(id) || 0, tier = g.world.tier;
   const p = g.world.player;
-  p.hp = 10; g.world.bonusMaxHp = 0;
+  p.hp = 1; g.world.bonusMaxHp = 0;
   g.takeReward(id);
   assert.equal(g.owned.get(id), before + 1);
   assert.equal(g.state, "endless");
   assert.equal(g.world.tier, tier + 1);
   assert.equal(g.world.state, "fight");
-  assert.ok(Math.abs(p.hp - (10 + 0.4 * p.maxHp)) < 1e-9, `hp ${p.hp}`);
+  assert.equal(p.hp, 3);
 });
 
 test("takeReward(null) still heals and resumes", () => {
@@ -201,11 +201,11 @@ test("takeReward(null) still heals and resumes", () => {
   playToEndlessBossClear(g);
   g.chooseEndless(true);
   const owned = new Map(g.owned), p = g.world.player;
-  p.maxHp = 100; p.hp = 10;
+  p.maxHp = 5; p.hp = 1;
   g.takeReward(null);
   assert.deepEqual(g.owned, owned);
   assert.equal(g.state, "endless");
-  assert.ok(p.hp > 10);
+  assert.equal(p.hp, 3);
 });
 
 test("rewardOffers never contains a level-3 augment", () => {
@@ -294,7 +294,7 @@ test("releasing with a max-hp pick starts tier 1 at full health", () => {
   g.dive();
   g.release("beefcake-gland");
   const p = g.world.player;
-  assert.ok(p.maxHp > 100);
+  assert.equal(p.maxHp, 6);
   assert.equal(p.hp, p.maxHp);
 });
 

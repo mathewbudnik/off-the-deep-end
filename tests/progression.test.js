@@ -21,16 +21,16 @@ test("levelStats adds nothing at level 1", () => {
   assert.equal(s.maxHp ?? 0, 0);
 });
 
-test("levelStats at level 6 is +20% damage and +30 maxHp", () => {
+test("levelStats at level 6 is +20% damage and no maxHp", () => {
   const s = levelStats(6);
   assert.ok(Math.abs(s.damagePct - 0.2) < 1e-9);
-  assert.equal(s.maxHp, 30);
+  assert.equal(s.maxHp, 0);
 });
 
 test("buildStats at level 6 with no augments", () => {
   const st = buildStats(new Map(), 6, {});
   assert.equal(st.damage, 12);
-  assert.equal(st.maxHp, 130);
+  assert.equal(st.maxHp, 5);
   assert.deepEqual(buildStats(new Map(), 1, {}), baseStats());
 });
 

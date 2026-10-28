@@ -18,10 +18,10 @@ export function levelFromXp(xp) {
   return level;
 }
 
-// Mods granted by the player's level: +4% damage and +6 maxHp per level above 1.
+// Mods granted by the player's level: +4% damage and and no health (hearts come from augments).
 export function levelStats(level) {
   const n = Math.max(0, (level | 0) - 1);
-  return { damagePct: 0.04 * n, maxHp: 6 * n };
+  return { damagePct: 0.04 * n, maxHp: 0 };
 }
 
 // Default XP per enemy type, used when an enum string is passed instead of an enemy object.

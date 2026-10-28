@@ -25,6 +25,7 @@ import { activeReactions } from "./reactions.js";
 import { xpForKill, levelFromXp } from "./progression.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENTS, calculateDamage } from "./elements.js";
 import { damageBoss } from "./bosses.js";
+import { healPlayer } from "./world.js";
 
 const CHAIN_RANGE = 120, SPLIT_RANGE = 100, PIERCE_RANGE = 90, BOUNCE_RANGE = 150, LIGHTNING_RANGE = 250, BURST_RANGE = 200;
 const BEAM_WIDTH = 8, TRAIL_RADIUS = 24, PULL_SPEED = 60;
@@ -138,7 +139,7 @@ function fireReactions(world, owned, stats, rng, on, ox, oy, dir) {
         blast((t) => applyBurn(t, e.dps * f, e.dur, meta));
         world.effects.push({ kind: "zone", x: ox, y: oy, radius: e.radius, dps: e.dps * f, life: e.dur, acc: 0, ...meta });
         break;
-      case "lifeNova": blast(); world.player.hp = Math.min(world.player.maxHp, world.player.hp + e.heal * f); break;
+      case "lifeNova": blast(); healPlayer(world, 1); break;
       case "lightning": for (const t of nearby(world, ox, oy, LIGHTNING_RANGE).slice(0, e.n)) applyDamage(world, t, dmg, meta); break;
       case "burst": for (const t of nearby(world, ox, oy, BURST_RANGE).slice(0, e.n)) applyDamage(world, t, dmg, meta); break;
       case "beam": {
@@ -218,7 +219,11 @@ export function onKill(world, enemy) {
       case "explode":
         for (const t of nearby(world, enemy.x, enemy.y, h.radius)) applyDamage(world, t, stats.damage * h.dmgMult * f, { source: "augment", element: elementOf(id) });
         break;
-      case "heal": player.hp = Math.min(player.maxHp, player.hp + h.amount * f); break;
+      case "heal": { // +1 heart every N kills, counted per augment (higher level, smaller N)
+        const hk = (world.healKills ??= new Map()), n = (hk.get(id) ?? 0) + 1;
+        if (n >= Math.max(1, Math.round(h.every / f))) { hk.set(id, 0); healPlayer(world, 1); } else hk.set(id, n);
+        break;
+      }
       case "helper":
         if (roll(rng, h.chance)) for (let i = 0; i < h.n; i++) world.helpers.push({ x: player.x, y: player.y, life: h.dur, f });
         break;
