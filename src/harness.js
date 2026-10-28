@@ -13,11 +13,12 @@ import { getAugment } from "./augments.js";
 import { rngFor } from "./rng.js";
 import { ARENA, refreshStats } from "./world.js";
 import { CHALLENGE_DEFS } from "./challenges.js";
-import { FINAL_TIER } from "./waves.js";
+import { ENEMY_TYPES, FINAL_TIER } from "./waves.js";
 import { linkedIds } from "./offers.js";
 
 const REEL_SECONDS = 3; // estimated menu time per reel pick, for the session estimate
 const NEAR = 220, CROWD = 70, CROWD_N = 4, GOAL_WEIGHT = 1.2;
+const DODGE_LOOK = 0.7, DODGE_MISS = 16, DODGE_WEIGHT = 2, BEAM_MARGIN = 22; // sidestep shots due within DODGE_LOOK s that would pass within DODGE_MISS units
 const TIER_RANK = { common: 0, rare: 1, prismatic: 2, mythic: 3 };
 
 // The point worth walking to: an unfinished holdZone circle, else the nearest untaken canister, else a pod with a wanted offer.
@@ -36,7 +37,32 @@ function goal(world, podWant) {
   return null;
 }
 
-// Kite: flee the weighted centroid of nearby enemies, drift toward the arena centre, dash when crowded (aim is automatic).
+// Sidestep: for each enemy shot heading at the player, push sideways away from its path; for an aiming or firing eel, step off its locked line.
+function dodge(world) {
+  const p = world.player;
+  let dx = 0, dy = 0, urgent = false;
+  for (const s of world.enemyShots) {
+    const rx = p.x - s.x, ry = p.y - s.y, v2 = s.vx * s.vx + s.vy * s.vy;
+    const t = (rx * s.vx + ry * s.vy) / (v2 || 1); // time of closest approach
+    if (t < 0 || t > DODGE_LOOK) continue;
+    const cx = rx - s.vx * t, cy = ry - s.vy * t, miss = Math.hypot(cx, cy);
+    if (miss > DODGE_MISS) continue;
+    const v = Math.sqrt(v2) || 1, sx = miss > 0.5 ? cx / miss : -s.vy / v, sy = miss > 0.5 ? cy / miss : s.vx / v;
+    dx += sx * (1 - t / DODGE_LOOK); dy += sy * (1 - t / DODGE_LOOK);
+    if (t < 0.15) urgent = true;
+  }
+  for (const e of world.enemies) {
+    if (!ENEMY_TYPES[e.type]?.beam || (e.mode !== "aim" && e.mode !== "beam")) continue;
+    const px = p.x - e.x, py = p.y - e.y, along = px * e.bx + py * e.by, side = px * e.by - py * e.bx;
+    if (along < 0 || along > ENEMY_TYPES[e.type].beam.length || Math.abs(side) > BEAM_MARGIN) continue;
+    const k = side >= 0 ? 1 : -1;
+    dx += e.by * k * 1.5; dy += -e.bx * k * 1.5;
+    if (e.mode === "beam") urgent = true;
+  }
+  return { dx, dy, urgent };
+}
+
+// Kite: flee the weighted centroid of nearby enemies, drift toward the arena centre, sidestep shots and beams, dash when crowded or about to be hit (aim is automatic).
 export function autopilot(world, podWant = null) {
   const p = world.player;
   let fx = 0, fy = 0, close = 0;
@@ -58,10 +84,12 @@ export function autopilot(world, podWant = null) {
     const gd = Math.hypot(g.x - p.x, g.y - p.y) || 1;
     mx += ((g.x - p.x) / gd) * GOAL_WEIGHT; my += ((g.y - p.y) / gd) * GOAL_WEIGHT;
   }
+  const dg = dodge(world), dl = Math.hypot(dg.dx, dg.dy);
+  if (dl > 0) { mx += (dg.dx / dl) * DODGE_WEIGHT; my += (dg.dy / dl) * DODGE_WEIGHT; }
   const l = Math.hypot(mx, my);
   if (l > 1) { mx /= l; my /= l; }
   const noDash = world.challenge?.status === "active" && world.challenge.type === "noDash";
-  const dash = close >= CROWD_N && !noDash;
+  const dash = (close >= CROWD_N || dg.urgent) && !noDash;
   return { mx, my, dash };
 }
 

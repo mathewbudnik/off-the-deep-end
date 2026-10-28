@@ -39,7 +39,7 @@ import { podOffers, rewardOffers } from "./offers.js";
 import { endlessPod, landPod, podSchedule, tickPod } from "./pods.js";
 import { CHALLENGE_DEFS, EVENT_END_LIMIT, EVENT_GAP, EVENT_MAX, applyHeal, challengeSchedule, endTierChallenge, startChallenge, tickChallenge } from "./challenges.js";
 import { bossForDay, createBoss, tickBoss } from "./bosses.js";
-import { ENEMY_TYPES, FINAL_TIER, OPENING_PACK, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
+import { ENEMY_TYPES, FINAL_TIER, OPENING_PACK, SPECIALS, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
 
 export const ARENA = { w: 450, h: 800 };
 export const VIEW = { w: 180, h: 320 }; // nominal phone view in world units
@@ -104,7 +104,7 @@ export function createWorld(day, owned, rng) {
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [] },
     vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null,
-    nextId: 1, spawnAcc: 0, lungerAcc: 0, fireT: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
+    nextId: 1, spawnAcc: 0, lungerAcc: 0, specialAcc: 0, fireT: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
   };
   refreshStats(world);
   world.player.hp = world.player.maxHp;
@@ -114,7 +114,7 @@ export function createWorld(day, owned, rng) {
 
 function clearField(world) {
   world.enemies = []; world.shots = []; world.enemyShots = []; world.effects = []; world.helpers = [];
-  world.spawnAcc = 0; world.lungerAcc = 0;
+  world.spawnAcc = 0; world.lungerAcc = 0; world.specialAcc = 0;
   world.challenge = null; world.vip = null; world.pod = null; world.eventPickDue = null;
 }
 
@@ -200,6 +200,8 @@ export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) 
     e.hp = e.boss.hp; e.maxHp = e.boss.maxHp;
   }
   if (def.lunge) Object.assign(e, { mode: "chase", modeT: 0, lx: 0, ly: 0, hitThisLunge: false });
+  if (def.beam) Object.assign(e, { mode: "chase", modeT: 0, bx: 0, by: 0 });
+  if (def.burst) e.burstT = def.burst.every;
   if (type === "boss") world.events.hint.push("boss");
   world.enemies.push(e);
   return e;
@@ -223,6 +225,12 @@ function spawnWave(world, dt) {
   while (world.lungerAcc >= 1) {
     world.lungerAcc -= 1;
     if (world.enemies.length + (world.vip ? 1 : 0) < world.cap) spawnEnemy(world, "lunger", plan.hpMult * esc, plan.dmgMult * esc);
+  }
+  world.specialAcc += (plan.specialRate?.(world.tierT) ?? 0) * dt; // after the lungers: fixed spawnRng order
+  while (world.specialAcc >= 1) {
+    world.specialAcc -= 1;
+    const specials = world.enemies.filter((e) => SPECIALS.some((s) => s.type === e.type)).length;
+    if (specials < plan.specialCap && world.enemies.length + (world.vip ? 1 : 0) < world.cap) spawnEnemy(world, pickType(world.spawnRng, plan.specialMix), plan.hpMult * esc, plan.dmgMult * esc);
   }
   for (const s of plan.spawns || []) {
     if (!world.bossSpawned && world.tierT >= s.at) { world.bossSpawned = true; spawnEnemy(world, s.type, plan.hpMult * press.mult, plan.dmgMult * press.mult); }
@@ -282,6 +290,8 @@ function moveEnemies(world, dt) {
       e.y = Math.min(ARENA.h - FLEE_MARGIN, Math.max(FLEE_MARGIN, e.y - ((p.y - e.y) / d) * step));
       continue;
     }
+    if (def.burst) tickBurst(world, e, def, dt);
+    if (def.beam && stepEel(world, e, def.beam, d, dt)) continue;
     const L = def.lunge;
     if (L && e.mode !== "chase") {
       e.modeT -= dt;
@@ -303,6 +313,11 @@ function moveEnemies(world, dt) {
         e.fireT += def.fireEvery;
         world.enemyShots.push({ x: e.x, y: e.y, vx: ((p.x - e.x) / d) * ENEMY_SHOT_SPEED, vy: ((p.y - e.y) / d) * ENEMY_SHOT_SPEED, dmg: e.dmg, colour: def.colour, life: 4 });
       }
+      if (def.keep && d < def.keep) { // too close: back off while still spitting
+        const step = def.speed * slow * dt;
+        e.x = Math.min(ARENA.w - FLEE_MARGIN, Math.max(FLEE_MARGIN, e.x - ((p.x - e.x) / d) * step));
+        e.y = Math.min(ARENA.h - FLEE_MARGIN, Math.max(FLEE_MARGIN, e.y - ((p.y - e.y) / d) * step));
+      }
       continue;
     }
     const step = def.speed * (e.speedMult ?? 1) * slow * dt;
@@ -310,6 +325,44 @@ function moveEnemies(world, dt) {
     const tx = toVip ? v.x : p.x, ty = toVip ? v.y : p.y, td = toVip ? dist(e, v) || 1 : d;
     e.x += ((tx - e.x) / td) * step;
     e.y += ((ty - e.y) / td) * step;
+  }
+}
+
+// True while the player stands on an eel's beam line (it starts at the eel and runs beam.length along its locked aim).
+export function onBeam(e, B, p) {
+  const px = p.x - e.x, py = p.y - e.y, along = px * e.bx + py * e.by, side = Math.abs(px * e.by - py * e.bx);
+  return along >= 0 && along <= B.length && side <= B.width / 2 + PLAYER_HURT * 0.5;
+}
+
+// Laser eel: chases until the player is within beam.range, then aims (the line locks now, so moving off it dodges), fires, recovers.
+// Holds still and does no touch damage outside "chase"; returns true while it holds still. A dash's i-frames pass through the beam.
+function stepEel(world, e, B, d, dt) {
+  const p = world.player;
+  if (e.mode === "chase") {
+    if (d > B.range) return false;
+    Object.assign(e, { mode: "aim", modeT: B.windup, bx: (p.x - e.x) / (d || 1), by: (p.y - e.y) / (d || 1) });
+    return true;
+  }
+  e.modeT -= dt;
+  if (e.mode === "beam" && onBeam(e, B, p)) hurtPlayer(world, 1, e);
+  if (e.modeT <= 0) {
+    if (e.mode === "aim") Object.assign(e, { mode: "beam", modeT: B.fire });
+    else if (e.mode === "beam") Object.assign(e, { mode: "recover", modeT: B.recover });
+    else e.mode = "chase";
+  }
+  return true;
+}
+
+// Burst puffer: every burst.every s (the last burst.windup s of it drawn as a swell) it rings out burst.n slow shots; the ring's turn is fixed by its id.
+function tickBurst(world, e, def, dt) {
+  const B = def.burst;
+  e.burstT -= dt;
+  if (e.burstT > 0) return;
+  e.burstT += B.every;
+  const a0 = ((e.id * 0.618) % 1) * (Math.PI * 2 / B.n);
+  for (let i = 0; i < B.n; i++) {
+    const a = a0 + (i / B.n) * Math.PI * 2;
+    world.enemyShots.push({ x: e.x, y: e.y, vx: Math.cos(a) * B.speed, vy: Math.sin(a) * B.speed, dmg: e.dmg, colour: def.colour, life: 4 });
   }
 }
 
