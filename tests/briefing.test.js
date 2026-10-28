@@ -37,11 +37,12 @@ test("diveNumber counts days since 2026-10-27, starting at 1", () => {
   assert.equal(diveNumber("2027-03-28"), 153);
 });
 
-test("briefing shows DIVE #n, a ? box, the strain name, WEAK TO with element names, one button", (t) => {
+test("briefing shows DIVE #n, subject vs ? specimen, the strain and its layers, WEAK TO, the Gun of the Day, one button", (t) => {
   const { root } = setup(t, "2026-11-03");
   const strain = bossForDay("2026-11-03");
   const names = weakElements(strain).flat().map((e) => e.toUpperCase()).join("");
-  assert.equal(root.textContent, `DIVE #8?${STRAIN_NAMES[strain]}WEAK TO${names}DIVE`);
+  const layers = BOSS_LAYERS[strain].map((l) => l.toUpperCase()).join("›");
+  assert.equal(root.textContent, `DIVE #8SUBJECTVS?SPECIMEN${STRAIN_NAMES[strain]}${layers}WEAK TO${names}GUN OF THE DAYDART GUNSteady dartsDIVE`);
   assert.equal(root.all((e) => e.tagName === "button").length, 1);
   assert.equal(root.all((e) => e.tagName === "canvas" || e.tagName === "img").length, 0, "no boss picture");
 });

@@ -38,17 +38,18 @@ test("autopsyText follows the classified briefing wording", () => {
 test("victory share card is DIVE SOLVED and spoiler-free", () => {
   const r = { key: "2026-01-01", build: ["smoldering-spit", "daisy-zapper"], tierReached: 6, cleared: true, clearTime: 164 };
   const t = shareText(r);
-  assert.equal(t, "INTO THE DEEP #2026-01-01 🤿\nResult: DIVE SOLVED 🏆 (2:44)\n[🟩🟩🟩🟩🟩🏆]");
-  for (const word of ["Sentinel", "SENTINEL", "Radiation", "Nanites", "Plasma", "🔥", "⚡"]) assert.ok(!t.includes(word), word);
+  assert.equal(t, "DAILY LAB #2026-01-01 · DIVE SOLVED 2:44\n■■■■■■");
+  for (const word of ["Sentinel", "SENTINEL", "Radiation", "Nanites", "Plasma", "Smoldering", "Daisy"]) assert.ok(!t.includes(word), word);
+  assert.ok(!/\p{Extended_Pictographic}/u.test(t), "no emoji");
 });
 
 test("victory share card adds the endless line when endless was played", () => {
   const t = shareText({ key: "2026-01-01", build: [], tierReached: 14, cleared: true, clearTime: 164, endless: { tier: 14, bosses: 1 } });
-  assert.ok(t.includes("\nEndless: Reached Tier 14 (1 boss beaten)\n"));
+  assert.ok(t.endsWith("\nEndless: tier 14, 1 boss beaten"));
 });
 
 test("shareText falls back to the key when result.dive is missing", () => {
-  assert.ok(shareText({ key: "2026-01-01", build: [], tierReached: 6, cleared: true, clearTime: 1 }).startsWith("INTO THE DEEP #2026-01-01 "));
+  assert.ok(shareText({ key: "2026-01-01", build: [], tierReached: 6, cleared: true, clearTime: 1 }).startsWith("DAILY LAB #2026-01-01 "));
 });
 
 test("showResult root is opaque and scrollable", async (t) => {
@@ -69,6 +70,6 @@ test("showResult root is opaque and scrollable", async (t) => {
 
 test("loss share text uses the dive number, falling back to the key", () => {
   const base = { key: "2026-01-01", build: [], tierReached: 3, cleared: false };
-  assert.ok(shareText({ ...base, dive: 7 }).startsWith("Daily Lab #7\n"));
-  assert.ok(shareText(base).startsWith("Daily Lab #2026-01-01\n"));
+  assert.ok(shareText({ ...base, dive: 7 }).startsWith("DAILY LAB #7 · TERMINATED\n"));
+  assert.ok(shareText(base).startsWith("DAILY LAB #2026-01-01 · TERMINATED\n"));
 });

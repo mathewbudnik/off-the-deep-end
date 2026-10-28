@@ -35,6 +35,7 @@ export function createGame(key, storage, { rngSeed } = {}) {
       reactions: REACTIONS.filter((r) => w.events.seen.has(r.id)).map((r) => r.name),
       path: w.pickLog.map((e) => ({ source: e.source, offers: [...e.offers], pick: e.pick })), dive: diveNumber(key),
     };
+    result.stats = { kills: w.kills, time: w.runTime, weapon: game.day.weapon ?? "dart", levels: Object.fromEntries(game.owned) }; // for the autopsy tiles and build strip
     if (w.clearTime != null) result.clearTime = w.clearTime;
     if (w.endless) result.endless = { tier: w.tier, bosses: w.bossesBeaten };
     game.result = result;

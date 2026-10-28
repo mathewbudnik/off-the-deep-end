@@ -6,10 +6,10 @@ import { ELEMENTS, AUGMENT_ELEMENT_MAP, calculateDamage } from "../elements.js";
 import { REACTIONS } from "../reactions.js";
 import { PALETTE, ELEMENT_COLOUR } from "../render/palette.js";
 import { FONT } from "../render/type.js";
-import { ensureStyle, h } from "./lab.js";
+import { ensureStyle, h, iconFor } from "./lab.js";
 
 const ELEMENT_LIST = Object.values(ELEMENTS).filter((e) => e !== ELEMENTS.KINETIC);
-const ELEMENT_ICON = { plasma: "🔥", radiation: "☢", nanites: "✦", gravity: "◉", cryo: "❄" };
+const ELEMENT_ICON = { plasma: "PL", radiation: "RA", nanites: "NA", gravity: "GR", cryo: "CR" }; // two-letter tags, no emoji
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 export function webModel(result) {
@@ -118,7 +118,9 @@ export function showWeb(root, result) {
     const stroke = n.kind === "element" ? (n.counter ? PALETTE.hope.peach : PALETTE.world.edge) : PALETTE.term.text;
     const circle = s("circle", { cx: x, cy: y, r: n.kind === "pick" ? 14 : n.kind === "element" ? 11 : 10, fill, stroke, "stroke-width": n.counter ? 3 : 1.5 });
     if (n.counter) circle.setAttribute("style", `filter:drop-shadow(2px 2px 0 ${PALETTE.hope.peach})`);
-    g.append(circle, s("text", { x, y: y + 5, "text-anchor": "middle", "font-size": n.kind === "pick" ? 14 : 12, "font-family": FONT }, n.kind === "element" ? ELEMENT_ICON[n.id] : getAugment(n.aug)?.icon ?? "?"));
+    const ic = n.kind === "element" ? null : iconFor(n.aug), size = n.kind === "pick" ? 20 : 14;
+    if (ic?.src) g.append(circle, s("image", { href: ic.src, x: x - size / 2, y: y - size / 2, width: size, height: size, style: "image-rendering:pixelated" }));
+    else g.append(circle, s("text", { x, y: y + 4, "text-anchor": "middle", "font-size": n.kind === "element" ? 9 : 11, "font-family": FONT, fill: n.kind === "element" ? PALETTE.ink : PALETTE.term.text }, n.kind === "element" ? ELEMENT_ICON[n.id] : "?"));
     g.addEventListener("click", () => { const [name, line] = describe(n); info.textContent = `${name} - ${line}`; });
     svg.appendChild(g);
   }

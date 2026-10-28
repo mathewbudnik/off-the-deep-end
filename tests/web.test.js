@@ -60,6 +60,6 @@ test("today's counters are flagged", () => {
 
 test("share card uses the dive number", () => {
   const t = shareText({ ...base, key: "2026-10-28", cleared: true, clearTime: 100, dive: 2 });
-  assert.ok(t.startsWith("INTO THE DEEP #2 "));
+  assert.ok(t.startsWith("DAILY LAB #2 "));
   assert.ok(!t.includes("2026-10-28"));
 });

@@ -38,7 +38,7 @@ test("shareText for a cleared run with endless", () => {
   const build = ["prism-splitter", "pocket-boom", "needle-nose"];
   assert.equal(
     shareText({ key: "2026-10-24", build, tierReached: 6, cleared: true, clearTime: 372, endless: { tier: 8, bosses: 2 } }),
-    "INTO THE DEEP #2026-10-24 🤿\nResult: DIVE SOLVED 🏆 (6:12)\nEndless: Reached Tier 8 (2 bosses beaten)\n[🟩🟩🟩🟩🟩🏆]"
+    "DAILY LAB #2026-10-24 · DIVE SOLVED 6:12\n■■■■■■\nEndless: tier 8, 2 bosses beaten"
   );
 });
 
@@ -49,7 +49,7 @@ test("shareText for a cleared run without endless omits it", () => {
 
 test("shareText handles a v1 result with overtime", () => {
   const t = shareText({ key: "2026-10-24", build: ["rage-juice"], tierReached: 6, cleared: true, clearTime: 372, overtime: 100 });
-  assert.ok(t.includes("\nResult: DIVE SOLVED 🏆 (6:12)\n"));
+  assert.ok(t.startsWith("DAILY LAB #2026-10-24 · DIVE SOLVED 6:12\n"));
 });
 
 test("a v1 attempt record without v still locks the day", () => {
@@ -60,8 +60,10 @@ test("a v1 attempt record without v still locks the day", () => {
 
 test("shareText for a death shows the tier and no time", () => {
   const t = shareText({ key: "2026-10-24", build: ["rage-juice"], tierReached: 3, cleared: false });
-  assert.ok(t.endsWith("\nTier 3"));
+  assert.ok(t.includes("\nFloor 3 of 6  ■■■□□□\n"));
+  assert.ok(t.endsWith("\nBuild: 1 mutation"));
   assert.ok(!/\d:\d\d/.test(t));
+  assert.ok(!/\p{Extended_Pictographic}/u.test(t), "no emoji");
 });
 
 test("cardText has own name and line, never another augment or a reaction name", () => {
@@ -75,7 +77,7 @@ test("cardText has own name and line, never another augment or a reaction name",
 });
 
 test("shareText with an empty build says (none)", () => {
-  assert.ok(shareText({ key: "2026-10-24", build: [], tierReached: 1, cleared: false }).includes("Build: (none)\n"));
+  assert.ok(shareText({ key: "2026-10-24", build: [], tierReached: 1, cleared: false }).endsWith("Build: no mutations"));
 });
 
 test("defaultShare: cancel is silent, errors fall back to the clipboard, total failure is reported", async () => {

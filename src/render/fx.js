@@ -16,6 +16,8 @@ const GOO_BUDGET = CLEAR_SECONDS * 0.35 * 0.7; // fx time (the breather runs fx 
 const W = ARENA.w, H = ARENA.h, TILE = 16, STAIN_LIFE = 4, SIREN = { x: W / 2, y: -10, speed: 0.9, sweep: 1.1, half: 0.18, len: 760, alpha: 0.05 };
 const TAU = Math.PI * 2;
 const gfx = new WeakMap(); // fx -> { floor, sig, props, decals }
+// Floating debris uses only the small scrap sprites; the destructible props (crates, barrels, vats) and their break sheets are arena objects, not debris.
+const DEBRIS = (names) => names.filter((n) => /debris|vent/.test(n) && !/_break/.test(n));
 
 const cap = (a, n) => { if (a.length > n) a.splice(0, a.length - n); };
 const okXY = (e) => e && Number.isFinite(e.x) && Number.isFinite(e.y);
@@ -217,7 +219,7 @@ function drawFloor(ctx, fx, rect) {
     fx.sigT = fx.t + 1;
     const sig = sheetNames("world/").join();
     if (sig !== s.sig || !s.floor) {
-      s.sig = sig; s.props = sheetNames("world/prop_"); s.decals = sheetNames("world/decal_"); s.floor = canvas(W * 2, H * 2);
+      s.sig = sig; s.props = DEBRIS(sheetNames("world/prop_")); s.decals = sheetNames("world/decal_"); s.floor = canvas(W * 2, H * 2);
       const g = s.floor.getContext("2d"); g.scale(2, 2); paintStatic(g, fx);
     }
   }
@@ -263,7 +265,7 @@ function drawStains(ctx, fx) {
 }
 
 function drawDebris(ctx, fx) {
-  const props = browser() ? gfx.get(fx)?.props || [] : sheetNames("world/prop_");
+  const props = browser() ? gfx.get(fx)?.props || [] : DEBRIS(sheetNames("world/prop_"));
   for (const d of fx.debris) {
     ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot);
     if (!props.length || !drawSprite(ctx, props[Math.floor(d.u * props.length)], 0, 0, 0, { alpha: 0.9 })) {
