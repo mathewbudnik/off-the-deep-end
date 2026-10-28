@@ -9,6 +9,7 @@ import { CHALLENGE_DEFS, EVENT_MAX } from "../challenges.js";
 import { POD, podPos } from "../pods.js";
 import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
 import { buildElements } from "../combat.js";
+import { PROP_DEFS } from "../props.js";
 import { font, outlined } from "./type.js";
 import { drawHero } from "./hero.js";
 import { getSheet, drawSprite, drawTinted, SPRITE_K } from "./assets.js";
@@ -279,6 +280,21 @@ function drawEnemy(ctx, world, e) {
   }
 }
 
+// Destructible props: a contact shadow, the sprite standing on its base (anchor at the feet), a white flash for 0.08 s after a hit.
+// Hazards (barrel, vat) get a faint pulse in their own colour so they read as dangerous to touch off. Shapes when no sprite is loaded.
+function drawProps(ctx, world) {
+  for (const q of world.props ?? []) {
+    const def = PROP_DEFS[q.type], fy = q.y + q.r * 0.8, flash = world.t - q.hitT < 0.08;
+    ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = PALETTE.world.abyss; ctx.translate(q.x, fy); ctx.scale(1, 0.4); circle(ctx, 0, 0, q.r + 2); ctx.fill(); ctx.restore();
+    if (def.blast || def.puddle) {
+      ctx.globalAlpha = 0.18 + 0.12 * Math.sin(world.t * 4 + q.id); ctx.fillStyle = def.colour; circle(ctx, q.x, q.y, q.r + 4); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    if (getSheet(def.sprite) && drawSprite(ctx, def.sprite, 0, q.x, fy, { scale: def.scale })) { if (flash) drawTinted(ctx, def.sprite, 0, q.x, fy, { colour: PALETTE.flash, scale: def.scale }); continue; }
+    ctx.fillStyle = flash ? PALETTE.flash : def.colour; ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 1.5;
+    ctx.fillRect(q.x - q.r, q.y - q.r, q.r * 2, q.r * 2); ctx.strokeRect(q.x - q.r, q.y - q.r, q.r * 2, q.r * 2);
+  }
+}
+
 // The goal tracker under the HP bar: ring, goal (small), progress and the reward icon. The event card is drawn during the cue (drawCueCard).
 // The end stamps (green DONE + reward icon, grey MISSED) show for END_STAMP_SECONDS at 30% height. Visual only; the stamps read world.hud.
 function drawChallengeHud(ctx, world) {
@@ -507,6 +523,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
     circle(ctx, 0, 0, e.radius * 0.95); ctx.fill(); ctx.restore();
   }
   ctx.restore();
+  drawProps(ctx, world);
   for (const e of enemies) drawEnemy(ctx, world, e);
   const shots = world.shots.filter((q) => inRect(r, q)), enemyShots = world.enemyShots.filter((q) => inRect(r, q));
   const els = [...buildElements(world.owned)].sort();

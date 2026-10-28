@@ -19,7 +19,7 @@ const REWARD_HEAL = 2; // hearts
 export function createGame(key, storage, { rngSeed } = {}) {
   const attempt = storage.getAttempt(key);
   const game = {
-    key, day: { ...buildDay(key), weapon: weaponForDay(key) }, owned: null, world: null, result: null, // day.weapon: the Gun of the Day, the same for everyone
+    key, day: { ...buildDay(key), weapon: weaponForDay(key), props: true }, owned: null, world: null, result: null, // day.weapon: the Gun of the Day, the same for everyone
     state: attempt ? "locked" : "briefing", reelOffers: [],
   };
   if (attempt) {

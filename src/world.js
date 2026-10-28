@@ -36,6 +36,7 @@ import { rngFor } from "./rng.js";
 import { buildStats } from "./augments.js";
 import { onDash, resolveHit, applyDamage, tickEffects } from "./combat.js";
 import { BASE_SHOT, WEAPONS, composeShotSpec, splitShotSpec } from "./shots.js";
+import { PROP_DEFS, propSchedule } from "./props.js";
 import { podOffers, rewardOffers } from "./offers.js";
 import { endlessPod, landPod, podSchedule, tickPod } from "./pods.js";
 import { CHALLENGE_DEFS, EVENT_END_LIMIT, EVENT_GAP, EVENT_MAX, applyHeal, challengeSchedule, endTierChallenge, startChallenge, tickChallenge } from "./challenges.js";
@@ -102,11 +103,11 @@ export function takePick(world, source, offers, id) {
 
 export function createWorld(day, owned, rng) {
   const world = {
-    day, rng, spawnRng: rngFor(day.seedKey, "spawns"), owned, weapon: day.weapon ?? "dart", t: 0, runTime: 0, tier: 1, tierT: 0, endless: false, endlessT: 0, bossesBeaten: 0, state: "fight",
+    day, rng, spawnRng: rngFor(day.seedKey, "spawns"), owned, weapon: day.weapon ?? "dart", props: [], propsOn: !!day.props, t: 0, runTime: 0, tier: 1, tierT: 0, endless: false, endlessT: 0, bossesBeaten: 0, state: "fight",
     cue: null, tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0,
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
-    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [] },
+    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [] },
     vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null,
     nextId: 1, spawnAcc: 0, lungerAcc: 0, specialAcc: 0, fireT: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
@@ -136,6 +137,8 @@ export function startTier(world, tier) {
   clearField(world);
   world.cap = world.plan.cap;
   world.spawnAcc = world.plan.burst;
+  // A fresh seeded set of props each regular floor (game runs only: day.props); the boss floor is an open arena; endless keeps whatever is standing.
+  world.props = world.propsOn && !isBossTier(tier) ? propSchedule(world.day.seedKey, tier, ARENA).map((q, i) => ({ ...q, id: i, hp: PROP_DEFS[q.type].hp, r: PROP_DEFS[q.type].r, hitT: -Infinity })) : [];
   if (tier === 1) { // Floor 1 opens on frame 0 with the swarmer pack rushing from the bulkheads, in place of the random burst
     world.spawnAcc = 0;
     for (const s of OPENING_PACK) spawnEnemy(world, s.type, world.plan.hpMult, world.plan.dmgMult, s.edge, s.along);
@@ -192,7 +195,7 @@ export function spawnPoint(world, edge, along, margin) {
   return { x, y };
 }
 
-const BOSS_HP_MULT = 6.5; // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 180-210 s
+const BOSS_HP_MULT = 6.25; // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 180-210 s
 
 export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) {
   const def = ENEMY_TYPES[type], rng = world.spawnRng;
@@ -242,11 +245,13 @@ function spawnWave(world, dt) {
   }
 }
 
-// Each new layerBreak event (pushed by combat) brings 4 swarmers in from the four edges: forced edges, no rng draw.
+// Each new layerBreak event (pushed by combat) heals LAYER_BREAK_HEAL hearts and brings 4 swarmers in from the four edges: forced edges, no rng draw.
+export const LAYER_BREAK_HEAL = 2;
 export function handleLayerBreaks(world) {
   for (const ev of world.events.layerBreak) {
     if (ev.handled) continue;
     ev.handled = true;
+    healPlayer(world, LAYER_BREAK_HEAL); // breaking a layer is a win: a heart back before the swarm arrives
     for (let edge = 0; edge < 4; edge++) spawnEnemy(world, "swarmer", world.plan?.hpMult ?? 1, ev.dmgMult ?? 1, edge, 0.5);
   }
 }
@@ -416,6 +421,53 @@ function initializeShot(s) {
   s.life ??= s.spec.range / s.spec.speed;
 }
 
+// Earliest prop intercept along the same sweep as sweepShot (dx, dy): { prop, entry } or null.
+function sweepProp(world, s, dx, dy) {
+  const lengthSq = dx * dx + dy * dy;
+  let best = null;
+  s.propIds ??= new Set();
+  for (const q of world.props) {
+    if (s.propIds.has(q.id)) continue; // one hit per prop per dart
+    const px = q.x - s.x, py = q.y - s.y, r = q.r + s.spec.width / 2, outside = px * px + py * py - r * r;
+    let at = 0;
+    if (outside > 0) {
+      if (lengthSq === 0) continue;
+      const along = px * dx + py * dy, disc = along * along - lengthSq * outside;
+      if (disc < 0) continue;
+      at = (along - Math.sqrt(disc)) / lengthSq;
+    }
+    if (at >= 0 && at <= 1 && (!best || at < best.entry)) best = { prop: q, entry: at };
+  }
+  if (best) s.propIds.add(best.prop.id);
+  return best;
+}
+
+// A dart or dash on a prop: hp drops by `hits`; at 0 it breaks (removed, pushed to world.events.props) and a hazard fires:
+// the barrel bursts on every mutant in range (and sets off other barrels), the vat leaves a corrosive zone. Mutants only.
+export function hitProp(world, prop, hits = 1) {
+  if (!(prop.hp > 0)) return;
+  prop.hp -= hits; prop.hitT = world.t;
+  if (prop.hp > 0) return;
+  const def = PROP_DEFS[prop.type];
+  world.props = world.props.filter((q) => q !== prop);
+  world.events.props.push({ type: prop.type, x: prop.x, y: prop.y });
+  if (def.blast) {
+    const B = def.blast;
+    world.events.blasts.push({ kind: "blast", x: prop.x, y: prop.y, r: B.radius, colour: def.colour });
+    for (const e of world.enemies) {
+      const d = dist(e, prop);
+      if (!alive(e) || d > B.radius + e.radius) continue;
+      applyDamage(world, e, world.stats.damage * B.dmgMult, { source: "augment", element: "plasma" });
+      if (alive(e) && !e.boss && d > 0) { e.x = Math.min(ARENA.w, Math.max(0, e.x + ((e.x - prop.x) / d) * B.push)); e.y = Math.min(ARENA.h, Math.max(0, e.y + ((e.y - prop.y) / d) * B.push)); }
+    }
+    for (const q of [...world.props]) if (q.type === "barrel" && dist(q, prop) <= B.radius) hitProp(world, q, 99); // chain
+  }
+  if (def.puddle) {
+    const P = def.puddle;
+    world.effects.push({ kind: "zone", x: prop.x, y: prop.y, radius: P.radius, dps: world.stats.damage * P.dpsMult, life: P.dur, acc: 0, source: "augment", element: "radiation", colour: def.colour });
+  }
+}
+
 // Earliest living, not-yet-hit capsule intercept along this step's remaining travel.
 function sweepShot(world, s, travelT, speed) {
   const tip = (s.spec.length - s.spec.width) / 2;
@@ -492,6 +544,8 @@ function stepShots(world, dt) {
     let remaining = Math.min(dt, s.life), collisions = 0;
     while (!s.done && collisions++ < MAX_COLLISIONS_PER_STEP) {
       const hit = sweepShot(world, s, remaining, speed);
+      const prop = sweepProp(world, s, hit.dx, hit.dy);
+      if (prop && (!hit.target || prop.entry < hit.entry)) hitProp(world, prop.prop, 1); // darts chip props they cross and fly on: auto-aim can't steer round them
       if (!hit.target) {
         s.x += s.vx * remaining; s.y += s.vy * remaining;
         remaining = 0;
@@ -533,6 +587,7 @@ function stepShots(world, dt) {
   const p = world.player;
   for (const s of world.enemyShots) {
     s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+    if (world.props.some((q) => Math.hypot(s.x - q.x, s.y - q.y) <= q.r + 3)) { s.life = 0; continue; } // props are cover
     if (Math.hypot(s.x - p.x, s.y - p.y) <= PLAYER_HURT + 3) { hurtPlayer(world, 1, s); s.life = 0; }
   }
   world.enemyShots = world.enemyShots.filter((s) => s.life > 0);
@@ -596,9 +651,19 @@ function separate(world) {
       const k = overlap / (2 * d);
       a.x -= dx * k; a.y -= dy * k; b.x += dx * k; b.y += dy * k;
     }
+    for (const q of world.props) { // props are solid to mutants
+      const dx = a.x - q.x, dy = a.y - q.y, d = Math.hypot(dx, dy), overlap = push(a) + q.r - d;
+      if (overlap > 0 && d > 0) { a.x += (dx / d) * overlap; a.y += (dy / d) * overlap; }
+    }
     if (world.dashLeft > 0) continue;
     const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy), overlap = push(a) + PLAYER_PUSH - d;
     if (overlap > 0 && d > 0) { a.x += (dx / d) * overlap; a.y += (dy / d) * overlap; }
+  }
+  for (const q of [...world.props]) { // the player: a dash smashes through, otherwise the prop pushes back
+    const dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy), overlap = PLAYER_PUSH + q.r - 2 - d;
+    if (overlap <= 0) continue;
+    if (world.dashLeft > 0) { hitProp(world, q, 99); continue; }
+    if (d > 0) { p.x = Math.min(ARENA.w, Math.max(0, p.x + (dx / d) * overlap)); p.y = Math.min(ARENA.h, Math.max(0, p.y + (dy / d) * overlap)); }
   }
 }
 
@@ -706,7 +771,7 @@ function advance(world, dt, input) {
 
   const d = world.events.damage;
   if (d.length > EVENT_CAP) d.splice(0, d.length - EVENT_CAP);
-  for (const l of [world.events.kills, world.events.dash, world.events.layerBreak, world.events.heal, world.events.hurt, world.events.hint, world.events.blasts]) if (l.length > EVENT_CAP_SMALL) l.splice(0, l.length - EVENT_CAP_SMALL);
+  for (const l of [world.events.kills, world.events.dash, world.events.layerBreak, world.events.heal, world.events.hurt, world.events.hint, world.events.blasts, world.events.props]) if (l.length > EVENT_CAP_SMALL) l.splice(0, l.length - EVENT_CAP_SMALL);
   if (world.killLog.length > KILL_LOG_CAP) world.killLog.splice(0, world.killLog.length - KILL_LOG_CAP);
   if (world.player.hp <= 0) { world.player.hp = 0; world.cue = null; world.state = "dead"; return; } // dead always wins over a cue started this frame
   const bossDown = world.bossSpawned && !world.enemies.some((e) => e.type === "boss");
