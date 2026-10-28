@@ -40,10 +40,11 @@ test('tier-1 grunts die in 2 or 3 base shots', () => {
   }
 });
 
-test('cap starts at 12, reaches 20 by tier 5 and never exceeds 20 in tiers 1-8', () => {
-  assert.equal(tierPlan(KEY, 1).cap, 12);
-  assert.equal(tierPlan(KEY, 5).cap, 20);
-  for (let tier = 1; tier <= 8; tier++) assert.ok(tierPlan(KEY, tier).cap <= 20);
+test('cap starts at 13, reaches 23 by tier 5, never exceeds 24; boss and endless floors stay at 20', () => {
+  assert.equal(tierPlan(KEY, 1).cap, 13);
+  assert.equal(tierPlan(KEY, 5).cap, 23);
+  for (let tier = 1; tier <= 5; tier++) assert.ok(tierPlan(KEY, tier).cap <= 24);
+  for (let tier = 6; tier <= 8; tier++) assert.equal(tierPlan(KEY, tier).cap, 20);
 });
 
 test('burst is 5', () => {

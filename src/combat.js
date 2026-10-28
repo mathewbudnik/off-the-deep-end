@@ -32,6 +32,11 @@ export const KILL_HEAL_GAP = 8;
 export const REACTION_HP_CAP = 0.5;
 // At most this many black holes (augment or reaction) at once; a kill while the cap is full opens none. Mathew 2026-10-28: holes chained into screen wipes.
 export const BLACK_HOLE_CAP = 2;
+// Area control (Mathew 2026-10-28: novas, napalm and black holes wiped the screen). Reaction areas are drawn at AOE_REACTION x their
+// listed radius, kill blasts and dash shockwaves at AOE_HOOK x. A kill by a direct dart always fuels on-kill effects and reactions;
+// any other kill (a blast, reaction, burn, helper) fuels them only CHAIN_PROC of the time, so chains fizzle out instead of sweeping the
+// screen (the item design's proc-coefficient rule).
+export const AOE_REACTION = 0.6, AOE_HOOK = 0.75, CHAIN_PROC = 0.35;
 const holeRoom = (world) => world.effects.filter((fx) => fx.kind === "blackHole").length < BLACK_HOLE_CAP;
 function killHeal(world) {
   if (world.t - (world.lastKillHealT ?? -Infinity) < KILL_HEAL_GAP) return false;
@@ -91,7 +96,7 @@ function applyBossDamage(world, enemy, amount, meta) {
   enemy.hp = boss.hp; enemy.maxHp = boss.maxHp;
   if (!meta.tick) enemy.hitT = world.t;
   world.events.damage.push(ev);
-  if (res.isDead) { enemy.hp = 0; onKill(world, enemy); }
+  if (res.isDead) { enemy.hp = 0; onKill(world, enemy, meta.source); }
   else if (res.layerBroken) {
     world.events.layerBreak?.push({ x: enemy.x, y: enemy.y, layer, next: boss.layer, dmgMult: enemy.dmgMult ?? 1 });
     enemy.speedMult = (enemy.speedMult ?? 1) * LAYER_BREAK_SPEEDUP;
@@ -110,7 +115,7 @@ export function applyDamage(world, enemy, amount, meta = {}) {
   enemy.hp -= amount;
   if (!meta.tick) enemy.hitT = world.t; // render: white flash and squash
   world.events.damage.push(ev);
-  if (enemy.hp <= 0) onKill(world, enemy);
+  if (enemy.hp <= 0) onKill(world, enemy, meta.source);
   return ev;
 }
 
@@ -140,7 +145,7 @@ const hooksOf = (owned, hook) => {
 // Fire every active reaction bound to `on`. dir is the shot direction for beams.
 function fireReactions(world, owned, stats, rng, on, ox, oy, dir) {
   for (const r of activeReactions(owned)) {
-    const e = r.effect;
+    const e = r.effect.radius ? { ...r.effect, radius: r.effect.radius * AOE_REACTION } : r.effect; // every reaction area at AOE_REACTION scale
     if (e.on !== on || !roll(rng, e.chance)) continue;
     const f = Math.max(...r.needs.map((id) => levelFactor(owned.get(id))));
     const seen = world.events.seen;
@@ -207,7 +212,8 @@ export function resolveHit(attacker, target, base, world) {
   return world.events.damage.slice(start);
 }
 
-export function onKill(world, enemy) {
+// source: what dealt the killing blow. A "hit" (direct dart) always fires on-kill hooks and reactions, anything else CHAIN_PROC of the time; every kill still counts, levels and heals.
+export function onKill(world, enemy, source = "hit") {
   if (enemy.dead) return;
   enemy.dead = true;
   const { owned, stats, rng, player } = world;
@@ -218,11 +224,13 @@ export function onKill(world, enemy) {
   world.events.kills?.push({ x: enemy.x, y: enemy.y, type: enemy.type, elite: !!enemy.elite || enemy.type === "boss" });
   world.killLog?.push({ t: world.t, id: enemy.id, near: Math.hypot(enemy.x - player.x, enemy.y - player.y) });
 
+  const fuel = source === "hit" || rng() < CHAIN_PROC;
   for (const { h, f, id } of hooks) {
+    if (!fuel && h.effect !== "heal") continue;
     switch (h.effect) {
       case "explode":
-        blastFx(world, "blast", enemy.x, enemy.y, h.radius);
-        for (const t of nearby(world, enemy.x, enemy.y, h.radius)) applyDamage(world, t, stats.damage * h.dmgMult * f, { source: "augment", element: elementOf(id) });
+        blastFx(world, "blast", enemy.x, enemy.y, h.radius * AOE_HOOK);
+        for (const t of nearby(world, enemy.x, enemy.y, h.radius * AOE_HOOK)) applyDamage(world, t, stats.damage * h.dmgMult * f, { source: "augment", element: elementOf(id) });
         break;
       case "heal": { // +1 heart every N kills, counted per augment (higher level, smaller N)
         const hk = (world.healKills ??= new Map()), n = (hk.get(id) ?? 0) + 1;
@@ -237,7 +245,7 @@ export function onKill(world, enemy) {
         break;
     }
   }
-  fireReactions(world, owned, stats, rng, "onKill", enemy.x, enemy.y);
+  if (fuel) fireReactions(world, owned, stats, rng, "onKill", enemy.x, enemy.y);
 }
 
 export function onDash(world) {
@@ -245,8 +253,8 @@ export function onDash(world) {
   for (const { h, f, id } of hooksOf(owned, "onDash")) {
     switch (h.effect) {
       case "shockwave":
-        blastFx(world, "shock", player.x, player.y, h.radius);
-        for (const t of nearby(world, player.x, player.y, h.radius)) applyDamage(world, t, stats.damage * h.dmgMult * f, { source: "augment", element: elementOf(id) });
+        blastFx(world, "shock", player.x, player.y, h.radius * AOE_HOOK);
+        for (const t of nearby(world, player.x, player.y, h.radius * AOE_HOOK)) applyDamage(world, t, stats.damage * h.dmgMult * f, { source: "augment", element: elementOf(id) });
         break;
       case "clones":
         for (let i = 0; i < h.n; i++) world.effects.push({ kind: "clone", x: player.x, y: player.y, life: h.dur, f });

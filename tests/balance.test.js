@@ -40,11 +40,11 @@ test("good runs end with 6-10 distinct augments", () => {
   assert.ok(m >= 6 && m <= 10, `median augments ${m}`);
 });
 
-test("a cleared run lasts 180-210 s of fight time", () => {
+test("a cleared run lasts 170-210 s of fight time", () => { // 170 (was 180): Mathew 2026-10-28, after the area-damage nerf
   const cleared = runsOf("synergy").filter((r) => r.cleared);
   assert.ok(cleared.length >= 5, `only ${cleared.length} cleared runs`);
   const m = median(cleared.map((r) => r.clearTime));
-  assert.ok(m >= 180 && m <= 210, `median clear time ${m}`);
+  assert.ok(m >= 170 && m <= 210, `median clear time ${m}`);
 });
 
 test("no augment build is close to maxed", () => {

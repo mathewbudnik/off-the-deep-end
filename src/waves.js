@@ -83,6 +83,8 @@ export const ENDLESS_BOSS_EVERY = 5;
 export const ENDLESS_HARD_AFTER = 180;
 const LUNGER_SHARE = 0.4; // lunger spawns per second as a share of the grunt rate, added on top of it
 const SPECIAL_SHARE = 0.4; // special (ranged/pattern) spawns per second as a share of the base grunt rate, their own channel
+// Mutant hp per floor. 1.68 was tuned when area reactions did most of the killing; with smaller areas and denser floors it is flatter.
+export const HP_GROWTH = 1.4;
 // Specials unlock by floor (spitter 2+, eel 3+, puffer 4+); at most specialCap of them are alive at once so a floor never turns into bullet hell.
 export const SPECIALS = [{ type: "spitter", from: 2, weight: 3 }, { type: "eel", from: 3, weight: 2 }, { type: "puffer", from: 4, weight: 2 }];
 
@@ -130,7 +132,8 @@ function mixFor(key, rng, tier) {
 
 export function tierPlan(key, tier) {
   const rng = rngFor(key, "waves" + tier);
-  const base = 1.0 + 0.35 * (tier - 1);
+  // Regular floors are denser than before (0.42/floor, was 0.35; Mathew 2026-10-28: not enough enemies); boss floors keep the old crowd so the boss stays the fight.
+  const base = 1.0 + (tier < FINAL_TIER ? 0.42 : 0.35) * (tier - 1);
   const grow = (t) => base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS);
   // Regular floors: x0.6 open, x0.8 rising linearly to x1.3 across the build window, x2.6 in the surge. Boss floors and endless tiers keep the old ramp (no surge).
   const regular = (t) => {
@@ -146,9 +149,9 @@ export function tierPlan(key, tier) {
     specialMix: Object.fromEntries(SPECIALS.filter((s) => tier >= s.from).map((s) => [s.type, s.weight])),
     specialRate: () => (tier >= SPECIALS[0].from ? SPECIAL_SHARE * base : 0),
     specialCap: tier >= SPECIALS[0].from ? (isBossTier(tier) ? 2 : 2 + Math.floor(tier / 2)) : 0, // middle floors carry the dodging; the boss floor keeps 2 so the boss stays the threat
-    hpMult: Math.pow(1.68, Math.min(tier, FINAL_TIER) - 1),
+    hpMult: Math.pow(HP_GROWTH, Math.min(tier, FINAL_TIER) - 1),
     dmgMult: Math.pow(1.12, Math.min(tier, FINAL_TIER) - 1),
-    cap: Math.min(20, 12 + 2 * (tier - 1)),
+    cap: tier < FINAL_TIER ? Math.min(24, 13 + 2.5 * (tier - 1)) : 20,
     burst: 5,
   };
 }

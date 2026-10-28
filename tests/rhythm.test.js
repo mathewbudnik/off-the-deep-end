@@ -101,7 +101,7 @@ test("phases: open, build, surge; boss and endless floors are always build", () 
 });
 
 test("spawn ramp: x0.6 open, x0.8 to x1.3 across the build window, x2.6 in the surge; boss floor unchanged", () => {
-  const plan = tierPlan("2026-10-24", 3), base = 1 + 0.35 * 2, r = (t) => plan.spawnRate(t) / base;
+  const plan = tierPlan("2026-10-24", 3), base = 1 + 0.42 * 2, r = (t) => plan.spawnRate(t) / base;
   assert.ok(Math.abs(r(0) - 0.6) < 1e-9 && Math.abs(r(4.9) - 0.6) < 1e-9);
   assert.ok(Math.abs(r(5) - 0.8) < 1e-9);
   assert.ok(Math.abs(r(12) - 1.05) < 1e-9);

@@ -195,7 +195,7 @@ export function spawnPoint(world, edge, along, margin) {
   return { x, y };
 }
 
-const BOSS_HP_MULT = 6.25; // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 180-210 s
+const BOSS_HP_MULT = 6.5; // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 170-210 s
 
 export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) {
   const def = ENEMY_TYPES[type], rng = world.spawnRng;
