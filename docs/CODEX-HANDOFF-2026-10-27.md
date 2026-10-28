@@ -208,7 +208,7 @@ Each work order goes through the same loop: a short design doc, Mathew's approva
 - **Visuals come from the record:** colour (the dominant element), size, trail, sprite (the body family) and count. The late-run shot looks transformed.
 - **Proc coefficients** on secondary damage (chains, explosions, reactions), so on-hit effects can't chain forever. This replaces the blunt 50% cap.
 - **Breakthroughs:** keep a small set of named special results (today's `REACTIONS` list could become these). They're never shown on cards. Announce one when it first fires, and log it on the result screen and web.
-- **Rework the 44 augments into modifier data.** Some get reworded to fit a family. The icons exist (Gemini, uncommitted, pending her "final" log). Keep ids where possible, because icons and sprites are keyed by id.
+- **Rework the 44 augments into modifier data.** Some get reworded to fit a family. The icons for all of them are committed (Gemini drop, commit a4070a0). Keep ids where possible, because icons and sprites are keyed by id.
 - **Offers:** remove or reduce the hidden synergy lean? **Ask Mathew** (see below). Keep the hidden counter guarantee, because the boss stays winnable.
 - **Balance:** use the harness strategies. Heal gating stays. Hit the targets in §0.
 
@@ -243,7 +243,7 @@ weapon base → count → path → body (override) → size/speed → pierce/bou
 - **Mine-layer:** drops mines that arm, then pop.
 - **Burst polyp:** stands still and fires a radial ring of 8 bullets on a timer.
 
-Introduce one per floor from floor 2. Enemy bullets get their own sprite (`shot_enemy` exists, uncommitted) and their own pool, and are cleared at floor end.
+Introduce one per floor from floor 2. Enemy bullets get their own sprite (`shot_enemy` is committed) and their own pool, and are cleared at floor end.
 
 **Readability in code until the art lands:**
 - a darker floor-contrast ring or shadow under enemies;
@@ -308,7 +308,19 @@ Emoji glyphs remain in:
 - Replace each one with a sprite where one exists, otherwise a code-drawn shape.
 - The share text needs a no-emoji design. Ask Mathew whether plain text and ASCII blocks are fine.
 - Add a test that scans `src/` for emoji code points and fails if it finds any.
-- Commit Gemini's icon drop once she logs it final. **Until then the published build falls back to code shapes.**
+- Gemini's augment icons are committed (a4070a0). Gemini is still drawing the element, layer, event, reward and UI icons and the unknown-boss crate (art brief §6).
+
+## 4b. Gun of the Day (Gemini's log, needs Mathew's confirmation)
+
+Gemini's 2026-10-27 21:45 entry in `docs/agent-handoff.md` says Mathew approved a **Gun of the Day** system: one issued weapon per daily seed (`day.weapon` in `src/daily.js`). The specs it gives:
+
+| Weapon | Rate | Damage | Speed | Extra |
+|---|---|---|---|---|
+| Heavy Plasma Pistol | 1.6/s | 24 | 360 u/s | — |
+| Rapid Plasma Rifle | 5.5/s | 6 | 560 u/s | — |
+| Trench Shotgun | 1.1/s | 7 × 6 pellets | — | 40° cone, falloff past 140 u |
+
+The specs are in `into_the_deep_master_gdd.md`. **Confirm with Mathew before building:** it overlaps WO4's open question about where weapons come from. When the sprites land they will be `hero/hero_weapon_{pistol,rifle,shotgun}` and `hero/shot_{pistol,rifle,shotgun}`. They weren't in the tree at commit a4070a0.
 
 ## 5. Known issues and follow-ups (from the reviews)
 
