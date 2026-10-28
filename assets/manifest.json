@@ -3,164 +3,51 @@
   "sprites": {
     "hero/hero_s0_idle.png": {
       "file": "hero/hero_s0_idle.png",
-      "name": "Hero Diver (Deep Sea EVA Pack - Active)",
+      "name": "Hero Stage 0 Idle",
       "frameW": 64,
       "frameH": 64,
-      "frames": 1,
-      "fps": 6,
-      "loop": true,
+      "frames": 4,
       "anchor": [
         32,
         60
       ],
-      "slots": [
-        {
-          "helmet": [
-            32,
-            16
-          ],
-          "armL": [
-            23,
-            34
-          ],
-          "armR": [
-            41,
-            35
-          ],
-          "back": [
-            26,
-            30
-          ],
-          "legs": [
-            32,
-            53
-          ],
-          "aura": [
-            32,
-            33
-          ]
-        }
-      ]
+      "fps": 4
     },
     "hero/hero_s0_walk.png": {
       "file": "hero/hero_s0_walk.png",
+      "name": "Hero Stage 0 Walk",
       "frameW": 64,
       "frameH": 64,
-      "frames": 1,
-      "fps": 12,
-      "loop": true,
+      "frames": 6,
       "anchor": [
         32,
         60
       ],
-      "slots": [
-        {
-          "helmet": [
-            32,
-            16
-          ],
-          "armL": [
-            23,
-            34
-          ],
-          "armR": [
-            41,
-            35
-          ],
-          "back": [
-            26,
-            30
-          ],
-          "legs": [
-            32,
-            53
-          ],
-          "aura": [
-            32,
-            33
-          ]
-        }
-      ]
+      "fps": 10
     },
     "hero/hero_s0_dash.png": {
       "file": "hero/hero_s0_dash.png",
+      "name": "Hero Stage 0 Dash",
       "frameW": 64,
       "frameH": 64,
-      "frames": 1,
-      "fps": 18,
-      "loop": false,
+      "frames": 3,
       "anchor": [
         32,
         60
       ],
-      "slots": [
-        {
-          "helmet": [
-            34,
-            18
-          ],
-          "armL": [
-            21,
-            36
-          ],
-          "armR": [
-            43,
-            37
-          ],
-          "back": [
-            24,
-            32
-          ],
-          "legs": [
-            32,
-            53
-          ],
-          "aura": [
-            32,
-            35
-          ]
-        }
-      ]
+      "fps": 12
     },
     "hero/hero_s0_flinch.png": {
       "file": "hero/hero_s0_flinch.png",
+      "name": "Hero Stage 0 Flinch",
       "frameW": 64,
       "frameH": 64,
-      "frames": 1,
-      "fps": 12,
-      "loop": false,
+      "frames": 2,
       "anchor": [
         32,
         60
       ],
-      "slots": [
-        {
-          "helmet": [
-            30,
-            16
-          ],
-          "armL": [
-            21,
-            34
-          ],
-          "armR": [
-            39,
-            35
-          ],
-          "back": [
-            24,
-            30
-          ],
-          "legs": [
-            32,
-            53
-          ],
-          "aura": [
-            30,
-            33
-          ]
-        }
-      ]
+      "fps": 10
     },
     "hero/hero_s0_sheet_4f.png": {
       "file": "hero/hero_s0_sheet_4f.png",
@@ -289,7 +176,8 @@
       "anchor": [
         16,
         28
-      ]
+      ],
+      "fps": 4
     },
     "mutants/runner_idle.png": {
       "file": "mutants/runner_idle.png",
@@ -300,7 +188,8 @@
       "anchor": [
         20,
         44
-      ]
+      ],
+      "fps": 4
     },
     "mutants/lunger_idle.png": {
       "file": "mutants/lunger_idle.png",
@@ -311,28 +200,27 @@
       "anchor": [
         24,
         44
-      ]
+      ],
+      "fps": 8
     },
     "mutants/marked_target_idle.png": {
       "file": "mutants/marked_target_idle.png",
+      "name": "Marked Target Idle",
       "frameW": 48,
       "frameH": 48,
-      "frames": 1,
-      "fps": 6,
-      "loop": true,
+      "frames": 4,
       "anchor": [
         24,
         44
-      ]
+      ],
+      "fps": 4
     },
     "mutants/boss_amalgam_idle.png": {
       "file": "mutants/boss_amalgam_idle.png",
-      "name": "The Playful Bio-Amalgam Leviathan (No Horn / Chitin Crown)",
+      "name": "Boss Amalgam Idle",
       "frameW": 160,
       "frameH": 160,
       "frames": 1,
-      "fps": 6,
-      "loop": true,
       "anchor": [
         80,
         150
@@ -627,94 +515,87 @@
     },
     "mutants/lunger_windup.png": {
       "file": "mutants/lunger_windup.png",
-      "name": "Lunger Attack Windup (Acid Yellow Tell)",
+      "name": "Lunger Windup",
       "frameW": 48,
       "frameH": 48,
       "frames": 4,
-      "fps": 7,
-      "loop": false,
       "anchor": [
         24,
         44
-      ]
+      ],
+      "fps": 8
     },
     "mutants/lunger_lunge.png": {
       "file": "mutants/lunger_lunge.png",
-      "name": "Lunger Spear Lunge",
+      "name": "Lunger Lunge",
       "frameW": 48,
       "frameH": 48,
       "frames": 2,
-      "fps": 12,
-      "loop": false,
       "anchor": [
         24,
         44
-      ]
+      ],
+      "fps": 8
     },
     "mutants/lunger_flinch.png": {
       "file": "mutants/lunger_flinch.png",
-      "name": "Lunger Hit Flinch",
+      "name": "Lunger Flinch",
       "frameW": 48,
       "frameH": 48,
       "frames": 2,
-      "fps": 12,
-      "loop": false,
       "anchor": [
         24,
         44
-      ]
+      ],
+      "fps": 10
     },
     "mutants/swarmer_move.png": {
       "file": "mutants/swarmer_move.png",
-      "name": "Swarmer Scuttle Move",
+      "name": "Swarmer Move",
       "frameW": 32,
       "frameH": 32,
       "frames": 6,
-      "fps": 12,
-      "loop": true,
       "anchor": [
         16,
         28
-      ]
+      ],
+      "fps": 10
     },
     "mutants/swarmer_flinch.png": {
       "file": "mutants/swarmer_flinch.png",
-      "name": "Swarmer Hit Flinch",
+      "name": "Swarmer Flinch",
       "frameW": 32,
       "frameH": 32,
       "frames": 2,
-      "fps": 12,
-      "loop": false,
       "anchor": [
         16,
         28
-      ]
+      ],
+      "fps": 10
     },
     "mutants/runner_move.png": {
       "file": "mutants/runner_move.png",
-      "name": "Runner Raptor Gallop",
+      "name": "Runner Move",
       "frameW": 40,
       "frameH": 48,
       "frames": 6,
-      "fps": 12,
-      "loop": true,
       "anchor": [
         20,
         44
-      ]
+      ],
+      "fps": 10
     },
     "mutants/runner_flinch.png": {
       "file": "mutants/runner_flinch.png",
-      "name": "Runner Hit Flinch",
+      "name": "Runner Flinch",
       "frameW": 40,
       "frameH": 48,
       "frames": 2,
-      "fps": 12,
-      "loop": false,
       "anchor": [
         20,
         44
-      ]
+      ],
+      "fps": 10
     },
     "icons/icon_prism-splitter.png": {
       "file": "icons/icon_prism-splitter.png",
@@ -802,6 +683,642 @@
       "anchor": [
         12,
         12
+      ]
+    },
+    "mutants/lunger_move.png": {
+      "file": "mutants/lunger_move.png",
+      "name": "Lunger Move",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 6,
+      "anchor": [
+        24,
+        44
+      ],
+      "fps": 10
+    },
+    "mutants/marked_target_move.png": {
+      "file": "mutants/marked_target_move.png",
+      "name": "Marked Target Fleeing Sprint",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 6,
+      "anchor": [
+        24,
+        44
+      ],
+      "fps": 10
+    },
+    "mutants/marked_target_flinch.png": {
+      "file": "mutants/marked_target_flinch.png",
+      "name": "Marked Target Flinch",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 2,
+      "anchor": [
+        24,
+        44
+      ],
+      "fps": 10
+    },
+    "mutants/boss_move.png": {
+      "file": "mutants/boss_move.png",
+      "name": "Boss Amalgam Undulation Move",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 6,
+      "anchor": [
+        80,
+        150
+      ],
+      "fps": 10
+    },
+    "mutants/boss_flinch.png": {
+      "file": "mutants/boss_flinch.png",
+      "name": "Boss Amalgam Flinch",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 2,
+      "anchor": [
+        80,
+        150
+      ],
+      "fps": 10
+    },
+    "mutants/boss_amalgam_move.png": {
+      "file": "mutants/boss_amalgam_move.png",
+      "name": "Boss Amalgam Undulation Move",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 6,
+      "anchor": [
+        80,
+        150
+      ],
+      "fps": 10
+    },
+    "mutants/boss_amalgam_flinch.png": {
+      "file": "mutants/boss_amalgam_flinch.png",
+      "name": "Boss Amalgam Flinch",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 2,
+      "anchor": [
+        80,
+        150
+      ],
+      "fps": 10
+    },
+    "hero/hero_weapon_dartgun.png": {
+      "file": "hero/hero_weapon_dartgun.png",
+      "name": "Hero Pneumatic Dart Launcher",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        6,
+        14
+      ]
+    },
+    "hero/hero_muzzle_spark.png": {
+      "file": "hero/hero_muzzle_spark.png",
+      "name": "Hero Weapon Muzzle Spark",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 2,
+      "fps": 12,
+      "anchor": [
+        2,
+        8
+      ]
+    },
+    "icons/icon_beefcake-gland.png": {
+      "file": "icons/icon_beefcake-gland.png",
+      "name": "Beefcake Gland Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_bloodlust-meter.png": {
+      "file": "icons/icon_bloodlust-meter.png",
+      "name": "Bloodlust Meter Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_boing-bullets.png": {
+      "file": "icons/icon_boing-bullets.png",
+      "name": "Boing Bullets Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_bullet-hose-gland.png": {
+      "file": "icons/icon_bullet-hose-gland.png",
+      "name": "Bullet Hose Gland Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_chain-gang-grin.png": {
+      "file": "icons/icon_chain-gang-grin.png",
+      "name": "Chain Gang Grin Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_cheetah-glands.png": {
+      "file": "icons/icon_cheetah-glands.png",
+      "name": "Cheetah Glands Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_crit-cathedral.png": {
+      "file": "icons/icon_crit-cathedral.png",
+      "name": "Crit Cathedral Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_daisy-zapper.png": {
+      "file": "icons/icon_daisy-zapper.png",
+      "name": "Daisy Zapper Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_desperado-dose.png": {
+      "file": "icons/icon_desperado-dose.png",
+      "name": "Desperado Dose Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_eagle-eyeballs.png": {
+      "file": "icons/icon_eagle-eyeballs.png",
+      "name": "Eagle Eyeballs Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_echo-of-violence.png": {
+      "file": "icons/icon_echo-of-violence.png",
+      "name": "Echo Of Violence Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_fang-multiplier.png": {
+      "file": "icons/icon_fang-multiplier.png",
+      "name": "Fang Multiplier Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_fizzy-legs.png": {
+      "file": "icons/icon_fizzy-legs.png",
+      "name": "Fizzy Legs Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_fountain-fangs.png": {
+      "file": "icons/icon_fountain-fangs.png",
+      "name": "Fountain Fangs Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_frostbite-fang.png": {
+      "file": "icons/icon_frostbite-fang.png",
+      "name": "Frostbite Fang Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_glass-cannon-heart.png": {
+      "file": "icons/icon_glass-cannon-heart.png",
+      "name": "Glass Cannon Heart Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_hoarders-hunger.png": {
+      "file": "icons/icon_hoarders-hunger.png",
+      "name": "Hoarders Hunger Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_immortal-meat-pact.png": {
+      "file": "icons/icon_immortal-meat-pact.png",
+      "name": "Immortal Meat Pact Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_kill-spree-fever.png": {
+      "file": "icons/icon_kill-spree-fever.png",
+      "name": "Kill Spree Fever Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_last-gasp-glory.png": {
+      "file": "icons/icon_last-gasp-glory.png",
+      "name": "Last Gasp Glory Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_level-up-lunacy.png": {
+      "file": "icons/icon_level-up-lunacy.png",
+      "name": "Level Up Lunacy Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_lucky-tooth.png": {
+      "file": "icons/icon_lucky-tooth.png",
+      "name": "Lucky Tooth Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_midas-apocalypse.png": {
+      "file": "icons/icon_midas-apocalypse.png",
+      "name": "Midas Apocalypse Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_mirage-mojo.png": {
+      "file": "icons/icon_mirage-mojo.png",
+      "name": "Mirage Mojo Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_needle-nose.png": {
+      "file": "icons/icon_needle-nose.png",
+      "name": "Needle Nose Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_overcharged-spleen.png": {
+      "file": "icons/icon_overcharged-spleen.png",
+      "name": "Overcharged Spleen Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_phase-stomp.png": {
+      "file": "icons/icon_phase-stomp.png",
+      "name": "Phase Stomp Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_pilot-light.png": {
+      "file": "icons/icon_pilot-light.png",
+      "name": "Pilot Light Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_pocket-boom.png": {
+      "file": "icons/icon_pocket-boom.png",
+      "name": "Pocket Boom Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_quake-boots.png": {
+      "file": "icons/icon_quake-boots.png",
+      "name": "Quake Boots Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_revenge-pinata.png": {
+      "file": "icons/icon_revenge-pinata.png",
+      "name": "Revenge Pinata Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_ricochet-rapture.png": {
+      "file": "icons/icon_ricochet-rapture.png",
+      "name": "Ricochet Rapture Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_shadow-legion.png": {
+      "file": "icons/icon_shadow-legion.png",
+      "name": "Shadow Legion Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_skewer-storm.png": {
+      "file": "icons/icon_skewer-storm.png",
+      "name": "Skewer Storm Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_skid-marks.png": {
+      "file": "icons/icon_skid-marks.png",
+      "name": "Skid Marks Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_smoldering-spit.png": {
+      "file": "icons/icon_smoldering-spit.png",
+      "name": "Smoldering Spit Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_spare-guts.png": {
+      "file": "icons/icon_spare-guts.png",
+      "name": "Spare Guts Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_twitch-finger.png": {
+      "file": "icons/icon_twitch-finger.png",
+      "name": "Twitch Finger Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_veterans-itch.png": {
+      "file": "icons/icon_veterans-itch.png",
+      "name": "Veterans Itch Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_volcano-burp.png": {
+      "file": "icons/icon_volcano-burp.png",
+      "name": "Volcano Burp Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_wrecking-skull.png": {
+      "file": "icons/icon_wrecking-skull.png",
+      "name": "Wrecking Skull Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "hero/shot_player.png": {
+      "file": "hero/shot_player.png",
+      "name": "Player Dart Projectile",
+      "frameW": 8,
+      "frameH": 8,
+      "frames": 2,
+      "fps": 12,
+      "loop": true,
+      "anchor": [
+        4,
+        4
+      ]
+    },
+    "hero/shot_enemy.png": {
+      "file": "hero/shot_enemy.png",
+      "name": "Enemy Acid Glob Projectile",
+      "frameW": 8,
+      "frameH": 8,
+      "frames": 2,
+      "fps": 10,
+      "loop": true,
+      "anchor": [
+        4,
+        4
+      ]
+    },
+    "hero/hero_octo_idle.png": {
+      "file": "hero/hero_octo_idle.png",
+      "name": "Octopus Diver Idle",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 4,
+      "loop": true,
+      "anchor": [
+        32,
+        48
+      ]
+    },
+    "hero/hero_octo_walk.png": {
+      "file": "hero/hero_octo_walk.png",
+      "name": "Octopus Diver Walk",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 10,
+      "loop": true,
+      "anchor": [
+        32,
+        48
+      ]
+    },
+    "hero/hero_octo_dash.png": {
+      "file": "hero/hero_octo_dash.png",
+      "name": "Octopus Diver Dash",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 3,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        32,
+        48
+      ]
+    },
+    "hero/hero_octo_flinch.png": {
+      "file": "hero/hero_octo_flinch.png",
+      "name": "Octopus Diver Flinch",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 2,
+      "fps": 10,
+      "loop": false,
+      "anchor": [
+        32,
+        48
       ]
     }
   }
