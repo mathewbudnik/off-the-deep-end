@@ -72,11 +72,11 @@ test("NumberPool still merges status ticks on one target within the window", () 
   assert.equal(pool.items[0].amount, 6);
 });
 
-test("NumberPool caps at 90, dropping the oldest", () => {
+test("NumberPool caps at 50, dropping the oldest", () => {
   const pool = new NumberPool(mulberry(1));
   for (let i = 0; i < 120; i++) pool.spawn({ targetId: i, amount: i + 1, crit: false, source: "hit", x: 0, y: 0 });
-  assert.equal(pool.items.length, 90);
-  assert.equal(pool.items[0].amount, 31);
+  assert.equal(pool.items.length, 50);
+  assert.equal(pool.items[0].amount, 71);
 });
 
 test("crit number fill is PALETTE.crit and larger, with a CRIT! tag", () => {
@@ -86,7 +86,7 @@ test("crit number fill is PALETTE.crit and larger, with a CRIT! tag", () => {
   const r = recCtx(); pool.draw(r.ctx);
   assert.deepEqual(r.fills.find(([t]) => t === "99"), ["99", PALETTE.crit]);
   assert.ok(r.fills.some(([t]) => t === "CRIT!"));
-  assert.ok(r.sizes[0] >= 20);
+  assert.ok(r.sizes[0] >= 15);
 });
 
 test("element number fill is ELEMENT_COLOUR[element]; no element is kinetic white", () => {
@@ -111,4 +111,11 @@ test("numbers launch on a seeded arc and fall under gravity", () => {
   assert.ok(Math.abs(a.items[0].vx) <= 40 && a.items[0].vy === -90);
   a.update(0.1);
   assert.ok(a.items[0].vy > -90 && a.items[0].y < 0);
+});
+
+test("number sizes are small: 10 / 15 / 19, with a 9px CRIT! tag", () => {
+  const sizeOf = (ev) => { const p = new NumberPool(mulberry(1)); p.spawn({ targetId: 1, amount: 5, source: "hit", x: 0, y: 0, ...ev }); p.update(0.5); const r = recCtx(); p.draw(r.ctx); return r.sizes[0]; };
+  assert.equal(sizeOf({ crit: false }), 10);
+  assert.equal(sizeOf({ crit: true }), 15);
+  assert.equal(sizeOf({ crit: false, reactionId: "x", colour: "#fff" }), 19);
 });

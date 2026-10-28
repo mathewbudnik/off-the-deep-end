@@ -9,7 +9,7 @@ import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
 import { font, outlined } from "./type.js";
 
 const LIFE = 0.9;
-const MERGE_WINDOW = 0.15, MAX_LIVE = 90, SPREAD_VX = 40, LAUNCH_VY = -90, GRAVITY = 260;
+const MERGE_WINDOW = 0.15, MAX_LIVE = 50, SPREAD_VX = 40, LAUNCH_VY = -90, GRAVITY = 260;
 const UNITS = [[1e12, "T"], [1e9, "B"], [1e6, "M"]];
 
 export function formatDamage(n) {
@@ -21,7 +21,7 @@ export function formatDamage(n) {
 }
 
 const kindOf = (ev) => (ev.reactionId ? "reaction" : ev.crit ? "crit" : "normal");
-const SIZE = { normal: 13, crit: 20, reaction: 26 };
+const SIZE = { normal: 10, crit: 15, reaction: 19 };
 
 export class NumberPool {
   // rng: seeded () => [0,1) for the arc velocities (never Math.random).
@@ -64,15 +64,15 @@ export class NumberPool {
     for (const it of this.items) {
       const k = it.age / LIFE;
       const base = SIZE[it.kind] * (it.tone === "strong" ? 1.4 : it.tone === "resist" ? 0.8 : 1);
-      const px = Math.round(base * (1 + 0.6 * Math.max(0, 1 - it.age / 0.12)));
+      const px = Math.round(base * (1 + 0.4 * Math.max(0, 1 - it.age / 0.12)));
       ctx.globalAlpha = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
       const fill = it.tone === "strong" ? ELEMENT_COLOUR[it.element] || PALETTE.loot.common : it.tone === "resist" ? PALETTE.term.dim
         : it.kind === "reaction" ? it.colour || PALETTE.hope.orange : it.kind === "crit" ? PALETTE.crit : ELEMENT_COLOUR[it.element] || ELEMENT_COLOUR.kinetic;
       ctx.font = font(px);
       outlined(ctx, formatDamage(it.amount), it.x, it.y, fill, px);
       if (it.kind === "crit") {
-        ctx.font = font(11);
-        outlined(ctx, "CRIT!", it.x, it.y - px - 2, PALETTE.crit, 11);
+        ctx.font = font(9);
+        outlined(ctx, "CRIT!", it.x, it.y - px - 2, PALETTE.crit, 9);
       }
     }
     ctx.restore();
