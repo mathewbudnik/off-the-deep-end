@@ -587,3 +587,16 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - `ui/layer_plating.png`, `ui/layer_barrier.png`, `ui/layer_flesh.png`, `ui/layer_swarm.png` at 16x16 (simple, readable silhouettes: hexagon, bubble with highlight, wavy blob, five dots).
 - `ui/arrow.png` (small pointer arrow).
 - Boss portraits `mutants/boss_<strain>_portrait.png` at 64x64 for sentinel, hive_mother and prism_core (cool palette only; shown dimmed on the briefing).
+
+### 2026-10-28 · Kimi · Chunk 1 composition foundation
+**Did:**
+- Mathew approved `docs/2026-10-27-composable-items-augments-design.md`; implemented only `docs/plans/2026-10-27-composition-foundation-chunk-1.md`. No pod-item, Volatile, body-size or acquisition-flow work started.
+- Added `src/shots.js`: frozen base/composed shot records, commutative additive pierce/bounce/split counts, caps, level scaling and non-proccing generation-1 split children.
+- `src/world.js`: physical swept pierce, target-seeking secondary bounce, deferred physical split children, distinct-hit tracking, 32-collision and 512-projectile guards. Base darts remain straight and legacy target-only test shots still work.
+- Physical follow-ups use 2.5x the old level-scaled damage to compensate for real misses; initial dart and 0.4x shard damage are unchanged. Rejected faster/full-width shards and 0.45x shard-damage experiments after worse deterministic results. No balance thresholds changed.
+- `src/combat.js`: removed instant pierce/bounce/split hits; full-proc direct hits alone run on-hit hooks/reactions. `src/render/draw.js`: shots rotate and use their recorded visuals. `src/dev.js`: Shot spec inspector.
+- Added `tests/shots.test.js` (all current augment pairs at L1-3, physical behavior, caps/determinism); moved physical level assertions out of `tests/combat.test.js`.
+- Verification: `node tools/verify_build.mjs` passed **671/671 tests**, benchmark **10/10 Tier 3+**, **17,214 kills**. Final renderer cleanup also passed 63 focused render/shot tests and `git diff --check`. No commit created.
+
+**Next:** Mathew approves a separate Chunk 2 plan before code: a small item set, direct permanent pod grants, equipment reveals and weapon visuals. Phone playtest still needed for pierce crowd readability, bounce redirects, split timing and danger visibility; no local preview server was available for browser inspection.
+**Need:** Nothing from Gemini for this chunk.

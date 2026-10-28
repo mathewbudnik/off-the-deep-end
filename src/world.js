@@ -35,6 +35,7 @@
 import { rngFor } from "./rng.js";
 import { buildStats } from "./augments.js";
 import { onDash, resolveHit, applyDamage, tickEffects } from "./combat.js";
+import { BASE_SHOT, composeShotSpec, splitShotSpec } from "./shots.js";
 import { podOffers, rewardOffers } from "./offers.js";
 import { endlessPod, landPod, podSchedule, tickPod } from "./pods.js";
 import { CHALLENGE_DEFS, EVENT_END_LIMIT, EVENT_GAP, EVENT_MAX, applyHeal, challengeSchedule, endTierChallenge, startChallenge, tickChallenge } from "./challenges.js";
@@ -48,10 +49,8 @@ export const LOOK_AHEAD = 0.2; // camera lead, as a fraction of VIEW.w
 // Half-size of the box spawns stay outside: the widest phone view plus the camera lead, so spawns land off-screen on real phones (the sim stays camera-agnostic).
 export const SPAWN_HALF = { w: VIEW.w / 2 + LOOK_AHEAD * VIEW.w, h: VIEW_MAX.h / 2 + LOOK_AHEAD * VIEW.w };
 const EVENT_CAP = 300, EVENT_CAP_SMALL = 64, KILL_LOG_CAP = 64;
-const PLAYER_HURT = 9, PLAYER_PUSH = 8, SHOT_SPEED = 520, ENEMY_SHOT_SPEED = 180;
-// One arena diagonal bounds flight time; the margin allows hits on enemies entering at an edge.
-const SHOT_RANGE = Math.hypot(ARENA.w, ARENA.h), SHOT_MARGIN = 32;
-const DART_LEN = 18, DART_W = 6; // player dart attack capsule (handoff 4.1); the shot point is its centre
+const PLAYER_HURT = 9, PLAYER_PUSH = 8, ENEMY_SHOT_SPEED = 180;
+const SHOT_MARGIN = 32, MAX_COLLISIONS_PER_STEP = 32, MAX_PLAYER_SHOTS = 512;
 const DASH_TIME = 0.18, DASH_SPEED = 3.2, IFRAMES = 0.3;
 export const FLOOR_CARD_SECONDS = 2.0, EVENT_CARD_SECONDS = 0.5, CLEAR_SECONDS = 1.5; // cue lengths (not fight time)
 export const HURT_IFRAMES = 1.0, BOSS_TOUCH_HEARTS = 2, HURT_PUSH = 14;
@@ -77,6 +76,11 @@ export function refreshStats(world) {
   world.stats.maxHp += world.bonusMaxHp;
   player.maxHp = world.stats.maxHp;
   player.hp = Math.min(player.hp, player.maxHp);
+  const shotKey = [...world.owned].map(([id, level]) => `${id}:${level}`).sort().join("|");
+  if (world.shotKey !== shotKey) {
+    world.shotKey = shotKey;
+    world.shotSpec = composeShotSpec(world.owned);
+  }
 }
 
 // The one place a pick lands (opening draft, reel, pod, event, reward): validates the offer and level cap, raises owned, logs it.
@@ -338,59 +342,131 @@ function hurtPlayer(world, hearts, from) {
 }
 
 function initializeShot(s) {
+  s.spec ??= BASE_SHOT;
   // Legacy callers supply only a target: aim once, never steer or pick a replacement.
   if (s.vx === undefined && s.vy === undefined) {
     const d = s.target ? dist(s, s.target) : 0;
     if (!(d > 0) || !Number.isFinite(d)) { s.done = true; return; }
-    s.vx = ((s.target.x - s.x) / d) * SHOT_SPEED;
-    s.vy = ((s.target.y - s.y) / d) * SHOT_SPEED;
+    s.vx = ((s.target.x - s.x) / d) * s.spec.speed;
+    s.vy = ((s.target.y - s.y) / d) * s.spec.speed;
   }
-  s.life ??= SHOT_RANGE / SHOT_SPEED;
+  s.life ??= s.spec.range / s.spec.speed;
+}
+
+// Earliest living, not-yet-hit capsule intercept along this step's remaining travel.
+function sweepShot(world, s, travelT, speed) {
+  const tip = (s.spec.length - s.spec.width) / 2;
+  const dx = s.vx * travelT + (s.vx / speed) * tip, dy = s.vy * travelT + (s.vy / speed) * tip;
+  const lengthSq = dx * dx + dy * dy;
+  let target = null, entry = Infinity;
+  for (const e of world.enemies) {
+    if (!alive(e) || s.hitIds.has(e.id)) continue;
+    const px = e.x - s.x, py = e.y - s.y;
+    const r = e.radius + s.spec.width / 2, outside = px * px + py * py - r * r;
+    let at = 0;
+    if (outside > 0) {
+      if (lengthSq === 0) continue;
+      const along = px * dx + py * dy, discriminant = along * along - lengthSq * outside;
+      if (discriminant < 0) continue;
+      at = (along - Math.sqrt(discriminant)) / lengthSq;
+    }
+    if (at >= 0 && at <= 1 && at < entry) { entry = at; target = e; }
+  }
+  return { target, entry, dx, dy };
+}
+
+function bounceTarget(world, s) {
+  let best = null, bd = Infinity;
+  for (const e of world.enemies) {
+    if (!alive(e) || s.hitIds.has(e.id)) continue;
+    const d = dist(s, e);
+    if (d <= s.spec.bounceRange + e.radius && d < bd) { best = e; bd = d; }
+  }
+  return best;
+}
+
+// Children acquire targets at the impact but only fly and collide on the next simulation step.
+function queueSplitChildren(world, s, pending) {
+  if (!s.spec.split) return;
+  const childSpec = splitShotSpec(s.spec);
+  const targets = world.enemies
+    .filter((e) => alive(e) && !s.hitIds.has(e.id) && dist(s, e) <= s.spec.splitRange + e.radius)
+    .sort((a, b) => dist(s, a) - dist(s, b) || String(a.id).localeCompare(String(b.id)));
+  const baseAngle = Math.atan2(s.vy, s.vx);
+  for (let i = 0; i < s.spec.split && world.shots.length + pending.length < MAX_PLAYER_SHOTS; i++) {
+    const target = targets[i];
+    const angle = target ? Math.atan2(target.y - s.y, target.x - s.x) : baseAngle + (i - (s.spec.split - 1) / 2) * s.spec.splitSpread;
+    pending.push({
+      x: s.x, y: s.y, vx: Math.cos(angle) * childSpec.speed, vy: Math.sin(angle) * childSpec.speed,
+      life: childSpec.range / childSpec.speed, n: s.n, spec: childSpec, bornAt: world.t,
+      hitIds: new Set(s.hitIds), seekId: target?.id,
+    });
+  }
+}
+
+// Only secondary bounce/split shots seek their acquired target; opening darts never home.
+function seekSecondary(world, s, speed) {
+  if (s.seekId === undefined) return;
+  const target = world.enemies.find((e) => e.id === s.seekId && alive(e) && !s.hitIds.has(e.id));
+  if (!target) { s.seekId = undefined; return; }
+  const d = dist(s, target) || 1;
+  s.vx = ((target.x - s.x) / d) * speed; s.vy = ((target.y - s.y) / d) * speed;
 }
 
 function stepShots(world, dt) {
-  const attacker = { stats: world.stats, owned: world.owned, rng: world.rng };
+  const attacker = { stats: world.stats, owned: world.owned, rng: world.rng }, pending = [];
   for (const s of world.shots) {
     initializeShot(s);
-    const speed = Math.hypot(s.vx, s.vy);
+    let speed = Math.hypot(s.vx, s.vy);
     if (s.done || !(speed > 0) || !Number.isFinite(speed) || !Number.isFinite(s.x) || !Number.isFinite(s.y) || !(s.life > 0) || !Number.isFinite(s.life)) {
       s.done = true; continue;
     }
-    const travelT = Math.min(dt, s.life), tip = (DART_LEN - DART_W) / 2;
-    const dx = s.vx * travelT + (s.vx / speed) * tip, dy = s.vy * travelT + (s.vy / speed) * tip; // sweep the capsule's front core
-    const lengthSq = dx * dx + dy * dy;
-    let t = null, first = Infinity;
-    for (const e of world.enemies) {
-      if (!alive(e)) continue;
-      const px = e.x - s.x, py = e.y - s.y;
-      const r = e.radius + DART_W / 2, outside = px * px + py * py - r * r;
-      let entry = 0;
-      if (outside > 0) {
-        if (lengthSq === 0) continue;
-        const along = px * dx + py * dy, discriminant = along * along - lengthSq * outside;
-        if (discriminant < 0) continue;
-        entry = (along - Math.sqrt(discriminant)) / lengthSq;
+    s.hitIds ??= new Set();
+    seekSecondary(world, s, speed);
+    s.hitCount ??= 0;
+    s.pierceLeft ??= s.spec.pierce;
+    s.bounceLeft ??= s.spec.bounce;
+    let remaining = Math.min(dt, s.life), collisions = 0;
+    while (!s.done && collisions++ < MAX_COLLISIONS_PER_STEP) {
+      const hit = sweepShot(world, s, remaining, speed);
+      if (!hit.target) {
+        s.x += s.vx * remaining; s.y += s.vy * remaining;
+        remaining = 0;
+        break;
       }
-      if (entry >= 0 && entry <= 1 && entry < first) { first = entry; t = e; }
-    }
-    s.x += t ? dx * first : s.vx * travelT;
-    s.y += t ? dy * first : s.vy * travelT;
-    s.life -= dt;
-    if (t) {
-      resolveHit({ ...attacker, shotN: s.n }, t, world.stats.damage, world);
-      if (alive(t)) {
-        const boss = t.type === "boss";
-        t.stunT = Math.max(t.stunT || 0, boss ? FLINCH_SECONDS / 2 : FLINCH_SECONDS);
+      s.x += hit.dx * hit.entry; s.y += hit.dy * hit.entry;
+      remaining *= 1 - hit.entry;
+      const direct = s.hitCount === 0 && s.spec.proc.coefficient > 0;
+      const damageMult = s.hitCount === 0 ? s.spec.damageMult : s.spec.secondaryDamageMult;
+      resolveHit({ ...attacker, shotN: s.n, procCoefficient: direct ? s.spec.proc.coefficient : 0, generation: s.spec.proc.generation }, hit.target, world.stats.damage * damageMult, world);
+      s.hitIds.add(hit.target.id);
+      s.hitCount++;
+      if (direct && alive(hit.target)) {
+        const boss = hit.target.type === "boss";
+        hit.target.stunT = Math.max(hit.target.stunT || 0, boss ? FLINCH_SECONDS / 2 : FLINCH_SECONDS);
         if (!boss) {
-          t.x = Math.min(ARENA.w, Math.max(0, t.x + (s.vx / speed) * KNOCKBACK));
-          t.y = Math.min(ARENA.h, Math.max(0, t.y + (s.vy / speed) * KNOCKBACK));
+          hit.target.x = Math.min(ARENA.w, Math.max(0, hit.target.x + (s.vx / speed) * KNOCKBACK));
+          hit.target.y = Math.min(ARENA.h, Math.max(0, hit.target.y + (s.vy / speed) * KNOCKBACK));
         }
       }
-      s.done = true;
+      queueSplitChildren(world, s, pending);
+      if (s.pierceLeft > 0) s.pierceLeft--;
+      else {
+        const next = s.bounceLeft > 0 ? bounceTarget(world, s) : null;
+        if (next) {
+          const d = dist(s, next) || 1;
+          s.vx = ((next.x - s.x) / d) * speed; s.vy = ((next.y - s.y) / d) * speed;
+          s.seekId = next.id;
+          s.bounceLeft--;
+        } else s.done = true;
+      }
+      if (remaining <= 0) break;
     }
+    if (collisions > MAX_COLLISIONS_PER_STEP) s.done = true;
+    s.life -= dt;
     if (s.life <= 0 || s.x < -SHOT_MARGIN || s.x > ARENA.w + SHOT_MARGIN || s.y < -SHOT_MARGIN || s.y > ARENA.h + SHOT_MARGIN) s.done = true;
   }
-  world.shots = world.shots.filter((s) => !s.done);
+  world.shots = world.shots.filter((s) => !s.done).concat(pending);
   const p = world.player;
   for (const s of world.enemyShots) {
     s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
@@ -407,10 +483,10 @@ function autoFire(world, dt) {
   const interval = 1 / world.stats.fireRate;
   world.fireT = Math.min(world.fireT + dt, interval + dt);
   while (world.fireT >= interval) {
-    if (!world.enemies.some(alive)) break;
+    if (!world.enemies.some(alive) || world.shots.length >= MAX_PLAYER_SHOTS) break;
     world.fireT -= interval;
-    const [fx, fy] = world.facing;
-    const shot = { x: p.x, y: p.y, vx: fx * SHOT_SPEED, vy: fy * SHOT_SPEED };
+    const [fx, fy] = world.facing, spec = world.shotSpec;
+    const shot = { x: p.x, y: p.y, vx: fx * spec.speed, vy: fy * spec.speed, spec };
     shot.n = world.shotN; // dart index, so its element in resolveHit is exact
     initializeShot(shot);
     world.shots.push(shot);
