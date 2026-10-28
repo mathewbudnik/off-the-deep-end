@@ -128,3 +128,15 @@ test("stains draw the decal sprite (not an ellipse) when a decal sheet is loaded
   assert.equal(withStain.image, base.image + 1, "the stain is a decal sprite");
   assert.equal(withStain.ellipse, base.ellipse, "no ellipse fallback");
 });
+
+test("a hurt event spawns one flying heart and fxEvents drains the hurt events", () => {
+  const w = make(), fx = fresh(w);
+  w.events.hurt.push({ x: 10, y: 20, hearts: 1, left: 3 });
+  fxEvents(fx, w);
+  assert.equal(fx.hearts.length, 1);
+  assert.equal(w.events.hurt.length, 0);
+  fxUpdate(fx, 0.3, w);
+  assert.equal(fx.hearts.length, 1);
+  fxUpdate(fx, 1, w);
+  assert.equal(fx.hearts.length, 0, "the heart is gone after its flight");
+});

@@ -441,5 +441,5 @@ test("soundThrottle is false within 50 ms and true after it; hit, kill and crit 
   assert.equal(audioModule.soundThrottle(1, 1.049), false);
   assert.equal(audioModule.soundThrottle(1, 1.05), true);
   assert.equal(audioModule.soundThrottle(-Infinity, 0), true);
-  for (const fn of [audioModule.playHit, audioModule.playKill, audioModule.playCrit]) assert.doesNotThrow(() => fn());
+  for (const fn of [audioModule.playHit, audioModule.playKill, audioModule.playCrit, audioModule.playHurt]) assert.doesNotThrow(() => fn());
 });

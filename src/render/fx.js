@@ -8,7 +8,8 @@ import { drawSprite, getSheet, sheetNames, SPRITE_K } from "./assets.js";
 import { frameAt } from "./anim.js";
 import { ENEMY_TYPES } from "../waves.js";
 
-export const CAPS = { ripples: 40, bubbles: 60, leak: 30, sparks: 20, bursts: 24, parts: 64, stains: 40, goo: 40 };
+export const CAPS = { ripples: 40, bubbles: 60, leak: 30, sparks: 20, bursts: 24, parts: 64, stains: 40, goo: 40, hearts: 6 };
+const HEART_LIFE = 0.8;
 const GOO_STAGGER = 0.06; // seconds between pops in the floor-clear chain
 const W = ARENA.w, H = ARENA.h, TILE = 16, STAIN_LIFE = 4, SIREN = { x: W / 2, y: -10, speed: 0.9, sweep: 1.1, half: 0.18, len: 760, alpha: 0.05 };
 const TAU = Math.PI * 2;
@@ -20,7 +21,7 @@ const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); };
 
 export function createFx(seed) {
   const rng = mulberry(typeof seed === "string" ? hash(seed) : seed >>> 0), r = (a, b) => a + (b - a) * rng();
-  const fx = { rng, t: 0, stepT: 0, bubbleT: 0, tankT: 0, sparkT: r(2, 4), sigT: 0, ripples: [], bubbles: [], bursts: [], goo: [], parts: [], sparks: [], leakParts: [], stains: [] };
+  const fx = { rng, t: 0, stepT: 0, bubbleT: 0, tankT: 0, sparkT: r(2, 4), sigT: 0, ripples: [], bubbles: [], bursts: [], goo: [], parts: [], sparks: [], leakParts: [], stains: [], hearts: [] };
   fx.tiles = Array.from({ length: Math.ceil(W / TILE) * Math.ceil(H / TILE) }, rng);
   fx.pools = Array.from({ length: 5 }, () => ({ x: r(40, W - 40), y: r(60, H - 60), rx: r(20, 40), ry: r(10, 22) }));
   fx.wall = [];
@@ -64,6 +65,8 @@ export function fxEvents(fx, world) {
   ev.cleared.forEach((c, i) => { if (okXY(c)) push(fx.goo, { x: c.x, y: c.y, wait: i * GOO_STAGGER }, CAPS.goo); });
   ev.cleared.length = 0;
   for (const d of ev.dash) if (okXY(d)) scatter(fx, d.x, d.y, 40, 90);
+  for (const h of ev.hurt ?? []) push(fx.hearts, { slot: h.left, age: 0, life: HEART_LIFE, dx: 6 + fx.rng() * 10 }, CAPS.hearts); // the lost heart cracks and flies off its HUD slot
+  if (ev.hurt) ev.hurt.length = 0;
   ev.kills.length = 0;
   ev.dash.length = 0;
 }
@@ -110,6 +113,8 @@ export function fxUpdate(fx, dt, world) {
   fx.goo = fx.goo.filter((q) => q.wait > 0);
   for (const r of fx.ripples) r.age += dt;
   fx.ripples = fx.ripples.filter((r) => r.age < r.life);
+  for (const h of fx.hearts) h.age += dt;
+  fx.hearts = fx.hearts.filter((h) => h.age < h.life);
   for (const s of fx.stains) s.age += dt;
   fx.stains = fx.stains.filter((s) => s.age < STAIN_LIFE);
   for (const b of fx.bursts) b.age += dt;

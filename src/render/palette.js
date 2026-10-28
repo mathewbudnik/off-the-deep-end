@@ -9,6 +9,7 @@ export const PALETTE = {
   flash: "#FFFFFF", // neutral white hit flash
   danger: "#F4E04D",
   siren: "#FF4058",
+  heart: { full: "#ff4d6d", empty: "#3a2228", shine: "#ffb3c1" }, // HUD hearts (prototype colours)
   element: { plasma: "#FF8A1A", radiation: "#A8FF3E", nanites: "#C06BFF", cryo: "#7FE6FF", gravity: "#4D7BFF" }, // Borderlands-bright element colours (pips, numbers)
   ink: "#07060F", // near-black comic outline
   loot: { common: "#F4F1E8", rare: "#3EC1FF", prismatic: "#B05CFF", mythic: "#FF9F1A" }, // rarity colours

@@ -46,6 +46,7 @@ export function playReelLock(index = 0) {
 export function playHit() { activeMusicInstance?.playHit(); }
 export function playKill() { activeMusicInstance?.playKill(); }
 export function playCrit() { activeMusicInstance?.playCrit(); }
+export function playHurt() { activeMusicInstance?.playHurt(); }
 
 // True when a sound may play: at least `gap` seconds since the last one (all times in seconds).
 export function soundThrottle(last, now, gap = 0.05) {
@@ -234,6 +235,7 @@ export function createMusic(src = "audio/theme.m4a") {
     // Combat blips (hit, kill pop, crit): one short oscillator each, sharing one 50 ms throttle so they never stack into noise.
     playHit() { this.blip({ type: "square", from: 220, to: 140, peak: 0.05, duration: 0.05 }); },
     playKill() { this.blip({ type: "triangle", from: 300, to: 90, peak: 0.08, duration: 0.11 }); },
+    playHurt() { this.blip({ type: "sine", from: 130, to: 45, peak: 0.16, duration: 0.18 }); }, // a low thump
     playCrit() { this.blip({ type: "sine", from: 740, to: 1480, peak: 0.07, duration: 0.09 }); },
     blip(v) {
       if (!audioCtx || !sfxBus || muted || !unlocked()) return;

@@ -1,7 +1,7 @@
-// Game feel helpers (pure): frame freeze and earned screen shake offsets. Boss hits freeze 60 ms at most once per 1 s and never within 0.5 s of a kill freeze; player damage has no border, freeze or shake.
+// Game feel helpers (pure): frame freeze and earned screen shake offsets. Boss hits freeze 60 ms at most once per 1 s and never within 0.5 s of a kill freeze; a player hurt freezes 0.07 s (ignoring the hit budget, like a layer break) but never shakes the screen or draws a border.
 export const FREEZE = { normal: 0.033, elite: 0.1, cap: 0.1, gap: 0.12 };
 export const SHAKE = { amp: 4, dur: 0.25, burst: 5 };
-const LAYER_BREAK_FREEZE = 0.15, LAYER_BREAK_SHAKE = 6;
+const HURT_FREEZE = 0.07, LAYER_BREAK_FREEZE = 0.15, LAYER_BREAK_SHAKE = 6;
 const HIT_FREEZE = { dur: 0.06, crit: 0.04, gap: 1.0 }; // Start-to-start gap: at most 6% hit-freeze duty cycle; also refused within 0.5 s of a kill freeze.
 const CRIT_SHAKE = { amp: 1.5, dur: 0.15, gap: 0.5 };
 
@@ -13,10 +13,11 @@ export function freezeAfter(state, events, now) {
 }
 
 // Staged for main integration before event drain. State adds optional lastHitAt (seconds, like now).
-// A layer break (6th arg, world.events.layerBreak) freezes 0.15 s, ignoring the gap and the hit budget.
-export function freezeForFrame(state, kills, damage, enemies, now, layerBreak) {
-  const next = freezeBase(state, kills, damage, enemies, now);
-  // Applied last so the kill freeze cap (0.1 s) can never shorten it.
+// A layer break (6th arg, world.events.layerBreak) freezes 0.15 s and a player hurt (7th arg, world.events.hurt) 0.07 s, both ignoring the gap and the hit budget.
+export function freezeForFrame(state, kills, damage, enemies, now, layerBreak, hurt) {
+  let next = freezeBase(state, kills, damage, enemies, now);
+  // Applied last so the kill freeze cap (0.1 s) can never shorten them.
+  if (hurt?.length) next = { ...next, until: Math.max(next.until, now + HURT_FREEZE) };
   return layerBreak?.length ? { ...next, until: Math.max(next.until, now + LAYER_BREAK_FREEZE) } : next;
 }
 

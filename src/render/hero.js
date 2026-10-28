@@ -1,6 +1,7 @@
 // The mutating hero (art-spec section 4): base suit + stage damage layers + up to 2 augment pieces per body slot, drawn as a paper doll.
 // heroLayers is pure (no asset lookups); drawHero skips any stage/piece sheet that isn't loaded, and falls back to a mint circle if the base suit isn't.
 import { getAugment } from "../augments.js";
+import { HURT_IFRAMES } from "../world.js";
 import { PALETTE } from "./palette.js";
 import { getSheet, drawSprite } from "./assets.js";
 import { frameAt, heroAnim } from "./anim.js";
@@ -163,13 +164,17 @@ function drawWeapon(ctx, world, x, y, flip) {
   ctx.restore();
 }
 
-const PICK_FLASH = 0.15; // seconds
+const PICK_FLASH = 0.15, HURT_FLASH = 0.15, HURT_BLINK = 0.1; // seconds
 
 export function drawHero(ctx, world) {
   const p = world.player, anim = heroAnim(world);
   const layers = heroLayers(world.owned, anim.name);
   ctx.save();
-  if (world.iframes > 0) {
+  let hidden = false;
+  if (world.iframes > 0 && p.hurtT < HURT_IFRAMES) {
+    hidden = Math.floor(p.hurtT / HURT_BLINK) % 2 === 1; // after a hurt: hidden every other 0.1 s
+    if (hidden) ctx.globalAlpha = 0;
+  } else if (world.iframes > 0) {
     const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     // Smooth 2 Hz pulse in simulation time; drawSprite multiplies this alpha for every layer.
     ctx.globalAlpha *= reducedMotion ? 0.55 : 0.775 - 0.225 * Math.cos(world.t * Math.PI * 4);
@@ -202,6 +207,10 @@ export function drawHero(ctx, world) {
   const sincePick = world.t - (world.pickFlashT ?? -1);
   if (sincePick >= 0 && sincePick < PICK_FLASH) { // pick flash: a fading white bloom over the hero
     ctx.globalAlpha = 0.7 * (1 - sincePick / PICK_FLASH); ctx.fillStyle = PALETTE.flash;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 11, 0, Math.PI * 2); ctx.fill();
+  }
+  if (p.hurtT < HURT_FLASH && !hidden) { // red flash over the diver
+    ctx.globalAlpha = 0.5 * (1 - p.hurtT / HURT_FLASH); ctx.fillStyle = PALETTE.heart.full;
     ctx.beginPath(); ctx.arc(p.x, p.y, 11, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();

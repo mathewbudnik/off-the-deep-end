@@ -49,7 +49,8 @@ async function boot(t, sim = false) {
     [url("audio.js"), `export function createMusic() { return globalThis.__mainFeel.music; }
       export const playHit = () => globalThis.__mainFeel.sounds.push("hit");
       export const playKill = () => globalThis.__mainFeel.sounds.push("kill");
-      export const playCrit = () => globalThis.__mainFeel.sounds.push("crit");`],
+      export const playCrit = () => globalThis.__mainFeel.sounds.push("crit");
+      export const playHurt = () => globalThis.__mainFeel.sounds.push("hurt");`],
     [url("render/draw.js"), `export * from ${JSON.stringify(url("render/draw.js?real"))};
       export function draw(...args) { globalThis.__mainFeel.renders.push(args); }
       export function drawStick() {}`],
@@ -311,4 +312,27 @@ test("main triggers one combat sound per frame: crit over kill over hit", async 
   w.events.damage.push(ev({}));
   app.tick(10_050);
   assert.deepEqual(app.sounds, ["crit", "kill", "hit"]);
+});
+
+test("a hurt freezes 0.07 s even inside the hit-budget gap, with no shake", async () => {
+  const { freezeForFrame, shakeFor } = await import("../src/render/feel.js");
+  const hurt = [{ x: 0, y: 0, hearts: 1, left: 2 }];
+  const inGap = { until: 0, lastAt: -1, lastHitAt: 9.9 };
+  const next = freezeForFrame(inGap, [], [], [], 10, [], hurt);
+  assert.ok(Math.abs(next.until - 10.07) < 1e-9);
+  assert.equal(freezeForFrame(inGap, [], [], [], 10, [], []).until, 0);
+  assert.equal(shakeFor([], []), null);
+});
+
+test("main plays the hurt sound, freezes, drains hurt and heal events", async (t) => {
+  const app = await boot(t), w = app.game.world;
+  w.events.hurt.push({ x: w.player.x, y: w.player.y, hearts: 1, left: 4 });
+  w.events.heal.push({ n: 1 });
+  app.tick(10_010);
+  assert.ok(app.sounds.includes("hurt"));
+  assert.equal(w.events.hurt.length, 0);
+  assert.equal(w.events.heal.length, 0);
+  const frozen = w.t;
+  app.tick(10_040);
+  assert.equal(w.t, frozen, "the 70 ms hurt freeze gates game.step");
 });

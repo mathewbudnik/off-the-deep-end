@@ -8,7 +8,7 @@ import { CHALLENGE_TYPES, CHALLENGE_DEFS, startChallenge } from "../src/challeng
 import { landPod } from "../src/pods.js";
 import { TIER_SECONDS, BUILD_END } from "../src/waves.js";
 import { podOffers } from "../src/offers.js";
-import { draw, computeView, challengeHudText, REWARD_ICON, breachPoints, breachFrame, edgeArrows, cueText, countdownFrac } from "../src/render/draw.js";
+import { draw, computeView, heartSlots, challengeHudText, REWARD_ICON, breachPoints, breachFrame, edgeArrows, cueText, countdownFrac } from "../src/render/draw.js";
 import { startTier, FLOOR_CARD_SECONDS, CLEAR_SECONDS } from "../src/world.js";
 import { skipCue } from "./skip-cue.js";
 
@@ -379,4 +379,30 @@ test("the boss bar stays clear of the right 48 HUD units reserved for the mute b
   const bars = c.rec.rects.filter((r) => r.kind === "fill" && r.h === 8 && r.y === 58);
   assert.ok(bars.length >= 3);
   assert.ok(bars.every((r) => r.x + r.w <= 360 - 48 + 1e-9), JSON.stringify(bars));
+});
+
+test("heartSlots fills hp hearts of maxHp and never draws more than 10", () => {
+  assert.deepEqual(heartSlots(3, 5), ["full", "full", "full", "empty", "empty"]);
+  assert.equal(heartSlots(12, 12).length, 10);
+  assert.deepEqual(heartSlots(-1, 2), ["empty", "empty"]);
+});
+
+test("the hearts HUD replaces the hp bar, and the last heart pulses the edges at alpha <= 0.3 sharing the surge vignette", () => {
+  const w = make(); w.player.hp = 3; w.player.maxHp = 5;
+  const hpBar = (rec) => rec.rects.filter((r) => r.kind === "fill" && r.y === 26 && r.w === 110);
+  assert.equal(hpBar(run(w)).length, 0, "no bar");
+  const edge = (rec) => rec.rects.filter((r) => r.kind === "fill" && r.fillStyle === PALETTE.siren && !(r.y === 4 && r.h === 5) && r.w > 0);
+  assert.equal(edge(run(w)).length, 0, "no pulse with hearts to spare");
+  w.player.hp = 1; w.t = 0.2;
+  const last = edge(run(w));
+  assert.ok(last.length > 0 && last.every((r) => r.globalAlpha > 0 && r.globalAlpha <= 0.3));
+  w.tierT = w.t = BUILD_END + 2; // surge and last heart together: still one capped vignette
+  assert.ok(edge(run(w)).every((r) => r.globalAlpha <= 0.3));
+});
+
+test("the diver draws while flashing red after a hurt and blinking through the invulnerability", () => {
+  const w = make(); w.player.hurtT = 0.05; w.iframes = 1;
+  assert.doesNotThrow(() => run(w));
+  w.player.hurtT = 0.55;
+  assert.doesNotThrow(() => run(w));
 });

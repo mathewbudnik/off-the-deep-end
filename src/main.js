@@ -21,7 +21,7 @@ import { createFx, fxEvents, fxUpdate } from "./render/fx.js";
 import { createCamera, updateCamera } from "./render/camera.js";
 import { hash, mulberry } from "./rng.js";
 import { freezeForFrame, shakeFor, critShakeFor, shakeOffset } from "./render/feel.js";
-import { createMusic, playHit, playKill, playCrit } from "./audio.js";
+import { createMusic, playHit, playKill, playCrit, playHurt } from "./audio.js";
 
 const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -175,7 +175,7 @@ function frame(dt) {
   }
   const now = performance.now() / 1000;
   if (dt > 0 && (sim || now >= freeze.until) && (game.state === "fight" || game.state === "endless")) game.step(dt, readInput());
-  freeze = freezeForFrame(freeze, w.events.kills, w.events.damage, w.enemies, now, w.events.layerBreak); // read before FX and number drains
+  freeze = freezeForFrame(freeze, w.events.kills, w.events.damage, w.enemies, now, w.events.layerBreak, w.events.hurt); // read before FX and number drains
   lastHurtT = w.lastHurtT; // Player damage never shakes the screen; token stays consumed.
   const sk = shakeFor(w.events.kills, w.events.layerBreak);
   if (sk) shake = { ...sk, at: now };
@@ -190,7 +190,9 @@ function frame(dt) {
   if (w.events.damage.some((ev) => ev.crit)) playCrit(); // one combat sound per frame: crit over kill over hit
   else if (w.events.kills.length) playKill();
   else if (w.events.damage.some((ev) => ev.amount > 0 && !ev.tick)) playHit();
+  if (w.events.hurt.length) playHurt(); // hurt events are read (freeze above, sound here) before fxEvents drains them
   fxEvents(fx, w);
+  w.events.heal.length = 0;
   for (const ev of w.events.damage) pool.spawn(ev);
   w.events.damage.length = 0;
   w.events.layerBreak.length = 0;

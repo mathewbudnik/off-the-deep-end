@@ -341,6 +341,24 @@ function drawCueCard(ctx, world, view) {
   ctx.restore();
 }
 
+// The red edge pulse: the surge's slow ~1 Hz pulse (alpha 0.25) and the last heart's beat (BEAT_HZ), sharing one vignette at the larger of the two, capped at 0.3.
+function drawEdgePulse(ctx, world, view) {
+  const surge = !world.endless && world.state !== "cue" && phaseAt(world.tier, world.tierT) === "surge";
+  const surgeA = surge ? 0.25 * (0.5 + 0.5 * Math.sin(world.tierT * Math.PI * 2)) : 0;
+  const heartA = world.player.hp === 1 ? EDGE_ALPHA_MAX * Math.max(0, Math.sin(world.t * Math.PI * 2 * BEAT_HZ)) : 0;
+  const total = Math.min(EDGE_ALPHA_MAX, Math.max(surgeA, heartA));
+  if (!(total > 0)) return;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = PALETTE.siren;
+  [24, 16, 8].forEach((w) => { // stacked edge strips fake a soft vignette; the three alphas sum to `total` at the very edge
+    ctx.globalAlpha = total / 3;
+    const sw = w * view.hud.scale;
+    ctx.fillRect(0, 0, sw, view.ch); ctx.fillRect(view.cw - sw, 0, sw, view.ch);
+    ctx.fillRect(0, 0, view.cw, sw); ctx.fillRect(0, view.ch - sw, view.cw, sw);
+  });
+  ctx.restore();
+}
+
 // Top countdown bar (full HUD width, red in the surge) and the surge's "HOLD ON!" stamp plus slow red edge pulse.
 function drawRhythm(ctx, world, view) {
   const frac = countdownFrac(world);
@@ -351,23 +369,57 @@ function drawRhythm(ctx, world, view) {
   if (surge && world.state !== "cue") {
     const into = world.tierT - BUILD_END;
     if (into < SURGE_STAMP_SECONDS) stamp(ctx, "HOLD ON!", HUD_H * 0.35, 48, into, SURGE_STAMP_SECONDS);
-    const pulse = 0.5 + 0.5 * Math.sin(world.tierT * Math.PI * 2); // ~1 Hz
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = PALETTE.siren;
-    [24, 16, 8].forEach((w) => { // stacked edge strips fake a soft vignette; the three alphas sum to 0.25 at the very edge
-      ctx.globalAlpha = (0.25 / 3) * pulse;
-      const sw = w * view.hud.scale;
-      ctx.fillRect(0, 0, sw, view.ch); ctx.fillRect(view.cw - sw, 0, sw, view.ch);
-      ctx.fillRect(0, 0, view.cw, sw); ctx.fillRect(0, view.ch - sw, view.cw, sw);
-    });
-    ctx.restore();
   }
   if (world.endless && world.t - world.tierStartT < TIER_STAMP_SECONDS && world.t >= world.tierStartT) {
     stamp(ctx, `TIER ${world.tier}`, HUD_H * 0.35, 48, world.t - world.tierStartT, TIER_STAMP_SECONDS);
   }
 }
 
-function drawHud(ctx, world) {
+// ---- hearts ----
+const HEART = [[1, 0, 2], [4, 0, 2], [0, 1, 7], [0, 2, 7], [1, 3, 5], [2, 4, 3], [3, 5, 1]]; // [x, y, width] rows of the 7x6 prototype heart
+const MAX_HEARTS_SHOWN = 10;
+const HEARTS_X = 8, HEARTS_Y = 25, BEAT_HZ = 1.2, EDGE_ALPHA_MAX = 0.3;
+
+// One slot per heart, at most 10: "full" for each heart in hand, "empty" for the rest.
+export function heartSlots(hp, maxHp) {
+  return Array.from({ length: Math.min(MAX_HEARTS_SHOWN, Math.max(0, maxHp)) }, (_, i) => (i < hp ? "full" : "empty"));
+}
+
+// Cell size shrinks with the row so ten hearts still fit before the level text.
+const heartCell = (n) => (n > 6 ? 1.5 : 2);
+const heartStep = (n) => 8 * heartCell(n); // 7 cells of heart plus a 1 cell gap
+const heartsEnd = (n) => HEARTS_X + n * heartStep(n);
+
+// The pixel heart with an ink outline; (x, y) is its top-left in HUD units.
+function drawHeart(ctx, x, y, cell, colour, shine, alpha = 1) {
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = PALETTE.ink;
+  for (const [cx, cy, w] of HEART) ctx.fillRect(x + (cx - 1) * cell, y + (cy - 1) * cell, (w + 2) * cell, 3 * cell);
+  ctx.fillStyle = colour;
+  for (const [cx, cy, w] of HEART) ctx.fillRect(x + cx * cell, y + cy * cell, w * cell, cell);
+  if (shine) { ctx.fillStyle = PALETTE.heart.shine; ctx.fillRect(x + cell, y + cell, cell, cell); }
+  ctx.globalAlpha = 1;
+}
+
+// The hearts row, the last one beating; then any cracked hearts still flying off their lost slots.
+function drawHearts(ctx, world, fx) {
+  const p = world.player, slots = heartSlots(p.hp, p.maxHp), n = slots.length, cell = heartCell(n), step = heartStep(n);
+  slots.forEach((s, i) => {
+    const beat = p.hp === 1 && i === 0 ? 1 + 0.18 * Math.max(0, Math.sin(world.t * Math.PI * 2 * BEAT_HZ)) : 1;
+    const size = 7 * cell * beat; // grows around the heart's centre
+    drawHeart(ctx, HEARTS_X + i * step - (size - 7 * cell) / 2, HEARTS_Y - (size - 6 * cell) / 2, cell * beat, s === "full" ? PALETTE.heart.full : PALETTE.heart.empty, s === "full");
+  });
+  for (const h of fx?.hearts ?? []) {
+    const k = h.age / h.life;
+    const x = HEARTS_X + h.slot * step + h.dx * h.age, y = HEARTS_Y - 40 * h.age + 90 * h.age * h.age;
+    drawHeart(ctx, x, y, cell, PALETTE.heart.full, true, 1 - k);
+    ctx.globalAlpha = 1 - k; ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 1; // the crack
+    ctx.beginPath(); ctx.moveTo(x + 3.5 * cell, y); ctx.lineTo(x + 2.5 * cell, y + 2.5 * cell); ctx.lineTo(x + 4 * cell, y + 3.5 * cell); ctx.lineTo(x + 3 * cell, y + 6 * cell); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawHud(ctx, world, fx) {
   const p = world.player;
   ctx.textBaseline = "top"; ctx.font = font(12);
   ctx.textAlign = "left";
@@ -375,9 +427,8 @@ function drawHud(ctx, world) {
   ctx.textAlign = "center";
   const left = world.endless ? world.endlessT : TIER_SECONDS - world.tierT;
   outlined(ctx, formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), HUD_W / 2, 8, TEXT, 12);
-  ctx.fillStyle = PALETTE.world.plate; ctx.fillRect(8, 26, 110, 7);
-  ctx.fillStyle = PALETTE.hero.main; ctx.fillRect(8, 26, 110 * Math.max(0, p.hp / p.maxHp), 7);
-  ctx.textAlign = "left"; outlined(ctx, `Lv ${p.level}`, 124, 23, TEXT, 12);
+  drawHearts(ctx, world, fx);
+  ctx.textAlign = "left"; outlined(ctx, `Lv ${p.level}`, heartsEnd(heartSlots(p.hp, p.maxHp).length) + 6, 23, TEXT, 12);
   const boss = world.enemies.find((e) => e.type === "boss");
   if (boss) {
     const gap = 2, seg = (HUD_RIGHT - 40 - gap * 2) / 3, cur = boss.boss ? boss.boss.phaseIndex : 0, frac = Math.max(0, boss.hp / boss.maxHp);
@@ -476,13 +527,14 @@ function drawArrows(ctx, world, view, cam) {
 }
 
 // HUD, challenge HUD, floor rhythm and cue card on the 360-wide screen-space HUD strip.
-function drawScreen(ctx, world, view, cam) {
+function drawScreen(ctx, world, view, cam, fx) {
   drawArrows(ctx, world, view, cam);
   const { scale, ox, oy } = view.hud;
   ctx.setTransform(scale, 0, 0, scale, ox, oy);
   ctx.save();
-  drawHud(ctx, world);
+  drawHud(ctx, world, fx);
   drawRhythm(ctx, world, view);
+  drawEdgePulse(ctx, world, view);
   drawCueCard(ctx, world, view);
   ctx.restore();
 }
@@ -494,7 +546,7 @@ export function draw(ctx, world, view, pool, fx, shake, cam) {
   ctx.fillStyle = PALETTE.world.abyss; ctx.fillRect(0, 0, view.cw, view.ch);
   cam = cam || createCamera(world);
   drawWorld(ctx, world, view, pool, fx, shake, cam);
-  drawScreen(ctx, world, view, cam);
+  drawScreen(ctx, world, view, cam, fx);
 }
 
 // Floating thumbstick, drawn in client-pixel space (dpr = canvas pixels per client pixel).
