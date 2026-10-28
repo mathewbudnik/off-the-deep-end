@@ -17,7 +17,7 @@ import { viewScale, createCamera, worldToScreen } from "./camera.js";
 
 const HUD_W = 360, HUD_H = 640, HUD_RIGHT = HUD_W - 48, CULL = 40; // HUD_RIGHT keeps the mute button's corner clear
 const GOLD = PALETTE.hope.peach, TEXT = PALETTE.term.text;
-const SURGE_STAMP_SECONDS = 1.2, TIER_STAMP_SECONDS = 1, CLEAR_STAMP_SECONDS = 0.4;
+const SURGE_STAMP_SECONDS = 1.2, TIER_STAMP_SECONDS = 1;
 
 // View for a canvas of cw x ch device pixels: world scale (pixels per arena unit) plus the HUD strip transform.
 // topInset (canvas pixels, default 0) is the top safe area: the HUD and top edge arrows sit below it.
@@ -300,7 +300,7 @@ function stamp(ctx, text, y, size, age, life) {
 function drawCueCard(ctx, world, view) {
   const cue = world.cue, text = cueText(world);
   if (!text) return;
-  if (cue.kind === "clear") { stamp(ctx, text.big, HUD_H * 0.35, 40, Math.min(CLEAR_STAMP_SECONDS, cue.total - cue.left), CLEAR_STAMP_SECONDS * 1.5); return; }
+  if (cue.kind === "clear") { stamp(ctx, text.big, HUD_H * 0.35, 40, cue.total - cue.left, cue.total); return; }
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 0.6; ctx.fillStyle = PALETTE.ink; ctx.fillRect(0, 0, view.cw, view.ch);
   ctx.restore();
@@ -309,7 +309,9 @@ function drawCueCard(ctx, world, view) {
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.font = font(48); outlined(ctx, text.big, HUD_W / 2, HUD_H * 0.3, PALETTE.crit, 48);
   if (!boss) { ctx.font = font(64); outlined(ctx, text.small, HUD_W / 2, HUD_H * 0.42, PALETTE.crit, 64); }
+  if (!boss) ctx.filter = "brightness(.15)"; // floors 1-5 show the threat as a silhouette, like the briefing; the boss floor shows it in full
   drawSprite(ctx, name, 0, HUD_W / 2, HUD_H * (boss ? 0.62 : 0.6), { scale: boss ? 1.6 : 0.8 });
+  if (!boss) ctx.filter = "none";
   ctx.restore();
 }
 
@@ -326,7 +328,7 @@ function drawRhythm(ctx, world, view) {
     const pulse = 0.5 + 0.5 * Math.sin(world.tierT * Math.PI * 2); // ~1 Hz
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = PALETTE.siren;
-    [[24, 0], [16, 1], [8, 2]].forEach(([w]) => { // stacked edge strips fake a soft vignette; the three alphas sum to 0.25 at the very edge
+    [24, 16, 8].forEach((w) => { // stacked edge strips fake a soft vignette; the three alphas sum to 0.25 at the very edge
       ctx.globalAlpha = (0.25 / 3) * pulse;
       const sw = w * view.hud.scale;
       ctx.fillRect(0, 0, sw, view.ch); ctx.fillRect(view.cw - sw, 0, sw, view.ch);

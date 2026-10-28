@@ -156,6 +156,24 @@ test("cueText counts 3-2-1 over the floor card, says BOSS on floor 6, FLOOR CLEA
   assert.equal(cueText(cueAt(make(), "event", 0.5, 0.1)), null);
 });
 
+test("the floor card portrait is dimmed on floors 1-5 and full brightness on the boss floor", () => {
+  const filters = (w) => {
+    const log = [], c = fakeCtx();
+    const px = new Proxy(c, { set: (t, k, v) => { if (k === "filter") log.push(v); return Reflect.set(t, k, v); } });
+    draw(px, w, computeView(750, 1280));
+    return log;
+  };
+  const f = filters(cueAt(make(), "floor", FLOOR_CARD_SECONDS, 0.1));
+  assert.deepEqual(f, ["brightness(.15)", "none"]);
+  const b = make(); startTier(b, 6); skipCue(b);
+  assert.deepEqual(filters(cueAt(b, "floor", FLOOR_CARD_SECONDS, 0.1)), []);
+});
+
+test("the FLOOR CLEAR stamp fades out before its cue ends", () => {
+  const alphaAt = (el) => run(cueAt(make(), "clear", CLEAR_SECONDS, el)).labels.find((l) => l.text === "FLOOR CLEAR").globalAlpha;
+  assert.ok(alphaAt(CLEAR_SECONDS - 0.05) < 0.1 && alphaAt(0.2) > 0.8);
+});
+
 test("countdownFrac runs 1 to 0 over the floor, is null on the boss floor, and uses tier time in endless", () => {
   const w = make();
   assert.equal(countdownFrac(w), 1);
