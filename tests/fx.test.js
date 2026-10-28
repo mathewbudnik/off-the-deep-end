@@ -164,3 +164,27 @@ test("a 20-enemy clear chain has popped every goo burst by 70% of the clear cue 
   while (t < CLEAR_SECONDS * 0.7 && fx.goo.length) { fxUpdate(fx, 0.016 * 0.35, w); t += 0.016; } // main.js runs fx at dt * 0.35 during the clear cue
   assert.equal(fx.goo.length, 0, `${fx.goo.length} pops left at ${t.toFixed(2)} s of cue`);
 });
+
+test("area hits leave visible cues: blasts, shocks and reactions ring, chains arc, every kill pops", async () => {
+  const { createWorld, spawnEnemy } = await import("../src/world.js");
+  const { onKill, onDash, resolveHit } = await import("../src/combat.js");
+  const { buildDay } = await import("../src/daily.js");
+  const { mulberry } = await import("../src/rng.js");
+  const { createFx, fxEvents, fxUpdate } = await import("../src/render/fx.js");
+  const w = createWorld(buildDay("2026-10-27"), new Map([["pocket-boom", 1], ["quake-boots", 1], ["daisy-zapper", 1]]), mulberry(1));
+  w.enemies = [];
+  const a = spawnEnemy(w, "swarmer", 1, 1), b = spawnEnemy(w, "swarmer", 1, 1);
+  Object.assign(a, { x: 100, y: 100 }); Object.assign(b, { x: 130, y: 100 });
+  resolveHit({ stats: w.stats, owned: w.owned, rng: () => 0.99 }, a, 1, w); // daisy-zapper chains to b
+  assert.ok(w.events.blasts.some((e) => e.kind === "arc"), "chain arc");
+  onDash(w);
+  assert.ok(w.events.blasts.some((e) => e.kind === "shock"), "dash shockwave ring");
+  a.hp = 0; onKill(w, a);
+  assert.ok(w.events.blasts.some((e) => e.kind === "blast"), "pocket boom ring");
+  const fx = createFx(1);
+  fxEvents(fx, w);
+  assert.equal(w.events.blasts.length, 0, "drained");
+  assert.ok(fx.blasts.some((q) => q.kind === "pop") && fx.blasts.some((q) => q.kind === "blast") && fx.arcs.length >= 1);
+  fxUpdate(fx, 1, w);
+  assert.equal(fx.blasts.length + fx.arcs.length, 0, "short-lived");
+});

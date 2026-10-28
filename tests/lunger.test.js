@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, spawnEnemy, update as stepWorld } from "../src/world.js";
+import { createWorld, spawnEnemy, update as stepWorld, onLungePath } from "../src/world.js";
+import { ENEMY_TYPES } from "../src/waves.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
 import { skipCue } from "./skip-cue.js";
@@ -31,7 +32,7 @@ test("enters windup within range and stands still for 0.6 s", () => {
   assert.deepEqual([e.x, e.y], [x, y]);
 });
 
-test("lunges along the direction locked at windup end", () => {
+test("lunges along the direction locked when the windup starts", () => {
   const { w, e } = setup();
   until(w, e, "lunge");
   for (let i = 0; i < 15; i++) { w.player.x += 4; update(w, DT, idle); }
@@ -69,4 +70,24 @@ test("no contact dps while winding up", () => {
   step(w, 0.3);
   assert.equal(e.mode, "windup");
   assert.equal(w.player.hp, hp);
+});
+
+test("sidestepping during the windup dodges the lunge", () => {
+  const { w, e } = setup();
+  step(w, 0.1);
+  assert.equal(e.mode, "windup");
+  w.player.x += 40; // off the locked line, still in front
+  const hp = w.player.hp;
+  until(w, e, "recover");
+  assert.equal(w.player.hp, hp);
+  assert.ok(Math.abs(e.x - 180) < 1, "it lunged straight down the old line");
+});
+
+test("the lunge never hits from the side: only a narrow strip along its path", () => {
+  const { w, e } = setup();
+  until(w, e, "lunge");
+  const L = ENEMY_TYPES.lunger.lunge;
+  assert.ok(onLungePath(e, L, { x: e.x, y: e.y + L.cone }));
+  assert.ok(!onLungePath(e, L, { x: e.x + 30, y: e.y + 5 }), "beside it");
+  assert.ok(!onLungePath(e, L, { x: e.x, y: e.y - 20 }), "behind it");
 });

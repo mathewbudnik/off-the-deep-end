@@ -37,7 +37,7 @@ function goal(world, podWant) {
   return null;
 }
 
-// Sidestep: for each enemy shot heading at the player, push sideways away from its path; for an aiming or firing eel, step off its locked line.
+// Sidestep: for each enemy shot heading at the player, push sideways away from its path; for an aiming or firing eel, or a winding-up lunger, step off its line.
 function dodge(world) {
   const p = world.player;
   let dx = 0, dy = 0, urgent = false;
@@ -51,13 +51,16 @@ function dodge(world) {
     dx += sx * (1 - t / DODGE_LOOK); dy += sy * (1 - t / DODGE_LOOK);
     if (t < 0.15) urgent = true;
   }
-  for (const e of world.enemies) {
-    if (!ENEMY_TYPES[e.type]?.beam || (e.mode !== "aim" && e.mode !== "beam")) continue;
-    const px = p.x - e.x, py = p.y - e.y, along = px * e.bx + py * e.by, side = px * e.by - py * e.bx;
-    if (along < 0 || along > ENEMY_TYPES[e.type].beam.length || Math.abs(side) > BEAM_MARGIN) continue;
+  for (const e of world.enemies) { // eel beams and lunger wind-ups: a locked line to step off
+    const def = ENEMY_TYPES[e.type];
+    const line = def?.beam && (e.mode === "aim" || e.mode === "beam") ? { ux: e.bx, uy: e.by, len: def.beam.length, now: e.mode === "beam" }
+      : def?.lunge && (e.mode === "windup" || e.mode === "lunge") ? { ux: e.lx, uy: e.ly, len: def.lunge.speed * def.lunge.time + def.lunge.cone, now: e.mode === "lunge" } : null;
+    if (!line) continue;
+    const px = p.x - e.x, py = p.y - e.y, along = px * line.ux + py * line.uy, side = px * line.uy - py * line.ux;
+    if (along < 0 || along > line.len || Math.abs(side) > BEAM_MARGIN) continue;
     const k = side >= 0 ? 1 : -1;
-    dx += e.by * k * 1.5; dy += -e.bx * k * 1.5;
-    if (e.mode === "beam") urgent = true;
+    dx += line.uy * k * 1.5; dy += -line.ux * k * 1.5;
+    if (line.now) urgent = true;
   }
   return { dx, dy, urgent };
 }

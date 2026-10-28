@@ -7,7 +7,8 @@ import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER, BUILD_END, phaseAt } from "../wa
 import { formatTime } from "../ui/lab.js";
 import { CHALLENGE_DEFS, EVENT_MAX } from "../challenges.js";
 import { POD, podPos } from "../pods.js";
-import { PALETTE } from "./palette.js";
+import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
+import { buildElements } from "../combat.js";
 import { font, outlined } from "./type.js";
 import { drawHero } from "./hero.js";
 import { getSheet, drawSprite, drawTinted, SPRITE_K } from "./assets.js";
@@ -198,7 +199,7 @@ function drawBossLayer(ctx, world, e) {
   ctx.restore();
 }
 
-// Wind-ups and attacks of the specials, under the body: the eel's locked aim line (thin, dashed, brightening) and its beam,
+// Wind-ups and attacks of the specials, under the body: the eel's aim line (dashed while it tracks, solid and flickering once locked), its charge glow and beam,
 // the spitter's charge dot toward the player, the puffer's swell ring. All in danger yellow, the attack colour.
 function drawSpecialTell(ctx, world, e, def) {
   const p = world.player;
@@ -207,9 +208,10 @@ function drawSpecialTell(ctx, world, e, def) {
     const B = def.beam, x1 = e.x + e.bx * B.length, y1 = e.y + e.by * B.length;
     ctx.strokeStyle = PALETTE.danger; ctx.lineCap = "round";
     if (e.mode === "aim") {
-      const k = 1 - e.modeT / B.windup;
-      ctx.globalAlpha = 0.3 + 0.6 * k; ctx.lineWidth = 1 + k; ctx.setLineDash([6, 5]); ctx.lineDashOffset = -world.t * 40;
+      const k = 1 - e.modeT / B.windup, locked = e.modeT <= B.lock;
+      ctx.globalAlpha = locked ? 0.55 + 0.45 * Math.sin(world.t * 45) : 0.3 + 0.3 * k; ctx.lineWidth = locked ? 3 : 1.5; ctx.setLineDash(locked ? [] : [6, 5]); ctx.lineDashOffset = -world.t * 40;
       ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
+      ctx.globalAlpha = 0.35 + 0.5 * k; ctx.fillStyle = PALETTE.danger; circle(ctx, e.x, e.y, e.radius + 3 + 5 * k); ctx.fill(); // the eel charges up
     } else {
       ctx.globalAlpha = 0.45; ctx.lineWidth = B.width + 6; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(x1, y1); ctx.stroke();
       ctx.globalAlpha = 1; ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = B.width * 0.5; ctx.stroke();
@@ -255,6 +257,12 @@ function drawEnemy(ctx, world, e) {
   }
   if (special) { ctx.globalAlpha = 0.9; ctx.strokeStyle = def.colour; ctx.lineWidth = 2; circle(ctx, e.x, e.y, e.radius * swell + 2); ctx.stroke(); ctx.globalAlpha = 1; }
   if (e.boss && !e.boss.dead) drawBossLayer(ctx, world, e);
+  if (e.mode === "windup" && def.lunge) { // the locked lunge path: a short dashed line that brightens as the wind-up ends
+    const k = 1 - e.modeT / def.lunge.windup, len = def.lunge.speed * def.lunge.time + def.lunge.cone;
+    ctx.save(); ctx.globalAlpha = 0.25 + 0.6 * k; ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2 + 2 * k; ctx.lineCap = "round";
+    ctx.setLineDash([7, 5]); ctx.lineDashOffset = -world.t * 50;
+    ctx.beginPath(); ctx.moveTo(e.x + e.lx * e.radius, e.y + e.ly * e.radius); ctx.lineTo(e.x + e.lx * len, e.y + e.ly * len); ctx.stroke(); ctx.restore();
+  }
   if (e.mode === "windup") {
     const k = 1 - e.modeT / def.lunge.windup;
     ctx.globalAlpha = 0.55 + 0.45 * Math.sin(world.t * 40); ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2;
@@ -501,6 +509,16 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   ctx.restore();
   for (const e of enemies) drawEnemy(ctx, world, e);
   const shots = world.shots.filter((q) => inRect(r, q)), enemyShots = world.enemyShots.filter((q) => inRect(r, q));
+  const els = [...buildElements(world.owned)].sort();
+  for (const q of shots) { // trail first: the build's element for this dart (same cycle as combat), longer with pierce and bounce, wider with level
+    const sp = Math.hypot(q.vx, q.vy) || 1, spec = q.spec, colour = els.length ? ELEMENT_COLOUR[els[(q.n ?? 0) % els.length]] : PALETTE.hero.hi;
+    const len = 10 + 5 * ((spec?.pierce ?? 0) + (spec?.bounce ?? 0)) + (spec?.body === "shard" ? -4 : 0), w = (spec?.width ?? 6) * (spec?.visual?.scale ?? 1.5) / 3;
+    ctx.save(); ctx.lineCap = "round";
+    ctx.globalAlpha = 0.35; ctx.strokeStyle = colour; ctx.lineWidth = w * 2;
+    ctx.beginPath(); ctx.moveTo(q.x - (q.vx / sp) * len, q.y - (q.vy / sp) * len); ctx.lineTo(q.x, q.y); ctx.stroke();
+    ctx.globalAlpha = 0.9; ctx.lineWidth = w * 0.8; ctx.beginPath(); ctx.moveTo(q.x - (q.vx / sp) * len * 0.5, q.y - (q.vy / sp) * len * 0.5); ctx.lineTo(q.x, q.y); ctx.stroke();
+    ctx.restore();
+  }
   for (const q of shots) {
     const visual = q.spec?.visual || { sprite: "hero/shot_player", scale: 1.5, colour: PALETTE.hero.hi }, sheet = getSheet(visual.sprite);
     ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(Math.atan2(q.vy, q.vx));

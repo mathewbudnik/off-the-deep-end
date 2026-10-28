@@ -105,7 +105,7 @@ export function createWorld(day, owned, rng) {
     cue: null, tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0,
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
-    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [] },
+    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [] },
     vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null,
     nextId: 1, spawnAcc: 0, lungerAcc: 0, specialAcc: 0, fireT: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
@@ -191,7 +191,7 @@ export function spawnPoint(world, edge, along, margin) {
   return { x, y };
 }
 
-const BOSS_HP_MULT = 7.5; // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 180-210 s
+const BOSS_HP_MULT = 6.5; // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 180-210 s
 
 export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) {
   const def = ENEMY_TYPES[type], rng = world.spawnRng;
@@ -304,13 +304,13 @@ function moveEnemies(world, dt) {
         e.y = Math.min(ARENA.h, Math.max(0, e.y + e.ly * L.speed * (e.speedMult ?? 1) * slow * dt));
       }
       if (e.modeT <= 0) {
-        if (e.mode === "windup") Object.assign(e, { mode: "lunge", modeT: L.time, lx: (p.x - e.x) / d, ly: (p.y - e.y) / d, hitThisLunge: false });
+        if (e.mode === "windup") Object.assign(e, { mode: "lunge", modeT: L.time, hitThisLunge: false }); // along the aim locked when the windup began
         else if (e.mode === "lunge") Object.assign(e, { mode: "recover", modeT: L.recover });
         else e.mode = "chase";
       }
       continue;
     }
-    if (L && d <= L.range) { e.mode = "windup"; e.modeT = L.windup; continue; }
+    if (L && d <= L.range) { Object.assign(e, { mode: "windup", modeT: L.windup, lx: (p.x - e.x) / d, ly: (p.y - e.y) / d }); continue; } // aim locks now: sidestep the wind-up to dodge
     if (def.ranged && d <= def.range * 0.8) {
       e.fireT -= dt;
       if (e.fireT <= 0) {
@@ -332,13 +332,21 @@ function moveEnemies(world, dt) {
   }
 }
 
+// The lunge's hit strip: from just behind the lunger's centre to cone units ahead, and LUNGE_SIDE x its radius (plus the player's hurt radius) to each side.
+export const LUNGE_SIDE = 0.7;
+export function onLungePath(e, L, p) {
+  const px = p.x - e.x, py = p.y - e.y, along = px * e.lx + py * e.ly, side = Math.abs(px * e.ly - py * e.lx);
+  return along >= -e.radius * 0.5 && along <= L.cone + PLAYER_HURT && side <= e.radius * LUNGE_SIDE + PLAYER_HURT;
+}
+
 // True while the player stands on an eel's beam line (it starts at the eel and runs beam.length along its locked aim).
 export function onBeam(e, B, p) {
   const px = p.x - e.x, py = p.y - e.y, along = px * e.bx + py * e.by, side = Math.abs(px * e.by - py * e.bx);
   return along >= 0 && along <= B.length && side <= B.width / 2 + PLAYER_HURT * 0.5;
 }
 
-// Laser eel: chases until the player is within beam.range, then aims (the line locks now, so moving off it dodges), fires, recovers.
+// Laser eel: chases until the player is within beam.range, then aims: the line follows the player until beam.lock s before it fires,
+// then locks (moving off it now dodges). Then it fires and recovers.
 // Holds still and does no touch damage outside "chase"; returns true while it holds still. A dash's i-frames pass through the beam.
 function stepEel(world, e, B, d, dt) {
   const p = world.player;
@@ -348,6 +356,7 @@ function stepEel(world, e, B, d, dt) {
     return true;
   }
   e.modeT -= dt;
+  if (e.mode === "aim" && e.modeT > B.lock) { const dd = Math.hypot(p.x - e.x, p.y - e.y) || 1; e.bx = (p.x - e.x) / dd; e.by = (p.y - e.y) / dd; }
   if (e.mode === "beam" && onBeam(e, B, p)) hurtPlayer(world, 1, e);
   if (e.modeT <= 0) {
     if (e.mode === "aim") Object.assign(e, { mode: "beam", modeT: B.fire });
@@ -590,9 +599,8 @@ function contactDamage(world, dt) {
   for (const e of world.enemies) {
     const def = ENEMY_TYPES[e.type], d = dist(e, p);
     if (!alive(e) || def.ranged) continue;
-    if (e.mode === "lunge") { // the lunge hits a cone.length reach in front of the lunger, once per lunge
-      const ahead = (p.x - e.x) * e.lx + (p.y - e.y) * e.ly >= 0;
-      if (ahead && d <= def.lunge.cone + PLAYER_HURT && !e.hitThisLunge && !(e.stunT > 0)) { e.hitThisLunge = true; hurtPlayer(world, 1, e); }
+    if (e.mode === "lunge") { // the lunge hits a narrow strip along its locked path, cone.length ahead of the lunger, once per lunge
+      if (onLungePath(e, def.lunge, p) && !e.hitThisLunge && !(e.stunT > 0)) { e.hitThisLunge = true; hurtPlayer(world, 1, e); }
     } else if (!e.mode || e.mode === "chase") {
       if (d <= e.radius + PLAYER_HURT) hurtPlayer(world, e.type === "boss" ? BOSS_TOUCH_HEARTS : 1, e);
     }
@@ -690,7 +698,7 @@ function advance(world, dt, input) {
 
   const d = world.events.damage;
   if (d.length > EVENT_CAP) d.splice(0, d.length - EVENT_CAP);
-  for (const l of [world.events.kills, world.events.dash, world.events.layerBreak, world.events.heal, world.events.hurt, world.events.hint]) if (l.length > EVENT_CAP_SMALL) l.splice(0, l.length - EVENT_CAP_SMALL);
+  for (const l of [world.events.kills, world.events.dash, world.events.layerBreak, world.events.heal, world.events.hurt, world.events.hint, world.events.blasts]) if (l.length > EVENT_CAP_SMALL) l.splice(0, l.length - EVENT_CAP_SMALL);
   if (world.killLog.length > KILL_LOG_CAP) world.killLog.splice(0, world.killLog.length - KILL_LOG_CAP);
   if (world.player.hp <= 0) { world.player.hp = 0; world.cue = null; world.state = "dead"; return; } // dead always wins over a cue started this frame
   const bossDown = world.bossSpawned && !world.enemies.some((e) => e.type === "boss");

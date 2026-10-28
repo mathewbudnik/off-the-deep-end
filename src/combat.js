@@ -38,6 +38,11 @@ function killHeal(world) {
 }
 
 const alive = (e) => !e.dead && e.hp > 0;
+// Visual cues for area hits (render/fx.js draws them; the sim never reads them): world.events.blasts gets
+// { kind: "blast" | "shock" | "reaction", x, y, r, colour } rings and { kind: "arc", x, y, x2, y2, colour } lightning/shard lines.
+const HERO_FX = "#7CF5D0";
+const blastFx = (world, kind, x, y, r, colour = HERO_FX) => world.events.blasts?.push({ kind, x, y, r, colour });
+const arcFx = (world, x, y, t, colour = HERO_FX) => world.events.blasts?.push({ kind: "arc", x, y, x2: t.x, y2: t.y, colour });
 const dist = (e, x, y) => Math.hypot(e.x - x, e.y - y);
 const roll = (rng, chance) => chance === undefined || rng() < chance;
 
@@ -142,6 +147,7 @@ function fireReactions(world, owned, stats, rng, on, ox, oy, dir) {
     }
     const meta = { source: "reaction", reactionId: r.id, colour: e.colour };
     const dmg = stats.damage * (e.dmgMult || 0) * f;
+    if (e.radius && e.effect !== "singularity") blastFx(world, "reaction", ox, oy, e.radius, e.colour);
     const blast = (fn) => { for (const t of nearby(world, ox, oy, e.radius)) { const slowed = t.status && t.status.slow; const ev = applyDamage(world, t, dmg * (e.effect === "shatter" && slowed ? 2 : 1), meta); if (ev && fn) fn(t); } };
     switch (e.effect) {
       case "nova": case "shatter": blast(); break;
@@ -150,8 +156,8 @@ function fireReactions(world, owned, stats, rng, on, ox, oy, dir) {
         world.effects.push({ kind: "zone", x: ox, y: oy, radius: e.radius, dps: e.dps * f, life: e.dur, acc: 0, ...meta });
         break;
       case "lifeNova": blast(); killHeal(world); break;
-      case "lightning": for (const t of nearby(world, ox, oy, LIGHTNING_RANGE).slice(0, e.n)) applyDamage(world, t, dmg, meta); break;
-      case "burst": for (const t of nearby(world, ox, oy, BURST_RANGE).slice(0, e.n)) applyDamage(world, t, dmg, meta); break;
+      case "lightning": for (const t of nearby(world, ox, oy, LIGHTNING_RANGE).slice(0, e.n)) { arcFx(world, ox, oy, t, e.colour); applyDamage(world, t, dmg, meta); } break;
+      case "burst": for (const t of nearby(world, ox, oy, BURST_RANGE).slice(0, e.n)) { arcFx(world, ox, oy, t, e.colour); applyDamage(world, t, dmg, meta); } break;
       case "beam": {
         const [dx, dy] = dir || [1, 0];
         const hits = world.enemies.filter((t) => {
@@ -160,6 +166,7 @@ function fireReactions(world, owned, stats, rng, on, ox, oy, dir) {
           const along = px * dx + py * dy, side = Math.abs(px * dy - py * dx);
           return along >= 0 && along <= e.length && side <= (t.radius || 0) + BEAM_WIDTH;
         });
+        world.events.blasts?.push({ kind: "arc", x: world.player.x, y: world.player.y, x2: world.player.x + dx * e.length, y2: world.player.y + dy * e.length, colour: e.colour, wide: true });
         for (const t of hits) applyDamage(world, t, dmg, meta);
         break;
       }
@@ -174,7 +181,7 @@ function onHitHook(world, atk, target, base, { h, f, id }) {
   const dmg = base * (h.dmgMult || 1) * f;
   const hitExtra = (t, amount) => applyDamage(world, t, amount, { source: "augment", element: elementOf(id) });
   switch (h.effect) {
-    case "chain": for (const t of nearby(world, target.x, target.y, CHAIN_RANGE, [target]).slice(0, h.n)) hitExtra(t, dmg); break;
+    case "chain": for (const t of nearby(world, target.x, target.y, CHAIN_RANGE, [target]).slice(0, h.n)) { arcFx(world, target.x, target.y, t); hitExtra(t, dmg); } break;
     case "doubleHit": hitExtra(target, base * (h.dmgMult || 1) * f); break;
     case "burn": if (alive(target)) applyBurn(target, h.dps * f, h.dur, { source: "augment", element: ELEMENTS.PLASMA }); break;
     case "slow": if (alive(target)) applySlow(target, Math.min(0.9, h.pct * f), h.dur); break;
@@ -211,6 +218,7 @@ export function onKill(world, enemy) {
   for (const { h, f, id } of hooks) {
     switch (h.effect) {
       case "explode":
+        blastFx(world, "blast", enemy.x, enemy.y, h.radius);
         for (const t of nearby(world, enemy.x, enemy.y, h.radius)) applyDamage(world, t, stats.damage * h.dmgMult * f, { source: "augment", element: elementOf(id) });
         break;
       case "heal": { // +1 heart every N kills, counted per augment (higher level, smaller N)
@@ -234,6 +242,7 @@ export function onDash(world) {
   for (const { h, f, id } of hooksOf(owned, "onDash")) {
     switch (h.effect) {
       case "shockwave":
+        blastFx(world, "shock", player.x, player.y, h.radius);
         for (const t of nearby(world, player.x, player.y, h.radius)) applyDamage(world, t, stats.damage * h.dmgMult * f, { source: "augment", element: elementOf(id) });
         break;
       case "clones":

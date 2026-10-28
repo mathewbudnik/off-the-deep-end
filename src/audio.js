@@ -4,8 +4,10 @@
 
 const STORAGE_KEY = "dailylab:muted";
 
+// Mix (Mathew, 2026-10-28: the theme ate every sound effect): music sits well under the effects, quieter still in a fight.
+export const MUSIC_MENU = 0.45, MUSIC_FIGHT = 0.18, SFX_GAIN = 2.5;
 export function musicLevel(state) {
-  return (state === "fight" || state === "endless") ? 0.35 : 1.0;
+  return (state === "fight" || state === "endless") ? MUSIC_FIGHT : MUSIC_MENU;
 }
 
 export function rampVolume(current, target, dt, seconds = 0.6) {
@@ -47,6 +49,8 @@ export function playHit() { activeMusicInstance?.playHit(); }
 export function playKill() { activeMusicInstance?.playKill(); }
 export function playCrit() { activeMusicInstance?.playCrit(); }
 export function playHurt() { activeMusicInstance?.playHurt(); }
+// A blast or reaction: a low boom that briefly ducks the music under it.
+export function playBoom() { activeMusicInstance?.playBoom(); }
 
 // True when a sound may play: at least `gap` seconds since the last one (all times in seconds).
 export function soundThrottle(last, now, gap = 0.05) {
@@ -81,7 +85,7 @@ export function createMusic(src = "audio/theme.m4a") {
   const level = () => (muted ? 0 : Math.max(0, Math.min(1, duckedLevel(currentVol, duckT, duckDepth, duckSeconds))));
 
   function applyGain(force = false) {
-    const sfxLevel = muted ? 0 : 1;
+    const sfxLevel = muted ? 0 : SFX_GAIN;
     if (sfxBus && audioCtx && (force || sfxLevel !== appliedSfx)) {
       try { sfxBus.gain.setValueAtTime(sfxLevel, audioCtx.currentTime); } catch {}
       appliedSfx = sfxLevel;
@@ -237,10 +241,11 @@ export function createMusic(src = "audio/theme.m4a") {
     playKill() { this.blip({ type: "triangle", from: 300, to: 90, peak: 0.08, duration: 0.11 }); },
     playHurt() { this.blip({ type: "sine", from: 130, to: 45, peak: 0.16, duration: 0.18 }); }, // a low thump
     playCrit() { this.blip({ type: "sine", from: 740, to: 1480, peak: 0.07, duration: 0.09 }); },
+    playBoom() { this.blip({ type: "sawtooth", from: 160, to: 38, peak: 0.12, duration: 0.22, force: true }); this.duck(0.5, 0.3); }, // force: never swallowed by the blip throttle
     blip(v) {
       if (!audioCtx || !sfxBus || muted || !unlocked()) return;
       const now = audioCtx.currentTime;
-      if (!soundThrottle(lastBlipAt, now)) return;
+      if (!v.force && !soundThrottle(lastBlipAt, now)) return;
       lastBlipAt = now;
       const oscillator = audioCtx.createOscillator();
       const envelope = audioCtx.createGain();

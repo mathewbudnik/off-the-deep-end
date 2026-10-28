@@ -89,7 +89,7 @@ export const SPECIALS = [{ type: "spitter", from: 2, weight: 3 }, { type: "eel",
 // Mutant colours from the art-spec palette (src/render/palette.js): muted violets and greys, never mint or warm.
 // radius is the hurtbox (shots, contact); push is the pushbox (separation, defaults to radius); lunge.cone is the lunge reach (handoff 4.1).
 // Specials (world.js moveEnemies): spitter is ranged (stops inside range x0.8 and spits a slow shot every fireEvery s, backs off inside keep, no touch damage);
-// eel aims a beam for beam.windup s (line locked when the aim starts), fires it for beam.fire s (1 heart if the player is on the line), then recovers;
+// eel aims a beam for beam.windup s (it tracks the player until beam.lock s before firing, then the line locks), fires it for beam.fire s (1 heart if the player is on the line), then recovers;
 // puffer drifts after the player and every burst.every s swells for burst.windup s, then rings out burst.n shots. Every enemy shot costs 1 heart.
 export const ENEMY_TYPES = {
   swarmer: { hp: 25, speed: 90, damage: 8, radius: 10, push: 9, xp: 1, colour: "#6F5A86" },
@@ -97,7 +97,7 @@ export const ENEMY_TYPES = {
   lunger: { hp: 30, speed: 65, damage: 6, radius: 14, push: 12, xp: 3, colour: "#9C93B5", lunge: { range: 140, windup: 0.6, speed: 430, time: 0.32, recover: 0.9, damage: 22, cone: 26 } },
   marked: { hp: 120, speed: 70, damage: 0, radius: 11, xp: 5, colour: "#B08F8A", flees: true },
   spitter: { hp: 22, speed: 70, damage: 6, radius: 9, xp: 3, colour: "#CDBFAE", ranged: true, range: 220, keep: 110, fireEvery: 2.0 },
-  eel: { hp: 34, speed: 60, damage: 6, radius: 11, xp: 4, colour: "#9C93B5", beam: { range: 200, windup: 0.9, fire: 0.3, recover: 1.6, length: 300, width: 8 } },
+  eel: { hp: 34, speed: 60, damage: 6, radius: 11, xp: 4, colour: "#9C93B5", beam: { range: 210, windup: 1.0, lock: 0.45, fire: 0.4, recover: 1.5, length: 320, width: 12 } },
   puffer: { hp: 48, speed: 38, damage: 6, radius: 13, push: 12, xp: 4, colour: "#4D3F63", burst: { every: 3.4, windup: 0.6, n: 8, speed: 105 } },
   boss: { hp: 900, speed: 45, damage: 25, radius: 34, xp: 50, colour: "#4D3F63" },
 };

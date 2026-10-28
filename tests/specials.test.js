@@ -57,13 +57,17 @@ test("spitter: stops in range, spits slow shots at the player, backs off when cr
   assert.ok(y0 < 400);
 });
 
-test("eel: the line locks when it starts aiming, the beam hurts only on the line, and a dash passes through", () => {
+test("eel: the line tracks, then locks before firing; the beam hurts only on the line, and a dash passes through", () => {
   const w = fresh(), B = ENEMY_TYPES.eel.beam;
   const e = place(w, "eel", 225, 400 - B.range * 0.7);
   run(w, 0.1);
   assert.equal(e.mode, "aim");
-  assert.ok(onBeam(e, B, w.player));
-  w.player.x += 40; // step off the locked line during the aim
+  w.player.x += 20; // still tracking: the line follows
+  run(w, 0.1);
+  assert.ok(onBeam(e, B, w.player), "tracked the move");
+  run(w, B.windup - B.lock - 0.1);
+  assert.ok(e.modeT <= B.lock, "locked now");
+  w.player.x += 40; // step off the locked line
   run(w, B.windup + B.fire);
   assert.equal(w.player.hp, 5, "dodged by moving off the line");
   const w2 = fresh(), e2 = place(w2, "eel", 225, 400 - B.range * 0.7);
@@ -71,8 +75,8 @@ test("eel: the line locks when it starts aiming, the beam hurts only on the line
   assert.equal(e2.mode, "beam"); assert.equal(w2.player.hp, 4, "standing on the line costs one heart");
   const w3 = fresh(), e3 = place(w3, "eel", 225, 400 - B.range * 0.7);
   run(w3, B.windup - 0.05);
-  update(w3, 0.05, { mx: 0, my: 0, dash: true }); // dash i-frames cover the beam
-  run(w3, B.fire);
+  update(w3, 0.05, { mx: 1, my: 0, dash: true }); // dashing across the line: i-frames cover the crossing, then the diver is clear of it
+  run(w3, B.fire, { mx: 1, my: 0, dash: false });
   assert.equal(w3.player.hp, 5);
   assert.ok(e3.mode === "recover" || e3.mode === "beam");
 });

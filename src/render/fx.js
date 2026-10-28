@@ -8,7 +8,8 @@ import { drawSprite, getSheet, sheetNames, SPRITE_K } from "./assets.js";
 import { frameAt } from "./anim.js";
 import { ENEMY_TYPES } from "../waves.js";
 
-export const CAPS = { ripples: 40, bubbles: 60, leak: 30, sparks: 20, bursts: 24, parts: 64, stains: 40, goo: 40, hearts: 6 };
+export const CAPS = { ripples: 40, bubbles: 60, leak: 30, sparks: 20, bursts: 24, parts: 96, stains: 40, goo: 40, hearts: 6, blasts: 24, arcs: 24 };
+const BLAST_LIFE = 0.32, ARC_LIFE = 0.16, POP_LIFE = 0.18;
 const HEART_LIFE = 0.8;
 const GOO_STAGGER = 0.06; // seconds between pops in the floor-clear chain
 const GOO_BUDGET = CLEAR_SECONDS * 0.35 * 0.7; // fx time (the breather runs fx at 0.35x): every pop fires by ~70% of the clear cue
@@ -22,7 +23,7 @@ const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); };
 
 export function createFx(seed) {
   const rng = mulberry(typeof seed === "string" ? hash(seed) : seed >>> 0), r = (a, b) => a + (b - a) * rng();
-  const fx = { rng, t: 0, stepT: 0, bubbleT: 0, tankT: 0, sparkT: r(2, 4), sigT: 0, ripples: [], bubbles: [], bursts: [], goo: [], parts: [], sparks: [], leakParts: [], stains: [], hearts: [] };
+  const fx = { rng, t: 0, stepT: 0, bubbleT: 0, tankT: 0, sparkT: r(2, 4), sigT: 0, ripples: [], bubbles: [], bursts: [], goo: [], parts: [], sparks: [], leakParts: [], stains: [], hearts: [], blasts: [], arcs: [] };
   fx.tiles = Array.from({ length: Math.ceil(W / TILE) * Math.ceil(H / TILE) }, rng);
   fx.pools = Array.from({ length: 5 }, () => ({ x: r(40, W - 40), y: r(60, H - 60), rx: r(20, 40), ry: r(10, 22) }));
   fx.wall = [];
@@ -54,15 +55,32 @@ export function fxEvents(fx, world) {
     if (!okXY(k)) continue;
     push(fx.ripples, { x: k.x, y: k.y, age: 0, life: 1, r: k.elite ? 44 : 30 }, CAPS.ripples);
     push(fx.bursts, { x: k.x, y: k.y, age: 0 }, CAPS.bursts);
+    push(fx.blasts, { kind: "pop", x: k.x, y: k.y, r: k.elite ? 34 : 18, colour: PALETTE.flash, age: 0, life: POP_LIFE }, CAPS.blasts); // a white pop on every kill
     const colour = gooColour(k.type);
-    for (let i = 0; i < 8; i++) { // goo burst in the enemy's own colour
-      const a = (i / 8) * TAU + fx.rng() * 0.6, s = 25 + fx.rng() * 25;
+    for (let i = 0; i < 12; i++) { // goo burst in the enemy's own colour
+      const a = (i / 12) * TAU + fx.rng() * 0.6, s = 35 + fx.rng() * 45;
       push(fx.parts, { x: k.x, y: k.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, age: 0, life: 0.5, r: 2 + fx.rng() * 1.5, colour }, CAPS.parts);
     }
     push(fx.stains, { x: k.x, y: k.y, u: fx.rng(), age: 0, colour }, CAPS.stains);
     for (let i = 0; i < 2; i++) push(fx.bubbles, { x: k.x + (fx.rng() - 0.5) * 16, y: k.y, vy: -(18 + fx.rng() * 14), wob: fx.rng() * TAU, r: 1.5 + fx.rng() * 1.5 }, CAPS.bubbles);
     scatter(fx, k.x, k.y, 60, 70);
   }
+  for (const b of ev.blasts ?? []) { // area hits: rings (blasts, dash shocks, reactions) and jagged arcs (chains, lightning, shards, beams)
+    if (!okXY(b)) continue;
+    if (b.kind === "arc") {
+      const pts = [], n = 5;
+      for (let i = 0; i <= n; i++) { const k = i / n, j = i === 0 || i === n ? 0 : (fx.rng() - 0.5) * 14; pts.push([b.x + (b.x2 - b.x) * k - (b.y2 - b.y) / (Math.hypot(b.x2 - b.x, b.y2 - b.y) || 1) * j, b.y + (b.y2 - b.y) * k + (b.x2 - b.x) / (Math.hypot(b.x2 - b.x, b.y2 - b.y) || 1) * j]); }
+      push(fx.arcs, { pts, colour: b.colour, wide: !!b.wide, age: 0, life: ARC_LIFE }, CAPS.arcs);
+      continue;
+    }
+    push(fx.blasts, { kind: b.kind, x: b.x, y: b.y, r: b.r, colour: b.colour, age: 0, life: BLAST_LIFE * (b.kind === "reaction" ? 1.4 : 1) }, CAPS.blasts);
+    for (let i = 0; i < 10; i++) {
+      const a = fx.rng() * TAU, s = b.r * (1.2 + fx.rng() * 1.6);
+      push(fx.parts, { x: b.x, y: b.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, age: 0, life: 0.35, r: 1.5 + fx.rng() * 1.5, colour: b.colour }, CAPS.parts);
+    }
+    scatter(fx, b.x, b.y, b.r * 1.3, 120);
+  }
+  if (ev.blasts) ev.blasts.length = 0;
   ev.cleared.forEach((c, i) => { if (okXY(c)) push(fx.goo, { x: c.x, y: c.y, wait: i * Math.min(GOO_STAGGER, GOO_BUDGET / ev.cleared.length) }, CAPS.goo); });
   ev.cleared.length = 0;
   for (const d of ev.dash) if (okXY(d)) scatter(fx, d.x, d.y, 40, 90);
@@ -118,6 +136,10 @@ export function fxUpdate(fx, dt, world) {
   fx.hearts = fx.hearts.filter((h) => h.age < h.life);
   for (const s of fx.stains) s.age += dt;
   fx.stains = fx.stains.filter((s) => s.age < STAIN_LIFE);
+  for (const b of fx.blasts) b.age += dt;
+  fx.blasts = fx.blasts.filter((b) => b.age < b.life);
+  for (const a of fx.arcs) a.age += dt;
+  fx.arcs = fx.arcs.filter((a) => a.age < a.life);
   for (const b of fx.bursts) b.age += dt;
   fx.bursts = fx.bursts.filter((b) => b.age < 0.5);
   for (const b of fx.bubbles) { b.y += b.vy * dt; b.x += Math.sin(fx.t * 3 + b.wob) * 6 * dt; }
@@ -279,6 +301,20 @@ export function fxDraw(ctx, fx, world, layer, rect) {
     for (const b of fx.bursts) {
       const sh = getSheet("world/fx_death_burst");
       if (sh) drawSprite(ctx, "world/fx_death_burst", frameAt(sh, b.age), b.x, b.y);
+    }
+    for (const b of fx.blasts) { // expanding ring with a soft fill; shocks get a second ring
+      const k = b.age / b.life, e = 1 - (1 - k) * (1 - k), r = b.r * (0.3 + 0.7 * e);
+      ctx.globalAlpha = 0.22 * (1 - k); ctx.fillStyle = b.colour; circle(ctx, b.x, b.y, r); ctx.fill();
+      ctx.globalAlpha = 0.9 * (1 - k); ctx.strokeStyle = b.colour; ctx.lineWidth = 1 + 4 * (1 - k); circle(ctx, b.x, b.y, r); ctx.stroke();
+      if (b.kind === "shock" || b.kind === "reaction") { ctx.globalAlpha = 0.5 * (1 - k); ctx.lineWidth = 1.5; circle(ctx, b.x, b.y, r * 0.65); ctx.stroke(); }
+    }
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    for (const a of fx.arcs) { // a coloured glow under a white core
+      const k = a.age / a.life;
+      for (const [w, col, al] of [[a.wide ? 9 : 4, a.colour, 0.55], [a.wide ? 3 : 1.5, PALETTE.flash, 0.95]]) {
+        ctx.globalAlpha = al * (1 - k); ctx.strokeStyle = col; ctx.lineWidth = w;
+        ctx.beginPath(); a.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+      }
     }
     for (const q of fx.parts) { ctx.fillStyle = q.colour || PALETTE.mutant[1]; ctx.globalAlpha = 0.7 * (1 - q.age / q.life); circle(ctx, q.x, q.y, q.r); ctx.fill(); }
     const puff = getSheet("world/fx_steam_puff");

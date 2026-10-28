@@ -16,14 +16,17 @@ test("audio.js imports cleanly in Node without touching DOM or AudioContext", ()
   assert.doesNotThrow(() => audioModule.playReelLock());
 });
 
-test("musicLevel returns 1.0 for menu states and 0.35 for run states", () => {
+test("musicLevel sits under the effects: MUSIC_MENU on menus, quieter MUSIC_FIGHT in a run", () => {
   const menus = ["lab", "shop", "final", "finalChoice", "reward", "result", "locked"];
   for (const st of menus) {
-    assert.equal(musicLevel(st), 1.0, `State ${st} should be 1.0`);
+    assert.equal(musicLevel(st), audioModule.MUSIC_MENU, `State ${st}`);
   }
 
-  assert.equal(musicLevel("fight"), 0.35);
-  assert.equal(musicLevel("endless"), 0.35);
+  assert.equal(musicLevel("fight"), audioModule.MUSIC_FIGHT);
+  assert.equal(musicLevel("endless"), audioModule.MUSIC_FIGHT);
+  assert.ok(audioModule.MUSIC_FIGHT < audioModule.MUSIC_MENU && audioModule.MUSIC_MENU <= 0.5, "music never at full volume");
+  assert.ok(audioModule.SFX_GAIN > 1, "effects bus boosted");
+  assert.doesNotThrow(() => audioModule.playBoom());
 });
 
 test("rampVolume steps linearly, clamps, and reaches target smoothly", () => {
@@ -334,7 +337,7 @@ test("mute immediately silences active reel and buffer SFX and blocks new source
     assert.deepEqual(ctx.buffers[0].starts, [0]);
     assert.deepEqual(ctx.buffers[0].connections, [bus]);
     assert.deepEqual(ctx.oscillators[0].connections[0].connections, [bus]);
-    assert.equal(bus.gain.values.at(-1), 1);
+    assert.equal(bus.gain.values.at(-1), audioModule.SFX_GAIN);
     // Muting must still update SFX when ducking already made the music silent.
     music.duck(1, 0.25);
     music.update(0);
@@ -351,7 +354,7 @@ test("mute immediately silences active reel and buffer SFX and blocks new source
     music.update(0.3);
     assert.equal(bus.gain.values.at(-1), 0);
     music.toggleMute();
-    assert.equal(bus.gain.values.at(-1), 1);
+    assert.equal(bus.gain.values.at(-1), audioModule.SFX_GAIN);
     audioModule.playReelTick();
     playSfx(buffer);
     assert.equal(ctx.oscillators.length, 2);
@@ -380,21 +383,22 @@ test("reel cues leave music gain, state ramp, and duck recovery unchanged", asyn
     fire("click");
     await tick();
     const gain = ctxs[0].gains[0].gain;
+    const F = audioModule.MUSIC_FIGHT;
     music.setState("fight");
     music.update(0.3);
-    assert.equal(gain.values.at(-1), 0.5);
+    assert.equal(gain.values.at(-1), F);
     music.duck(0.5, 0.25);
     music.update(0);
-    assert.equal(gain.values.at(-1), 0.25);
+    assert.ok(Math.abs(gain.values.at(-1) - F * 0.5) < 1e-9);
     const events = [...gain.events], volume = audios[0].volume;
     audioModule.playReelTick(1);
     audioModule.playReelTick(1, true);
     assert.deepEqual(gain.events, events);
     assert.equal(audios[0].volume, volume);
     music.update(0.125);
-    assert.ok(Math.abs(gain.values.at(-1) - 0.2625) < 1e-9);
+    assert.ok(Math.abs(gain.values.at(-1) - F * 0.75) < 1e-9);
     music.update(0.125);
-    assert.equal(gain.values.at(-1), 0.35);
+    assert.equal(gain.values.at(-1), F);
   });
 });
 
