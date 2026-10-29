@@ -1,6 +1,6 @@
 # Daily Lab: the lab-journey screens
 
-Status: designed with Mathew on 2026-10-28 through mockups. Waiting for his answers to §9 before the build plan.
+Status: designed with Mathew on 2026-10-28 through mockups; decisions in §9. Build plan: `docs/superpowers/plans/2026-10-28-lab-journey-screens.md`.
 
 - Mockups (canvas): https://claude.ai/artifact/JTN2mfgTVuVfMppAcp27sh (private to Mathew)
 - Mockup sources in the repo: `docs/mockups/2026-10-28-lab-screens/`. It holds `boards/` (one `.dc.html` per screen), `art/` (the pixel-art scenes), and `scripts/` (the Python that draws the scenes, plus `preview.py`, which renders the boards as plain HTML for checking).
@@ -208,9 +208,12 @@ The streak counts consecutive day keys with a recorded dive. Missing a day reset
 - How the tank and console scenes scale to phones other than 390×844: keep the art at a fixed aspect ratio and letterbox with the wall colour.
 - The share card's export resolution and its text fallback wording.
 
-## 9. Open questions for Mathew
+## 9. Decisions (my calls, 2026-10-28)
 
-1. **Anomaly before the rarity project exists:** hide the Anomaly stamp and the "1 in N" lines until simulated rarity ships, or build the simulated rarity table as part of this project?
-2. **Practice tank:** build an unranked practice mode on random seeds now, or show the hatch locked ("PRACTICE · SEALED") until later?
-3. **Scene art:** ship the pixel scenes I generated in code as production art, or have Gemini repaint them from these mockups first?
-4. **Path map:** keep it as a second sheet behind the autopsy report, or drop it?
+Mathew handed these to me with one rule: pick whatever hooks players and has worked in successful games. Each line gives the precedent.
+
+1. **Simulated rarity is built in this project.** "Rarer than 1 in N" and the Anomaly class are the reason to share and the "being seen" hook (Krillion's rarity tiers; Wordle's "X/6" is a status line people post). Without it the share card and the specimen file are flat. As the rarity note (§4.1) says, a build tool runs the headless harness over a fixed, seeded population of bot runs for each day key (mixed strategies) and writes a small static table per day, which ships with the game. The player's run is ranked against it, and the rarity note's Anomaly classes I–V map onto frequency bands. "Found by N%" in the archive comes from the same table. A day without a table (offline, or not yet built) hides the Anomaly lines instead of guessing.
+2. **Practice unlocks after today's dive.** Before the dive the hatch reads "PRACTICE · AFTER TODAY'S DIVE". After it, practice runs on random seeds: unranked, recording nothing to history or streak, and with no share. Scarcity of the real dive is what makes daily games a ritual (Wordle, NYT games: one a day), but a post-dive sandbox keeps people playing instead of closing the app (Balatro and Slay the Spire dailies sit beside free play; Wordle clones thrived on "unlimited"). Practice dives never reveal tomorrow's boss.
+3. **Ship the code-drawn pixel scenes now.** Getting the full loop onto phones matters more than final art. The scenes are already in the game's palette and pass the mockups. Gemini repaints later from the mockups, as a drop-in PNG swap with the same layout.
+4. **Drop the path map from the report.** The share card's dive log (five floors plus boss) already tells the run at a glance, the Wordle-grid way. A second sheet adds a tap nobody needs. `src/ui/web.js` stays in the repo unused until removed in a later cleanup.
+5. **Gemini's standing and home-screen poses, floor tiles, decals and procedural floor are committed** (after the gates pass) so the home screen can use the pose. Not pushed.
