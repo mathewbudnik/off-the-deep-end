@@ -106,7 +106,7 @@ export function showHome(root, model, h = {}) {
   const stencil = "font-family:'Allerta Stencil',monospace", type = "font-family:'Special Elite',monospace", crt = "font-family:VT323,monospace", hand = "font-family:'Gochi Hand',cursive";
 
   place(el("div", "", "DAILY LAB", `${stencil};text-align:center;font-size:50px;line-height:1;letter-spacing:.06em;color:#F4F1E8;opacity:.88;text-shadow:2px 3px 0 #07060F`), { x: 0, y: 76, w: 390, rot: -1.5 });
-  place(el("div", "", "Station 4 · deep containment · one dive a day", `${type};text-align:center;font-size:13px;color:#C9B8FF;opacity:.8`), { x: 0, y: 132, w: 390 });
+  place(el("div", "", "Station 4 · deep containment · one dive a day", `${type};text-align:center;font-size:13px;color:#C9B8FF;opacity:.8`), { x: 0, y: 138, w: 390 }); // below the tilted title
 
   place(tally(m.tally), { x: 152, y: 222 });
   place(el("div", "", m.streakDays === 1 ? "1 day" : `${m.streakDays} days`, `${hand};font-size:17px;color:#F4F1E8;opacity:.75`), { x: 238, y: 216, rot: -6 });

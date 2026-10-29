@@ -61,7 +61,7 @@ const CSS = `
 .ar-lid{position:absolute;left:4px;top:0;width:44px;height:12px;border:2px solid #07060F;box-sizing:border-box}
 .ar-glass{position:absolute;left:0;top:12px;width:52px;height:82px;border:2px solid #07060F;border-radius:8px;box-sizing:border-box;overflow:hidden}
 .ar-label{position:absolute;left:8px;top:70px;width:36px;height:14px;font-family:'Special Elite',monospace;font-size:10px;line-height:14px;text-align:center}
-.ar-tag{background:#D9C39A;clip-path:polygon(14% 0,100% 0,100% 100%,14% 100%,0 50%);box-shadow:0 6px 0 #07060F55;box-sizing:border-box;padding:14px 16px 12px 64px;
+.ar-tag{background:#D9C39A;clip-path:polygon(14% 0,100% 0,100% 100%,14% 100%,0 50%);box-shadow:0 6px 0 #07060F55;box-sizing:border-box;padding:12px 16px 10px 64px;display:flex;flex-direction:column;
   font-family:'Special Elite',monospace;color:#2A2340;font-size:13px;line-height:1.4}
 .ar-pg{border:0;background:transparent;color:#C9B8FF;font-family:'Special Elite',monospace;font-size:14px;padding:4px 8px}
 .ar-pg:disabled{opacity:.3}`;
@@ -127,18 +127,18 @@ export function showArchive(root, m, h = {}) {
     const t = el("div", "ar-tag");
     t.append(el("div", "", null, "position:absolute;left:22px;top:82px;width:14px;height:14px;border-radius:50%;background:#15133A;box-shadow:inset 0 0 0 2px #8A6E44"),
       el("div", "", `${{ reactions: "REACTION", mutations: "MUTATION", specimens: "SPECIMEN", guns: "GUN" }[m.tab]} ${j.code}`, "font-size:11px;letter-spacing:.1em;color:#5A4A30"),
-      el("div", "", j.name, "font-size:20px;line-height:1.1"));
+      el("div", "", j.name, "margin-top:3px;font-size:20px;line-height:1.1"));
     if (j.recipe) t.appendChild(el("div", "", j.recipe, "margin-top:6px"));
     t.appendChild(el("div", "", j.effect, j.recipe ? "" : "margin-top:6px"));
     const seen = el("div", "", null, "margin-top:6px;color:#5A4A30");
     seen.append(`First seen ${j.firstSeen}`);
     if (j.foundBy != null) seen.append(el("br"), `Found by ${j.foundBy}% of subjects`);
     t.appendChild(seen);
-    t.appendChild(el("div", "", "CATALOGUED", `position:absolute;right:14px;bottom:14px;padding:2px 8px;border:3px solid ${INK.green};color:${INK.green};font-family:'Allerta Stencil',monospace;font-size:13px;letter-spacing:.06em;transform:rotate(-8deg)`));
+    t.appendChild(el("div", "", "CATALOGUED", `align-self:flex-end;margin-top:auto;padding:2px 8px;border:3px solid ${INK.green};color:${INK.green};font-family:'Allerta Stencil',monospace;font-size:13px;letter-spacing:.06em;transform:rotate(-8deg)`));
     tag = el("div", "", null, "pointer-events:none");
     tag.appendChild(el("div", "", null, "position:absolute;left:150px;top:612px;width:2px;height:24px;background:#C9B8FF88;transform:rotate(18deg);transform-origin:top"));
-    const holder = el("div", "", null, "position:absolute;left:34px;top:628px;width:330px;height:186px;transform:rotate(-2deg)");
-    holder.appendChild(t); t.style.cssText += ";width:100%;height:100%;position:relative";
+    const holder = el("div", "", null, "position:absolute;left:34px;top:628px;width:330px;min-height:186px;transform:rotate(-2deg)");
+    holder.appendChild(t); t.style.cssText += ";width:100%;min-height:186px;position:relative"; // grows for long effect lines; the stamp follows the text
     tag.appendChild(holder);
     scene.stage.appendChild(tag);
     back.style.display = "none"; // the tag covers the bottom of the room; tapping the open jar again closes it

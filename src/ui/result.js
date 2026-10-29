@@ -157,13 +157,14 @@ const CSS = `
   box-sizing:border-box;padding:18px 20px 14px 34px;display:flex;flex-direction:column;font-family:'Special Elite',monospace;color:#2A2340;font-size:13px;line-height:1.38;overflow-x:hidden}
 .rp-lead{flex:1;border-bottom:2px dotted #B9B2C8;margin:0 6px 4px}
 .rp-row{display:flex;align-items:flex-end}
-.rp-h{margin-top:8px;font-size:11px;letter-spacing:.1em;color:#6B6480}
+.rp-h{margin-top:9px;font-size:11px;letter-spacing:.1em;color:#6B6480}
 .rp-hand{font-family:'Gochi Hand',cursive;color:#2F5BD9}
 .rp-stamp{font-family:'Allerta Stencil',monospace;letter-spacing:.08em;animation:rp-thump .18s ease-out both}
 @keyframes rp-thump{from{transform:rotate(-11deg) scale(1.6);opacity:0}to{transform:rotate(-11deg) scale(1);opacity:.85}}
 .rp-act{flex:1;height:46px;display:flex;align-items:center;justify-content:center;background:transparent}
 .rp-act:active{background:#2A23400F}
-.rp-sticker{padding:4px;background:#FFFFFF;box-shadow:1px 2px 0 #07060F33}`;
+.rp-sticker{padding:2px;background:#FFFFFF;box-shadow:1px 2px 0 #07060F33}
+.rp-sticker .dl-ic.s1{width:24px;height:24px;border-width:2px}.rp-sticker .dl-ic.s1 img{width:18px;height:18px}`; // nine stickers fit one row
 let styled = false;
 function ensureCss() { if (styled) return; styled = true; const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
 
@@ -178,11 +179,11 @@ function el(tag, cls, text, style) {
 // The day's specimen in a paper-clipped polaroid, named in handwriting; crossed out in red pen after a clear.
 function polaroid(strain, cleared) {
   const p = el("div", "", null, "position:relative;flex:none;width:96px;padding:6px 6px 5px;background:#FFFFFF;box-shadow:2px 3px 0 #07060F33;transform:rotate(4deg)");
-  const photo = el("div", "", null, "height:78px;background:#0E0C26;background-repeat:no-repeat;background-position:center;image-rendering:pixelated");
+  const photo = el("div", "", null, "height:64px;background:#0E0C26;background-repeat:no-repeat;background-position:center;image-rendering:pixelated");
   photo.setAttribute("role", "img");
   photo.setAttribute("aria-label", `Photo of today's specimen, ${strain.toLowerCase()}${cleared ? ", crossed out" : ""}`);
   const sh = getSheet("mutants/boss_amalgam_idle");
-  if (sh?.img?.src) Object.assign(photo.style, { backgroundImage: `url(${sh.img.src})`, backgroundSize: `${(sh.img.width / sh.frameW) * 74}px 74px`, backgroundPosition: "left center", filter: cleared ? "grayscale(0.6)" : "" });
+  if (sh?.img?.src) Object.assign(photo.style, { backgroundImage: `url(${sh.img.src})`, backgroundSize: `${(sh.img.width / sh.frameW) * 62}px 62px`, backgroundPosition: "left center", filter: cleared ? "grayscale(0.6)" : "" });
   p.appendChild(photo);
   p.appendChild(el("div", "rp-hand", strain.toLowerCase().replace(/^the (\w)/, (_, c) => "the " + c.toUpperCase()), "margin-top:4px;text-align:center;font-size:15px;color:#2A2340"));
   if (cleared) p.insertAdjacentHTML?.("beforeend", `<svg width="98" height="92" viewBox="0 0 98 92" aria-hidden="true" style="position:absolute;left:0;top:0"><path d="M8 8 L90 84 M88 10 L10 82" stroke="${INK.red}" stroke-width="4" stroke-linecap="round" opacity=".85"/></svg>`);
@@ -225,11 +226,11 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   const lay = el("div", "", null, "margin-top:2px;white-space:pre");
   lay.textContent = m.layers.map((l) => `[${l.state === "countered" ? "X" : "  "}] ${l.name} · ${l.state}${l.state === "countered" && l.by.length ? ", " + l.by.join(" + ") : ""}`).join("\n");
   sheet.appendChild(lay);
-  if (m.margin) sheet.appendChild(el("div", "rp-hand", m.margin, "margin-top:2px;text-align:right;font-size:15px;line-height:1.1;transform:rotate(-2deg)"));
+  if (m.margin) sheet.appendChild(el("div", "rp-hand", m.margin, "margin-top:5px;text-align:right;font-size:15px;line-height:1.1;transform:rotate(-2deg)"));
 
   if (m.mutations.length) {
     sheet.appendChild(el("div", "rp-h", `MUTATIONS LOGGED (${m.mutations.length})`));
-    const row = el("div", "", null, "margin-top:6px;display:flex;flex-wrap:wrap;gap:6px");
+    const row = el("div", "", null, "margin-top:5px;display:flex;flex-wrap:wrap;gap:3px");
     m.mutations.forEach((id, i) => {
       const a = getAugment(id); if (!a) return;
       const s = el("div", "rp-sticker", null, `transform:rotate(${[-3, 2, -1, 3, -2][i % 5]}deg)`);
@@ -243,16 +244,18 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
 
   if (m.reactions.length) {
     sheet.appendChild(el("div", "rp-h", "REACTIONS OBSERVED"));
+    const list = el("div", "", null, "display:flex;flex-wrap:wrap;column-gap:14px;row-gap:8px;margin-top:9px");
     for (const r of m.reactions) {
-      const line = el("div", "", null, "position:relative;margin-top:4px;display:flex;align-items:center;gap:12px");
+      const line = el("div", "", null, "position:relative;display:flex;align-items:center;gap:10px");
       const name = el("span", "", r.name, "position:relative;padding:2px 6px");
       line.appendChild(name);
       if (r.newToScience) {
         name.appendChild(el("span", "", null, `position:absolute;left:-6px;right:-6px;top:-5px;bottom:-5px;border:2px solid #C0283E;border-radius:50%;transform:rotate(-4deg);pointer-events:none`));
         line.appendChild(el("span", "rp-hand", "new to science!", "font-size:16px;color:#C0283E;transform:rotate(-3deg)"));
       }
-      sheet.appendChild(line);
+      list.appendChild(line);
     }
+    sheet.appendChild(list);
   }
 
   if (m.anomaly) {
@@ -266,7 +269,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
 
   sheet.appendChild(el("div", "rp-hand", m.signoff, "margin-top:6px;font-size:14px;line-height:1.2;transform:rotate(-1deg)"));
 
-  const acts = el("div", "", null, "margin-top:auto;padding-top:8px;display:flex;gap:10px;flex-wrap:wrap");
+  const acts = el("div", "", null, "margin-top:auto;padding-top:8px;display:flex;gap:10px;align-items:center");
   if (transmit) {
     const tx = el("button", "rp-act", "TRANSMIT", `border:3px solid ${INK.green};color:${INK.green};font-family:'Allerta Stencil',monospace;font-size:16px;letter-spacing:.1em;transform:rotate(-1.5deg)`);
     tx.setAttribute("aria-label", "Transmit the file (share)");
@@ -285,7 +288,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     acts.appendChild(back);
   }
   if (onReset) {
-    const reset = el("button", "rp-act", "Reset run", "flex-basis:100%;height:32px;border:1px dotted #6B6480;color:#6B6480;font-family:'IBM Plex Mono',monospace;font-size:11px");
+    const reset = el("button", "rp-act", "Reset run", "flex:none;width:52px;height:46px;border:1px dotted #6B6480;color:#6B6480;font-family:'IBM Plex Mono',monospace;font-size:10px;line-height:1.1"); // playtest only
     reset.addEventListener("click", onReset);
     acts.appendChild(reset);
   }
