@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Onboarding, new subject intake</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Allerta+Stencil&amp;family=Special+Elite&amp;family=Gochi+Hand&amp;family=IBM+Plex+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07060F}
+a{color:#2A4A9A}
+.desk{background:url(/_blob/d326290c81cbf5cdcb31b34d775821a0) 0 0/390px 844px no-repeat;image-rendering:pixelated}
+.form{background-color:#F6E7A1;background-image:radial-gradient(#7A6A2010 1px,transparent 1px);background-size:4px 4px;box-shadow:2px 4px 0 #07060F80}
+.lbl{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.12em;color:#2A4A9A;text-transform:uppercase}
+.field{border:1.5px solid #2A4A9A;padding:3px 6px 4px;margin-top:-1.5px}
+.tick{display:inline-block;width:11px;height:11px;border:1.5px solid #2A4A9A;vertical-align:-1px;margin-right:6px}
+.flag{background:#D8263C;clip-path:polygon(0 0,82% 0,100% 50%,82% 100%,0 100%)}
+.enter:hover{filter:brightness(1.1)}
+.clear:hover{color:#07060F}
+</style>
+</helmet>
+<div class="desk" style="width: 390px; height: 844px; position: relative; overflow: hidden">
+  <div class="form" style="position: absolute; left: 30px; top: 60px; width: 290px; height: 744px; box-sizing: border-box; padding: 22px 18px 16px; transform: rotate(-0.8deg); font-family: 'Special Elite', monospace; color: #1A1626; font-size: 12.5px; line-height: 1.45">
+    <div class="lbl">Station 4 · form 01 · copy 2 of 3</div>
+    <div style="margin-top: 4px; font-family: 'Allerta Stencil', sans-serif; font-size: 22px; letter-spacing: 0.04em; color: #2A4A9A">NEW SUBJECT INTAKE</div>
+
+    <div style="margin-top: 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr))">
+      <div class="field"><div class="lbl">Assigned number</div><div style="font-family: 'Allerta Stencil', sans-serif; font-size: 26px; line-height: 1">0427</div></div>
+      <div class="field" style="margin-left: -1.5px"><div class="lbl">Intake date</div><div style="font-size: 15px; line-height: 1.6">28 Oct 2026</div></div>
+    </div>
+
+    <div class="field" style="margin-top: 12px; padding: 6px 8px 8px">
+      <div class="lbl">The arrangement</div>
+      <div style="margin-top: 4px"><span class="tick"></span>One specimen is released each day.</div>
+      <div><span class="tick"></span>Every subject faces the same one, with the same gun.</div>
+      <div><span class="tick"></span>One attempt. About three minutes.</div>
+      <div><span class="tick"></span>Pick a mutation between floors.</div>
+      <div><span class="tick"></span>Some mutations react. We will not say which.</div>
+    </div>
+
+    <div class="field" style="margin-top: 12px; padding: 6px 8px 8px">
+      <div class="lbl">Operating the subject</div>
+      <div style="margin-top: 4px">Drag to swim. The gun fires itself. Tap to dash.</div>
+    </div>
+
+    <div style="position: absolute; left: 18px; right: 18px; bottom: 74px">
+      <div class="lbl">Signature of subject</div>
+      <div style="position: relative; margin-top: 4px; height: 96px; border: 1.5px solid #2A4A9A; background: #FBF1C4">
+        <svg width="252" height="92" viewBox="0 0 252 92" role="img" aria-label="Signature area. Draw your signature with your finger." onPointerDown="{{down}}" onPointerMove="{{move}}" onPointerUp="{{up}}" onPointerLeave="{{up}}" style="position: absolute; left: 0; top: 0; touch-action: none; cursor: crosshair">
+          <path d="{{sig}}" fill="none" stroke="#1F3FA8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        <sc-if value="{{unsigned}}" hint-placeholder-val="{{ true }}">
+          <div style="position: absolute; left: 10px; bottom: 8px; display: flex; align-items: center; gap: 6px; pointer-events: none; font-family: 'Gochi Hand', cursive; font-size: 18px; color: #D8263C">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 18px">✕</span> sign here
+          </div>
+        </sc-if>
+        <div style="position: absolute; left: 8px; right: 8px; bottom: 22px; border-bottom: 1px dashed #2A4A9A88; pointer-events: none"></div>
+      </div>
+      <div style="margin-top: 5px; display: flex; justify-content: space-between; align-items: center; gap: 12px">
+        <span class="lbl" style="white-space: nowrap">signing = consent to release</span>
+        <a href="#" class="clear" onClick="{{clear}}" style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #2A4A9A; text-decoration: none; padding: 2px 4px; border: 1px solid #2A4A9A88">CLEAR</a>
+      </div>
+    </div>
+
+    <div style="position: absolute; left: 18px; right: 18px; bottom: 16px; display: flex; align-items: center; justify-content: space-between">
+      <sc-if value="{{signed}}" hint-placeholder-val="{{ false }}">
+        <a href="#" class="enter" style="padding: 9px 14px; background: #2F7A4E; color: #F6E7A1; font-family: 'Allerta Stencil', sans-serif; font-size: 14px; letter-spacing: 0.06em; white-space: nowrap; text-decoration: none; box-shadow: 2px 3px 0 #07060F80">ENTER THE TANK</a>
+      </sc-if>
+      <span style="margin-left: auto; padding: 2px 10px; border: 3px solid #2F7A4E; color: #2F7A4E; font-family: 'Allerta Stencil', sans-serif; font-size: 15px; letter-spacing: 0.08em; transform: rotate(-8deg); opacity: {{stampOpacity}}">ADMITTED</span>
+    </div>
+  </div>
+
+  <div class="flag" style="position: absolute; left: 14px; top: 642px; width: 92px; height: 28px; display: flex; align-items: center; padding-left: 8px; box-sizing: border-box; font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #FFFFFF; transform: rotate(-4deg); box-shadow: 1px 2px 0 #07060F66">SIGN HERE</div>
+
+  <div style="position: absolute; left: 300px; top: 404px; width: 82px; height: 90px; box-sizing: border-box; padding: 10px 8px; background: #FF9EC7; transform: rotate(7deg); box-shadow: 2px 4px 0 #07060F66; font-family: 'Gochi Hand', cursive; font-size: 15px; line-height: 1.1; color: #3A1028">you'll be fine. probably.<br>— Dr. V</div>
+
+  <img src="/_blob/4b3fbb3fa33d5444f04c04040a4c9575" alt="" style="position: absolute; left: 0; top: 0; width: 390px; height: 844px; image-rendering: pixelated; pointer-events: none">
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const strokes = st.strokes || [];
+    const pt = (e) => [Math.round(e.nativeEvent.offsetX), Math.round(e.nativeEvent.offsetY)];
+    const points = strokes.reduce((n, s) => n + s.length, 0);
+    const signed = points > 12;
+    return {
+      sig: strokes.map((s) => 'M' + s.map((p) => p[0] + ' ' + p[1]).join(' L')).join(' '),
+      unsigned: strokes.length === 0,
+      signed,
+      stampOpacity: signed ? 0.9 : 0.25,
+      down: (e) => { this.setState({ drawing: true, strokes: [...strokes, [pt(e)]] }); },
+      move: (e) => {
+        if (!st.drawing || !strokes.length) return;
+        const last = strokes[strokes.length - 1];
+        this.setState({ strokes: [...strokes.slice(0, -1), [...last, pt(e)]] });
+      },
+      up: () => { if (st.drawing) this.setState({ drawing: false }); },
+      clear: (e) => { e.preventDefault(); this.setState({ strokes: [], drawing: false }); },
+    };
+  }
+}
+</script>
+</body>
+</html>

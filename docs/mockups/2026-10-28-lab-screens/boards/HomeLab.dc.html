@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home, the lab is the interface</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Allerta+Stencil&amp;family=VT323&amp;family=Special+Elite&amp;family=Gochi+Hand&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07060F}
+a{color:#7CF5D0}a:hover{color:#D9FFF3}
+.scene{background:url(/_blob/b7ff88345c452b3425e703a05de2034c) 0 0/390px 844px no-repeat;image-rendering:pixelated}
+.crt{text-shadow:0 0 6px #5BE38A99}
+.btn{background:radial-gradient(circle at 38% 32%,#FF8A9A 0%,#FF4058 32%,#B3203A 72%,#5A0F1F 100%);box-shadow:inset 0 -6px 0 #5A0F1F,0 4px 0 #07060F}
+.btn:hover{filter:brightness(1.12)}
+</style>
+</helmet>
+<div class="scene" style="width: 390px; height: 844px; position: relative; overflow: hidden; color: #C9B8FF">
+
+  <div style="position: absolute; left: 0; right: 0; top: 76px; text-align: center; font-family: 'Allerta Stencil', sans-serif; font-size: 50px; line-height: 1; letter-spacing: 0.06em; color: #F4F1E8; opacity: 0.88; transform: rotate(-1.5deg); text-shadow: 2px 3px 0 #07060F">DAILY LAB</div>
+  <div style="position: absolute; left: 0; right: 0; top: 132px; text-align: center; font-family: 'Special Elite', monospace; font-size: 13px; color: #C9B8FF; opacity: 0.8">Station 4 · deep containment · one dive a day</div>
+
+  <img src="/_blob/019453dbbeb6c2f5ad6d4972d9d39ecd" alt="Subject 0427, the diver, inside the containment tank" style="position: absolute; left: 150px; top: 418px; width: 90px; height: 106px; image-rendering: pixelated; filter: drop-shadow(0 0 10px #7CF5D066)">
+  <div style="position: absolute; left: 238px; top: 216px; font-family: 'Gochi Hand', cursive; font-size: 17px; color: #F4F1E8; opacity: 0.75; transform: rotate(-6deg)">7 days</div>
+  <div style="position: absolute; left: 148px; top: 535px; width: 92px; text-align: center; font-family: 'VT323', monospace; font-size: 17px; line-height: 16px; color: #7CF5D0">SUBJECT 0427</div>
+
+  <a href="#" aria-label="Lab notebook" style="position: absolute; left: 18px; top: 286px; width: 74px; height: 110px; text-decoration: none"></a>
+  <div style="position: absolute; left: 18px; top: 402px; padding: 2px 8px; background: #F4F1E8E6; color: #07060F; font-family: 'Special Elite', monospace; font-size: 13px; transform: rotate(-4deg)">notebook</div>
+
+  <a href="#" aria-label="Stats" style="position: absolute; left: 294px; top: 290px; width: 84px; height: 92px; text-decoration: none"></a>
+  <div style="position: absolute; left: 290px; top: 270px; width: 96px; text-align: center; font-family: 'Allerta Stencil', sans-serif; font-size: 14px; letter-spacing: 0.08em; color: #F4F1E8; opacity: 0.8">STATS</div>
+
+  <a href="#" aria-label="Practice tank" style="position: absolute; left: 318px; top: 426px; width: 68px; height: 168px; text-decoration: none"></a>
+  <div style="position: absolute; left: 300px; top: 404px; width: 100px; text-align: center; font-family: 'Allerta Stencil', sans-serif; font-size: 12px; letter-spacing: 0.06em; color: #F4E04D; opacity: 0.85">PRACTICE</div>
+
+  <div class="crt" style="position: absolute; left: 22px; top: 730px; width: 180px; font-family: 'VT323', monospace; font-size: 18px; line-height: 19px; color: #5BE38A">&gt; DIVE 008 · 28 OCT<br>&gt; SPECIMEN: CONTAINED<br>&gt; ATTEMPTS LEFT: 1 <span style="background: #5BE38A; color: #06140F">&#160;</span></div>
+
+  <div style="position: absolute; left: 226px; top: 676px; width: 156px; text-align: center; font-family: 'Allerta Stencil', sans-serif; font-size: 13px; letter-spacing: 0.1em; color: #F4E04D">RELEASE SUBJECT</div>
+  <a href="#" class="btn" aria-label="Release the subject and begin today's dive" style="position: absolute; left: 266px; top: 726px; width: 76px; height: 76px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'Allerta Stencil', sans-serif; font-size: 18px; letter-spacing: 0.06em; color: #FFE8EC; text-decoration: none; text-shadow: 1px 2px 0 #5A0F1F">DIVE</a>
+
+  <a href="#" aria-label="How to play" style="position: absolute; left: 206px; top: 804px; width: 58px; height: 40px; text-decoration: none"></a>
+  <div style="position: absolute; left: 212px; top: 812px; font-family: 'Gochi Hand', cursive; font-size: 15px; color: #3A2A00; transform: rotate(8deg)">how to?</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
