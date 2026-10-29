@@ -1,5 +1,5 @@
 // Drop pods: free bonus pods, tiers 1-5 (1,1,1,2,2 per floor) and one per endless tier. A pod crashes in from the nearest top/left/right arena edge
-// (state "flying", ARRIVE_SECONDS, ease-out), then is "landed"; life (6 s) only counts down once landed.
+// (state "flying", ARRIVE_SECONDS, ease-out), then is "landed"; life (8 s) only counts down once landed.
 // A landed pod is open while the player is inside its radius. Entering it (world.js openPod) removes the pod and pauses the fight for a 3-card pick
 // (world.state "pick", world.pendingPick). A flying pod is never open.
 // PodSpec = { tier, index, at, candidates: [{x,y}] x 6 }. Positions are seeded; landPod picks one that is clear of the player and any challenge zone.
@@ -9,9 +9,9 @@ import { rngFor } from "./rng.js";
 import { BUILD_END, OPEN_SECONDS, TIER_SECONDS } from "./waves.js";
 import { ARENA } from "./world.js";
 
-export const POD = { radius: 26, life: 6, clearance: 80 };
+export const POD = { radius: 26, life: 8, clearance: 80 }; // 8 s landed (was 6): time to swim to it; the edge arrow pulses while it is off-screen
 export const ARRIVE_SECONDS = 0.5;
-const CANDIDATES = 6, AT_MIN = 3, GAP = 8, PODS_PER_TIER = [1, 1, 1, 2, 2];
+const CANDIDATES = 6, AT_MIN = 3, GAP = 9, PODS_PER_TIER = [1, 1, 1, 2, 2];
 
 function candidatesFor(rng) {
   const out = [];
@@ -30,7 +30,7 @@ function times(rng, n, earliest, latest) {
 export function podSchedule(seedKey) {
   const rng = rngFor(seedKey, "pods");
   return PODS_PER_TIER.map((n, ti) => {
-    const ats = times(rng, n, OPEN_SECONDS, BUILD_END);
+    const ats = times(rng, n, OPEN_SECONDS, Math.min(BUILD_END, TIER_SECONDS - POD.life)); // a pod always lives out its full life before the floor ends
     return ats.map((at, index) => ({ tier: ti + 1, index, at, candidates: candidatesFor(rng) }));
   });
 }

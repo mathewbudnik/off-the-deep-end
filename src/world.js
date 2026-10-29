@@ -46,9 +46,10 @@ import { ENEMY_TYPES, FINAL_TIER, OPENING_PACK, SPECIALS, endlessPressure, final
 export const ARENA = { w: 450, h: 800 };
 export const VIEW = { w: 180, h: 320 }; // nominal phone view in world units
 export const VIEW_MAX = { w: 360, h: 400 }; // the most the camera ever shows (render/camera.js re-exports it)
-export const LOOK_AHEAD = 0.2; // camera lead, as a fraction of VIEW.w
+export const LOOK_AHEAD = 0.06; // camera lead, as a fraction of VIEW.w (small: a big lead glides back when you stop, which reads as sliding)
 // Half-size of the box spawns stay outside: the widest phone view plus the camera lead, so spawns land off-screen on real phones (the sim stays camera-agnostic).
-export const SPAWN_HALF = { w: VIEW.w / 2 + LOOK_AHEAD * VIEW.w, h: VIEW_MAX.h / 2 + LOOK_AHEAD * VIEW.w };
+const SPAWN_MARGIN = 0.2 * VIEW.w; // spawn distance beyond the view; fixed, so camera tuning never changes difficulty
+export const SPAWN_HALF = { w: VIEW.w / 2 + SPAWN_MARGIN, h: VIEW_MAX.h / 2 + SPAWN_MARGIN };
 const EVENT_CAP = 300, EVENT_CAP_SMALL = 64, KILL_LOG_CAP = 64;
 const PLAYER_HURT = 9, PLAYER_PUSH = 8, ENEMY_SHOT_SPEED = 180;
 const SHOT_MARGIN = 32, MAX_COLLISIONS_PER_STEP = 32, MAX_PLAYER_SHOTS = 512;
@@ -195,7 +196,7 @@ export function spawnPoint(world, edge, along, margin) {
   return { x, y };
 }
 
-const BOSS_HP_MULT = 6.5; // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 170-210 s
+const BOSS_HP_MULT = 6.7; // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 170-210 s
 
 export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) {
   const def = ENEMY_TYPES[type], rng = world.spawnRng;

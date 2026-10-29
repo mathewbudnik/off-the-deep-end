@@ -49,7 +49,7 @@ test("updateCamera centres on the arena on an axis the view covers", () => {
 test("updateCamera leads in the swim direction", () => {
   const w = fakeWorld(ARENA.w / 2, ARENA.h / 2, true, [1, 0]), view = phone(), cam = createCamera(w);
   for (let i = 0; i < 120; i++) updateCamera(cam, w, 1 / 60, view);
-  assert.ok(cam.x > w.player.x + 0.15 * VIEW.w, String(cam.x));
+  assert.ok(cam.x > w.player.x + 0.04 * VIEW.w, String(cam.x)); // a small lead (LOOK_AHEAD 0.06)
 });
 
 test("updateCamera is still when the player is still", () => {
@@ -67,4 +67,14 @@ test("worldToScreen puts the camera centre at the canvas centre", () => {
   assert.deepEqual(worldToScreen(view, cam, 200, 300), { x: 195, y: 422 });
   const p = worldToScreen(view, cam, 210, 300);
   assert.ok(Math.abs(p.x - (195 + 10 * view.scale)) < 1e-9);
+});
+
+test("the camera settles on the diver within a quarter second of stopping (playtest: movement felt like sliding)", () => {
+  const view = phone();
+  const w = fakeWorld(ARENA.w / 2, ARENA.h / 2, true, [1, 0]);
+  const cam = createCamera(w);
+  for (let i = 0; i < 60; i++) { w.player.x += 2; updateCamera(cam, w, 1 / 60, view); }
+  w.player.moving = false;
+  for (let i = 0; i < 15; i++) updateCamera(cam, w, 1 / 60, view);
+  assert.ok(Math.abs(cam.x - w.player.x) < 3, `camera ${cam.x.toFixed(1)} vs diver ${w.player.x}`);
 });

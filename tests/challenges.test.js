@@ -263,27 +263,30 @@ test("collector wins when the player touches all 4 canisters; fails after 10 s o
   assert.equal(f.challenge.status, "failed");
 });
 
-test("keepAway starts a drone at the first waypoint; it loops the waypoints and wins after 10 s untouched", () => {
-  const w = live("keepAway"), wp = w.challenge.waypoints;
-  assert.deepEqual([w.vip.x, w.vip.y, w.vip.r], [wp[0].x, wp[0].y, 8]);
-  run(w, 5);
-  assert.ok(w.vip);
+test("keepAway: the drone swims to the subject and wins after 8 s (playtest: it was lost off-screen)", () => {
+  const w = live("keepAway");
+  assert.equal(w.vip.hp, 3);
+  w.vip.x = w.player.x + 200; w.vip.y = w.player.y;
+  run(w, 4);
+  assert.ok(Math.hypot(w.vip.x - w.player.x, w.vip.y - w.player.y) <= 60, "the drone keeps close to the subject");
   assert.equal(w.challenge.status, "active");
-  run(w, 5.2);
+  run(w, 4.2);
   assert.equal(w.challenge.status, "won");
   assert.equal(w.vip, null);
 });
 
-test("keepAway fails when an enemy touches the drone and wins after 10 s untouched", () => {
+test("keepAway: a touch costs the drone one of three hits and knocks the enemy back; the third fails", () => {
   const w = live("keepAway");
-  const e = spawnEnemy(w, "swarmer", 1, 1);
-  e.x = w.vip.x; e.y = w.vip.y;
-  update(w, DT, idle);
+  const touch = () => { const e = spawnEnemy(w, "swarmer", 1, 1); e.x = w.vip.x; e.y = w.vip.y; update(w, DT, idle); return e; };
+  const e = touch();
+  assert.equal(w.vip.hp, 2);
+  assert.ok(Math.hypot(e.x - w.vip.x, e.y - w.vip.y) > e.radius + w.vip.r, "knocked clear");
+  assert.equal(w.challenge.status, "active");
+  run(w, 0.7); touch();
+  assert.equal(w.vip.hp, 1);
+  run(w, 0.7); touch();
   assert.equal(w.challenge.status, "failed");
   assert.equal(w.vip, null);
-  const c = live("keepAway");
-  run(c, 10.5);
-  assert.equal(c.challenge.status, "won");
 });
 
 test("an enemy closer to the drone than the player chases the drone", () => {
@@ -293,7 +296,7 @@ test("an enemy closer to the drone than the player chases the drone", () => {
     const e = spawnEnemy(w, type, 1, 1);
     e.x = 140; e.y = 300; // 40 from the drone, 200 from the player
     const x0 = e.x;
-    for (let i = 0; i < 10; i++) update(w, DT, idle);
+    for (let i = 0; i < 2; i++) update(w, DT, idle); // before they meet: the drone now swims toward the subject
     assert.ok(e.x < x0, type);
   }
 });

@@ -1,4 +1,5 @@
-// Run state machine (no DOM). States: "locked" | "briefing" | "lab" | "fight" | "reel" | "pick" | "finalChoice" | "reward" | "endless" | "result".
+// Run state machine (no DOM). States: "locked" | "briefing" | "lab" | "fight" | "reel" | "pick" | "finalChoice" | "reward" | "endless" | "dying" | "result".
+// A death holds "dying" for DEATH_SECONDS (world.deathT counts up; the world itself is frozen) before the result.
 //   createGame(key, storage, {rngSeed?}) -> game
 //   briefing --dive()--> lab --release(id)--> fight --step--> reel --takeReel(id|null)--> fight ... --> finalChoice
 //   fight|endless --step (landed pod entered)--> pick --takePick(id|null)--> back to fight|endless (game.resumeState). The world is frozen meanwhile; world.pendingPick = { source, offers }.
@@ -15,6 +16,7 @@ import { REACTIONS } from "./reactions.js";
 import { createWorld, resumeEndless, startEndless, startTier, takePick, update } from "./world.js";
 
 const REWARD_HEAL = 2; // hearts
+export const DEATH_SECONDS = 1.6; // the death plays out (flash, crack, sink) before the autopsy
 
 export function createGame(key, storage, { rngSeed } = {}) {
   const attempt = storage.getAttempt(key);
@@ -62,10 +64,11 @@ export function createGame(key, storage, { rngSeed } = {}) {
   };
 
   game.step = (dt, input) => {
-    if (game.state !== "fight" && game.state !== "endless") return;
     const w = game.world;
+    if (game.state === "dying") { w.deathT += dt; if (w.deathT >= DEATH_SECONDS) finish(w.clearTime != null); return; }
+    if (game.state !== "fight" && game.state !== "endless") return;
     update(w, dt, input);
-    if (w.state === "dead") finish(w.clearTime != null);
+    if (w.state === "dead") { w.deathT = 0; game.state = "dying"; }
     else if (w.state === "pick") { game.resumeState = game.state; game.state = "pick"; }
     else if (w.state === "tierClear") { game.reelOffers = reelOffers(game.day, w.picks, w.tier, game.owned); game.state = "reel"; }
     else if (w.state === "finalClear" || w.state === "bossClear") game.state = "finalChoice";

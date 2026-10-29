@@ -3,7 +3,24 @@
 // createInput(el) returns readInput() -> {mx, my, dash}; dash is true once per press.
 // readInput.stick is {x0, y0, x, y} in client pixels while the thumbstick is held, else null.
 // readInput.enabled (default true) gates preventDefault so menus keep normal Space/arrow behaviour.
-const STICK_RADIUS = 50;
+export const STICK_RADIUS = 50; // the anchor trails a thumb dragged further than this
+export const STICK_DEAD = 6, STICK_FULL = 26; // px: still inside DEAD; full speed by FULL (a short throw, so swimming feels immediate)
+
+// Stick offset (px) -> move vector. Past the dead zone the diver starts at 45% speed and reaches full speed by STICK_FULL.
+export function stickVector(dx, dy) {
+  const len = Math.hypot(dx, dy);
+  if (len < STICK_DEAD) return { mx: 0, my: 0 };
+  const mag = Math.min(1, 0.45 + 0.55 * (len - STICK_DEAD) / (STICK_FULL - STICK_DEAD));
+  return { mx: (dx / len) * mag, my: (dy / len) * mag };
+}
+
+// A floating stick: when the thumb travels past STICK_RADIUS the anchor follows, so reversing direction is instant.
+export function followAnchor(s) {
+  const dx = s.x - s.x0, dy = s.y - s.y0, len = Math.hypot(dx, dy);
+  if (len <= STICK_RADIUS) return;
+  const k = (len - STICK_RADIUS) / len;
+  s.x0 += dx * k; s.y0 += dy * k;
+}
 const KEYS = {
   KeyA: "l", ArrowLeft: "l", KeyD: "r", ArrowRight: "r", KeyW: "u", ArrowUp: "u", KeyS: "d", ArrowDown: "d",
 };
@@ -42,6 +59,7 @@ export function createInput(el) {
       const r = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : { left: 0, top: 0 };
       stick.x = e.clientX - (r.left || 0);
       stick.y = e.clientY - (r.top || 0);
+      followAnchor(stick);
     }
   };
   const onPointerEnd = (e) => {
@@ -60,9 +78,8 @@ export function createInput(el) {
     let mx = (down.has("r") ? 1 : 0) - (down.has("l") ? 1 : 0);
     let my = (down.has("d") ? 1 : 0) - (down.has("u") ? 1 : 0);
     if (stick) {
-      const dx = stick.x - stick.x0, dy = stick.y - stick.y0;
-      const len = Math.hypot(dx, dy);
-      if (len > 6) { mx = (dx / Math.max(len, STICK_RADIUS)); my = (dy / Math.max(len, STICK_RADIUS)); }
+      const v = stickVector(stick.x - stick.x0, stick.y - stick.y0);
+      if (v.mx || v.my) { mx = v.mx; my = v.my; }
     }
     const dash = dashQueued;
     dashQueued = false;

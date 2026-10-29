@@ -55,7 +55,7 @@ test("tier 4 schedules 2 pods at least 8 s apart", () => {
   }
 });
 
-test("no pod lands in the last 6 s of a tier", () => {
+test("no pod lands too late to live out its life before the tier ends", () => {
   for (const k of keys(100)) for (const list of podSchedule(k)) for (const e of list) assert.ok(e.at <= TIER_SECONDS - POD.life, k);
   for (let t = 1; t < 30; t++) assert.ok(endlessPod("2026-10-24", t).at <= TIER_SECONDS - POD.life);
 });
@@ -119,10 +119,10 @@ test("pod opens on the first tick inside", () => {
   assert.equal(w.pod.open, false);
 });
 
-test("pod despawns after 6 s", () => {
+test("pod despawns after its life", () => {
   const w = opened();
   w.player.x = 10; w.player.y = 10;
-  for (let t = 0; t < 5.8; t += DT) tickPod(w, DT);
+  for (let t = 0; t < POD.life - 0.2; t += DT) tickPod(w, DT);
   assert.ok(w.pod);
   tickPod(w, 0.4);
   assert.equal(w.pod, null);
@@ -254,4 +254,8 @@ test("pod offers depend on picks so far", () => {
   const differs = AUGMENTS.slice(0, 12).map((a) => a.id).some((id) => podOffers(day, [id], 2, 0, new Map([[id, 1]])).join() !== none.join());
   assert.ok(differs);
   assert.notDeepEqual(podOffers(day, [], 2, 0, new Map()), podOffers(day, [], 2, 1, new Map()));
+});
+
+test("a landed pod stays long enough to reach (playtest: half were missed)", () => {
+  assert.ok(POD.life >= 8);
 });

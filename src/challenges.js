@@ -8,7 +8,8 @@
 // world.events.challenge holds only the latest change { type, status: "start" | "won" | "failed", reward }; main.js drains it.
 // hunt: a marked enemy (c.markedId) spawns at the seeded edge/along (nothing drawn from spawnRng), flees, and must die within 12 s or it escapes unpaid.
 // collector: c.canisters [{x,y,taken}] are touched within 20 units; c.fadeT counts 10 s down.
-// keepAway: world.vip drone loops the 3 waypoints at 40 u/s; any enemy touching it fails; surviving 10 s wins.
+// keepAway: world.vip drone starts at the first waypoint and swims to the subject (holding VIP_FOLLOW away); an enemy touch costs one of VIP_HP
+// hits (then VIP_SAFE s of grace) and knocks the enemy clear; losing the last hit fails; surviving VIP_HOLD s wins.
 // elite: one runner or swarmer (c.eliteId) with elite: true, hp x4, radius x1.4, damage x1.5 spawns at the seeded edge/along; killing it within 12 s wins.
 // vent: c.vent {x,y,r,dir} placed from rngFor(seedKey, "vent"+tier) inside the view-sized box around the player at start; for 8 s world.js slows (x0.6) and pushes (40 u/s)
 //   the player inside it. It never damages and always wins at 8 s (reward heal).
@@ -74,7 +75,7 @@ function push(world, type, status, reward) {
   world.events.challenge = { type, status, reward };
 }
 
-const HUNT_ESCAPE = 12, VIP_SPEED = 40, VIP_HOLD = 10, CANISTER_REACH = 20, CANISTER_FADE = 10, NO_DASH_HOLD = 12, VENT_HOLD = 8;
+const HUNT_ESCAPE = 12, VIP_SPEED = 80, VIP_HOLD = 8, VIP_HP = 3, VIP_SAFE = 0.6, VIP_FOLLOW = 30, VIP_KNOCK = 24, CANISTER_REACH = 20, CANISTER_FADE = 10, NO_DASH_HOLD = 12, VENT_HOLD = 8;
 
 // Makes room for a challenge enemy on a full field by replacing the oldest plain grunt.
 function makeRoom(world) {
@@ -116,7 +117,7 @@ export function startChallenge(world, spec) {
     c.canisters = spec.canisters.map((q) => ({ x: q.x, y: q.y, taken: false }));
     c.fadeT = CANISTER_FADE;
   } else if (spec.type === "keepAway") {
-    world.vip = { x: spec.waypoints[0].x, y: spec.waypoints[0].y, r: 8, wp: 0 };
+    world.vip = { x: spec.waypoints[0].x, y: spec.waypoints[0].y, r: 10, hp: VIP_HP, safeT: 0 };
   }
   push(world, spec.type, "start", spec.reward);
 }
@@ -183,10 +184,18 @@ export function tickChallenge(world, dt) {
     if (c.progress >= c.canisters.length) finish(world, "won");
     else if (c.fadeT <= 0) finish(world, "failed");
   } else if (c.type === "keepAway") {
-    const v = world.vip, w = c.waypoints[v.wp], d = Math.hypot(w.x - v.x, w.y - v.y), step = VIP_SPEED * dt;
-    if (d <= step) { v.x = w.x; v.y = w.y; v.wp = (v.wp + 1) % c.waypoints.length; }
-    else { v.x += ((w.x - v.x) / d) * step; v.y += ((w.y - v.y) / d) * step; }
-    if (world.enemies.some((e) => !e.dead && e.hp > 0 && Math.hypot(e.x - v.x, e.y - v.y) <= e.radius + v.r)) finish(world, "failed");
+    const v = world.vip, d = Math.hypot(p.x - v.x, p.y - v.y), step = Math.min(VIP_SPEED * dt, Math.max(0, d - VIP_FOLLOW));
+    if (d > 0) { v.x += ((p.x - v.x) / d) * step; v.y += ((p.y - v.y) / d) * step; }
+    v.safeT = Math.max(0, v.safeT - dt);
+    for (const e of world.enemies) {
+      if (e.dead || e.hp <= 0 || e.boss) continue;
+      const ed = Math.hypot(e.x - v.x, e.y - v.y);
+      if (ed > e.radius + v.r) continue;
+      const ux = ed ? (e.x - v.x) / ed : 1, uy = ed ? (e.y - v.y) / ed : 0, out = e.radius + v.r + VIP_KNOCK;
+      e.x = v.x + ux * out; e.y = v.y + uy * out; // shoved clear, so one enemy costs one hit
+      if (v.safeT <= 0) { v.hp--; v.safeT = VIP_SAFE; }
+    }
+    if (v.hp <= 0) finish(world, "failed");
     else if (c.t >= VIP_HOLD) finish(world, "won");
   } else if (c.type === "elite") {
     if (mine.some((k) => k.id === c.eliteId)) finish(world, "won");

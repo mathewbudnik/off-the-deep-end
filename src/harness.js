@@ -156,7 +156,8 @@ export function simulateRun(key, strategy, seed = 0, opts = {}) {
   let guard = 0, challengesWon = 0;
   const podWant = (pod) => strat.pod(pod.offers, game.owned, game.world.tier);
   while (game.state !== "result" && guard++ < 1e6) {
-    if (game.state === "fight" || game.state === "endless") {
+    if (game.state === "dying") game.step(dt, null);
+    else if (game.state === "fight" || game.state === "endless") {
       const w0 = game.world;
       game.step(dt, autopilot(w0, podWant));
       const ev = w0.events.challenge;

@@ -3,7 +3,7 @@
 import { ARENA, VIEW, VIEW_MAX, LOOK_AHEAD } from "../world.js";
 
 export { VIEW_MAX, LOOK_AHEAD };
-export const CAM_SMOOTH = 8;
+export const CAM_SMOOTH = 16; // firm follow: the diver, not the camera, owns the motion
 
 // Pixels per arena unit: about VIEW across a phone, never showing more than VIEW_MAX.
 export function viewScale(cw, ch) {

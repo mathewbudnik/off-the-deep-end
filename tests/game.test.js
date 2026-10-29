@@ -172,7 +172,7 @@ test("Continue enters endless; dying gives result.endless {tier, bosses: 1}", ()
   g.chooseEndless(true);
   assert.equal(g.state, "endless");
   g.world.bonusMaxHp = 0;
-  for (let i = 0; i < 20000 && g.state === "endless"; i++) g.step(DT, idle);
+  for (let i = 0; i < 20000 && (g.state === "endless" || g.state === "dying"); i++) g.step(DT, idle);
   assert.equal(g.state, "result");
   assert.equal(g.result.cleared, true);
   assert.deepEqual(g.result.endless, { tier: g.world.tier, bosses: 1 });
@@ -355,7 +355,7 @@ test("finish records layersBroken, reactionIds and firstPick", () => {
   const g = createGame(KEY, storage);
   g.dive(); g.release(g.day.draft[0]);
   for (let i = 0; i < 1e5 && g.state !== "result"; i++) {
-    if (g.state === "fight") g.step(DT, idle);
+    if (g.state === "fight" || g.state === "dying") g.step(DT, idle);
     else if (g.state === "reel") g.takeReel(g.reelOffers[0] ?? null);
     else if (g.state === "pick") g.takePick(g.world.pendingPick.offers[0] ?? null);
     else if (g.state === "finalChoice") g.chooseEndless(false);
@@ -365,4 +365,21 @@ test("finish records layersBroken, reactionIds and firstPick", () => {
   assert.equal(typeof g.result.layersBroken, "number");
   assert.ok(Array.isArray(g.result.reactionIds));
   assert.equal(g.result.firstPick, g.day.draft[0]);
+});
+
+test("death plays out before the autopsy (playtest: dying felt anticlimactic)", async () => {
+  const { DEATH_SECONDS } = await import("../src/game.js");
+  const g = createGame(KEY, createStorage());
+  g.dive(); g.release(g.day.draft[0]);
+  skipCue(g.world);
+  g.world.player.hp = 0;
+  g.step(DT, idle);
+  assert.equal(g.state, "dying");
+  assert.equal(g.result, null);
+  assert.ok(DEATH_SECONDS >= 1.2 && DEATH_SECONDS <= 2);
+  let t = 0;
+  while (g.state === "dying" && t < 5) { g.step(DT, idle); t += DT; }
+  assert.equal(g.state, "result");
+  assert.ok(t >= DEATH_SECONDS - DT * 2, `took ${t}`);
+  assert.equal(g.world.deathT >= DEATH_SECONDS - DT * 2, true);
 });
