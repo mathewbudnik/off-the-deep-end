@@ -96,6 +96,7 @@ function applyBossDamage(world, enemy, amount, meta) {
   enemy.hp = boss.hp; enemy.maxHp = boss.maxHp;
   if (!meta.tick) enemy.hitT = world.t;
   world.events.damage.push(ev);
+  if (res.layerBroken) world.layersBroken = (world.layersBroken ?? 0) + 1; // the final kill counts too: a clear is 3
   if (res.isDead) { enemy.hp = 0; onKill(world, enemy, meta.source); }
   else if (res.layerBroken) {
     world.events.layerBreak?.push({ x: enemy.x, y: enemy.y, layer, next: boss.layer, dmgMult: enemy.dmgMult ?? 1 });

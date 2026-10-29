@@ -349,3 +349,20 @@ test("a pod pick in endless resumes endless", () => {
   g.takePick(null);
   assert.equal(g.state, "endless");
 });
+
+test("finish records layersBroken, reactionIds and firstPick", () => {
+  const storage = createStorage();
+  const g = createGame(KEY, storage);
+  g.dive(); g.release(g.day.draft[0]);
+  for (let i = 0; i < 1e5 && g.state !== "result"; i++) {
+    if (g.state === "fight") g.step(DT, idle);
+    else if (g.state === "reel") g.takeReel(g.reelOffers[0] ?? null);
+    else if (g.state === "pick") g.takePick(g.world.pendingPick.offers[0] ?? null);
+    else if (g.state === "finalChoice") g.chooseEndless(false);
+    else break;
+  }
+  assert.equal(g.state, "result");
+  assert.equal(typeof g.result.layersBroken, "number");
+  assert.ok(Array.isArray(g.result.reactionIds));
+  assert.equal(g.result.firstPick, g.day.draft[0]);
+});

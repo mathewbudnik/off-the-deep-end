@@ -1,3 +1,6 @@
+import { bossForDay } from "./bosses.js";
+import { hash, mulberry } from "./rng.js";
+
 // Attempt storage: one attempt per day. Backed by a localStorage-like object, falling back to memory
 // whenever the backend is missing or throws (private mode, blocked storage, quota).
 const PREFIX = "dailylab:";
@@ -22,6 +25,56 @@ export function createStorage(backend) {
     } catch { return null; }
   }
 
+  // Journey data (profile, history, discoveries): plain JSON values, no `started` check.
+  function readRaw(key, fallback) {
+    let text = null;
+    try { text = backend ? backend.getItem(PREFIX + key) : null; } catch { text = null; }
+    if (text == null) text = memory.get(key) ?? null;
+    if (text == null) return fallback;
+    try { return JSON.parse(text); } catch { return fallback; }
+  }
+
+  function getProfile() {
+    let p = readRaw("profile", null);
+    if (!p) {
+      const rng = mulberry(hash(String(Date.now())));
+      p = { subject: String(1000 + Math.floor(rng() * 9000)), signature: null, onboarded: false };
+      write("profile", p);
+    }
+    return p;
+  }
+
+  const history = () => [...readRaw("history", [])].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+
+  // One record per day key; a second call for the same key is ignored.
+  function recordDive(result) {
+    const list = readRaw("history", []);
+    if (list.some((r) => r.key === result.key)) return;
+    const st = result.stats ?? {};
+    list.push({
+      key: result.key, dive: result.dive ?? null, cleared: !!result.cleared, tierReached: result.tierReached ?? 1,
+      layersBroken: result.layersBroken ?? (result.cleared ? 3 : 0), time: st.time ?? null, clearTime: result.clearTime ?? null,
+      kills: st.kills ?? 0, weapon: st.weapon ?? null, build: [...(result.build ?? [])], reactionIds: [...(result.reactionIds ?? [])], anomaly: result.anomaly ?? null,
+    });
+    write("history", list);
+  }
+
+  // First sightings only: reactions, mutations (build ids), the day's specimen (boss strain) and gun.
+  function logDiscoveries(result) {
+    const list = readRaw("discoveries", []);
+    const have = new Set(list.map((d) => d.kind + ":" + d.id));
+    const add = (kind, id) => {
+      if (id == null || have.has(kind + ":" + id)) return;
+      have.add(kind + ":" + id);
+      list.push({ id, kind, key: result.key, dive: result.dive ?? null });
+    };
+    for (const id of result.reactionIds ?? []) add("reaction", id);
+    for (const id of result.build ?? []) add("mutation", id);
+    add("specimen", bossForDay(result.key));
+    add("gun", result.stats?.weapon ?? null);
+    write("discoveries", list);
+  }
+
   // Hints: "hint:<kind>" -> true. No `started` check; storage that throws just means the hint shows again (memory still stops a repeat this session).
   function hintSeen(kind) {
     try { if (backend && backend.getItem(PREFIX + "hint:" + kind) != null) return true; } catch { /* fall through to memory */ }
@@ -32,6 +85,12 @@ export function createStorage(backend) {
   }
 
   return {
+    getProfile,
+    saveProfile: (p) => write("profile", p),
+    history,
+    recordDive,
+    discoveries: () => readRaw("discoveries", []),
+    logDiscoveries,
     hintSeen,
     markHint,
     getAttempt: read,
