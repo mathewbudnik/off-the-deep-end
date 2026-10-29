@@ -1373,6 +1373,94 @@
       "fps": 4,
       "loop": true
     },
+    "hero/hero_s0_stand_pistol.png": {
+      "file": "hero/hero_s0_stand_pistol.png",
+      "name": "Hero Stage 0 Standing Armed (Plasma Pistol)",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 4,
+      "anchor": [
+        40,
+        76
+      ],
+      "fps": 4,
+      "loop": true
+    },
+    "hero/hero_s0_stand_rifle.png": {
+      "file": "hero/hero_s0_stand_rifle.png",
+      "name": "Hero Stage 0 Standing Armed (Plasma Rifle)",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 4,
+      "anchor": [
+        40,
+        76
+      ],
+      "fps": 4,
+      "loop": true
+    },
+    "hero/hero_s0_stand_shotgun.png": {
+      "file": "hero/hero_s0_stand_shotgun.png",
+      "name": "Hero Stage 0 Standing Armed (Trench Shotgun)",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 4,
+      "anchor": [
+        40,
+        76
+      ],
+      "fps": 4,
+      "loop": true
+    },
+    "hero/hero_s0_stand.png": {
+      "file": "hero/hero_s0_stand.png",
+      "name": "Hero Stage 0 Standing Fallback (Gun-less)",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "anchor": [
+        32,
+        60
+      ],
+      "fps": 4,
+      "loop": true
+    },
+    "hero/hero_menu_pose_pistol.png": {
+      "file": "hero/hero_menu_pose_pistol.png",
+      "name": "Hero Menu Pose (Plasma Pistol)",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 1,
+      "anchor": [
+        80,
+        150
+      ],
+      "fps": 1
+    },
+    "hero/hero_menu_pose_rifle.png": {
+      "file": "hero/hero_menu_pose_rifle.png",
+      "name": "Hero Menu Pose (Plasma Rifle)",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 1,
+      "anchor": [
+        80,
+        150
+      ],
+      "fps": 1
+    },
+    "hero/hero_menu_pose_shotgun.png": {
+      "file": "hero/hero_menu_pose_shotgun.png",
+      "name": "Hero Menu Pose (Trench Shotgun)",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 1,
+      "anchor": [
+        80,
+        150
+      ],
+      "fps": 1
+    },
     "hero/hero_weapon_plasma_pistol.png": {
       "file": "hero/hero_weapon_plasma_pistol.png",
       "name": "Weapon: Dead Space Plasma Cutter",
@@ -1526,6 +1614,184 @@
       "anchor": [
         16,
         28
+      ]
+    },
+    "world/floor_plate_clean.png": {
+      "file": "world/floor_plate_clean.png",
+      "name": "Deck Plate: Brushed Clean",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/floor_plate_worn.png": {
+      "file": "world/floor_plate_worn.png",
+      "name": "Deck Plate: Scuffed & Worn",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/floor_plate_heavy.png": {
+      "file": "world/floor_plate_heavy.png",
+      "name": "Deck Plate: Heavy Diamond Tread",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/floor_rivet_seam.png": {
+      "file": "world/floor_rivet_seam.png",
+      "name": "Deck Plate: Bolted Rivet Seam",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/floor_grate_lit.png": {
+      "file": "world/floor_grate_lit.png",
+      "name": "Flooded Bilge Grate: Illuminated Cyan",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/floor_drain.png": {
+      "file": "world/floor_drain.png",
+      "name": "Deck Suction Drain Basin",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/floor_hazard_stripe.png": {
+      "file": "world/floor_hazard_stripe.png",
+      "name": "Industrial Hazard Stripe Border",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/floor_cracked_seep.png": {
+      "file": "world/floor_cracked_seep.png",
+      "name": "Fractured Plate: Toxic Bio-Seep",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/floor_cables_straight.png": {
+      "file": "world/floor_cables_straight.png",
+      "name": "High-Voltage Conduit Run: Straight",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/floor_cables_corner.png": {
+      "file": "world/floor_cables_corner.png",
+      "name": "High-Voltage Conduit Run: 90\u00b0 Turn",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/decal_sector4.png": {
+      "file": "world/decal_sector4.png",
+      "name": "Decal: Weathered SECTOR 4 Stencil",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 1,
+      "anchor": [
+        32,
+        32
+      ]
+    },
+    "world/decal_scorch.png": {
+      "file": "world/decal_scorch.png",
+      "name": "Decal: Radial Plasma Blast Scorch",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 1,
+      "anchor": [
+        32,
+        32
+      ]
+    },
+    "world/decal_puddle_sheen.png": {
+      "file": "world/decal_puddle_sheen.png",
+      "name": "Decal: Iridescent Oil Sheen Puddle",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 1,
+      "anchor": [
+        32,
+        32
+      ]
+    },
+    "world/decal_broken_light.png": {
+      "file": "world/decal_broken_light.png",
+      "name": "Decal: Shattered Recessed Luminaire",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 1,
+      "anchor": [
+        32,
+        32
+      ]
+    },
+    "world/decal_kelp_grate.png": {
+      "file": "world/decal_kelp_grate.png",
+      "name": "Decal: Creeping Deep-Sea Kelp Fronds",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 1,
+      "anchor": [
+        32,
+        32
+      ]
+    },
+    "world/caustics.png": {
+      "file": "world/caustics.png",
+      "name": "FX: Seamless Underwater Light Caustics",
+      "frameW": 128,
+      "frameH": 128,
+      "frames": 4,
+      "fps": 4,
+      "loop": true,
+      "anchor": [
+        64,
+        64
       ]
     }
   }

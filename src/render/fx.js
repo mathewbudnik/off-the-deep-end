@@ -8,6 +8,7 @@ import { drawSprite, getSheet, sheetNames, SPRITE_K } from "./assets.js";
 import { frameAt } from "./anim.js";
 import { ENEMY_TYPES } from "../waves.js";
 import { PROP_DEFS } from "../props.js";
+import { paintProceduralDeck, drawCaustics } from "./procedural_floor.js";
 
 export const CAPS = { ripples: 40, bubbles: 60, leak: 30, sparks: 20, bursts: 24, parts: 96, stains: 40, goo: 40, hearts: 6, blasts: 24, arcs: 24 };
 const BLAST_LIFE = 0.32, ARC_LIFE = 0.16, POP_LIFE = 0.18;
@@ -26,7 +27,7 @@ const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); };
 
 export function createFx(seed) {
   const rng = mulberry(typeof seed === "string" ? hash(seed) : seed >>> 0), r = (a, b) => a + (b - a) * rng();
-  const fx = { rng, t: 0, stepT: 0, bubbleT: 0, tankT: 0, sparkT: r(2, 4), sigT: 0, ripples: [], bubbles: [], bursts: [], goo: [], parts: [], sparks: [], leakParts: [], stains: [], hearts: [], blasts: [], arcs: [], breaks: [] };
+  const fx = { seed, rng, t: 0, stepT: 0, bubbleT: 0, tankT: 0, sparkT: r(2, 4), sigT: 0, ripples: [], bubbles: [], bursts: [], goo: [], parts: [], sparks: [], leakParts: [], stains: [], hearts: [], blasts: [], arcs: [], breaks: [] };
   fx.tiles = Array.from({ length: Math.ceil(W / TILE) * Math.ceil(H / TILE) }, rng);
   fx.pools = Array.from({ length: 5 }, () => ({ x: r(40, W - 40), y: r(60, H - 60), rx: r(20, 40), ry: r(10, 22) }));
   fx.wall = [];
@@ -180,16 +181,20 @@ function paintStatic(g, fx) {
   const floors = sheetNames("world/floor_"), walls = sheetNames("world/wall_");
   g.fillStyle = PALETTE.world.deep; g.fillRect(0, 0, W, H);
   if (floors.length) {
-    const cols = Math.ceil(W / TILE), WT = { plate: 0.65, welded: 0.2, grate: 0.1, puddle: 0.05 };
-    const w = floors.map((n) => Object.entries(WT).find(([k]) => n.includes(k))?.[1] ?? 0.1), tot = w.reduce((x, y) => x + y, 0);
-    const pud = floors.findIndex((n) => n.includes("puddle")), plate = Math.max(0, floors.findIndex((n) => n.includes("plate"))), pick = [];
-    fx.tiles.forEach((u, i) => {
-      let k = 0, acc = w[0] / tot;
-      while (u * 1 >= acc && k < floors.length - 1) acc += w[++k] / tot;
-      if (k === pud && ((i % cols && pick[i - 1] === pud) || pick[i - cols] === pud)) k = plate;
-      pick[i] = k;
-      drawSprite(g, floors[k], 0, (i % cols) * TILE + TILE / 2, Math.floor(i / cols) * TILE + TILE / 2);
-    });
+    if (sheetNames("world/floor_plate_clean").length && paintProceduralDeck(g, fx?.seedKey || fx?.seed || 1, fx?.tier || 1)) {
+      // Procedural deck & decals rendered
+    } else {
+      const cols = Math.ceil(W / TILE), WT = { plate: 0.65, welded: 0.2, grate: 0.1, puddle: 0.05 };
+      const w = floors.map((n) => Object.entries(WT).find(([k]) => n.includes(k))?.[1] ?? 0.1), tot = w.reduce((x, y) => x + y, 0);
+      const pud = floors.findIndex((n) => n.includes("puddle")), plate = Math.max(0, floors.findIndex((n) => n.includes("plate"))), pick = [];
+      fx.tiles.forEach((u, i) => {
+        let k = 0, acc = w[0] / tot;
+        while (u * 1 >= acc && k < floors.length - 1) acc += w[++k] / tot;
+        if (k === pud && ((i % cols && pick[i - 1] === pud) || pick[i - cols] === pud)) k = plate;
+        pick[i] = k;
+        drawSprite(g, floors[k], 0, (i % cols) * TILE + TILE / 2, Math.floor(i / cols) * TILE + TILE / 2);
+      });
+    }
   } else {
     g.fillStyle = PALETTE.world.plate; g.fillRect(0, 0, W, H);
     g.strokeStyle = PALETTE.world.edge; g.lineWidth = 1; g.beginPath();
@@ -294,9 +299,18 @@ function drawBubble(ctx, b) {
 
 // rect (optional, arena units) limits the floor and stain blits to the visible area.
 export function fxDraw(ctx, fx, world, layer, rect) {
+  if (world) {
+    if (world.day?.seedKey && !fx.seedKey) fx.seedKey = world.day.seedKey;
+    if (world.tier && fx.tier !== world.tier) {
+      fx.tier = world.tier;
+      const s = gfx.get(fx);
+      if (s) s.floor = null;
+    }
+  }
   ctx.save();
   if (layer === "floor") {
     drawFloor(ctx, fx, rect);
+    drawCaustics(ctx, fx, rect);
     drawStains(ctx, fx);
     ctx.fillStyle = PALETTE.world.sheen;
     for (const b of fx.blobs) {
