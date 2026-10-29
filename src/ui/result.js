@@ -134,7 +134,7 @@ export function reportModel(result, { subject, table = null } = {}) {
   const lines = result.cleared ? SIGNOFF_CLEAR : SIGNOFF_LOSS;
   return {
     stamp: result.cleared ? "NEUTRALISED" : "TERMINATED",
-    header: { dive: result.dive ?? null, date: `${Number(d)} ${MONTHS[Number(m) - 1]}`, subject },
+    header: { dive: result.practice ? null : result.dive ?? null, label: result.practice ? "Practice dive" : `Dive ${String(result.dive ?? "").padStart(3, "0")}`, date: `${Number(d)} ${MONTHS[Number(m) - 1]}`, subject },
     strain: STRAIN_NAMES[bossForDay(result.key)],
     fields: [
       result.cleared ? ["Outcome", "Specimen down"] : ["Cause", `Floor ${Math.min(result.tierReached, FINAL_TIER)} of ${FINAL_TIER}`],
@@ -207,7 +207,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   scene.place(sheet, { x: 28, y: 58, w: 334, h: 760, rot: -0.6 });
   sheet.appendChild(el("div", "", null, "position:absolute;left:22px;top:0;bottom:0;width:2px;background:#E8A3AE88"));
   sheet.append(el("div", "", "STATION 4 · CONTAINMENT LAB", "font-size:10px;letter-spacing:.12em;color:#6B6480"), el("div", "", "AUTOPSY REPORT", "margin-top:2px;font-size:22px;letter-spacing:.04em"));
-  const sub = el("div", "", `Dive ${String(m.header.dive ?? "").padStart(3, "0")} · ${m.header.date} · Subject ${m.header.subject}`, "font-size:12px;color:#4A4360");
+  const sub = el("div", "", `${m.header.label} · ${m.header.date} · Subject ${m.header.subject}`, "font-size:12px;color:#4A4360");
   if (sig?.length) sheet.appendChild(signature(sig)); // signed beside the title
   sheet.appendChild(sub);
 

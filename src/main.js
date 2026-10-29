@@ -2,6 +2,7 @@
 // ?sim exposes window.__game (and window.__start to run the loop) without auto-starting the loop;
 // with ?sim, ?key=YYYY-MM-DD overrides the day and ?fresh uses in-memory storage.
 // ?dev (local only) opens the dev kit (dev.js) on in-memory storage, so the real attempt is never touched; ?key= also applies.
+// ?practice=YYYY-MM-DD (a pre-launch key, practice.js) is an unranked practice dive on in-memory storage: no history, streak, discoveries or share.
 import { dayKey } from "./rng.js";
 import { createGame } from "./game.js";
 import { createStorage } from "./storage.js";
@@ -17,6 +18,8 @@ import { homeModel, showHome } from "./ui/home.js";
 import { showStats, statsModel } from "./ui/stats.js";
 import { archiveModel, showArchive } from "./ui/archive.js";
 import { anomalyFor, loadRarity } from "./rarity.js";
+import { isPracticeKey, practiceKey } from "./practice.js";
+import { ensureLabType } from "./ui/lab-type.css.js";
 import { showBriefing } from "./ui/briefing.js";
 import { showFinalChoice } from "./ui/final.js";
 import { PALETTE } from "./render/palette.js";
@@ -34,15 +37,17 @@ const sim = local && params.has("sim"); // dev hooks (day override, __game) only
 const dev = local && params.has("dev");
 // Playtest build: the dev kit and a "Reset run" button are available everywhere (the published link too). Set false for release.
 const PLAYTEST = true;
-const key = ((sim || dev) && /^\d{4}-\d{2}-\d{2}$/.test(params.get("key") || "") && params.get("key")) || dayKey(new Date());
+const practice = isPracticeKey(params.get("practice")) ? params.get("practice") : null;
+const key = practice ?? (((sim || dev) && /^\d{4}-\d{2}-\d{2}$/.test(params.get("key") || "") && params.get("key")) || dayKey(new Date()));
 let backend;
 try { backend = dev || (sim && params.has("fresh")) ? undefined : window.localStorage; } catch { backend = undefined; }
-const storage = createStorage(backend);
+const storage = createStorage(practice ? undefined : backend);
+const lab = practice ? createStorage(backend) : storage; // the subject's profile; a practice dive never writes the journey
 const game = createGame(key, storage);
 // Journey: a dive already on file (also from before history existed) is recorded; the day's rarity table loads in the background.
 if (game.result) { storage.recordDive(game.result); storage.logDiscoveries(game.result); }
 let rarity = null;
-loadRarity(key).then((t) => {
+if (!practice) loadRarity(key).then((t) => {
   rarity = t;
   const a = game.result && !game.result.anomaly ? anomalyFor(game.result, t) : null; // a dive filed before its table loaded
   if (a) { game.result.anomaly = a; storage.saveResult(key, game.result); storage.recordDive(game.result); }
@@ -122,7 +127,7 @@ window.addEventListener("resize", resize);
 // labView: "home" | "report" | "stats" | "archive" | null. Home sits in front of the briefing before the dive and of the locked state after it.
 let shown = null, screen = null;
 let archiveTab = "reactions";
-let labView = game.state === "briefing" || game.state === "locked" ? "home" : null;
+let labView = !practice && (game.state === "briefing" || game.state === "locked") ? "home" : null;
 function sync() {
   music.setState(game.state);
   const want = labView ?? game.state;
@@ -167,16 +172,19 @@ let filed = false;
 function fileResult(result) {
   if (filed || !result) return;
   filed = true;
+  if (practice) { result.practice = true; return; }
   const a = anomalyFor(result, rarity);
   if (a) { result.anomaly = a; storage.saveResult(key, result); }
   storage.recordDive(result);
   storage.logDiscoveries(result);
 }
 
-const transmit = () => shareCard(game.result, { subject: storage.getProfile().subject, table: rarity });
+const transmit = () => shareCard(game.result, { subject: lab.getProfile().subject, table: rarity });
+const toLab = () => { location.href = location.pathname + (sim ? "?sim" : ""); }; // leaves practice for the real lab
 
 function showReport() {
-  const p = storage.getProfile();
+  const p = lab.getProfile();
+  if (practice) return showResult(ui, game.result, { subject: p.subject, signature: p.signature, transmit: false, onBack: toLab });
   return showResult(ui, game.result, { subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, share: transmit, onReset, onBack: () => { labView = "home"; sync(); } });
 }
 
@@ -191,6 +199,7 @@ function showLabHome() {
     onOpenFile: () => { labView = "report"; sync(); },
     onStats: () => { labView = "stats"; sync(); },
     onNotebook: () => { labView = "archive"; sync(); },
+    onPractice: () => { location.href = `${location.pathname}?${sim ? "sim&" : ""}practice=${practiceKey(Math.random)}`; },
     onTransmit: transmit,
     onDayRollover: () => location.reload(),
   });
@@ -293,6 +302,13 @@ function startLoop() {
   requestAnimationFrame(tick);
 }
 
+if (practice) {
+  ensureLabType();
+  const tag = document.createElement("div");
+  tag.textContent = "PRACTICE · UNRANKED";
+  tag.style.cssText = "position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:998;pointer-events:none;padding:2px 8px;border:2px solid #F4E04D;color:#F4E04D;font:13px 'Allerta Stencil',monospace;letter-spacing:.08em;background:#07060FB3";
+  document.body.appendChild(tag);
+}
 resize();
 sync();
 if (dev || PLAYTEST) import("./dev.js").then((m) => m.showDevKit(document.body, { game, sync, startLoop, onReset }));

@@ -80,7 +80,7 @@ test("report for an old saved result without new fields (Review Focus 2)", () =>
   assert.equal(m.stamp, "TERMINATED");
   assert.equal(m.anomaly, null);
   assert.deepEqual(m.layers.map((l) => l.state), ["resisted", "not reached", "not reached"]);
-  assert.deepEqual(m.header, { dive: 8, date: "28 Oct", subject: "0427" });
+  assert.deepEqual(m.header, { dive: 8, label: "Dive 008", date: "28 Oct", subject: "0427" });
   assert.deepEqual(m.fields[0], ["Cause", "Floor 4 of 6"]);
   assert.match(m.margin, /^needed [a-z]+ for the [a-z]+$/);
   assert.deepEqual(m.reactions, []);
@@ -114,4 +114,10 @@ test("Dr. V signs off with the same line for the same day", () => {
   const a = reportModel(r, { subject: "0427", discoveries: [] }).signoff;
   assert.equal(a, reportModel(r, { subject: "0427", discoveries: [] }).signoff);
   assert.match(a, /— Dr\. V$/);
+});
+
+test("a practice dive reads as practice, with no dive number", () => {
+  const m = reportModel({ key: "2014-03-09", dive: -4614, practice: true, cleared: false, tierReached: 3, build: [] }, { subject: "0427", discoveries: [] });
+  assert.equal(m.header.dive, null);
+  assert.equal(m.header.label, "Practice dive");
 });
