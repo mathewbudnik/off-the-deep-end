@@ -61,9 +61,11 @@ function solvedText(result) {
 
 // result = { key, build: id[], tierReached, cleared, clearTime?, endless?: { tier, bosses }, reactions?: string[], path?: pickLog, dive?: number, stats? }
 export function shareText(result) {
-  if (result.cleared) return solvedText(result);
+  const a = result.anomaly;
+  const line = a ? `\nAnomaly class ${["I", "II", "III", "IV", "V"][a.cls - 1]} · 1 in ${a.oneIn.toLocaleString("en-US")}` : "";
+  if (result.cleared) return solvedText(result) + line;
   const n = result.build.length;
-  return `DAILY LAB #${result.dive ?? result.key} · TERMINATED\nFloor ${result.tierReached} of ${FINAL_TIER}  ${floorBar(result.tierReached)}\nBuild: ${n ? `${n} mutation${n === 1 ? "" : "s"}` : "no mutations"}`;
+  return `DAILY LAB #${result.dive ?? result.key} · TERMINATED\nFloor ${result.tierReached} of ${FINAL_TIER}  ${floorBar(result.tierReached)}\nBuild: ${n ? `${n} mutation${n === 1 ? "" : "s"}` : "no mutations"}${line}`;
 }
 
 // Each boss layer with the drafted elements that beat it (empty: the layer resisted the whole build).
@@ -272,7 +274,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
       const text = shareText(result);
       const outcome = await share(text);
       if (outcome === "cancelled") return;
-      tx.textContent = { shared: "SENT", copied: "COPIED" }[outcome] || "FAILED";
+      tx.textContent = { shared: "SENT", copied: "COPIED", downloaded: "SAVED" }[outcome] || "FAILED";
       if (outcome !== "failed" && onShare) onShare(text);
     });
     acts.appendChild(tx);

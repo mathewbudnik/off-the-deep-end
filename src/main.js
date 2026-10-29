@@ -11,7 +11,8 @@ import { computeView, draw, drawStick } from "./render/draw.js";
 import { NumberPool } from "./render/numbers.js";
 import { REACTIONS } from "./reactions.js";
 import { showLab, showReel, ensureStyle, h, applyUiArt } from "./ui/lab.js";
-import { showResult, shareText, defaultShare } from "./ui/result.js";
+import { showResult } from "./ui/result.js";
+import { shareCard } from "./ui/sharecard.js";
 import { homeModel, showHome } from "./ui/home.js";
 import { anomalyFor, loadRarity } from "./rarity.js";
 import { showBriefing } from "./ui/briefing.js";
@@ -164,9 +165,11 @@ function fileResult(result) {
   storage.logDiscoveries(result);
 }
 
+const transmit = () => shareCard(game.result, { subject: storage.getProfile().subject, table: rarity });
+
 function showReport() {
   const p = storage.getProfile();
-  return showResult(ui, game.result, { subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, onReset, onBack: () => { labView = "home"; sync(); } });
+  return showResult(ui, game.result, { subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, share: transmit, onReset, onBack: () => { labView = "home"; sync(); } });
 }
 
 function showLabHome() {
@@ -178,7 +181,7 @@ function showLabHome() {
     weapon: game.day.weapon, printFile: printed,
     onDive: () => { labView = null; sync(); },
     onOpenFile: () => { labView = "report"; sync(); },
-    onTransmit: () => defaultShare(shareText(game.result)),
+    onTransmit: transmit,
     onDayRollover: () => location.reload(),
   });
 }
