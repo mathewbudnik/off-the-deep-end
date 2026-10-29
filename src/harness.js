@@ -176,6 +176,6 @@ export function simulateRun(key, strategy, seed = 0, opts = {}) {
   return {
     tierReached: r.tierReached, cleared: r.cleared, clearTime: r.clearTime ?? null, endlessTier: r.endless?.tier ?? null, bosses: w.bossesBeaten,
     endlessT: w.endlessT, kills: w.kills, augments: game.owned.size, challengesWon,
-    build: r.build.map((id) => id + ":" + game.owned.get(id)), session: endT + FINAL_TIER * REEL_SECONDS, picks: w.picks.length, path: [...w.picks],
+    build: r.build.map((id) => id + ":" + game.owned.get(id)), buildIds: [...r.build], levels: Object.fromEntries(game.owned), firstPick: r.firstPick, reactionIds: [...r.reactionIds], session: endT + FINAL_TIER * REEL_SECONDS, picks: w.picks.length, path: [...w.picks],
   };
 }
