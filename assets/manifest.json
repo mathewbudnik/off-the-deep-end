@@ -15,39 +15,42 @@
     },
     "hero/hero_s0_walk.png": {
       "file": "hero/hero_s0_walk.png",
-      "name": "Hero Stage 0 Walk",
+      "name": "Hero Stage 0 Walk (Spartan Rebreather Hybrid)",
       "frameW": 64,
       "frameH": 64,
       "frames": 6,
+      "fps": 10,
+      "loop": true,
       "anchor": [
         32,
         60
-      ],
-      "fps": 10
+      ]
     },
     "hero/hero_s0_dash.png": {
       "file": "hero/hero_s0_dash.png",
-      "name": "Hero Stage 0 Dash",
+      "name": "Hero Stage 0 Dash (Spartan Rebreather Hydro-Surge)",
       "frameW": 64,
       "frameH": 64,
       "frames": 3,
+      "fps": 12,
+      "loop": false,
       "anchor": [
         32,
         60
-      ],
-      "fps": 12
+      ]
     },
     "hero/hero_s0_flinch.png": {
       "file": "hero/hero_s0_flinch.png",
-      "name": "Hero Stage 0 Flinch",
+      "name": "Hero Stage 0 Flinch (Spartan Rebreather Impact Recoil)",
       "frameW": 64,
       "frameH": 64,
       "frames": 2,
+      "fps": 10,
+      "loop": false,
       "anchor": [
         32,
         60
-      ],
-      "fps": 10
+      ]
     },
     "hero/hero_s0_sheet_4f.png": {
       "file": "hero/hero_s0_sheet_4f.png",
@@ -1496,29 +1499,29 @@
     },
     "hero/hero_s0_walk_80.png": {
       "file": "hero/hero_s0_walk_80.png",
-      "name": "Hero Stage 0 Walk (Front-Facing 80x80 Armed)",
+      "name": "Hero Stage 0 Walk (Spartan Rebreather Hybrid 80x80)",
       "frameW": 80,
       "frameH": 80,
       "frames": 6,
+      "fps": 10,
+      "loop": true,
       "anchor": [
         40,
         72
-      ],
-      "fps": 10,
-      "loop": true
+      ]
     },
     "hero/hero_s0_flinch_80.png": {
       "file": "hero/hero_s0_flinch_80.png",
-      "name": "Hero Stage 0 Flinch (Front-Facing 80x80 Gold Visor)",
+      "name": "Hero Stage 0 Flinch (Spartan Rebreather 80x80)",
       "frameW": 80,
       "frameH": 80,
       "frames": 2,
+      "fps": 10,
+      "loop": false,
       "anchor": [
         40,
         72
-      ],
-      "fps": 10,
-      "loop": false
+      ]
     },
     "world/prop_sunken_wood_crate.png": {
       "file": "world/prop_sunken_wood_crate.png",
