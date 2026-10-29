@@ -3,6 +3,9 @@
 // A run's Anomaly is the frequency of its rarest feature among those subjects (design: docs/2026-10-28-rarity-and-recognition-design.md §3.2, §4.1).
 import { REACTIONS } from "./reactions.js";
 
+// Lab views that show rarity, so a table arriving late re-renders them (never the intake form, mid-signature).
+export const RARITY_VIEWS = new Set(["home", "report"]);
+
 export const CLASS_NAMES = ["Baseline", "Deviant", "Aberrant", "Anomaly", "Unclassified"];
 
 export const buildSignature = (ids) => [...new Set(ids)].sort().join("+");

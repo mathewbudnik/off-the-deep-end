@@ -71,3 +71,18 @@ test("the barcode and footer never overlap the discoveries line", async () => {
     assert.ok(barTop + 32 + 20 <= 596 - 14, "footer clear of the perforation");
   }
 });
+
+test("a transmit button shows the outcome and ignores taps while a share is pending (review: Important 4)", async () => {
+  const { bindTransmit } = await import("../src/ui/sharecard.js");
+  const listeners = {};
+  const button = { textContent: "TRANSMIT FILE", addEventListener: (t, fn) => { listeners[t] = fn; } };
+  let calls = 0, finish;
+  bindTransmit(button, () => { calls++; return new Promise((r) => { finish = r; }); });
+  listeners.click(); listeners.click();
+  assert.equal(calls, 1);
+  assert.equal(button.textContent, "SENDING…");
+  finish("copied"); await new Promise((r) => setTimeout(r, 0));
+  assert.equal(button.textContent, "COPIED");
+  listeners.click();
+  assert.equal(calls, 2);
+});

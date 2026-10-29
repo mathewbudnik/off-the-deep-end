@@ -51,3 +51,13 @@ test("recordDive fills in an Anomaly that arrived after the dive was filed", () 
   assert.equal(s.history().length, 1);
   assert.equal(s.history()[0].anomaly.cls, 3);
 });
+
+test("clearing an attempt also forgets that day's history record (review: Important 2)", () => {
+  const s = createStorage();
+  s.startAttempt("2026-10-28");
+  s.recordDive(run());
+  s.recordDive(run({ key: "2026-10-27", dive: 7 }));
+  s.clearAttempt("2026-10-28");
+  assert.equal(s.getAttempt("2026-10-28"), null);
+  assert.deepEqual(s.history().map((r) => r.key), ["2026-10-27"]);
+});

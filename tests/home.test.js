@@ -48,3 +48,10 @@ test("no emoji in any home copy", () => {
   for (const m of [homeModel({ todayKey: "2026-10-28", history: [], profile, now: new Date() }), homeModel({ todayKey: "2026-10-28", history: [r], profile, result: r, now: new Date() })])
     assert.ok(!EMOJI.test(JSON.stringify(m)));
 });
+
+test("rollover is detected from the day key, however late the tick lands (review: Critical 1)", async () => {
+  const { dayRolledOver } = await import("../src/ui/home.js");
+  assert.equal(dayRolledOver("2026-10-28", new Date(2026, 9, 28, 23, 59, 59)), false);
+  assert.equal(dayRolledOver("2026-10-28", new Date(2026, 9, 29, 0, 0, 25)), true); // a tick 25 s after midnight
+  assert.equal(dayRolledOver("2026-10-28", new Date(2026, 9, 29, 7, 0, 0)), true); // a phone woken in the morning
+});

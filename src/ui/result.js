@@ -13,6 +13,7 @@ import { getSheet } from "../render/assets.js";
 import { playStamp } from "../audio.js";
 import { createScene } from "./scene.js";
 import { INK, PAPER } from "./lab-type.css.js";
+import { bindTransmit } from "./transmit.js";
 
 export { formatTime };
 
@@ -273,12 +274,11 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   if (transmit) {
     const tx = el("button", "rp-act", "TRANSMIT", `border:3px solid ${INK.green};color:${INK.green};font-family:'Allerta Stencil',monospace;font-size:16px;letter-spacing:.1em;transform:rotate(-1.5deg)`);
     tx.setAttribute("aria-label", "Transmit the file (share)");
-    tx.addEventListener("click", async () => {
+    bindTransmit(tx, async () => {
       const text = shareText(result);
       const outcome = await share(text);
-      if (outcome === "cancelled") return;
-      tx.textContent = { shared: "SENT", copied: "COPIED", downloaded: "SAVED" }[outcome] || "FAILED";
-      if (outcome !== "failed" && onShare) onShare(text);
+      if (outcome !== "failed" && outcome !== "cancelled" && onShare) onShare(text);
+      return outcome;
     });
     acts.appendChild(tx);
   }

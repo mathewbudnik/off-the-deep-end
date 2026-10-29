@@ -63,7 +63,7 @@ const CSS = `
 .ar-label{position:absolute;left:8px;top:70px;width:36px;height:14px;font-family:'Special Elite',monospace;font-size:10px;line-height:14px;text-align:center}
 .ar-tag{background:#D9C39A;clip-path:polygon(14% 0,100% 0,100% 100%,14% 100%,0 50%);box-shadow:0 6px 0 #07060F55;box-sizing:border-box;padding:12px 16px 10px 64px;display:flex;flex-direction:column;
   font-family:'Special Elite',monospace;color:#2A2340;font-size:13px;line-height:1.4}
-.ar-pg{border:0;background:transparent;color:#C9B8FF;font-family:'Special Elite',monospace;font-size:14px;padding:4px 8px}
+.ar-pg{border:0;background:transparent;color:#C9B8FF;font-family:'Special Elite',monospace;font-size:14px;padding:4px 8px;min-width:44px;min-height:44px}
 .ar-pg:disabled{opacity:.3}`;
 let styled = false;
 function ensureCss() { if (styled) return; styled = true; const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }

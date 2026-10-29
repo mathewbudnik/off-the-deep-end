@@ -5,6 +5,8 @@
 import { BOSS_LAYERS, bossForDay } from "../bosses.js";
 import { diveNumber } from "../daily.js";
 import { msUntilNextDay, nextKey, streak } from "../journey.js";
+import { dayKey } from "../rng.js";
+import { bindTransmit } from "./transmit.js";
 import { getSheet } from "../render/assets.js";
 import { createScene } from "./scene.js";
 import { CRT, INK, PAPER } from "./lab-type.css.js";
@@ -18,6 +20,10 @@ export function countdownLabel(ms) {
   const mins = Math.max(0, Math.ceil(ms / 60000));
   return `${pad2(Math.floor(mins / 60))}:${pad2(mins % 60)}`;
 }
+
+// True once the local calendar day differs from the one the lab was drawn for. A key comparison, so a tick that
+// lands seconds (or hours, on a sleeping phone) after midnight still sees it.
+export const dayRolledOver = (todayKey, now) => dayKey(now) !== todayKey;
 
 export function outcomeLine(result) {
   if (!result) return "ABANDONED";
@@ -53,7 +59,8 @@ const CSS = `
 .hm-paper span{display:block}
 .hm-print{animation:hm-print .6s steps(12) both}
 @keyframes hm-print{from{clip-path:inset(100% 0 0 0);transform:translateY(40px) rotate(1.2deg)}to{transform:translateY(0) rotate(1.2deg)}}
-.hm-tx{background:transparent;color:${CRT};border:1px solid ${CRT};font-size:18px;line-height:17px;padding:0 3px}
+.hm-tx{position:relative;background:transparent;color:${CRT};border:1px solid ${CRT};font-size:18px;line-height:17px;padding:0 3px}
+.hm-tx::after{content:"";position:absolute;inset:-14px -8px}
 .hm-tx:active{background:${CRT};color:#06140F}
 .hm-crt{text-shadow:0 0 6px #5BE38A99}
 .hm-nixie{text-shadow:0 0 6px #FF8A1A,0 0 14px #FF8A1A88}`;
@@ -97,7 +104,7 @@ function diver(weapon) {
   return d;
 }
 
-// handlers: { weapon, onDive, onNotebook, onStats, onPractice, onHowTo, onTransmit, onOpenFile, onDayRollover, printFile }
+// handlers: { weapon, todayKey, onDive, onNotebook, onStats, onPractice, onHowTo, onTransmit, onOpenFile, onDayRollover, printFile }
 export function showHome(root, model, h = {}) {
   ensureCss();
   const m = model;
@@ -123,7 +130,16 @@ export function showHome(root, model, h = {}) {
   place(el("div", "", "PRACTICE", `${stencil};text-align:center;font-size:12px;letter-spacing:.06em;color:#F4E04D;opacity:${m.after ? 0.85 : 0.5}`), { x: 300, y: 404, w: 100 });
   if (!m.after) place(el("div", "", "after today's dive", `${hand};text-align:center;font-size:12px;line-height:12px;color:#F4E04D;opacity:.7`), { x: 314, y: 422, w: 76 });
 
-  let timer = null;
+  // Both states watch the calendar: after the dive the countdown runs; before it, DIVE must never start yesterday's dive.
+  let clock = null, rolled = false;
+  const check = () => {
+    if (clock) clock.textContent = countdownLabel(msUntilNextDay(new Date()));
+    if (!rolled && h.todayKey && dayRolledOver(h.todayKey, new Date())) { rolled = true; h.onDayRollover?.(); }
+  };
+  const timer = setInterval(check, 30000);
+  const onWake = () => { if (globalThis.document?.visibilityState !== "hidden") check(); };
+  globalThis.document?.addEventListener?.("visibilitychange", onWake);
+  globalThis.window?.addEventListener?.("focus", onWake);
   if (!m.after) {
     for (let i = 0; i < 6; i++) {
       const r = 5 + ((i * 3) % 6);
@@ -138,21 +154,16 @@ export function showHome(root, model, h = {}) {
     dive.setAttribute("aria-label", "Release the subject and begin today's dive");
     dive.addEventListener("click", () => h.onDive?.());
     place(dive, { x: 266, y: 726, w: 76, h: 76 });
-    place(hit("How to play", h.onHowTo), { x: 206, y: 804, w: 58, h: 40 });
+    place(hit("How to play", h.onHowTo), { x: 202, y: 798, w: 64, h: 46 });
     place(el("div", "", "how to?", `${hand};font-size:15px;color:#3A2A00;pointer-events:none`), { x: 212, y: 812, rot: 8 });
   } else {
     place(el("div", "", "NEXT DIVE", `${stencil};text-align:center;font-size:11px;letter-spacing:.1em;color:#F4F1E8;opacity:.75`), { x: 16, y: 188, w: 100 });
-    const clock = place(el("div", "hm-nixie", m.countdown, `${crt};text-align:center;font-size:42px;line-height:48px;letter-spacing:.06em;color:#FFB36B`), { x: 16, y: 206, w: 100 });
-    timer = setInterval(() => {
-      const left = msUntilNextDay(new Date());
-      clock.textContent = countdownLabel(left);
-      if (left <= 1000) { clearInterval(timer); h.onDayRollover?.(); }
-    }, 30000);
+    clock = place(el("div", "hm-nixie", m.countdown, `${crt};text-align:center;font-size:42px;line-height:48px;letter-spacing:.06em;color:#FFB36B`), { x: 16, y: 206, w: 100 });
     place(el("div", "", "VACANT", `${type};padding:3px 10px;background:#F4F1E8D9;color:#07060F;font-size:15px;letter-spacing:.1em`), { x: 150, y: 300, rot: 3 });
     const con = el("div", "hm-crt", null, `${crt};font-size:18px;line-height:19px;color:${CRT}`);
     const tx = el("button", "hm-tx", "TRANSMIT FILE", crt);
     tx.setAttribute("aria-label", "Transmit today's file (share)");
-    tx.addEventListener("click", () => h.onTransmit?.());
+    if (h.onTransmit) bindTransmit(tx, h.onTransmit);
     con.append(`> DIVE ${pad3(m.file?.dive ?? m.dive)} FILED`, el("br"), `> ${m.outcomeLine}`, el("br"), "> ");
     if (m.file) con.appendChild(tx);
     place(con, { x: 22, y: 730, w: 184 });
@@ -169,7 +180,7 @@ export function showHome(root, model, h = {}) {
     }
     place(el("div", "", m.teaser, `${hand};font-size:12px;line-height:12px;color:#3A2A00`), { x: 208, y: 808, w: 60, rot: 8 });
   }
-  return { destroy() { clearInterval(timer); scene.destroy(); } };
+  return { destroy() { clearInterval(timer); globalThis.document?.removeEventListener?.("visibilitychange", onWake); globalThis.window?.removeEventListener?.("focus", onWake); scene.destroy(); } };
 }
 
 const pad3 = (n) => String(n ?? 0).padStart(3, "0");

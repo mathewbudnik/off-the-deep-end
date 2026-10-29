@@ -101,6 +101,8 @@ export function createStorage(backend) {
     clearAttempt(key) {
       memory.delete(key);
       try { backend?.removeItem(PREFIX + key); } catch { /* memory copy is already gone */ }
+      const list = readRaw("history", []);
+      if (list.some((r) => r.key === key)) write("history", list.filter((r) => r.key !== key)); // else the lab still reads the day as dived
     },
   };
 }

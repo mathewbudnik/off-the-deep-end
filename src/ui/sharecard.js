@@ -9,6 +9,7 @@ import { WEAPON_NAMES } from "../shots.js";
 import { FINAL_TIER } from "../waves.js";
 import { formatTime } from "./lab.js";
 import { defaultShare, shareText } from "./result.js";
+export { bindTransmit } from "./transmit.js";
 
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 const ROMAN = ["I", "II", "III", "IV", "V"];

@@ -9,6 +9,7 @@ import { formatTime } from "./lab.js";
 import { createScene } from "./scene.js";
 import { CRT } from "./lab-type.css.js";
 import { ROMAN } from "./home.js";
+import { bindTransmit } from "./transmit.js";
 
 const DEPTH = [["f2", "FL2"], ["f3", "FL3"], ["f4", "FL4"], ["f5", "FL5"], ["boss", "BOSS"], ["clear", "CLEAR"]];
 const STRAIN_LABEL = { sentinel: "SENTINEL", hive_mother: "HIVE MOTHER", prism_core: "PRISM CORE" };
@@ -56,7 +57,8 @@ const CSS = `
 .st-rule{margin:6px 0;border-top:1px dashed #2F8F57}
 .st-row{display:flex;justify-content:space-between;gap:8px}
 .st-hi{color:#B6FFD0}
-.st-cmd{background:transparent;border:0;color:#B6FFD0;font:inherit;padding:2px 4px}
+.st-cmd{position:relative;background:transparent;border:0;color:#B6FFD0;font:inherit;padding:2px 4px}
+.st-cmd::after{content:"";position:absolute;inset:-12px -4px}
 .st-cmd:active,.st-cmd:focus-visible{background:${CRT};color:#06140F}
 .st-blink{animation:st-blink 1s steps(1) infinite}
 @keyframes st-blink{50%{opacity:0}}`;
@@ -120,7 +122,9 @@ export function showStats(root, m, h = {}) {
   for (const [k, label, fn] of [["n", "[N] NOTEBOOK", h.onNotebook], ["s", "[S] SHARE", h.onShare], ["l", "[L] LAB", h.onLab]]) {
     const b = el("button", "st-cmd", label);
     b.setAttribute("aria-label", label.slice(4).toLowerCase());
-    if (fn) b.addEventListener("click", fn); else b.disabled = true;
+    if (!fn) b.disabled = true;
+    else if (k === "s") bindTransmit(b, fn);
+    else b.addEventListener("click", fn);
     cmds.appendChild(b);
     keys[k] = fn;
   }

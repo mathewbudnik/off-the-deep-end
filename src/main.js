@@ -19,7 +19,7 @@ import { showStats, statsModel } from "./ui/stats.js";
 import { archiveModel, showArchive } from "./ui/archive.js";
 import { showIntake } from "./ui/intake.js";
 import { COACH_START, coachState, showCoaching } from "./ui/coaching.js";
-import { anomalyFor, loadRarity } from "./rarity.js";
+import { anomalyFor, loadRarity, RARITY_VIEWS } from "./rarity.js";
 import { isPracticeKey, practiceKey } from "./practice.js";
 import { ensureLabType } from "./ui/lab-type.css.js";
 import { showBriefing } from "./ui/briefing.js";
@@ -54,7 +54,7 @@ if (!practice) loadRarity(key).then((t) => {
   rarity = t;
   const a = game.result && !game.result.anomaly ? anomalyFor(game.result, t) : null; // a dive filed before its table loaded
   if (a) { game.result.anomaly = a; storage.saveResult(key, game.result); storage.recordDive(game.result); }
-  if (labView) { shown = null; sync(); }
+  if (RARITY_VIEWS.has(labView)) { shown = null; sync(); }
 });
 const hints = createHintQueue(document.getElementById("ui"), storage);
 const music = createMusic("audio/theme.m4a");
@@ -211,7 +211,7 @@ function showLabHome() {
     onHowTo: () => { labView = "howto"; sync(); },
     onPractice: () => { location.href = `${location.pathname}?${sim ? "sim&" : ""}practice=${practiceKey(Math.random)}`; },
     onTransmit: transmit,
-    onDayRollover: () => location.reload(),
+    todayKey: key, onDayRollover: () => location.reload(),
   });
 }
 

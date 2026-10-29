@@ -72,3 +72,9 @@ test("buildTable is deterministic for a key", () => {
   assert.equal(a.n, 3);
   assert.equal(Object.values(a.builds).reduce((x, y) => x + y, 0), 3);
 });
+
+test("a late table only rebuilds screens that show rarity (review: Important 3)", async () => {
+  const { RARITY_VIEWS } = await import("../src/rarity.js");
+  assert.ok(RARITY_VIEWS.has("home") && RARITY_VIEWS.has("report"));
+  for (const v of ["intake", "howto", "stats", "archive"]) assert.ok(!RARITY_VIEWS.has(v), v);
+});
