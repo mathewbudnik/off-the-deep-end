@@ -1,13 +1,18 @@
-// Result screen and the shareable text. No DOM access at import time.
+// Result screen (the autopsy report: a typed sheet on a clipboard, layout docs/mockups/2026-10-28-lab-screens/boards/Autopsy*.dc.html)
+// and the shareable text. No DOM access at import time.
 import { getAugment } from "../augments.js";
 import { BOSS_LAYERS, bossForDay } from "../bosses.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENTS, calculateDamage } from "../elements.js";
-import { PALETTE } from "../render/palette.js";
+import { REACTIONS } from "../reactions.js";
+import { foundByPct } from "../rarity.js";
+import { hash } from "../rng.js";
 import { FINAL_TIER } from "../waves.js";
-import { ensureStyle, h, formatTime, iconEl } from "./lab.js";
+import { formatTime, iconEl } from "./lab.js";
 import { WEAPON_NAMES } from "../shots.js";
 import { getSheet } from "../render/assets.js";
-import { showWeb } from "./web.js";
+import { playStamp } from "../audio.js";
+import { createScene } from "./scene.js";
+import { INK, PAPER } from "./lab-type.css.js";
 
 export { formatTime };
 
@@ -94,109 +99,198 @@ export async function defaultShare(text) {
   return "failed";
 }
 
-const CSS = `
-.dl-res{gap:12px;padding-top:28px;padding-bottom:28px}
-.dl-res > *{opacity:0;animation:dl-res-in .45s ease-out forwards}
-@keyframes dl-res-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-.dl-stamp{font-size:clamp(26px,8vw,40px);letter-spacing:.08em;padding:6px 16px;border:4px solid currentColor;transform:rotate(-4deg);margin:4px auto 0;
-  text-shadow:2px 2px 0 ${PALETTE.ink};box-shadow:3px 3px 0 ${PALETTE.ink};animation:dl-stamp .5s cubic-bezier(.2,1.6,.4,1) forwards!important}
-@keyframes dl-stamp{0%{opacity:0;transform:rotate(-4deg) scale(2.2)}100%{opacity:1;transform:rotate(-4deg) scale(1)}}
-.dl-res-sub{font-size:13px;color:${PALETTE.term.dim};letter-spacing:.06em}
-.dl-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;max-width:420px}
-.dl-tile{background:${PALETTE.world.plate};border:2px solid ${PALETTE.term.dim};padding:8px 4px;text-align:center;box-shadow:2px 2px 0 ${PALETTE.ink}}
-.dl-tile b{display:block;font-size:20px;color:${PALETTE.term.text}}
-.dl-tile span{font-size:10px;color:${PALETTE.term.dim};letter-spacing:.05em}
-.dl-tile img{height:20px;image-rendering:pixelated;display:block;margin:2px auto 0}
-.dl-sec{width:100%;max-width:420px;text-align:left}
-.dl-sec-h{font-size:12px;color:${PALETTE.term.dim};letter-spacing:.08em;margin-bottom:6px}
-.dl-strip{display:flex;flex-wrap:wrap;gap:6px}
-.dl-strip .dl-pip{display:flex;flex-direction:column;align-items:center;gap:2px}
-.dl-pips{font-size:8px;color:${PALETTE.hope.peach};letter-spacing:1px}
-.dl-layers{display:flex;gap:6px}
-.dl-layer{flex:1;padding:8px 4px;text-align:center;border:2px solid;box-shadow:2px 2px 0 ${PALETTE.ink};font-size:13px}
-.dl-layer small{display:block;font-size:10px;margin-top:3px}
-.dl-layer.hit{border-color:${PALETTE.hope.peach};color:${PALETTE.hope.peach};background:${PALETTE.hope.peach}1A}
-.dl-layer.miss{border-color:${PALETTE.term.dim};color:${PALETTE.term.dim}}
-.dl-chips{display:flex;flex-wrap:wrap;gap:6px}
-.dl-chip{padding:5px 10px;border:2px solid ${PALETTE.hope.orange};color:${PALETTE.hope.orange};font-size:13px;box-shadow:2px 2px 0 ${PALETTE.ink}}
-.dl-res .dl-pre{font-size:13px;line-height:1.5}`;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const ROMAN = ["I", "II", "III", "IV", "V"];
+const NEW_TO_SCIENCE_PCT = 5; // rarity note §3.3
+const sentence = (s) => s[0] + s.slice(1).toLowerCase();
+const strongVs = (layer) => Object.values(ELEMENTS).find((el) => el !== ELEMENTS.KINETIC && calculateDamage(el, layer, 1).isStrong);
 
-function addStyle() {
-  if (document.getElementById?.("dl-res-style")) return;
-  const st = h("style"); st.id = "dl-res-style"; st.textContent = CSS;
-  document.head.appendChild(st);
+// Dr. V's sign-off, one per day (hash of the key): three for a death, three for a clear.
+const SIGNOFF_LOSS = [
+  "Subject held longer than the last one. Promising. Re-release tomorrow.",
+  "Specimen is still in there. So is our interest. Same time tomorrow.",
+  "Notes taken. Mostly about what not to do. Rest the subject.",
+];
+const SIGNOFF_CLEAR = [
+  "Subject returned on its own. This was not in the protocol. Double the dose.",
+  "Specimen neutralised. I have stopped pretending this is luck.",
+  "Clean work. Unsettlingly clean. File it before anyone asks questions.",
+];
+
+// opts: { subject, discoveries, table? }. Old saved results (no layersBroken / reactionIds / stats) still read.
+export function reportModel(result, { subject, table = null } = {}) {
+  const st = result.stats ?? {};
+  const [, m, d] = result.key.split("-");
+  const layers = BOSS_LAYERS[bossForDay(result.key)];
+  const verdicts = layerVerdicts(result);
+  const broken = result.layersBroken ?? (result.cleared ? 3 : 0);
+  const layerRows = layers.map((layer, i) => ({
+    name: cap(layer), state: i < broken ? "countered" : i === broken ? "resisted" : "not reached", by: verdicts[i].by,
+  }));
+  const need = !result.cleared && broken < 3 ? strongVs(layers[broken]) : null;
+  const ids = result.reactionIds ?? REACTIONS.filter((r) => (result.reactions ?? []).includes(r.name)).map((r) => r.id);
+  const lines = result.cleared ? SIGNOFF_CLEAR : SIGNOFF_LOSS;
+  return {
+    stamp: result.cleared ? "NEUTRALISED" : "TERMINATED",
+    header: { dive: result.dive ?? null, date: `${Number(d)} ${MONTHS[Number(m) - 1]}`, subject },
+    strain: STRAIN_NAMES[bossForDay(result.key)],
+    fields: [
+      result.cleared ? ["Outcome", "Specimen down"] : ["Cause", `Floor ${Math.min(result.tierReached, FINAL_TIER)} of ${FINAL_TIER}`],
+      ["Time in water", formatTime(result.clearTime ?? st.time ?? 0)],
+      ["Confirmed kills", st.kills != null ? String(st.kills) : "–"],
+      ["Issued weapon", sentence(WEAPON_NAMES[st.weapon] ?? WEAPON_NAMES.dart)],
+    ],
+    layers: layerRows,
+    margin: result.cleared ? "all three. textbook." : need ? `needed ${need.toLowerCase()} for the ${layers[broken].toLowerCase()}` : "",
+    mutations: [...result.build],
+    levels: st.levels ?? {},
+    reactions: ids.map((id) => ({ name: (REACTIONS.find((r) => r.id === id)?.name ?? id).toUpperCase(), newToScience: table ? foundByPct(id, table) < NEW_TO_SCIENCE_PCT : false })),
+    anomaly: result.anomaly ? { name: result.anomaly.name.toUpperCase(), cls: ROMAN[result.anomaly.cls - 1], oneIn: result.anomaly.oneIn } : null,
+    signoff: `${lines[hash(result.key) % lines.length]} — Dr. V`,
+  };
 }
 
-const tile = (value, label, img) => {
-  const t = h("div", "dl-tile");
-  if (img) { const i = h("img"); i.src = img; i.alt = ""; t.appendChild(i); }
-  t.append(h("b", "", String(value)), h("span", "", label));
-  return t;
-};
-const section = (title, ...kids) => { const s = h("div", "dl-sec"); s.append(h("div", "dl-sec-h", title), ...kids); return s; };
+const CSS = `
+.rp-sheet{background-color:${PAPER.report};background-image:repeating-linear-gradient(180deg,transparent 0 21px,#D9D3E61A 21px 22px);box-shadow:3px 5px 0 #07060F66;
+  box-sizing:border-box;padding:18px 20px 14px 34px;display:flex;flex-direction:column;font-family:'Special Elite',monospace;color:#2A2340;font-size:13px;line-height:1.38;overflow-x:hidden}
+.rp-lead{flex:1;border-bottom:2px dotted #B9B2C8;margin:0 6px 4px}
+.rp-row{display:flex;align-items:flex-end}
+.rp-h{margin-top:8px;font-size:11px;letter-spacing:.1em;color:#6B6480}
+.rp-hand{font-family:'Gochi Hand',cursive;color:#2F5BD9}
+.rp-stamp{font-family:'Allerta Stencil',monospace;letter-spacing:.08em;animation:rp-thump .18s ease-out both}
+@keyframes rp-thump{from{transform:rotate(-11deg) scale(1.6);opacity:0}to{transform:rotate(-11deg) scale(1);opacity:.85}}
+.rp-act{flex:1;height:46px;display:flex;align-items:center;justify-content:center;background:transparent}
+.rp-act:active{background:#2A23400F}
+.rp-sticker{padding:4px;background:#FFFFFF;box-shadow:1px 2px 0 #07060F33}`;
+let styled = false;
+function ensureCss() { if (styled) return; styled = true; const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
 
-// onReset (playtest builds only) adds a "Reset run" button that replays the day.
-export function showResult(root, result, { onShare, onReset, note, share = defaultShare } = {}) {
-  ensureStyle(); addStyle();
-  const screen = h("div", "dl dl-res");
-  // Opaque and scrollable: the frozen fight must not show through.
-  Object.assign(screen.style, { justifyContent: "safe center", background: PALETTE.term.panel, overflowY: "auto" });
-  const text = shareText(result), st = result.stats ?? {};
-  const btn = h("button", "dl-btn", "Share");
-  if (note) screen.append(h("div", "dl-title", note));
-  screen.append(h("div", "dl-res-sub", `DAILY LAB #${result.dive ?? result.key} · ${result.cleared ? "SPECIMEN DEFEATED" : "DAILY AUTOPSY"}`));
-  const stamp = h("div", "dl-title dl-stamp", result.cleared ? "SOLVED" : "TERMINATED");
-  stamp.style.color = result.cleared ? PALETTE.hero.hi : PALETTE.danger;
-  screen.appendChild(stamp);
-  const gun = getSheet(`hero/hero_weapon_${{ pistol: "plasma_pistol", rifle: "plasma_rifle", shotgun: "trench_shotgun" }[st.weapon] ?? "dartgun"}`)?.img?.src;
-  const tiles = h("div", "dl-tiles");
-  tiles.append(
-    tile(result.cleared ? "6/6" : `${Math.min(result.tierReached, FINAL_TIER)}/${FINAL_TIER}`, "FLOOR"),
-    tile(formatTime(result.clearTime ?? st.time ?? 0), "TIME"),
-    tile(st.kills ?? "–", "KILLS"),
-    tile((WEAPON_NAMES[st.weapon] ?? "DART GUN").split(" ").pop(), "GUN", gun),
-  );
-  screen.appendChild(tiles);
-  if (result.build.length) {
-    const strip = h("div", "dl-strip");
-    for (const id of result.build) {
-      const a = getAugment(id); if (!a) continue;
-      const cell = h("div", "dl-pip"), lvl = st.levels?.[id] ?? 1;
-      cell.title = a.name;
-      cell.append(iconEl(id, a.tier, 1), h("div", "dl-pips", "■".repeat(lvl)));
-      strip.appendChild(cell);
+function el(tag, cls, text, style) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  if (style) e.style.cssText = style;
+  return e;
+}
+
+// The day's specimen in a paper-clipped polaroid, named in handwriting; crossed out in red pen after a clear.
+function polaroid(strain, cleared) {
+  const p = el("div", "", null, "position:relative;flex:none;width:96px;padding:6px 6px 5px;background:#FFFFFF;box-shadow:2px 3px 0 #07060F33;transform:rotate(4deg)");
+  const photo = el("div", "", null, "height:78px;background:#0E0C26;background-repeat:no-repeat;background-position:center;image-rendering:pixelated");
+  photo.setAttribute("role", "img");
+  photo.setAttribute("aria-label", `Photo of today's specimen, ${strain.toLowerCase()}${cleared ? ", crossed out" : ""}`);
+  const sh = getSheet("mutants/boss_amalgam_idle");
+  if (sh?.img?.src) Object.assign(photo.style, { backgroundImage: `url(${sh.img.src})`, backgroundSize: `${(sh.img.width / sh.frameW) * 74}px 74px`, backgroundPosition: "left center", filter: cleared ? "grayscale(0.6)" : "" });
+  p.appendChild(photo);
+  p.appendChild(el("div", "rp-hand", strain.toLowerCase().replace(/^the (\w)/, (_, c) => "the " + c.toUpperCase()), "margin-top:4px;text-align:center;font-size:15px;color:#2A2340"));
+  if (cleared) p.insertAdjacentHTML?.("beforeend", `<svg width="98" height="92" viewBox="0 0 98 92" aria-hidden="true" style="position:absolute;left:0;top:0"><path d="M8 8 L90 84 M88 10 L10 82" stroke="${INK.red}" stroke-width="4" stroke-linecap="round" opacity=".85"/></svg>`);
+  return p;
+}
+
+// The subject's intake signature, small, in blue ink (strokes are in the 252x92 signature box).
+function signature(strokes) {
+  const d = strokes.map((s) => "M" + s.map((pt) => pt[0] + " " + pt[1]).join(" L")).join(" ");
+  const box = el("span", "", null, "position:absolute;right:18px;top:20px;width:72px;height:26px;transform:rotate(-4deg)");
+  box.innerHTML = `<svg width="72" height="26" viewBox="0 0 252 92" aria-label="Subject signature"><path d="${d}" fill="none" stroke="${INK.blue}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  return box;
+}
+
+// opts: { subject, signature, discoveries, table, onShare, onBack, onReset, transmit = true, share = defaultShare }
+export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare } = {}) {
+  ensureCss();
+  const m = reportModel(result, { subject, discoveries, table });
+  const scene = createScene(root, { art: "ui/scenes/desk.png", label: "Autopsy report" });
+  const sheet = el("div", "rp-sheet");
+  sheet.style.overflowY = "auto";
+  scene.place(sheet, { x: 28, y: 58, w: 334, h: 760, rot: -0.6 });
+  sheet.appendChild(el("div", "", null, "position:absolute;left:22px;top:0;bottom:0;width:2px;background:#E8A3AE88"));
+  sheet.append(el("div", "", "STATION 4 · CONTAINMENT LAB", "font-size:10px;letter-spacing:.12em;color:#6B6480"), el("div", "", "AUTOPSY REPORT", "margin-top:2px;font-size:22px;letter-spacing:.04em"));
+  const sub = el("div", "", `Dive ${String(m.header.dive ?? "").padStart(3, "0")} · ${m.header.date} · Subject ${m.header.subject}`, "font-size:12px;color:#4A4360");
+  if (sig?.length) sheet.appendChild(signature(sig)); // signed beside the title
+  sheet.appendChild(sub);
+
+  const top = el("div", "", null, "margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:10px");
+  const ink = result.cleared ? INK.green : "#C0283E";
+  top.append(el("div", "rp-stamp", m.stamp, `flex:none;padding:2px 8px;border:3px solid ${ink};color:${ink};font-size:22px`), polaroid(m.strain, result.cleared));
+  sheet.appendChild(top);
+  setTimeout(() => playStamp(), 0);
+
+  const fields = el("div", "", null, "margin-top:8px;display:flex;flex-direction:column;gap:2px");
+  for (const [k, v] of m.fields) { const r = el("div", "rp-row"); r.append(el("span", "", k), el("span", "rp-lead"), el("span", "", v)); fields.appendChild(r); }
+  sheet.appendChild(fields);
+
+  sheet.appendChild(el("div", "rp-h", "SPECIMEN LAYERS"));
+  const lay = el("div", "", null, "margin-top:2px;white-space:pre");
+  lay.textContent = m.layers.map((l) => `[${l.state === "countered" ? "X" : "  "}] ${l.name} · ${l.state}${l.state === "countered" && l.by.length ? ", " + l.by.join(" + ") : ""}`).join("\n");
+  sheet.appendChild(lay);
+  if (m.margin) sheet.appendChild(el("div", "rp-hand", m.margin, "margin-top:2px;text-align:right;font-size:15px;line-height:1.1;transform:rotate(-2deg)"));
+
+  if (m.mutations.length) {
+    sheet.appendChild(el("div", "rp-h", `MUTATIONS LOGGED (${m.mutations.length})`));
+    const row = el("div", "", null, "margin-top:6px;display:flex;flex-wrap:wrap;gap:6px");
+    m.mutations.forEach((id, i) => {
+      const a = getAugment(id); if (!a) return;
+      const s = el("div", "rp-sticker", null, `transform:rotate(${[-3, 2, -1, 3, -2][i % 5]}deg)`);
+      s.title = a.name;
+      s.setAttribute("aria-label", a.name);
+      s.appendChild(iconEl(id, a.tier, 1));
+      row.appendChild(s);
+    });
+    sheet.appendChild(row);
+  }
+
+  if (m.reactions.length) {
+    sheet.appendChild(el("div", "rp-h", "REACTIONS OBSERVED"));
+    for (const r of m.reactions) {
+      const line = el("div", "", null, "position:relative;margin-top:4px;display:flex;align-items:center;gap:12px");
+      const name = el("span", "", r.name, "position:relative;padding:2px 6px");
+      line.appendChild(name);
+      if (r.newToScience) {
+        name.appendChild(el("span", "", null, `position:absolute;left:-6px;right:-6px;top:-5px;bottom:-5px;border:2px solid #C0283E;border-radius:50%;transform:rotate(-4deg);pointer-events:none`));
+        line.appendChild(el("span", "rp-hand", "new to science!", "font-size:16px;color:#C0283E;transform:rotate(-3deg)"));
+      }
+      sheet.appendChild(line);
     }
-    screen.appendChild(section(`MUTATIONS (${result.build.length})`, strip));
   }
-  const a = autopsy(result), layers = h("div", "dl-layers");
-  for (const v of layerVerdicts(result)) {
-    const c = h("div", `dl-layer ${v.by.length ? "hit" : "miss"}`, v.layer);
-    c.appendChild(h("small", "", v.by.length ? `COUNTERED · ${v.by.join(" + ")}` : "RESISTED"));
-    layers.appendChild(c);
-  }
-  screen.appendChild(section(`${a.strain} · WEAK TO ${a.counter.join(" + ").toUpperCase()}`, layers));
-  if (!result.cleared) screen.appendChild(h("div", "dl-pre", autopsyText(result)));
-  if (result.reactions && result.reactions.length) {
-    const chips = h("div", "dl-chips");
-    chips.append(...result.reactions.map((n) => h("div", "dl-chip dl-react", n)));
-    screen.appendChild(section("REACTIONS FOUND", chips));
-  }
-  if (result.path) { const web = section("YOUR PATH"); showWeb(web, result); screen.appendChild(web); } // older saved results have no path
-  screen.appendChild(h("div", "dl-pre", text));
-  screen.appendChild(btn);
-  if (onReset) {
-    const reset = h("button", "dl-btn", "Reset run");
-    reset.addEventListener("click", onReset);
-    screen.appendChild(reset);
-  }
-  [...screen.children].forEach((el, i) => { if (!el.classList?.contains("dl-stamp")) el.style.animationDelay = `${0.08 * i}s`; });
-  root.appendChild(screen);
 
-  btn.addEventListener("click", async () => {
-    const outcome = await share(text);
-    if (outcome === "cancelled") return;
-    btn.textContent = { shared: "Shared!", copied: "Copied!" }[outcome] || "Copy failed";
-    if (outcome !== "failed" && onShare) onShare(text);
-  });
-  return { destroy: () => screen.remove() };
+  if (m.anomaly) {
+    const a = el("div", "", null, "margin-top:10px;display:flex;align-items:center;gap:12px");
+    a.append(el("div", "", `${m.anomaly.name} · ${m.anomaly.cls}`, `flex:none;white-space:nowrap;padding:3px 10px;border:3px double ${INK.purple};color:${INK.purple};font-family:'Allerta Stencil',monospace;font-size:17px;letter-spacing:.06em;transform:rotate(-4deg)`));
+    const t = el("div", "", null, "font-size:12px;line-height:1.3");
+    t.append(`Anomaly class ${m.anomaly.cls}`, el("br"), `rarer than 1 in ${m.anomaly.oneIn.toLocaleString("en-US")} subjects`);
+    a.appendChild(t);
+    sheet.appendChild(a);
+  }
+
+  sheet.appendChild(el("div", "rp-hand", m.signoff, "margin-top:6px;font-size:14px;line-height:1.2;transform:rotate(-1deg)"));
+
+  const acts = el("div", "", null, "margin-top:auto;padding-top:8px;display:flex;gap:10px;flex-wrap:wrap");
+  if (transmit) {
+    const tx = el("button", "rp-act", "TRANSMIT", `border:3px solid ${INK.green};color:${INK.green};font-family:'Allerta Stencil',monospace;font-size:16px;letter-spacing:.1em;transform:rotate(-1.5deg)`);
+    tx.setAttribute("aria-label", "Transmit the file (share)");
+    tx.addEventListener("click", async () => {
+      const text = shareText(result);
+      const outcome = await share(text);
+      if (outcome === "cancelled") return;
+      tx.textContent = { shared: "SENT", copied: "COPIED" }[outcome] || "FAILED";
+      if (outcome !== "failed" && onShare) onShare(text);
+    });
+    acts.appendChild(tx);
+  }
+  if (onBack) {
+    const back = el("button", "rp-act", "back to lab", "border:2px dashed #6B6480;color:#4A4360;font-family:'Special Elite',monospace;font-size:14px");
+    back.addEventListener("click", onBack);
+    acts.appendChild(back);
+  }
+  if (onReset) {
+    const reset = el("button", "rp-act", "Reset run", "flex-basis:100%;height:32px;border:1px dotted #6B6480;color:#6B6480;font-family:'IBM Plex Mono',monospace;font-size:11px");
+    reset.addEventListener("click", onReset);
+    acts.appendChild(reset);
+  }
+  sheet.appendChild(acts);
+
+  // The clip and the red pen sit above the paper.
+  const topArt = el("div", "", null, "pointer-events:none;background:url(assets/ui/scenes/desk_top.png) 0 0/390px 844px no-repeat;image-rendering:pixelated");
+  scene.place(topArt, { x: 0, y: 0, w: 390, h: 844 });
+  return { destroy: () => scene.destroy() };
 }

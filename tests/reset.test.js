@@ -46,7 +46,8 @@ test("showResult adds a working Reset run button only when onReset is given", as
   t.after(() => { if (prev) Object.defineProperty(globalThis, "document", prev); else delete globalThis.document; });
   const { showResult } = await import("../src/ui/result.js");
   const result = { key: KEY, build: [], tierReached: 2, cleared: false, path: [] };
-  const buttons = (root) => root.children[0].children.filter((c) => c.tagName === "button").map((b) => b.textContent);
+  const all = (el) => [el, ...el.children.flatMap((c) => (typeof c === "object" ? all(c) : []))];
+  const buttons = (root) => all(root).filter((c) => c.tagName === "button").map((b) => b.textContent);
 
   const plain = new El("main");
   showResult(plain, result);
@@ -55,7 +56,7 @@ test("showResult adds a working Reset run button only when onReset is given", as
   let resets = 0;
   const root = new El("main");
   showResult(root, result, { onReset: () => resets++ });
-  const reset = root.children[0].children.find((c) => c.tagName === "button" && c.textContent === "Reset run");
+  const reset = all(root).find((c) => c.tagName === "button" && c.textContent === "Reset run");
   assert.ok(reset);
   reset.listeners.click();
   assert.equal(resets, 1);

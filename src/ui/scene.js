@@ -21,12 +21,12 @@ export function createScene(root, { art = null, label = "" } = {}) {
   if (art) stage.style.backgroundImage = `url(assets/${art})`;
   wrap.appendChild(stage);
   root.appendChild(wrap);
+  const win = globalThis.window; // absent in the DOM-less tests
   const fit = () => {
-    const { scale, left, top } = fitScale(window.innerWidth, window.innerHeight);
+    const { scale, left, top } = fitScale(win.innerWidth, win.innerHeight);
     Object.assign(stage.style, { left: left + "px", top: top + "px", transform: `scale(${scale})` });
   };
-  fit();
-  window.addEventListener("resize", fit);
+  if (win) { fit(); win.addEventListener("resize", fit); }
   // Places el at design-pixel coordinates; rot in degrees.
   function place(el, { x, y, w, h, rot } = {}) {
     Object.assign(el.style, { position: "absolute", left: x + "px", top: y + "px" });
@@ -36,5 +36,5 @@ export function createScene(root, { art = null, label = "" } = {}) {
     stage.appendChild(el);
     return el;
   }
-  return { stage, place, destroy() { window.removeEventListener("resize", fit); wrap.remove(); } };
+  return { stage, place, destroy() { win?.removeEventListener("resize", fit); wrap.remove(); } };
 }

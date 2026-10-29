@@ -39,7 +39,12 @@ const game = createGame(key, storage);
 // Journey: a dive already on file (also from before history existed) is recorded; the day's rarity table loads in the background.
 if (game.result) { storage.recordDive(game.result); storage.logDiscoveries(game.result); }
 let rarity = null;
-loadRarity(key).then((t) => { rarity = t; if (labView === "home") { shown = null; sync(); } });
+loadRarity(key).then((t) => {
+  rarity = t;
+  const a = game.result && !game.result.anomaly ? anomalyFor(game.result, t) : null; // a dive filed before its table loaded
+  if (a) { game.result.anomaly = a; storage.saveResult(key, game.result); }
+  if (labView) { shown = null; sync(); }
+});
 const hints = createHintQueue(document.getElementById("ui"), storage);
 const music = createMusic("audio/theme.m4a");
 
@@ -127,7 +132,7 @@ function sync() {
   if (shown === "home") {
     screen = showLabHome();
   } else if (shown === "report") {
-    screen = showResult(ui, game.result, { onReset, onBack: () => { labView = "home"; sync(); } });
+    screen = showReport();
   } else if (shown === "briefing") {
     screen = showBriefing(ui, game.day, () => { game.dive(); sync(); });
   } else if (shown === "lab") {
@@ -142,7 +147,7 @@ function sync() {
     screen = showFinalChoice(ui, (cont) => { game.chooseEndless(cont); sync(); });
   } else if (shown === "result") {
     fileResult(game.result);
-    screen = showResult(ui, game.result, { onReset, onBack: () => { labView = "home"; sync(); } });
+    screen = showReport();
   } else if (shown === "locked") {
     screen = showLocked();
   }
@@ -159,9 +164,14 @@ function fileResult(result) {
   storage.logDiscoveries(result);
 }
 
+function showReport() {
+  const p = storage.getProfile();
+  return showResult(ui, game.result, { subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, onReset, onBack: () => { labView = "home"; sync(); } });
+}
+
 function showLabHome() {
   const model = homeModel({ todayKey: key, history: storage.history(), profile: storage.getProfile(), result: game.result,
-    anomaly: game.result?.anomaly ?? anomalyFor(game.result ?? {}, game.result ? rarity : null), spent: game.state === "locked" || game.state === "result", now: new Date() });
+    anomaly: game.result?.anomaly ?? null, spent: game.state === "locked" || game.state === "result", now: new Date() });
   const printed = !storage.hintSeen("file:" + key);
   if (model.after && model.file) storage.markHint("file:" + key);
   return showHome(ui, model, {

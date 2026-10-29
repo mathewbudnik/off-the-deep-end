@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { bossForDay } from "../src/bosses.js";
 import { AUGMENT_ELEMENT_MAP } from "../src/elements.js";
 
-const { autopsy, autopsyText, shareText } = await import("../src/ui/result.js");
+const { autopsy, autopsyText, shareText, reportModel } = await import("../src/ui/result.js");
 
 // 2026-01-01 is rotation day 0 -> sentinel, then hive_mother, prism_core.
 test("autopsy reveals the day's strain, its layers and the intended counter", () => {
@@ -52,24 +52,66 @@ test("shareText falls back to the key when result.dive is missing", () => {
   assert.ok(shareText({ key: "2026-01-01", build: [], tierReached: 6, cleared: true, clearTime: 1 }).startsWith("DAILY LAB #2026-01-01 "));
 });
 
-test("showResult root is opaque and scrollable", async (t) => {
+test("showResult builds an opaque lab scene with a scrollable sheet", async (t) => {
   const prev = Object.getOwnPropertyDescriptor(globalThis, "document");
   class El { constructor(tag) { this.tagName = tag; this.children = []; this.style = {}; this.className = ""; }
     set textContent(v) { this.children = []; } get textContent() { return ""; }
-    appendChild(c) { this.children.push(c); return c; } append(...cs) { cs.forEach((c) => this.appendChild(c)); }
+    appendChild(c) { this.children.push(c); return c; } append(...cs) { cs.forEach((c) => this.appendChild(typeof c === "string" ? new El("#text") : c)); }
     remove() {} setAttribute() {} addEventListener() {} }
   globalThis.document = { head: new El("head"), getElementById: () => null, createElement: (x) => new El(x), createElementNS: (_n, x) => new El(x) };
   t.after(() => { if (prev) Object.defineProperty(globalThis, "document", prev); else delete globalThis.document; });
   const { showResult } = await import("../src/ui/result.js");
   const root = new El("main");
   showResult(root, { key: "2026-01-01", build: [], tierReached: 2, cleared: false, path: [] });
-  const screen = root.children[0];
-  assert.match(screen.style.background, /^#[0-9a-f]{6}$/i);
-  assert.equal(screen.style.overflowY, "auto");
+  const scene = root.children[0];
+  assert.equal(scene.className, "lab-scene"); // the scene wall is opaque (lab-type.css.js)
+  const find = (el, cls) => el.className === cls ? el : el.children.map((c) => find(c, cls)).find(Boolean);
+  assert.equal(find(scene, "rp-sheet").style.overflowY, "auto");
 });
 
 test("loss share text uses the dive number, falling back to the key", () => {
   const base = { key: "2026-01-01", build: [], tierReached: 3, cleared: false };
   assert.ok(shareText({ ...base, dive: 7 }).startsWith("DAILY LAB #7 · TERMINATED\n"));
   assert.ok(shareText(base).startsWith("DAILY LAB #2026-01-01 · TERMINATED\n"));
+});
+
+test("report for an old saved result without new fields (Review Focus 2)", () => {
+  const m = reportModel({ key: "2026-10-28", dive: 8, cleared: false, tierReached: 4, build: [] }, { subject: "0427", discoveries: [] });
+  assert.equal(m.stamp, "TERMINATED");
+  assert.equal(m.anomaly, null);
+  assert.deepEqual(m.layers.map((l) => l.state), ["resisted", "not reached", "not reached"]);
+  assert.deepEqual(m.header, { dive: 8, date: "28 Oct", subject: "0427" });
+  assert.deepEqual(m.fields[0], ["Cause", "Floor 4 of 6"]);
+  assert.match(m.margin, /^needed [a-z]+ for the [a-z]+$/);
+  assert.deepEqual(m.reactions, []);
+});
+
+test("cleared report", () => {
+  const r = { key: "2026-10-28", dive: 8, cleared: true, clearTime: 184, layersBroken: 3, tierReached: 6, build: [], stats: { kills: 212, time: 184, weapon: "rifle" } };
+  const m = reportModel(r, { subject: "0427", discoveries: [] });
+  assert.equal(m.stamp, "NEUTRALISED");
+  assert.equal(m.margin, "all three. textbook.");
+  assert.deepEqual(m.fields, [["Outcome", "Specimen down"], ["Time in water", "3:04"], ["Confirmed kills", "212"], ["Issued weapon", "Plasma rifle"]]);
+  assert.ok(m.layers.every((l) => l.state === "countered"));
+});
+
+test("reactions found by under 5% of subjects are new to science", () => {
+  const r = { key: "2026-10-28", dive: 8, cleared: false, tierReached: 6, layersBroken: 1, build: [], reactionIds: ["pinball-blast", "echo-storm"] };
+  const table = { n: 600, builds: {}, firstPicks: {}, reactions: { "pinball-blast": 12, "echo-storm": 300 } };
+  const m = reportModel(r, { subject: "0427", discoveries: [], table });
+  assert.deepEqual(m.reactions.map((x) => x.newToScience), [true, false]);
+  assert.deepEqual(m.layers.map((l) => l.state), ["countered", "resisted", "not reached"]);
+  assert.ok(m.reactions.every((x) => x.name === x.name.toUpperCase()));
+});
+
+test("the Anomaly line comes from the saved result", () => {
+  const r = { key: "2026-10-28", dive: 8, cleared: false, tierReached: 4, build: [], anomaly: { cls: 3, name: "Aberrant", oneIn: 240, rareFact: "x" } };
+  assert.deepEqual(reportModel(r, { subject: "0427", discoveries: [] }).anomaly, { name: "ABERRANT", cls: "III", oneIn: 240 });
+});
+
+test("Dr. V signs off with the same line for the same day", () => {
+  const r = { key: "2026-10-28", dive: 8, cleared: false, tierReached: 4, build: [] };
+  const a = reportModel(r, { subject: "0427", discoveries: [] }).signoff;
+  assert.equal(a, reportModel(r, { subject: "0427", discoveries: [] }).signoff);
+  assert.match(a, /— Dr\. V$/);
 });

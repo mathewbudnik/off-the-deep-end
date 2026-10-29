@@ -51,6 +51,7 @@ export function playCrit() { activeMusicInstance?.playCrit(); }
 export function playHurt() { activeMusicInstance?.playHurt(); }
 // A blast or reaction: a low boom that briefly ducks the music under it.
 export function playBoom() { activeMusicInstance?.playBoom(); }
+export function playStamp() { activeMusicInstance?.playStamp?.(); }
 
 // True when a sound may play: at least `gap` seconds since the last one (all times in seconds).
 export function soundThrottle(last, now, gap = 0.05) {
@@ -242,6 +243,7 @@ export function createMusic(src = "audio/theme.m4a") {
     playHurt() { this.blip({ type: "sine", from: 130, to: 45, peak: 0.16, duration: 0.18 }); }, // a low thump
     playCrit() { this.blip({ type: "sine", from: 740, to: 1480, peak: 0.07, duration: 0.09 }); },
     playBoom() { this.blip({ type: "sawtooth", from: 160, to: 38, peak: 0.12, duration: 0.22, force: true }); this.duck(0.5, 0.3); }, // force: never swallowed by the blip throttle
+    playStamp() { this.blip({ type: "square", from: 95, to: 42, peak: 0.14, duration: 0.11, force: true }); }, // a rubber stamp landing on paper
     blip(v) {
       if (!audioCtx || !sfxBus || muted || !unlocked()) return;
       const now = audioCtx.currentTime;
