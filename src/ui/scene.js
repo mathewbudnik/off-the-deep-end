@@ -1,0 +1,40 @@
+// A lab scene: one 390x844 stage of pixel art, scaled uniformly to fit the viewport and letterboxed with the wall colour.
+// Everything on it is placed in design pixels (the mockup boards' coordinates).
+import { ensureLabType } from "./lab-type.css.js";
+
+export const STAGE_W = 390, STAGE_H = 844;
+
+export function fitScale(vw, vh) {
+  const scale = Math.min(vw / STAGE_W, vh / STAGE_H);
+  return { scale, left: Math.max(0, (vw - STAGE_W * scale) / 2), top: Math.max(0, (vh - STAGE_H * scale) / 2) };
+}
+
+// art: a path under assets/ (e.g. "ui/scenes/lab_scene.png") or null. label: the scene's accessible name.
+export function createScene(root, { art = null, label = "" } = {}) {
+  ensureLabType();
+  const wrap = document.createElement("div");
+  wrap.className = "lab-scene";
+  wrap.setAttribute("role", "region");
+  if (label) wrap.setAttribute("aria-label", label);
+  const stage = document.createElement("div");
+  stage.className = "lab-stage";
+  if (art) stage.style.backgroundImage = `url(assets/${art})`;
+  wrap.appendChild(stage);
+  root.appendChild(wrap);
+  const fit = () => {
+    const { scale, left, top } = fitScale(window.innerWidth, window.innerHeight);
+    Object.assign(stage.style, { left: left + "px", top: top + "px", transform: `scale(${scale})` });
+  };
+  fit();
+  window.addEventListener("resize", fit);
+  // Places el at design-pixel coordinates; rot in degrees.
+  function place(el, { x, y, w, h, rot } = {}) {
+    Object.assign(el.style, { position: "absolute", left: x + "px", top: y + "px" });
+    if (w != null) el.style.width = w + "px";
+    if (h != null) el.style.height = h + "px";
+    if (rot) el.style.transform = `rotate(${rot}deg)`;
+    stage.appendChild(el);
+    return el;
+  }
+  return { stage, place, destroy() { window.removeEventListener("resize", fit); wrap.remove(); } };
+}

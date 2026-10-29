@@ -1793,6 +1793,69 @@
         64,
         64
       ]
+    },
+    "ui/scenes/lab_scene.png": {
+      "file": "ui/scenes/lab_scene.png",
+      "name": "Lab scene: lab scene",
+      "frameW": 390,
+      "frameH": 844,
+      "frames": 1
+    },
+    "ui/scenes/lab_after.png": {
+      "file": "ui/scenes/lab_after.png",
+      "name": "Lab scene: lab after",
+      "frameW": 390,
+      "frameH": 844,
+      "frames": 1
+    },
+    "ui/scenes/desk.png": {
+      "file": "ui/scenes/desk.png",
+      "name": "Lab scene: desk",
+      "frameW": 390,
+      "frameH": 844,
+      "frames": 1
+    },
+    "ui/scenes/desk_top.png": {
+      "file": "ui/scenes/desk_top.png",
+      "name": "Lab scene: desk top",
+      "frameW": 390,
+      "frameH": 844,
+      "frames": 1
+    },
+    "ui/scenes/intake_desk.png": {
+      "file": "ui/scenes/intake_desk.png",
+      "name": "Lab scene: intake desk",
+      "frameW": 390,
+      "frameH": 844,
+      "frames": 1
+    },
+    "ui/scenes/intake_top.png": {
+      "file": "ui/scenes/intake_top.png",
+      "name": "Lab scene: intake top",
+      "frameW": 390,
+      "frameH": 844,
+      "frames": 1
+    },
+    "ui/scenes/crt.png": {
+      "file": "ui/scenes/crt.png",
+      "name": "Lab scene: crt",
+      "frameW": 390,
+      "frameH": 844,
+      "frames": 1
+    },
+    "ui/scenes/archive.png": {
+      "file": "ui/scenes/archive.png",
+      "name": "Lab scene: archive",
+      "frameW": 390,
+      "frameH": 844,
+      "frames": 1
+    },
+    "ui/scenes/silhouette.png": {
+      "file": "ui/scenes/silhouette.png",
+      "name": "Lab scene: silhouette",
+      "frameW": 135,
+      "frameH": 159,
+      "frames": 1
     }
   }
 }
