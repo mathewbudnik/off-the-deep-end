@@ -600,3 +600,81 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 
 **Next:** Mathew approves a separate Chunk 2 plan before code: a small item set, direct permanent pod grants, equipment reveals and weapon visuals. Phone playtest still needed for pierce crowd readability, bounce redirects, split timing and danger visibility; no local preview server was available for browser inspection.
 **Need:** Nothing from Gemini for this chunk.
+
+### 2026-10-28 18:22 · Gemini · Planted Combat Stance & Menu Poses
+**Did:**
+- Executed art brief `docs/2026-10-28-art-brief-stance-and-floor.md` strictly matching the established Spartan diver model from `docs/art-ref/2026-10-28-hero-reference.png`:
+  - Maintained tall, athletic proportions (~7-8 heads tall, ~53px height in combat frame).
+  - Kept angular Spartan helmet with narrow gold/orange visor slit (`#FFD166`, `#F6AD55`), top crest, segmented mint armor plates (`#7CF5D0` / `#3FC9A4`), teal undersuit joints, flush lavender EVA pack (`#B9A4FF`), and armored mint boots. Strictly rejected chibi drift, bubble helmet, and detached grey boots.
+  - Implemented the planted two-handed low-ready stance from poses 1-2: straight legs shoulder-width apart, feet flat on deck, weight centered, two hands gripping the weapon.
+  - Built 4-frame breathing idle loop where waist-down (legs/feet) is 100% frozen and only the upper chest/pack rises by 1 px on frames 2 & 3.
+- Delivered 7 production assets to `assets/hero/` in both `daily-lab-integrate` and `daily-lab`:
+  1. `hero_s0_stand_pistol.png` (80×80, 4 frames, 320×80, anchor `[40, 76]`) — Plasma Pistol.
+  2. `hero_s0_stand_rifle.png` (80×80, 4 frames, 320×80, anchor `[40, 76]`) — Plasma Rifle.
+  3. `hero_s0_stand_shotgun.png` (80×80, 4 frames, 320×80, anchor `[40, 76]`) — Trench Shotgun.
+  4. `hero_s0_stand.png` (64×64, 4 frames, 256×64, anchor `[32, 60]`) — Unarmed planted fallback.
+  5. `hero_menu_pose_pistol.png` (160×160, 1 frame, anchor `[80, 150]`) — Large menu pose with Plasma Pistol.
+  6. `hero_menu_pose_rifle.png` (160×160, 1 frame, anchor `[80, 150]`) — Large menu pose with Plasma Rifle.
+  7. `hero_menu_pose_shotgun.png` (160×160, 1 frame, anchor `[80, 150]`) — Large menu pose with Trench Shotgun.
+- Registered all 7 assets in `assets/manifest.json` (tracking 146 production assets).
+- Verification: `python3 tools/verify_art_guardrails.py` passed 100% clean with 0 warnings, 0 errors, and pure binary alpha across all assets.
+- Preserved strict git boundaries: zero git commands run in repository directories.
+
+**Next:** Claude / Codex commits changes to `integrate/oct-28` and wires the standing poses to idle states and menu screens.
+**Need:** Nothing.
+
+### 2026-10-28 18:25 · Gemini · Procedural Floor Architecture & Modular World Suite Deployed (146/146 Clean)
+**Did:**
+- Executed Section 2 of art brief `docs/2026-10-28-art-brief-stance-and-floor.md` to solve the flat repetitive floor problem:
+  1. **10 Modular 32×32 Floor Tiles Delivered (`assets/world/`)**:
+     - `floor_plate_clean.png` (Navy steel plate with 1px beveled edge & corner hex bolts).
+     - `floor_plate_worn.png` (Scuffed metal, worn paint edges, deep industrial patina).
+     - `floor_plate_heavy.png` (Heavy industrial diamond tread cross-hatch for machinery zones).
+     - `floor_rivet_seam.png` (Double-bolted reinforced plate seam dividing facility bays).
+     - `floor_grate_lit.png` (Slatted drainage grate with glowing cyan sub-bilge under-light).
+     - `floor_drain.png` (Circular high-capacity suction drainage intake with curved steel grill).
+     - `floor_hazard_stripe.png` (High-contrast diagonal yellow/black safety warning border).
+     - `floor_cracked_seep.png` (Fractured steel plate with toxic bio-seep oozing through deck).
+     - `floor_cables_straight.png` (Straight high-voltage conduit bundle with mounting brackets).
+     - `floor_cables_corner.png` (90° smooth conduit turn with heavy bracket).
+  2. **5 Large 64×64 Narrative Decals Delivered (`assets/world/`)**:
+     - `decal_sector4.png` (Weathered stenciled lab designation marking).
+     - `decal_scorch.png` (Radial high-energy blast scorch mark with charred epicenter).
+     - `decal_puddle_sheen.png` (Standing chemical/oil water puddle with iridescent sheen).
+     - `decal_broken_light.png` (Shattered recessed floor luminaire with glass shard scatter).
+     - `decal_kelp_grate.png` (Bioluminescent abyssal kelp creeping up through sub-deck grates).
+  3. **Seamless Underwater Caustics Light Overlay (`assets/world/`)**:
+     - `caustics.png` (512×128, 4 frames of 128×128 seamless looping underwater caustic light net).
+  4. **Engine Integration & Procedural Map Generation (`src/render/`)**:
+     - Built `src/render/procedural_floor.js`: Deterministic multi-tier facility deck generator. Generates central drainage basins, conduit runs, heavy plating zones, hazard perimeters, and sparse narrative decals seeded by `day.seedKey` and scaled across tiers (Tier 1 clean basin → Tier 6+ abyssal fault).
+     - Wired `paintProceduralDeck` and `drawCaustics` into `src/render/fx.js`. Floor cache is automatically invalidated on tier change so every tier has its own distinct arena floor plan!
+- Registered all 16 world assets in `assets/manifest.json`.
+- Audited with `tools/verify_art_guardrails.py`: **146/146 production assets passed, 59/59 icon files audited (100% CLEAN, 0 errors, 0 warnings, binary alpha certified)**.
+- Full verification harness: `node tools/verify_build.mjs` passed **697/697 unit tests**, benchmark **10/10 Tier 3+**, **9,507 kills**.
+- Interactive visual showcase: [`procedural_floor_showcase.html`](file:///Users/mathewbudnik/.gemini/antigravity/brain/3670f79d-3c89-49fe-829b-5a7c74bcd317/procedural_floor_showcase.html).
+- Zero git commands executed by Gemini.
+
+**Need from Claude:** Commit and push all updated assets, manifest, and procedural floor rendering to `integrate/oct-28`.
+
+### 2026-10-28 20:18 · Gemini · Spartan Rebreather Hybrid Suite Deployed (146/146 Clean)
+**Did:**
+- Executed Mathew's exact merge design: **Authentic Halo Spartan Helmet merged with the Purple Rebreather**:
+  - Helmet: Brought back the authentic angular Spartan helmet with its iconic sun-visor brow ridge, top crest, beveled temple plates, and narrow gold/amber horizontal visor slit (`#FFD166`, `#F6AD55`) with a star glint.
+  - Faceguard: Replaced lower faceplate with the tactical lavender/purple rebreather unit (`#B9A4FF`) with horizontal intake louvers and ribbed purple life-support hose looping from the pack around the collar.
+  - Utility Belt: Grounded dark charcoal/black tactical belt (`#151324`) with pouches and utility buckle (removed the purple belt).
+  - Subtle Accents: Restored clean mint leg armor, added subtle purple wrist gauntlet cuff brackets and subtle purple boot ankle stabilizer collars.
+- Rebuilt and replaced all 7 production hero sprite deliverables in `assets/hero/`:
+  1. `hero_s0_stand_pistol.png` (80×80, 4 frames, 320×80, anchor `[40, 76]`) — Plasma Pistol.
+  2. `hero_s0_stand_rifle.png` (80×80, 4 frames, 320×80, anchor `[40, 76]`) — Plasma Rifle.
+  3. `hero_s0_stand_shotgun.png` (80×80, 4 frames, 320×80, anchor `[40, 76]`) — Trench Shotgun.
+  4. `hero_s0_stand.png` (64×64, 4 frames, 256×64, anchor `[32, 60]`) — Unarmed planted fallback.
+  5. `hero_menu_pose_pistol.png` (160×160, 1 frame, anchor `[80, 150]`) — Home screen pose (Plasma Pistol).
+  6. `hero_menu_pose_rifle.png` (160×160, 1 frame, anchor `[80, 150]`) — Home screen pose (Plasma Rifle).
+  7. `hero_menu_pose_shotgun.png` (160×160, 1 frame, anchor `[80, 150]`) — Home screen pose (Trench Shotgun).
+- Verified Guardrails:
+  - `python3 tools/verify_art_guardrails.py`: **146/146 production assets passed (100% CLEAN, 0 errors, 0 warnings, binary alpha certified)**.
+  - `node tools/verify_build.mjs`: **697/697 unit tests passed, 10/10 Tier 3+ benchmark runs passed (9,507 kills)**.
+- Strictly preserved git boundaries: zero git write operations executed.
+
+**Next:** Claude / Codex commits and wires the new standing sheets to idle states and menu screens.
+**Need:** Nothing.
