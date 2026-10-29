@@ -15,6 +15,7 @@ import { showResult } from "./ui/result.js";
 import { shareCard } from "./ui/sharecard.js";
 import { homeModel, showHome } from "./ui/home.js";
 import { showStats, statsModel } from "./ui/stats.js";
+import { archiveModel, showArchive } from "./ui/archive.js";
 import { anomalyFor, loadRarity } from "./rarity.js";
 import { showBriefing } from "./ui/briefing.js";
 import { showFinalChoice } from "./ui/final.js";
@@ -118,8 +119,9 @@ function resize() {
 window.addEventListener("resize", resize);
 
 // ---- screens: shown whenever the game state (or the lab view in front of it) changes ----
-// labView: "home" | "report" | "stats" | null. Home sits in front of the briefing before the dive and of the locked state after it.
+// labView: "home" | "report" | "stats" | "archive" | null. Home sits in front of the briefing before the dive and of the locked state after it.
 let shown = null, screen = null;
+let archiveTab = "reactions";
 let labView = game.state === "briefing" || game.state === "locked" ? "home" : null;
 function sync() {
   music.setState(game.state);
@@ -135,7 +137,9 @@ function sync() {
     screen = showLabHome();
   } else if (shown === "stats") {
     const goHome = () => { labView = "home"; sync(); };
-    screen = showStats(ui, statsModel(storage.history(), key, storage.getProfile().subject), { onLab: goHome, onShare: game.result ? transmit : null });
+    screen = showStats(ui, statsModel(storage.history(), key, storage.getProfile().subject), { onLab: goHome, onShare: game.result ? transmit : null, onNotebook: () => { labView = "archive"; sync(); } });
+  } else if (shown === "archive") {
+    screen = showArchive(ui, archiveModel(storage.discoveries(), archiveTab, rarity), { onTab: (t) => { archiveTab = t; shown = null; sync(); }, onBack: () => { labView = "home"; sync(); } });
   } else if (shown === "report") {
     screen = showReport();
   } else if (shown === "briefing") {
@@ -186,6 +190,7 @@ function showLabHome() {
     onDive: () => { labView = null; sync(); },
     onOpenFile: () => { labView = "report"; sync(); },
     onStats: () => { labView = "stats"; sync(); },
+    onNotebook: () => { labView = "archive"; sync(); },
     onTransmit: transmit,
     onDayRollover: () => location.reload(),
   });

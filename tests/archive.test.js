@@ -1,0 +1,48 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { archiveModel, JARS_PER_PAGE } from "../src/ui/archive.js";
+import { REACTIONS } from "../src/reactions.js";
+
+test("unfound jars leak nothing", () => {
+  for (const tab of ["reactions", "mutations", "specimens", "guns"]) {
+    const m = archiveModel([], tab, null);
+    assert.equal(m.found, 0);
+    assert.ok(m.total > 0);
+    for (const j of m.jars) assert.deepEqual(Object.keys(j).sort(), ["code", "found"]);
+  }
+});
+
+test("reaction codes run in catalogue order", () => {
+  const m = archiveModel([], "reactions", null);
+  assert.equal(m.total, REACTIONS.length);
+  assert.deepEqual(m.jars.slice(0, 2).map((j) => j.code), ["R-01", "R-02"]);
+});
+
+test("a found reaction carries its name, recipe, effect and first sighting", () => {
+  const d = [{ id: "pinball-blast", kind: "reaction", key: "2026-10-21", dive: 3 }];
+  const m = archiveModel(d, "reactions", null);
+  const j = m.jars.find((x) => x.found);
+  assert.equal(m.found, 1);
+  assert.equal(j.name, "PINBALL BLAST");
+  assert.match(j.recipe, / \+ /);
+  assert.equal(j.effect, "Kills set off a blast.");
+  assert.equal(j.firstSeen, "dive 003 · 21 Oct");
+  assert.equal(j.foundBy, null);
+  assert.match(j.colour, /^#[0-9a-f]{6}$/i);
+});
+
+test("found-by comes from today's table when it has the entry", () => {
+  const d = [{ id: "pinball-blast", kind: "reaction", key: "2026-10-21", dive: 3 }];
+  const m = archiveModel(d, "reactions", { n: 100, builds: {}, firstPicks: {}, reactions: { "pinball-blast": 9 } });
+  assert.equal(m.jars.find((x) => x.found).foundBy, 9);
+});
+
+test("other tabs: mutations, specimens and guns", () => {
+  const d = [{ id: "rage-juice", kind: "mutation", key: "2026-10-21", dive: 3 }, { id: "sentinel", kind: "specimen", key: "2026-10-21", dive: 3 }, { id: "rifle", kind: "gun", key: "2026-10-21", dive: 3 }];
+  assert.equal(archiveModel(d, "mutations", null).jars.find((j) => j.found).name, "RAGE JUICE");
+  assert.equal(archiveModel(d, "specimens", null).jars.find((j) => j.found).name, "THE SENTINEL");
+  const g = archiveModel(d, "guns", null);
+  assert.equal(g.total, 3);
+  assert.equal(g.jars.find((j) => j.found).name, "PLASMA RIFLE");
+  assert.equal(JARS_PER_PAGE, 12);
+});
