@@ -624,3 +624,27 @@ test("a layer break in the same frame as a kill still freezes the full 0.15 s", 
   const lb = [{ x: 0, y: 0, layer: "plating", next: "barrier" }], kills = [{ x: 0, y: 0, type: "boss", elite: true }];
   assert.equal(freezeForFrame({ until: 0, lastAt: -1 }, kills, [], [], 10, lb).until, 10.15);
 });
+
+test("idle diver stands holding the Gun of the Day: no separate gun, spark at the drawn muzzle", async (t) => {
+  const sheet = { frameW: 80, frameH: 80, frames: 4, fps: 4, loop: true, anchor: [40, 76], slots: [] };
+  await heroAssets(t, [
+    { ...sheet, file: "hero/hero_s0_stand_rifle.png" }, { ...sheet, file: "hero/hero_s0_stand.png" },
+    { ...sheet, file: "hero/hero_s0_idle.png" }, { ...sheet, file: "hero/hero_s0_walk.png" },
+    { ...sheet, file: "hero/hero_weapon_plasma_rifle.png" }, { ...sheet, frames: 1, file: "hero/hero_muzzle_spark.png" },
+  ]);
+  for (const facing of [[1, 0], [-1, 0]]) {
+    const w = heroWorld({ facing, weapon: "rifle", shotN: 1, lastShotT: 10, shotSpec: { gun: { sprite: "hero/hero_weapon_plasma_rifle", tip: [47, 12] } } });
+    const ctx = heroCanvas(); drawHero(ctx, w);
+    assert.equal(imagesFor(ctx, "hero_s0_stand_rifle").length, 1);
+    assert.equal(imagesFor(ctx, "hero_weapon_plasma_rifle").length, 0, "gun is drawn in the stance");
+    const spark = imagesFor(ctx, "hero_muzzle_spark");
+    assert.equal(spark.length, 1);
+    const lead = (4 - 40) * 0.5 * Math.min(0.75, 12 / 80); // spark's leading pixel, placed on the muzzle
+    near(spark[0].matrix[4], 100 + facing[0] * ((58 - 40) * 0.5 - lead)); // muzzle x mirrors with the body
+  }
+  const walking = heroWorld({ weapon: "rifle", player: { ...heroWorld().player, moving: true }, shotSpec: { gun: { sprite: "hero/hero_weapon_plasma_rifle", tip: [47, 12] } } });
+  const ctx = heroCanvas(); drawHero(ctx, walking);
+  assert.equal(imagesFor(ctx, "hero_weapon_plasma_rifle").length, 1, "walking keeps the aimed gun");
+  const dart = heroCanvas(); drawHero(dart, heroWorld({ weapon: "dart" }));
+  assert.equal(imagesFor(dart, "hero_s0_stand").length, 1, "no gun stance: the gun-less stand");
+});

@@ -19,6 +19,8 @@ const SHOT_WINDOW = 0.1;
 // Delivered dartgun's visible barrel edge/centre and frame-0 spark's first opaque pixel.
 // These artwork coordinates exclude transparent padding; update them if the art is replaced.
 const GUN_TIP = [22, 12], SPARK_LEAD = [4, 8];
+// Standing sheets with the Gun of the Day drawn in the hands: the muzzle pixel per gun (all frames), so no separate gun is drawn while idle.
+const STAND_MUZZLE = { pistol: [55, 30], rifle: [58, 48], shotgun: [58, 46] };
 
 // Art-spec 4.3 slot per augment.
 export const AUGMENT_SLOTS = {
@@ -95,9 +97,11 @@ export function heroLayers(owned, anim = "idle") {
 }
 
 // Sheet to draw for an animation: "hit" may be named flinch; anything missing falls back to idle.
-function baseSheet(anim, skin = "diver") {
+// The diver's idle is the planted stance holding the day's gun, else the gun-less stance.
+function baseSheet(anim, skin = "diver", weapon) {
   const prefix = skin === "octo" && getSheet("hero/hero_octo_idle") ? "hero/hero_octo_" : "hero/hero_s0_";
-  const names = anim === "hit" ? [`${prefix}hit`, `${prefix}flinch`] : [`${prefix}${anim}`];
+  const names = anim === "hit" ? [`${prefix}hit`, `${prefix}flinch`]
+    : anim === "idle" && prefix === "hero/hero_s0_" ? [`${prefix}stand_${weapon}`, `${prefix}stand`, `${prefix}idle`] : [`${prefix}${anim}`];
   for (const n of [...names, `${prefix}idle`, "hero/hero_s0_idle"]) if (getSheet(n)) return n;
   return null;
 }
@@ -122,14 +126,35 @@ function heroFrame(sheet, anim, backpedaling) {
   return anim.name === "walk" && backpedaling ? sheet.frames - 1 - f : f;
 }
 
-function drawWeapon(ctx, world, x, y, flip) {
+// A new shot since the last drawn frame flashes once; recoil fades over SHOT_WINDOW.
+function shotFlash(world) {
   let seen = shotState.get(world);
   if (!seen) shotState.set(world, seen = new WeakMap());
   const previous = seen.get(world.player) ?? 0, shotN = world.shotN || 0;
   seen.set(world.player, shotN);
   const age = world.t - world.lastShotT;
   const fresh = shotN > 0 && age >= 0 && age < SHOT_WINDOW;
-  const flash = fresh && shotN > previous, recoil = fresh ? 1.5 * (1 - age / SHOT_WINDOW) : 0;
+  return { flash: fresh && shotN > previous, recoil: fresh ? 1.5 * (1 - age / SHOT_WINDOW) : 0 };
+}
+
+// Muzzle spark with its leading edge at (muzzleX, muzzleY) in the current transform.
+function drawSpark(ctx, muzzleX, muzzleY) {
+  const sparkName = "hero/hero_muzzle_spark", spark = getSheet(sparkName);
+  if (spark) {
+    const scale = Math.min(0.75, 12 / spark.frameW, 12 / spark.frameH);
+    drawSprite(ctx, sparkName, 0,
+      muzzleX - (SPARK_LEAD[0] - spark.anchor[0]) * 0.5 * scale,
+      muzzleY - (SPARK_LEAD[1] - spark.anchor[1]) * 0.5 * scale, { scale });
+  }
+  else {
+    ctx.translate(muzzleX, muzzleY);
+    ctx.fillStyle = PALETTE.hope.peach; ctx.fillRect(0, -1, 4, 2);
+    ctx.fillStyle = PALETTE.hero.glint; ctx.fillRect(1, -2, 2, 4);
+  }
+}
+
+function drawWeapon(ctx, world, x, y, flip) {
+  const { flash, recoil } = shotFlash(world);
   const held = world.shotSpec?.gun, gunName = held && getSheet(held.sprite) ? held.sprite : "hero/hero_weapon_dartgun", gun = getSheet(gunName);
   const tip = gunName === held?.sprite ? held.tip : GUN_TIP; // the Gun of the Day's muzzle, else the dartgun's
   // Bound the optional art to a small hand-held silhouette at every viewport scale.
@@ -148,20 +173,17 @@ function drawWeapon(ctx, world, x, y, flip) {
     ctx.fillStyle = PALETTE.hero.shade; ctx.fillRect(0, 1, 7, 3);
     ctx.fillStyle = PALETTE.hero.main; ctx.fillRect(-1, 1, 3, 4);
   }
-  if (flash) {
-    const sparkName = "hero/hero_muzzle_spark", spark = getSheet(sparkName);
-    if (spark) {
-      const scale = Math.min(0.75, 12 / spark.frameW, 12 / spark.frameH);
-      drawSprite(ctx, sparkName, 0,
-        muzzleX - (SPARK_LEAD[0] - spark.anchor[0]) * 0.5 * scale,
-        muzzleY - (SPARK_LEAD[1] - spark.anchor[1]) * 0.5 * scale, { scale });
-    }
-    else {
-      ctx.translate(muzzleX, muzzleY);
-      ctx.fillStyle = PALETTE.hope.peach; ctx.fillRect(0, -1, 4, 2);
-      ctx.fillStyle = PALETTE.hero.glint; ctx.fillRect(1, -2, 2, 4);
-    }
-  }
+  if (flash) drawSpark(ctx, muzzleX, muzzleY);
+  ctx.restore();
+}
+
+// The gun is part of the standing sheet: only the spark, at the drawn muzzle, mirrored with the body.
+function drawBakedFlash(ctx, world, base, muzzle, fx, fy, flip) {
+  if (!shotFlash(world).flash) return;
+  ctx.save();
+  ctx.translate(fx + (flip ? -1 : 1) * (muzzle[0] - base.anchor[0]) * 0.5, fy + (muzzle[1] - base.anchor[1]) * 0.5);
+  if (flip) ctx.scale(-1, 1);
+  drawSpark(ctx, 0, 0);
   ctx.restore();
 }
 
@@ -181,7 +203,7 @@ export function drawHero(ctx, world) {
     ctx.globalAlpha *= reducedMotion ? 0.55 : 0.775 - 0.225 * Math.cos(world.t * Math.PI * 4);
   }
   const skin = world.skin || "diver";
-  const baseName = baseSheet(anim.name, skin), base = baseName && getSheet(baseName);
+  const baseName = baseSheet(anim.name, skin, world.weapon), base = baseName && getSheet(baseName);
   const flip = world.facing[0] < 0, fx = p.x, fy = p.y + FEET;
   const flashing = p.hurtT < HURT_FLASH && !hidden, redA = 0.55 * (1 - p.hurtT / HURT_FLASH);
   let tinted = false;
@@ -206,8 +228,12 @@ export function drawHero(ctx, world) {
       }
     }
   }
-  const hand = pieceAnchor(base || FALLBACK_BASE, frame, "armR", flip);
-  drawWeapon(ctx, world, fx + hand[0], fy + hand[1], flip);
+  const muzzle = baseName === `hero/hero_s0_stand_${world.weapon}` && STAND_MUZZLE[world.weapon];
+  if (muzzle) drawBakedFlash(ctx, world, base, muzzle, fx, fy, flip);
+  else {
+    const hand = pieceAnchor(base || FALLBACK_BASE, frame, "armR", flip);
+    drawWeapon(ctx, world, fx + hand[0], fy + hand[1], flip);
+  }
   const sincePick = world.t - (world.pickFlashT ?? -1);
   if (sincePick >= 0 && sincePick < PICK_FLASH && !hidden) { // pick flash: a fading white bloom over the hero
     ctx.globalAlpha = 0.7 * (1 - sincePick / PICK_FLASH); ctx.fillStyle = PALETTE.flash;

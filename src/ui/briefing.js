@@ -77,9 +77,9 @@ const CSS = `
 const GUN_LINE = { pistol: "Slow, heavy plasma bolts", rifle: "A fast, light plasma stream", shotgun: "A six-pellet fan, best up close", dart: "Steady darts" };
 const GUN_SPRITE = { pistol: "hero/hero_weapon_plasma_pistol", rifle: "hero/hero_weapon_plasma_rifle", shotgun: "hero/hero_weapon_trench_shotgun", dart: "hero/hero_weapon_dartgun" };
 
-// The diver's first idle frame as a scaled CSS sprite (blank until the sheet loads).
-function heroFrame() {
-  const d = h("div", "dl-brief-hero"), sh = getSheet("hero/hero_s0_idle");
+// The diver holding the Gun of the Day (menu pose), else the first idle frame, as a scaled CSS sprite (blank until the sheet loads).
+function heroFrame(weapon) {
+  const d = h("div", "dl-brief-hero"), sh = getSheet(`hero/hero_menu_pose_${weapon}`) ?? getSheet("hero/hero_s0_idle");
   if (sh?.img?.src) Object.assign(d.style, { backgroundImage: `url(${sh.img.src})`, backgroundSize: `${(sh.img.width / sh.frameW) * 96}px 96px` });
   return d;
 }
@@ -117,7 +117,7 @@ export function showBriefing(root, day, onDive) {
   let done = false;
   btn.addEventListener("click", () => { if (done) return; done = true; onDive(); });
   const vs = h("div", "dl-brief-vs"), who = (el, label) => { const w = h("div", "dl-brief-who"); w.append(el, h("div", "", label)); return w; };
-  vs.append(who(heroFrame(), "SUBJECT"), h("div", "dl-brief-x", "VS"), who(unknownBox(), "SPECIMEN"));
+  vs.append(who(heroFrame(day.weapon), "SUBJECT"), h("div", "dl-brief-x", "VS"), who(unknownBox(), "SPECIMEN"));
   const layers = h("div", "dl-brief-layers");
   BOSS_LAYERS[strain].forEach((l, i) => { if (i) layers.appendChild(h("span", "", "›")); layers.appendChild(h("i", "", l.toUpperCase())); });
   bubbles(box);
