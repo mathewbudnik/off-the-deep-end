@@ -1,0 +1,175 @@
+// Home: the lab room. Before today's dive the diver waits in a lit tank (DIVE releases it); after it the tank is drained,
+// a countdown runs and the specimen file sits in the console slot. Layout: docs/mockups/2026-10-28-lab-screens/boards/HomeLab*.dc.html.
+//   homeModel({ todayKey, history, profile, result?, anomaly?, spent?, now }) -> model (pure, tested)
+//   showHome(root, model, handlers) -> { destroy }
+import { BOSS_LAYERS, bossForDay } from "../bosses.js";
+import { diveNumber } from "../daily.js";
+import { msUntilNextDay, nextKey, streak } from "../journey.js";
+import { getSheet } from "../render/assets.js";
+import { createScene } from "./scene.js";
+import { CRT, INK, PAPER } from "./lab-type.css.js";
+import { formatTime } from "./lab.js";
+
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+export const ROMAN = ["I", "II", "III", "IV", "V"];
+
+const pad2 = (n) => String(n).padStart(2, "0");
+export function countdownLabel(ms) {
+  const mins = Math.max(0, Math.ceil(ms / 60000));
+  return `${pad2(Math.floor(mins / 60))}:${pad2(mins % 60)}`;
+}
+
+export function outcomeLine(result) {
+  if (!result) return "ABANDONED";
+  return result.cleared ? `NEUTRALISED · ${formatTime(result.clearTime ?? 0)}` : `TERMINATED · FLOOR ${result.tierReached}`;
+}
+
+export function homeModel({ todayKey, history, profile, result = null, anomaly = null, spent = false, now }) {
+  const after = history.some((r) => r.key === todayKey) || spent;
+  const days = streak(history, todayKey);
+  const tomorrow = BOSS_LAYERS[bossForDay(nextKey(todayKey))][0];
+  const [, m, d] = todayKey.split("-");
+  const dive = diveNumber(todayKey);
+  return {
+    after, subject: profile.subject, streakDays: days, tally: days, dive,
+    dateLabel: `${d} ${MONTHS[Number(m) - 1]}`,
+    outcomeLine: after ? outcomeLine(result) : null,
+    countdown: countdownLabel(msUntilNextDay(now)),
+    file: after && result ? { dive: result.dive ?? dive, stamp: anomaly ? anomaly.name.toUpperCase() : "FILED", cls: anomaly ? ROMAN[anomaly.cls - 1] : null, oneIn: anomaly?.oneIn ?? null, fact: anomaly?.rareFact ?? null } : null,
+    teaser: "tmrw: " + String(tomorrow).toLowerCase(),
+  };
+}
+
+const CSS = `
+.hm-bubble{position:absolute;border:2px solid #9FF5DCAA;border-radius:50%;animation:hm-rise linear infinite}
+@keyframes hm-rise{0%{transform:translateY(0);opacity:0}10%{opacity:.9}100%{transform:translateY(-200px);opacity:0}}
+.hm-cursor{display:inline-block;width:9px;height:15px;background:${CRT};vertical-align:-2px;animation:hm-blink 1s steps(1) infinite}
+@keyframes hm-blink{50%{opacity:0}}
+.hm-dive{border:0;border-radius:50%;background:radial-gradient(circle at 38% 32%,#FF8A9A 0%,#FF4058 32%,#B3203A 72%,#5A0F1F 100%);box-shadow:inset 0 -6px 0 #5A0F1F,0 4px 0 #07060F;
+  color:#FFE8EC;font-size:18px;letter-spacing:.06em;text-shadow:1px 2px 0 #5A0F1F;display:flex;align-items:center;justify-content:center;transition:transform .06s}
+.hm-dive:active{transform:translateY(4px);box-shadow:inset 0 -2px 0 #5A0F1F,0 0 0 #07060F}
+.hm-paper{background:${PAPER.report};color:#2A2340;text-align:left;border:0;box-shadow:0 6px 0 #07060F55;font-size:10px;line-height:1.3;padding:9px 8px 0;box-sizing:border-box;
+  clip-path:polygon(0 0,100% 0,100% 92%,94% 100%,86% 93%,77% 100%,68% 94%,58% 100%,49% 93%,39% 100%,30% 94%,20% 100%,11% 93%,0 99%)}
+.hm-paper span{display:block}
+.hm-print{animation:hm-print .6s steps(12) both}
+@keyframes hm-print{from{clip-path:inset(100% 0 0 0);transform:translateY(40px) rotate(1.2deg)}to{transform:translateY(0) rotate(1.2deg)}}
+.hm-tx{background:transparent;color:${CRT};border:1px solid ${CRT};font-size:18px;line-height:17px;padding:0 3px}
+.hm-tx:active{background:${CRT};color:#06140F}
+.hm-crt{text-shadow:0 0 6px #5BE38A99}
+.hm-nixie{text-shadow:0 0 6px #FF8A1A,0 0 14px #FF8A1A88}`;
+let styled = false;
+function ensureCss() { if (styled) return; styled = true; const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
+
+function el(tag, cls, text, style) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  if (style) e.style.cssText = style;
+  return e;
+}
+function hit(label, fn, { disabled = false } = {}) {
+  const b = el("button", "lab-hit");
+  b.setAttribute("aria-label", label);
+  if (disabled) b.disabled = true; else b.addEventListener("click", fn);
+  return b;
+}
+
+// Tally marks scratched on the tank glass: one bar per day, every fifth a diagonal through the four before it. At most two bundles fit beside the day count.
+function tally(n) {
+  const box = el("div", "", null, "display:flex;gap:7px;align-items:flex-start");
+  n = Math.min(n, 10);
+  for (let g = 0; g < Math.ceil(n / 5); g++) {
+    const grp = el("div", "", null, "position:relative;display:flex;gap:4px;height:18px");
+    const inGroup = Math.min(5, n - g * 5);
+    for (let i = 0; i < Math.min(4, inGroup); i++) grp.appendChild(el("div", "", null, "width:3px;height:18px;background:#F4F1E8;opacity:.75"));
+    if (inGroup === 5) grp.appendChild(el("div", "", null, "position:absolute;left:-3px;top:8px;width:26px;height:3px;background:#F4F1E8;opacity:.8;transform:rotate(-28deg)"));
+    box.appendChild(grp);
+  }
+  return box;
+}
+
+function diver(weapon) {
+  const d = el("div", "", null, "image-rendering:pixelated;background-repeat:no-repeat;filter:drop-shadow(0 0 10px #7CF5D066)");
+  d.setAttribute("role", "img");
+  d.setAttribute("aria-label", "The diver inside the containment tank");
+  const sh = getSheet(`hero/hero_menu_pose_${weapon}`) ?? getSheet(`hero/hero_s0_stand_${weapon}`) ?? getSheet("hero/hero_s0_stand");
+  if (sh?.img?.src) Object.assign(d.style, { backgroundImage: `url(${sh.img.src})`, backgroundSize: `${(sh.img.width / sh.frameW) * 104}px 104px` });
+  return d;
+}
+
+// handlers: { weapon, onDive, onNotebook, onStats, onPractice, onHowTo, onTransmit, onOpenFile, onDayRollover, printFile }
+export function showHome(root, model, h = {}) {
+  ensureCss();
+  const m = model;
+  const scene = createScene(root, { art: m.after ? "ui/scenes/lab_after.png" : "ui/scenes/lab_scene.png", label: "The lab" });
+  const { place } = scene;
+  const stencil = "font-family:'Allerta Stencil',monospace", type = "font-family:'Special Elite',monospace", crt = "font-family:VT323,monospace", hand = "font-family:'Gochi Hand',cursive";
+
+  place(el("div", "", "DAILY LAB", `${stencil};text-align:center;font-size:50px;line-height:1;letter-spacing:.06em;color:#F4F1E8;opacity:.88;text-shadow:2px 3px 0 #07060F`), { x: 0, y: 76, w: 390, rot: -1.5 });
+  place(el("div", "", "Station 4 · deep containment · one dive a day", `${type};text-align:center;font-size:13px;color:#C9B8FF;opacity:.8`), { x: 0, y: 132, w: 390 });
+
+  place(tally(m.tally), { x: 152, y: 222 });
+  place(el("div", "", m.streakDays === 1 ? "1 day" : `${m.streakDays} days`, `${hand};font-size:17px;color:#F4F1E8;opacity:.75`), { x: 238, y: 216, rot: -6 });
+  place(el("div", "", m.after ? `${m.subject} · FILED` : `SUBJECT ${m.subject}`, `${crt};text-align:center;font-size:17px;line-height:16px;color:#7CF5D0`), { x: 148, y: 535, w: 92 });
+
+  place(hit("Lab notebook", h.onNotebook), { x: 18, y: 286, w: 74, h: 110 });
+  place(el("div", "", "notebook", `${type};padding:2px 8px;background:#F4F1E8E6;color:#07060F;font-size:13px`), { x: 18, y: 402, rot: -4 });
+
+  place(hit(m.after ? "Stats: how today's subjects did" : "Stats", h.onStats), { x: 294, y: 290, w: 84, h: 92 });
+  place(el("div", "", m.after ? "TODAY'S SUBJECTS" : "STATS", `${stencil};text-align:center;font-size:${m.after ? 10 : 14}px;letter-spacing:.06em;color:#F4F1E8;opacity:.8`), { x: 290, y: m.after ? 272 : 270, w: 96 });
+  if (m.after) place(el("div", "", "▲YOU", `${crt};font-size:15px;line-height:14px;color:#7CF5D0`), { x: 322, y: 348 });
+
+  place(hit(m.after ? "Practice tank" : "Practice tank, opens after today's dive", h.onPractice, { disabled: !m.after }), { x: 318, y: 426, w: 68, h: 168 });
+  place(el("div", "", "PRACTICE", `${stencil};text-align:center;font-size:12px;letter-spacing:.06em;color:#F4E04D;opacity:${m.after ? 0.85 : 0.5}`), { x: 300, y: 404, w: 100 });
+  if (!m.after) place(el("div", "", "after today's dive", `${hand};text-align:center;font-size:12px;line-height:12px;color:#F4E04D;opacity:.7`), { x: 314, y: 422, w: 76 });
+
+  let timer = null;
+  if (!m.after) {
+    for (let i = 0; i < 6; i++) {
+      const r = 5 + ((i * 3) % 6);
+      place(el("div", "hm-bubble", null, `width:${r}px;height:${r}px;animation-duration:${3 + (i % 3)}s;animation-delay:-${(i * 0.7).toFixed(1)}s`), { x: 158 + ((i * 17) % 70), y: 500 });
+    }
+    place(diver(h.weapon ?? "dart"), { x: 143, y: 416, w: 104, h: 104 });
+    const con = el("div", "hm-crt", null, `${crt};font-size:18px;line-height:19px;color:${CRT}`);
+    con.append(`> DIVE ${pad3(m.dive)} · ${m.dateLabel}`, el("br"), "> SPECIMEN: CONTAINED", el("br"), "> ATTEMPTS LEFT: 1 ", el("span", "hm-cursor"));
+    place(con, { x: 22, y: 730, w: 190 });
+    place(el("div", "", "RELEASE SUBJECT", `${stencil};text-align:center;font-size:13px;letter-spacing:.1em;color:#F4E04D`), { x: 226, y: 676, w: 156 });
+    const dive = el("button", "hm-dive", "DIVE", stencil);
+    dive.setAttribute("aria-label", "Release the subject and begin today's dive");
+    dive.addEventListener("click", () => h.onDive?.());
+    place(dive, { x: 266, y: 726, w: 76, h: 76 });
+    place(hit("How to play", h.onHowTo), { x: 206, y: 804, w: 58, h: 40 });
+    place(el("div", "", "how to?", `${hand};font-size:15px;color:#3A2A00;pointer-events:none`), { x: 212, y: 812, rot: 8 });
+  } else {
+    place(el("div", "", "NEXT DIVE", `${stencil};text-align:center;font-size:11px;letter-spacing:.1em;color:#F4F1E8;opacity:.75`), { x: 16, y: 188, w: 100 });
+    const clock = place(el("div", "hm-nixie", m.countdown, `${crt};text-align:center;font-size:42px;line-height:48px;letter-spacing:.06em;color:#FFB36B`), { x: 16, y: 206, w: 100 });
+    timer = setInterval(() => {
+      const left = msUntilNextDay(new Date());
+      clock.textContent = countdownLabel(left);
+      if (left <= 1000) { clearInterval(timer); h.onDayRollover?.(); }
+    }, 30000);
+    place(el("div", "", "VACANT", `${type};padding:3px 10px;background:#F4F1E8D9;color:#07060F;font-size:15px;letter-spacing:.1em`), { x: 150, y: 300, rot: 3 });
+    const con = el("div", "hm-crt", null, `${crt};font-size:18px;line-height:19px;color:${CRT}`);
+    const tx = el("button", "hm-tx", "TRANSMIT FILE", crt);
+    tx.setAttribute("aria-label", "Transmit today's file (share)");
+    tx.addEventListener("click", () => h.onTransmit?.());
+    con.append(`> DIVE ${pad3(m.file?.dive ?? m.dive)} FILED`, el("br"), `> ${m.outcomeLine}`, el("br"), "> ");
+    if (m.file) con.appendChild(tx);
+    place(con, { x: 22, y: 730, w: 184 });
+    if (m.file) {
+      const f = m.file;
+      const paper = el("button", "hm-paper" + (h.printFile ? " hm-print" : ""), null, type);
+      paper.setAttribute("aria-label", "Open today's specimen file");
+      paper.addEventListener("click", () => h.onOpenFile?.());
+      paper.append(el("span", "", `SPECIMEN FILE ${pad3(f.dive)}`, "font-size:10px;white-space:nowrap"), el("span", "", `Subject ${m.subject}`, "margin-top:2px;color:#6B6480"));
+      paper.append(el("span", "", f.stamp, `width:fit-content;margin:8px 0 6px;padding:1px 6px;border:2px solid ${f.cls ? INK.purple : INK.red};color:${f.cls ? INK.purple : INK.red};${stencil};font-size:14px;letter-spacing:.06em;transform:rotate(-5deg)`));
+      if (f.cls) paper.append(el("span", "", `Anomaly class ${f.cls}`), el("span", "", `1 in ${f.oneIn} subjects`));
+      paper.append(el("span", "", f.fact ?? m.outcomeLine, "margin-top:4px;color:#6B6480"));
+      place(paper, { x: 262, y: 660, w: 120, h: 176, rot: h.printFile ? 0 : 1.2 });
+    }
+    place(el("div", "", m.teaser, `${hand};font-size:12px;line-height:12px;color:#3A2A00`), { x: 208, y: 808, w: 60, rot: 8 });
+  }
+  return { destroy() { clearInterval(timer); scene.destroy(); } };
+}
+
+const pad3 = (n) => String(n ?? 0).padStart(3, "0");

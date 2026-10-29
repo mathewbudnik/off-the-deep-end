@@ -11,7 +11,9 @@ import { computeView, draw, drawStick } from "./render/draw.js";
 import { NumberPool } from "./render/numbers.js";
 import { REACTIONS } from "./reactions.js";
 import { showLab, showReel, ensureStyle, h, applyUiArt } from "./ui/lab.js";
-import { showResult } from "./ui/result.js";
+import { showResult, shareText, defaultShare } from "./ui/result.js";
+import { homeModel, showHome } from "./ui/home.js";
+import { anomalyFor, loadRarity } from "./rarity.js";
 import { showBriefing } from "./ui/briefing.js";
 import { showFinalChoice } from "./ui/final.js";
 import { PALETTE } from "./render/palette.js";
@@ -34,6 +36,10 @@ let backend;
 try { backend = dev || (sim && params.has("fresh")) ? undefined : window.localStorage; } catch { backend = undefined; }
 const storage = createStorage(backend);
 const game = createGame(key, storage);
+// Journey: a dive already on file (also from before history existed) is recorded; the day's rarity table loads in the background.
+if (game.result) { storage.recordDive(game.result); storage.logDiscoveries(game.result); }
+let rarity = null;
+loadRarity(key).then((t) => { rarity = t; if (labView === "home") { shown = null; sync(); } });
 const hints = createHintQueue(document.getElementById("ui"), storage);
 const music = createMusic("audio/theme.m4a");
 
@@ -104,18 +110,25 @@ function resize() {
 }
 window.addEventListener("resize", resize);
 
-// ---- screens: shown whenever the game state changes ----
+// ---- screens: shown whenever the game state (or the lab view in front of it) changes ----
+// labView: "home" | "report" | null. Home sits in front of the briefing before the dive and of the locked state after it.
 let shown = null, screen = null;
+let labView = game.state === "briefing" || game.state === "locked" ? "home" : null;
 function sync() {
   music.setState(game.state);
-  if (game.state === shown) return;
-  if ((game.state === "briefing" || game.state === "lab") && !assetsReady) return;
-  shown = game.state;
+  const want = labView ?? game.state;
+  if (want === shown) return;
+  if ((want === "home" || game.state === "briefing" || game.state === "lab") && !assetsReady) return;
+  shown = want;
   screen?.destroy();
   screen = null;
   readInput.enabled = shown === "fight" || shown === "endless";
   if (!readInput.enabled) hints.clear(); // a fight hint never lingers into a menu or the result
-  if (shown === "briefing") {
+  if (shown === "home") {
+    screen = showLabHome();
+  } else if (shown === "report") {
+    screen = showResult(ui, game.result, { onReset, onBack: () => { labView = "home"; sync(); } });
+  } else if (shown === "briefing") {
     screen = showBriefing(ui, game.day, () => { game.dive(); sync(); });
   } else if (shown === "lab") {
     screen = showLab(ui, game.day, (id) => { game.release(id); flashHero(); sync(); startLoop(); });
@@ -128,10 +141,36 @@ function sync() {
   } else if (shown === "finalChoice") {
     screen = showFinalChoice(ui, (cont) => { game.chooseEndless(cont); sync(); });
   } else if (shown === "result") {
-    screen = showResult(ui, game.result, { onReset });
+    fileResult(game.result);
+    screen = showResult(ui, game.result, { onReset, onBack: () => { labView = "home"; sync(); } });
   } else if (shown === "locked") {
     screen = showLocked();
   }
+}
+
+// A finished run gets its Anomaly (when today's table loaded) and goes into the history and discoveries, once.
+let filed = false;
+function fileResult(result) {
+  if (filed || !result) return;
+  filed = true;
+  const a = anomalyFor(result, rarity);
+  if (a) { result.anomaly = a; storage.saveResult(key, result); }
+  storage.recordDive(result);
+  storage.logDiscoveries(result);
+}
+
+function showLabHome() {
+  const model = homeModel({ todayKey: key, history: storage.history(), profile: storage.getProfile(), result: game.result,
+    anomaly: game.result?.anomaly ?? anomalyFor(game.result ?? {}, game.result ? rarity : null), spent: game.state === "locked" || game.state === "result", now: new Date() });
+  const printed = !storage.hintSeen("file:" + key);
+  if (model.after && model.file) storage.markHint("file:" + key);
+  return showHome(ui, model, {
+    weapon: game.day.weapon, printFile: printed,
+    onDive: () => { labView = null; sync(); },
+    onOpenFile: () => { labView = "report"; sync(); },
+    onTransmit: () => defaultShare(shareText(game.result)),
+    onDayRollover: () => location.reload(),
+  });
 }
 
 // Whitens the hero briefly after a pick (drawHero reads world.pickFlashT).

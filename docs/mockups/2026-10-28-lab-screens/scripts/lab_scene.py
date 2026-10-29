@@ -55,11 +55,7 @@ g.rectangle((TX1 - 6, TY0 + 2, TX1 - 5, TY1 - 2), fill=(217, 255, 243, 30))
 for _ in range(4 if AFTER else 16):
     bx = random.randrange(TX0 + 4, TX1 - 4); by = random.randrange(LV + 4, TY1 - 4); r = random.choice((1, 1, 2))
     g.ellipse((bx - r, by - r, bx + r, by + r), outline=(217, 255, 243, 120))
-# tally marks scratched into the glass: 7 days (one bundle of 5 plus 2)
-sx, sy = TX0 + 14, TY0 + 8
-for i in range(4): g.line((sx + i * 3, sy, sx + i * 3 + 1, sy + 12), fill=(244, 241, 232, 150))
-g.line((sx - 2, sy + 9, sx + 12, sy + 2), fill=(244, 241, 232, 150))
-for i in range(3 if AFTER else 2): g.line((sx + 18 + i * 3, sy, sx + 19 + i * 3, sy + 12), fill=(244, 241, 232, 150))
+# tally marks: drawn live by the game (src/ui/home.js), so the count is real
 if AFTER:  # a crack where the subject broke out
     for seg in ((TX0 + 40, TY0 + 70, TX0 + 48, TY0 + 82), (TX0 + 48, TY0 + 82, TX0 + 44, TY0 + 96), (TX0 + 48, TY0 + 82, TX0 + 58, TY0 + 88), (TX0 + 44, TY0 + 96, TX0 + 50, TY0 + 108)):
         g.line(seg, fill=(217, 255, 243, 170))
