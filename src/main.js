@@ -31,7 +31,7 @@ import { createFx, fxEvents, fxUpdate } from "./render/fx.js";
 import { createCamera, updateCamera } from "./render/camera.js";
 import { hash, mulberry } from "./rng.js";
 import { freezeForFrame, shakeFor, critShakeFor, shakeOffset } from "./render/feel.js";
-import { createMusic, playHit, playKill, playCrit, playHurt, playBoom } from "./audio.js";
+import { createMusic, playHit, playKill, playCrit, playHurt, playBoom, playStamp } from "./audio.js";
 
 const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -63,6 +63,10 @@ const music = createMusic("audio/theme.m4a");
 // The lab (first screen) is built only after assets settle (max 1.5 s) so its card icons are the pixel art, not emoji.
 let assetsReady = false;
 settleOrTimeout(loadAssets().then(() => applyUiArt()), 1500).then(() => { assetsReady = true; sync(); });
+// iOS Safari ignores touch-action for pinch and still rubber-bands the page: swallow both, except inside screens that scroll.
+const SCROLLERS = ".dl-draft, .dl-scroll, .rp-sheet";
+document.addEventListener?.("gesturestart", (e) => e.preventDefault(), { passive: false });
+document.addEventListener?.("touchmove", (e) => { if (e.touches?.length > 1 || !e.target?.closest?.(SCROLLERS)) e.preventDefault(); }, { passive: false });
 const cv = document.getElementById("cv");
 const ui = document.getElementById("ui");
 const ctx = cv.getContext("2d");
@@ -75,6 +79,8 @@ style.textContent = `
 .dl-banner{position:absolute;left:0;right:0;top:30%;text-align:center;font:700 clamp(32px,10vw,64px)/1 ${FONT};
   color:${PALETTE.crit};paint-order:stroke fill;-webkit-text-stroke:6px ${PALETTE.ink};text-shadow:3px 3px 0 ${PALETTE.ink};letter-spacing:.04em;pointer-events:none;animation:dl-banner 1.5s ease-out forwards}
 @keyframes dl-banner{0%{transform:scale(.6);opacity:0}12%{transform:scale(1.15);opacity:1}25%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}
+.dl-death{color:${PALETTE.danger};animation:dl-death .9s cubic-bezier(.2,1.6,.4,1) forwards}
+@keyframes dl-death{0%{transform:rotate(-8deg) scale(2.2);opacity:0}30%{transform:rotate(-8deg) scale(1);opacity:1}100%{transform:rotate(-8deg) scale(1);opacity:1}}
 .dl.dl-final{justify-content:center;align-items:center;gap:12px;background:${PALETTE.term.panel}D9}
 .dl-final .dl-btn{min-width:220px}
 .dl-mute-btn{position:absolute;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:999;min-width:32px;min-height:32px;pointer-events:auto;
@@ -262,6 +268,19 @@ function showLocked() {
   return { destroy: () => box.remove() };
 }
 
+// The death beat's sound and stamp (the flash, sink and darkening are drawn from world.deathT in render/).
+let deathFx = null;
+function deathBeat(w) {
+  if (!deathFx) { deathFx = { stamped: false }; playBoom(); playHurt(); }
+  if (!deathFx.stamped && w.deathT >= 0.7) {
+    deathFx.stamped = true;
+    const s = h("div", "dl-banner dl-death", "TERMINATED");
+    ui.appendChild(s);
+    playStamp();
+    setTimeout(() => s.remove(), 1200);
+  }
+}
+
 function showBanner(id) {
   const r = REACTIONS.find((x) => x.id === id);
   if (!r) return;
@@ -294,6 +313,8 @@ function frame(dt) {
   }
   const now = performance.now() / 1000;
   if (dt > 0 && (sim || now >= freeze.until) && (game.state === "fight" || game.state === "endless")) game.step(dt, readInput());
+  else if (dt > 0 && game.state === "dying") game.step(dt, null);
+  if (game.state === "dying") deathBeat(w);
   if (coach) tickCoaching(w, dt);
   freeze = freezeForFrame(freeze, w.events.kills, w.events.damage, w.enemies, now, w.events.layerBreak, w.events.hurt); // read before FX and number drains
   lastHurtT = w.lastHurtT; // Player damage never shakes the screen; token stays consumed.

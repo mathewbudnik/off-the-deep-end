@@ -189,6 +189,19 @@ function drawBakedFlash(ctx, world, base, muzzle, fx, fy, flip) {
 
 const PICK_FLASH = 0.15, HURT_FLASH = 0.15, HURT_BLINK = 0.1; // seconds
 
+// The death beat (world.deathT seconds into game "dying"): a white flash, then the flooded suit tilts, sinks and fades,
+// while the screen darkens. Pure, so it is tested; DEATH_SECONDS (game.js) is 1.6.
+export function deathPose(t) {
+  const k = Math.min(1, t / 1.4);
+  return {
+    white: Math.max(0, 1 - t / 0.25),
+    sink: 18 * k * k, // world units, easing in like a body going under
+    tilt: 0.55 * Math.min(1, t / 0.9), // radians
+    alpha: t < 0.5 ? 1 : Math.max(0, 1 - (t - 0.5) / 0.9),
+    screen: Math.min(0.55, t * 0.45), // navy over the arena
+  };
+}
+
 export function drawHero(ctx, world) {
   const p = world.player, anim = heroAnim(world);
   const layers = heroLayers(world.owned, anim.name);
@@ -204,7 +217,14 @@ export function drawHero(ctx, world) {
   }
   const skin = world.skin || "diver";
   const baseName = baseSheet(anim.name, skin, world.weapon), base = baseName && getSheet(baseName);
-  const flip = world.facing[0] < 0, fx = p.x, fy = p.y + FEET;
+  const flip = world.facing[0] < 0, fx = p.x;
+  let fy = p.y + FEET;
+  const dying = world.deathT != null ? deathPose(world.deathT) : null;
+  if (dying) {
+    fy += dying.sink;
+    ctx.globalAlpha *= dying.alpha;
+    ctx.translate(fx, fy); ctx.rotate(flip ? -dying.tilt : dying.tilt); ctx.translate(-fx, -fy); // topples about the feet
+  }
   const flashing = p.hurtT < HURT_FLASH && !hidden, redA = 0.55 * (1 - p.hurtT / HURT_FLASH);
   let tinted = false;
   const frame = base ? heroFrame(base, anim, p.backpedaling) : 0;
@@ -212,7 +232,12 @@ export function drawHero(ctx, world) {
   else {
     const seen = {};
     for (const l of layers) {
-      if (l.kind === "base") { drawSprite(ctx, baseName, frame, fx, fy, { flip }); if (flashing) tinted = drawTinted(ctx, baseName, frame, fx, fy, { flip, colour: PALETTE.heart.full, alpha: redA }) || tinted; continue; }
+      if (l.kind === "base") {
+        drawSprite(ctx, baseName, frame, fx, fy, { flip });
+        if (flashing) tinted = drawTinted(ctx, baseName, frame, fx, fy, { flip, colour: PALETTE.heart.full, alpha: redA }) || tinted;
+        if (dying?.white) drawTinted(ctx, baseName, frame, fx, fy, { flip, colour: PALETTE.flash, alpha: dying.white });
+        continue;
+      }
       const sheet = getSheet(l.name);
       if (!sheet) continue; // stage/piece art not delivered yet: draw nothing rather than a floating dot
       const k = l.kind === "piece" ? seen[l.slot] = (seen[l.slot] || 0) + 1 : 1;

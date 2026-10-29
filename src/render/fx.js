@@ -114,6 +114,8 @@ function scatter(fx, x, y, radius, speed) {
 export function fxUpdate(fx, dt, world) {
   if (!(dt > 0)) return;
   const p = world.player, rng = fx.rng;
+  if (world.deathT != null && world.deathT < 1.3 && rng() < 0.6) // the flooded suit lets its air go
+    push(fx.bubbles, { x: p.x + (rng() - 0.5) * 10, y: p.y - 6, vy: -(30 + rng() * 25), wob: rng() * TAU, r: 1.5 + rng() * 2.5 }, CAPS.bubbles);
   fx.t += dt;
   fx.stepT -= dt; fx.bubbleT -= dt; fx.tankT -= dt; fx.sparkT -= dt;
   if (p.moving && fx.stepT <= 0) { fx.stepT = 0.22; push(fx.ripples, { x: p.x, y: p.y + 8, age: 0, life: 0.6, r: 10 }, CAPS.ripples); }

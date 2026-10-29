@@ -74,7 +74,7 @@ async function boot(t, sim = false) {
     await new Promise((resolve) => setImmediate(resolve));
   } finally { hooks.deregister(); }
   const home = ui.children.at(-1); // the lab home: its DIVE button opens the briefing
-  home.children[0].children.find((c) => c.textContent === "DIVE").dispatchEvent(new Event("click"));
+  home.children.find((c) => c.className === "lab-stage").children.find((c) => c.textContent === "DIVE").dispatchEvent(new Event("click"));
   const box = ui.children.at(-1); // the briefing placeholder: tapping its button dives into the lab
   box.children.at(-1).dispatchEvent(new Event("click"));
   state.release(new Map()); skipCue(state.game.world); // Normal lab release starts the actual RAF loop.

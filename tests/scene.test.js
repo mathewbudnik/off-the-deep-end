@@ -21,3 +21,16 @@ test("lab fonts are self-hosted, never Google at runtime", () => {
   assert.equal(PAPER.form, "#F6E7A1");
   assert.equal(CRT, "#5BE38A");
 });
+
+test("edge fillers stretch the scene's outermost pixels over the letterbox (playtest: black borders)", async () => {
+  const { edgeFills } = await import("../src/ui/scene.js");
+  const f = edgeFills(430, 700); // wider than the scene's shape: side bars
+  assert.equal(f.length, 2);
+  const [l, r] = f;
+  assert.equal(l.x, 0); assert.ok(l.w > 0);
+  assert.ok(Math.abs(r.x + r.w - 430) < 0.01);
+  assert.equal(l.pos, "left top"); assert.equal(r.pos, "right top");
+  const t = edgeFills(390, 1000); // taller: top and bottom bars
+  assert.deepEqual(t.map((b) => b.pos), ["center top", "center bottom"]);
+  assert.deepEqual(edgeFills(390, 844), []);
+});

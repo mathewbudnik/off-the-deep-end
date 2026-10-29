@@ -11,7 +11,7 @@ import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
 import { buildElements } from "../combat.js";
 import { PROP_DEFS } from "../props.js";
 import { font, outlined } from "./type.js";
-import { drawHero } from "./hero.js";
+import { deathPose, drawHero } from "./hero.js";
 import { getSheet, drawSprite, drawTinted, SPRITE_K } from "./assets.js";
 import { frameAt, enemyAnim } from "./anim.js";
 import { fxDraw } from "./fx.js";
@@ -112,8 +112,15 @@ function drawMarkers(ctx, world) {
     }
   }
   if (world.vip) {
-    ctx.globalAlpha = 1; ctx.fillStyle = PALETTE.hope.pink; ctx.strokeStyle = GOLD; ctx.lineWidth = 2;
-    circle(ctx, world.vip.x, world.vip.y, world.vip.r); ctx.fill(); ctx.stroke();
+    const v = world.vip;
+    ctx.globalAlpha = v.safeT > 0 && Math.floor(world.t * 20) % 2 ? 0.4 : 1; // blinks while it shrugs off a hit
+    ctx.fillStyle = PALETTE.hope.pink; ctx.strokeStyle = GOLD; ctx.lineWidth = 2;
+    circle(ctx, v.x, v.y, v.r); ctx.fill(); ctx.stroke();
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 3; i++) { // its three hits, as pips above it
+      ctx.fillStyle = i < (v.hp ?? 3) ? PALETTE.hope.pink : PALETTE.world.edge;
+      circle(ctx, v.x - 7 + i * 7, v.y - v.r - 6, 2.2); ctx.fill();
+    }
   }
   const pod = world.pod;
   if (pod) {
@@ -552,6 +559,13 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   if (fx) fxDraw(ctx, fx, world, "over");
   if (pool) pool.draw(ctx);
   ctx.restore();
+  if (world.deathT != null) { // the arena goes dark around the sinking diver, after a white hit-flash
+    const d = deathPose(world.deathT);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = PALETTE.world.abyss; ctx.globalAlpha = d.screen; ctx.fillRect(0, 0, view.cw, view.ch);
+    ctx.fillStyle = PALETTE.flash; ctx.globalAlpha = d.white * 0.5; ctx.fillRect(0, 0, view.cw, view.ch);
+    ctx.globalAlpha = 1;
+  }
 }
 
 const ARROW_INSET = 28, ARROW_SIZE = 14; // HUD units: clears the timer and the mute button's corner
@@ -577,9 +591,10 @@ export function edgeArrows(world, cam, view) {
 }
 
 function drawArrows(ctx, world, view, cam) {
-  const r = ARROW_SIZE * view.hud.scale / 2;
+  const pulse = 1 + 0.25 * Math.max(0, Math.sin(world.t * 8)); // hope arrows (pods, the drone) beat so they are hard to miss
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   for (const a of edgeArrows(world, cam, view)) {
+    const r = (a.tone === "hope" ? ARROW_SIZE * 1.5 * pulse : ARROW_SIZE) * view.hud.scale / 2;
     ctx.save();
     ctx.translate(a.x, a.y); ctx.rotate(a.angle);
     ctx.fillStyle = a.tone === "danger" ? PALETTE.danger : PALETTE.hope.orange;

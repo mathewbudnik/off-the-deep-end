@@ -478,3 +478,13 @@ test("the HUD text starts below the countdown bar (y 4-9) so they never touch", 
   assert.equal(top.length, 2, "floor label and timer drawn");
   assert.ok(top.every((l) => l.y >= 11), JSON.stringify(top));
 });
+
+test("the death pose: a white flash, then the diver tilts, sinks and fades (playtest: death was anticlimactic)", async () => {
+  const { deathPose } = await import("../src/render/hero.js");
+  const a = deathPose(0), b = deathPose(0.8), c = deathPose(1.6);
+  assert.ok(a.white > 0.8 && b.white === 0);
+  assert.ok(b.sink > a.sink && c.sink > b.sink);
+  assert.ok(b.tilt > 0 && c.tilt >= b.tilt);
+  assert.ok(a.alpha === 1 && c.alpha === 0);
+  assert.ok(deathPose(0.3).screen > 0 && deathPose(1.2).screen > deathPose(0.3).screen, "the screen darkens");
+});

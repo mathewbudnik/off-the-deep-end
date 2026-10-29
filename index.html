@@ -2,15 +2,27 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <!-- Add to Home Screen: runs full screen with no browser bar, and no pull-to-refresh -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Daily Lab">
+  <meta name="theme-color" content="#07060F">
+  <link rel="manifest" href="app.webmanifest">
+  <link rel="apple-touch-icon" href="assets/ui/app-icon-180.png">
   <title>Daily Lab</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap">
   <style>
-    html, body { margin: 0; height: 100%; background: #0B0A1F; color: #C9B8FF; overflow-x: hidden;
+    html, body { margin: 0; height: 100%; background: #0B0A1F; color: #C9B8FF; overflow: hidden;
       font-family: "Pixelify Sans", ui-monospace, monospace; }
-    body { position: relative; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+    /* The page never scrolls, bounces, zooms or pulls to refresh: every touch belongs to the game.
+       Screens that scroll (the draft list, the report sheet) opt back in with touch-action: pan-y. */
+    html, body { overscroll-behavior: none; touch-action: none; }
+    body { position: fixed; inset: 0; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+    .dl-draft, .dl-scroll, .rp-sheet { touch-action: pan-y; overscroll-behavior: contain; }
     #cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
     #ui { position: fixed; inset: 0; pointer-events: none; }
   </style>
