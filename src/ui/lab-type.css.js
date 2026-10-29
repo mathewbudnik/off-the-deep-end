@@ -24,6 +24,7 @@ export function ensureLabType() {
   const s = document.createElement("style");
   s.textContent = LAB_FONTS_CSS + `
 .lab-scene{position:fixed;inset:0;background:${WALL};overflow:hidden;pointer-events:auto;z-index:5}
+.lab-overlay{background:transparent;pointer-events:none}
 .lab-stage{position:absolute;width:390px;height:844px;transform-origin:0 0;overflow:hidden;image-rendering:pixelated;background-size:390px 844px;background-repeat:no-repeat}
 .lab-stage button,.lab-stage a{cursor:pointer}
 .lab-hit{position:absolute;background:transparent;border:0;padding:0;margin:0}

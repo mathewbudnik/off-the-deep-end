@@ -26,6 +26,9 @@ async function boot(t, sim = false) {
   const state = { input, renders, sounds, music: { muted: false, setState() {}, update: (dt) => musicUpdates.push(dt) } };
   const cv = new Element(), ui = new Element(), win = new EventTarget();
   Object.assign(win, { innerWidth: 360, innerHeight: 640, devicePixelRatio: 1 });
+  // An onboarded, coached subject: these tests start at the lab home, not the first-run intake and coaching.
+  const saved = new Map([["dailylab:profile", JSON.stringify({ subject: "0427", signature: null, onboarded: true, coached: true })]]);
+  win.localStorage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v), removeItem: (k) => saved.delete(k) };
   const globals = {
     __mainFeel: state,
     document: { head: new Element(), body: new Element(), createElement: () => new Element(), getElementById: (id) => id === "cv" ? cv : id === "ui" ? ui : null },

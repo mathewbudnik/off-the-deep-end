@@ -1,6 +1,6 @@
 // Entry point: wires game, input, canvas loop and screens.
 // ?sim exposes window.__game (and window.__start to run the loop) without auto-starting the loop;
-// with ?sim, ?key=YYYY-MM-DD overrides the day and ?fresh uses in-memory storage.
+// with ?sim, ?key=YYYY-MM-DD overrides the day and ?fresh uses in-memory storage (as a returning, onboarded subject; add &intake for the first run).
 // ?dev (local only) opens the dev kit (dev.js) on in-memory storage, so the real attempt is never touched; ?key= also applies.
 // ?practice=YYYY-MM-DD (a pre-launch key, practice.js) is an unranked practice dive on in-memory storage: no history, streak, discoveries or share.
 import { dayKey } from "./rng.js";
@@ -17,6 +17,8 @@ import { shareCard } from "./ui/sharecard.js";
 import { homeModel, showHome } from "./ui/home.js";
 import { showStats, statsModel } from "./ui/stats.js";
 import { archiveModel, showArchive } from "./ui/archive.js";
+import { showIntake } from "./ui/intake.js";
+import { COACH_START, coachState, showCoaching } from "./ui/coaching.js";
 import { anomalyFor, loadRarity } from "./rarity.js";
 import { isPracticeKey, practiceKey } from "./practice.js";
 import { ensureLabType } from "./ui/lab-type.css.js";
@@ -43,6 +45,7 @@ let backend;
 try { backend = dev || (sim && params.has("fresh")) ? undefined : window.localStorage; } catch { backend = undefined; }
 const storage = createStorage(practice ? undefined : backend);
 const lab = practice ? createStorage(backend) : storage; // the subject's profile; a practice dive never writes the journey
+if (sim && params.has("fresh") && !params.has("intake")) lab.saveProfile({ ...lab.getProfile(), onboarded: true, coached: true }); // agent playtests start at the lab
 const game = createGame(key, storage);
 // Journey: a dive already on file (also from before history existed) is recorded; the day's rarity table loads in the background.
 if (game.result) { storage.recordDive(game.result); storage.logDiscoveries(game.result); }
@@ -124,10 +127,10 @@ function resize() {
 window.addEventListener("resize", resize);
 
 // ---- screens: shown whenever the game state (or the lab view in front of it) changes ----
-// labView: "home" | "report" | "stats" | "archive" | null. Home sits in front of the briefing before the dive and of the locked state after it.
+// labView: "intake" | "howto" | "home" | "report" | "stats" | "archive" | null. A first launch opens the intake form before home. Home sits in front of the briefing before the dive and of the locked state after it.
 let shown = null, screen = null;
 let archiveTab = "reactions";
-let labView = !practice && (game.state === "briefing" || game.state === "locked") ? "home" : null;
+let labView = practice ? null : !lab.getProfile().onboarded && game.state === "briefing" ? "intake" : game.state === "briefing" || game.state === "locked" ? "home" : null;
 function sync() {
   music.setState(game.state);
   const want = labView ?? game.state;
@@ -138,7 +141,13 @@ function sync() {
   screen = null;
   readInput.enabled = shown === "fight" || shown === "endless";
   if (!readInput.enabled) hints.clear(); // a fight hint never lingers into a menu or the result
-  if (shown === "home") {
+  if (shown === "intake" || shown === "howto") {
+    const p = lab.getProfile();
+    screen = showIntake(ui, { subject: p.subject, date: intakeDate(), signature: shown === "howto" ? p.signature : null, readOnly: shown === "howto" }, {
+      onDone: (strokes) => { lab.saveProfile({ ...lab.getProfile(), onboarded: true, signature: strokes }); labView = "home"; sync(); },
+      onBack: () => { labView = "home"; sync(); },
+    });
+  } else if (shown === "home") {
     screen = showLabHome();
   } else if (shown === "stats") {
     const goHome = () => { labView = "home"; sync(); };
@@ -150,7 +159,7 @@ function sync() {
   } else if (shown === "briefing") {
     screen = showBriefing(ui, game.day, () => { game.dive(); sync(); });
   } else if (shown === "lab") {
-    screen = showLab(ui, game.day, (id) => { game.release(id); flashHero(); sync(); startLoop(); });
+    screen = showLab(ui, game.day, (id) => { game.release(id); flashHero(); startCoaching(); sync(); startLoop(); });
   } else if (shown === "reel") {
     screen = showReel(ui, { offers: game.reelOffers, owned: game.owned, title: `FLOOR ${game.world.tier} CLEAR` }, (id) => { game.takeReel(id); flashHero(); sync(); });
   } else if (shown === "pick") {
@@ -199,10 +208,42 @@ function showLabHome() {
     onOpenFile: () => { labView = "report"; sync(); },
     onStats: () => { labView = "stats"; sync(); },
     onNotebook: () => { labView = "archive"; sync(); },
+    onHowTo: () => { labView = "howto"; sync(); },
     onPractice: () => { location.href = `${location.pathname}?${sim ? "sim&" : ""}practice=${practiceKey(Math.random)}`; },
     onTransmit: transmit,
     onDayRollover: () => location.reload(),
   });
+}
+
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function intakeDate() { const [y, m, d] = key.split("-"); return `${Number(d)} ${MONTH_NAMES[Number(m) - 1]} ${y}`; }
+
+// First-dive coaching: Dr. V's notes over the arena until the subject has swum, seen the gun work, met an enemy and dashed.
+// The world is held (no timer, no spawns) until the first swim. Shown once per device (profile.coached).
+let coach = null;
+function startCoaching() {
+  const p = lab.getProfile();
+  if (practice || p.coached || !game.world) return;
+  const w = game.world;
+  w.hold = true;
+  coach = { ui: showCoaching(ui, p.subject, endCoaching), s: COACH_START, t: 0, x0: w.player.x, y0: w.player.y };
+}
+function endCoaching() {
+  if (!coach) return;
+  coach.ui.destroy();
+  coach = null;
+  if (game.world) game.world.hold = false;
+  lab.saveProfile({ ...lab.getProfile(), coached: true });
+}
+function tickCoaching(w, dt) {
+  if (game.state !== "fight") { if (game.state === "result") endCoaching(); return; }
+  coach.t += dt;
+  const p = w.player;
+  const nearest = w.enemies.reduce((m, e) => Math.min(m, Math.hypot(e.x - p.x, e.y - p.y)), Infinity);
+  coach.s = coachState(coach.s, { t: coach.t, moved: Math.hypot(p.x - coach.x0, p.y - coach.y0), nearest: Number.isFinite(nearest) ? nearest : null, dashed: w.events.dash.length > 0 });
+  if (coach.s.stepIndex > 0) w.hold = false; // swum: release the floor
+  coach.ui.update(coach.s, { hidden: w.state === "cue" });
+  if (coach.s.done && !coach.ending) { coach.ending = true; setTimeout(endCoaching, 700); } // let the last note fade
 }
 
 // Whitens the hero briefly after a pick (drawHero reads world.pickFlashT).
@@ -253,6 +294,7 @@ function frame(dt) {
   }
   const now = performance.now() / 1000;
   if (dt > 0 && (sim || now >= freeze.until) && (game.state === "fight" || game.state === "endless")) game.step(dt, readInput());
+  if (coach) tickCoaching(w, dt);
   freeze = freezeForFrame(freeze, w.events.kills, w.events.damage, w.enemies, now, w.events.layerBreak, w.events.hurt); // read before FX and number drains
   lastHurtT = w.lastHurtT; // Player damage never shakes the screen; token stays consumed.
   const sk = shakeFor(w.events.kills, w.events.layerBreak);

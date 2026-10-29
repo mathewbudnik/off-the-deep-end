@@ -10,10 +10,11 @@ export function fitScale(vw, vh) {
 }
 
 // art: a path under assets/ (e.g. "ui/scenes/lab_scene.png") or null. label: the scene's accessible name.
-export function createScene(root, { art = null, label = "" } = {}) {
+// transparent: an overlay over the live arena (no wall, no art; only its buttons take taps).
+export function createScene(root, { art = null, label = "", transparent = false } = {}) {
   ensureLabType();
   const wrap = document.createElement("div");
-  wrap.className = "lab-scene";
+  wrap.className = transparent ? "lab-scene lab-overlay" : "lab-scene";
   wrap.setAttribute("role", "region");
   if (label) wrap.setAttribute("aria-label", label);
   const stage = document.createElement("div");

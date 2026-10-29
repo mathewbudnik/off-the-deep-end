@@ -38,7 +38,7 @@ export function createStorage(backend) {
     let p = readRaw("profile", null);
     if (!p) {
       const rng = mulberry(hash(String(Date.now())));
-      p = { subject: String(1000 + Math.floor(rng() * 9000)), signature: null, onboarded: false };
+      p = { subject: String(1000 + Math.floor(rng() * 9000)), signature: null, onboarded: false, coached: false };
       write("profile", p);
     }
     return p;
