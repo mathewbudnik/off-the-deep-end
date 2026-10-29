@@ -43,3 +43,11 @@ test("logDiscoveries keeps first sightings only", () => {
   assert.deepEqual(pin[0], { id: "pinball", kind: "reaction", key: "2026-10-28", dive: 8 });
   for (const kind of ["mutation", "specimen", "gun"]) assert.ok(d.some((x) => x.kind === kind), kind);
 });
+
+test("recordDive fills in an Anomaly that arrived after the dive was filed", () => {
+  const s = createStorage();
+  s.recordDive(run());
+  s.recordDive(run({ anomaly: { cls: 3, name: "Aberrant", oneIn: 40, rareFact: "x" } }));
+  assert.equal(s.history().length, 1);
+  assert.equal(s.history()[0].anomaly.cls, 3);
+});

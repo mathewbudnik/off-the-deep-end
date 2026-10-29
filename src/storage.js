@@ -46,10 +46,11 @@ export function createStorage(backend) {
 
   const history = () => [...readRaw("history", [])].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 
-  // One record per day key; a second call for the same key is ignored.
+  // One record per day key; a second call for the same key only fills in an Anomaly that arrived late (its rarity table loaded after the dive).
   function recordDive(result) {
     const list = readRaw("history", []);
-    if (list.some((r) => r.key === result.key)) return;
+    const had = list.find((r) => r.key === result.key);
+    if (had) { if (!had.anomaly && result.anomaly) { had.anomaly = result.anomaly; write("history", list); } return; }
     const st = result.stats ?? {};
     list.push({
       key: result.key, dive: result.dive ?? null, cleared: !!result.cleared, tierReached: result.tierReached ?? 1,
