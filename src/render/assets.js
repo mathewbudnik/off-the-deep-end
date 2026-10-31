@@ -58,6 +58,11 @@ async function markerSlots(base, sheet) {
 // Resolves when p settles or after ms, whichever is first (never rejects).
 export const settleOrTimeout = (p, ms) => new Promise((res) => { const t = setTimeout(res, ms); Promise.resolve(p).then(() => { clearTimeout(t); res(); }, () => { clearTimeout(t); res(); }); });
 
+const SHEETS_WITH_SLOTS = new Set([
+  "hero/hero_octo_dash", "hero/hero_octo_flinch", "hero/hero_octo_idle", "hero/hero_octo_walk",
+  "hero/hero_s0_dash", "hero/hero_s0_flinch", "hero/hero_s0_idle", "hero/hero_s0_sheet_4f", "hero/hero_s0_walk"
+]);
+
 export async function loadAssets(base = "assets/") {
   try {
     const res = await fetch(base + "manifest.json");
@@ -67,7 +72,7 @@ export async function loadAssets(base = "assets/") {
       try {
         const img = await loadImage(base + sheet.file);
         if (!img) return;
-        if (!sheet.slots && name.startsWith("hero/")) {
+        if (!sheet.slots && name.startsWith("hero/") && (SHEETS_WITH_SLOTS.has(name) || !base.startsWith("assets/"))) {
           const slots = await markerSlots(base, sheet);
           if (slots) sheet.slots = slots;
         }

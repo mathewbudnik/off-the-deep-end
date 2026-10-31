@@ -142,6 +142,11 @@ function sync() {
   const want = labView ?? game.state;
   if (want === shown) return;
   if ((want === "home" || game.state === "briefing" || game.state === "lab") && !assetsReady) return;
+  const loader = document.getElementById("dl-loader");
+  if (loader) {
+    loader.style.opacity = "0";
+    setTimeout(() => loader.remove(), 300);
+  }
   shown = want;
   screen?.destroy();
   screen = null;
