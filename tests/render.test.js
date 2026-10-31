@@ -640,7 +640,7 @@ test("idle diver stands holding the Gun of the Day: no separate gun, spark at th
     const spark = imagesFor(ctx, "hero_muzzle_spark");
     assert.equal(spark.length, 1);
     const lead = (4 - 40) * 0.5 * Math.min(0.75, 12 / 80); // spark's leading pixel, placed on the muzzle
-    near(spark[0].matrix[4], 100 + facing[0] * ((58 - 40) * 0.5 - lead)); // muzzle x mirrors with the body
+    near(spark[0].matrix[4], 100 + facing[0] * ((56 - 40) * 0.5 - lead)); // muzzle x (STAND_MUZZLE.rifle, the 2026-10-30 art) mirrors with the body
   }
   const walking = heroWorld({ weapon: "rifle", player: { ...heroWorld().player, moving: true }, shotSpec: { gun: { sprite: "hero/hero_weapon_plasma_rifle", tip: [47, 12] } } });
   const ctx = heroCanvas(); drawHero(ctx, walking);
