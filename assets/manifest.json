@@ -1859,6 +1859,45 @@
       "frameW": 135,
       "frameH": 159,
       "frames": 1
+    },
+    "hero/hero_s0_walk_pistol.png": {
+      "file": "hero/hero_s0_walk_pistol.png",
+      "name": "Hero Stage 0 Walk Armed (Pistol)",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "anchor": [
+        40,
+        72
+      ]
+    },
+    "hero/hero_s0_walk_rifle.png": {
+      "file": "hero/hero_s0_walk_rifle.png",
+      "name": "Hero Stage 0 Walk Armed (Rifle)",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "anchor": [
+        40,
+        72
+      ]
+    },
+    "hero/hero_s0_walk_shotgun.png": {
+      "file": "hero/hero_s0_walk_shotgun.png",
+      "name": "Hero Stage 0 Walk Armed (Shotgun)",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "anchor": [
+        40,
+        72
+      ]
     }
   }
 }

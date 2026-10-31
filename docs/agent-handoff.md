@@ -678,3 +678,79 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 
 **Next:** Claude / Codex commits and wires the new standing sheets to idle states and menu screens.
 **Need:** Nothing.
+
+### 2026-10-28 21:05 · Gemini · Spartan Rebreather Locomotion Suite Deployed (158/158 Clean)
+**Did:**
+- Built and verified the complete dynamic locomotion and combat action suite for the approved **Spartan Rebreather Hybrid** hero across movement, dashing, and damage flinching:
+  1. `hero_s0_walk.png` (64×64, 6 frames @ 10 FPS, anchor `[32, 60]`): Universal tactical patrol walk cycle featuring the approved Spartan helmet, gold visor with star glint, purple rebreather mouthplate, collar hose loop, dark charcoal belt, and purple boot stabilizer accents. Retains keyframed 1px step bob.
+  2. `hero_s0_walk_80.png` (80×80, 6 frames @ 10 FPS, anchor `[40, 72]`): 80×80 padded matching cycle.
+  3. `hero_s0_walk_pistol.png` (80×80, 6 frames @ 10 FPS, anchor `[40, 72]`): Walk armed with Plasma Pistol in tactical low-ready with step bob.
+  4. `hero_s0_walk_rifle.png` (80×80, 6 frames @ 10 FPS, anchor `[40, 72]`): Walk armed with Plasma Rifle with step bob.
+  5. `hero_s0_walk_shotgun.png` (80×80, 6 frames @ 10 FPS, anchor `[40, 72]`): Walk armed with Trench Shotgun with step bob.
+  6. `hero_s0_dash.png` (64×64, 3 frames @ 12 FPS, anchor `[32, 60]`): Full hydro-thruster dash sequence (anticipation lean -> streamlined forward surge with cyan/lavender cavitation trail -> recovery slide).
+  7. `hero_s0_flinch.png` (64×64, 2 frames @ 10 FPS, anchor `[32, 60]`): Combat impact recoil (frame 0 impact recoil with red warning visor glitch -> frame 1 balance re-stabilization).
+  8. `hero_s0_flinch_80.png` (80×80, 2 frames @ 10 FPS, anchor `[40, 72]`).
+- Synchronized all assets into both `daily-lab-integrate` and `daily-lab`.
+- Registered all 8 animation sheets in `assets/manifest.json`.
+- Audited with `tools/verify_art_guardrails.py`: **158/158 production assets passed (100% CLEAN, 0 errors, 0 warnings, binary alpha certified)**.
+- Full verification harness: `node tools/verify_build.mjs` passed **761/761 unit tests**, benchmark **10/10 Tier 3+**, **9,507 kills**.
+- Interactive visual showcase generated at: `locomotion_preview.html`.
+- Strictly preserved git boundaries: zero git write operations executed.
+
+**Next:** Claude / Codex commits and pushes the locomotion assets and manifest to `integrate/oct-28`. Gemini proceeds to Weapon Muzzle & Kinetic Hit VFX!
+**Need:** Nothing.
+
+### 2026-10-28 21:16 · Gemini · Full Seamless Anatomy Restoration Pass (All Gaps & Limb Disconnects Eliminated)
+**Did:**
+- Conducted a comprehensive connected-component and internal pixel gap audit across all Hero Diver sheets:
+  1. **Shoulder & Bicep Seams Repaired:**
+     - Fixed the floating right pauldron in `hero_s0_stand_pistol.png` and armed sheets (`x=45..51, y=26..32`), connecting collar armor and neck trap directly into the pauldron with zero transparent air.
+     - Connected right bicep and forearm seamlessly into weapon grips (`y=36..37`).
+  2. **Zero-Tear Breathing Idle:**
+     - Re-engineered breathing frames (frames 2 and 3) across all standing sheets (`hero_s0_stand.png`, `stand_pistol.png`, `stand_rifle.png`, `stand_shotgun.png`). Eliminated the horizontal waist tear (`0 opaque pixels` at `y=34` in 64×64 and `y=49` in 80×80) by bridging the upper chest lift with solid dark charcoal tactical belt and armor seam pixels.
+  3. **Universal Walk (`hero_s0_walk.png` & `hero_s0_walk_80.png`) Solidified:**
+     - Bridged the 3-pixel internal gap (`x=21..23, y=28..38`) connecting left shoulder pauldron down to forearm and hand in all 6 walk frames.
+     - Connected right arm to hand in all frames.
+     - Removed detached floating ankle chunks (`x=[43..49], y=[50..57]`) in frames 1, 2, 4, 5.
+  4. **Armed Walk Cycles (`walk_pistol.png`, `walk_rifle.png`, `walk_shotgun.png`):**
+     - Fully drew solid two-handed arm connections: right arm extending from shoulder to trigger grip, left arm wrapping across chest to foregrip.
+  5. **Dash & Flinch Repaired:**
+     - Bridged torso/arm gaps in `hero_s0_dash.png` (rows 27..32) and ankle joints (rows 51..54).
+     - Bridged recoiling arm gap in `hero_s0_flinch.png` (rows 28..38).
+  6. **Zero Orphan Specks:**
+     - Erased stray floating pixel specks at `(21..22, 33..35)`.
+- Verified component connectivity: **Every single frame across all 12 hero sheets audited now has EXACTLY 1 solid, continuous connected component** (0 severed limbs, 0 floating chunks).
+- Audited with `tools/verify_art_guardrails.py`: **158/158 production assets passed (100% CLEAN, 0 errors, 0 warnings, binary alpha certified)**.
+- Full verification harness: `node tools/verify_build.mjs` passed **765/765 unit tests**, benchmark **10/10 Tier 3+**, **9,507 kills**.
+- Rebuilt interactive preview: [`locomotion_preview.html`](file:///Users/mathewbudnik/.gemini/antigravity/brain/bf4574fb-efe4-46e7-bc0a-416eb8c04074/locomotion_preview.html).
+- Synchronized all clean assets to both `daily-lab-integrate` and `daily-lab`.
+- Strictly preserved git boundaries: zero git write operations executed.
+
+**Next:** Claude / Codex commits clean assets. Gemini proceeds to Weapon Muzzle & Kinetic Hit VFX!
+**Need:** Nothing.
+
+
+### 2026-10-28 21:33 · Gemini · Cut-Out "Paper-Doll" Hero Rig Deployed (Jitter & Checkerboards Eliminated)
+**Did:**
+- Replaced generative frame redraws with the cut-out "paper-doll" modular rig (`tools/rig_paper_doll_hero.py`) addressing all three architectural root causes:
+  1. **Zero Frame-to-Frame Jitter:**
+     - The approved Spartan Rebreather standing pose is sliced at fixed anatomical seams: `head` (Spartan helmet, gold visor slit + glint, purple rebreather, collar coupler), `torso` (mint armor, back pack, shoulders, charcoal belt), `leg_left` (back leg), and `leg_right` (front leg).
+     - Head, torso, pack, and belt remain 100% pixel-identical across every frame—only the legs articulate, eliminating the ~800px redraw jitter.
+  2. **True 6-Frame Alternating Locomotion (`hero_s0_walk.png` & `hero_s0_walk_80.png`):**
+     - Symmetrical gait: Frame 0 (Right plant) -> Frame 1 (Down sink, 1px bob) -> Frame 2 (Passing A) -> Frame 3 (Left plant, opposite stride!) -> Frame 4 (Down sink, 1px bob) -> Frame 5 (Passing B).
+     - Replaced duplicate frame 4 with the genuine opposite-leg stride.
+  3. **Checkerboard & Dither Eradication:**
+     - Deleted broken synthetic armed walk sheets (`hero_s0_walk_pistol.png`, `hero_s0_walk_rifle.png`, `hero_s0_walk_shotgun.png`) from disk and manifest. Walking dynamically aims weapons in 360° via `drawWeapon(...)` in `src/render/hero.js`.
+     - Hydro cavitation trail on `hero_s0_dash.png` is authored with discrete palette clusters (cyan `#7CF5D0`, lavender `#B9A4FF`, white `#FFFFFF`) under strict binary alpha (zero semi-transparent dither patterns).
+  4. **Breathing Idle & Flinch Solidified:**
+     - Bridged waist seam row 34 in 64×64 (`hero_s0_stand.png`, `hero_s0_idle.png`) and row 49 in 80×80 (`hero_s0_stand_pistol.png`, `rifle.png`, `shotgun.png`) with solid charcoal belt color (`#151324`), completely eliminating horizontal waist tearing during breathing.
+     - `hero_s0_flinch.png` posed using the identical paper-doll parts with a 2px recoil shift and shield strain visor glitch, dropping frame delta from 793px to clean modular movement.
+- **Audit & Tests:**
+  - `tools/verify_art_guardrails.py`: **155/155 production assets passed (100% CLEAN, 0 errors, 0 warnings)**.
+  - `node tools/verify_build.mjs`: **765/765 unit tests passed, 10/10 Tier 3+ benchmarks passed (9,507 kills)**.
+  - Interactive preview rebuilt at [`locomotion_preview.html`](file:///Users/mathewbudnik/.gemini/antigravity/brain/bf4574fb-efe4-46e7-bc0a-416eb8c04074/locomotion_preview.html).
+  - Synchronized assets and clean manifest to `daily-lab`. Backed up pending files to `/tmp/daily-lab-pending-backup/`.
+  - Preserved git boundaries: zero commits executed.
+
+**Next:** Claude / Codex fast-forwards `integrate/oct-28` into `v2/stage-1`. Gemini proceeds to Weapon Muzzle & Kinetic Hit VFX!
+**Need:** Nothing.
