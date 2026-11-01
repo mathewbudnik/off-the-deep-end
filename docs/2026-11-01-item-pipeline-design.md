@@ -51,6 +51,39 @@ Already decided earlier:
 - All 3 cards in a reel share **one rarity**.
 - The rarity order of a run's reels is **seeded per day**: the same for every player, and different each day.
 
+**More decisions (same interview)**
+- **Daily buffs** come from a hand-written list of about 15–20 twists, each tested to be broken but fun. One is picked per seed.
+- **How strong the build of the day is:** it makes a clear likely, not certain. A bot that plays the buffed build should clear about **60–70%** of the time, and the boss can still kill you.
+- **The buff must be findable:** today's reels guarantee at least **2 items** from the buffed family somewhere in the run. They sit among equally tempting cards.
+- **Mythics:** some days' rarity order includes one all-mythic reel.
+- **Pods** give one rarity below the next reel.
+
+### The 8 scaling items (approved)
+
+| Item | Grows from | Curve | Evolves into | Loses stacks when hit? |
+|---|---|---|---|---|
+| Bloodlust Meter (common) | kills: +damage | soft | — | no |
+| Glutton Gland (rare, new) | kills: size up (shots, damage, +1 max heart per step; bigger hitbox) | soft | — | no |
+| Kill Spree Fever (prismatic) | kills: +fire rate | hard cap at 150 | **Frenzy**: every 10th shot fires a free volley | no |
+| Veteran's Itch (rare) | floors cleared: +damage and +crit | hard cap at floor 5 | **Old Salt**: +50% damage to the boss's current layer | no |
+| Desperado Dose (rare, reworked) | near-misses: +crit | soft | — | yes, half |
+| Daredevil (prismatic, new) | dashing through enemies or bullets: +fire rate | hard cap at 40 | **Ghost Run**: each dash leaves a decoy that fires | yes, all |
+| Pilot Light (rare, reworked) | burns applied: burn grows | soft | — | no |
+| Chain Gang Grin (prismatic, reworked) | chain hits: +1 arc per 40 | hard cap at +3 | **Storm Cell**: chains leave a static field | no |
+
+The near-miss triggers need enemy bullets, which arrive in work order 2. Until then, Desperado Dose counts near-misses with enemy bodies.
+
+### Starting daily buff list (to grow to about 15–20)
+
+1. Bounces also split.
+2. Kill blasts chain. This is the only buff that lets an explosion set off further explosions.
+3. Orbiting shots stay up twice as long.
+4. Slowed enemies take double burn damage.
+5. Size growth doesn't enlarge your hitbox.
+6. Chain arcs heal, through the shared 8 s heal cooldown.
+7. Every echo copy is a crit.
+8. Dashing instantly reloads your shot.
+
 ## 3. The pipeline
 
 On every pick, `buildShot(owned, weapon)` produces one **Shot spec**. Every fired shot is an instance of that spec. Modifiers apply in this fixed order:
