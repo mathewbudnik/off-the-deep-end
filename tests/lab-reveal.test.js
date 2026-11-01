@@ -269,12 +269,18 @@ test("the build strip lists every owned augment with its level", (t) => {
   assert.deepEqual(items.map((i) => i.querySelector(".sl").textContent), ["Lv1", "Lv2", "Lv3"]);
 });
 
-test("a long press tip shows headline and flavor only, not the effect line", (t) => {
-  const lab = setup(t, false, { offers: ["rage-juice", "smoldering-spit", "daisy-zapper"] });
+test("a long press tip shows the real rule at every level, the owned level marked, then the flavor", async (t) => {
+  const { effectLine } = await import("../src/ui/augment-copy.js");
+  const lab = setup(t, false, { owned: new Map([["rage-juice", 2]]), offers: ["rage-juice", "smoldering-spit", "daisy-zapper"] });
   ready(lab);
   event(lab.cards[0], "pointerdown", {});
   lab.advance(450);
-  assert.equal(lab.root.querySelector(".dl-tip").textContent, `${AUGMENT_COPY["rage-juice"].headline}\n${AUGMENT_COPY["rage-juice"].flavor}`);
+  assert.equal(lab.root.querySelector(".dl-tip").textContent, [
+    `Lv1: ${effectLine("rage-juice", 1)}`,
+    `Lv2 (yours): ${effectLine("rage-juice", 2)}`,
+    `Lv3: ${effectLine("rage-juice", 3)}`,
+    AUGMENT_COPY["rage-juice"].flavor,
+  ].join("\n"));
 });
 
 test("pulses the middle card at 5 s and auto-picks it at 8 s after the last lock", (t) => {

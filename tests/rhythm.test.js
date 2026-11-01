@@ -171,6 +171,7 @@ test("endless tiers roll without a cue", () => {
   assert.equal(w.cue, null);
   w.bonusMaxHp = 1e9; update(w, DT, idle); w.player.hp = w.player.maxHp;
   const tier = w.tier;
+  w.challenges[tier - 1] = []; // the jump below skips this tier's event window; only the roll itself is under test
   w.tierT = TIER_SECONDS - DT / 2;
   update(w, DT, idle);
   assert.equal(w.tier, tier + 1);

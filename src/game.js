@@ -16,6 +16,7 @@ import { REACTIONS } from "./reactions.js";
 import { createWorld, resumeEndless, startEndless, startTier, takePick, update } from "./world.js";
 
 const REWARD_HEAL = 2; // hearts
+export const PICK_GRACE = 1.5; // seconds of i-frames after a mid-fight pick, so the diver is not hit before reorienting
 export const DEATH_SECONDS = 1.6; // the death plays out (flash, crack, sink) before the autopsy
 
 export function createGame(key, storage, { rngSeed } = {}) {
@@ -80,6 +81,7 @@ export function createGame(key, storage, { rngSeed } = {}) {
     takePick(w, source, offers, id ?? null); // a rejected id logs a skip and still resumes
     w.pendingPick = null;
     w.state = "fight";
+    w.iframes = Math.max(w.iframes, PICK_GRACE);
     game.state = game.resumeState;
   };
 
@@ -103,6 +105,7 @@ export function createGame(key, storage, { rngSeed } = {}) {
     if (game.state !== "reward") return;
     takePick(game.world, "reward", game.rewardOffers, id);
     resumeEndless(game.world, REWARD_HEAL);
+    game.world.iframes = Math.max(game.world.iframes, PICK_GRACE);
     game.state = "endless";
   };
 

@@ -80,6 +80,15 @@ test("final tier needs the boss dead for finalClear", () => {
   assert.equal(w.clearTime, w.runTime);
 });
 
+// Endless runs its own challenges now: step through their event cards and decline any bonus pick, as game.js would on a skip.
+const runEndless = (w, seconds, input = idle) => {
+  for (let i = 0; i < seconds / DT; i++) {
+    if (w.state === "cue" && w.cue.kind === "event") skipCue(w);
+    if (w.state === "pick") { w.pendingPick = null; w.state = "fight"; }
+    if (w.state !== "fight") break;
+    update(w, DT, input);
+  }
+};
 const enterEndless = (w) => { startTier(w, FINAL_TIER); w.state = "finalClear"; startEndless(w); return w; };
 
 test("endless tiers roll every 30 s without clearing enemies or healing", () => {
@@ -87,12 +96,12 @@ test("endless tiers roll every 30 s without clearing enemies or healing", () => 
   enterEndless(w);
   assert.equal(w.endless, true);
   assert.equal(w.tier, FINAL_TIER + 1);
-  run(w, 10);
+  runEndless(w, 10);
   const marker = { id: 9999, type: "swarmer", x: 5, y: 5, hp: 1e12, maxHp: 1e12, radius: 9, xp: 0, status: {}, dmg: 0 };
   w.enemies.push(marker);
   w.player.hp = w.player.maxHp - 100;
   const hp = w.player.hp;
-  run(w, TIER_SECONDS - 10 + 0.1);
+  runEndless(w, TIER_SECONDS - 10 + 0.1);
   assert.equal(w.tier, FINAL_TIER + 2);
   assert.ok(w.tierT < 1);
   assert.equal(w.state, "fight");
@@ -104,9 +113,9 @@ test("endless tiers roll every 30 s without clearing enemies or healing", () => 
 test("tier 13 is a boss tier: the counter holds until the boss dies, then state is bossClear", () => {
   const w = god(make());
   enterEndless(w);
-  run(w, 5 * TIER_SECONDS + 0.5);
+  runEndless(w, 5 * TIER_SECONDS + 0.5);
   assert.equal(w.tier, FINAL_TIER + ENDLESS_BOSS_EVERY);
-  run(w, TIER_SECONDS * 2);
+  runEndless(w, TIER_SECONDS * 2);
   assert.equal(w.tier, FINAL_TIER + ENDLESS_BOSS_EVERY);
   const boss = w.enemies.find((e) => e.type === "boss");
   assert.ok(boss, "boss spawned");
@@ -131,7 +140,7 @@ test("endless cap rises after 180 s", () => {
   const w = god(make());
   enterEndless(w);
   const base = w.plan.cap;
-  run(w, 100);
+  runEndless(w, 100);
   assert.equal(w.cap, base);
   w.endlessT = 400;
   update(w, DT, idle);

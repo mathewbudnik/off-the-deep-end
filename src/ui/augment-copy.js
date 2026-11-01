@@ -1,4 +1,5 @@
 import { getAugment, levelFactor } from "../augments.js";
+import { KILL_HEAL_GAP } from "../combat.js";
 
 // Presentation only; each augment's original line remains its detailed effect text.
 export const AUGMENT_COPY = {
@@ -200,24 +201,69 @@ export const AUGMENT_COPY = {
   },
 };
 
-// One-line effect text for a reel card. Plain stat augments get real numbers scaled by level; everything else uses its own line.
-// Level 0 gives the Lv1 effect; level L >= 1 gives "LvL→LvL+1: from → to".
-const STAT_FORMAT = [
-  ["maxHp", (v) => `+${v} ${v === 1 ? "heart" : "hearts"}`],
-  ["damagePct", (v) => `+${v}% damage`],
-  ["fireRatePct", (v) => `+${v}% fire rate`],
-  ["crit", (v) => `+${v}% crit`],
-  ["critMult", (v) => `+${v}% crit damage`],
-  ["speedPct", (v) => `+${v}% speed`],
-  ["dashCdPct", (v) => `-${v}% dash cooldown`],
-];
-const scaled = (key, base, lvl) => key === "maxHp" ? Math.round(base * levelFactor(lvl)) : Math.round(base * levelFactor(lvl) * 100);
+// Item rules as text, with the numbers combat really uses at a level (combat.js scales hook damage, dps, slow and
+// heal thresholds by levelFactor; counts stay fixed). A line is a list of strings and number tokens; with a next
+// level each changing number prints as "a→b", so a card reads "+20→32% damage" and a tooltip reads one level.
+const num = (v, unit = "") => ({ v, unit }); // v: level -> number; unit: string or (last value) -> string
+const round1 = (x) => Math.round(x * 10) / 10;
+const pctOf = (fn) => num((lvl) => round1(fn(levelFactor(lvl)) * 100), "%");
+const plural = (word, many) => (v) => ` ${v === 1 ? word : many}`;
 
+const STAT_FORMAT = [
+  ["maxHp", (k) => ["+", num((lvl) => Math.round(k * levelFactor(lvl)), plural("heart", "hearts"))]],
+  ["damagePct", (k) => ["+", pctOf((f) => k * f), " damage"]],
+  ["fireRatePct", (k) => ["+", pctOf((f) => k * f), " fire rate"]],
+  ["crit", (k) => ["+", pctOf((f) => k * f), " crit"]],
+  ["critMult", (k) => ["+", pctOf((f) => k * f), " crit damage"]],
+  ["speedPct", (k) => ["+", pctOf((f) => k * f), " speed"]],
+  ["dashCdPct", (k) => ["-", pctOf((f) => k * f), " dash cooldown"]],
+];
+const statTokens = (mods) => STAT_FORMAT.filter(([k]) => mods?.[k]).map(([k, fmt], i) => [i ? ", " : "", ...fmt(mods[k])]).flat();
+const power = [{ ...pctOf((f) => f), prefix: ", power ", hideAt: 100 }]; // the level-only boost of fixed-count effects, hidden at plain Lv1
+
+const HOOK_FORMAT = {
+  chain: (h) => ["Hits arc to ", num(() => h.n, plural("foe", "foes")), " for ", pctOf((f) => h.dmgMult * f), " damage"],
+  pierce: (h) => ["Shots pass through ", num(() => h.n, plural("enemy", "enemies")), ...power],
+  bounce: (h) => ["Shots bounce ", num(() => h.n, plural("time", "times")), ...power],
+  split: (h) => ["Hits release ", num(() => h.n, plural("shard", "shards")), " for ", pctOf((f) => h.dmgMult * f), " damage"],
+  burn: (h) => ["Hits burn foes for ", num((lvl) => round1(h.dps * levelFactor(lvl)), " damage/s"), ` over ${h.dur}s`],
+  slow: (h) => ["Hits slow foes by ", pctOf((f) => Math.min(0.9, h.pct * f))],
+  doubleHit: (h) => ["Every hit lands again for ", pctOf((f) => h.dmgMult * f), " damage"],
+  explode: (h) => ["Kills blast for ", pctOf((f) => h.dmgMult * f), " damage"],
+  heal: (h) => ["Every ", num((lvl) => Math.max(1, Math.round(h.every / levelFactor(lvl))), " kills"), `: +1 heart (at most once per ${KILL_HEAL_GAP}s)`],
+  helper: (h) => [`${Math.round(h.chance * 100)}% of kills spawn a helper`, ...power],
+  blackHole: (h) => [`${Math.round(h.chance * 100)}% of kills open a black hole for `, num((lvl) => round1(h.dps * levelFactor(lvl)), " damage/s")],
+  shockwave: (h) => ["Dashing sends a shockwave for ", pctOf((f) => h.dmgMult * f), " damage"],
+  clones: (h) => ["Dashing leaves ", num(() => h.n, plural("clone", "clones")), ...power],
+  trail: (h) => ["Dashing leaves a burning streak for ", num((lvl) => round1(h.dps * levelFactor(lvl)), " damage/s")],
+};
+const PER_UNIT = { kill: ["kill", "kills"], tier: ["floor survived", "floors"], level: ["level", "levels"] };
+
+function tokens(a) {
+  if (a.kind === "stat") return statTokens(a.stats);
+  if (a.kind === "conditional") {
+    const when = a.when === "hpFull" ? " at full health" : a.value === 1 ? " on your last heart" : ` at ${a.value} hearts or less`;
+    return [...statTokens(a.mods), when];
+  }
+  if (a.kind === "scaling") return [...statTokens(a.mods), ` per ${PER_UNIT[a.per][0]} (up to ${a.cap} ${PER_UNIT[a.per][1]})`];
+  const hooks = a.hooks.flatMap((h, i) => [i ? ", " : "", ...HOOK_FORMAT[h.effect](h)]);
+  return a.stats ? [...hooks, ", ", ...statTokens(a.stats)] : hooks;
+}
+
+// The item's rule at level `lvl`; with `next`, each number that changes reads "a→b".
+export function effectLine(id, lvl, next) {
+  return tokens(getAugment(id)).map((t) => {
+    if (typeof t === "string") return t;
+    const a = t.v(lvl), b = next ? t.v(next) : a, last = b;
+    if (t.hideAt != null && a === t.hideAt && b === t.hideAt) return "";
+    return `${t.prefix ?? ""}${a === b ? a : `${a}→${b}`}${typeof t.unit === "function" ? t.unit(last) : t.unit}`;
+  }).join("");
+}
+
+// One-line effect text for a reel card. Level 0 (not owned) gives the Lv1 rule; level L 1-2 gives "LvL→LvL+1: " and
+// the rule with each changing number as from→to; level 3 has no next level.
 export function cardLine(id, level) {
-  const a = getAugment(id);
-  const parts = a.kind === "stat" && a.stats ? STAT_FORMAT.filter(([k]) => a.stats[k]) : [];
-  const text = (lvl) => parts.map(([k, fmt]) => fmt(scaled(k, a.stats[k], lvl))).join(", ");
-  if (!level) return parts.length ? text(1) : a.line;
-  const head = `Lv${level}→Lv${level + 1}`;
-  return parts.length ? `${head}: ${text(level)} → ${text(level + 1)}` : `${a.line} (${head})`;
+  if (!level) return effectLine(id, 1);
+  if (level >= 3) return effectLine(id, 3);
+  return `Lv${level}→Lv${level + 1}: ${effectLine(id, level, level + 1)}`;
 }

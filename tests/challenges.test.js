@@ -519,3 +519,31 @@ test("every event goal is caps, 5 words or fewer, and the exact card text", () =
     assert.ok(g.split(" ").length <= 5 && g === g.toUpperCase(), type);
   }
 });
+
+test("endless tiers get one seeded challenge that can finish before the surge; endless boss tiers get none", async () => {
+  const { endlessChallenges } = await import("../src/challenges.js");
+  const { isBossTier } = await import("../src/waves.js");
+  const key = buildDay("2026-10-24").seedKey;
+  for (let tier = FINAL_TIER + 1; tier < FINAL_TIER + 12; tier++) {
+    const specs = endlessChallenges(key, tier);
+    assert.deepEqual(specs, endlessChallenges(key, tier), "deterministic");
+    if (isBossTier(tier)) { assert.equal(specs.length, 0, `boss tier ${tier}`); continue; }
+    assert.equal(specs.length, 1, `tier ${tier}`);
+    const s = specs[0];
+    assert.equal(s.tier, tier);
+    assert.ok(CHALLENGE_TYPES.includes(s.type));
+    assert.ok(s.at >= OPEN_SECONDS && s.at + EVENT_MAX[s.type] <= BUILD_END, `tier ${tier} window`);
+  }
+});
+
+test("a challenge starts in endless once its time comes", async () => {
+  const { startEndless } = await import("../src/world.js");
+  const w = god(make());
+  startTier(w, FINAL_TIER); w.state = "finalClear"; startEndless(w);
+  const spec = w.challenges[w.tier - 1][0];
+  assert.ok(spec, "endless tier has a scheduled challenge");
+  w.plan.spawnRate = () => 0;
+  let started = false;
+  for (let i = 0; i < (spec.at + 2) / DT && w.endless; i++) { update(w, DT, idle); if (w.challenge) started = true; }
+  assert.ok(started, "challenge started in endless");
+});

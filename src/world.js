@@ -39,7 +39,7 @@ import { BASE_SHOT, WEAPONS, composeShotSpec, splitShotSpec } from "./shots.js";
 import { PROP_DEFS, propSchedule } from "./props.js";
 import { podOffers, rewardOffers } from "./offers.js";
 import { endlessPod, landPod, podSchedule, tickPod } from "./pods.js";
-import { CHALLENGE_DEFS, EVENT_END_LIMIT, EVENT_GAP, EVENT_MAX, applyHeal, challengeSchedule, endTierChallenge, startChallenge, tickChallenge } from "./challenges.js";
+import { CHALLENGE_DEFS, EVENT_END_LIMIT, EVENT_GAP, EVENT_MAX, applyHeal, challengeSchedule, endTierChallenge, endlessChallenges, startChallenge, tickChallenge } from "./challenges.js";
 import { bossForDay, createBoss, tickBoss } from "./bosses.js";
 import { ENEMY_TYPES, FINAL_TIER, OPENING_PACK, SPECIALS, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
 
@@ -157,6 +157,9 @@ function rollEndlessTier(world, tier) {
   world.bossSpawned = false;
   world.podNext = 0;
   world.podSpecs = [endlessPod(key, tier)];
+  endTierChallenge(world); // a challenge still running when the tier rolls over fails, as on a regular floor
+  world.challenges[tier - 1] = endlessChallenges(key, tier);
+  world.eventNext = 0;
   world.plan = isBossTier(tier) ? bossWave(key, tier) : tierPlan(key, tier);
   world.state = "fight";
 }
@@ -735,7 +738,7 @@ function openEventPick(world) {
 // Starts the tier's next event when it is due: not while one is active, 5 s after the last ended, dropped (with the rest) if it could no longer end before the surge.
 function scheduleEvents(world) {
   const specs = world.challenges[world.tier - 1], spec = specs?.[world.eventNext], c = world.challenge;
-  if (world.endless || !spec || c?.status === "active") return;
+  if (!spec || c?.status === "active") return;
   const at = Math.max(spec.at, c ? c.endT + EVENT_GAP : 0);
   if (world.tierT < at) return;
   world.eventNext++;

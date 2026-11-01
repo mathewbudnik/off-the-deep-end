@@ -488,3 +488,11 @@ test("the death pose: a white flash, then the diver tilts, sinks and fades (play
   assert.ok(a.alpha === 1 && c.alpha === 0);
   assert.ok(deathPose(0.3).screen > 0 && deathPose(1.2).screen > deathPose(0.3).screen, "the screen darkens");
 });
+
+test("the boss bar empties right to left: layer 0 is the rightmost segment", async () => {
+  const { bossSegmentX } = await import("../src/render/draw.js");
+  const seg = 100, gap = 2;
+  assert.ok(bossSegmentX(0, seg, gap) > bossSegmentX(1, seg, gap));
+  assert.ok(bossSegmentX(1, seg, gap) > bossSegmentX(2, seg, gap));
+  assert.equal(bossSegmentX(2, seg, gap), 40);
+});

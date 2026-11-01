@@ -1,4 +1,5 @@
-// Chaos events (the file keeps its challenges name): at most one seeded timed event per regular floor (floors 2-5), floor 1 none.
+// Chaos events (the file keeps its challenges name): at most one seeded timed event per regular floor (floors 2-5), floor 1 none,
+// and one per regular endless tier (endlessChallenges).
 // challengeSchedule(seedKey) -> Spec[][], index i = tier i+1 (tiers 1-5). Spec = { tier, type, at, reward: "pick" | "heal" | "levelUp", ...params }.
 // An event starts no earlier than OPEN_SECONDS and must end by BUILD_END (EVENT_MAX is each type's max duration, at most 12 s), so it never runs into the surge.
 // world.js starts it behind a 0.5 s event card (a cue, not fight time). At runtime world.js postpones a due event until EVENT_GAP s after the active one ends.
@@ -15,7 +16,7 @@
 //   the player inside it. It never damages and always wins at 8 s (reward heal).
 // finish removes the marked enemy, canisters and drone, and a failed elite (the vent zone just stops mattering).
 import { rngFor } from "./rng.js";
-import { BUILD_END, FINAL_TIER, OPEN_SECONDS } from "./waves.js";
+import { BUILD_END, FINAL_TIER, OPEN_SECONDS, isBossTier } from "./waves.js";
 import { ARENA, VIEW, healPlayer, spawnEnemy, takePick } from "./world.js";
 
 export const CHALLENGE_TYPES = ["holdZone", "noDash", "untouched", "hunt", "frenzy", "collector", "closeCall", "keepAway", "elite", "vent"];
@@ -52,19 +53,33 @@ function params(type, rng) {
   return {};
 }
 
+// One seeded event for `tier` starting no earlier than `earliest`, or null when its window no longer fits before the surge.
+function drawSpec(seedKey, rng, tier, i, earliest) {
+  const type = CHALLENGE_TYPES[Math.floor(rng() * CHALLENGE_TYPES.length)];
+  const reward = type === "vent" ? "heal" : REWARDS[Math.floor(rng() * REWARDS.length)];
+  const latest = EVENT_END_LIMIT - EVENT_MAX[type];
+  const at = Math.round(between(rng, earliest, latest) * 10) / 10;
+  if (at > latest || at < earliest) return null;
+  return { tier, type, at, reward, ...params(type, rngFor(seedKey, "challenge" + tier + "." + i)) };
+}
+
+// Endless: one seeded event per regular endless tier, none on endless boss tiers (like the boss floor).
+export function endlessChallenges(seedKey, tier) {
+  if (isBossTier(tier)) return [];
+  const spec = drawSpec(seedKey, rngFor(seedKey, "endlessChallenge" + tier), tier, 0, EVENT_START_MIN);
+  return spec ? [spec] : [];
+}
+
 export function challengeSchedule(seedKey) {
   const rng = rngFor(seedKey, "challenges"), out = [];
   for (let tier = 1; tier < FINAL_TIER; tier++) {
     const specs = [];
     let earliest = EVENT_START_MIN;
     for (let i = 0; i < EVENTS_PER_TIER[tier - 1]; i++) {
-      const type = CHALLENGE_TYPES[Math.floor(rng() * CHALLENGE_TYPES.length)];
-      const reward = type === "vent" ? "heal" : REWARDS[Math.floor(rng() * REWARDS.length)];
-      const latest = EVENT_END_LIMIT - EVENT_MAX[type];
-      const at = Math.round(between(rng, earliest, latest) * 10) / 10;
-      if (at > latest || at < earliest) break; // the window is too short: drop this and any later event
-      specs.push({ tier, type, at, reward, ...params(type, rngFor(seedKey, "challenge" + tier + "." + i)) });
-      earliest = at + EVENT_MAX[type] + EVENT_GAP;
+      const spec = drawSpec(seedKey, rng, tier, i, earliest);
+      if (!spec) break; // the window is too short: drop this and any later event
+      specs.push(spec);
+      earliest = spec.at + EVENT_MAX[spec.type] + EVENT_GAP;
     }
     out.push(specs);
   }

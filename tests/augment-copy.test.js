@@ -83,20 +83,32 @@ test("no headline talks about the old health bar", () => {
   for (const [id, c] of Object.entries(AUGMENT_COPY)) assert.doesNotMatch(c.headline, /health|%/i, id);
 });
 
-test("cardLine: level-aware numbers for stat augments, the augment's own line otherwise", async () => {
+test("cardLine: every item shows the numbers it really uses, current→next while levelling", async () => {
   const { cardLine } = await import("../src/ui/augment-copy.js");
-  const { getAugment } = await import("../src/augments.js");
   assert.equal(cardLine("rage-juice", 0), "+20% damage");
-  const up = cardLine("rage-juice", 1);
-  assert.match(up, /Lv1→Lv2/);
-  assert.match(up, /\+20% damage/);
-  assert.match(up, /\+32% damage/);
+  assert.equal(cardLine("rage-juice", 1), "Lv1→Lv2: +20→32% damage");
   assert.equal(cardLine("beefcake-gland", 0), "+1 heart");
   assert.equal(cardLine("ironclad-liver", 0), "+2 hearts");
-  assert.equal(cardLine("beefcake-gland", 1), "Lv1→Lv2: +1 heart → +2 hearts");
+  assert.equal(cardLine("beefcake-gland", 1), "Lv1→Lv2: +1→2 hearts");
   assert.equal(cardLine("spare-guts", 0), "+1 heart, +5% damage");
   assert.equal(cardLine("fizzy-legs", 0), "-15% dash cooldown");
-  // cond and kill augments keep their own text so the condition stays visible
-  assert.equal(cardLine("desperado-dose", 0), getAugment("desperado-dose").line);
-  assert.equal(cardLine("pocket-boom", 2), `${getAugment("pocket-boom").line} (Lv2→Lv3)`);
+  // the condition stays visible, and its numbers level too
+  assert.equal(cardLine("desperado-dose", 1), "Lv1→Lv2: +30→48% damage at 2 hearts or less");
+  // the playtest reports: heal thresholds, per-kill scaling, capped slow
+  assert.match(cardLine("fountain-fangs", 0), /Every 8 kills: \+1 heart/);
+  assert.match(cardLine("fountain-fangs", 2), /Every 5→4 kills/);
+  assert.match(cardLine("bloodlust-meter", 1), /\+1→1\.6% damage per kill/);
+  assert.match(cardLine("frostbite-fang", 2), /56→77%/);
+  // a level-3 item has no next level
+  assert.doesNotMatch(cardLine("rage-juice", 3), /→/);
+});
+
+test("effectLine never prints undefined or NaN for any item at any level", async () => {
+  const { cardLine, effectLine } = await import("../src/ui/augment-copy.js");
+  for (const a of AUGMENTS) for (const lvl of [0, 1, 2, 3]) {
+    for (const text of [cardLine(a.id, lvl), effectLine(a.id, Math.max(1, lvl))]) {
+      assert.doesNotMatch(text, /undefined|NaN|Infinity/, `${a.id} L${lvl}: ${text}`);
+      assert.ok(text.length > 5, `${a.id} L${lvl}`);
+    }
+  }
 });

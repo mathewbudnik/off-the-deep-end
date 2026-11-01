@@ -32,7 +32,10 @@ export function computeView(cw, ch, topInset = 0) {
 
 const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); };
 
-export const REWARD_ICON = { pick: "\u{1F381}", heal: "\u271A", levelUp: "\u2B06" };
+// Boss HUD: layer 0 is the rightmost segment, so the whole bar empties right to left like each segment does.
+export const bossSegmentX = (i, seg, gap) => 40 + (2 - i) * (seg + gap);
+
+export const REWARD_ICON ={ pick: "\u{1F381}", heal: "\u271A", levelUp: "\u2B06" };
 const END_STAMP_SECONDS = 1, ELITE_WINDUP = 1.5;
 
 // What the corner tag shows for the active event, or null. ring runs 0..1, timeLeft is seconds.
@@ -488,7 +491,7 @@ function drawHud(ctx, world, fx) {
   if (boss) {
     const gap = 2, seg = (HUD_RIGHT - 40 - gap * 2) / 3, cur = boss.boss ? boss.boss.phaseIndex : 0, frac = Math.max(0, boss.hp / boss.maxHp);
     for (let i = 0; i < 3; i++) { // one segment per layer: spent layers are empty, the current one drains, later ones wait full and dim
-      const x = 40 + i * (seg + gap);
+      const x = bossSegmentX(i, seg, gap);
       ctx.fillStyle = PALETTE.shade; ctx.fillRect(x, 58, seg, 8);
       if (i < cur) continue;
       ctx.globalAlpha = i === cur ? 1 : 0.4; ctx.fillStyle = PALETTE.mutant[5];

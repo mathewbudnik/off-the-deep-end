@@ -6,7 +6,7 @@ import { getAugment } from "../augments.js";
 import { PALETTE, ELEMENT_COLOUR } from "../render/palette.js";
 import { FONT } from "../render/type.js";
 import { AUGMENT_ELEMENT_MAP } from "../elements.js";
-import { AUGMENT_COPY, cardLine } from "./augment-copy.js";
+import { AUGMENT_COPY, cardLine, effectLine } from "./augment-copy.js";
 import { getSheet } from "../render/assets.js";
 import * as audio from "../audio.js";
 
@@ -209,8 +209,9 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true }
   const showTip = (id) => {
     hideTip();
     disarmAuto(); // the auto-pick waits while the tooltip is open
-    const c = AUGMENT_COPY[id];
-    tip = h("div", "dl-tip", [c?.headline, c?.flavor].filter(Boolean).join("\n"));
+    const have = owned.get(id) || 0;
+    const levels = [1, 2, 3].map((l) => `Lv${l}${l === have ? " (yours)" : ""}: ${effectLine(id, l)}`); // the real rule at every level
+    tip = h("div", "dl-tip", [...levels, AUGMENT_COPY[id]?.flavor].filter(Boolean).join("\n"));
     screen.appendChild(tip);
   };
 

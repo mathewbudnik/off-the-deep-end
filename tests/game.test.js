@@ -39,7 +39,8 @@ function playToEndlessBossClear(game) {
   game.chooseEndless(true);
   const w = game.world;
   w.bonusMaxHp = 1e9; w.player.hp = 1e9;
-  for (let i = 0; i < 40000 && game.state === "endless"; i++) {
+  for (let i = 0; i < 40000 && (game.state === "endless" || game.state === "pick"); i++) {
+    if (game.state === "pick") { game.takePick(null); continue; } // endless challenges can pay a bonus pick
     for (const e of w.enemies) if (e.type === "boss") e.hp = 0;
     game.step(DT, idle);
   }
@@ -382,4 +383,19 @@ test("death plays out before the autopsy (playtest: dying felt anticlimactic)", 
   assert.equal(g.state, "result");
   assert.ok(t >= DEATH_SECONDS - DT * 2, `took ${t}`);
   assert.equal(g.world.deathT >= DEATH_SECONDS - DT * 2, true);
+});
+
+test("a mid-fight pick resumes with PICK_GRACE seconds of i-frames, never shortening longer ones", async () => {
+  const { PICK_GRACE } = await import("../src/game.js");
+  assert.equal(PICK_GRACE, 1.5);
+  const g = started();
+  enterPod(g);
+  g.world.iframes = 0;
+  g.takePick(null);
+  assert.equal(g.world.iframes, PICK_GRACE);
+  const h = started();
+  enterPod(h);
+  h.world.iframes = 3;
+  h.takePick(null);
+  assert.equal(h.world.iframes, 3);
 });
