@@ -37,12 +37,12 @@ test("diveNumber counts days since 2026-10-27, starting at 1", () => {
   assert.equal(diveNumber("2027-03-28"), 153);
 });
 
-test("briefing shows DIVE #n, subject vs ? specimen, the strain and its layers, WEAK TO, the Gun of the Day, one button", (t) => {
+test("briefing shows DIVE #n, subject vs ? specimen, the strain and its layers, WEAK TO, the reel pips, the Gun of the Day, one button", (t) => {
   const { root } = setup(t, "2026-11-03");
   const strain = bossForDay("2026-11-03");
   const names = weakElements(strain).flat().map((e) => e.toUpperCase()).join("");
   const layers = BOSS_LAYERS[strain].map((l) => l.toUpperCase()).join("›");
-  assert.equal(root.textContent, `DIVE #8SUBJECTVS?SPECIMEN${STRAIN_NAMES[strain]}${layers}WEAK TO${names}GUN OF THE DAYDART GUNSteady dartsDIVE`);
+  assert.equal(root.textContent, `DIVE #8SUBJECTVS?SPECIMEN${STRAIN_NAMES[strain]}${layers}WEAK TO${names}REELSGUN OF THE DAYDART GUNSteady dartsDIVE`);
   assert.equal(root.all((e) => e.tagName === "button").length, 1);
   assert.equal(root.all((e) => e.tagName === "canvas" || e.tagName === "img").length, 0, "no boss picture");
 });
@@ -82,4 +82,13 @@ test("tapping DIVE calls onDive once", (t) => {
 
 test("briefing music plays at menu level", () => {
   assert.equal(musicLevel("briefing"), musicLevel("lab"));
+});
+
+test("briefing shows today's reel rarity order as five pips, rarity only", (t) => {
+  const { root } = setup(t, "2026-11-01");
+  const row = root.all((c) => c.className === "dl-brief-reels")[0];
+  assert.ok(row, "reel row");
+  const pips = row.all((c) => c.className.startsWith("dl-brief-pip"));
+  assert.deepEqual(pips.map((p) => p.className.split(" ")[1]), buildDay("2026-11-01").reelTiers);
+  for (const p of pips) assert.equal(p.textContent, "", "a pip names no item");
 });

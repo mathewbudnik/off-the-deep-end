@@ -71,6 +71,10 @@ const CSS = `
 .dl-brief-gun span{font-size:11px;color:${PALETTE.term.dim}}
 .dl-brief-layers{display:flex;align-items:center;gap:6px;font-size:12px;color:${PALETTE.term.text}}
 .dl-brief-layers i{font-style:normal;padding:4px 8px;border:2px solid ${PALETTE.term.dim};box-shadow:2px 2px 0 ${PALETTE.ink}}
+.dl-brief-reels{display:flex;align-items:center;gap:6px;font-size:11px;color:${PALETTE.term.dim};letter-spacing:.08em;opacity:0;animation:dl-brief-in .6s ease-out .2s forwards}
+.dl-brief-pip{width:14px;height:14px;border:2px solid ${PALETTE.ink};box-shadow:2px 2px 0 ${PALETTE.ink}}
+.dl-brief-pip.common{background:${PALETTE.loot.common}}.dl-brief-pip.rare{background:${PALETTE.loot.rare}}
+.dl-brief-pip.prismatic{background:${PALETTE.loot.prismatic}}.dl-brief-pip.mythic{background:${PALETTE.loot.mythic}}
 .dl-brief-bubble{position:absolute;bottom:-20px;border-radius:50%;border:1px solid ${PALETTE.term.text}55;z-index:0;animation:dl-brief-rise linear infinite}
 @keyframes dl-brief-rise{to{transform:translateY(-110vh)}}`;
 
@@ -120,8 +124,12 @@ export function showBriefing(root, day, onDive) {
   vs.append(who(heroFrame(day.weapon), "SUBJECT"), h("div", "dl-brief-x", "VS"), who(unknownBox(), "SPECIMEN"));
   const layers = h("div", "dl-brief-layers");
   BOSS_LAYERS[strain].forEach((l, i) => { if (i) layers.appendChild(h("span", "", "›")); layers.appendChild(h("i", "", l.toUpperCase())); });
+  // Today's reel rarities, one pip per between-floor reel (League Arena shows the round's rarity up front). Rarity only, never items.
+  const reels = h("div", "dl-brief-reels");
+  reels.appendChild(h("span", "", "REELS"));
+  (day.reelTiers ?? []).forEach((tier, i) => { const p = h("i", `dl-brief-pip ${tier}`); p.setAttribute("aria-label", `Reel ${i + 1}: ${tier}`); reels.appendChild(p); });
   bubbles(box);
-  box.append(h("div", "dl-title", `DIVE #${diveNumber(day.key)}`), vs, h("div", "dl-title", STRAIN_NAMES[strain]), layers, weak, gunCard(day.weapon), btn);
+  box.append(h("div", "dl-title", `DIVE #${diveNumber(day.key)}`), vs, h("div", "dl-title", STRAIN_NAMES[strain]), layers, weak, reels, gunCard(day.weapon), btn);
   root.appendChild(box);
   return { destroy: () => box.remove() };
 }
