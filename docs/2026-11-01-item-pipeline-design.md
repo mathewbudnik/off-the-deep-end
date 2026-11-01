@@ -28,6 +28,29 @@ Already decided earlier:
 - Same seed, same offers.
 - No emojis.
 
+## 2b. Decided in the 2026-11-01 interview (Mathew)
+
+**Pool**
+- The 31 items above are approved.
+- About 8 scaling items are added, for **about 39** in total.
+
+**Scaling items**
+- They grow from four triggers: **kills**, **floors survived**, **taking risks** (near-misses, dashing through threats, time at low hearts) and **statuses applied**.
+- **Curve, per item:**
+  - Some use a **soft cap**: fast early growth with diminishing returns.
+  - Others use a **hard cap that pays off**: at the cap the item **evolves**, Vampire Survivors style. It becomes a stronger version with a new behaviour, a banner fires, and the icon changes.
+- **Stack loss:** only a few high-ceiling, risky scalers lose stacks when you're hit. Most keep what they earned.
+- **Size growth:** the hitbox grows too, which is a real cost. It also gives **bigger shots, more damage and extra max hearts** at size steps.
+
+**Build of the day**
+- Each seed has a **hidden daily buff** that changes behaviour, not only numbers, for example "today, bounces also split" or "today, kill blasts chain".
+- It is never shown during the run.
+- It is revealed on the **result screen** and the share card.
+
+**Reels: all-tempting choices (TFT style)**
+- All 3 cards in a reel share **one rarity**.
+- The rarity order of a run's reels is **seeded per day**: the same for every player, and different each day.
+
 ## 3. The pipeline
 
 On every pick, `buildShot(owned, weapon)` produces one **Shot spec**. Every fired shot is an instance of that spec. Modifiers apply in this fixed order:
