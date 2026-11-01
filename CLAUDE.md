@@ -1,55 +1,56 @@
-# CLAUDE INSTRUCTION & PROJECT MEMORY: INTO THE DEEP
+# Daily Lab
 
-> **CRITICAL DIRECTIVE FOR CLAUDE / CODEX**:
-> Welcome back! When credits refresh or this workspace resumes, **START HERE**.
-> 
-> Primary Actionable Blueprint: 👉 **`docs/CLAUDE-GAMEPLAY-REWORK-HANDOFF.md`**  
-> Autonomous Execution Loop: 👉 **`docs/OVERNIGHT-LOOP.md`**  
-> Shared Progress Log: 👉 **`docs/agent-handoff.md`**
+A daily phone roguelite: everyone dives the same seeded run each day.
+- The diver auto-fires at the nearest enemy; the skill is movement.
+- Between floors you pick items from a 3-card reel.
+- Floor 6 is a layered boss; endless comes after it.
 
----
+The game is plain ES modules with no dependencies and no build step.
 
-## 1. Project Ground Truth & Non-Negotiables from Mathew
+## Run and verify
 
-1. **Protagonist Identity**: The player character is **strictly the Seafoam / Mint Containment Suit Diver** (`assets/hero/hero_s0_*`). The octopus was only a prototype reference and is NOT the character.
-2. **Kill the Floating Dots**: Remove `DOT_COLOUR` fallback circle rendering in `src/render/hero.js`. Mutations must be full-body suit evolution stages (`stage1_*`, `stage2_*`, `stage3_*`) and held weapon overlays.
-3. **Nearest-Enemy Auto-Aim**: Darts auto-fire straight at the nearest living enemy (no homing, no swim-direction cone); the skill is movement and kiting. (Mathew, 2026-10-27 playtest)
-4. **Arena Pacing & Encounter Density**: Eliminate the empty 360×640 void. Open Floor 1 immediately with a burst pack of 4–5 swarmers rushing from bulkheads.
-5. **The 3-Card Slot-Reel Draft**: Replace the 12-card math store in `src/ui/lab.js` with a 3-card rolling slot-machine draft with rising WebAudio pitch clicks (`audio.playReelTick`) and sequential lock chimes (`audio.playReelLock`). 1-tap start.
-6. **The Daily Autopsy Screen**: On death, `src/ui/result.js` reveals the classified autopsy: today's boss strain, intended elemental counter, and what the player drafted.
-
----
-
-## 2. Environment & Verification Gate
-
-Run with Node v24.14.0:
 ```bash
 export PATH="$HOME/.nvm/versions/node/v24.14.0/bin:$PATH"
-
-# Run unit tests (371+ passing):
-node --test
-
-# Run full simulation benchmark (10/10 Tier 3+ required):
-node tools/verify_build.mjs
-
-# Audit art assets (106/106 clean):
-python3 tools/verify_art_guardrails.py
+node tools/serve.mjs            # http://localhost:8790 (PORT=... to change)
+node --test                     # unit tests, must all pass
+node tools/verify_build.mjs     # tests + 10-seed benchmark, must say ALL GATES PASSED
 ```
 
----
+On localhost, `?dev` opens the dev kit and `?sim` exposes `window.__game`. Neither touches the real daily attempt.
 
-## 3. Autonomous Execution Protocol
+## Where things are
 
-When instructed to build or loop, execute the tasks in `docs/CLAUDE-GAMEPLAY-REWORK-HANDOFF.md` in sequence:
-1. **Task 1**: Nearest-enemy auto-aim (done, playtest fixes plan)
-2. **Task 2**: Eliminate Floating Mutation Dots (`src/render/hero.js`)
-3. **Task 3**: Opening 3-Card Slot-Reel Draft (`src/ui/lab.js`)
-4. **Task 4**: Encounter Density & Burst Spawning (`src/waves.js`, `src/world.js`)
-5. **Task 5**: Daily Autopsy Screen (`src/ui/result.js`)
+- `src/world.js`: the simulation: floors, spawns, pods, challenges, endless.
+- `src/game.js`: the screen state machine (lab, fight, pick, reel, result).
+- `src/augments.js`: item data and stat stacking. Items are still called augments in code.
+- `src/combat.js` and `src/shots.js`: hits, hooks, reactions, projectiles.
+- `src/offers.js`: reel, pod and reward offers.
+- `src/challenges.js`, `src/pods.js`, `src/waves.js`: event and pacing data.
+- `src/ui/`: DOM screens.
+- `src/render/`: the canvas.
+- `tools/playtest_report.mjs`: headless bot playtests.
 
-For each task:
-- Implement in `src/` and `tests/`.
-- Verify with `node --test` and `node tools/verify_build.mjs`.
-- Commit cleanly via Git (`git commit -m "feat(...): ..."`).
-- Append a concise update to `docs/agent-handoff.md`.
-- Proceed to the next task.
+## Design docs (current)
+
+1. `docs/2026-11-01-item-pipeline-design.md` is the active design. It holds the six build slices; slice 1 is done.
+2. `docs/2026-10-27-composable-items-augments-design.md` still governs composition, proc limits, presentation and test gates. Item sections are superseded by (1).
+3. `docs/2026-10-28-rarity-and-recognition-design.md` covers the Anomaly / specimen-file result screen.
+
+Older docs and handoffs in `docs/` are history, not instructions.
+
+## Rules
+
+- **Determinism:** the same day and the same picks give the same run. Randomness only comes from `rngFor(seedKey, label)`; never `Math.random` or `Date` in the sim.
+- **Identity:** the hero is the mint containment-suit diver.
+- **No emojis in game.** Use sprites or code-drawn shapes.
+- **No hints on cards.** No synergy hints or "best pick" guidance. Cards show the item's real numbers.
+- **Balance:** never loosen a balance bound to hide a regression.
+
+## Workflow
+
+- One branch: `main`. Old branches survive as `archive/*` tags.
+- Build in small playable slices. Each slice:
+  - lands with tests;
+  - passes `verify_build.mjs`;
+  - gets a phone playtest target.
+- Mathew decides fun by playtesting. For design questions, propose an answer borrowed from games that solved the same problem, cite them, and mark it provisional. Don't interview him.
