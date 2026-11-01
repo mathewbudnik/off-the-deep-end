@@ -186,8 +186,8 @@ export const LONG_PRESS_MS = 450;
 
 // One reel for every pick (opening draft, between floors, endless reward). Cards spin, lock left to right, one tap picks.
 // The middle card pulses PULSE_MS after the last lock and is auto-picked at AUTO_MS (unless autoPick is false: the opening draft must not spend the day's attempt without a tap).
-// With no offers: one Continue button.
-export function showReel(root, { offers, owned, title, labels, autoPick = true }, onPick) {
+// With no offers: one Continue button. `reroll` ({ left, onReroll }) adds a reroll button (between-floor reels only).
+export function showReel(root, { offers, owned, title, labels, autoPick = true, reroll = null }, onPick) {
   ensureStyle();
   let done = false;
   let revealing = offers.length > 0 && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -281,6 +281,14 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true }
       strip.appendChild(item);
     }
     screen.appendChild(strip);
+  }
+
+  // Between-floor reels only: redraw the cards in the same rarity (reroll.left per run). Live once the cards lock.
+  if (reroll && offers.length) {
+    const btn = h("button", "dl-btn alt dl-reroll", reroll.left > 0 ? `REROLL · ${reroll.left} LEFT` : "NO REROLLS");
+    btn.disabled = reroll.left <= 0;
+    btn.addEventListener("click", () => { if (done || revealing || reroll.left <= 0) return; destroy(); reroll.onReroll(); });
+    screen.appendChild(btn);
   }
 
   if (!offers.length) {

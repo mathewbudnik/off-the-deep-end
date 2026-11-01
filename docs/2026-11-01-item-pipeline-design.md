@@ -38,24 +38,109 @@ Tags used below: **[Mathew]** = his decision. **[Claude]** = my call, with its s
 - The synergy lean and counter guarantee from `src/offers.js` still apply, filtered to the reel's tier. If the tier has no counter id left, the guarantee is dropped for that reel, never the tier.
 - A reel always keeps its tier: if the tier pool is short, it offers fewer cards.
 
-## 4. The 39 items
+## 4. The 39 items: every one you can see
 
-The original list was lost. Below is a **proposal** built from playtest data (`docs/playtests/2026-10-27-findings.md`). [Open] Mathew should strike or swap names. The counts are fixed.
+**Rule [Mathew, 2026-11-01]:** every item must be enticing and must visibly change the game you're playing. "+1 heart", "+small % damage" and "hits happen twice" items fail this today, because nothing on screen changes when you take them.
 
-**Cut 10** of the current 49 augments:
+### 4.1 Audit of today's 49 (code, 2026-11-01)
+- **Visible:** pierce, bounce, split, chain, on-kill blasts, dash shockwave, burning trail, black hole. These are real projectiles, arcs, rings and zones.
+- **Barely visible:** burn (damage numbers only, no fire on the enemy), heal (a heart pop), helpers (4 px dots), clones (faint circles).
+- **Invisible:** slow (no tint), Echo of Violence (a second number), and all 18 stat, conditional and scaling items.
+- **The diver never changes.** `heroLayers` asks for `piece_<id>` and `stage<n>_*` art, but none exists in `assets/`.
 
-| Cut | Why |
+### 4.2 How other games make every pickup visible [Claude, provisional]
+
+| Precedent | What we borrow |
 |---|---|
-| Eagle Eyeballs, Fang Multiplier | 0% clear as a forced first pick; pure stat sticks (10-27 anti-goal) |
-| Crit Cathedral | 5% clear; overlaps Lucky Tooth |
-| Gut Snack, Loot Goblin | Three "heal every N kills" items is two too many; Fountain Fangs stays |
-| Mirage Mojo | Clones reach a 1–4% damage share |
-| Spare Guts | Duplicates Beefcake Gland + Rage Juice |
-| Twitch Finger | Overlaps Bullet Hose Gland at a lower tier; a common needs its own identity |
-| Jet Heels | Overlaps Cheetah Glands |
-| Hoarder's Hunger | Unreadable growth (+0.2% per kill); Bloodlust covers the idea |
+| **Binding of Isaac.** Pickups change Isaac's look (e.g. [Glass Eye](https://bindingofisaacrebirth.wiki.gg/wiki/Glass Eye), [Death's Touch](https://bindingofisaacrebirth.wiki.gg/Death's_Touch)), and damage, size and rate show up in the tears themselves. Holy Mantle is a +1 hit shown as a visible shield that breaks. | Stats show **through the dart**: damage = bigger, brighter dart; fire rate = a visibly denser stream; crit = gold flare. A heart becomes a **shield you see break**. |
+| **Terraria.** Accessories show on the player, and movement items leave trails: Rocket Boots throw flame particles, Spectre Boots a cloud trail ([Rocket Boots](https://terraria.wiki.gg/wiki/Rocket_Boots), [Spectre Boots](https://terraria.wiki.gg/wiki/Spectre_Boots)). Many change *how you move*, not just how fast. | Speed and dash items get **trails** and **new movement** (a second dash charge), never a bare %. |
+| **Hades.** Every boon brands the attack with its god's effect (Zeus lightning, Poseidon splash), so even a damage boon looks different ([80.lv on Hades FX](https://80.lv/articles/a-behind-the-scenes-look-at-the-effects-in-hades/)). | Status effects get an **overlay on the enemy**: burning enemies burn, slowed enemies frost over. |
+| **Enter the Gungeon / Risk of Rain 2.** Passives change bullets, and on-hit procs are their own visible objects (missiles, chain lightning). | "Hits twice" becomes a **ghost dart** that visibly follows each dart and strikes again. |
+| **Vampire Survivors.** Bare stat passives are kept as evolution catalysts, not as standalone picks. | Bare stat items only survive inside **scaling items that evolve** (§7.2). |
 
-That leaves 39. Shadow Legion stays, but its clones need to fire (they "barely shoot").
+### 4.3 Shared visual systems (build these, not 39 one-offs)
+1. **Shot signature.** The dart's size, colour, trail, shape and count derive from the build:
+   - damage → size;
+   - fire rate → a stream;
+   - crit → gold flare;
+   - element → colour (this already exists);
+   - pierce/bounce → trail length (this already exists);
+   - echo → ghost dart.
+2. **Enemy status overlays:** burning flames, frost and crystals, shock sparks, gold-statue (Midas).
+3. **Diver signature:** a code-drawn aura, trail or attachment per item until Gemini's `piece_*` art lands. At most 2 per body slot (existing rule).
+4. **Allies and objects as sprites:** helpers and clones are small divers that visibly shoot, not dots. Heal drops are heart orbs you swim through.
+5. **Pickup beat:** the 10-27 §5.2 transformation shows *which* of the above just changed.
+
+The pure-stat exception is my reading: "except for the pure stat percentage things" means those are the ones that don't qualify yet. So every pure stat item below either gains a signature through system 1 or 3, or is cut.
+
+### 4.4 Item by item
+
+Verdicts: **Keep** = already visible (make it stronger). **Convert** = keep, add the signature. **Scale** = one of the 8 scaling items. **Cut**.
+
+| Item | Tier | Today | Signature | Verdict |
+|---|---|---|---|---|
+| Rage Juice | C | none | darts grow and glow red (damage = size) | Convert |
+| Twitch Finger | C | none | covered by Bullet Hose's stream | **Cut** |
+| Eagle Eyeballs | C | none | crit owned by Lucky Tooth / Crit Cathedral | **Cut** |
+| Fang Multiplier | C | none | same | **Cut** |
+| Beefcake Gland | C | HUD heart | **bubble shield**: blocks the first hit each floor and visibly pops (Holy Mantle) | Convert |
+| Jet Heels | C | none | covered by Cheetah's trail | **Cut** |
+| Fizzy Legs | C | none | **two dash charges**, fizz bubbles on each dash (Terraria-style new movement) | Convert |
+| Spare Guts | C | none | duplicate | **Cut** |
+| Daisy Zapper | C | arcs | longer-lived, brighter arcs; chain grows | Scale |
+| Needle Nose | C | path + trail | needle-shaped dart | Keep |
+| Boing Bullets | C | path | rubber-ball dart, squash on bounce; bounces grow | Scale |
+| Smoldering Spit | C | numbers | enemies visibly burn; burn grows | Scale |
+| Pocket Boom | C | blast | keep | Keep |
+| Loot Goblin | C | heart pop | covered by Fountain Fangs' heart orbs | **Cut** |
+| Gut Snack | C | heart pop | same | **Cut** |
+| Skid Marks | C | zone | flames, not a circle | Keep |
+| Bloodlust Meter | C | none | the diver reddens per stack; evolves at cap into a kill aura | Scale |
+| Desperado Dose | C | none | at ≤2 hearts the visor flashes red and darts turn red | Convert |
+| Prism Splitter | R | shards | rainbow shards | Keep |
+| Frostbite Fang | R | none | frost tint and ice crystals on slowed enemies | Convert |
+| Chain Gang Grin | R | arcs | keep | Keep |
+| Pilot Light | R | numbers | big flames on enemies | Convert |
+| Overcharged Spleen | R | none | darts crackle; muzzle sparks | Convert |
+| Cheetah Glands | R | none | speed wake trail behind the diver (Hermes/Rocket Boots) | Convert |
+| Lucky Tooth | R | CRIT! tag | gold spark burst on every crit | Convert |
+| Ironclad Liver | R | HUD hearts | covered by Beefcake's shield | **Cut** |
+| Revenge Pinata | R | blast | confetti blast | Keep |
+| Fountain Fangs | R | heart pop | kills drop **heart orbs** you swim through; threshold shrinks | Scale |
+| Mini-Me Maker | R | 4 px dot | a mini diver that shoots | Convert |
+| Quake Boots | R | ring | keep | Keep |
+| Mirage Mojo | R | faint circle | clones owned by Shadow Legion | **Cut** |
+| Hoarder's Hunger | R | none | unreadable +0.2%/kill | **Cut** |
+| Veteran's Itch | R | none | a medal pinned on the suit per floor; evolves at cap | Scale |
+| Glass Cannon Heart | R | none | at full hearts the suit turns glassy and darts become glass shards (Volatile) | Convert |
+| Bullet Hose Gland | P | denser fire | water-jet stream from a hose barrel | Convert |
+| Crit Cathedral | P | none | crits drop a golden light pillar | Convert |
+| Wrecking Skull | P | none | darts become heavy skull slugs with knockback | Convert |
+| Ricochet Rapture | P | path | keep | Keep |
+| Skewer Storm | P | path | keep | Keep |
+| Volcano Burp | P | blast | lava splash | Keep |
+| Phase Stomp | P | ring | keep | Keep |
+| Level-Up Lunacy | P | none | every level-up pulses a visible wave; evolves at cap | Scale |
+| Kill Spree Fever | P | none | darts heat from white to orange per stack; evolves at cap | Scale |
+| Last Gasp Glory | P | none | on the last heart: red berserk aura, bigger darts (Volatile) | Convert |
+| Echo of Violence | M | 2nd number | a **ghost dart** follows each dart and strikes again | Convert |
+| Black Hole Burps | M | zone | a swirling hole that pulls debris | Keep |
+| Midas Apocalypse | M | blast | kills turn gold, then burst | Convert |
+| Shadow Legion | M | faint circles | shadow divers that shoot | Convert |
+| Immortal Meat Pact | M | none | meat armour on the suit; real drawback (Volatile) | Convert |
+
+**Totals:**
+- 10 cut, 39 left: 12 Keep, 19 Convert, 8 Scale (Smoldering Spit, Boing Bullets, Fountain Fangs and Daisy Zapper are the four converted to scaling).
+- Crit Cathedral stays; Ironclad Liver goes instead, because "+2 hearts" is exactly the item Mathew named.
+- 5 reactions re-pair and Cash Cow retires:
+  - Afterburner = Cheetah Glands + Skid Marks
+  - Blood Bloom = Fountain Fangs + Pocket Boom
+  - Sugar Rush = Rage Juice + Overcharged Spleen
+  - Dead Eye = Lucky Tooth + Needle Nose
+  - Phantom Quake = Shadow Legion + Quake Boots
+- Shadow Legion's clones must actually fire (they "barely shoot").
+
+**Acceptance:** a phone playtester can say what changed on screen within 5 seconds of every pickup, for all 39 items, without reading the card.
 
 **8 scaling items** (§7): Bloodlust Meter, Veteran's Itch, Level-Up Lunacy, Kill Spree Fever, plus four existing items converted to scaling.
 
@@ -163,7 +248,8 @@ This is a common pattern in mobile auto-shooters, which resume with a short invu
 Each slice leaves the game playable, passes `node --test` and `node tools/verify_build.mjs`, and ends with a phone-playtest target.
 
 1. **Bug slice:** boss bar, endless challenges, resume grace, tooltip from real data, next-level numbers on every card. *Playtest:* does the friend's list feel fixed?
-2. **Pool slice:** rename augments to items in code and copy, cut to 39, same-rarity reels, daily order pips on the briefing. *Playtest:* do reels feel like one decision each?
+2. **Pool slice:** cut to 39 (§4.4), same-rarity reels with 2 in-tier rerolls, daily order pips on the briefing. Code keeps the `augment` name (the UI already says "mutations"). *Playtest:* do reels feel like one decision each?
+2b. **Visible-items slice:** the five shared systems in §4.3, then each Convert row in §4.4, highest-traffic items first. *Playtest:* can a tester name what changed within 5 s of each pickup?
 3. **Pod slice:** tier-below pods, item shown over the pod, direct grant, no pick screen. *Playtest:* do players swim for the pod, or ignore it?
 4. **Scaling slice:** live values, caps and the 8 evolutions. *Playtest:* is the evolution moment exciting, and is the number readable?
 5. **Volatile slice:** about 6 tagged items with on-card drawbacks. *Playtest:* do people take them, and regret them for the right reasons?

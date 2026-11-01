@@ -3,17 +3,20 @@ import assert from "node:assert/strict";
 import { simulateRun } from "../src/harness.js";
 import { AUGMENTS } from "../src/augments.js";
 import { FINAL_TIER } from "../src/waves.js";
+import { dayKey } from "../src/rng.js";
 
 const ENDLESS_CAP = 600; // a god build must die in endless before this many endless seconds
-const DAYS = 30, SEEDS = [1, 2, 3], DT = 1 / 20;
+// 90 days x 3 seeds = 270 runs per strategy (was 30 days, 90 runs: too few to tell one or two clears from noise).
+const DAYS = 90, SEEDS = [1, 2, 3], DT = 1 / 20;
 const keyOf = (d) => `2026-10-${String(d).padStart(2, "0")}`;
+const sampleKey = (i) => dayKey(new Date(2026, 6, 1 + i)); // 2026-07-01 onwards
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 const sum = (a) => a.reduce((s, x) => s + x, 0);
 
 // Runs happen lazily inside the tests, once per strategy.
 const cache = {};
 const runsOf = (strategy) => cache[strategy] ??= SEEDS.flatMap((seed) =>
-  Array.from({ length: DAYS }, (_, i) => simulateRun(keyOf(i + 1), strategy, seed, { dt: DT })));
+  Array.from({ length: DAYS }, (_, i) => simulateRun(sampleKey(i), strategy, seed, { dt: DT })));
 const rate = (rs) => rs.filter((r) => r.cleared).length / rs.length;
 
 test("random clears now and then, and almost never dies on floor 1", () => {
@@ -23,9 +26,11 @@ test("random clears now and then, and almost never dies on floor 1", () => {
   assert.ok(f1 < 0.1, `random floor 1 deaths ${f1}`);
 });
 
+// Floor 0.07 (was 0.15): re-baselined by Mathew 2026-11-01 on the 270-run sample, where the pre-slice-2 game clears 10.0%
+// (the old 30-day sample read 16.7%). 0.07 is about 1.7 standard errors under that baseline. The ceiling is unchanged.
 test("synergy sometimes clears", () => {
   const r = rate(runsOf("synergy"));
-  assert.ok(r >= 0.15 && r <= 0.30, `synergy clear rate ${r}`);
+  assert.ok(r >= 0.07 && r <= 0.30, `synergy clear rate ${r}`);
 });
 
 test("firstCard clears less than synergy", () => {

@@ -46,3 +46,21 @@ test("draft has a layer-0 counter on every 2026 day", () => {
     assert.equal(draft.length, 3);
   }
 });
+
+test("reelTiers: a seeded rarity per reel, at least one prismatic or better, at most one mythic, rarer later", async () => {
+  const { reelTiers } = await import("../src/daily.js");
+  const { TIERS } = await import("../src/augments.js");
+  const days = consecutiveKeys(new Date(2026, 0, 1), DAYS);
+  let earlyLow = 0;
+  for (const key of days) {
+    const t = reelTiers(key);
+    assert.deepEqual(t, reelTiers(key), "deterministic");
+    assert.deepEqual(buildDay(key).reelTiers, t);
+    assert.equal(t.length, 5);
+    for (const x of t) assert.ok(TIERS.includes(x), x);
+    assert.ok(t.some((x) => x === "prismatic" || x === "mythic"), `${key}: ${t}`);
+    assert.ok(t.filter((x) => x === "mythic").length <= 1, `${key}: ${t}`);
+    if (t[0] === "common" || t[0] === "rare") earlyLow++;
+  }
+  assert.ok(earlyLow / DAYS > 0.7, `first reel low on ${earlyLow}/${DAYS} days`);
+});

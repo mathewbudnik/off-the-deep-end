@@ -172,7 +172,8 @@ function sync() {
   } else if (shown === "lab") {
     screen = showLab(ui, game.day, (id) => { game.release(id); flashHero(); startCoaching(); sync(); startLoop(); });
   } else if (shown === "reel") {
-    screen = showReel(ui, { offers: game.reelOffers, owned: game.owned, title: `FLOOR ${game.world.tier} CLEAR` }, (id) => { game.takeReel(id); flashHero(); sync(); });
+    const reroll = { left: game.rerolls, onReroll: () => { game.reroll(); shown = null; sync(); } }; // shown = null: redraw the reel screen
+    screen = showReel(ui, { offers: game.reelOffers, owned: game.owned, title: `FLOOR ${game.world.tier} CLEAR`, reroll }, (id) => { game.takeReel(id); flashHero(); sync(); });
   } else if (shown === "pick") {
     screen = showReel(ui, { offers: game.world.pendingPick.offers, owned: game.owned, title: game.world.pendingPick.source === "event" ? "BONUS PICK" : "SUPPLY POD" }, (id) => { game.takePick(id); flashHero(); sync(); });
   } else if (shown === "reward") {

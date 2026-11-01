@@ -399,3 +399,26 @@ test("a mid-fight pick resumes with PICK_GRACE seconds of i-frames, never shorte
   h.takePick(null);
   assert.equal(h.world.iframes, 3);
 });
+
+test("reel rerolls: REROLLS per run, each one redraws in tier, none left means no reroll", async () => {
+  const { REROLLS } = await import("../src/game.js");
+  const { getAugment } = await import("../src/augments.js");
+  assert.equal(REROLLS, 2);
+  const g = started();
+  playTo(g, "reel");
+  assert.equal(g.rerolls, REROLLS);
+  const tier = g.day.reelTiers[g.world.tier - 1];
+  for (let i = 0; i < REROLLS; i++) {
+    const before = [...g.reelOffers];
+    assert.equal(g.reroll(), true);
+    assert.equal(g.state, "reel");
+    for (const id of g.reelOffers) { assert.equal(getAugment(id).tier, tier); assert.ok(!before.includes(id)); }
+  }
+  assert.equal(g.rerolls, 0);
+  const shown = [...g.reelOffers];
+  assert.equal(g.reroll(), false);
+  assert.deepEqual(g.reelOffers, shown);
+  g.takeReel(g.reelOffers[0]);
+  assert.equal(g.state, "fight");
+  assert.equal(g.reroll(), false, "no reroll outside a reel");
+});

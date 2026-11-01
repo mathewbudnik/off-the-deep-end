@@ -1,10 +1,11 @@
 // Daily content: the same opening draft for everyone on a given day. Reel, pod and reward offers live in offers.js.
 //
-// Day = { key, seedKey, draft: id[3] }
+// Day = { key, seedKey, draft: id[3], reelTiers: tier[5] }
 //   draft    : the opening 3-card draft, one id per DRAFT_BRANCHES branch, in order [element, kinetic, defense].
 //              It always holds a counter for boss layer 0 (the element card is swapped for one if needed).
 //   key      : the local date key the player sees (YYYY-MM-DD).
 //   seedKey  : kept for compatibility; equals key.
+//   reelTiers: the rarity of every card in reel 1-5 (League Arena style: one rarity per reel, shown on the briefing).
 //
 // Tier weights (relative odds per offer). Reel index i (0-based, after floor i+1) interpolates
 // linearly from SHOP_FIRST to SHOP_LAST, so later reels favour rarer augments. Task 14 may tune these.
@@ -13,7 +14,7 @@
 import { TIERS, getAugment } from "./augments.js";
 import { counterIds } from "./offers.js";
 import { rngFor, pick } from "./rng.js";
-import { FINAL_TIER } from "./waves.js";
+import { FINAL_TIER, pickType } from "./waves.js";
 
 const SHOP_FIRST = { common: 6, rare: 3, prismatic: 1, mythic: 0.3 };
 const SHOP_LAST = { common: 2, rare: 4, prismatic: 3, mythic: 1.5 };
@@ -46,8 +47,19 @@ function buildDraft(key) {
   return draft;
 }
 
+// Reel i draws its rarity from weightsFor(i), so later reels run rarer. Every day gets at least one
+// prismatic-or-better reel (else the last reel becomes prismatic) and at most one mythic (later ones become prismatic).
+export function reelTiers(key) {
+  const rng = rngFor(key, "reelTiers");
+  const out = Array.from({ length: SHOP_COUNT }, (_, i) => pickType(rng, weightsFor(i)));
+  if (!out.some((t) => t === "prismatic" || t === "mythic")) out[SHOP_COUNT - 1] = "prismatic";
+  let mythics = 0;
+  for (let i = 0; i < out.length; i++) if (out[i] === "mythic" && mythics++) out[i] = "prismatic";
+  return out;
+}
+
 export function buildDay(key) {
-  return { key, seedKey: key, draft: buildDraft(key) };
+  return { key, seedKey: key, draft: buildDraft(key), reelTiers: reelTiers(key) };
 }
 
 const FIRST_DIVE = Date.UTC(2026, 9, 27);

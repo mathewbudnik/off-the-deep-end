@@ -1,13 +1,14 @@
 // Headless harness: plays whole runs through the real game.js state machine with a deterministic autopilot.
 //   simulateRun(key, strategy, seed, opts?) -> { tierReached, cleared, clearTime, endlessTier, bosses, endlessT, kills,
 //                                                augments, challengesWon, build, session, picks, path }
-// strategy: "synergy" | "firstCard" | "random". seed varies the random strategy and the world rng.
+// strategy: "synergy" | "firstCard" | "random" (only synergy spends reel rerolls). seed varies the random strategy and the world rng.
 // opts: { dt = 1/20, owned = Map (forces a build, skips the opening draft) }.
 // Strategies are { draft(day) -> id, reel(offers, owned) -> id | null, pod(offers, owned, tier) -> id | null } (pods are free picks taken instantly in the pick state; null falls back to the first offer). The autopilot kites, and also steers to a holdZone
 // circle, the nearest collector canister, or a drop pod whose offer the strategy wants; it never dashes during noDash.
 // The finalChoice is always Continue and the endless reward is the first offer.
 // augments = distinct owned augments at the end. session = clearTime (or time of death) + FINAL_TIER x REEL_SECONDS (3 s each; the 1-tap draft adds none). picks = augments taken, path = their ids in order.
-import { createGame } from "./game.js";
+import { REROLLS, createGame } from "./game.js";
+import { REACTIONS } from "./reactions.js";
 import { createStorage } from "./storage.js";
 import { getAugment } from "./augments.js";
 import { rngFor } from "./rng.js";
@@ -123,7 +124,14 @@ function synergyStrategy(key) {
     }
     return synergyPick(offers, owned);
   };
-  return { draft: (day) => pick(day.draft, new Map()), reel: pick, pod: pick };
+  // Fishes for a combo, as a build-minded player would: rerolls a reel with no reaction partner for the build and no counter it still needs.
+  const reroll = (offers, owned) => {
+    const pool = available(offers, owned), partners = new Set();
+    for (const r of REACTIONS) if (r.needs.some((id) => owned.has(id))) for (const id of r.needs) if (!owned.has(id)) partners.add(id);
+    const needed = counters.filter((c) => ![...owned.keys()].some((id) => c.has(id)));
+    return !pool.some((i) => partners.has(i) || needed.some((c) => c.has(i)));
+  };
+  return { draft: (day) => pick(day.draft, new Map()), reel: pick, pod: pick, reroll };
 }
 
 const STRATEGIES = {
@@ -167,6 +175,7 @@ export function simulateRun(key, strategy, seed = 0, opts = {}) {
       game.takePick(strat.pod(offers, game.owned, game.world.tier) ?? offers[0] ?? null);
     }
     else if (game.state === "reel") {
+      if (strat.reroll?.(game.reelOffers, game.owned) && game.reroll()) continue; // only the synergy bot rerolls
       game.takeReel(strat.reel(game.reelOffers, game.owned));
     } else if (game.state === "finalChoice") game.chooseEndless(true);
     else if (game.state === "reward") game.takeReward(game.rewardOffers[0] ?? null);
@@ -176,7 +185,7 @@ export function simulateRun(key, strategy, seed = 0, opts = {}) {
   const endT = r.clearTime ?? w.runTime;
   return {
     tierReached: r.tierReached, cleared: r.cleared, clearTime: r.clearTime ?? null, endlessTier: r.endless?.tier ?? null, bosses: w.bossesBeaten,
-    endlessT: w.endlessT, kills: w.kills, augments: game.owned.size, challengesWon,
+    endlessT: w.endlessT, kills: w.kills, augments: game.owned.size, challengesWon, rerollsUsed: REROLLS - game.rerolls,
     build: r.build.map((id) => id + ":" + game.owned.get(id)), buildIds: [...r.build], levels: Object.fromEntries(game.owned), firstPick: r.firstPick, reactionIds: [...r.reactionIds], session: endT + FINAL_TIER * REEL_SECONDS, picks: w.picks.length, path: [...w.picks],
   };
 }

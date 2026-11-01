@@ -103,14 +103,15 @@ test("pod and reward offers: distinct, valid, seeded, linked lean", () => {
   assert.notDeepEqual(podOffers(day, picks, 2, 0, owned), podOffers(day, picks, 2, 1, owned));
 });
 
-test("counter guarantee on every path: reels 1, 2, 3 hold a counter for layers 0, 1, 2", () => {
+test("counter guarantee on every path: reels 1, 2, 3 hold a counter for layers 0, 1, 2 when the reel's tier has one", () => {
   const rnd = mulberry(99);
   for (const key of keys(60)) {
     const day = buildDay(key);
     for (let p = 0; p < 40; p++) {
       const picks = [day.draft[Math.floor(rnd() * 3)]];
       for (let n = 1; n <= 3; n++) {
-        const owned = ownedOf(picks), counters = counterIds(day.key, n - 1);
+        const owned = ownedOf(picks), tier = day.reelTiers[n - 1];
+        const counters = new Set([...counterIds(day.key, n - 1)].filter((id) => getAugment(id).tier === tier)); // same-rarity reels
         const o = reelOffers(day, picks, n, owned);
         if ([...counters].some((id) => (owned.get(id) || 0) < 3)) assert.ok(o.some((id) => counters.has(id)), `${key} reel ${n} lacks a counter`);
         if (o.length) picks.push(o[Math.floor(rnd() * o.length)]);
@@ -119,3 +120,51 @@ test("counter guarantee on every path: reels 1, 2, 3 hold a counter for layers 0
   }
 });
 
+
+test("reel offers all share the day's rarity for that reel", () => {
+  for (const key of keys(60)) {
+    const day = buildDay(key);
+    for (let n = 1; n <= 5; n++) {
+      const offers = reelOffers(day, [day.draft[0]], n, ownedOf([day.draft[0]]));
+      assert.ok(offers.length > 0, `${key} reel ${n}`);
+      for (const id of offers) assert.equal(getAugment(id).tier, day.reelTiers[n - 1], `${key} reel ${n}: ${id}`);
+    }
+  }
+});
+
+test("the counter guarantee holds within the reel's tier when that tier has a counter", () => {
+  for (const key of keys(60)) {
+    const day = buildDay(key);
+    for (let n = 1; n <= 3; n++) {
+      const tier = day.reelTiers[n - 1];
+      const counters = [...counterIds(key, n - 1)].filter((id) => getAugment(id).tier === tier);
+      if (!counters.length) continue;
+      const offers = reelOffers(day, [day.draft[0]], n, ownedOf([day.draft[0]]));
+      assert.ok(offers.some((id) => counters.includes(id)), `${key} reel ${n} (${tier})`);
+    }
+  }
+});
+
+test("an exhausted tier offers fewer cards, never another tier", () => {
+  const day = buildDay(keys(1)[0]);
+  const tier = day.reelTiers[0];
+  const owned = new Map(AUGMENTS.filter((a) => a.tier === tier).map((a) => [a.id, 3]));
+  const one = AUGMENTS.find((a) => a.tier === tier);
+  owned.set(one.id, 1);
+  assert.deepEqual(reelOffers(day, [], 1, owned), [one.id]);
+});
+
+test("a reel reroll is seeded, stays in the reel's tier and skips the cards just shown", () => {
+  for (const key of keys(40)) {
+    const day = buildDay(key), picks = [day.draft[0]], owned = ownedOf(picks);
+    for (let n = 1; n <= 5; n++) {
+      const first = reelOffers(day, picks, n, owned);
+      const again = reelOffers(day, picks, n, owned, 1, first);
+      assert.deepEqual(again, reelOffers(day, picks, n, owned, 1, first), "deterministic");
+      for (const id of again) {
+        assert.equal(getAugment(id).tier, day.reelTiers[n - 1], `${key} reel ${n} reroll: ${id}`);
+        assert.ok(!first.includes(id), `${key} reel ${n} reroll repeats ${id}`);
+      }
+    }
+  }
+});

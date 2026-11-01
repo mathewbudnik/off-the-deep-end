@@ -98,7 +98,7 @@ function setup(t, reducedMotion = false, custom = {}) {
   t.mock.method(music, "playReelTick", (progress, locked = false) => cues.push({ at: Date.now(), kind: locked ? "tick-lock" : "tick", progress }));
   t.mock.method(music, "playReelLock", (index) => cues.push({ at: Date.now(), kind: "lock", index }));
   const offers = custom.offers ?? day.draft;
-  const view = showReel(root, { offers, owned: custom.owned ?? new Map(), title: custom.title ?? "Pick your starter", labels: "labels" in custom ? custom.labels : DRAFT_LABELS, autoPick: custom.autoPick, dayKey: custom.dayKey }, (id) => releases.push(id));
+  const view = showReel(root, { offers, owned: custom.owned ?? new Map(), title: custom.title ?? "Pick your starter", labels: "labels" in custom ? custom.labels : DRAFT_LABELS, autoPick: custom.autoPick, dayKey: custom.dayKey, reroll: custom.reroll }, (id) => releases.push(id));
   t.after(() => view.destroy());
   return {
     root, cards: root.querySelectorAll(".dl-card"), offers, day, originalDay, releases, pending, scheduled, cues, view,
@@ -383,4 +383,30 @@ test("no card ever carries a counter mark, combo row or combo glow", (t) => {
 test("the lab overlay stacks above the hint toast", () => {
   assert.match(TERMINAL_CSS, /\.dl\{[^}]*z-index:1;/);
   assert.doesNotMatch(TERMINAL_CSS, /\.dl-draft \.lv/);
+});
+
+test("a reel with rerolls shows a reroll button that works only after the cards lock, and shows none left", (t) => {
+  const rolled = [];
+  const lab = setup(t, false, { offers: ["rage-juice", "smoldering-spit", "daisy-zapper"], reroll: { left: 2, onReroll: () => rolled.push(1) } });
+  const btn = lab.root.querySelector(".dl-reroll");
+  assert.equal(btn.textContent, "REROLL · 2 LEFT");
+  event(btn, "click", { detail: 1 });
+  assert.equal(rolled.length, 0, "no reroll while the cards spin");
+  ready(lab);
+  event(btn, "click", { detail: 1 });
+  assert.equal(rolled.length, 1);
+  assert.equal(lab.releases.length, 0, "a reroll picks nothing");
+  assert.equal(lab.root.querySelector(".dl-lab"), null, "the reel closes for the redraw");
+});
+
+test("with no rerolls left the button is disabled; pods and drafts show none", (t) => {
+  const lab = setup(t, false, { offers: ["rage-juice", "smoldering-spit", "daisy-zapper"], reroll: { left: 0, onReroll: () => assert.fail("no rerolls left") } });
+  const btn = lab.root.querySelector(".dl-reroll");
+  assert.equal(btn.textContent, "NO REROLLS");
+  assert.equal(btn.disabled, true);
+});
+
+test("a reel without the reroll option has no reroll button", (t) => {
+  const lab = setup(t);
+  assert.equal(lab.root.querySelector(".dl-reroll"), null);
 });

@@ -1,7 +1,8 @@
 // Offers on the middle path: every reel, pod and reward offer is seeded by the day plus the ordered picks so far,
 // so the same day and the same picks always show the same cards, and a different pick changes what comes next.
 //   Synergy lean   : slot 0 draws from ids that link to what the player already owns (reaction partner or shared element).
-//   Counter guarantee: reels 1-3 always hold an id strong against that floor's boss layer when one is left to offer.
+//   Counter guarantee: reels 1-3 always hold an id strong against that floor's boss layer when one is left to offer in the reel's tier.
+//   Reel tier      : every card in reel n has the day's rarity day.reelTiers[n-1]; a short tier offers fewer cards, never another tier.
 import { AUGMENTS, TIERS, getAugment } from "./augments.js";
 import { weightsFor } from "./daily.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENTS, calculateDamage } from "./elements.js";
@@ -46,9 +47,9 @@ function drawOne(rng, weights, pool) {
   return pick(rng, pool.filter((id) => getAugment(id).tier === tier));
 }
 
-// Up to 3 distinct offers: lean slot first, then weighted draws, then shuffled. Returns { out, lean } (lean = the leaned id).
-function build(rng, weights, owned, repair) {
-  const valid = (id) => getAugment(id) && level(owned, id) < 3;
+// Up to 3 distinct offers: lean slot first, then weighted draws, then shuffled. `only` limits every slot (and the repair) to one tier.
+function build(rng, weights, owned, repair, only = null, skip = []) {
+  const valid = (id) => getAugment(id) && level(owned, id) < 3 && (!only || getAugment(id).tier === only) && !skip.includes(id);
   const linked = linkedIds(owned);
   const out = [];
   let lean = null;
@@ -64,10 +65,12 @@ function build(rng, weights, owned, repair) {
 }
 
 // Reel `n` (1-5 between floors, or "e"+k): the 3-card draft after a cleared floor.
-export function reelOffers(day, picks, n, owned) {
-  const rng = rngFor(day.seedKey, "reel" + n + "|" + picks.join(","));
+// Reroll `roll` (1, 2, ...) redraws it from its own seed, in the same tier, without the `skip` cards just shown.
+export function reelOffers(day, picks, n, owned, roll = 0, skip = []) {
+  const rng = rngFor(day.seedKey, "reel" + n + "|" + picks.join(",") + (roll ? "|r" + roll : ""));
   const weights = weightsFor(Math.min(typeof n === "number" ? n : 5, 5) - 1);
   const counterLayer = n === 1 || n === 2 || n === 3 ? n - 1 : -1;
+  const only = day.reelTiers?.[(typeof n === "number" ? n : 0) - 1] ?? null; // the day's rarity for this reel
   return build(rng, weights, owned, counterLayer < 0 ? null : (offers, { rng: r, linked, lean, valid }) => {
     const counters = counterIds(day.key, counterLayer);
     if (offers.some((id) => counters.has(id))) return offers;
@@ -80,7 +83,7 @@ export function reelOffers(day, picks, n, owned) {
     const out = [...offers];
     out[at] = pick(r, pool);
     return out;
-  });
+  }, only, skip);
 }
 
 // Drop-pod offers in tier `tier`, pod number `podIndex` (same lean, no counter rule).

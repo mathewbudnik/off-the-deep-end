@@ -47,6 +47,7 @@ async function boot(t, sim = false) {
   const url = (path) => new URL(`../src/${path}`, import.meta.url).href;
   const modules = new Map([
     [url("game.js"), `import { createGame as real } from ${JSON.stringify(url("game.js?real"))};
+      export * from ${JSON.stringify(url("game.js?real"))};
       export function createGame(...args) { return globalThis.__mainFeel.game = real(...args); }`],
     [url("input.js"), "export function createInput() { return globalThis.__mainFeel.input; }"],
     [url("audio.js"), `export function createMusic() { return globalThis.__mainFeel.music; }

@@ -16,6 +16,7 @@ import { REACTIONS } from "./reactions.js";
 import { createWorld, resumeEndless, startEndless, startTier, takePick, update } from "./world.js";
 
 const REWARD_HEAL = 2; // hearts
+export const REROLLS = 2; // reel rerolls per run (League Arena style: a reroll stays in the reel's rarity)
 export const PICK_GRACE = 1.5; // seconds of i-frames after a mid-fight pick, so the diver is not hit before reorienting
 export const DEATH_SECONDS = 1.6; // the death plays out (flash, crack, sink) before the autopsy
 
@@ -23,7 +24,7 @@ export function createGame(key, storage, { rngSeed } = {}) {
   const attempt = storage.getAttempt(key);
   const game = {
     key, day: { ...buildDay(key), weapon: weaponForDay(key), props: true }, owned: null, world: null, result: null, // day.weapon: the Gun of the Day, the same for everyone
-    state: attempt ? "locked" : "briefing", reelOffers: [],
+    state: attempt ? "locked" : "briefing", reelOffers: [], rerolls: REROLLS, reelRoll: 0,
   };
   if (attempt) {
     game.result = attempt.result ?? null;
@@ -71,7 +72,7 @@ export function createGame(key, storage, { rngSeed } = {}) {
     update(w, dt, input);
     if (w.state === "dead") { w.deathT = 0; game.state = "dying"; }
     else if (w.state === "pick") { game.resumeState = game.state; game.state = "pick"; }
-    else if (w.state === "tierClear") { game.reelOffers = reelOffers(game.day, w.picks, w.tier, game.owned); game.state = "reel"; }
+    else if (w.state === "tierClear") { game.reelRoll = 0; game.reelOffers = reelOffers(game.day, w.picks, w.tier, game.owned); game.state = "reel"; }
     else if (w.state === "finalClear" || w.state === "bossClear") game.state = "finalChoice";
   };
 
@@ -83,6 +84,17 @@ export function createGame(key, storage, { rngSeed } = {}) {
     w.state = "fight";
     w.iframes = Math.max(w.iframes, PICK_GRACE);
     game.state = game.resumeState;
+  };
+
+  // Spends a reroll on the open reel: new seeded cards in the same tier, never the ones just shown.
+  // Returns false (and spends nothing) outside a reel, with none left, or when the tier has nothing else to offer.
+  game.reroll = () => {
+    if (game.state !== "reel" || game.rerolls <= 0) return false;
+    const w = game.world, next = reelOffers(game.day, w.picks, w.tier, game.owned, game.reelRoll + 1, game.reelOffers);
+    if (!next.length) return false;
+    game.rerolls--; game.reelRoll++;
+    game.reelOffers = next;
+    return true;
   };
 
   game.takeReel = (id) => {
