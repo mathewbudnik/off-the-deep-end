@@ -12,7 +12,15 @@ import { ROMAN } from "./home.js";
 import { bindTransmit } from "./transmit.js";
 
 const DEPTH = [["f2", "FL2"], ["f3", "FL3"], ["f4", "FL4"], ["f5", "FL5"], ["boss", "BOSS"], ["clear", "CLEAR"]];
-const STRAIN_LABEL = { sentinel: "SENTINEL", hive_mother: "HIVE MOTHER", prism_core: "PRISM CORE" };
+const STRAIN_LABEL = {
+  sentinel: "SENTINEL",
+  hive_mother: "HIVE MOTHER",
+  prism_core: "PRISM CORE",
+  dread_maw: "DREAD MAW",
+  pyroclast: "PYROCLAST",
+  vector: "VECTOR",
+  rime_stalker: "RIME STALKER",
+};
 const bucket = (r) => (r.cleared ? "clear" : (r.tierReached ?? 1) >= FINAL_TIER ? "boss" : "f" + Math.max(2, r.tierReached ?? 1));
 
 function highlights(history) {

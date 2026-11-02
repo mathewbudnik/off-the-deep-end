@@ -8,6 +8,14 @@ export const BOSS_LAYERS = Object.freeze({
   prism_core: Object.freeze([LAYERS.BARRIER, LAYERS.PLATING, LAYERS.FLESH]),
 });
 
+export const ALL_BOSS_LAYERS = Object.freeze({
+  ...BOSS_LAYERS,
+  dread_maw: Object.freeze([LAYERS.FLESH, LAYERS.SWARM, LAYERS.PLATING]),
+  pyroclast: Object.freeze([LAYERS.PLATING, LAYERS.FLESH, LAYERS.BARRIER]),
+  vector: Object.freeze([LAYERS.SWARM, LAYERS.BARRIER, LAYERS.PLATING]),
+  rime_stalker: Object.freeze([LAYERS.BARRIER, LAYERS.SWARM, LAYERS.FLESH]),
+});
+
 // Calendar keys have no timezone; use UTC arithmetic to avoid DST shifts.
 export function bossForDay(key) {
   const date = new Date(`${key}T00:00:00Z`);
@@ -27,9 +35,10 @@ export function getBossPhaseHp(phaseIndex, tier = 1) {
 // hp/maxHp describe the current layer; phaseIndex is zero-based.
 // hpScale (default 1) multiplies every layer's hp; it is only stored when it is not 1.
 export function createBoss(strainId, tier = 1, hpScale = 1) {
-  if (!Object.hasOwn(BOSS_LAYERS, strainId)) throw new RangeError(`Unknown boss strain: ${strainId}`);
+  const layerList = ALL_BOSS_LAYERS[strainId] || BOSS_LAYERS[strainId];
+  if (!layerList) throw new RangeError(`Unknown boss strain: ${strainId}`);
   const hp = Math.round(getBossPhaseHp(0, tier) * hpScale);
-  const boss = { strainId, tier, phaseIndex: 0, layer: BOSS_LAYERS[strainId][0], hp, maxHp: hp, transitionRemaining: 0, dead: false };
+  const boss = { strainId, tier, phaseIndex: 0, layer: layerList[0], hp, maxHp: hp, transitionRemaining: 0, dead: false };
   if (hpScale !== 1) boss.hpScale = hpScale;
   return boss;
 }
@@ -56,7 +65,8 @@ export function damageBoss(boss, baseDamage, element) {
     result.isDead = true;
   } else {
     boss.phaseIndex++;
-    boss.layer = BOSS_LAYERS[boss.strainId][boss.phaseIndex];
+    const layerList = ALL_BOSS_LAYERS[boss.strainId] || BOSS_LAYERS[boss.strainId];
+    boss.layer = layerList[boss.phaseIndex];
     boss.hp = boss.maxHp = Math.round(getBossPhaseHp(boss.phaseIndex, boss.tier) * (boss.hpScale ?? 1));
     boss.transitionRemaining = 0.5;
   }

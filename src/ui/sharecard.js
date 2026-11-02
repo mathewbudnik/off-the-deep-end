@@ -32,7 +32,7 @@ export function cardModel(result, { subject, table = null }) {
     stamp: result.cleared ? "NEUTRALISED" : "TERMINATED",
     outcome: result.cleared ? "Specimen down" : `Floor ${reached} of ${FINAL_TIER}`,
     layers: `${result.layersBroken ?? (result.cleared ? 3 : 0)} of 3`,
-    time: formatTime(result.clearTime ?? st.time ?? 0),
+    time: formatTime(st.time ?? result.clearTime ?? 0),
     gun: (WEAPON_NAMES[st.weapon] ?? WEAPON_NAMES.dart)[0] + (WEAPON_NAMES[st.weapon] ?? WEAPON_NAMES.dart).slice(1).toLowerCase(),
     log, finds: ids.length, newFinds: table ? ids.filter((id) => foundByPct(id, table) < 5).length : 0,
     glow: (els.length ? els : ["nanites"]).slice(0, 2).map((el) => ELEMENT_COLOUR[el]), // the build's colours, never its names

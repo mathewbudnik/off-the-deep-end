@@ -17,7 +17,15 @@ import { bindTransmit } from "./transmit.js";
 
 export { formatTime };
 
-export const STRAIN_NAMES = { sentinel: "THE SENTINEL", hive_mother: "THE HIVE MOTHER", prism_core: "THE PRISM CORE" };
+export const STRAIN_NAMES = {
+  sentinel: "THE SENTINEL",
+  hive_mother: "THE HIVE MOTHER",
+  prism_core: "THE PRISM CORE",
+  dread_maw: "THE DREAD MAW",
+  pyroclast: "THE PYROCLAST",
+  vector: "THE VECTOR",
+  rime_stalker: "THE RIME STALKER",
+};
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 // The day's boss, its layers, the intended counter (strong element for each of the first two layers)
@@ -139,7 +147,7 @@ export function reportModel(result, { subject, table = null } = {}) {
     strain: STRAIN_NAMES[bossForDay(result.key)],
     fields: [
       result.cleared ? ["Outcome", "Specimen down"] : ["Cause", `Floor ${Math.min(result.tierReached, FINAL_TIER)} of ${FINAL_TIER}`],
-      ["Time in water", formatTime(result.clearTime ?? st.time ?? 0)],
+      ["Time in water", formatTime(st.time ?? result.clearTime ?? 0)],
       ["Confirmed kills", st.kills != null ? String(st.kills) : "–"],
       ["Issued weapon", sentence(WEAPON_NAMES[st.weapon] ?? WEAPON_NAMES.dart)],
     ],
@@ -183,7 +191,17 @@ function polaroid(strain, cleared) {
   const photo = el("div", "", null, "height:64px;background:#0E0C26;background-repeat:no-repeat;background-position:center;image-rendering:pixelated");
   photo.setAttribute("role", "img");
   photo.setAttribute("aria-label", `Photo of today's specimen, ${strain.toLowerCase()}${cleared ? ", crossed out" : ""}`);
-  const sh = getSheet("mutants/boss_amalgam_idle");
+  const strainKey = Object.entries(STRAIN_NAMES).find(([, name]) => name.toLowerCase() === strain.toLowerCase())?.[0] || "hive_mother";
+  const bossSheetMap = {
+    sentinel: "mutants/boss_warden_idle",
+    hive_mother: "mutants/boss_amalgam_idle",
+    prism_core: "mutants/boss_lens_idle",
+    dread_maw: "mutants/boss_dread_maw_idle",
+    pyroclast: "mutants/boss_pyroclast_idle",
+    vector: "mutants/boss_vector_idle",
+    rime_stalker: "mutants/boss_rime_stalker_idle",
+  };
+  const sh = getSheet(bossSheetMap[strainKey] || "mutants/boss_amalgam_idle");
   if (sh?.img?.src) Object.assign(photo.style, { backgroundImage: `url(${sh.img.src})`, backgroundSize: `${(sh.img.width / sh.frameW) * 62}px 62px`, backgroundPosition: "left center", filter: cleared ? "grayscale(0.6)" : "" });
   p.appendChild(photo);
   p.appendChild(el("div", "rp-hand", strain.toLowerCase().replace(/^the (\w)/, (_, c) => "the " + c.toUpperCase()), "margin-top:4px;text-align:center;font-size:15px;color:#2A2340"));

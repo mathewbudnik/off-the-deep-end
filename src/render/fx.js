@@ -246,12 +246,17 @@ function drawFloor(ctx, fx, rect) {
 
 // A decal frame tinted toward the goo colour, cached per sheet and colour (browser only; null elsewhere).
 const tinted = new Map();
+const MAX_TINTED = 80;
 function tintedDecal(name, colour) {
   if (!browser()) return null;
   const sh = getSheet(name), key = `${name}|${colour}`;
   if (!sh) return null;
   let c = tinted.get(key);
   if (c && c.img === sh.img) return c.cv;
+  if (tinted.size >= MAX_TINTED) {
+    const firstKey = tinted.keys().next().value;
+    tinted.delete(firstKey);
+  }
   const cv = canvas(sh.frameW, sh.frameH), t = cv.getContext("2d");
   if (!t) return null;
   t.drawImage(sh.img, 0, 0, sh.frameW, sh.frameH, 0, 0, sh.frameW, sh.frameH);
@@ -295,8 +300,13 @@ function drawDebris(ctx, fx) {
 }
 
 function drawBubble(ctx, b) {
-  if (drawSprite(ctx, "world/fx_bubble", 0, b.x, b.y, { scale: b.r / 3, alpha: 0.7 })) return;
-  ctx.globalAlpha = 0.55; ctx.strokeStyle = PALETTE.term.text; ctx.lineWidth = 1; circle(ctx, b.x, b.y, b.r); ctx.stroke();
+  if (drawSprite(ctx, "world/fx_bubble", 0, b.x, b.y, { scale: Math.max(0.6, (b.r * 4) / 16), alpha: 0.7 })) return;
+  ctx.save();
+  ctx.globalAlpha = 0.4; ctx.fillStyle = PALETTE.world.sheen;
+  ctx.fillRect(b.x - 1, b.y - 1, 2, 2);
+  ctx.globalAlpha = 0.75; ctx.fillStyle = PALETTE.flash;
+  ctx.fillRect(b.x - 0.5, b.y - 1, 1, 1);
+  ctx.restore();
 }
 
 // rect (optional, arena units) limits the floor and stain blits to the visible area.
@@ -320,16 +330,17 @@ export function fxDraw(ctx, fx, world, layer, rect) {
       for (const k of [1, 0.7, 0.4]) { ctx.globalAlpha = 0.02; circle(ctx, x, y, b.r * k); ctx.fill(); }
     }
     drawDebris(ctx, fx);
-    ctx.strokeStyle = PALETTE.term.text; ctx.lineWidth = 1;
+    ctx.strokeStyle = PALETTE.world.sheen; ctx.lineWidth = 1.2;
     for (const r of fx.ripples) {
       const k = r.age / r.life;
-      ctx.globalAlpha = 0.3 * (1 - k); ctx.beginPath(); ctx.ellipse(r.x, r.y, 4 + r.r * k, (4 + r.r * k) * 0.55, 0, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = 0.22 * (1 - k);
+      ctx.beginPath(); ctx.ellipse(r.x, r.y, 4 + r.r * k, (4 + r.r * k) * 0.5, 0, 0, TAU); ctx.stroke();
     }
   } else {
     for (const b of fx.bubbles) drawBubble(ctx, b);
     for (const b of fx.bursts) {
       const sh = getSheet("world/fx_death_burst");
-      if (sh) drawSprite(ctx, "world/fx_death_burst", frameAt(sh, b.age), b.x, b.y);
+      if (sh) drawSprite(ctx, "world/fx_death_burst", frameAt(sh, b.age), b.x, b.y, { scale: 1.35 });
     }
     for (const b of fx.breaks) { const sh = b.name && getSheet(b.name); if (sh) drawSprite(ctx, b.name, Math.min(sh.frames - 1, frameAt(sh, b.age)), b.x, b.y, { scale: b.scale }); }
     for (const b of fx.blasts) {
@@ -340,10 +351,11 @@ export function fxDraw(ctx, fx, world, layer, rect) {
         // Heavy fire explosion + expanding shockwave ring (Pocket Boom, explosive props)
         const shFire = getSheet("world/fx_explosion_fire");
         const shShock = getSheet("world/fx_shockwave_ring");
-        const scale = Math.max(0.65, (b.r * 2) / (shFire?.frameW || 80));
+        const scale = Math.max(1.2, (b.r * 4.4) / (shFire?.frameW || 80));
         if (shShock) {
           const sFrame = Math.min(shShock.frames - 1, Math.floor(progress * shShock.frames));
-          drawSprite(ctx, "world/fx_shockwave_ring", sFrame, b.x, b.y, { scale: scale * 1.25 });
+          const shockScale = Math.max(1.0, (b.r * 4.0) / shShock.frameW);
+          drawSprite(ctx, "world/fx_shockwave_ring", sFrame, b.x, b.y, { scale: shockScale });
         }
         if (shFire) {
           const fFrame = Math.min(shFire.frames - 1, Math.floor(progress * shFire.frames));
@@ -354,10 +366,11 @@ export function fxDraw(ctx, fx, world, layer, rect) {
         // Elemental plasma burst + shockwave
         const shPlas = getSheet("world/fx_explosion_plasma") ?? getSheet("world/fx_explosion_fire");
         const shShock = getSheet("world/fx_shockwave_ring");
-        const scale = Math.max(0.65, (b.r * 2) / 80);
+        const scale = Math.max(1.2, (b.r * 4.4) / (shPlas?.frameW || 80));
         if (shShock) {
           const sFrame = Math.min(shShock.frames - 1, Math.floor(progress * shShock.frames));
-          drawSprite(ctx, "world/fx_shockwave_ring", sFrame, b.x, b.y, { scale: scale * 1.25 });
+          const shockScale = Math.max(1.0, (b.r * 4.0) / shShock.frameW);
+          drawSprite(ctx, "world/fx_shockwave_ring", sFrame, b.x, b.y, { scale: shockScale });
         }
         if (shPlas) {
           const name = getSheet("world/fx_explosion_plasma") ? "world/fx_explosion_plasma" : "world/fx_explosion_fire";
@@ -369,7 +382,7 @@ export function fxDraw(ctx, fx, world, layer, rect) {
         // Shockwave ripple ring (quake boots, dash shock, bubble pop)
         const shShock = getSheet("world/fx_shockwave_ring");
         if (shShock) {
-          const scale = Math.max(0.6, (b.r * 2) / shShock.frameW);
+          const scale = Math.max(1.0, (b.r * 4.0) / shShock.frameW);
           const sFrame = Math.min(shShock.frames - 1, Math.floor(progress * shShock.frames));
           drawSprite(ctx, "world/fx_shockwave_ring", sFrame, b.x, b.y, { scale });
           drewSprite = true;
@@ -378,7 +391,7 @@ export function fxDraw(ctx, fx, world, layer, rect) {
         const shBurst = getSheet("world/fx_death_burst");
         if (shBurst) {
           const fFrame = Math.min(shBurst.frames - 1, Math.floor(progress * shBurst.frames));
-          drawSprite(ctx, "world/fx_death_burst", fFrame, b.x, b.y);
+          drawSprite(ctx, "world/fx_death_burst", fFrame, b.x, b.y, { scale: 1.4 });
           drewSprite = true;
         }
       }

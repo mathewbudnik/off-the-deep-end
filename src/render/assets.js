@@ -106,10 +106,15 @@ export function drawSprite(ctx, name, frame, x, y, { flip = false, scale = 1, al
 // A single-colour silhouette of a sprite frame (source-atop fill), cached per frame and colour, stamped over the sprite for hit flashes.
 // Browser only: returns false (draws nothing) without a document or the sheet, so callers can fall back to a shape.
 const silhouettes = new Map();
+const MAX_SILHOUETTES = 120;
 function silhouette(name, frame, s, colour) {
   const f = ((frame % s.frames) + s.frames) % s.frames, key = `${name}#${f}#${colour}`;
   let c = silhouettes.get(key);
   if (c && c.img === s.img) return c.cv;
+  if (silhouettes.size >= MAX_SILHOUETTES) {
+    const firstKey = silhouettes.keys().next().value;
+    silhouettes.delete(firstKey);
+  }
   const cv = document.createElement("canvas"), t = cv.getContext("2d");
   if (!t) return null;
   cv.width = s.frameW; cv.height = s.frameH;
