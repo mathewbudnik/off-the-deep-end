@@ -496,3 +496,8 @@ test("the boss bar empties right to left: layer 0 is the rightmost segment", asy
   assert.ok(bossSegmentX(1, seg, gap) > bossSegmentX(2, seg, gap));
   assert.equal(bossSegmentX(2, seg, gap), 40);
 });
+
+test("HUD hearts never overlap: each outlined heart (7 cells + a 1 cell ink edge each side) fits its step, at any count", async () => {
+  const { heartCell, heartStep } = await import("../src/render/draw.js");
+  for (let n = 1; n <= 10; n++) assert.ok(heartStep(n) >= 9 * heartCell(n), `${n} hearts: step ${heartStep(n)} < ${9 * heartCell(n)}`);
+});

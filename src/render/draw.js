@@ -72,7 +72,10 @@ export function challengeHudText(world) {
 function drawEffects(ctx, world) {
   for (const fx of world.effects) {
     if (fx.kind === "clone") {
-      ctx.globalAlpha = 0.45; ctx.fillStyle = PALETTE.hero.main; circle(ctx, fx.x, fx.y, 10); ctx.fill();
+      const cs = getSheet("hero/hero_decoy_cortana");
+      if (!cs || !drawSprite(ctx, "hero/hero_decoy_cortana", frameAt(cs, world.t), fx.x, fx.y, { scale: 0.5 })) {
+        ctx.globalAlpha = 0.45; ctx.fillStyle = PALETTE.hero.main; circle(ctx, fx.x, fx.y, 10); ctx.fill();
+      }
     } else {
       const r = fx.radius || 40;
       ctx.globalAlpha = 0.22; ctx.fillStyle = fx.colour || PALETTE.hero.hi; circle(ctx, fx.x, fx.y, r); ctx.fill();
@@ -187,16 +190,22 @@ function drawBossLayer(ctx, world, e) {
   const layer = e.boss.layer, r = e.radius;
   ctx.save();
   if (layer === "plating") {
-    ctx.fillStyle = PALETTE.mutant[2]; ctx.strokeStyle = PALETTE.world.edge; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.85;
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2, px = e.x + Math.cos(a) * r * 0.78, py = e.y + Math.sin(a) * r * 0.78;
-      ctx.beginPath();
-      for (let k = 0; k < 6; k++) { const b = (k / 6) * Math.PI * 2 + a; ctx[k ? "lineTo" : "moveTo"](px + Math.cos(b) * r * 0.36, py + Math.sin(b) * r * 0.36); }
-      ctx.closePath(); ctx.fill(); ctx.stroke();
+    const sh = getSheet("world/fx_boss_plating");
+    if (!sh || !drawSprite(ctx, "world/fx_boss_plating", frameAt(sh, world.t), e.x, e.y, { scale: (r * 2) / sh.frameW })) {
+      ctx.fillStyle = PALETTE.mutant[2]; ctx.strokeStyle = PALETTE.world.edge; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.85;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2, px = e.x + Math.cos(a) * r * 0.78, py = e.y + Math.sin(a) * r * 0.78;
+        ctx.beginPath();
+        for (let k = 0; k < 6; k++) { const b = (k / 6) * Math.PI * 2 + a; ctx[k ? "lineTo" : "moveTo"](px + Math.cos(b) * r * 0.36, py + Math.sin(b) * r * 0.36); }
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
     }
   } else if (layer === "barrier") {
-    ctx.globalAlpha = 0.35; ctx.fillStyle = PALETTE.world.sheen; circle(ctx, e.x, e.y, r + 6); ctx.fill();
-    ctx.globalAlpha = 0.6; ctx.strokeStyle = PALETTE.world.sheen; ctx.lineWidth = 2; ctx.stroke();
+    const sb = getSheet("world/fx_boss_barrier");
+    if (!sb || !drawSprite(ctx, "world/fx_boss_barrier", frameAt(sb, world.t), e.x, e.y, { scale: (r * 2.3) / sb.frameW })) {
+      ctx.globalAlpha = 0.35; ctx.fillStyle = PALETTE.world.sheen; circle(ctx, e.x, e.y, r + 6); ctx.fill();
+      ctx.globalAlpha = 0.6; ctx.strokeStyle = PALETTE.world.sheen; ctx.lineWidth = 2; ctx.stroke();
+    }
   } else if (layer === "flesh") {
     ctx.globalAlpha = 0.55 + 0.35 * Math.sin(world.t * 5); ctx.strokeStyle = PALETTE.mutant[5]; ctx.lineWidth = 3;
     circle(ctx, e.x, e.y, r + 3); ctx.stroke();
@@ -440,9 +449,10 @@ export function heartSlots(hp, maxHp) {
   return Array.from({ length: Math.min(MAX_HEARTS_SHOWN, Math.max(0, maxHp)) }, (_, i) => (i < hp ? "full" : "empty"));
 }
 
-// Cell size shrinks with the row so ten hearts still fit before the level text.
-const heartCell = (n) => (n > 6 ? 1.25 : 1.5);
-const heartStep = (n) => 8 * heartCell(n);
+// Cell size shrinks with the row so ten hearts still fit before the level text. A heart is 7 cells plus a 1 cell ink edge
+// each side, so the step is 9.5 cells: the outlines never touch (8 cells overlapped them, 2026-11-01 playtest).
+export const heartCell = (n) => (n > 6 ? 1.25 : 1.5);
+export const heartStep = (n) => 9.5 * heartCell(n);
 const heartsTop = (n) => HEARTS_MID - 3 * heartCell(n); // 7 cells of heart plus a 1 cell gap
 const heartsEnd = (n) => HEARTS_X + n * heartStep(n);
 
@@ -479,14 +489,17 @@ const HUD_TEXT_Y = 11; // the countdown bar fills y 4-9 and the text has a 1 px 
 
 function drawHud(ctx, world, fx) {
   const p = world.player;
-  ctx.textBaseline = "top"; ctx.font = font(12);
+  // font(9) is 12 px of Jersey 10: the top line ends above the hearts (they start at y 23).
+  ctx.textBaseline = "top"; ctx.font = font(9);
   ctx.textAlign = "left";
   outlined(ctx, world.endless ? `ENDLESS · Tier ${world.tier}` : world.tier >= FINAL_TIER ? "BOSS" : `FLOOR ${world.tier}/${FINAL_TIER - 1}`, 8, HUD_TEXT_Y, TEXT, 12);
   ctx.textAlign = "center";
   const left = world.endless ? world.endlessT : TIER_SECONDS - world.tierT;
   outlined(ctx, formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), HUD_W / 2, HUD_TEXT_Y, TEXT, 12);
   drawHearts(ctx, world, fx);
-  ctx.textAlign = "left"; outlined(ctx, `Lv ${p.level}`, heartsEnd(heartSlots(p.hp, p.maxHp).length) + 6, 23, TEXT, 12);
+  ctx.textAlign = "left"; ctx.textBaseline = "middle"; // the level sits on the hearts' centre line
+  outlined(ctx, `Lv ${p.level}`, heartsEnd(heartSlots(p.hp, p.maxHp).length) + 4, HEARTS_MID, TEXT, 12);
+  ctx.textBaseline = "top";
   const boss = world.enemies.find((e) => e.type === "boss");
   if (boss) {
     const gap = 2, seg = (HUD_RIGHT - 40 - gap * 2) / 3, cur = boss.boss ? boss.boss.phaseIndex : 0, frac = Math.max(0, boss.hp / boss.maxHp);
