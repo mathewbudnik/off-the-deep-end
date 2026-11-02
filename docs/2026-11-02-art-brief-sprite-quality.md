@@ -92,7 +92,7 @@ The beam's real line and width are code-drawn. The body sprites must face no par
 
 Note that `_tell` is a new sheet name. The game already plays it if it exists.
 
-Today the game times boss sheets from when the boss last stopped or started moving, not from the start of each attack phase. Claude will fix that, so a one-shot sheet always starts at frame 1.
+The game times each boss attack sheet from the start of its phase, so a one-shot sheet always starts at frame 1.
 
 ## 4. How to deliver
 

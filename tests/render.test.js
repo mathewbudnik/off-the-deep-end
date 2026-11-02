@@ -180,6 +180,16 @@ test("enemyAnim picks flinch > lunger mode > move > idle", () => {
   w.t = 3; e.x = 20; assert.equal(enemyAnim(e, w).name, "move"); w.t = 3.5; e.x = 21; assert.equal(enemyAnim(e, w).t, 0.5);
 });
 
+import { bossPhase } from "../src/render/anim.js";
+test("bossPhase times a boss attack sheet from the start of its phase, not from when the boss last moved", () => {
+  assert.equal(bossPhase({ x: 0, y: 0 }), null);
+  assert.equal(bossPhase({ warden: { phase: "idle", t: 2.4 } }), null); // idle counts down to the next attack: not an attack clock
+  assert.deepEqual(bossPhase({ warden: { phase: "brace", t: 0.3 } }), { name: "brace", t: 0.3 });
+  assert.deepEqual(bossPhase({ lens: { phase: "tell", t: 0.1 } }), { name: "tell", t: 0.1 });
+  const sheet = { frames: 7, fps: 8 }; // a once-played brace: frame 1 when the brace starts, even if the boss stood still for seconds
+  assert.equal(frameAt(sheet, bossPhase({ warden: { phase: "brace", t: 0 } }).t), 0);
+});
+
 import { mulberry } from "../src/rng.js";
 import * as feel from "../src/render/feel.js";
 import { createWorld, spawnEnemy } from "../src/world.js";
