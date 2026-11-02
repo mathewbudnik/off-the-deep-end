@@ -1237,13 +1237,13 @@
     },
     "icons/icon_wrecking-skull.png": {
       "file": "icons/icon_wrecking-skull.png",
-      "name": "Wrecking Skull Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "name": "Reinforced Spartan Wrecking Skull",
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "hero/shot_player.png": {
@@ -1988,6 +1988,292 @@
       "anchor": [
         40,
         40
+      ]
+    },
+    "mutants/boss_warden_idle.png": {
+      "file": "mutants/boss_warden_idle.png",
+      "name": "The Warden Heavy Armoured Titan Idle",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        32,
+        48
+      ]
+    },
+    "mutants/boss_warden_move.png": {
+      "file": "mutants/boss_warden_move.png",
+      "name": "The Warden Heavy Hydraulic Stomp",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 6,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        32,
+        48
+      ]
+    },
+    "mutants/boss_warden_brace.png": {
+      "file": "mutants/boss_warden_brace.png",
+      "name": "The Warden Defensive Charge Brace",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 8,
+      "loop": false,
+      "anchor": [
+        32,
+        48
+      ]
+    },
+    "boss/tell_charge_lane.png": {
+      "file": "boss/tell_charge_lane.png",
+      "name": "The Warden Charge Runway Tell",
+      "frameW": 32,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        16,
+        0
+      ]
+    },
+    "boss/fx_warden_ground_pound.png": {
+      "file": "boss/fx_warden_ground_pound.png",
+      "name": "The Warden Seismic Ground Pound Shockwave",
+      "frameW": 96,
+      "frameH": 96,
+      "frames": 6,
+      "fps": 10,
+      "loop": false,
+      "anchor": [
+        48,
+        48
+      ]
+    },
+    "mutants/boss_lens_idle.png": {
+      "file": "mutants/boss_lens_idle.png",
+      "name": "The Lens Crystalline Prism Core",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 6,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        32,
+        32
+      ]
+    },
+    "boss/lens_crystal_shard.png": {
+      "file": "boss/lens_crystal_shard.png",
+      "name": "The Lens Crystal Fan Projectile Shard",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 4,
+      "fps": 12,
+      "loop": true,
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "boss/fx_prismatic_beam.png": {
+      "file": "boss/fx_prismatic_beam.png",
+      "name": "The Lens Prismatic Laser Beam Core",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 12,
+      "loop": true,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "boss/amalgam_tentacle_erupt.png": {
+      "file": "boss/amalgam_tentacle_erupt.png",
+      "name": "The Amalgam Tentacle Eruption",
+      "frameW": 48,
+      "frameH": 64,
+      "frames": 6,
+      "fps": 10,
+      "loop": false,
+      "anchor": [
+        24,
+        56
+      ]
+    },
+    "boss/amalgam_tentacle_slam.png": {
+      "file": "boss/amalgam_tentacle_slam.png",
+      "name": "The Amalgam Overhead Tentacle Slam",
+      "frameW": 48,
+      "frameH": 80,
+      "frames": 6,
+      "fps": 10,
+      "loop": false,
+      "anchor": [
+        24,
+        70
+      ]
+    },
+    "boss/amalgam_tentacle_idle.png": {
+      "file": "boss/amalgam_tentacle_idle.png",
+      "name": "The Amalgam Obstacle Tentacle Idle",
+      "frameW": 48,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        24,
+        56
+      ]
+    },
+    "boss/tell_cracked_ring.png": {
+      "file": "boss/tell_cracked_ring.png",
+      "name": "The Amalgam Cracked Ground Warning Sigil",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 6,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        24,
+        24
+      ]
+    },
+    "boss/tell_slam_lane.png": {
+      "file": "boss/tell_slam_lane.png",
+      "name": "The Amalgam Linear Slam Lane Tell",
+      "frameW": 32,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        16,
+        0
+      ]
+    },
+    "vfx/bubble.png": {
+      "file": "vfx/bubble.png",
+      "name": "Beefcake Gland Oceanic Shield Bubble",
+      "frameW": 104,
+      "frameH": 104,
+      "frames": 6,
+      "fps": 6,
+      "loop": true,
+      "anchor": [
+        52,
+        52
+      ]
+    },
+    "vfx/fury.png": {
+      "file": "vfx/fury.png",
+      "name": "Low-Heart Fury Resonant Aura",
+      "frameW": 104,
+      "frameH": 104,
+      "frames": 8,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        52,
+        52
+      ]
+    },
+    "hero/shot_plasma_pistol.png": {
+      "file": "hero/shot_plasma_pistol.png",
+      "name": "High-Energy Plasma Pistol Dart",
+      "frameW": 32,
+      "frameH": 16,
+      "frames": 4,
+      "fps": 12,
+      "loop": true,
+      "anchor": [
+        16,
+        8
+      ]
+    },
+    "hero/shot_plasma_rifle.png": {
+      "file": "hero/shot_plasma_rifle.png",
+      "name": "Plasma Rifle Needle Laser Dart",
+      "frameW": 24,
+      "frameH": 12,
+      "frames": 4,
+      "fps": 16,
+      "loop": true,
+      "anchor": [
+        12,
+        6
+      ]
+    },
+    "hero/shot_trench_shotgun.png": {
+      "file": "hero/shot_trench_shotgun.png",
+      "name": "Trench Shotgun Incandescent Pellet",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 4,
+      "fps": 12,
+      "loop": true,
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "vfx/fx_skid_marks.png": {
+      "file": "vfx/fx_skid_marks.png",
+      "name": "Skid Marks Thermite Floor Tread",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 6,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "vfx/fx_dash_burst.png": {
+      "file": "vfx/fx_dash_burst.png",
+      "name": "Cavitation Hydro-Jet Dash Plume",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 6,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        24,
+        24
+      ]
+    },
+    "boss/tentacle.png": {
+      "file": "boss/tentacle.png",
+      "name": "Amalgam Rising Tentacle",
+      "frameW": 48,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        24,
+        56
+      ]
+    },
+    "vfx/tentacle_slam.png": {
+      "file": "vfx/tentacle_slam.png",
+      "name": "Amalgam Overhead Tentacle Slam",
+      "frameW": 48,
+      "frameH": 80,
+      "frames": 6,
+      "fps": 10,
+      "loop": false,
+      "anchor": [
+        24,
+        70
       ]
     }
   }

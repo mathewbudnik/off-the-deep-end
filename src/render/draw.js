@@ -95,44 +95,49 @@ function drawEffects(ctx, world) {
       ctx.globalAlpha = 0.95; ctx.fillStyle = PALETTE.world.abyss; circle(ctx, fx.x, fx.y, r * 0.28); ctx.fill();
       ctx.globalAlpha = 0.8; ctx.strokeStyle = PALETTE.loot.rare; ctx.lineWidth = 1.5; ctx.stroke();
     } else {
-      // Ground AoE ability zone: undulating organic/plasma puddle with core highlight and vapor droplets
+      // Ground AoE ability zone (Skid Marks burning trail or hazard zone)
+      const shSkid = getSheet("vfx/fx_skid_marks");
       const r = fx.radius || 40;
-      const col = fx.colour || PALETTE.hero.hi;
-      ctx.save();
-      ctx.beginPath();
-      for (let i = 0; i < 16; i++) {
-        const theta = (i / 16) * Math.PI * 2;
-        const wobble = Math.sin(theta * 3 + world.t * 4) * 2 + Math.cos(theta * 5 - world.t * 3) * 1.5;
-        const curR = r + wobble;
-        const px = fx.x + Math.cos(theta) * curR, py = fx.y + Math.sin(theta) * curR;
-        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.globalAlpha = 0.22; ctx.fillStyle = col; ctx.fill();
-      ctx.globalAlpha = 0.75; ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.stroke();
+      if (shSkid) {
+        drawSprite(ctx, "vfx/fx_skid_marks", frameAt(shSkid, world.t), fx.x, fx.y, { scale: (r * 2) / 32 });
+      } else {
+        const col = fx.colour || PALETTE.hero.hi;
+        ctx.save();
+        ctx.beginPath();
+        for (let i = 0; i < 16; i++) {
+          const theta = (i / 16) * Math.PI * 2;
+          const wobble = Math.sin(theta * 3 + world.t * 4) * 2 + Math.cos(theta * 5 - world.t * 3) * 1.5;
+          const curR = r + wobble;
+          const px = fx.x + Math.cos(theta) * curR, py = fx.y + Math.sin(theta) * curR;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.globalAlpha = 0.22; ctx.fillStyle = col; ctx.fill();
+        ctx.globalAlpha = 0.75; ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.stroke();
 
-      // Inner concentrated energy core
-      ctx.beginPath();
-      for (let i = 0; i < 12; i++) {
-        const theta = (i / 12) * Math.PI * 2;
-        const curR = (r * 0.45) + Math.sin(theta * 4 - world.t * 5) * 1.5;
-        const px = fx.x + Math.cos(theta) * curR, py = fx.y + Math.sin(theta) * curR;
-        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.globalAlpha = 0.35; ctx.fillStyle = PALETTE.flash; ctx.fill();
+        // Inner concentrated energy core
+        ctx.beginPath();
+        for (let i = 0; i < 12; i++) {
+          const theta = (i / 12) * Math.PI * 2;
+          const curR = (r * 0.45) + Math.sin(theta * 4 - world.t * 5) * 1.5;
+          const px = fx.x + Math.cos(theta) * curR, py = fx.y + Math.sin(theta) * curR;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.globalAlpha = 0.35; ctx.fillStyle = PALETTE.flash; ctx.fill();
 
-      // Rising vapor bubble droplets
-      for (let i = 0; i < 3; i++) {
-        const bubblePhase = (world.t * 1.8 + i * 0.33) % 1;
-        const bAngle = (i * 2.1) + world.t * 0.5;
-        const bDist = (r * 0.65) * (0.3 + 0.7 * (1 - bubblePhase));
-        const bx = fx.x + Math.cos(bAngle) * bDist, by = fx.y + Math.sin(bAngle) * bDist - bubblePhase * 12;
-        ctx.globalAlpha = 0.6 * (1 - bubblePhase);
-        ctx.fillStyle = PALETTE.flash;
-        ctx.fillRect(bx - 1, by - 1, 2, 2);
+        // Rising vapor bubble droplets
+        for (let i = 0; i < 3; i++) {
+          const bubblePhase = (world.t * 1.8 + i * 0.33) % 1;
+          const bAngle = (i * 2.1) + world.t * 0.5;
+          const bDist = (r * 0.65) * (0.3 + 0.7 * (1 - bubblePhase));
+          const bx = fx.x + Math.cos(bAngle) * bDist, by = fx.y + Math.sin(bAngle) * bDist - bubblePhase * 12;
+          ctx.globalAlpha = 0.6 * (1 - bubblePhase);
+          ctx.fillStyle = PALETTE.flash;
+          ctx.fillRect(bx - 1, by - 1, 2, 2);
+        }
+        ctx.restore();
       }
-      ctx.restore();
     }
   }
   ctx.globalAlpha = 1;
@@ -356,6 +361,165 @@ function drawSpecialTell(ctx, world, e, def) {
   ctx.restore();
 }
 
+function drawBossTells(ctx, world, e) {
+  if (!e.boss) return;
+  const strain = e.boss.strainId;
+
+  if (strain === "sentinel") {
+    // 1. Warden Charge Runway Tell
+    if (e.wardenMode === "brace") {
+      const locked = e.wardenTimer <= 0.5;
+      const laneLen = 220;
+      const shLane = getSheet("boss/tell_charge_lane");
+
+      ctx.save();
+      ctx.translate(e.x, e.y);
+      ctx.rotate(Math.atan2(e.chargeAimY, e.chargeAimX) - Math.PI / 2);
+      ctx.globalAlpha = locked ? 0.95 : 0.65;
+      if (shLane) {
+        drawSprite(ctx, "boss/tell_charge_lane", frameAt(shLane, world.t), 0, 0, { scale: 1.2 });
+      } else {
+        ctx.strokeStyle = locked ? PALETTE.siren : PALETTE.danger;
+        ctx.lineWidth = 28;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, laneLen); ctx.stroke();
+      }
+      ctx.restore();
+    } else if (e.wardenMode === "pound") {
+      // 2. Warden Ground Pound Shockwave
+      const shPound = getSheet("boss/fx_warden_ground_pound");
+      const r = e.poundRadius || 30;
+      const scale = (r * 2) / 96;
+      if (shPound) {
+        drawSprite(ctx, "boss/fx_warden_ground_pound", Math.min(shPound.frames - 1, Math.floor((1 - e.wardenTimer / 0.6) * shPound.frames)), e.x, e.y, { scale });
+      } else {
+        ctx.save();
+        ctx.strokeStyle = PALETTE.siren; ctx.lineWidth = 3; ctx.globalAlpha = 0.8;
+        circle(ctx, e.x, e.y, r); ctx.stroke();
+        ctx.restore();
+      }
+    } else if (e.wardenMode === "stunned") {
+      // 3. Stunned steam vents
+      const puff = getSheet("world/fx_steam_puff");
+      if (puff) {
+        drawSprite(ctx, "world/fx_steam_puff", Math.floor((world.t * 8) % puff.frames), e.x - 14, e.y - 18, { scale: 0.8, alpha: 0.8 });
+        drawSprite(ctx, "world/fx_steam_puff", Math.floor((world.t * 8 + 2) % puff.frames), e.x + 14, e.y - 18, { scale: 0.8, alpha: 0.8 });
+      }
+    }
+  } else if (strain === "prism_core") {
+    // The Lens: Sweeping Prismatic Beam
+    if (e.lensMode === "beam_tell") {
+      const k = 1 - (e.lensTimer / 0.8);
+      ctx.save();
+      ctx.strokeStyle = PALETTE.element.nanites;
+      ctx.lineWidth = 1.5; ctx.globalAlpha = 0.4 + 0.5 * k;
+      ctx.setLineDash([6, 4]); ctx.lineDashOffset = -world.t * 40;
+      ctx.beginPath();
+      ctx.moveTo(e.x, e.y);
+      ctx.lineTo(e.x + Math.cos(e.beamAngle) * 220, e.y + Math.sin(e.beamAngle) * 220);
+      ctx.stroke();
+      ctx.restore();
+    } else if (e.lensMode === "beam_sweep") {
+      const angles = [e.beamAngle];
+      if (e.boss.phaseIndex === 2) angles.push(e.beamAngle + Math.PI);
+
+      for (const ang of angles) {
+        ctx.save();
+        const beamLen = 220;
+        const bEndX = e.x + Math.cos(ang) * beamLen, bEndY = e.y + Math.sin(ang) * beamLen;
+
+        ctx.globalAlpha = 0.4; ctx.strokeStyle = PALETTE.element.nanites; ctx.lineWidth = 14; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(bEndX, bEndY); ctx.stroke();
+
+        ctx.globalAlpha = 0.75; ctx.strokeStyle = PALETTE.element.cryo; ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(bEndX, bEndY); ctx.stroke();
+
+        ctx.globalAlpha = 0.95; ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(bEndX, bEndY); ctx.stroke();
+
+        circle(ctx, e.x, e.y, 8); ctx.fillStyle = PALETTE.flash; ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+}
+
+function drawTentacles(ctx, world, layer) {
+  if (!world.tentacles || world.tentacles.length === 0) return;
+
+  if (layer === "ground") {
+    const shRing = getSheet("boss/tell_cracked_ring");
+    const shLane = getSheet("boss/tell_slam_lane");
+
+    for (const t of world.tentacles) {
+      if (t.mode === "tell") {
+        // 1. Cracked warning ring on the floor
+        if (shRing) {
+          drawSprite(ctx, "boss/tell_cracked_ring", frameAt(shRing, world.t), t.x, t.y, { scale: 1 });
+        } else {
+          ctx.save();
+          ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2; ctx.globalAlpha = 0.6;
+          circle(ctx, t.x, t.y, 22); ctx.stroke();
+          ctx.restore();
+        }
+
+        // 2. Slam direction lane tell
+        const locked = t.modeT <= 0.4;
+        ctx.save();
+        ctx.translate(t.x, t.y);
+        ctx.rotate(t.aimAngle - Math.PI / 2);
+        ctx.globalAlpha = locked ? 0.95 : 0.65;
+        if (shLane) {
+          drawSprite(ctx, "boss/tell_slam_lane", frameAt(shLane, world.t), 0, 0, { scale: 1 });
+        } else {
+          ctx.strokeStyle = locked ? PALETTE.siren : PALETTE.danger;
+          ctx.lineWidth = 14;
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 120); ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+  } else if (layer === "entities") {
+    const shErupt = getSheet("boss/amalgam_tentacle_erupt");
+    const shSlam = getSheet("boss/amalgam_tentacle_slam");
+    const shIdle = getSheet("boss/amalgam_tentacle_idle");
+
+    for (const t of world.tentacles) {
+      if (t.mode === "erupt") {
+        if (shErupt) {
+          const fr = Math.min(shErupt.frames - 1, Math.floor((1 - t.modeT / 0.3) * shErupt.frames));
+          drawSprite(ctx, "boss/amalgam_tentacle_erupt", fr, t.x, t.y, { scale: 1 });
+        } else {
+          ctx.save();
+          ctx.fillStyle = PALETTE.loot.rare;
+          circle(ctx, t.x, t.y, 14); ctx.fill();
+          ctx.restore();
+        }
+      } else if (t.mode === "slam") {
+        ctx.save();
+        ctx.translate(t.x, t.y);
+        ctx.rotate(t.aimAngle + Math.PI / 2);
+        if (shSlam) {
+          const fr = Math.min(shSlam.frames - 1, Math.floor((1 - t.modeT / 0.3) * shSlam.frames));
+          drawSprite(ctx, "boss/amalgam_tentacle_slam", fr, 0, 0, { scale: 1 });
+        } else {
+          ctx.fillStyle = PALETTE.siren;
+          ctx.fillRect(-10, 0, 20, 120);
+        }
+        ctx.restore();
+      } else if (t.mode === "obstacle") {
+        if (shIdle) {
+          drawSprite(ctx, "boss/amalgam_tentacle_idle", frameAt(shIdle, world.t), t.x, t.y, { scale: 1 });
+        } else {
+          ctx.save();
+          ctx.fillStyle = PALETTE.element.cryo;
+          circle(ctx, t.x, t.y, 14); ctx.fill();
+          ctx.restore();
+        }
+      }
+    }
+  }
+}
+
 function drawEnemy(ctx, world, e) {
   const def = ENEMY_TYPES[e.type];
   const special = !!(def.beam || def.ranged || def.burst);
@@ -368,9 +532,18 @@ function drawEnemy(ctx, world, e) {
     ctx.beginPath(); ctx.moveTo(e.x - e.lx * 14, e.y - e.ly * 14); ctx.lineTo(e.x, e.y); ctx.stroke();
     ctx.lineCap = "butt"; ctx.globalAlpha = 1;
   }
-  const a = enemyAnim(e, world), base = `mutants/${SHEET_BASE[e.type] || e.type}`;
+  const a = enemyAnim(e, world);
+  let bossBase = "boss_amalgam";
+  if (e.type === "boss") {
+    if (e.boss?.strainId === "sentinel") {
+      bossBase = (e.wardenMode === "brace" || e.wardenMode === "charge") ? "boss_warden_brace" : "boss_warden";
+    } else if (e.boss?.strainId === "prism_core") {
+      bossBase = "boss_lens";
+    }
+  }
+  const base = e.type === "boss" ? `mutants/${bossBase}` : `mutants/${SHEET_BASE[e.type] || e.type}`;
   if (def.beam && EEL_ANIM[a.name]) a.name = EEL_ANIM[a.name];
-  const name = getSheet(`${base}_${a.name}`) ? `${base}_${a.name}` : `${base}_idle`, sheet = getSheet(name);
+  const name = getSheet(`${base}_${a.name}`) ? `${base}_${a.name}` : getSheet(`${base}_idle`) ? `${base}_idle` : "mutants/boss_amalgam_idle", sheet = getSheet(name);
   const age = world.t - (e.hitT ?? -Infinity), flash = age < FLASH_SECONDS;
   const sq = age >= 0 && age < SQUASH_SECONDS ? SQUASH * (1 - age / SQUASH_SECONDS) : 0, sx = 1 + sq, sy = 1 - sq; // squash and stretch after a hit
   const swell = def.burst && e.burstT < def.burst.windup ? 1 + 0.25 * (1 - e.burstT / def.burst.windup) : 1;
@@ -414,7 +587,7 @@ function drawEnemy(ctx, world, e) {
     }
     ctx.restore();
   }
-  if (e.boss && !e.boss.dead) drawBossLayer(ctx, world, e);
+  if (e.boss && !e.boss.dead) { drawBossTells(ctx, world, e); drawBossLayer(ctx, world, e); }
   if (e.mode === "windup" && def.lunge) { // the locked lunge path: runway with chevron indicators
     const k = 1 - e.modeT / def.lunge.windup, len = def.lunge.speed * def.lunge.time + def.lunge.cone;
     ctx.save(); ctx.globalAlpha = 0.25 + 0.6 * k; ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2 + 2 * k; ctx.lineCap = "round";
@@ -779,6 +952,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   drawDepth(ctx, world, cam, view, world.t);
   drawEffects(ctx, world);
   drawMarkers(ctx, world);
+  drawTentacles(ctx, world, "ground");
   const enemies = world.enemies.filter((e) => inRect(r, e));
   ctx.save();
   ctx.fillStyle = PALETTE.world.abyss;
@@ -794,22 +968,30 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   }
   ctx.restore();
   drawProps(ctx, world);
+  drawTentacles(ctx, world, "entities");
   for (const e of enemies) drawEnemy(ctx, world, e);
   const shots = world.shots.filter((q) => inRect(r, q)), enemyShots = world.enemyShots.filter((q) => inRect(r, q));
   const els = [...buildElements(world.owned)].sort();
   for (const q of shots) { // trail first: the build's element for this dart (same cycle as combat), longer with pierce and bounce, wider with level
     const sp = Math.hypot(q.vx, q.vy) || 1, spec = q.spec, colour = els.length ? ELEMENT_COLOUR[els[(q.n ?? 0) % els.length]] : PALETTE.hero.hi;
-    const len = 10 + 5 * ((spec?.pierce ?? 0) + (spec?.bounce ?? 0)) + (spec?.body === "shard" ? -4 : 0), w = (spec?.width ?? 6) * (spec?.visual?.scale ?? 1.5) / 3;
-    ctx.save(); ctx.lineCap = "round";
-    ctx.globalAlpha = 0.35; ctx.strokeStyle = colour; ctx.lineWidth = w * 2;
+    const len = 10 + 5 * ((spec?.pierce ?? 0) + (spec?.bounce ?? 0)) + (spec?.body === "shard" ? -4 : 0), w = Math.min(3.5, (spec?.width ?? 6) * (spec?.visual?.scale ?? 1.5) / 5);
+    ctx.save();
+    // High-speed tapered kinetic ion trail (sleek energy needle, replacing raw round pill)
+    ctx.globalAlpha = 0.45; ctx.strokeStyle = colour; ctx.lineWidth = w * 1.5; ctx.lineCap = "butt";
     ctx.beginPath(); ctx.moveTo(q.x - (q.vx / sp) * len, q.y - (q.vy / sp) * len); ctx.lineTo(q.x, q.y); ctx.stroke();
-    ctx.globalAlpha = 0.9; ctx.lineWidth = w * 0.8; ctx.beginPath(); ctx.moveTo(q.x - (q.vx / sp) * len * 0.5, q.y - (q.vy / sp) * len * 0.5); ctx.lineTo(q.x, q.y); ctx.stroke();
+    ctx.globalAlpha = 0.9; ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = Math.max(1, w * 0.7);
+    ctx.beginPath(); ctx.moveTo(q.x - (q.vx / sp) * len * 0.5, q.y - (q.vy / sp) * len * 0.5); ctx.lineTo(q.x, q.y); ctx.stroke();
     ctx.restore();
   }
   for (const q of shots) {
-    const visual = q.spec?.visual || { sprite: "hero/shot_player", scale: 1.5, colour: PALETTE.hero.hi }, sheet = getSheet(visual.sprite);
+    const visual = q.spec?.visual || { sprite: "hero/shot_player", scale: 1.5, colour: PALETTE.hero.hi };
+    let spriteName = visual.sprite;
+    if (q.spec?.weaponId === "plasma-pistol" && getSheet("hero/shot_plasma_pistol")) spriteName = "hero/shot_plasma_pistol";
+    else if (q.spec?.weaponId === "plasma-rifle" && getSheet("hero/shot_plasma_rifle")) spriteName = "hero/shot_plasma_rifle";
+    else if (q.spec?.weaponId === "trench-shotgun" && getSheet("hero/shot_trench_shotgun")) spriteName = "hero/shot_trench_shotgun";
+    const sheet = getSheet(spriteName);
     ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(Math.atan2(q.vy, q.vx));
-    if (sheet) drawSprite(ctx, visual.sprite, frameAt(sheet, world.t), 0, 0, { scale: visual.scale });
+    if (sheet) drawSprite(ctx, spriteName, frameAt(sheet, world.t), 0, 0, { scale: spriteName === "hero/shot_player" ? visual.scale : 1 });
     else { ctx.fillStyle = visual.colour; circle(ctx, 0, 0, (q.spec?.width || 6) / 2); ctx.fill(); }
     ctx.restore();
   }
@@ -824,9 +1006,12 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
     ctx.restore();
   }
   const es = getSheet("hero/shot_enemy");
+  const cs = getSheet("boss/lens_crystal_shard");
   for (const q of enemyShots) {
     ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(Math.atan2(q.vy, q.vx));
-    if (!es || !drawSprite(ctx, "hero/shot_enemy", frameAt(es, world.t), 0, 0, { scale: 1 })) {
+    if (q.crystal && cs) {
+      drawSprite(ctx, "boss/lens_crystal_shard", frameAt(cs, world.t), 0, 0, { scale: 1 });
+    } else if (!es || !drawSprite(ctx, "hero/shot_enemy", frameAt(es, world.t), 0, 0, { scale: 1 })) {
       ctx.fillStyle = PALETTE.ink; circle(ctx, 0, 0, 5); ctx.fill();
       ctx.fillStyle = PALETTE.danger; circle(ctx, 0, 0, 3.5); ctx.fill();
       ctx.fillStyle = PALETTE.flash; circle(ctx, 1.5, 0, 1.5); ctx.fill();

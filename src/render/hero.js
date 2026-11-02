@@ -225,6 +225,23 @@ export function drawHero(ctx, world) {
     const seen = {};
     for (const l of layers) {
       if (l.kind === "base") {
+        if (world.dashLeft > 0) {
+          // Dynamic high-speed ghost afterimages along dash trajectory
+          const [mx, my] = world.moveFacing || [0, -1];
+          drawTinted(ctx, baseName, frame, fx - mx * 14, fy - my * 14, { flip, colour: PALETTE.hero.main, alpha: 0.35 });
+          drawTinted(ctx, baseName, frame, fx - mx * 28, fy - my * 28, { flip, colour: PALETTE.element.cryo, alpha: 0.18 });
+          // Hydrodynamic cavitation thrust jet plume
+          const shDash = getSheet("vfx/fx_dash_burst");
+          if (shDash) {
+            const ang = Math.atan2(my, mx) + Math.PI;
+            ctx.save();
+            ctx.translate(fx, fy - 10);
+            ctx.rotate(ang);
+            const dFr = Math.floor((world.t * 12) % shDash.frames);
+            drawSprite(ctx, "vfx/fx_dash_burst", dFr, 0, 0, { scale: 1 });
+            ctx.restore();
+          }
+        }
         drawSprite(ctx, baseName, frame, fx, fy, { flip });
         if (flashing) tinted = drawTinted(ctx, baseName, frame, fx, fy, { flip, colour: PALETTE.heart.full, alpha: redA }) || tinted;
         if (dying?.white) drawTinted(ctx, baseName, frame, fx, fy, { flip, colour: PALETTE.flash, alpha: dying.white });

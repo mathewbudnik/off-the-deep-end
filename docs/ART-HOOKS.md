@@ -19,3 +19,8 @@ Every visual the code draws as a **placeholder** (simple circles, rings and line
 | Sheet | What it is | Frame size | Anchor | Frames | Drawn at | States | Placeholder today |
 |---|---|---|---|---|---|---|---|
 | `vfx/bubble` | Beefcake Gland's bubble around the diver, while it is up (design §12.4) | 104×104 | 52, 52 (centre) | looping, about 4–8 at ~6 fps | 4 world units above the diver's centre | up only. The pop is a ring burst from the effects code, and the regrow meter stays a code-drawn arc. | the art agent's code-drawn bubble (radius 25 world units): sheen, glow, glint and two orbiting pearls |
+| `vfx/fury` | The low-heart fury aura: shown while Desperado Dose (≤2 hearts) or Last Gasp Glory (1 heart) is active, so the big damage boost is visible | 104×104 | 52, 52 (centre) | looping, 8 frames at 8 fps | 4 world units above the diver's centre | active only | two heart-red rings pulsing at 2 Hz (radius ~20 and ~28). Heart red, not danger yellow: it's the player's own buff. |
+| `boss/tentacle` | Amalgam rising tentacle (Hive Mother) | 48×64 | 24, 56 (base) | looping, 4 frames at 8 fps | tentacle base | risen / idle obstacle | simple code circle |
+| `vfx/tentacle_slam` | Amalgam overhead tentacle slam (Hive Mother) | 48×80 | 24, 70 (base) | 6 frames at 10 fps | tentacle base along aim line | slam impact | red danger line |
+| `vfx/fx_dash_burst` | Cavitation hydro-jet dash thrust plume | 48×48 | 24, 24 (centre) | 6 frames at 12 fps | diver heels pointing opposite dash | active dash | none |
+| `vfx/fx_skid_marks` | Skid Marks thermite scorched floor tread | 32×32 | 16, 16 (centre) | 6 frames at 8 fps | ground zone | active trail | undulating code puddle |
