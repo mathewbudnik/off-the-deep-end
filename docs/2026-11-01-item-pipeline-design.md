@@ -241,7 +241,39 @@ This is a common pattern in mobile auto-shooters, which resume with a short invu
 | Bloodlust dropped 89% → 60% at L2 | **Not reproduced.** The code only multiplies the bonus (`buildStats`: ×1.6 at L2), and kills never reset in a run. No screen in `src/ui` or `src/render` prints a Bloodlust %. | Ask where the 89% was seen. The live readout in §7.2 removes the ambiguity either way. |
 | Challenges stop in endless | **Confirmed, by design in code:** `scheduleEvents` returns early when `world.endless`, and `challengeSchedule` only covers floors 1–5. | Add an endless schedule: one challenge per endless tier, from the same seeded table. |
 | Add 1–2 s pause after picking | Not present. | §5.2. |
-| Tutorial overlay is buggy | Too vague. Known history: hints lagging behind the moment (findings §5; `fix/hint-lag` merged). | Ask for a screenshot or which step. |
+| Tutorial overlay is buggy | **Found (Mathew's screenshot, 2026-11-01).** All four notes show at once, at fixed screen spots. Floor 1's enemies are frozen off-screen until the first swim. The starter's pick flash froze as a white disc over the diver (fixed, `9f82cda`). | §9.1. |
+
+### 9.1 First-dive tutorial: the orientation tank [Claude, provisional]
+
+**Problem:** the coaching layer (`src/ui/coaching.js`) has three faults.
+- It talks about things the player can't see: the "those things want to touch you" arrow points at a fixed spot while every enemy is frozen off-screen.
+- It shows all four notes at once.
+- It teaches only swim, aim, enemies and dash. Pods, hearts, picks, long-press, reels and rerolls are never taught.
+
+**Sources:**
+- **Super Mario Bros. World 1-1.** The first Goomba walks in at walking pace so you learn to jump. Each hazard appears only after its answer, and the level was tuned last so it taught what later levels need ([Miyamoto on 1-1](https://www.mcvuk.com/development-news/video-miyamoto-shares-his-level-design-secrets/), [Iwata Asks](https://iwataasks.nintendo.com/interviews/wii/nsmb/1/4/)).
+- **Archero 2.** The first chapter *is* the tutorial: simple enemies that teach dodging, aiming and choosing skills ([LevelWinner](https://www.levelwinner.com/archero-2-beginners-guide/)).
+
+**Design:**
+- **A separate room before the first daily dive:** an unranked, seeded "orientation tank", like practice. It doesn't spend the attempt and never touches the daily seed, so it can't break fair daily seeds (10-27 non-negotiable 8). It's skippable, and replayable from "how to play".
+- **One note at a time.** The next appears only once the current one is done.
+- **Notes are pinned to world objects** (the diver, an enemy, a pod) and follow them. Nothing hostile arrives before the move that answers it.
+
+**Beats:**
+
+| # | What happens | Note | Done when |
+|---|---|---|---|
+| 1 | Only the diver, centred | "this is you. drag anywhere to swim." | swam 40 px |
+| 2 | One slow swarmer walks into view (the Goomba) | "this wants to touch you." (pinned to it) | it's within range |
+| 3 | The gun kills it | "your gun fires on its own at whatever's closest." | it dies |
+| 4 | A pack of 3 rushes from one side | "tap to dash through them. you can't be hurt mid-dash." | dashed |
+| 5 | One weak hit is allowed to land | "hearts. lose them all and the run ends." (arrow to HUD) | 3 s |
+| 6 | A pod crashes in | "swim into pods for a free mutation." | entered |
+| 7 | Pod pick screen | "hold a card to read it. tap to take it." | picked |
+| 8 | Floor clear, then a reel | "after every floor: pick one. a reel is one rarity. you get 2 rerolls a run." | picked |
+| 9 | Fade to the briefing | "that's everything. today's specimen is waiting." | — |
+
+**Acceptance:** a first-time phone tester completes it without help, then can explain dash, pods, long-press and rerolls in their own words.
 
 ## 10. Build slices
 
@@ -249,6 +281,7 @@ Each slice leaves the game playable, passes `node --test` and `node tools/verify
 
 1. **Bug slice:** boss bar, endless challenges, resume grace, tooltip from real data, next-level numbers on every card. *Playtest:* does the friend's list feel fixed?
 2. **Pool slice:** cut to 39 (§4.4), same-rarity reels with 2 in-tier rerolls, daily order pips on the briefing. Code keeps the `augment` name (the UI already says "mutations"). *Playtest:* do reels feel like one decision each?
+1b. **Orientation tank:** the §9.1 first-dive tutorial, replacing `src/ui/coaching.js`. *Playtest:* a first-time tester finishes it unaided and can explain dash, pods, long-press and rerolls.
 2b. **Visible-items slice:** the five shared systems in §4.3, then each Convert row in §4.4, highest-traffic items first. *Playtest:* can a tester name what changed within 5 s of each pickup?
 3. **Pod slice:** tier-below pods, item shown over the pod, direct grant, no pick screen. *Playtest:* do players swim for the pod, or ignore it?
 4. **Scaling slice:** live values, caps and the 8 evolutions. *Playtest:* is the evolution moment exciting, and is the number readable?
