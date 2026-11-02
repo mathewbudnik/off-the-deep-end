@@ -41,6 +41,7 @@ import { podOffers, rewardOffers } from "./offers.js";
 import { endlessPod, landPod, podSchedule, tickPod } from "./pods.js";
 import { CHALLENGE_DEFS, EVENT_END_LIMIT, EVENT_GAP, EVENT_MAX, applyHeal, challengeSchedule, endTierChallenge, endlessChallenges, startChallenge, tickChallenge } from "./challenges.js";
 import { cancelTentacles, tickTentacles } from "./tentacles.js";
+import { cancelWarden, tickWarden } from "./warden.js";
 import { bossForDay, createBoss, tickBoss } from "./bosses.js";
 import { ENEMY_TYPES, FINAL_TIER, OPENING_PACK, SPECIALS, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
 
@@ -268,6 +269,7 @@ export function handleLayerBreaks(world) {
     ev.handled = true;
     healPlayer(world, LAYER_BREAK_HEAL); // breaking a layer is a win: hearts back
     cancelTentacles(world); // the break resets the boss's patterns (design §12.2)
+    cancelWarden(world);
   }
 }
 
@@ -306,6 +308,7 @@ function moveEnemies(world, dt) {
   const p = world.player;
   for (const e of world.enemies) {
     const def = ENEMY_TYPES[e.type];
+    if (e.busy) continue; // a boss mid-attack moves itself (warden.js)
     if (e.stunT > 0) { e.stunT = Math.max(0, e.stunT - dt); continue; }
     const slow = e.status.slow ? 1 - e.status.slow.pct : 1;
     const d = dist(e, p) || 1;
@@ -662,7 +665,7 @@ function stepAllies(world, dt) {
 
 // Pushboxes: enemies shove each other apart and are pushed off the player (who is never moved). A dashing player passes through.
 function separate(world) {
-  const p = world.player, es = world.enemies.filter(alive);
+  const p = world.player, es = world.enemies.filter((e) => alive(e) && !e.busy); // a boss mid-attack is never pushed off its lane (warden.js)
   const push = (e) => ENEMY_TYPES[e.type].push ?? e.radius;
   for (let i = 0; i < es.length; i++) {
     const a = es[i];
@@ -696,7 +699,8 @@ function contactDamage(world, dt) {
     if (e.mode === "lunge") { // the lunge hits a narrow strip along its locked path, cone.length ahead of the lunger, once per lunge
       if (onLungePath(e, def.lunge, p) && !e.hitThisLunge && !(e.stunT > 0)) { e.hitThisLunge = true; hurtPlayer(world, LUNGE_HEARTS, e); }
     } else if (!e.mode || e.mode === "chase") {
-      if (d <= e.radius + PLAYER_HURT) hurtPlayer(world, e.type === "boss" ? BOSS_TOUCH_HEARTS : e.elite ? ELITE_TOUCH_HEARTS : 1, e);
+      const hearts = e.type === "boss" ? (e.contactHearts ?? BOSS_TOUCH_HEARTS) : e.elite ? ELITE_TOUCH_HEARTS : 1; // the Warden: 3 charging, 0 stunned
+      if (hearts > 0 && d <= e.radius + PLAYER_HURT) hurtPlayer(world, hearts, e);
     }
   }
 }
@@ -778,6 +782,7 @@ function advance(world, dt, input) {
   stepShots(world, dt);
   stepAllies(world, dt);
   tickEffects(world, dt);
+  tickWarden(world, dt, { hurt: hurtPlayer }); // before contact damage, so a charge hits for its own 3 hearts
   contactDamage(world, dt);
   tickTentacles(world, dt, { hurt: hurtPlayer, spawn: spawnEnemy }); // the Amalgam's attacks (Hive Mother days)
   scheduleEvents(world);

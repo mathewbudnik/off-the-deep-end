@@ -1,8 +1,12 @@
 // The visual review board (preview.html): every art hook from docs/ART-HOOKS.md, in each of its states, drawn by the game's
 // own code. A hook shows its placeholder until its sheet is in assets/manifest.json, then the sprite. Add a row per new hook.
-import { loadAssets, getSheet, drawSprite, frameAt } from "../src/render/assets.js";
-import { drawBubble, drawFury, drawTentacles } from "../src/render/draw.js";
+import { loadAssets, getSheet, drawSprite } from "../src/render/assets.js";
+import { frameAt } from "../src/render/anim.js";
+import { drawBubble, drawFury, drawTentacles, drawWarden, drawEnemy } from "../src/render/draw.js";
 import { TENTACLE } from "../src/tentacles.js";
+import { WARDEN } from "../src/warden.js";
+import { createBoss } from "../src/bosses.js";
+import { ENEMY_TYPES } from "../src/waves.js";
 import { drawHero } from "../src/render/hero.js";
 import { createWorld } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
@@ -95,7 +99,28 @@ const HOOKS = [
     ],
     draw: (ctx, w) => { drawTentacles(ctx, w, "floor"); drawTentacles(ctx, w, "body"); drawHero(ctx, w); },
   },
+  {
+    sheet: "mutants/boss_warden_idle", title: "Warden (Sentinel)", zoom: 0.6,
+    spec: "body sheets: _idle, _move, _brace (also the charge), _stunned, _pound (falls back to _idle) · pound impact: boss/fx_warden_ground_pound · lane, rings and streak stay code-drawn",
+    owned: [],
+    states: [
+      { label: "brace: tracking", set: (w) => warden(w, { phase: "brace", t: 0.1, locked: false }) },
+      { label: "brace: locked", set: (w) => warden(w, { phase: "brace", t: 0.6, locked: true }) },
+      { label: "charge", set: (w) => warden(w, { phase: "charge", t: 0 }, 60) },
+      { label: "stunned", set: (w) => warden(w, { phase: "stunned", t: 0.3 }, 40) },
+      { label: "pound: windup", set: (w) => warden(w, { phase: "pound", t: 0.35 }) },
+      { label: "pound: shockwave", set: (w) => warden(w, { phase: "pound", t: WARDEN.poundWindup + 0.3 }) },
+    ],
+    draw: (ctx, w) => { drawWarden(ctx, w, "floor"); drawEnemy(ctx, w, w.enemies[0]); drawWarden(ctx, w, "body"); drawHero(ctx, w); },
+  },
 ];
+
+// The Warden left of the diver, braced or running to the right; `ahead` moves it along the lane. The pound's gap points up.
+function warden(w, state, ahead = 0) {
+  const boss = createBoss("sentinel", 3);
+  w.enemies = [{ type: "boss", boss, radius: ENEMY_TYPES.boss.radius, x: w.player.x - 70 + ahead, y: w.player.y, hp: 1, maxHp: 1,
+    warden: { dx: 1, dy: 0, gapAngle: -Math.PI / 2, ...state } }];
+}
 
 // One tentacle beside the diver, aiming right through it, frozen at time t of its life.
 function tentacle(w, t, phase, locked = false) {

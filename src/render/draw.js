@@ -5,6 +5,7 @@
 import { ARENA, SHIELD_ID, SHIELD_REGROW, bubbleUp } from "../world.js";
 import { lowHeartActive } from "../augments.js";
 import { TENTACLE } from "../tentacles.js";
+import { WARDEN } from "../warden.js";
 import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER, BUILD_END, phaseAt } from "../waves.js";
 import { formatTime } from "../ui/lab.js";
 import { CHALLENGE_DEFS, EVENT_MAX } from "../challenges.js";
@@ -236,6 +237,7 @@ function drawBreach(ctx, pod, t) {
 
 // Specials borrow a mutant sheet until their own art lands (placeholder): spitter = runner, eel = lunger, puffer = a larger swarmer. A rim in their own colour tells them apart.
 const SHEET_BASE = { swarmer: "swarmer", runner: "runner", lunger: "lunger", marked: "marked_target", boss: "boss_amalgam", spitter: "runner", eel: "lunger", puffer: "swarmer" };
+const BOSS_BASE = { sentinel: "mutants/boss_warden", prism_core: "mutants/boss_lens" }, WARDEN_ANIM = { charge: "brace" };
 const SPECIAL_SCALE = { puffer: 1.3 }, EEL_ANIM = { aim: "windup", beam: "lunge" }, SPIT_TELL = 0.35; // spitter glows this long before a shot
 
 const FLASH_SECONDS = 0.05, SQUASH_SECONDS = 0.1, SQUASH = 0.15;
@@ -363,51 +365,12 @@ function drawSpecialTell(ctx, world, e, def) {
   ctx.restore();
 }
 
+// The Lens's beam tells (art agent's draft). The Warden's tells are drawWarden; the Lens's state is wired in slice B4.
 function drawBossTells(ctx, world, e) {
   if (!e.boss) return;
   const strain = e.boss.strainId;
 
-  if (strain === "sentinel") {
-    // 1. Warden Charge Runway Tell
-    if (e.wardenMode === "brace") {
-      const locked = e.wardenTimer <= 0.5;
-      const laneLen = 220;
-      const shLane = getSheet("boss/tell_charge_lane");
-
-      ctx.save();
-      ctx.translate(e.x, e.y);
-      ctx.rotate(Math.atan2(e.chargeAimY, e.chargeAimX) - Math.PI / 2);
-      ctx.globalAlpha = locked ? 0.95 : 0.65;
-      if (shLane) {
-        drawSprite(ctx, "boss/tell_charge_lane", frameAt(shLane, world.t), 0, 0, { scale: 1.2 });
-      } else {
-        ctx.strokeStyle = locked ? PALETTE.siren : PALETTE.danger;
-        ctx.lineWidth = 28;
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, laneLen); ctx.stroke();
-      }
-      ctx.restore();
-    } else if (e.wardenMode === "pound") {
-      // 2. Warden Ground Pound Shockwave
-      const shPound = getSheet("boss/fx_warden_ground_pound");
-      const r = e.poundRadius || 30;
-      const scale = (r * 2) / 96;
-      if (shPound) {
-        drawSprite(ctx, "boss/fx_warden_ground_pound", Math.min(shPound.frames - 1, Math.floor((1 - e.wardenTimer / 0.6) * shPound.frames)), e.x, e.y, { scale });
-      } else {
-        ctx.save();
-        ctx.strokeStyle = PALETTE.siren; ctx.lineWidth = 3; ctx.globalAlpha = 0.8;
-        circle(ctx, e.x, e.y, r); ctx.stroke();
-        ctx.restore();
-      }
-    } else if (e.wardenMode === "stunned") {
-      // 3. Stunned steam vents
-      const puff = getSheet("world/fx_steam_puff");
-      if (puff) {
-        drawSprite(ctx, "world/fx_steam_puff", Math.floor((world.t * 8) % puff.frames), e.x - 14, e.y - 18, { scale: 0.8, alpha: 0.8 });
-        drawSprite(ctx, "world/fx_steam_puff", Math.floor((world.t * 8 + 2) % puff.frames), e.x + 14, e.y - 18, { scale: 0.8, alpha: 0.8 });
-      }
-    }
-  } else if (strain === "prism_core") {
+  if (strain === "prism_core") {
     // The Lens: Sweeping Prismatic Beam
     if (e.lensMode === "beam_tell") {
       const k = 1 - (e.lensTimer / 0.8);
@@ -445,7 +408,7 @@ function drawBossTells(ctx, world, e) {
   }
 }
 
-function drawEnemy(ctx, world, e) {
+export function drawEnemy(ctx, world, e) {
   const def = ENEMY_TYPES[e.type];
   const special = !!(def.beam || def.ranged || def.burst);
   if (special) drawSpecialTell(ctx, world, e, def);
@@ -458,17 +421,14 @@ function drawEnemy(ctx, world, e) {
     ctx.lineCap = "butt"; ctx.globalAlpha = 1;
   }
   const a = enemyAnim(e, world);
-  let bossBase = "boss_amalgam";
-  if (e.type === "boss") {
-    if (e.boss?.strainId === "sentinel") {
-      bossBase = (e.wardenMode === "brace" || e.wardenMode === "charge") ? "boss_warden_brace" : "boss_warden";
-    } else if (e.boss?.strainId === "prism_core") {
-      bossBase = "boss_lens";
-    }
-  }
-  const base = e.type === "boss" ? `mutants/${bossBase}` : `mutants/${SHEET_BASE[e.type] || e.type}`;
+  const bossBase = e.type === "boss" && BOSS_BASE[e.boss?.strainId]; // each strain's own art once its _idle sheet exists
+  const base = bossBase && getSheet(`${bossBase}_idle`) ? bossBase : `mutants/${SHEET_BASE[e.type] || e.type}`;
   if (def.beam && EEL_ANIM[a.name]) a.name = EEL_ANIM[a.name];
-  const name = getSheet(`${base}_${a.name}`) ? `${base}_${a.name}` : getSheet(`${base}_idle`) ? `${base}_idle` : "mutants/boss_amalgam_idle", sheet = getSheet(name);
+  if (e.warden && e.warden.phase !== "idle") { // brace, charge, stunned, pound; a charge without its own sheet runs on the brace sheet
+    a.name = e.warden.phase;
+    if (!getSheet(`${base}_${a.name}`) && WARDEN_ANIM[a.name]) a.name = WARDEN_ANIM[a.name];
+  }
+  const name = getSheet(`${base}_${a.name}`) ? `${base}_${a.name}` : `${base}_idle`, sheet = getSheet(name);
   const age = world.t - (e.hitT ?? -Infinity), flash = age < FLASH_SECONDS;
   const sq = age >= 0 && age < SQUASH_SECONDS ? SQUASH * (1 - age / SQUASH_SECONDS) : 0, sx = 1 + sq, sy = 1 - sq; // squash and stretch after a hit
   const swell = def.burst && e.burstT < def.burst.windup ? 1 + 0.25 * (1 - e.burstT / def.burst.windup) : 1;
@@ -736,6 +696,46 @@ export function drawTentacles(ctx, world, layer) {
   }
 }
 
+// The Warden's telegraphs (design §12.3), all code-drawn in danger yellow so they read like every other attack. Placeholders:
+//   floor: the brace lane, as wide as the boss and as long as the charge (dashed while it tracks, solid once locked); the pound's
+//          windup ring closing in, then the shockwave ring, both leaving the safe gap open
+//          and a streak behind the charging boss
+//   body:  three circles orbiting its head while stunned (the opening)
+const POUND_SHEET = "boss/fx_warden_ground_pound";
+export function drawWarden(ctx, world, layer) {
+  const e = world.enemies.find((q) => q.type === "boss" && q.warden && !q.dead);
+  if (!e) return;
+  const w = e.warden, r = e.radius;
+  ctx.save();
+  ctx.strokeStyle = PALETTE.danger; ctx.fillStyle = PALETTE.danger;
+  if (layer === "floor" && w.phase === "brace") {
+    const ex = e.x + w.dx * WARDEN.chargeLen, ey = e.y + w.dy * WARDEN.chargeLen, nx = -w.dy * r, ny = w.dx * r;
+    ctx.beginPath(); ctx.moveTo(e.x + nx, e.y + ny); ctx.lineTo(ex + nx, ey + ny); ctx.lineTo(ex - nx, ey - ny); ctx.lineTo(e.x - nx, e.y - ny); ctx.closePath();
+    ctx.globalAlpha = w.locked ? 0.3 : 0.12; ctx.fill();
+    ctx.setLineDash(w.locked ? [] : [6, 5]); ctx.globalAlpha = w.locked ? 0.95 : 0.6; ctx.lineWidth = 2; ctx.stroke();
+  } else if (layer === "floor" && w.phase === "pound") {
+    const half = WARDEN.gapArc / 2, from = w.gapAngle + half, to = w.gapAngle - half + Math.PI * 2; // the arc that hurts: all but the gap
+    if (w.t < WARDEN.poundWindup) { // windup: a dashed ring closing in on the boss
+      const k = w.t / WARDEN.poundWindup;
+      ctx.setLineDash([5, 4]); ctx.globalAlpha = 0.4 + 0.5 * k; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(e.x, e.y, r + 6 + 40 * (1 - k), from, to); ctx.stroke();
+    } else { // the shockwave: a band growing to ringMax, fading on the way out
+      const k = Math.min(1, (w.t - WARDEN.poundWindup) / WARDEN.ringTime);
+      ctx.globalAlpha = 0.9 * (1 - k * 0.6); ctx.lineWidth = WARDEN.ringBand;
+      ctx.beginPath(); ctx.arc(e.x, e.y, Math.max(1, k * WARDEN.ringMax), from, to); ctx.stroke();
+      const impact = getSheet(POUND_SHEET); // the slam itself under the boss, played once as the ring leaves
+      if (impact) { ctx.globalAlpha = 1; drawSprite(ctx, POUND_SHEET, Math.min(impact.frames - 1, Math.floor(k * WARDEN.ringTime * impact.fps)), e.x, e.y); }
+    }
+  } else if (layer === "floor" && w.phase === "charge") { // under the boss, so its body stays readable
+    ctx.strokeStyle = PALETTE.mutant[3]; ctx.lineCap = "round"; ctx.globalAlpha = 0.45; ctx.lineWidth = r * 1.6;
+    ctx.beginPath(); ctx.moveTo(e.x - w.dx * 60, e.y - w.dy * 60); ctx.lineTo(e.x, e.y); ctx.stroke();
+  } else if (layer === "body" && w.phase === "stunned") {
+    ctx.fillStyle = PALETTE.flash; ctx.globalAlpha = 0.9;
+    for (let i = 0; i < 3; i++) { const a = world.t * 4 + (i * Math.PI * 2) / 3; circle(ctx, e.x + Math.cos(a) * r * 0.7, e.y - r - 6 + Math.sin(a) * 4, 4); ctx.fill(); }
+  }
+  ctx.restore();
+}
+
 // The low-heart fury aura: while Desperado Dose or Last Gasp Glory is active, the diver visibly burns. Placeholder: two
 // heart-red rings pulsing at 2 Hz (heart red, not danger yellow: it is the player's own buff). Art hook "vfx/fury".
 const FURY_SHEET = "vfx/fury";
@@ -948,6 +948,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   drawEffects(ctx, world);
   drawMarkers(ctx, world);
   drawTentacles(ctx, world, "floor");
+  drawWarden(ctx, world, "floor");
   const enemies = world.enemies.filter((e) => inRect(r, e));
   ctx.save();
   ctx.fillStyle = PALETTE.world.abyss;
@@ -965,6 +966,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   drawProps(ctx, world);
   for (const e of enemies) drawEnemy(ctx, world, e);
   drawTentacles(ctx, world, "body");
+  drawWarden(ctx, world, "body");
   const shots = world.shots.filter((q) => inRect(r, q)), enemyShots = world.enemyShots.filter((q) => inRect(r, q));
   const els = [...buildElements(world.owned)].sort();
   for (const q of shots) { // trail first: the build's element for this dart (same cycle as combat), longer with pierce and bounce, wider with level
