@@ -1,2 +1,5 @@
 .superpowers/
 audio/theme.wav
+
+# Claude Code worktrees (isolated working copies; never commit their contents)
+.claude/worktrees/
