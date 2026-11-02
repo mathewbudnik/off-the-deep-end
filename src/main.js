@@ -238,6 +238,7 @@ function startCoaching() {
   if (practice || p.coached || !game.world) return;
   const w = game.world;
   w.hold = true;
+  w.pickFlashT = null; // the pick flash fades by world.t, which the hold stops: it would sit on the diver the notes point at
   coach = { ui: showCoaching(ui, p.subject, endCoaching), s: COACH_START, t: 0, x0: w.player.x, y0: w.player.y };
 }
 function endCoaching() {

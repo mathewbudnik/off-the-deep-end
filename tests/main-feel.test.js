@@ -18,7 +18,7 @@ class Element extends EventTarget {
 }
 
 let instance = 0;
-async function boot(t, sim = false) {
+async function boot(t, sim = false, { coached = true } = {}) {
   let now = 10_000;
   const pending = [], musicUpdates = [], renders = [], sounds = [];
   const input = Object.assign(() => { input.reads++; return input.controls; }, { reads: 0, controls: { mx: 1, my: 0, dash: false } });
@@ -27,7 +27,7 @@ async function boot(t, sim = false) {
   const cv = new Element(), ui = new Element(), win = new EventTarget();
   Object.assign(win, { innerWidth: 360, innerHeight: 640, devicePixelRatio: 1 });
   // An onboarded, coached subject: these tests start at the lab home, not the first-run intake and coaching.
-  const saved = new Map([["dailylab:profile", JSON.stringify({ subject: "0427", signature: null, onboarded: true, coached: true })]]);
+  const saved = new Map([["dailylab:profile", JSON.stringify({ subject: "0427", signature: null, onboarded: true, coached })]]);
   win.localStorage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v), removeItem: (k) => saved.delete(k) };
   const globals = {
     __mainFeel: state,
@@ -343,4 +343,11 @@ test("main plays the hurt sound, freezes, drains hurt and heal events", async (t
   const frozen = w.t;
   app.tick(10_040);
   assert.equal(w.t, frozen, "the 70 ms hurt freeze gates game.step");
+});
+
+test("first-dive coaching does not freeze the starter's pick flash over the diver", async (t) => {
+  // The flash fades by world.t, and the coaching hold stops world.t until the first swim (2026-11-01 playtest: a white disc sat on the diver).
+  const app = await boot(t, false, { coached: false }), w = app.game.world;
+  assert.equal(w.hold, true, "the first dive is held for coaching");
+  assert.equal(w.pickFlashT ?? null, null, "no pick flash is left frozen over the diver");
 });
