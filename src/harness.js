@@ -138,11 +138,14 @@ const synergyPick = (offers, owned) => {
   const from = link.length ? link : pool;
   return from.sort((a, b) => TIER_RANK[getAugment(b).tier] - TIER_RANK[getAugment(a).tier] || (a < b ? -1 : 1))[0] ?? null;
 };
+// A survival item: extra hearts, a heal, or a shield (Beefcake's bubble). The synergy bot wants one once it owns SURVIVE_AFTER items.
+const SURVIVE_AFTER = 3;
+const survives = (id) => { const a = getAugment(id); return !!a && (a.kind === "shield" || a.stats?.maxHp > 0 || !!a.hooks?.some((h) => h.effect === "heal")); };
 // firstCard: always the first card shown.
 const firstPick = (offers, owned) => available(offers, owned)[0] ?? null;
 
 // synergy reads the briefing's WEAK TO, as a player would: until the build owns a counter for each of the boss's first two layers,
-// an offered counter for a missing layer wins; otherwise the plain synergy rule.
+// an offered counter for a missing layer wins; then, until it owns a survival item, an offered one wins; otherwise the plain synergy rule.
 function synergyStrategy(key) {
   const counters = [0, 1].map((i) => counterIds(key, i));
   const pick = (offers, owned) => {
@@ -150,6 +153,10 @@ function synergyStrategy(key) {
       if ([...owned.keys()].some((id) => c.has(id))) continue;
       const hit = available(offers, owned).filter((i) => c.has(i));
       if (hit.length) return synergyPick(hit, owned);
+    }
+    if (owned.size >= SURVIVE_AFTER && ![...owned.keys()].some(survives)) { // then, once the build has a core, one way to take a heavy hit
+      const safe = available(offers, owned).filter(survives);
+      if (safe.length) return synergyPick(safe, owned);
     }
     return synergyPick(offers, owned);
   };
