@@ -501,3 +501,21 @@ test("HUD hearts never overlap: each outlined heart (7 cells + a 1 cell ink edge
   const { heartCell, heartStep } = await import("../src/render/draw.js");
   for (let n = 1; n <= 10; n++) assert.ok(heartStep(n) >= 9 * heartCell(n), `${n} hearts: step ${heartStep(n)} < ${9 * heartCell(n)}`);
 });
+
+test("Beefcake's bubble is drawn around the diver while up, as a filling arc while it regrows, and not at all without the item", async () => {
+  const { drawBubble } = await import("../src/render/draw.js");
+  const calls = [];
+  const ctx = new Proxy({}, { get: (_t, k) => (k in _t ? _t[k] : (...a) => calls.push([k, ...a])), set: (t, k, v) => { t[k] = v; return true; } });
+  const day = buildDay("2026-10-24");
+  const w = createWorld(day, new Map([["beefcake-gland", 1]]), rngFor(day.seedKey, "run"));
+  drawBubble(ctx, w);
+  const full = calls.filter((c) => c[0] === "arc");
+  assert.ok(full.some((c) => c[5] - c[4] >= Math.PI * 2 - 1e-9), "a full ring while up");
+  calls.length = 0; w.bubbleT = 4; // half of 8 s regrown
+  drawBubble(ctx, w);
+  const part = calls.filter((c) => c[0] === "arc");
+  assert.ok(part.length && part.every((c) => c[5] - c[4] < Math.PI * 2 - 0.1), "only a partial arc while regrowing");
+  calls.length = 0;
+  drawBubble(ctx, createWorld(day, new Map(), rngFor(day.seedKey, "run")));
+  assert.equal(calls.filter((c) => c[0] === "arc").length, 0);
+});

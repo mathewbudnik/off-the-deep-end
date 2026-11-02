@@ -258,7 +258,7 @@ test("every card shows one effect line and an element tag, and no combo row", (t
   });
   ready(lab);
   for (const c of lab.cards) assert.equal(c.querySelectorAll(".line").length, 1);
-  assert.equal(lab.cards[0].querySelector(".line").textContent, "+1 heart");
+  assert.equal(lab.cards[0].querySelector(".line").textContent, "A bubble blocks one hit of any size, then regrows after 8s");
   assert.equal(lab.cards[1].querySelector(".tag").textContent, "Plasma");
   assert.equal(lab.cards[0].querySelector(".tag"), null, "kinetic has no tag");
   for (const c of lab.cards) { assert.equal(c.querySelector(".combo"), null); assert.ok(!c.classList.contains("comboing")); }

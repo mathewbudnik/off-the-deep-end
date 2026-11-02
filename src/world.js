@@ -55,7 +55,14 @@ const PLAYER_HURT = 9, PLAYER_PUSH = 8, ENEMY_SHOT_SPEED = 180;
 const SHOT_MARGIN = 32, MAX_COLLISIONS_PER_STEP = 32, MAX_PLAYER_SHOTS = 512;
 const DASH_TIME = 0.18, DASH_SPEED = 3.2, IFRAMES = 0.3;
 export const FLOOR_CARD_SECONDS = 2.0, EVENT_CARD_SECONDS = 0.5, CLEAR_SECONDS = 1.5; // cue lengths (not fight time)
-export const HURT_IFRAMES = 1.0, BOSS_TOUCH_HEARTS = 1, HURT_PUSH = 14;
+export const HURT_IFRAMES = 1.0, HURT_PUSH = 14;
+const BUBBLE_COLOUR = "#9FE8FF";
+// Damage tiers (design 2026-11-01 §12.1): heavy hits only for heavy tells. Grunt touches and enemy shots cost 1.
+export const BOSS_TOUCH_HEARTS = 2, ELITE_TOUCH_HEARTS = 2, LUNGE_HEARTS = 2, BEAM_HEARTS = 2;
+// Beefcake Gland's bubble (design 2026-11-01 §12.4): absorbs one hit of any size, regrows this many seconds after it pops (by level).
+export const SHIELD_REGROW = [8, 6, 4], SHIELD_ID = "beefcake-gland";
+export const bubbleUp = (world) => (world.owned.get(SHIELD_ID) || 0) > 0 && !(world.bubbleT > 0);
+export const BOSS_ENRAGE_MAX = 4; // a stalled boss speeds up by finalEscalation, at most 4x (180 u/s: faster than the diver)
 export const FLINCH_SECONDS = 0.08, KNOCKBACK = 10;
 const HELPER_ORBIT = 40, FLEE_MARGIN = 12;
 
@@ -224,6 +231,9 @@ function spawnWave(world, dt) {
   const press = world.endless ? endlessPressure(world.endlessT) : { mult: 1, capBonus: 0, speedMult: 1 };
   const esc = (isBossTier(world.tier) ? finalEscalation(world.tierT) : 1) * press.mult; // boss-tier time backstop
   world.cap = plan.cap + press.capBonus;
+  // The stall backstop on a boss floor: no adds to escalate, so the boss itself enrages and runs the diver down.
+  // Its own factor (e.enrage), so it stacks with the layer-break speed-up in speedMult instead of replacing it.
+  if (isBossTier(world.tier)) for (const e of world.enemies) if (e.type === "boss") e.enrage = Math.min(BOSS_ENRAGE_MAX, finalEscalation(world.tierT));
   world.spawnAcc += plan.spawnRate(world.tierT) * dt;
   while (world.spawnAcc >= 1) {
     world.spawnAcc -= 1;
@@ -249,14 +259,13 @@ function spawnWave(world, dt) {
   }
 }
 
-// Each new layerBreak event (pushed by combat) heals LAYER_BREAK_HEAL hearts and brings 4 swarmers in from the four edges: forced edges, no rng draw.
+// Each new layerBreak event (pushed by combat) heals LAYER_BREAK_HEAL hearts. No swarmer burst: the boss floor holds only the boss.
 export const LAYER_BREAK_HEAL = 2;
 export function handleLayerBreaks(world) {
   for (const ev of world.events.layerBreak) {
     if (ev.handled) continue;
     ev.handled = true;
-    healPlayer(world, LAYER_BREAK_HEAL); // breaking a layer is a win: a heart back before the swarm arrives
-    for (let edge = 0; edge < 4; edge++) spawnEnemy(world, "swarmer", world.plan?.hpMult ?? 1, ev.dmgMult ?? 1, edge, 0.5);
+    healPlayer(world, LAYER_BREAK_HEAL); // breaking a layer is a win: hearts back
   }
 }
 
@@ -334,7 +343,7 @@ function moveEnemies(world, dt) {
       }
       continue;
     }
-    const step = def.speed * (e.speedMult ?? 1) * slow * dt;
+    const step = def.speed * (e.speedMult ?? 1) * (e.enrage ?? 1) * slow * dt;
     const v = world.vip, toVip = v && dist(e, v) < d; // an enemy nearer the drone than the player goes for the drone
     const tx = toVip ? v.x : p.x, ty = toVip ? v.y : p.y, td = toVip ? dist(e, v) || 1 : d;
     e.x += ((tx - e.x) / td) * step;
@@ -367,7 +376,7 @@ function stepEel(world, e, B, d, dt) {
   }
   e.modeT -= dt;
   if (e.mode === "aim" && e.modeT > B.lock) { const dd = Math.hypot(p.x - e.x, p.y - e.y) || 1; e.bx = (p.x - e.x) / dd; e.by = (p.y - e.y) / dd; }
-  if (e.mode === "beam" && onBeam(e, B, p)) hurtPlayer(world, 1, e);
+  if (e.mode === "beam" && onBeam(e, B, p)) hurtPlayer(world, BEAM_HEARTS, e);
   if (e.modeT <= 0) {
     if (e.mode === "aim") Object.assign(e, { mode: "beam", modeT: B.fire });
     else if (e.mode === "beam") Object.assign(e, { mode: "recover", modeT: B.recover });
@@ -401,9 +410,15 @@ export function healPlayer(world, hearts) {
 function hurtPlayer(world, hearts, from) {
   if (world.iframes > 0) return;
   const p = world.player;
+  if (bubbleUp(world)) { // the bubble takes the whole hit, whatever its size, and starts regrowing
+    world.bubbleT = SHIELD_REGROW[Math.min(3, world.owned.get(SHIELD_ID)) - 1];
+    world.iframes = HURT_IFRAMES;
+    world.events.blasts.push({ kind: "bubble", x: p.x, y: p.y, r: 26, colour: BUBBLE_COLOUR });
+    return;
+  }
   p.hp -= hearts;
   world.iframes = HURT_IFRAMES;
-  world.lastHurtT = world.t; p.hurtT = 0;
+  world.lastHurtT = world.t; p.hurtT = 0; p.lastHitHearts = hearts;
   if (from) {
     const d = Math.hypot(p.x - from.x, p.y - from.y);
     const [ux, uy] = d > 0 ? [(p.x - from.x) / d, (p.y - from.y) / d] : [0, 1];
@@ -677,9 +692,9 @@ function contactDamage(world, dt) {
     const def = ENEMY_TYPES[e.type], d = dist(e, p);
     if (!alive(e) || def.ranged) continue;
     if (e.mode === "lunge") { // the lunge hits a narrow strip along its locked path, cone.length ahead of the lunger, once per lunge
-      if (onLungePath(e, def.lunge, p) && !e.hitThisLunge && !(e.stunT > 0)) { e.hitThisLunge = true; hurtPlayer(world, 1, e); }
+      if (onLungePath(e, def.lunge, p) && !e.hitThisLunge && !(e.stunT > 0)) { e.hitThisLunge = true; hurtPlayer(world, LUNGE_HEARTS, e); }
     } else if (!e.mode || e.mode === "chase") {
-      if (d <= e.radius + PLAYER_HURT) hurtPlayer(world, e.type === "boss" ? BOSS_TOUCH_HEARTS : 1, e);
+      if (d <= e.radius + PLAYER_HURT) hurtPlayer(world, e.type === "boss" ? BOSS_TOUCH_HEARTS : e.elite ? ELITE_TOUCH_HEARTS : 1, e);
     }
   }
 }
@@ -749,6 +764,7 @@ function scheduleEvents(world) {
 function advance(world, dt, input) {
   if (world.hold) { refreshStats(world); movePlayer(world, dt, input); return; } // held (the orientation tank's last note): only the diver moves
   world.t += dt; world.runTime = world.t;
+  if (world.bubbleT > 0) world.bubbleT = Math.max(0, world.bubbleT - dt);
   world.tierT += dt;
   if (world.endless) world.endlessT += dt;
   refreshStats(world);

@@ -60,7 +60,7 @@
 // Shapes (documented decision):
 //   tierPlan(key, tier)  -> { spawnRate(t), lungerRate(t), mix: {type: weight}, hpMult, dmgMult, cap, burst }
 //                           hpMult/dmgMult stop compounding at FINAL_TIER; endless growth comes from endlessPressure.
-//   bossWave(key, tier)  -> same shape, plus `spawns: [{type:"boss", at}]`.
+//   bossWave(key, tier)  -> same shape with every spawn rate 0 and no burst, plus `spawns: [{type:"boss", at}]`.
 //                           Exactly one boss, scheduled at BOSS_AT; the boss is never in `mix`.
 //   isBossTier(tier)     -> true for the final tier and every ENDLESS_BOSS_EVERY tiers after it.
 //   lungerFrom(key)      -> first tier (2..4) with lungers (plan.lungerRate > 0): their own spawn channel, on top of the grunts.
@@ -156,8 +156,9 @@ export function tierPlan(key, tier) {
   };
 }
 
+// The boss floor holds only the boss (design 2026-11-01 §12.2): no grunts, lungers or specials, no opening burst.
 export function bossWave(key, tier) {
-  return { ...tierPlan(key, tier), spawns: [{ type: "boss", at: BOSS_AT }] };
+  return { ...tierPlan(key, tier), spawnRate: () => 0, lungerRate: () => 0, specialRate: () => 0, burst: 0, spawns: [{ type: "boss", at: BOSS_AT }] };
 }
 
 export const isBossTier = (tier) => tier === FINAL_TIER || (tier > FINAL_TIER && (tier - FINAL_TIER) % ENDLESS_BOSS_EVERY === 0);

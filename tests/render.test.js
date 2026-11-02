@@ -648,3 +648,11 @@ test("idle diver stands holding the Gun of the Day: no separate gun, spark at th
   const dart = heroCanvas(); drawHero(dart, heroWorld({ weapon: "dart" }));
   assert.equal(imagesFor(dart, "hero_s0_stand").length, 1, "no gun stance: the gun-less stand");
 });
+
+test("a bigger hit flashes the diver longer and redder; a 1-heart hit looks as before", async () => {
+  const { hurtFlashFor } = await import("../src/render/hero.js");
+  assert.deepEqual(hurtFlashFor(1), { dur: 0.15, alpha: 0.55 });
+  const two = hurtFlashFor(2), three = hurtFlashFor(3);
+  assert.ok(two.dur > 0.15 && two.alpha > 0.55);
+  assert.ok(three.dur > two.dur && three.alpha > two.alpha && three.alpha <= 0.85);
+});

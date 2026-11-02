@@ -806,7 +806,7 @@ test("kinetic-only build deals resist damage to every layer", () => {
   }
 });
 
-test("breaking layer 0 moves to layer 1, pushes layerBreak, spawns 4 swarmers, speeds the boss", () => {
+test("breaking layer 0 moves to layer 1, pushes layerBreak, speeds the boss, and brings no swarmers", () => {
   const { w, boss } = bossWorld();
   const first = boss.boss.layer, speed = boss.speedMult;
   applyDamage(w, boss, 1e12, { source: "augment" });
@@ -816,7 +816,7 @@ test("breaking layer 0 moves to layer 1, pushes layerBreak, spawns 4 swarmers, s
   assert.equal(w.events.layerBreak[0].layer, first);
   assert.equal(w.events.layerBreak[0].next, boss.boss.layer);
   handleLayerBreaks(w); handleLayerBreaks(w); // idempotent per event
-  assert.equal(w.enemies.filter((e) => e.type === "swarmer").length, 4);
+  assert.equal(w.enemies.filter((e) => e.type === "swarmer").length, 0, "no layer-break burst (design 2026-11-01 §12.2)");
   assert.equal(boss.speedMult, speed * 1.25);
 });
 

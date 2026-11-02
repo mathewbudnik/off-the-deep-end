@@ -72,7 +72,7 @@ test("eel: the line tracks, then locks before firing; the beam hurts only on the
   assert.equal(w.player.hp, 5, "dodged by moving off the line");
   const w2 = fresh(), e2 = place(w2, "eel", 225, 400 - B.range * 0.7);
   run(w2, B.windup + 0.2);
-  assert.equal(e2.mode, "beam"); assert.equal(w2.player.hp, 4, "standing on the line costs one heart");
+  assert.equal(e2.mode, "beam"); assert.equal(w2.player.hp, 3, "standing on the line costs two hearts (§12.1)");
   const w3 = fresh(), e3 = place(w3, "eel", 225, 400 - B.range * 0.7);
   run(w3, B.windup - 0.05);
   update(w3, 0.05, { mx: 1, my: 0, dash: true }); // dashing across the line: i-frames cover the crossing, then the diver is clear of it

@@ -291,14 +291,16 @@ test("a second tab cannot release once the attempt is spent", () => {
   assert.equal(b.state, "locked");
 });
 
-test("releasing with a max-hp pick starts tier 1 at full health", () => {
+test("releasing with Beefcake starts tier 1 at full hearts with its bubble up", async () => {
+  const { bubbleUp } = await import("../src/world.js");
   const g = createGame("2026-01-01", createStorage()); // this day's draft offers beefcake-gland
   assert.ok(g.day.draft.includes("beefcake-gland"));
   g.dive();
   g.release("beefcake-gland");
   const p = g.world.player;
-  assert.equal(p.maxHp, 6);
+  assert.equal(p.maxHp, 5, "a bubble now, not a heart");
   assert.equal(p.hp, p.maxHp);
+  assert.equal(bubbleUp(g.world), true);
 });
 
 // Puts a landed pod under the player and steps once: the game enters the pick state.

@@ -1,5 +1,6 @@
 import { getAugment, levelFactor } from "../augments.js";
 import { KILL_HEAL_GAP } from "../combat.js";
+import { SHIELD_REGROW } from "../world.js";
 
 // Presentation only; each augment's original line remains its detailed effect text.
 export const AUGMENT_COPY = {
@@ -8,8 +9,8 @@ export const AUGMENT_COPY = {
     flavor: "The sample has dented its measuring cup.",
   },
   "beefcake-gland": {
-    headline: "Add A Heart",
-    flavor: "The specimen exceeds the standard tray dimensions.",
+    headline: "Bubble Blocks One Hit",
+    flavor: "The specimen now ships in its own bubble wrap.",
   },
   "fizzy-legs": {
     headline: "Shorten Your Dash Recharge",
@@ -205,6 +206,7 @@ function tokens(a) {
     const when = a.when === "hpFull" ? " at full health" : a.value === 1 ? " on your last heart" : ` at ${a.value} hearts or less`;
     return [...statTokens(a.mods), when];
   }
+  if (a.kind === "shield") return ["A bubble blocks one hit of any size, then regrows after ", num((lvl) => SHIELD_REGROW[lvl - 1], "s")];
   if (a.kind === "scaling") return [...statTokens(a.mods), ` per ${PER_UNIT[a.per][0]} (up to ${a.cap} ${PER_UNIT[a.per][1]})`];
   const hooks = a.hooks.flatMap((h, i) => [i ? ", " : "", ...HOOK_FORMAT[h.effect](h)]);
   return a.stats ? [...hooks, ", ", ...statTokens(a.stats)] : hooks;

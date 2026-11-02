@@ -8,6 +8,7 @@
 // kinds: stat {stats} | onHit/onKill/onDash {hooks, optional stats}
 //   | conditional {when:"heartsAtMost"|"hpFull", value?, mods}   (heartsAtMost: ctx.hearts <= value; hpFull: every heart full)
 //   | scaling {per:"kill"|"tier"|"level", mods (per unit), cap (max units)}
+//   | shield (no stats: world.js gives the diver a bubble that absorbs one hit and regrows; Beefcake Gland)
 //
 // Hook effect vocabulary (for combat.js):
 //   onHit : chain{n,dmgMult} pierce{n} bounce{n} split{n,dmgMult} burn{dps,dur} slow{pct,dur} doubleHit{dmgMult}
@@ -36,7 +37,7 @@ const scale = (id, n, t, i, l, per, mods, cap) => A(id, n, t, i, l, "scaling", {
 export const AUGMENTS = [
   // ---- common ----
   stat("rage-juice", "Rage Juice", "common", "🧃", "+20% damage", { damagePct: 0.2 }),
-  stat("beefcake-gland", "Beefcake Gland", "common", "🥩", "+1 heart", { maxHp: 1 }),
+  A("beefcake-gland", "Beefcake Gland", "common", "🥩", "A bubble blocks one hit, then regrows", "shield"), // world.js SHIELD_REGROW: §12.4
   stat("fizzy-legs", "Fizzy Legs", "common", "🫧", "Dash recharges 15% faster", { dashCdPct: 0.15 }),
   hit("daisy-zapper", "Daisy Zapper", "common", "⚡", "Hits arc to one nearby foe", { effect: "chain", n: 1, dmgMult: 0.5 }),
   hit("needle-nose", "Needle Nose", "common", "📍", "Shots pass through one enemy", { effect: "pierce", n: 1 }),

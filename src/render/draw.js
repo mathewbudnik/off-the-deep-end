@@ -2,7 +2,7 @@
 // 360x640 virtual strip, centred horizontally and anchored to the top, in screen space.
 // The hero is drawn by hero.js (layered suit, or a mint circle without art);
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
-import { ARENA } from "../world.js";
+import { ARENA, SHIELD_ID, SHIELD_REGROW, bubbleUp } from "../world.js";
 import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER, BUILD_END, phaseAt } from "../waves.js";
 import { formatTime } from "../ui/lab.js";
 import { CHALLENGE_DEFS, EVENT_MAX } from "../challenges.js";
@@ -10,6 +10,7 @@ import { POD, podPos } from "../pods.js";
 import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
 import { buildElements } from "../combat.js";
 import { PROP_DEFS } from "../props.js";
+import { BOSS_LAYERS } from "../bosses.js";
 import { font, outlined } from "./type.js";
 import { deathPose, drawHero } from "./hero.js";
 import { getSheet, drawSprite, drawTinted, SPRITE_K } from "./assets.js";
@@ -76,10 +77,27 @@ function drawEffects(ctx, world) {
       if (!cs || !drawSprite(ctx, "hero/hero_decoy_cortana", frameAt(cs, world.t), fx.x, fx.y, { scale: 0.5 })) {
         ctx.globalAlpha = 0.45; ctx.fillStyle = PALETTE.hero.main; circle(ctx, fx.x, fx.y, 10); ctx.fill();
       }
+    } else if (fx.kind === "blackHole") {
+      const r = fx.radius || 40;
+      ctx.globalAlpha = 0.25; ctx.fillStyle = PALETTE.element.nanites; circle(ctx, fx.x, fx.y, r); ctx.fill();
+      ctx.save(); ctx.lineCap = "round";
+      for (let i = 0; i < 4; i++) {
+        const a = world.t * 3.5 + (i / 4) * Math.PI * 2;
+        ctx.globalAlpha = 0.65; ctx.strokeStyle = PALETTE.loot.prismatic; ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let step = 0; step < 8; step++) {
+          const frac = step / 8, curA = a + frac * 2.2, curR = r * (1 - frac * 0.75);
+          ctx[step ? "lineTo" : "moveTo"](fx.x + Math.cos(curA) * curR, fx.y + Math.sin(curA) * curR);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.globalAlpha = 0.95; ctx.fillStyle = PALETTE.world.abyss; circle(ctx, fx.x, fx.y, r * 0.28); ctx.fill();
+      ctx.globalAlpha = 0.8; ctx.strokeStyle = PALETTE.loot.rare; ctx.lineWidth = 1.5; ctx.stroke();
     } else {
       const r = fx.radius || 40;
       ctx.globalAlpha = 0.22; ctx.fillStyle = fx.colour || PALETTE.hero.hi; circle(ctx, fx.x, fx.y, r); ctx.fill();
-      ctx.globalAlpha = 0.6; ctx.strokeStyle = fx.kind === "blackHole" ? TEXT : fx.colour || PALETTE.hero.hi;
+      ctx.globalAlpha = 0.6; ctx.strokeStyle = fx.colour || PALETTE.hero.hi;
       ctx.lineWidth = 1.5; ctx.stroke();
     }
   }
@@ -464,6 +482,25 @@ function drawRhythm(ctx, world, view) {
   }
 }
 
+// Beefcake Gland's bubble (design 2026-11-01 §12.4): a soft ring around the diver while it is up; while it regrows, a thin
+// arc fills back toward a full ring, so the player can see it coming back.
+export function drawBubble(ctx, world) {
+  const lvl = world.owned.get(SHIELD_ID) || 0, p = world.player;
+  if (!lvl) return;
+  const R = 17;
+  ctx.save();
+  ctx.strokeStyle = PALETTE.loot.rare; ctx.fillStyle = PALETTE.loot.rare;
+  if (bubbleUp(world)) {
+    ctx.globalAlpha = 0.14; ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.65; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 0.8; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, R - 4, -2.4, -1.7); ctx.stroke(); // the shine
+  } else {
+    const k = 1 - world.bubbleT / SHIELD_REGROW[Math.min(3, lvl) - 1];
+    ctx.globalAlpha = 0.3; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, R, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2 * 0.999); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 // ---- hearts ----
 const HEART = [[1, 0, 2], [4, 0, 2], [0, 1, 7], [0, 2, 7], [1, 3, 5], [2, 4, 3], [3, 5, 1]]; // [x, y, width] rows of the 7x6 prototype heart
 const MAX_HEARTS_SHOWN = 10;
@@ -528,12 +565,26 @@ function drawHud(ctx, world, fx) {
   const boss = world.enemies.find((e) => e.type === "boss");
   if (boss) {
     const gap = 2, seg = (HUD_RIGHT - 40 - gap * 2) / 3, cur = boss.boss ? boss.boss.phaseIndex : 0, frac = Math.max(0, boss.hp / boss.maxHp);
+    const layers = (boss.boss?.strainId && BOSS_LAYERS[boss.boss.strainId]) || ["plating", "barrier", "flesh"];
+    const LAYER_COLOURS = {
+      plating: PALETTE.element.radiation, // green corrosion weakness
+      barrier: PALETTE.element.nanites,   // purple nanites weakness
+      flesh: PALETTE.siren,               // siren red fire/plasma weakness
+      swarm: PALETTE.element.cryo,        // cryo blue shield/gravity weakness
+    };
     for (let i = 0; i < 3; i++) { // one segment per layer: spent layers are empty, the current one drains, later ones wait full and dim
       const x = bossSegmentX(i, seg, gap);
+      const lType = layers[i] || "flesh";
+      const col = LAYER_COLOURS[lType] || PALETTE.mutant[5];
       ctx.fillStyle = PALETTE.shade; ctx.fillRect(x, 58, seg, 8);
+      ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 1; ctx.strokeRect(x, 58, seg, 8);
       if (i < cur) continue;
-      ctx.globalAlpha = i === cur ? 1 : 0.4; ctx.fillStyle = PALETTE.mutant[5];
-      ctx.fillRect(x, 58, seg * (i === cur ? frac : 1), 8); ctx.globalAlpha = 1;
+      const w = seg * (i === cur ? frac : 1);
+      ctx.globalAlpha = i === cur ? 1 : 0.4;
+      ctx.fillStyle = col; ctx.fillRect(x, 58, w, 8);
+      ctx.fillStyle = PALETTE.flash; ctx.globalAlpha = (i === cur ? 0.3 : 0.15);
+      ctx.fillRect(x, 58, w, 2);
+      ctx.globalAlpha = 1;
     }
   }
   drawChallengeHud(ctx, world);
@@ -618,6 +669,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
     }
   }
   drawHero(ctx, world);
+  drawBubble(ctx, world);
   if (fx) fxDraw(ctx, fx, world, "over");
   if (pool) pool.draw(ctx);
   ctx.restore();

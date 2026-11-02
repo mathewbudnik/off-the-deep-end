@@ -40,13 +40,13 @@ test("lunges along the direction locked when the windup starts", () => {
   assert.ok(e.y > 200);
 });
 
-test("a lunge hit costs exactly one heart, once", () => {
+test("a lunge hit costs exactly two hearts, once", () => {
   const { w, e } = setup();
   until(w, e, "lunge");
   const hp = w.player.hp;
   until(w, e, "recover");
   assert.ok(e.hitThisLunge);
-  assert.equal(hp - w.player.hp, 1); // a lunge costs one heart whatever dmgMult is
+  assert.equal(hp - w.player.hp, 2); // a lunge costs two hearts whatever dmgMult is (§12.1: a heavy hit for a heavy tell)
 });
 
 test("after a miss it recovers for 0.9 s without moving, then chases", () => {

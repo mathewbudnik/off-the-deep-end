@@ -178,6 +178,8 @@ function drawBakedFlash(ctx, world, base, muzzle, fx, fy, flip) {
 }
 
 const PICK_FLASH = 0.15, HURT_FLASH = 0.15, HURT_BLINK = 0.1; // seconds
+// A bigger hit flashes longer and redder (damage tiers, design 2026-11-01 §12.1); 1 heart keeps the original 0.15 s at 0.55.
+export const hurtFlashFor = (hearts) => ({ dur: HURT_FLASH * (1 + 0.5 * (hearts - 1)), alpha: Math.min(0.85, 0.55 + 0.15 * (hearts - 1)) });
 
 // The death beat (world.deathT seconds into game "dying"): a white flash, then the flooded suit tilts, sinks and fades,
 // while the screen darkens. Pure, so it is tested; DEATH_SECONDS (game.js) is 1.6.
@@ -215,7 +217,7 @@ export function drawHero(ctx, world) {
     ctx.globalAlpha *= dying.alpha;
     ctx.translate(fx, fy); ctx.rotate(flip ? -dying.tilt : dying.tilt); ctx.translate(-fx, -fy); // topples about the feet
   }
-  const flashing = p.hurtT < HURT_FLASH && !hidden, redA = 0.55 * (1 - p.hurtT / HURT_FLASH);
+  const hit = hurtFlashFor(p.lastHitHearts ?? 1), flashing = p.hurtT < hit.dur && !hidden, redA = hit.alpha * (1 - p.hurtT / hit.dur);
   let tinted = false;
   const frame = base ? heroFrame(base, anim, p.backpedaling) : 0;
   if (!base) fallback(ctx, p);

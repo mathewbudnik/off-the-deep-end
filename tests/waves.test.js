@@ -27,10 +27,11 @@ test('tier plan surges in the last 6 s', () => {
   assert.ok(plan.spawnRate(TIER_SECONDS - SURGE_SECONDS) >= 1.9 * plan.spawnRate(TIER_SECONDS - SURGE_SECONDS - 0.01));
 });
 
-test('boss floor does not surge and spawns the boss at 2 s', () => {
+test('the boss floor spawns only the boss, at 2 s (design 2026-11-01 §12.2)', () => {
   const plan = bossWave(KEY, FINAL_TIER);
   assert.equal(plan.spawns[0].at, 2);
-  assert.ok(plan.spawnRate(22) < 1.2 * plan.spawnRate(18));
+  for (const t of [0, 10, 22, 200]) assert.deepEqual([plan.spawnRate(t), plan.lungerRate(t), plan.specialRate(t)], [0, 0, 0], `t ${t}`);
+  assert.equal(plan.burst, 0);
 });
 
 test('tier-1 grunts die in 2 or 3 base shots', () => {
@@ -154,10 +155,9 @@ test('bossWave(final tier) contains exactly one boss', () => {
   assert.ok(bosses[0].at > 0 && bosses[0].at <= TIER_SECONDS);
 });
 
-test('bossWave(final tier) uses the final tier rates and multipliers', () => {
+test('bossWave(final tier) keeps the final tier multipliers (its spawn rates are all 0)', () => {
   const plan = bossWave(KEY, FINAL_TIER);
   const tier = tierPlan(KEY, FINAL_TIER);
-  assert.deepEqual(ratesAt(plan), ratesAt(tier));
   assert.equal(plan.hpMult, tier.hpMult);
   assert.equal(plan.dmgMult, tier.dmgMult);
 });

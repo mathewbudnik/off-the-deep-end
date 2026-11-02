@@ -27,10 +27,12 @@ test("hearts: a new world starts with 5 hearts", () => {
   assert.equal(w.player.maxHp, 5);
 });
 
-test("hearts: any touch costs exactly 1 heart, the boss touch costs 2", () => {
-  for (const [type, dmgMult, cost] of [["swarmer", 1, 1], ["runner", 99, 1], ["boss", 1, BOSS_TOUCH_HEARTS]]) {
+// Damage tiers (design 2026-11-01 §12.1): heavy hits only for heavy tells. Grunts 1, elites and the boss's touch 2.
+test("hearts: a grunt's touch costs 1 heart, an elite's or the boss's touch costs 2", () => {
+  assert.equal(BOSS_TOUCH_HEARTS, 2);
+  for (const [type, dmgMult, cost, over] of [["swarmer", 1, 1, {}], ["runner", 99, 1, {}], ["swarmer", 1, 2, { elite: true }], ["boss", 1, BOSS_TOUCH_HEARTS, {}]]) {
     const w = quiet();
-    const e = onPlayer(w, type); e.dmgMult = dmgMult; e.dmg = 1e6;
+    const e = onPlayer(w, type, over); e.dmgMult = dmgMult; e.dmg = 1e6;
     update(w, DT, idle);
     assert.equal(w.player.hp, 5 - cost, type);
     assert.equal(w.events.hurt.length, 1);
@@ -39,7 +41,7 @@ test("hearts: any touch costs exactly 1 heart, the boss touch costs 2", () => {
   }
 });
 
-test("hearts: a lunge and an enemy shot each cost 1 heart regardless of dmgMult", () => {
+test("hearts: an enemy shot costs 1 heart and a lunge 2, regardless of dmgMult", () => {
   const w = quiet();
   w.enemyShots.push({ x: w.player.x, y: w.player.y, vx: 0, vy: 0, life: 1, dmg: 1e6 });
   update(w, DT, idle);
@@ -49,7 +51,16 @@ test("hearts: a lunge and an enemy shot each cost 1 heart regardless of dmgMult"
   e.x = l.player.x; e.y = l.player.y - 120; e.hp = e.maxHp = 1e9;
   for (let i = 0; i < 600 && !e.hitThisLunge; i++) { l.shots.length = 0; update(l, DT, idle); }
   assert.ok(e.hitThisLunge);
-  assert.equal(l.player.hp, 4);
+  assert.equal(l.player.hp, 3);
+});
+
+test("hearts: an eel's beam costs 2 hearts", () => {
+  const w = quiet();
+  const e = spawnEnemy(w, "eel", 1, 1);
+  e.x = w.player.x; e.y = w.player.y - 120; e.hp = e.maxHp = 1e9;
+  for (let i = 0; i < 600 && w.player.hp === 5; i++) { w.shots.length = 0; update(w, DT, idle); }
+  assert.equal(w.player.hp, 3);
+  assert.equal(w.events.hurt.at(-1).hearts, 2);
 });
 
 test("hearts: two hits on the same frame cost 1 heart", () => {
@@ -94,10 +105,10 @@ test("hearts: dash invulnerability never shortens a hurt window", () => {
 
 test("hearts: health augments add whole hearts and cap at 10", () => {
   const hp = (id, lvl = 1) => buildStats(new Map([[id, lvl]]), 1, {}).maxHp;
-  assert.equal(hp("beefcake-gland"), 6);
+  assert.equal(hp("beefcake-gland"), 5, "Beefcake is a bubble now, not a heart (§12.4)");
   assert.equal(hp("immortal-meat-pact"), 8);
   for (const lvl of [1, 2, 3]) for (const a of AUGMENTS) assert.ok(Number.isInteger(hp(a.id, lvl)), `${a.id} L${lvl}`);
-  const all = new Map(["beefcake-gland", "immortal-meat-pact"].map((id) => [id, 3]));
+  const all = new Map([["immortal-meat-pact", 3]]);
   assert.equal(buildStats(all, 1, {}).maxHp, MAX_HEARTS);
   assert.equal(buildStats(new Map(AUGMENTS.map((a) => [a.id, 3])), 30, {}).maxHp, MAX_HEARTS);
 });
@@ -162,4 +173,36 @@ test("hearts: dying at 0 hearts sets state dead", () => {
   update(w, DT, idle);
   assert.equal(w.player.hp, 0);
   assert.equal(w.state, "dead");
+});
+
+// Beefcake Gland (design 2026-11-01 §12.4): a bubble absorbs one hit of any size, then regrows SHIELD_REGROW[level-1] s after it pops.
+test("hearts: Beefcake's bubble absorbs one hit of any size, then the next hit lands", async () => {
+  const { bubbleUp } = await import("../src/world.js");
+  const w = quiet(new Map([["beefcake-gland", 1]]));
+  assert.equal(w.player.maxHp, 5, "no extra heart any more");
+  assert.equal(bubbleUp(w), true);
+  onPlayer(w, "boss"); // a 2-heart touch
+  update(w, DT, idle);
+  assert.equal(w.player.hp, 5, "the bubble took it");
+  assert.equal(bubbleUp(w), false);
+  assert.ok(w.events.blasts.some((b) => b.kind === "bubble"), "it pops visibly");
+  step(w, HURT_IFRAMES + 0.1);
+  assert.equal(w.player.hp, 3, "the next touch lands in full");
+});
+
+test("hearts: the bubble regrows 8 / 6 / 4 s after it pops, by level", async () => {
+  const { bubbleUp, SHIELD_REGROW } = await import("../src/world.js");
+  assert.deepEqual(SHIELD_REGROW, [8, 6, 4]);
+  for (const lvl of [1, 2, 3]) {
+    const w = quiet(new Map([["beefcake-gland", lvl]]));
+    const e = onPlayer(w, "swarmer");
+    update(w, DT, idle);
+    w.enemies = [];
+    assert.equal(bubbleUp(w), false);
+    step(w, SHIELD_REGROW[lvl - 1] - 0.1);
+    assert.equal(bubbleUp(w), false, `L${lvl} still down`);
+    step(w, 0.2);
+    assert.equal(bubbleUp(w), true, `L${lvl} regrown`);
+  }
+  assert.equal(bubbleUp(quiet()), false, "no bubble without the item");
 });
