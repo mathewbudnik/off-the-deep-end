@@ -17,6 +17,15 @@ const CSS = `
   font:26px 'Jersey 10',monospace;color:#07060F;background:#F4E04D;border:3px solid #07060F;box-shadow:3px 3px 0 #07060F;cursor:pointer}
 @media (prefers-reduced-motion: reduce){.tn-ring,.tn-zone{animation:none}}`;
 
+// Where a pinned note sits (2026-11-01 playtest: on the first enemy it jumped as darts knocked the enemy about, and near the
+// top it flipped above/below every frame). A new note snaps to its anchor and picks its side once; while the same note
+// follows its anchor it eases NOTE_EASE of the way each frame and keeps its side. -> { id, x, y, below }
+export const NOTE_EASE = 0.25;
+export function placeNote(prev, n, pos, h, vw) {
+  if (!prev || prev.id !== n.id) return { id: n.id, x: pos.x, y: pos.y, below: !!n.below || pos.y - 46 - h < 12 };
+  return { id: n.id, x: prev.x + (pos.x - prev.x) * NOTE_EASE, y: prev.y + (pos.y - prev.y) * NOTE_EASE, below: prev.below };
+}
+
 let styled = false;
 function ensureCss() {
   if (styled) return;
@@ -34,7 +43,7 @@ export function showTutorialNotes(root, { onSkip, onDone }) {
   go.addEventListener("click", () => onDone?.());
   box.append(arrow, ring, zone, note, skip, go);
   root.appendChild(box);
-  let shownId = null;
+  let shownId = null, placed = null;
   return {
     update(n, pos) {
       if (n.id !== shownId) { shownId = n.id; note.textContent = n.text; }
@@ -45,15 +54,16 @@ export function showTutorialNotes(root, { onSkip, onDone }) {
       note.classList.toggle("tn-screen", !pos);
       note.classList.toggle("tn-low", !pos && !done);
       ring.style.display = arrow.style.display = pos ? "" : "none";
-      if (!pos) { note.style.left = note.style.top = note.style.width = ""; return; }
-      // Above the anchor, or below it when there is no room above (the HUD hearts); kept on screen, the arrow joining note and ring.
+      if (!pos) { note.style.left = note.style.top = note.style.width = ""; placed = null; return; }
+      // Above the anchor, or below it (no room above, or the note asks); kept on screen, the arrow joining note and ring.
       const vw = window.innerWidth || 360, w = Math.min(220, vw - 24), h = note.offsetHeight || 50;
-      const below = n.below || pos.y - 46 - h < 12;
-      const left = Math.max(12, Math.min(vw - w - 12, pos.x - w / 2)), top = below ? pos.y + 46 : pos.y - 46 - h;
+      placed = placeNote(placed, n, pos, h, vw);
+      const { x, y, below } = placed, rw = pos.w ?? 52; // pos.w: a wider ring (the hearts row)
+      const left = Math.max(12, Math.min(vw - w - 12, x - w / 2)), top = below ? y + 46 : y - 46 - h;
       Object.assign(note.style, { left: `${left}px`, top: `${top}px`, width: `${w}px` });
-      Object.assign(ring.style, { left: `${pos.x}px`, top: `${pos.y}px` });
-      const a0 = below ? pos.y + 26 : top + h + 4, a1 = below ? top - 4 : pos.y - 26;
-      Object.assign(arrow.style, { left: `${pos.x - 1}px`, top: `${a0}px`, height: `${Math.max(0, a1 - a0)}px` });
+      Object.assign(ring.style, { left: `${x}px`, top: `${y}px`, width: `${rw}px`, marginLeft: `${-rw / 2}px` });
+      const a0 = below ? y + 26 : top + h + 4, a1 = below ? top - 4 : y - 26;
+      Object.assign(arrow.style, { left: `${x - 1}px`, top: `${a0}px`, height: `${Math.max(0, a1 - a0)}px` });
     },
     destroy: () => box.remove(),
   };

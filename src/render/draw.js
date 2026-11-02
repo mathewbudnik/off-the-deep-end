@@ -517,6 +517,11 @@ export const heartCell = (n) => (n > 6 ? 1.25 : 1.5);
 export const heartStep = (n) => 9.5 * heartCell(n);
 const heartsTop = (n) => HEARTS_MID - 3 * heartCell(n); // 7 cells of heart plus a 1 cell gap
 const heartsEnd = (n) => HEARTS_X + n * heartStep(n);
+// The hearts row in HUD units, centre and span (outlines included): the tutorial's hearts note rings it through view.hud.
+export function heartsRow(world) {
+  const n = heartSlots(world.player.hp, world.player.maxHp).length, cell = heartCell(n), left = HEARTS_X - cell, right = HEARTS_X + (n - 1) * heartStep(n) + 8 * cell;
+  return { x: (left + right) / 2, y: HEARTS_MID, w: right - left };
+}
 
 // The pixel heart with an ink outline; (x, y) is its top-left in HUD units.
 function drawHeart(ctx, x, y, cell, colour, shine, alpha = 1) {

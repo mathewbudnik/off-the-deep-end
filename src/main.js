@@ -8,7 +8,7 @@ import { createGame } from "./game.js";
 import { createStorage } from "./storage.js";
 import { createHintQueue } from "./ui/hints.js";
 import { createInput } from "./input.js";
-import { computeView, draw, drawStick } from "./render/draw.js";
+import { computeView, draw, drawStick, heartsRow } from "./render/draw.js";
 import { NumberPool } from "./render/numbers.js";
 import { REACTIONS } from "./reactions.js";
 import { showLab, showReel, ensureStyle, h, applyUiArt } from "./ui/lab.js";
@@ -360,13 +360,18 @@ if (practice) {
 // ---- the orientation tank ----
 let tut = null, notes = null;
 function finishTutorial() { lab.saveProfile({ ...lab.getProfile(), coached: true }); location.href = `${location.pathname}${sim ? "?sim" : ""}`; }
+// The HUD hearts in CSS px, through the HUD's own scale and offset (it is centred and scaled on wide or tall screens).
+function heartsAt(w) {
+  const r = heartsRow(w), h = view.hud;
+  return { x: (h.ox + r.x * h.scale) / dpr, y: (h.oy + r.y * h.scale) / dpr, w: (r.w * h.scale) / dpr + 18 };
+}
 // The current note's anchor in CSS px: the diver, the enemy or pod it names, the hearts in the HUD, or null for a screen note.
 function placeNote(w) {
   const n = noteFor(tut), a = n.anchor, at = (x, y) => { const q = worldToScreen(view, cam, x, y); return { x: q.x / dpr, y: q.y / dpr }; };
   const fight = game.state === "fight";
   const e = a.kind === "enemy" && w.enemies.find((q) => q.id === a.id);
   const pos = !fight ? null : a.kind === "player" ? at(w.player.x, w.player.y) : e ? at(e.x, e.y)
-    : a.kind === "pod" && w.pod ? at(podPos(w.pod).x, podPos(w.pod).y) : a.kind === "hearts" ? { x: 48, y: 46 + topInset } : null;
+    : a.kind === "pod" && w.pod ? at(podPos(w.pod).x, podPos(w.pod).y) : a.kind === "hearts" ? heartsAt(w) : null;
   notes.update(n, pos);
 }
 if (tutorial) {

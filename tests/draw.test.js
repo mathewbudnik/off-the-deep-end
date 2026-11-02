@@ -519,3 +519,12 @@ test("Beefcake's bubble is drawn around the diver while up, as a filling arc whi
   drawBubble(ctx, createWorld(day, new Map(), rngFor(day.seedKey, "run")));
   assert.equal(calls.filter((c) => c[0] === "arc").length, 0);
 });
+
+test("heartsRow gives the HUD hearts' centre and span (HUD units), so the tutorial ring can circle them on any screen", async () => {
+  const { heartsRow, heartStep } = await import("../src/render/draw.js");
+  for (const maxHp of [5, 8, 10]) {
+    const r = heartsRow({ player: { hp: maxHp, maxHp } });
+    assert.ok(r.x - r.w / 2 <= 8 && r.x + r.w / 2 >= 8 + (maxHp - 1) * heartStep(maxHp) + 7, `${maxHp} hearts: ${JSON.stringify(r)}`);
+    assert.ok(r.y > 20 && r.y < 35);
+  }
+});
