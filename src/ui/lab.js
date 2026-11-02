@@ -105,6 +105,35 @@ export const TERMINAL_CSS = `
 .dl-tip{position:absolute;left:10px;right:10px;bottom:16px;background:var(--bg);border:3px solid var(--common);box-shadow:3px 3px 0 var(--ink);padding:8px 10px;
   font-size:17px;white-space:pre-wrap;text-align:center;pointer-events:none;z-index:2}
 @keyframes dl-lock{0%{outline:6px solid var(--accent)}100%{outline:6px solid transparent}}
+/* Pick screens: the arena shows through; each rarity has its own life (never on what the build owns: no hints); cards bob, lift and get stamped. */
+.dl-lab{background:rgba(7,6,15,.74)}
+.dl-draft .dl-card{animation:dl-bob 3.2s ease-in-out infinite}
+.dl-draft .dl-card:nth-child(2){animation-delay:-1.1s}.dl-draft .dl-card:nth-child(3){animation-delay:-2.2s}
+@keyframes dl-bob{50%{transform:translateY(-3px)}}
+.dl-draft .dl-card:active:not(.revealing){transform:translateY(-7px) rotate(-1.2deg) scale(1.03);box-shadow:6px 9px 0 var(--ink)}
+.dl-draft .dl-card.rare{animation:dl-bob 3.2s ease-in-out infinite,dl-pulse-rare 2.4s ease-in-out infinite}
+@keyframes dl-pulse-rare{50%{box-shadow:3px 3px 0 var(--ink),0 0 18px 2px var(--rare)}}
+.dl-draft .dl-card.prismatic{animation:dl-bob 3.2s ease-in-out infinite,dl-prism 3s linear infinite}
+@keyframes dl-prism{0%,100%{border-color:#FF4D6D;box-shadow:3px 3px 0 var(--ink),0 0 16px #FF4D6D}20%{border-color:#F4E04D;box-shadow:3px 3px 0 var(--ink),0 0 16px #F4E04D}40%{border-color:#5BE38A;box-shadow:3px 3px 0 var(--ink),0 0 16px #5BE38A}60%{border-color:#3EC1FF;box-shadow:3px 3px 0 var(--ink),0 0 16px #3EC1FF}80%{border-color:#B05CFF;box-shadow:3px 3px 0 var(--ink),0 0 16px #B05CFF}}
+.dl-draft .dl-card.prismatic::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 35%,#FFFFFF2E 50%,transparent 65%);background-size:250% 100%;animation:dl-sheen 2.6s ease-in-out infinite}
+@keyframes dl-sheen{0%{background-position:120% 0}60%,100%{background-position:-120% 0}}
+.dl-draft .dl-card.mythic{animation:dl-bob 3.2s ease-in-out infinite,dl-heat 1.6s ease-in-out infinite}
+@keyframes dl-heat{50%{box-shadow:3px 3px 0 var(--ink),0 0 22px 4px var(--mythic)}}
+.dl-draft .dl-card.mythic::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(circle,#FFD27A 0 1.5px,transparent 2.5px) 12% 100%/100% 100% no-repeat,radial-gradient(circle,#FF9F1A 0 1.5px,transparent 2.5px) 48% 100%/100% 100% no-repeat,radial-gradient(circle,#FFD27A 0 1px,transparent 2px) 83% 100%/100% 100% no-repeat;
+  animation:dl-sparks 2.2s linear infinite}
+@keyframes dl-sparks{0%{background-position:12% 105%,48% 115%,83% 110%;opacity:0}15%{opacity:1}100%{background-position:16% -10%,44% -5%,86% -15%;opacity:0}}
+.dl-draft .dl-card.picked{animation:dl-picked .45s ease-out forwards;z-index:2}
+@keyframes dl-picked{30%{transform:scale(1.08) rotate(-1.5deg)}100%{transform:scale(1.04)}}
+.dl-draft .dl-card.gone{animation:dl-gone .32s ease-in forwards}.dl-draft .dl-card.gone.left{animation-name:dl-gone-left}
+@keyframes dl-gone{to{opacity:0;transform:translateX(48px) scale(.9)}}@keyframes dl-gone-left{to{opacity:0;transform:translateX(-48px) scale(.9)}}
+.dl-stamp{position:absolute;left:50%;top:50%;z-index:3;transform:translate(-50%,-50%) rotate(-12deg) scale(2.4);opacity:0;font:400 30px ${FONT};color:#D8263C;border:3px solid #D8263C;
+  padding:0 10px;letter-spacing:.08em;-webkit-text-stroke:0;text-shadow:none;background:#07060F99;animation:dl-stamp .2s ease-in forwards .05s;pointer-events:none}
+@keyframes dl-stamp{to{opacity:.95;transform:translate(-50%,-50%) rotate(-12deg) scale(1)}}
+.dl-vnote{position:absolute;z-index:4;font:26px/1 'Gochi Hand',cursive;color:#F4F1E8;-webkit-text-stroke:0;text-shadow:2px 2px 0 #07060F,-1px -1px 0 #07060F,1px -1px 0 #07060F,-1px 1px 0 #07060F;
+  transform:rotate(-5deg);opacity:0;animation:dl-vnote .25s ease-out forwards .22s;pointer-events:none;white-space:nowrap}
+@keyframes dl-vnote{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.dl-draft .dl-card,.dl-draft .dl-card::after,.dl-stamp,.dl-vnote{animation:none!important}.dl-stamp,.dl-vnote{opacity:1;transform:translate(-50%,-50%) rotate(-12deg)}.dl-vnote{transform:rotate(-5deg)}}
 @media (prefers-reduced-motion:reduce){.dl,.dl-podbar,.dl-bar.low i,.dl-draft .revealing .dl-ic,.dl-draft .dl-card.lock,.dl-draft .dl-card.pulse{animation:none}}
 .dl-has-frame .dl{border:8px solid transparent;border-image:var(--dl-frame) 8 fill/8px stretch;box-shadow:none;image-rendering:pixelated}
 .dl *{box-sizing:border-box}
@@ -246,10 +275,24 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true, 
     return c;
   });
 
+  // A pick lands: the card is stamped, the others slide away and Dr. V reacts, then the pick goes through PICK_MS later.
+  // With reduced motion it goes through at once.
   function choose(id) {
     if (done || revealing) return;
-    destroy();
-    onPick(id);
+    if (globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { destroy(); onPick(id); return; }
+    done = true;
+    clearTimeout(pressTimer); clearInterval(reelTimer); disarmAuto();
+    if (tip) { tip.remove(); tip = null; }
+    const i = offers.indexOf(id), card = cards[i];
+    if (card) {
+      card.classList.add("picked");
+      card.appendChild(h("div", "dl-stamp", "SPLICED"));
+      cards.forEach((c, k) => { if (k !== i) { c.classList.add("gone"); if (k < i) c.classList.add("left"); } }); // the others slide away from it
+      const note = h("div", "dl-vnote", drVNote(id)), cr = card.getBoundingClientRect?.(), sr = screen.getBoundingClientRect?.();
+      if (cr && sr) Object.assign(note.style, { left: `${Math.max(8, cr.right - sr.left - 150)}px`, top: `${cr.bottom - sr.top - 14}px` });
+      screen.appendChild(note);
+    }
+    timers.push(setTimeout(() => { destroy(); onPick(id); }, PICK_MS));
   }
 
   function destroy() {
@@ -327,6 +370,19 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true, 
   } else armAuto();
   return { destroy };
 }
+
+// Dr. V's one-line reaction to a pick, by rarity. Chosen from the id, never Math.random: lab visuals draw no randomness.
+export const DR_V_NOTES = {
+  common: ["noted.", "sensible.", "a classic.", "steady hands."],
+  rare: ["interesting.", "ooh.", "good instinct.", "now we're talking."],
+  prismatic: ["bold.", "that one bites.", "noted. for the autopsy.", "the readings just spiked."],
+  mythic: ["oh no. do it.", "this will be loud.", "Dr. V approves. probably.", "evacuate the observation deck."],
+};
+export const drVNote = (id) => {
+  const lines = DR_V_NOTES[getAugment(id)?.tier] ?? DR_V_NOTES.common;
+  return lines[[...id].reduce((n, ch) => n + ch.charCodeAt(0), 0) % lines.length];
+};
+export const PICK_MS = 650; // the stamp and the note before the pick goes through
 
 // Opening draft: day.draft on the shared reel; onRelease(id).
 export function showLab(root, day, onRelease) {

@@ -5,7 +5,7 @@ import { counterIds } from "../src/offers.js";
 import { getAugment, AUGMENTS } from "../src/augments.js";
 import { AUGMENT_COPY } from "../src/ui/augment-copy.js";
 import { createMusic } from "../src/audio.js";
-import { TERMINAL_CSS, showReel, DRAFT_LABELS, DRAFT_LOCK_MS, REEL_TICK_MS, PULSE_MS, AUTO_MS } from "../src/ui/lab.js";
+import { TERMINAL_CSS, showReel, DRAFT_LABELS, DRAFT_LOCK_MS, REEL_TICK_MS, PULSE_MS, AUTO_MS, PICK_MS, DR_V_NOTES, drVNote } from "../src/ui/lab.js";
 import { ELEMENT_COLOUR } from "../src/render/palette.js";
 import { AUGMENT_ELEMENT_MAP } from "../src/elements.js";
 
@@ -176,16 +176,19 @@ for (const [name, act] of [
   ["Enter", (c) => event(c, "keydown", { key: "Enter" })],
   ["Space", (c) => event(c, "keydown", { key: " " })],
 ]) {
-  test(`${name} on a locked card equips it at level 1 and launches immediately, exactly once`, (t) => {
+  test(`${name} on a locked card stamps it, then equips it at level 1 after PICK_MS, exactly once`, (t) => {
     const lab = setup(t);
     ready(lab);
     const card = lab.cards[2];
     act(card);
-    assert.deepEqual(lab.releases, [lab.day.draft[2]]);
-    assert.equal(lab.root.children.length, 0, "the draft screen is gone");
+    assert.deepEqual(lab.releases, [], "the stamp lands first");
     act(card);
     event(lab.cards[0], "click", { detail: 1 });
-    assert.equal(lab.releases.length, 1);
+    lab.advance(PICK_MS - 1);
+    assert.deepEqual(lab.releases, []);
+    lab.advance(1);
+    assert.deepEqual(lab.releases, [lab.day.draft[2]]);
+    assert.equal(lab.root.children.length, 0, "the draft screen is gone");
     assert.equal(lab.pending.size, 0, "picking cancels the auto-pick");
   });
 }
@@ -293,6 +296,8 @@ test("pulses the middle card at 5 s and auto-picks it at 8 s after the last lock
   lab.advance(AUTO_MS - PULSE_MS - 10);
   assert.equal(lab.releases.length, 0);
   lab.advance(10);
+  assert.equal(lab.releases.length, 0, "the auto-pick is stamped like a tap");
+  lab.advance(PICK_MS);
   assert.deepEqual(lab.releases, [lab.day.draft[1]]);
   lab.advance(60_000);
   assert.equal(lab.releases.length, 1);
@@ -341,6 +346,7 @@ test("the auto-pick pauses while the tooltip is open and restarts when it closes
   lab.advance(AUTO_MS - 10);
   assert.equal(lab.releases.length, 0, "full countdown restarts");
   lab.advance(10);
+  lab.advance(PICK_MS);
   assert.deepEqual(lab.releases, [lab.day.draft[1]]);
 });
 
@@ -363,6 +369,7 @@ test("the opening draft (autoPick false) pulses but never auto-picks", (t) => {
   assert.ok(lab.cards[1].classList.contains("pulse"));
   assert.equal(lab.releases.length, 0);
   event(lab.cards[1], "click", { detail: 1 });
+  lab.advance(PICK_MS);
   assert.deepEqual(lab.releases, [lab.day.draft[1]]);
 });
 
@@ -370,11 +377,14 @@ test("other reels still auto-pick the middle card", (t) => {
   const lab = setup(t);
   ready(lab);
   lab.advance(AUTO_MS);
+  lab.advance(PICK_MS);
   assert.deepEqual(lab.releases, [lab.day.draft[1]]);
 });
 
 test("no card ever carries a counter mark, combo row or combo glow", (t) => {
   assert.doesNotMatch(TERMINAL_CSS, /counter|combo|dl-glow/);
+  // Card effects key on rarity alone (common/rare/prismatic/mythic), never on what the build owns: no synergy hints.
+  for (const m of TERMINAL_CSS.matchAll(/\.dl-card\.([a-z-]+)/g)) assert.ok(["rare", "prismatic", "mythic", "revealing", "lock", "pulse", "picked", "gone"].includes(m[1]), m[1]);
   const lab = setup(t, false, { owned: new Map([["skid-marks", 1]]), offers: ["fizzy-legs", "smoldering-spit", "daisy-zapper"], labels: null, dayKey: "2026-10-25" });
   lab.advance(DRAFT_LOCK_MS.at(-1));
   for (const c of lab.cards) assert.ok(!c.querySelector(".counter") && !c.querySelector(".combo") && !c.classList.contains("comboing"));
@@ -409,4 +419,25 @@ test("with no rerolls left the button is disabled; pods and drafts show none", (
 test("a reel without the reroll option has no reroll button", (t) => {
   const lab = setup(t);
   assert.equal(lab.root.querySelector(".dl-reroll"), null);
+});
+
+test("a pick is stamped SPLICED, the other cards slide away, and Dr. V reacts by rarity", (t) => {
+  const lab = setup(t, false, { offers: ["rage-juice", "volcano-burp", "daisy-zapper"], labels: null });
+  ready(lab);
+  event(lab.cards[1], "click", { detail: 1 });
+  const [a, b, c] = lab.cards;
+  assert.ok(b.classList.contains("picked"));
+  assert.equal(b.querySelector(".dl-stamp").textContent, "SPLICED");
+  assert.ok(a.classList.contains("gone") && c.classList.contains("gone"));
+  assert.ok(!b.classList.contains("gone"));
+  const note = lab.root.querySelector(".dl-vnote");
+  assert.equal(note.textContent, drVNote("volcano-burp"));
+  assert.ok(DR_V_NOTES.prismatic.includes(note.textContent), "a prismatic pick gets a prismatic line");
+});
+
+test("Dr. V's note is fixed per item and drawn from its rarity's lines", () => {
+  for (const a of AUGMENTS) {
+    assert.equal(drVNote(a.id), drVNote(a.id));
+    assert.ok(DR_V_NOTES[a.tier].includes(drVNote(a.id)), a.id);
+  }
 });
