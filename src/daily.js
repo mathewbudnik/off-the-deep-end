@@ -23,7 +23,7 @@ const SHOP_COUNT = FINAL_TIER - 1;
 export const DRAFT_BRANCHES = [
   ["smoldering-spit", "daisy-zapper", "frostbite-fang"],
   ["needle-nose", "boing-bullets", "pocket-boom"],
-  ["jet-heels", "fizzy-legs", "beefcake-gland", "spare-guts"],
+  ["fizzy-legs", "beefcake-gland"],
 ];
 
 // Weights for reel index i (0-based). Interpolated linearly across the day's reels.

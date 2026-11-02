@@ -23,7 +23,7 @@
   - Phantom Quake = Shadow Legion + Quake Boots
   - Perfect Storm keeps Crit Cathedral (it stays; Ironclad Liver is cut instead, per the visibility rule in design §4.4)
   - Result: 23 reactions.
-- **Opening draft defense branch** becomes Fizzy Legs, Beefcake Gland, Cheetah Glands. Jet Heels and Spare Guts are cut, and Cheetah keeps a speed option.
+- **Opening draft defense branch** becomes Fizzy Legs and Beefcake Gland. Jet Heels and Spare Guts are cut; Cheetah Glands is a rare, so it stays out of the starter draft.
 - **Reel tier order:**
   - Reel i draws its tier with the existing `weightsFor(i)`, so later reels are rarer.
   - If the day has no prismatic-or-better reel, the last reel becomes prismatic.

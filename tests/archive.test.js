@@ -46,3 +46,13 @@ test("other tabs: mutations, specimens and guns", () => {
   assert.equal(g.jars.find((j) => j.found).name, "PLASMA RIFLE");
   assert.equal(JARS_PER_PAGE, 12);
 });
+
+test("discoveries of retired content (cut 2026-11-01) are skipped, not counted or crashed on", async () => {
+  const { archiveModel } = await import("../src/ui/archive.js");
+  const old = [{ kind: "reaction", id: "cash-cow", day: "2026-10-30" }, { kind: "mutation", id: "loot-goblin", day: "2026-10-30" }];
+  for (const tab of ["reactions", "mutations"]) {
+    const m = archiveModel(old, tab, null);
+    assert.equal(m.found, 0, tab);
+    assert.ok(m.jars.every((j) => !j.found), tab);
+  }
+});

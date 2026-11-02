@@ -33,9 +33,15 @@ test("synergy sometimes clears", () => {
   assert.ok(r >= 0.07 && r <= 0.30, `synergy clear rate ${r}`);
 });
 
-test("firstCard clears less than synergy", () => {
-  const a = rate(runsOf("firstCard")), b = rate(runsOf("synergy"));
-  assert.ok(a < b, `firstCard ${a} vs synergy ${b}`);
+// Drafting for combos must matter. Since the 2026-11-01 cut there are no dead picks, so a blind draft clears about as often;
+// the skill shows in the build instead (Mathew, 2026-11-01): more reactions found and a deeper run than blind picking.
+const mean = (rs, f) => sum(rs.map(f)) / rs.length;
+test("drafting for combos finds 1.5x the reactions of blind picking and gets further", () => {
+  const syn = runsOf("synergy"), blind = runsOf("firstCard");
+  const rs = mean(syn, (r) => r.reactionIds.length), rb = mean(blind, (r) => r.reactionIds.length);
+  assert.ok(rs >= 1.5 * rb, `reactions per run: synergy ${rs} vs firstCard ${rb}`);
+  const ts = mean(syn, (r) => r.tierReached), tb = mean(blind, (r) => r.tierReached);
+  assert.ok(ts > tb, `mean tier reached: synergy ${ts} vs firstCard ${tb}`);
 });
 
 test("good runs end with 6-10 distinct augments", () => {

@@ -305,7 +305,7 @@ test("releasing with a max-hp pick starts tier 1 at full health", () => {
 function enterPod(g) {
   const w = g.world;
   w.player.x = 200; w.player.y = 300;
-  landPod(w, { tier: w.tier, index: 0, at: 0, candidates: Array(6).fill({ x: 200, y: 300 }) }, ["twitch-finger", "eagle-eyeballs", "beefcake-gland"]);
+  landPod(w, { tier: w.tier, index: 0, at: 0, candidates: Array(6).fill({ x: 200, y: 300 }) }, ["rage-juice", "fizzy-legs", "beefcake-gland"]);
   for (let i = 0; i < 12; i++) tickPod(w, DT);
   g.step(DT, idle);
 }

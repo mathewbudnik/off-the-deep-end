@@ -4,8 +4,8 @@ import { AUGMENTS } from "../src/augments.js";
 import { REACTIONS } from "../src/reactions.js";
 import { AUGMENT_COPY } from "../src/ui/augment-copy.js";
 
-test("presentation copy covers exactly the 49 existing augment ids", () => {
-  assert.equal(AUGMENTS.length, 49);
+test("presentation copy covers exactly the 39 existing augment ids", () => {
+  assert.equal(AUGMENTS.length, 39);
   assert.equal(Object.getPrototypeOf(AUGMENT_COPY), Object.prototype);
   assert.deepEqual(Object.keys(AUGMENT_COPY).sort(), AUGMENTS.map((a) => a.id).sort());
 });
@@ -49,7 +49,6 @@ test("conditional headlines retain their health conditions", () => {
 test("scaling headlines identify what is counted, including per-kill damage", () => {
   for (const [id, condition] of [
     ["bloodlust-meter", /damage per kill/i],
-    ["hoarders-hunger", /damage per kill/i],
     ["veterans-itch", /damage per survived tier/i],
     ["level-up-lunacy", /damage per level/i],
     ["kill-spree-fever", /fire rate per kill/i],
@@ -62,7 +61,7 @@ test("kill and dash headlines preserve their triggers and helper uncertainty", (
     if (a.kind === "onDash") assert.match(AUGMENT_COPY[a.id].headline, /\bdash(?:ing)?\b/i, a.id);
   }
   assert.match(AUGMENT_COPY["mini-me-maker"].headline, /\bmay\b.*\bhelpers?\b/i);
-  for (const id of ["gut-snack", "fountain-fangs"]) {
+  for (const id of ["fountain-fangs"]) {
     assert.match(AUGMENT_COPY[id].headline, /\bheal\b/i, id);
     assert.doesNotMatch(`${AUGMENT_COPY[id].headline} ${AUGMENT_COPY[id].flavor}`, /lifesteal|on hit/i, id);
   }
@@ -72,7 +71,7 @@ test("copy avoids mechanics absent from combat, including wall bounces and clone
   for (const [id, copy] of Object.entries(AUGMENT_COPY)) {
     assert.doesNotMatch(`${copy.headline} ${copy.flavor}`, /\b(?:lifesteal|homing|invulnerab\w*|immortal\w*|taunt\w*|decoys?|walls?|unlimited|uncapped)\b/i, id);
   }
-  for (const id of ["beefcake-gland", "ironclad-liver", "immortal-meat-pact"]) {
+  for (const id of ["beefcake-gland", "immortal-meat-pact"]) {
     assert.match(AUGMENT_COPY[id].headline, /hearts?/i, id);
   }
   assert.match(AUGMENT_COPY["fizzy-legs"].headline, /dash.*recharge/i);
@@ -88,9 +87,9 @@ test("cardLine: every item shows the numbers it really uses, current→next whil
   assert.equal(cardLine("rage-juice", 0), "+20% damage");
   assert.equal(cardLine("rage-juice", 1), "Lv1→Lv2: +20→32% damage");
   assert.equal(cardLine("beefcake-gland", 0), "+1 heart");
-  assert.equal(cardLine("ironclad-liver", 0), "+2 hearts");
+  assert.equal(cardLine("immortal-meat-pact", 0), "+3 hearts, +30% damage");
   assert.equal(cardLine("beefcake-gland", 1), "Lv1→Lv2: +1→2 hearts");
-  assert.equal(cardLine("spare-guts", 0), "+1 heart, +5% damage");
+  assert.equal(cardLine("overcharged-spleen", 0), "+30% damage, +10% fire rate");
   assert.equal(cardLine("fizzy-legs", 0), "-15% dash cooldown");
   // the condition stays visible, and its numbers level too
   assert.equal(cardLine("desperado-dose", 1), "Lv1→Lv2: +30→48% damage at 2 hearts or less");

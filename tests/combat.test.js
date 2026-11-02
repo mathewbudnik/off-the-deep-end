@@ -138,7 +138,7 @@ test("onDash clones and trail create timed effects that expire", () => {
 
 test("a kill awards xp exactly once", () => {
   const t = enemy("a", 50, 0, { hp: 5, xp: 5 });
-  const w = makeWorld({ owned: ["loot-goblin"], enemies: [t], stats: { crit: 0 } });
+  const w = makeWorld({ owned: ["fountain-fangs"], enemies: [t], stats: { crit: 0 } });
   resolveHit(attackerOf(w), t, 10, w);
   onKill(w, t); // second call must be a no-op
   assert.equal(w.player.xp, 5);

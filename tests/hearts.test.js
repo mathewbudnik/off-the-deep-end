@@ -95,11 +95,9 @@ test("hearts: dash invulnerability never shortens a hurt window", () => {
 test("hearts: health augments add whole hearts and cap at 10", () => {
   const hp = (id, lvl = 1) => buildStats(new Map([[id, lvl]]), 1, {}).maxHp;
   assert.equal(hp("beefcake-gland"), 6);
-  assert.equal(hp("spare-guts"), 6);
-  assert.equal(hp("ironclad-liver"), 7);
   assert.equal(hp("immortal-meat-pact"), 8);
   for (const lvl of [1, 2, 3]) for (const a of AUGMENTS) assert.ok(Number.isInteger(hp(a.id, lvl)), `${a.id} L${lvl}`);
-  const all = new Map(["beefcake-gland", "spare-guts", "ironclad-liver", "immortal-meat-pact"].map((id) => [id, 3]));
+  const all = new Map(["beefcake-gland", "immortal-meat-pact"].map((id) => [id, 3]));
   assert.equal(buildStats(all, 1, {}).maxHp, MAX_HEARTS);
   assert.equal(buildStats(new Map(AUGMENTS.map((a) => [a.id, 3])), 30, {}).maxHp, MAX_HEARTS);
 });
@@ -121,7 +119,7 @@ test("hearts: healPlayer never exceeds max and returns what it restored", () => 
 });
 
 test("hearts: heal-on-kill restores 1 heart every N kills", () => {
-  for (const [id, every] of [["loot-goblin", 12], ["gut-snack", 20], ["fountain-fangs", 8]]) {
+  for (const [id, every] of [["fountain-fangs", 8]]) {
     for (const lvl of [1, 2, 3]) {
       const w = quiet(new Map([[id, lvl]]));
       const n = Math.max(1, Math.round(every / levelFactor(lvl)));

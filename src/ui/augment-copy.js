@@ -7,33 +7,13 @@ export const AUGMENT_COPY = {
     headline: "Deal More Hit Damage",
     flavor: "The sample has dented its measuring cup.",
   },
-  "twitch-finger": {
-    headline: "Fire Shots More Often",
-    flavor: "The counter has requested a second operator.",
-  },
-  "eagle-eyeballs": {
-    headline: "Raise Critical Hit Chance",
-    flavor: "The eye chart has been asked to stop staring.",
-  },
-  "fang-multiplier": {
-    headline: "Make Critical Hits Harder",
-    flavor: "Dental impressions now require thicker plaster.",
-  },
   "beefcake-gland": {
     headline: "Add A Heart",
     flavor: "The specimen exceeds the standard tray dimensions.",
   },
-  "jet-heels": {
-    headline: "Move Around More Quickly",
-    flavor: "Footprints continue beyond the inspection area.",
-  },
   "fizzy-legs": {
     headline: "Shorten Your Dash Recharge",
     flavor: "Rest periods have been disputed by the knees.",
-  },
-  "spare-guts": {
-    headline: "Add A Heart And Damage",
-    flavor: "Additional organs arrived without an updated packing list.",
   },
   "daisy-zapper": {
     headline: "Arc Hits To Nearby Foes",
@@ -54,14 +34,6 @@ export const AUGMENT_COPY = {
   "pocket-boom": {
     headline: "Trigger Small Blasts On Kills",
     flavor: "Pocket inspection is now conducted at arm's length.",
-  },
-  "loot-goblin": {
-    headline: "Heal A Little On Kills",
-    flavor: "The evidence drawer now contains a small, unexplained bandage.",
-  },
-  "gut-snack": {
-    headline: "Heal After Each Kill",
-    flavor: "The lunch form now requires a specimen number.",
   },
   "skid-marks": {
     headline: "Leave Burning Ground When Dashing",
@@ -103,10 +75,6 @@ export const AUGMENT_COPY = {
     headline: "Improve Critical Chance And Damage",
     flavor: "The tooth has declined a routine probability assessment.",
   },
-  "ironclad-liver": {
-    headline: "Add Two Hearts",
-    flavor: "The biopsy punch has been sent for repairs.",
-  },
   "revenge-pinata": {
     headline: "Trigger Large Blasts On Kills",
     flavor: "Contents were itemized after retrieval from the ceiling.",
@@ -122,14 +90,6 @@ export const AUGMENT_COPY = {
   "quake-boots": {
     headline: "Release Shockwaves When Dashing",
     flavor: "The floor survey now includes a seismograph.",
-  },
-  "mirage-mojo": {
-    headline: "Dash To Leave Clones",
-    flavor: "The attendance sheet contains an unexplained duplicate.",
-  },
-  "hoarders-hunger": {
-    headline: "Gain Damage Per Kill",
-    flavor: "The tally sheet has been reassigned to specimen storage.",
   },
   "veterans-itch": {
     headline: "Gain Damage Per Survived Tier",

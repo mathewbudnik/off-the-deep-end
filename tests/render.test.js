@@ -113,18 +113,18 @@ test("mutationStage thresholds", () => {
 });
 
 test("heroLayers caps at 2 pieces per slot by rarity, level, recency", () => {
-  // armR: twitch-finger (common), fang-multiplier (common), daisy-zapper (common), prism-splitter (rare), bullet-hose-gland (prismatic)
+  // armR: boing-bullets, daisy-zapper (common); prism-splitter, frostbite-fang, pilot-light (rare); bullet-hose-gland (prismatic)
   const pieces = (m) => heroLayers(m).filter((l) => l.kind === "piece" && l.slot === "armR").map((l) => l.name);
-  const a = new Map([["twitch-finger", 3], ["fang-multiplier", 1], ["daisy-zapper", 1], ["prism-splitter", 1]]);
-  assert.deepEqual(pieces(a).sort(), ["hero/piece_prism-splitter", "hero/piece_twitch-finger"]); // rare, then highest level
-  const b = new Map([["twitch-finger", 1], ["fang-multiplier", 1], ["daisy-zapper", 1]]);
-  assert.deepEqual(pieces(b).sort(), ["hero/piece_daisy-zapper", "hero/piece_fang-multiplier"]); // equal: the two most recent
-  const c = new Map([["prism-splitter", 3], ["twitch-finger", 1], ["bullet-hose-gland", 1]]);
+  const a = new Map([["boing-bullets", 3], ["daisy-zapper", 1], ["prism-splitter", 1]]);
+  assert.deepEqual(pieces(a).sort(), ["hero/piece_boing-bullets", "hero/piece_prism-splitter"]); // rare, then highest level
+  const b = new Map([["frostbite-fang", 1], ["pilot-light", 1], ["prism-splitter", 1]]);
+  assert.deepEqual(pieces(b).sort(), ["hero/piece_pilot-light", "hero/piece_prism-splitter"]); // equal: the two most recent
+  const c = new Map([["prism-splitter", 3], ["boing-bullets", 1], ["bullet-hose-gland", 1]]);
   assert.deepEqual(pieces(c).sort(), ["hero/piece_bullet-hose-gland", "hero/piece_prism-splitter"]);
 });
 
 test("heroLayers ignores unknown ids and orders by SLOT_ORDER", () => {
-  const owned = new Map([["not-an-augment", 1], ["eagle-eyeballs", 1], ["rage-juice", 1], ["jet-heels", 1], ["twitch-finger", 1], ["spare-guts", 1], ["desperado-dose", 1]]);
+  const owned = new Map([["not-an-augment", 1], ["needle-nose", 1], ["rage-juice", 1], ["fizzy-legs", 1], ["boing-bullets", 1], ["bloodlust-meter", 1], ["desperado-dose", 1]]);
   const layers = heroLayers(owned, "walk");
   assert.ok(!layers.some((l) => l.name.includes("not-an-augment")));
   assert.deepEqual(layers.find((l) => l.kind === "base"), { kind: "base", name: "hero/hero_s0_walk", slot: "base", level: 1 });
@@ -136,9 +136,9 @@ test("heroLayers ignores unknown ids and orders by SLOT_ORDER", () => {
 });
 
 test("heroLayers keeps a level-one rare ahead of two higher-level commons", () => {
-  const owned = new Map([["prism-splitter", 1], ["twitch-finger", 3], ["fang-multiplier", 2]]);
+  const owned = new Map([["prism-splitter", 1], ["boing-bullets", 3], ["daisy-zapper", 2]]);
   assert.deepEqual(heroLayers(owned).filter((l) => l.kind === "piece").map((l) => l.name),
-    ["hero/piece_prism-splitter", "hero/piece_twitch-finger"]);
+    ["hero/piece_prism-splitter", "hero/piece_boing-bullets"]);
 });
 
 test("heroAnim priorities", () => {
@@ -152,7 +152,7 @@ test("heroAnim priorities", () => {
 });
 
 test("AUGMENT_SLOTS pins art-spec 4.3 values", () => {
-  const want = { "rage-juice": "back", "eagle-eyeballs": "helmet", "jet-heels": "legs", "desperado-dose": "armL", "spare-guts": "aura", "immortal-meat-pact": "armL", "shadow-legion": "aura", "twitch-finger": "armR" };
+  const want = { "rage-juice": "back", "needle-nose": "helmet", "fizzy-legs": "legs", "desperado-dose": "armL", "bloodlust-meter": "aura", "immortal-meat-pact": "armL", "shadow-legion": "aura", "boing-bullets": "armR" };
   for (const [id, slot] of Object.entries(want)) assert.equal(AUGMENT_SLOTS[id], slot, id);
 });
 
@@ -433,7 +433,7 @@ test("drawHero shot observations are isolated by world and player identity", () 
 
 test("drawHero fallback pulses smoothly at 2 Hz in world time without consuming RNG or changing the sim", (t) => {
   t.mock.method(Math, "random", () => { throw new Error("render must not use RNG"); });
-  const w = heroWorld({ iframes: 0.4, owned: new Map([["twitch-finger", 2]]),
+  const w = heroWorld({ iframes: 0.4, owned: new Map([["boing-bullets", 2]]),
     rng: () => { throw new Error("render must not consume sim RNG"); } });
   const render = (time) => {
     w.t = time;
@@ -509,18 +509,18 @@ test("drawHero loaded sheets preserve attachments, reverse only walks, and use o
   const base = { frameW: 64, frameH: 64, frames: 4, fps: 10, loop: true, anchor: [32, 60], slots };
   await heroAssets(t, [
     ...["idle", "walk", "dash", "flinch"].map((anim) => ({ ...base, file: `hero/hero_s0_${anim}.png` })),
-    { ...base, file: "hero/piece_twitch-finger.png" },
+    { ...base, file: "hero/piece_boing-bullets.png" },
   ]);
   await t.test("backpedal reverses the base and piece frames while keeping facing and slot offsets", () => {
     for (const left of [false, true]) {
-      const w = heroWorld({ facing: left ? [-1, 0] : [1, 0], owned: new Map([["twitch-finger", 2], ["fang-multiplier", 1]]) });
+      const w = heroWorld({ facing: left ? [-1, 0] : [1, 0], owned: new Map([["boing-bullets", 2], ["daisy-zapper", 1]]) });
       w.player.moving = true; w.player.backpedaling = true;
       const frames = [];
       for (let i = 0; i < 4; i++) {
         w.t = 10 + i * 0.101;
         const before = structuredClone(w), ctx = heroCanvas(); drawHero(ctx, w);
         assert.deepEqual(w, before);
-        const body = imagesFor(ctx, "hero_s0_walk")[0], piece = imagesFor(ctx, "piece_twitch-finger");
+        const body = imagesFor(ctx, "hero_s0_walk")[0], piece = imagesFor(ctx, "piece_boing-bullets");
         frames.push(body.args[1] / 64);
         near(body.matrix[0], left ? -1 : 1);
         assert.equal(piece.length, 2, "level-two piece retains glow pass");
@@ -589,11 +589,11 @@ test("drawHero loaded sheets preserve attachments, reverse only walks, and use o
 test("drawHero sprites share the pulse across body, stage, mutation glow, weapon and spark", async (t) => {
   const sheet = { frameW: 64, frameH: 64, frames: 1, fps: 1, anchor: [32, 60], slots: [] };
   await heroAssets(t, [
-    "hero_s0_idle", "stage1_back", "piece_twitch-finger", "piece_rage-juice", "hero_weapon_dartgun", "hero_muzzle_spark",
+    "hero_s0_idle", "stage1_back", "piece_boing-bullets", "piece_rage-juice", "hero_weapon_dartgun", "hero_muzzle_spark",
   ].map((name) => ({ ...sheet, file: `hero/${name}.png` })));
   for (const [time, alpha] of [[0, 0.55], [0.125, 0.775], [0.25, 1]]) {
     const w = heroWorld({ t: time, iframes: 0.1, shotN: 1, lastShotT: time,
-      owned: new Map([["twitch-finger", 2], ["rage-juice", 3], ["eagle-eyeballs", 1]]) });
+      owned: new Map([["boing-bullets", 2], ["rage-juice", 3], ["needle-nose", 1]]) });
     const before = structuredClone(w), ctx = heroCanvas(); ctx.globalAlpha = 0.8;
     drawHero(ctx, w);
     assert.deepEqual(w, before);
@@ -601,7 +601,7 @@ test("drawHero sprites share the pulse across body, stage, mutation glow, weapon
       const images = imagesFor(ctx, name); assert.equal(images.length, 1, name);
       near(images[0].alpha, 0.8 * alpha);
     }
-    for (const [name, glow] of [["piece_twitch-finger", 0.18], ["piece_rage-juice", 0.32]]) {
+    for (const [name, glow] of [["piece_boing-bullets", 0.18], ["piece_rage-juice", 0.32]]) {
       const images = imagesFor(ctx, name); assert.equal(images.length, 2, "mutation retains body and glow passes");
       near(images[0].alpha, 0.8 * alpha); near(images[1].alpha, 0.8 * alpha * glow);
     }

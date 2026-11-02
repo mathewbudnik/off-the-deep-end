@@ -10,7 +10,7 @@ import { applyDamage } from "./combat.js";
 
 export const DEV_PRESETS = ["Empty", "Stage 1", "Stage 2", "Stage 3", "All mythics L3"];
 // Spread over every body slot (helmet, armR, back, legs, armL, aura), so hero pieces show on several parts. Stage N = the first 3 / 5 / 8.
-const SPREAD = ["eagle-eyeballs", "twitch-finger", "rage-juice", "jet-heels", "desperado-dose", "spare-guts", "needle-nose", "daisy-zapper"];
+const SPREAD = ["chain-gang-grin", "boing-bullets", "rage-juice", "fizzy-legs", "desperado-dose", "bloodlust-meter", "needle-nose", "daisy-zapper"];
 const COUNT = { "Stage 1": 3, "Stage 2": 5, "Stage 3": 8 };
 
 export function devBuild(preset) {

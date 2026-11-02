@@ -16,11 +16,11 @@ test("augments carry no price field", () => {
 });
 
 test("buildStats has no coin unit", () => {
-  const owned = new Map([["hoarders-hunger", 1]]);
+  const owned = new Map([["bloodlust-meter", 1]]);
   const a = buildStats(owned, 1, { kills: 0 });
   const b = buildStats(owned, 1, { kills: 100 }, 300);
   assert.deepEqual(a, buildStats(owned, 1, { kills: 0, coins: 300 }));
-  assert.equal(b.damage > a.damage, true, "kills drive Hoarder's Hunger now");
+  assert.equal(b.damage > a.damage, true, "kills drive Bloodlust Meter");
   assert.equal(buildStats(owned, 1, { kills: 100 }).damage, buildStats(owned, 1, { kills: 100 }, 5000).damage, "no coin argument");
 });
 
@@ -38,20 +38,16 @@ test("killing an enemy never creates world.wallet", () => {
 test("goldBlast no longer exists in REACTIONS", () => {
   assert.equal(REACTIONS.some((r) => r.effect.effect === "goldBlast"), false);
   assert.equal(REACTIONS.some((r) => "coins" in r.effect), false);
-  const cow = REACTIONS.find((r) => r.id === "cash-cow").effect, age = REACTIONS.find((r) => r.id === "golden-age").effect;
-  assert.deepEqual([cow.effect, cow.radius, cow.dmgMult, cow.colour], ["nova", 90, 4, "#ffd700"]);
+  assert.equal(REACTIONS.some((r) => r.id === "cash-cow"), false, "Cash Cow retired with Loot Goblin and Hoarder's Hunger (2026-11-01 cut)");
+  const age = REACTIONS.find((r) => r.id === "golden-age").effect;
   assert.deepEqual([age.effect, age.radius, age.dmgMult, age.colour], ["nova", 130, 6, "#ffc233"]);
 });
 
-test("the 3 retuned augments keep id, name, tier and icon and take their new effects", () => {
-  const lg = getAugment("loot-goblin"), hh = getAugment("hoarders-hunger"), ma = getAugment("midas-apocalypse");
-  assert.deepEqual([lg.name, lg.tier, lg.icon], ["Loot Goblin", "common", "🪙"]);
-  assert.deepEqual([hh.name, hh.tier, hh.icon], ["Hoarder's Hunger", "rare", "💰"]);
+test("Midas Apocalypse keeps its id, name, tier and icon (Loot Goblin and Hoarder's Hunger were cut 2026-11-01)", () => {
+  const ma = getAugment("midas-apocalypse");
   assert.deepEqual([ma.name, ma.tier, ma.icon], ["Midas Apocalypse", "mythic", "👑"]);
-  assert.equal(lg.line, "Every 12 kills: +1 heart");
-  assert.deepEqual(lg.hooks[0], { hook: "onKill", effect: "heal", every: 12 });
-  assert.equal(hh.line, "Damage grows with every kill");
-  assert.deepEqual([hh.per, hh.mods.damagePct, hh.cap], ["kill", 0.002, 300]);
+  assert.equal(getAugment("loot-goblin"), undefined);
+  assert.equal(getAugment("hoarders-hunger"), undefined);
   assert.equal(ma.line, "Every kill bursts, +15% damage");
   assert.deepEqual(ma.hooks[0], { hook: "onKill", effect: "explode", radius: 70, dmgMult: 1.5 });
   assert.equal(ma.stats.damagePct, 0.15);

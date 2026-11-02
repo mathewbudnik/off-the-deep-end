@@ -251,11 +251,11 @@ test("owned card shows Lv1→Lv2 in its effect line", (t) => {
 test("every card shows one effect line and an element tag, and no combo row", (t) => {
   const lab = setup(t, false, {
     owned: new Map([["skid-marks", 1], ["rage-juice", 2]]),
-    offers: ["jet-heels", "smoldering-spit", "daisy-zapper"], labels: null,
+    offers: ["beefcake-gland", "smoldering-spit", "daisy-zapper"], labels: null,
   });
   ready(lab);
   for (const c of lab.cards) assert.equal(c.querySelectorAll(".line").length, 1);
-  assert.equal(lab.cards[0].querySelector(".line").textContent, "+12% speed");
+  assert.equal(lab.cards[0].querySelector(".line").textContent, "+1 heart");
   assert.equal(lab.cards[1].querySelector(".tag").textContent, "Plasma");
   assert.equal(lab.cards[0].querySelector(".tag"), null, "kinetic has no tag");
   for (const c of lab.cards) { assert.equal(c.querySelector(".combo"), null); assert.ok(!c.classList.contains("comboing")); }
@@ -263,7 +263,7 @@ test("every card shows one effect line and an element tag, and no combo row", (t
 
 test("the build strip lists every owned augment with its level", (t) => {
   const owned = new Map([["skid-marks", 1], ["rage-juice", 2], ["daisy-zapper", 3]]);
-  const lab = setup(t, false, { owned, offers: ["jet-heels", "smoldering-spit", "needle-nose"] });
+  const lab = setup(t, false, { owned, offers: ["fizzy-legs", "smoldering-spit", "needle-nose"] });
   ready(lab);
   const items = lab.root.querySelectorAll(".sitem");
   assert.deepEqual(items.map((i) => i.querySelector(".sl").textContent), ["Lv1", "Lv2", "Lv3"]);
@@ -375,7 +375,7 @@ test("other reels still auto-pick the middle card", (t) => {
 
 test("no card ever carries a counter mark, combo row or combo glow", (t) => {
   assert.doesNotMatch(TERMINAL_CSS, /counter|combo|dl-glow/);
-  const lab = setup(t, false, { owned: new Map([["skid-marks", 1]]), offers: ["jet-heels", "smoldering-spit", "daisy-zapper"], labels: null, dayKey: "2026-10-25" });
+  const lab = setup(t, false, { owned: new Map([["skid-marks", 1]]), offers: ["fizzy-legs", "smoldering-spit", "daisy-zapper"], labels: null, dayKey: "2026-10-25" });
   lab.advance(DRAFT_LOCK_MS.at(-1));
   for (const c of lab.cards) assert.ok(!c.querySelector(".counter") && !c.querySelector(".combo") && !c.classList.contains("comboing"));
 });

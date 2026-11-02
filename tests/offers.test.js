@@ -68,7 +68,7 @@ test("linkedIds: reaction partners and shared non-kinetic elements, never owned 
   const l3 = linkedIds(new Map([["boing-bullets", 3]]));
   assert.ok(!l3.has("boing-bullets"));
   assert.ok(l3.has("pocket-boom"));
-  assert.equal(linkedIds(new Map([["rage-juice", 1]])).has("twitch-finger"), true, "rage-juice reaction partner");
+  assert.equal(linkedIds(new Map([["rage-juice", 1]])).has("overcharged-spleen"), true, "rage-juice reaction partner");
   assert.equal(linkedIds(new Map()).size, 0);
 });
 
@@ -83,7 +83,7 @@ test("slot lean: with an owned reaction half, a linked id shows in >= 80% of 200
   const day = buildDay("2026-10-24");
   let hit = 0;
   for (let i = 0; i < 200; i++) {
-    const picks = ["boing-bullets", ...(i % 2 ? ["rage-juice"] : []), ...Array(Math.floor(i / 4) % 3).fill("fang-multiplier")];
+    const picks = ["boing-bullets", ...(i % 2 ? ["rage-juice"] : []), ...Array(Math.floor(i / 4) % 3).fill("beefcake-gland")];
     const owned = ownedOf(picks), linked = linkedIds(owned);
     const o = reelOffers(day, [...picks, "x" + i], 1 + (i % 5), owned);
     if (o.some((id) => linked.has(id))) hit++;
