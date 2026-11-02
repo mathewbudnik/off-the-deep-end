@@ -60,7 +60,7 @@ export function showIntake(root, { subject, date, signature = null, readOnly = f
   arr.appendChild(el("div", "in-lbl", "The arrangement"));
   ARRANGEMENT.forEach((line, i) => { const r = el("div", "", null, i ? "" : "margin-top:4px"); r.append(el("span", "in-tick"), line); arr.appendChild(r); });
   const ops = el("div", "in-field", null, "margin-top:12px;padding:6px 8px 8px");
-  ops.append(el("div", "in-lbl", "Operating the subject"), el("div", "", "Drag to swim. The gun fires itself. Tap to dash.", "margin-top:4px"));
+  ops.append(el("div", "in-lbl", "Operating the subject"), el("div", "", "Drag on the left to swim. The gun fires itself. Tap on the right to dash.", "margin-top:4px"));
   form.append(arr, ops);
 
   // The signature box: finger strokes become ink.

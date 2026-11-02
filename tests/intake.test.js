@@ -14,3 +14,10 @@ test("a dot cluster is not a signature; one long scribble is", () => {
   assert.ok(!isSigned(dots));
   assert.ok(isSigned([[[10, 60], [60, 20], [110, 70], [160, 30]]]));
 });
+
+test("the form's controls line matches input.js: drag on the left to swim, tap on the right to dash", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../src/ui/intake.js", import.meta.url), "utf8");
+  assert.match(src, /Drag on the left to swim\. The gun fires itself\. Tap on the right to dash\./);
+  assert.doesNotMatch(src, /Drag to swim\.|Tap to dash\./, "the old wording sent players to the wrong side (2026-11-01 playtest)");
+});
