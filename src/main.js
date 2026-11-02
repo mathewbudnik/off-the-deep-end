@@ -76,7 +76,7 @@ cv.style.touchAction = "none";
 
 const style = document.createElement("style");
 style.textContent = `
-.dl-banner{position:absolute;left:0;right:0;top:30%;text-align:center;font:700 clamp(32px,10vw,64px)/1 ${FONT};
+.dl-banner{position:absolute;left:0;right:0;top:30%;text-align:center;font:400 clamp(42px,13vw,83px)/1 ${FONT};
   color:${PALETTE.crit};paint-order:stroke fill;-webkit-text-stroke:6px ${PALETTE.ink};text-shadow:3px 3px 0 ${PALETTE.ink};letter-spacing:.04em;pointer-events:none;animation:dl-banner 1.5s ease-out forwards}
 @keyframes dl-banner{0%{transform:scale(.6);opacity:0}12%{transform:scale(1.15);opacity:1}25%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}
 .dl-death{color:${PALETTE.danger};animation:dl-death .9s cubic-bezier(.2,1.6,.4,1) forwards}
@@ -85,7 +85,7 @@ style.textContent = `
 .dl-final .dl-btn{min-width:220px}
 .dl-mute-btn{position:absolute;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:999;min-width:32px;min-height:32px;pointer-events:auto;
   background:${PALETTE.term.panel}D9;color:${PALETTE.hero.hi};border:3px solid ${PALETTE.hero.main};
-  border-radius:0;font:700 13px ${FONT};padding:4px 8px;cursor:pointer;line-height:1.2;
+  border-radius:0;font:400 17px ${FONT};padding:4px 8px;cursor:pointer;line-height:1.2;
   box-shadow:3px 3px 0 ${PALETTE.ink};user-select:none;-webkit-user-select:none;transition:opacity .2s,background .2s}
 .dl-mute-btn:hover{background:${PALETTE.term.screen};border-color:${PALETTE.hero.hi}}`;
 document.head.appendChild(style);

@@ -4,7 +4,7 @@
 // No DOM access at import time, so Node tests can import this module.
 import { getAugment } from "../augments.js";
 import { PALETTE, ELEMENT_COLOUR } from "../render/palette.js";
-import { FONT } from "../render/type.js";
+import { FONT, TEXT_FONT } from "../render/type.js";
 import { AUGMENT_ELEMENT_MAP } from "../elements.js";
 import { AUGMENT_COPY, cardLine, effectLine } from "./augment-copy.js";
 import { getSheet } from "../render/assets.js";
@@ -66,7 +66,7 @@ export const TERMINAL_CSS = `
 .dl{--bg:${PALETTE.term.panel};--panel:${PALETTE.world.deep};--ink:${PALETTE.ink};--fg:${PALETTE.term.text};--dim:${PALETTE.term.dim};--accent:${PALETTE.crit};
   --common:${PALETTE.loot.common};--rare:${PALETTE.loot.rare};--prism:${PALETTE.loot.prismatic};--mythic:${PALETTE.loot.mythic};
   position:absolute;z-index:1;inset:0;box-sizing:border-box;background:var(--bg);color:var(--fg);pointer-events:auto;
-  font:400 14px/1.25 ${FONT};display:flex;flex-direction:column;
+  font:400 18px/1.15 ${TEXT_FONT};font-variant-ligatures:none;display:flex;flex-direction:column;
   padding:8px 10px;gap:6px;overflow-x:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;
   paint-order:stroke fill;-webkit-text-stroke:2px var(--ink);text-shadow:2px 2px 0 var(--ink);
   box-shadow:inset 0 0 0 3px var(--ink);animation:dl-on 180ms linear}
@@ -84,26 +84,26 @@ export const TERMINAL_CSS = `
 .dl-draft .dl-card.revealing{cursor:wait}
 .dl-draft .revealing .dl-ic{animation:dl-reel 70ms linear infinite}
 .dl-draft .dl-card.lock{animation:dl-lock .35s ease-out}
-.dl-draft .br{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
-.dl-draft .nm{font-size:14px;font-weight:700;color:var(--common);-webkit-text-stroke:3px var(--ink)}
+.dl-draft .br{font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.dl-draft .nm{font-size:20px;color:var(--common)}
 .dl-draft .dl-card.rare .nm{color:var(--rare)}.dl-draft .dl-card.prismatic .nm{color:var(--prism)}.dl-draft .dl-card.mythic .nm{color:var(--mythic)}
 .dl-draft .pip{width:10px;height:10px;border-radius:0;flex:none;border:2px solid var(--ink)}
 .dl-draft .dl-card.prismatic{border-color:var(--prism)}.dl-draft .dl-card.mythic{border-color:var(--mythic)}
 .dl-draft .dl-card.pulse{animation:dl-pulse .6s ease-in-out infinite alternate}
 @keyframes dl-pulse{to{transform:scale(1.06)}}
 .dl-draft .tx{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
-.dl-draft .tag{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--dim)}
-.dl-draft .line{font-size:12px;font-weight:700;color:var(--fg)}
+.dl-draft .tag{display:inline-flex;align-items:center;gap:4px;font-size:15px;color:var(--dim)}
+.dl-draft .line{font-size:17px;color:var(--fg)}
 .dl-draft .revealing .line,.dl-draft .revealing .tag{visibility:hidden}
 .dl-strip{flex:none;display:flex;flex-wrap:wrap;gap:4px 8px;justify-content:center;align-items:center;min-height:36px}
-.dl-strip .sitem{display:inline-flex;align-items:center;gap:2px}.dl-strip .sl{font-size:10px;color:var(--dim)}
+.dl-strip .sitem{display:inline-flex;align-items:center;gap:2px}.dl-strip .sl{font-size:14px;color:var(--dim)}
 @media (max-width:519px){
 .dl-draft{grid-template-columns:1fr;overflow-y:auto;align-content:start}
 .dl-draft .dl-card{flex-direction:row;min-height:0;max-height:none;margin:4px 0;padding:8px 10px;text-align:left;justify-content:flex-start}
 .dl-draft .tx{align-items:flex-start;flex:1}
 }
 .dl-tip{position:absolute;left:10px;right:10px;bottom:16px;background:var(--bg);border:3px solid var(--common);box-shadow:3px 3px 0 var(--ink);padding:8px 10px;
-  font-size:12px;white-space:pre-wrap;text-align:center;pointer-events:none;z-index:2}
+  font-size:17px;white-space:pre-wrap;text-align:center;pointer-events:none;z-index:2}
 @keyframes dl-lock{0%{outline:6px solid var(--accent)}100%{outline:6px solid transparent}}
 @media (prefers-reduced-motion:reduce){.dl,.dl-podbar,.dl-bar.low i,.dl-draft .revealing .dl-ic,.dl-draft .dl-card.lock,.dl-draft .dl-card.pulse{animation:none}}
 .dl-has-frame .dl{border:8px solid transparent;border-image:var(--dl-frame) 8 fill/8px stretch;box-shadow:none;image-rendering:pixelated}
@@ -124,7 +124,7 @@ export const TERMINAL_CSS = `
 .dl-has-tiles .dl-ic.common{--tile:var(--dl-tile-common)}.dl-has-tiles .dl-ic.rare{--tile:var(--dl-tile-rare)}
 .dl-has-tiles .dl-ic.prismatic{--tile:var(--dl-tile-prismatic)}.dl-has-tiles .dl-ic.mythic{--tile:var(--dl-tile-mythic)}
 .dl-btn{min-height:44px;border:3px solid var(--common);border-radius:0;background:${PALETTE.term.panel};color:var(--accent);
-  font:700 16px ${FONT};padding:0 18px;cursor:pointer;paint-order:stroke fill;-webkit-text-stroke:3px var(--ink);text-shadow:2px 2px 0 var(--ink);box-shadow:3px 3px 0 var(--ink)}
+  font:400 21px ${FONT};padding:0 18px;cursor:pointer;paint-order:stroke fill;-webkit-text-stroke:3px var(--ink);text-shadow:2px 2px 0 var(--ink);box-shadow:3px 3px 0 var(--ink)}
 .dl-btn:active:not(:disabled){background:${PALETTE.world.abyss};box-shadow:1px 1px 0 var(--ink);transform:translate(2px,2px)}
 .dl-btn:disabled{opacity:.45;cursor:default}
 .dl-btn.alt{color:var(--fg)}
@@ -136,7 +136,7 @@ export const TERMINAL_CSS = `
 .dl-offer.rare{border-color:var(--rare)}.dl-offer.mythic{border-color:var(--mythic)}.dl-offer.prismatic{border-color:var(--prism)}
 .dl-offer .ic{font-size:30px}.dl-offer .dl-ic{font-size:30px}.dl-offer .tx{flex:1;min-width:0}.dl-offer .nm{font-weight:700}.dl-offer .ln{font-size:12px;color:var(--dim)}
 .dl-offer.ghost{opacity:.5;filter:grayscale(.6)}
-.dl-title{font-size:26px;font-weight:700;text-align:center;color:var(--common);-webkit-text-stroke:3px var(--ink);text-shadow:3px 3px 0 var(--ink)}
+.dl-title{font-family:${FONT};font-size:34px;font-weight:400;text-align:center;color:var(--common);-webkit-text-stroke:3px var(--ink);text-shadow:3px 3px 0 var(--ink)}
 .dl-pre{user-select:text;-webkit-user-select:text;white-space:pre-wrap;background:var(--panel);border:3px solid var(--common);box-shadow:3px 3px 0 var(--ink);padding:12px;font-size:16px;text-align:center;line-height:1.5}
 .dl-react{color:var(--accent);text-align:center;font-weight:700}
 `;

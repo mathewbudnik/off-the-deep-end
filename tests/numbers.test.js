@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { DISPLAY_SCALE } from "../src/render/type.js";
 import assert from "node:assert/strict";
 import { formatDamage, NumberPool } from "../src/render/numbers.js";
 import { PALETTE, ELEMENT_COLOUR } from "../src/render/palette.js";
@@ -115,7 +116,8 @@ test("numbers launch on a seeded arc and fall under gravity", () => {
 
 test("number sizes are small: 10 / 15 / 19, with a 9px CRIT! tag", () => {
   const sizeOf = (ev) => { const p = new NumberPool(mulberry(1)); p.spawn({ targetId: 1, amount: 5, source: "hit", x: 0, y: 0, ...ev }); p.update(0.5); const r = recCtx(); p.draw(r.ctx); return r.sizes[0]; };
-  assert.equal(sizeOf({ crit: false }), 10);
-  assert.equal(sizeOf({ crit: true }), 15);
-  assert.equal(sizeOf({ crit: false, reactionId: "x", colour: "#fff" }), 19);
+  const px = (n) => Math.round(n * DISPLAY_SCALE); // design sizes in the old Pixelify px, drawn in Jersey 10
+  assert.equal(sizeOf({ crit: false }), px(10));
+  assert.equal(sizeOf({ crit: true }), px(15));
+  assert.equal(sizeOf({ crit: false, reactionId: "x", colour: "#fff" }), px(19));
 });

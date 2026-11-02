@@ -3,7 +3,7 @@
 // A queued hint that could not show within HINT_STALE_SECONDS is dropped unseen (it shows the next time), so a toast never lands after its moment;
 // clear() drops the current and queued toasts (main.js calls it when the fight hands off to a menu).
 import { CHALLENGE_TYPES } from "../challenges.js";
-import { FONT } from "../render/type.js";
+import { TEXT_FONT } from "../render/type.js";
 
 export const HINT_SECONDS = 2.5;
 export const HINT_STALE_SECONDS = 3;
@@ -25,7 +25,7 @@ for (const t of CHALLENGE_TYPES) if (!HINTS["event:" + t]) throw new Error("miss
 
 // z-index 0 keeps the toast under the .dl overlays (z-index 1 in lab.js): it never covers a pick screen's cards.
 const STYLE = `position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:92%;box-sizing:border-box;padding:6px 10px;
-  font:700 13px/1.2 ${FONT};color:#e8f4f0;background:rgba(10,24,32,.85);border:2px solid #0a1820;text-align:center;pointer-events:none;z-index:0`;
+  font:400 17px/1.15 ${TEXT_FONT};font-variant-ligatures:none;color:#e8f4f0;background:rgba(10,24,32,.85);border:2px solid #0a1820;text-align:center;pointer-events:none;z-index:0`;
 
 export function createHintQueue(root, storage) {
   const pending = [];

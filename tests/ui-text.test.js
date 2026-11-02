@@ -108,7 +108,8 @@ test("terminal CSS includes scanlines, comic outline and flicker", () => {
   assert.match(css, /-webkit-text-stroke:2px var\(--ink\)/);
   assert.match(css, /text-shadow:2px 2px 0 var\(--ink\)/);
   assert.ok(!/text-shadow:[^;]*\d+px \d+px [1-9]\d*px/.test(css), "no blurred glow shadows");
-  assert.ok(css.includes("Pixelify Sans"));
+  assert.ok(css.includes("VT323") && css.includes("Jersey 10"), "reading text in VT323, titles and buttons in Jersey 10");
+  assert.match(css, /font-variant-ligatures:none/);
   assert.match(css, /@keyframes dl-on/);
   assert.match(css, /animation:dl-on 180ms/);
   assert.ok(!css.includes(PALETTE.siren), "siren red is moving light only, never a solid UI colour");

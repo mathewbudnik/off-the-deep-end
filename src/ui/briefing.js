@@ -51,27 +51,27 @@ const CSS = `
 .dl-brief{justify-content:center;align-items:center;gap:18px;text-align:center}
 .dl-brief-unknown{width:96px;height:96px;display:flex;align-items:center;justify-content:center;font-size:56px;border-radius:14px;background:#6B6B73;color:${PALETTE.ink};border:4px solid ${PALETTE.ink};box-shadow:3px 3px 0 ${PALETTE.ink}}
 .dl-brief-weak{display:flex;flex-direction:column;align-items:center;gap:8px;opacity:0;animation:dl-brief-in .6s ease-out .2s forwards}
-.dl-brief-weak-label{font-size:14px;color:${PALETTE.term.dim}}
+.dl-brief-weak-label{font-size:18px;color:${PALETTE.term.dim}}
 .dl-brief-els{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}
 .dl-brief-el{display:flex;flex-direction:column;align-items:center;gap:4px}
-.dl-brief-elname{font-size:12px;color:${PALETTE.term.text}}
-.dl-brief-small{font-size:10px}
+.dl-brief-elname{font-size:16px;color:${PALETTE.term.text}}
+.dl-brief-small{font-size:14px}
 .dl-brief .dl-btn{min-width:200px;opacity:0;animation:dl-brief-in .6s ease-out .2s forwards}
 @keyframes dl-brief-in{to{opacity:1}}
 .dl-brief{position:relative;overflow:hidden}
 .dl-brief > *{position:relative;z-index:1}
 .dl-brief-vs{display:flex;align-items:center;gap:18px}
-.dl-brief-who{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;color:${PALETTE.term.dim};letter-spacing:.08em}
+.dl-brief-who{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:15px;color:${PALETTE.term.dim};letter-spacing:.08em}
 .dl-brief-hero{width:96px;height:96px;background-repeat:no-repeat;image-rendering:pixelated;animation:dl-brief-bob 2.4s ease-in-out infinite}
 @keyframes dl-brief-bob{50%{transform:translateY(-4px)}}
 .dl-brief-x{font-size:18px;color:${PALETTE.danger}}
 .dl-brief-gun{display:flex;align-items:center;gap:12px;padding:10px 14px;background:${PALETTE.world.plate};border:2px solid ${PALETTE.hero.main};box-shadow:3px 3px 0 ${PALETTE.ink};opacity:0;animation:dl-brief-in .6s ease-out .1s forwards}
 .dl-brief-gun img{height:36px;image-rendering:pixelated}
-.dl-brief-gun b{display:block;color:${PALETTE.hero.hi};font-size:15px}
-.dl-brief-gun span{font-size:11px;color:${PALETTE.term.dim}}
-.dl-brief-layers{display:flex;align-items:center;gap:6px;font-size:12px;color:${PALETTE.term.text}}
+.dl-brief-gun b{display:block;color:${PALETTE.hero.hi};font-size:20px}
+.dl-brief-gun span{font-size:15px;color:${PALETTE.term.dim}}
+.dl-brief-layers{display:flex;align-items:center;gap:6px;font-size:16px;color:${PALETTE.term.text}}
 .dl-brief-layers i{font-style:normal;padding:4px 8px;border:2px solid ${PALETTE.term.dim};box-shadow:2px 2px 0 ${PALETTE.ink}}
-.dl-brief-reels{display:flex;align-items:center;gap:6px;font-size:11px;color:${PALETTE.term.dim};letter-spacing:.08em;opacity:0;animation:dl-brief-in .6s ease-out .2s forwards}
+.dl-brief-reels{display:flex;align-items:center;gap:6px;font-size:15px;color:${PALETTE.term.dim};letter-spacing:.08em;opacity:0;animation:dl-brief-in .6s ease-out .2s forwards}
 .dl-brief-pip{width:14px;height:14px;border:2px solid ${PALETTE.ink};box-shadow:2px 2px 0 ${PALETTE.ink}}
 .dl-brief-pip.common{background:${PALETTE.loot.common}}.dl-brief-pip.rare{background:${PALETTE.loot.rare}}
 .dl-brief-pip.prismatic{background:${PALETTE.loot.prismatic}}.dl-brief-pip.mythic{background:${PALETTE.loot.mythic}}
