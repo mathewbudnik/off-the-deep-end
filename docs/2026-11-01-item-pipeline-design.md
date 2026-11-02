@@ -293,3 +293,82 @@ Each slice leaves the game playable, passes `node --test` and `node tools/verify
 1. Strike or swap the 10 cuts and 8 scaling picks in §4.
 2. Where did the friend see "89%" for Bloodlust, and which tutorial step broke?
 3. Anything from the lost session that contradicts this doc.
+
+## 12. Bosses and damage [Mathew's asks + Claude, provisional]
+
+**Mathew's asks (2026-11-01):**
+- Some enemies hit for 2 hearts, and boss attacks hit harder.
+- Three different bosses. Today's boss grows tentacles that spring up and slam (inspired by League's Illaoi).
+- Fewer enemies on the boss floor; more unique attacks and boss animation.
+- Beefcake Gland reworked into something worth picking (regen or similar).
+
+**Today (code, 2026-11-01):**
+- Every hit costs exactly 1 heart. The `damage` numbers in `ENEMY_TYPES` are left over from the old health bar.
+- One boss body (the Amalgam) walks at you. Its contact costs 1 heart and it has no attacks.
+- The three daily strains differ only in layer order.
+- The boss floor keeps ordinary spawns, and every layer break adds 4 swarmers.
+
+**Sources:**
+- *Research notes, `research_notes/Into the Deep design audit/enemies-bosses.md`:*
+  - Enter the Gungeon designs bosses around the dodge, and Hades bosses get personality through their attacks (developer interviews cited there).
+  - The notes propose the warning, commitment and recovery contract adopted below.
+- *Illaoi:* tentacles that rise where the floor warns, then slam a committed line.
+
+### 12.1 Damage tiers: heavy hits only for heavy tells
+Big damage is fair only when the attack is clearly announced and dodgeable. That's how Gungeon and Hades handle their heaviest hits.
+
+| Hearts | Sources |
+|---|---|
+| 1 | swarmer/runner contact, spitter shot, puffer bullets, boss fan shots |
+| 2 | lunger lunge, eel beam, elite contact, boss contact, tentacle slam, shockwave, prism beam |
+| 3 | Sentinel's charge only: the signature hit, with the longest tell |
+
+- I-frames after a hit stay at 1 s.
+- A heavy hit gets its own hurt flash and a bigger crack on the heart icons.
+
+### 12.2 Rules for every boss
+These come from the research notes.
+
+- **Arrival (2 s):** the boss takes a visible spot. No adds, no damage.
+- **Every attack has a tell, a locked commitment, and a recovery:**
+  - nothing deals damage before its active frame;
+  - every warning shows the real hit area;
+  - an escape lane of at least 32 units stays open.
+- **At most 2 threats at once** and at most 10 live boss bullets.
+- **No ordinary spawns on the boss floor.** The 4-swarmer layer-break burst is removed. Only Hive Mother's brood spawns adds, at most 3.
+- **Layer break:** 1 s reset. Patterns cancel, bullets clear and the next layer's material shows. Each layer escalates that boss's attacks.
+- **Stall backstop:** today, newly spawned adds get stronger over time. With no adds, the backstop becomes **enrage**: recovery times shrink 20% every 15 s past the floor's time, down to 50%. Nothing gets added.
+- **Animation:** code-drawn tells, bodies and attack shapes first; Gemini sprites replace them later without changing the rules.
+
+### 12.3 Three bosses (one per daily strain; layers and elements unchanged)
+
+| Strain | Boss | Body | Signature | Layer 1 → 2 → 3 |
+|---|---|---|---|---|
+| Hive Mother | **the Amalgam** (today's body) | organic mass | **Tentacles**: a cracked ring warns 0.9 s where one will rise near the diver; it erupts, locks its aim at the diver 0.4 s, then slams a 120-unit line (2 hearts). It stays 3 s as an obstacle. | one tentacle → two, staggered 0.35 s apart → three in a ring around the diver, slamming clockwise with a gap. Plus one brood release (at most 3 swarmers) per layer. |
+| Sentinel | **the Warden** | armoured hulk | **Charge**: 0.85 s brace with a full-width lane warning, locked for the final 0.5 s. It charges to a fixed endpoint (3 hearts), then is stunned and exposed for 1.3 s. | charge → charge then a ground-pound shockwave ring with a gap (2 hearts) → charge and pound alternating, shorter recovery |
+| Prism Core | **the Lens** | crystal core | **Beam**: a telegraphed line that sweeps 90° over 2 s (2 hearts); between sweeps, a 3-shot crystal fan (1 heart each) | one sweep → sweep then a 5-shot fan → two beams 180° apart, sweeping together |
+
+Contact with any boss costs 2 hearts.
+
+### 12.4 Beefcake Gland rework [Claude]
+- **Problem:** "+1 heart" does nothing you can see, and it gets weaker once hits cost 2–3 hearts.
+- **Sources:**
+  - *Binding of Isaac*: Holy Mantle, a visible shield that blocks one hit.
+  - *Risk of Rain 2*: the Personal Shield Generator, a shield that recharges after a few seconds without taking damage.
+- **New effect:** *A bubble absorbs one hit of any size, then regrows 8 s after it pops* (Lv2: 6 s, Lv3: 4 s).
+  - The bubble is drawn around the diver and pops visibly.
+  - It's worth most against 2–3 heart hits, so it gets better as the bosses do.
+- **Alternative if you prefer plain regen:** +1 heart after 15 s without taking a hit.
+
+### 12.5 Boss build slices
+- **B1 — damage and the boss floor:**
+  - the damage tiers;
+  - no ordinary spawns on the boss floor and no layer-break burst;
+  - the enrage backstop;
+  - the Beefcake bubble;
+  - a hurt flash scaled by hit size.
+  - *Gate:* re-measure balance on 270 runs; the floor-6 death share is expected to move.
+- **B2 — the Amalgam's tentacles** (Hive Mother), with code-drawn rise and slam.
+- **B3 — the Warden** (Sentinel).
+- **B4 — the Lens** (Prism Core).
+- **Art:** a brief for Gemini (three boss bodies, tentacle, telegraph and impact sprites), written in B2.
