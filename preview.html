@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Visual review board</title>
+  <!-- Dev page: every art hook (docs/ART-HOOKS.md) in each of its states, drawn by the game's own code. -->
+  <style>
+    @font-face { font-family: "VT323"; src: url(assets/fonts/vt323.woff2) format("woff2"); }
+    html, body { margin: 0; background: #0B0A1F; color: #C9B8FF; font: 18px/1.2 "VT323", ui-monospace, monospace; }
+    body { padding: 14px; }
+    h1 { margin: 0 0 4px; font-size: 28px; color: #F4F1E8; }
+    .hint { margin: 0 0 16px; color: #8B82B5; }
+    .hook { border: 2px solid #2A2650; padding: 10px; margin: 0 0 14px; }
+    .hook h2 { margin: 0; font-size: 22px; color: #F4F1E8; }
+    .meta { color: #8B82B5; margin: 2px 0 8px; }
+    .tag { display: inline-block; padding: 0 6px; margin-left: 6px; border: 1px solid; font-size: 15px; }
+    .tag.ph { color: #F4E04D; border-color: #F4E04D; }
+    .tag.art { color: #5BE38A; border-color: #5BE38A; }
+    .states { display: flex; flex-wrap: wrap; gap: 10px; }
+    .state { text-align: center; }
+    canvas { display: block; width: 132px; height: 132px; background: #16142E; image-rendering: pixelated; border: 1px solid #2A2650; }
+  </style>
+</head>
+<body>
+  <h1>Visual review board</h1>
+  <p class="hint">Yellow PLACEHOLDER: code-drawn stand-in. Green SPRITE: the art from assets/ is in.</p>
+  <div id="board"></div>
+  <script type="module" src="tools/preview.js"></script>
+</body>
+</html>

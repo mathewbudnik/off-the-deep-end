@@ -588,10 +588,13 @@ function drawRhythm(ctx, world, view) {
 
 // Beefcake Gland's bubble (design 2026-11-01 §12.4): a soft ring around the diver while it is up; while it regrows, a thin
 // arc fills back toward a full ring, so the player can see it coming back.
+const BUBBLE_SHEET = "vfx/bubble"; // art hook (docs/ART-HOOKS.md)
 export function drawBubble(ctx, world) {
   const lvl = world.owned.get(SHIELD_ID) || 0, p = world.player;
   if (!lvl) return;
   const R = 25, cy = p.y - 4;
+  const sheet = getSheet(BUBBLE_SHEET);
+  if (bubbleUp(world) && sheet) { drawSprite(ctx, BUBBLE_SHEET, frameAt(sheet, world.t), p.x, cy); return; } // the art replaces the code-drawn bubble
   ctx.save();
   if (bubbleUp(world)) {
     // 1. Soft oceanic sheen fill

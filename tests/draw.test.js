@@ -528,3 +528,23 @@ test("heartsRow gives the HUD hearts' centre and span (HUD units), so the tutori
     assert.ok(r.y > 20 && r.y < 35);
   }
 });
+
+// Art hook (docs/ART-HOOKS.md): once a "vfx/bubble" sheet is in the manifest, the up bubble is that sprite instead of the
+// placeholder circles; the regrow ring stays a code-drawn meter. Last in this file: loaded sheets stay loaded.
+test("art hook: a vfx/bubble sheet replaces the placeholder circles while the bubble is up", async () => {
+  const { loadAssets } = await import("../src/render/assets.js");
+  const { drawBubble } = await import("../src/render/draw.js");
+  globalThis.Image = class { set src(_) { setTimeout(() => this.onload()); } };
+  globalThis.fetch = async () => ({ ok: true, json: async () => [{ file: "vfx/bubble.png", frameW: 104, frameH: 104, frames: 4, anchor: [52, 52], fps: 6 }] });
+  try { await loadAssets("x/"); } finally { delete globalThis.Image; delete globalThis.fetch; }
+  const calls = [];
+  const ctx = new Proxy({}, { get: (_t, k) => (k in _t ? _t[k] : (...a) => calls.push([k, ...a])), set: (t, k, v) => { t[k] = v; return true; } });
+  const day = buildDay("2026-10-24");
+  const w = createWorld(day, new Map([["beefcake-gland", 1]]), rngFor(day.seedKey, "run"));
+  drawBubble(ctx, w);
+  assert.ok(calls.some((c) => c[0] === "drawImage"), "the sprite is drawn");
+  assert.ok(!calls.some((c) => c[0] === "arc" && c[5] - c[4] >= Math.PI * 2 - 1e-9), "no placeholder ring");
+  calls.length = 0; w.bubbleT = 4;
+  drawBubble(ctx, w);
+  assert.ok(calls.some((c) => c[0] === "arc"), "the regrow ring is still drawn in code");
+});
