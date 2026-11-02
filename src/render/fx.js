@@ -332,11 +332,63 @@ export function fxDraw(ctx, fx, world, layer, rect) {
       if (sh) drawSprite(ctx, "world/fx_death_burst", frameAt(sh, b.age), b.x, b.y);
     }
     for (const b of fx.breaks) { const sh = b.name && getSheet(b.name); if (sh) drawSprite(ctx, b.name, Math.min(sh.frames - 1, frameAt(sh, b.age)), b.x, b.y, { scale: b.scale }); }
-    for (const b of fx.blasts) { // expanding ring with a soft fill; shocks get a second ring
-      const k = b.age / b.life, e = 1 - (1 - k) * (1 - k), r = b.r * (0.3 + 0.7 * e);
-      ctx.globalAlpha = 0.22 * (1 - k); ctx.fillStyle = b.colour; circle(ctx, b.x, b.y, r); ctx.fill();
-      ctx.globalAlpha = 0.9 * (1 - k); ctx.strokeStyle = b.colour; ctx.lineWidth = 1 + 4 * (1 - k); circle(ctx, b.x, b.y, r); ctx.stroke();
-      if (b.kind === "shock" || b.kind === "reaction") { ctx.globalAlpha = 0.5 * (1 - k); ctx.lineWidth = 1.5; circle(ctx, b.x, b.y, r * 0.65); ctx.stroke(); }
+    for (const b of fx.blasts) {
+      const progress = Math.min(1, Math.max(0, b.age / b.life));
+      let drewSprite = false;
+
+      if (b.kind === "blast") {
+        // Heavy fire explosion + expanding shockwave ring (Pocket Boom, explosive props)
+        const shFire = getSheet("world/fx_explosion_fire");
+        const shShock = getSheet("world/fx_shockwave_ring");
+        const scale = Math.max(0.65, (b.r * 2) / (shFire?.frameW || 80));
+        if (shShock) {
+          const sFrame = Math.min(shShock.frames - 1, Math.floor(progress * shShock.frames));
+          drawSprite(ctx, "world/fx_shockwave_ring", sFrame, b.x, b.y, { scale: scale * 1.25 });
+        }
+        if (shFire) {
+          const fFrame = Math.min(shFire.frames - 1, Math.floor(progress * shFire.frames));
+          drawSprite(ctx, "world/fx_explosion_fire", fFrame, b.x, b.y, { scale });
+          drewSprite = true;
+        }
+      } else if (b.kind === "reaction") {
+        // Elemental plasma burst + shockwave
+        const shPlas = getSheet("world/fx_explosion_plasma") ?? getSheet("world/fx_explosion_fire");
+        const shShock = getSheet("world/fx_shockwave_ring");
+        const scale = Math.max(0.65, (b.r * 2) / 80);
+        if (shShock) {
+          const sFrame = Math.min(shShock.frames - 1, Math.floor(progress * shShock.frames));
+          drawSprite(ctx, "world/fx_shockwave_ring", sFrame, b.x, b.y, { scale: scale * 1.25 });
+        }
+        if (shPlas) {
+          const name = getSheet("world/fx_explosion_plasma") ? "world/fx_explosion_plasma" : "world/fx_explosion_fire";
+          const fFrame = Math.min(shPlas.frames - 1, Math.floor(progress * shPlas.frames));
+          drawSprite(ctx, name, fFrame, b.x, b.y, { scale });
+          drewSprite = true;
+        }
+      } else if (b.kind === "shock" || b.kind === "bubble") {
+        // Shockwave ripple ring (quake boots, dash shock, bubble pop)
+        const shShock = getSheet("world/fx_shockwave_ring");
+        if (shShock) {
+          const scale = Math.max(0.6, (b.r * 2) / shShock.frameW);
+          const sFrame = Math.min(shShock.frames - 1, Math.floor(progress * shShock.frames));
+          drawSprite(ctx, "world/fx_shockwave_ring", sFrame, b.x, b.y, { scale });
+          drewSprite = true;
+        }
+      } else if (b.kind === "pop") {
+        const shBurst = getSheet("world/fx_death_burst");
+        if (shBurst) {
+          const fFrame = Math.min(shBurst.frames - 1, Math.floor(progress * shBurst.frames));
+          drawSprite(ctx, "world/fx_death_burst", fFrame, b.x, b.y);
+          drewSprite = true;
+        }
+      }
+
+      if (!drewSprite) {
+        const k = b.age / b.life, e = 1 - (1 - k) * (1 - k), r = b.r * (0.3 + 0.7 * e);
+        ctx.globalAlpha = 0.22 * (1 - k); ctx.fillStyle = b.colour; circle(ctx, b.x, b.y, r); ctx.fill();
+        ctx.globalAlpha = 0.9 * (1 - k); ctx.strokeStyle = b.colour; ctx.lineWidth = 1 + 4 * (1 - k); circle(ctx, b.x, b.y, r); ctx.stroke();
+        if (b.kind === "shock" || b.kind === "reaction") { ctx.globalAlpha = 0.5 * (1 - k); ctx.lineWidth = 1.5; circle(ctx, b.x, b.y, r * 0.65); ctx.stroke(); }
+      }
     }
     ctx.lineCap = "round"; ctx.lineJoin = "round";
     for (const a of fx.arcs) { // a coloured glow under a white core

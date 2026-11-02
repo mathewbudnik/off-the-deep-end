@@ -95,10 +95,44 @@ function drawEffects(ctx, world) {
       ctx.globalAlpha = 0.95; ctx.fillStyle = PALETTE.world.abyss; circle(ctx, fx.x, fx.y, r * 0.28); ctx.fill();
       ctx.globalAlpha = 0.8; ctx.strokeStyle = PALETTE.loot.rare; ctx.lineWidth = 1.5; ctx.stroke();
     } else {
+      // Ground AoE ability zone: undulating organic/plasma puddle with core highlight and vapor droplets
       const r = fx.radius || 40;
-      ctx.globalAlpha = 0.22; ctx.fillStyle = fx.colour || PALETTE.hero.hi; circle(ctx, fx.x, fx.y, r); ctx.fill();
-      ctx.globalAlpha = 0.6; ctx.strokeStyle = fx.colour || PALETTE.hero.hi;
-      ctx.lineWidth = 1.5; ctx.stroke();
+      const col = fx.colour || PALETTE.hero.hi;
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const theta = (i / 16) * Math.PI * 2;
+        const wobble = Math.sin(theta * 3 + world.t * 4) * 2 + Math.cos(theta * 5 - world.t * 3) * 1.5;
+        const curR = r + wobble;
+        const px = fx.x + Math.cos(theta) * curR, py = fx.y + Math.sin(theta) * curR;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.globalAlpha = 0.22; ctx.fillStyle = col; ctx.fill();
+      ctx.globalAlpha = 0.75; ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.stroke();
+
+      // Inner concentrated energy core
+      ctx.beginPath();
+      for (let i = 0; i < 12; i++) {
+        const theta = (i / 12) * Math.PI * 2;
+        const curR = (r * 0.45) + Math.sin(theta * 4 - world.t * 5) * 1.5;
+        const px = fx.x + Math.cos(theta) * curR, py = fx.y + Math.sin(theta) * curR;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.globalAlpha = 0.35; ctx.fillStyle = PALETTE.flash; ctx.fill();
+
+      // Rising vapor bubble droplets
+      for (let i = 0; i < 3; i++) {
+        const bubblePhase = (world.t * 1.8 + i * 0.33) % 1;
+        const bAngle = (i * 2.1) + world.t * 0.5;
+        const bDist = (r * 0.65) * (0.3 + 0.7 * (1 - bubblePhase));
+        const bx = fx.x + Math.cos(bAngle) * bDist, by = fx.y + Math.sin(bAngle) * bDist - bubblePhase * 12;
+        ctx.globalAlpha = 0.6 * (1 - bubblePhase);
+        ctx.fillStyle = PALETTE.flash;
+        ctx.fillRect(bx - 1, by - 1, 2, 2);
+      }
+      ctx.restore();
     }
   }
   ctx.globalAlpha = 1;
@@ -268,15 +302,56 @@ function drawSpecialTell(ctx, world, e, def) {
     }
   } else if (def.ranged) {
     const d = Math.hypot(p.x - e.x, p.y - e.y) || 1;
-    if (d <= def.range * 0.8 && e.fireT < SPIT_TELL) {
+    if (d <= def.range * 1.1 && e.fireT < SPIT_TELL) {
       const k = 1 - e.fireT / SPIT_TELL;
-      ctx.globalAlpha = 0.5 + 0.5 * k; ctx.fillStyle = PALETTE.danger;
-      circle(ctx, e.x + ((p.x - e.x) / d) * (e.radius + 2), e.y + ((p.y - e.y) / d) * (e.radius + 2), 1.5 + 2.5 * k); ctx.fill();
+      const dirX = (p.x - e.x) / d, dirY = (p.y - e.y) / d;
+      const muzzleX = e.x + dirX * (e.radius + 2);
+      const muzzleY = e.y + dirY * (e.radius + 2);
+
+      // Aiming laser line directly to player position
+      ctx.save();
+      ctx.strokeStyle = PALETTE.siren; ctx.lineWidth = 1 + k * 1.5;
+      ctx.globalAlpha = 0.35 + 0.55 * k;
+      ctx.setLineDash([4, 4]); ctx.lineDashOffset = -world.t * 30;
+      ctx.beginPath(); ctx.moveTo(muzzleX, muzzleY); ctx.lineTo(p.x, p.y); ctx.stroke();
+      ctx.restore();
+
+      // Muzzle charge flare and energy spark motes
+      ctx.save();
+      ctx.fillStyle = PALETTE.danger; ctx.globalAlpha = 0.8 + 0.2 * k;
+      ctx.fillRect(muzzleX - (1.5 + k * 2), muzzleY - (1.5 + k * 2), 3 + k * 4, 3 + k * 4);
+      ctx.fillStyle = PALETTE.pureWhite;
+      ctx.fillRect(muzzleX - 1, muzzleY - 1, 2, 2);
+
+      // Contracting energy sparks
+      ctx.fillStyle = PALETTE.loot.rare;
+      for (let i = 0; i < 4; i++) {
+        const moteAngle = world.t * 8 + (i * Math.PI) / 2;
+        const moteDist = (1 - k) * 12 + 2;
+        const mx = muzzleX + Math.cos(moteAngle) * moteDist;
+        const my = muzzleY + Math.sin(moteAngle) * moteDist;
+        ctx.globalAlpha = 0.5 + 0.5 * k;
+        ctx.fillRect(mx - 1, my - 1, 2, 2);
+      }
+      ctx.restore();
     }
   } else if (def.burst && e.burstT < def.burst.windup) {
     const k = 1 - e.burstT / def.burst.windup;
-    ctx.globalAlpha = 0.5 + 0.5 * Math.sin(world.t * 40); ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2;
-    circle(ctx, e.x, e.y, e.radius * (1 + 0.3 * k) + 4); ctx.stroke();
+    // 8-directional danger quills/spikes extending outward along projectile paths
+    ctx.save();
+    ctx.strokeStyle = PALETTE.siren; ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.5 + 0.5 * Math.sin(world.t * 30);
+    const quillInner = e.radius + 2;
+    const quillOuter = e.radius + 6 + 10 * k;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      const cosA = Math.cos(a), sinA = Math.sin(a);
+      ctx.beginPath();
+      ctx.moveTo(e.x + cosA * quillInner, e.y + sinA * quillInner);
+      ctx.lineTo(e.x + cosA * quillOuter, e.y + sinA * quillOuter);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
   ctx.restore();
 }
@@ -309,7 +384,36 @@ function drawEnemy(ctx, world, e) {
   if (depthFor(world.tier, world.endless).dark >= OUTLINE_DARK) { // the dark swallows silhouettes: a 1 px rim in the mutant's own colour
     ctx.strokeStyle = def.colour; ctx.lineWidth = 1; circle(ctx, e.x, e.y, e.radius + 1); ctx.stroke();
   }
-  if (special) { ctx.globalAlpha = 0.9; ctx.strokeStyle = def.colour; ctx.lineWidth = 2; circle(ctx, e.x, e.y, e.radius * swell + 2); ctx.stroke(); ctx.globalAlpha = 1; }
+  if (def.ranged) {
+    // Underfoot tactical target reticle: 4 rotating corner brackets
+    ctx.save();
+    ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 1.5;
+    ctx.globalAlpha = 0.65 + 0.25 * Math.sin(world.t * 6);
+    const r = e.radius + 4, ang = world.t * 1.5;
+    for (let i = 0; i < 4; i++) {
+      const a = ang + (i * Math.PI) / 2;
+      const cosA = Math.cos(a), sinA = Math.sin(a);
+      const px = e.x + cosA * r, py = e.y + sinA * r;
+      ctx.beginPath();
+      ctx.moveTo(px - sinA * 3, py + cosA * 3);
+      ctx.lineTo(px + sinA * 3, py - cosA * 3);
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else if (def.burst) {
+    // Pulsing warning marks for burst enemies
+    ctx.save();
+    ctx.strokeStyle = def.colour; ctx.lineWidth = 1.5;
+    ctx.globalAlpha = 0.5 + 0.3 * Math.sin(world.t * 5);
+    const r = e.radius * swell + 3;
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3 + world.t;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, r, a - 0.2, a + 0.2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   if (e.boss && !e.boss.dead) drawBossLayer(ctx, world, e);
   if (e.mode === "windup" && def.lunge) { // the locked lunge path: runway with chevron indicators
     const k = 1 - e.modeT / def.lunge.windup, len = def.lunge.speed * def.lunge.time + def.lunge.cone;
@@ -487,16 +591,54 @@ function drawRhythm(ctx, world, view) {
 export function drawBubble(ctx, world) {
   const lvl = world.owned.get(SHIELD_ID) || 0, p = world.player;
   if (!lvl) return;
-  const R = 17;
+  const R = 25, cy = p.y - 4;
   ctx.save();
-  ctx.strokeStyle = PALETTE.loot.rare; ctx.fillStyle = PALETTE.loot.rare;
   if (bubbleUp(world)) {
-    ctx.globalAlpha = 0.14; ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, Math.PI * 2); ctx.fill();
-    ctx.globalAlpha = 0.65; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, Math.PI * 2); ctx.stroke();
-    ctx.globalAlpha = 0.8; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, R - 4, -2.4, -1.7); ctx.stroke(); // the shine
+    // 1. Soft oceanic sheen fill
+    ctx.globalAlpha = 0.22; ctx.fillStyle = PALETTE.loot.rare;
+    ctx.beginPath(); ctx.arc(p.x, cy, R, 0, Math.PI * 2); ctx.fill();
+
+    // 2. Outer cryo glow
+    ctx.globalAlpha = 0.45; ctx.lineWidth = 3.5; ctx.strokeStyle = PALETTE.fx?.cryo || PALETTE.loot.rare;
+    ctx.beginPath(); ctx.arc(p.x, cy, R, 0, Math.PI * 2); ctx.stroke();
+
+    // 3. Crisp surface boundary ring
+    ctx.globalAlpha = 0.85; ctx.lineWidth = 1.8; ctx.strokeStyle = PALETTE.hero.main;
+    ctx.beginPath(); ctx.arc(p.x, cy, R, 0, Math.PI * 2); ctx.stroke();
+
+    // 4. Specular reflection glint (top left arc)
+    ctx.globalAlpha = 0.9; ctx.lineWidth = 2.2; ctx.strokeStyle = PALETTE.pureWhite;
+    ctx.beginPath(); ctx.arc(p.x, cy, R - 3, -2.4, -1.5); ctx.stroke();
+
+    // 5. Secondary bottom-right sheen
+    ctx.globalAlpha = 0.5; ctx.lineWidth = 1.2; ctx.strokeStyle = PALETTE.loot.rare;
+    ctx.beginPath(); ctx.arc(p.x, cy, R - 3, 0.7, 1.4); ctx.stroke();
+
+    // 6. Orbiting shimmer micro-pearls
+    const t = world.t || 0;
+    const o1 = t * 2.5;
+    ctx.fillStyle = PALETTE.pureWhite; ctx.globalAlpha = 0.85;
+    ctx.beginPath(); ctx.arc(p.x + Math.cos(o1) * (R - 1), cy + Math.sin(o1) * (R - 1), 1.8, 0, Math.PI * 2); ctx.fill();
+    const o2 = o1 + Math.PI;
+    ctx.fillStyle = PALETTE.hero.main; ctx.globalAlpha = 0.7;
+    ctx.beginPath(); ctx.arc(p.x + Math.cos(o2) * (R - 1), cy + Math.sin(o2) * (R - 1), 1.4, 0, Math.PI * 2); ctx.fill();
   } else {
-    const k = 1 - world.bubbleT / SHIELD_REGROW[Math.min(3, lvl) - 1];
-    ctx.globalAlpha = 0.3; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, R, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2 * 0.999); ctx.stroke();
+    const k = Math.min(1, Math.max(0, 1 - world.bubbleT / SHIELD_REGROW[Math.min(3, lvl) - 1]));
+    const startAngle = -Math.PI / 2;
+    const sweep = k * Math.PI * 2 * 0.96;
+    // Soft guide track
+    ctx.strokeStyle = PALETTE.loot.rare; ctx.globalAlpha = 0.2; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(p.x, cy, R, 0, Math.PI * 2 * 0.96); ctx.stroke();
+
+    // Bright charging arc
+    ctx.strokeStyle = PALETTE.hero.main; ctx.globalAlpha = 0.85; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(p.x, cy, R, startAngle, startAngle + sweep); ctx.stroke();
+
+    // Leading spark at charging tip
+    const headAngle = startAngle + sweep;
+    const hx = p.x + Math.cos(headAngle) * R, hy = cy + Math.sin(headAngle) * R;
+    ctx.fillStyle = PALETTE.pureWhite; ctx.globalAlpha = 0.95;
+    ctx.fillRect(hx - 1.5, hy - 1.5, 3, 3);
   }
   ctx.restore();
 }
@@ -690,7 +832,25 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   }
   const ds = getSheet("hero/hero_drone_companion");
   for (const h of world.helpers) {
-    if (!ds || !drawSprite(ctx, "hero/hero_drone_companion", frameAt(ds, world.t), h.x, h.y, { scale: 1 })) {
+    // 1. Dark ground drop shadow
+    ctx.save();
+    ctx.globalAlpha = 0.42; ctx.fillStyle = PALETTE.world.abyss;
+    ctx.translate(h.x, h.y + 11); ctx.scale(1, 0.42);
+    circle(ctx, 0, 0, 7); ctx.fill();
+    ctx.restore();
+
+    // 2. Trailing cavitation wake bubbles
+    const flip = (h.vx ?? 0) < 0;
+    if (Math.sin(world.t * 25 + (h.id || 0)) > 0.2) {
+      const exhaustX = h.x + (flip ? 9 : -9), exhaustY = h.y + 2;
+      ctx.save();
+      ctx.fillStyle = PALETTE.hero.main; ctx.globalAlpha = 0.65;
+      circle(ctx, exhaustX, exhaustY, 1.2); ctx.fill();
+      ctx.restore();
+    }
+
+    // 3. High-contrast drone sprite with thruster exhaust flame and flight direction flip
+    if (!ds || !drawSprite(ctx, "hero/hero_drone_companion", frameAt(ds, world.t), h.x, h.y, { flip, scale: 1 })) {
       ctx.fillStyle = PALETTE.hero.hi; circle(ctx, h.x, h.y, 4); ctx.fill();
     }
   }
