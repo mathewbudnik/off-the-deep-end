@@ -3,6 +3,7 @@
 // The hero is drawn by hero.js (layered suit, or a mint circle without art);
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
 import { ARENA, SHIELD_ID, SHIELD_REGROW, bubbleUp } from "../world.js";
+import { lowHeartActive } from "../augments.js";
 import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER, BUILD_END, phaseAt } from "../waves.js";
 import { formatTime } from "../ui/lab.js";
 import { CHALLENGE_DEFS, EVENT_MAX } from "../challenges.js";
@@ -761,6 +762,24 @@ function drawRhythm(ctx, world, view) {
 
 // Beefcake Gland's bubble (design 2026-11-01 §12.4): a soft ring around the diver while it is up; while it regrows, a thin
 // arc fills back toward a full ring, so the player can see it coming back.
+// The low-heart fury aura: while Desperado Dose or Last Gasp Glory is active, the diver visibly burns. Placeholder: two
+// heart-red rings pulsing at 2 Hz (heart red, not danger yellow: it is the player's own buff). Art hook "vfx/fury".
+const FURY_SHEET = "vfx/fury";
+export function drawFury(ctx, world) {
+  const p = world.player;
+  if (!lowHeartActive(world.owned, p.hp)) return;
+  const sheet = getSheet(FURY_SHEET);
+  if (sheet) { drawSprite(ctx, FURY_SHEET, frameAt(sheet, world.t), p.x, p.y - 4); return; }
+  const pulse = 0.5 + 0.5 * Math.sin((world.t || 0) * Math.PI * 4);
+  ctx.save();
+  ctx.strokeStyle = PALETTE.heart.full;
+  ctx.globalAlpha = 0.35 + 0.35 * pulse; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(p.x, p.y - 4, 20 + 3 * pulse, 0, Math.PI * 2); ctx.stroke();
+  ctx.globalAlpha = 0.2 * (1 - pulse); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(p.x, p.y - 4, 28 + 6 * pulse, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
+
 const BUBBLE_SHEET = "vfx/bubble"; // art hook (docs/ART-HOOKS.md)
 export function drawBubble(ctx, world) {
   const lvl = world.owned.get(SHIELD_ID) || 0, p = world.player;
@@ -1044,6 +1063,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   }
   drawHero(ctx, world);
   drawBubble(ctx, world);
+  drawFury(ctx, world);
   if (fx) fxDraw(ctx, fx, world, "over");
   if (pool) pool.draw(ctx);
   ctx.restore();

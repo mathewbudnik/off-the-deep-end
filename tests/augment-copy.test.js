@@ -91,7 +91,7 @@ test("cardLine: every item shows the numbers it really uses, current→next whil
   assert.equal(cardLine("overcharged-spleen", 0), "+30% damage, +10% fire rate");
   assert.equal(cardLine("fizzy-legs", 0), "-15% dash cooldown");
   // the condition stays visible, and its numbers level too
-  assert.equal(cardLine("desperado-dose", 1), "Lv1→Lv2: +30→48% damage at 2 hearts or less");
+  assert.equal(cardLine("desperado-dose", 1), "Lv1→Lv2: +100→160% damage, +30→48% fire rate at 2 hearts or less");
   // the playtest reports: heal thresholds, per-kill scaling, capped slow
   assert.match(cardLine("fountain-fangs", 0), /Every 8 kills: \+1 heart/);
   assert.match(cardLine("fountain-fangs", 2), /Every 5→4 kills/);

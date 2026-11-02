@@ -529,6 +529,24 @@ test("heartsRow gives the HUD hearts' centre and span (HUD units), so the tutori
   }
 });
 
+test("the low-heart fury aura (placeholder ring) shows only while Desperado or Last Gasp is actually active", async () => {
+  const { drawFury } = await import("../src/render/draw.js");
+  const arcs = (owned, hp) => {
+    const calls = [];
+    const ctx = new Proxy({}, { get: (_t, k) => (k in _t ? _t[k] : (...a) => calls.push([k, ...a])), set: (t, k, v) => { t[k] = v; return true; } });
+    const day = buildDay("2026-10-24");
+    const w = createWorld(day, new Map(owned), rngFor(day.seedKey, "run"));
+    w.player.hp = hp;
+    drawFury(ctx, w);
+    return calls.filter((c) => c[0] === "arc").length;
+  };
+  assert.ok(arcs([["desperado-dose", 1]], 2) > 0, "Desperado at 2 hearts");
+  assert.equal(arcs([["desperado-dose", 1]], 3), 0, "not at 3");
+  assert.ok(arcs([["last-gasp-glory", 1]], 1) > 0, "Last Gasp at 1 heart");
+  assert.equal(arcs([["last-gasp-glory", 1]], 2), 0);
+  assert.equal(arcs([], 1), 0, "no item, no aura");
+});
+
 // Art hook (docs/ART-HOOKS.md): once a "vfx/bubble" sheet is in the manifest, the up bubble is that sprite instead of the
 // placeholder circles; the regrow ring stays a code-drawn meter. Last in this file: loaded sheets stay loaded.
 test("art hook: a vfx/bubble sheet replaces the placeholder circles while the bubble is up", async () => {

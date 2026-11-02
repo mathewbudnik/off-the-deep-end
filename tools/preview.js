@@ -1,7 +1,7 @@
 // The visual review board (preview.html): every art hook from docs/ART-HOOKS.md, in each of its states, drawn by the game's
 // own code. A hook shows its placeholder until its sheet is in assets/manifest.json, then the sprite. Add a row per new hook.
 import { loadAssets, getSheet, drawSprite, frameAt } from "../src/render/assets.js";
-import { drawBubble } from "../src/render/draw.js";
+import { drawBubble, drawFury } from "../src/render/draw.js";
 import { drawHero } from "../src/render/hero.js";
 import { createWorld } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
@@ -29,17 +29,14 @@ const HOOKS = [
     draw: (ctx, w) => { drawHero(ctx, w); drawBubble(ctx, w); },
   },
   {
-    sheet: "vfx/fury", title: "Low-heart fury aura", spec: "104×104 · anchor 52,52 · looping 8 fps · 4 units above diver",
+    sheet: "vfx/fury", title: "Low-heart fury (Desperado / Last Gasp)", spec: "104×104 · anchor 52,52 · looping 8 fps · 4 units above the diver's centre",
     owned: [["desperado-dose", 1]],
     states: [
       { label: "active: 2 hearts", set: (w) => { w.player.hp = 2; } },
       { label: "active: 1 heart", set: (w) => { w.player.hp = 1; } },
+      { label: "off: 3 hearts", set: (w) => { w.player.hp = 3; } },
     ],
-    draw: (ctx, w) => {
-      drawHero(ctx, w);
-      const s = getSheet("vfx/fury");
-      if (s) drawSprite(ctx, "vfx/fury", frameAt(s, w.t), w.player.x, w.player.y - 4);
-    },
+    draw: (ctx, w) => { drawHero(ctx, w); drawFury(ctx, w); },
   },
   {
     sheet: "vfx/fx_dash_burst", title: "Cavitation hydro-jet dash", spec: "48×48 · anchor 24,24 · 6 frames at 12 fps",

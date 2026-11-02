@@ -46,7 +46,8 @@ export const AUGMENTS = [
   kill("pocket-boom", "Pocket Boom", "common", "💣", "Kills pop a small blast", { effect: "explode", radius: 40, dmgMult: 0.6 }),
   dash("skid-marks", "Skid Marks", "common", "🛞", "Dashing leaves a burning streak", { effect: "trail", dps: 4, dur: 2 }),
   scale("bloodlust-meter", "Bloodlust Meter", "common", "🩸", "+1% damage per kill", "kill", { damagePct: 0.01 }, 150),
-  cond("desperado-dose", "Desperado Dose", "common", "💉", "+30% damage at 2 hearts or less", "heartsAtMost", 2, { damagePct: 0.3 }),
+  // Low-heart payoffs are big on purpose (Mathew, 2026-11-01): at 1-2 hearts one heavy hit ends the run.
+  cond("desperado-dose", "Desperado Dose", "common", "💉", "Double damage, faster fire at 2 hearts", "heartsAtMost", 2, { damagePct: 1, fireRatePct: 0.3 }),
 
   // ---- rare ----
   hit("prism-splitter", "Prism Splitter", "rare", "🔱", "Hits release two weak shards", { effect: "split", n: 2, dmgMult: 0.4 }),
@@ -73,7 +74,7 @@ export const AUGMENTS = [
   dash("phase-stomp", "Phase Stomp", "prismatic", "💥", "Dashing unleashes a giant shockwave", { effect: "shockwave", radius: 140, dmgMult: 3 }),
   scale("level-up-lunacy", "Level-Up Lunacy", "prismatic", "📈", "+3% damage per level", "level", { damagePct: 0.03 }, 30),
   scale("kill-spree-fever", "Kill Spree Fever", "prismatic", "🌪️", "+0.5% fire rate per kill", "kill", { fireRatePct: 0.005 }, 200),
-  cond("last-gasp-glory", "Last Gasp Glory", "prismatic", "☠️", "+60% damage, +15% crit on your last heart", "heartsAtMost", 1, { damagePct: 0.6, crit: 0.15 }),
+  cond("last-gasp-glory", "Last Gasp Glory", "prismatic", "☠️", "Huge damage, crit and speed on last heart", "heartsAtMost", 1, { damagePct: 1.5, crit: 0.3, speedPct: 0.3 }),
 
   // ---- mythic ----
   hit("echo-of-violence", "Echo of Violence", "mythic", "🔁", "Every hit lands twice", { effect: "doubleHit", dmgMult: 1 }),
@@ -88,6 +89,10 @@ export const getAugment = (id) => BY_ID.get(id);
 
 const KEYS = ["damagePct", "fireRatePct", "crit", "critMult", "maxHp", "speedPct", "dashCdPct"];
 const round = (x) => Math.round(x * 1e9) / 1e9;
+
+// True while an owned low-heart item (heartsAtMost: Desperado Dose, Last Gasp Glory) is active: the fury aura's signal.
+export const lowHeartActive = (owned, hearts) =>
+  [...owned.keys()].some((id) => { const a = BY_ID.get(id); return a?.kind === "conditional" && a.when === "heartsAtMost" && hearts <= a.value; });
 
 export function buildStats(owned, playerLevel, ctx = {}) {
   const sum = Object.fromEntries(KEYS.map((k) => [k, 0]));

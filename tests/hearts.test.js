@@ -166,6 +166,23 @@ test("hearts: Desperado Dose is active at 2 hearts or fewer, Last Gasp Glory at 
   assert.equal(dmg("glass-cannon-heart", 4), 10);
 });
 
+// Low-heart payoffs (Mathew, 2026-11-01): playing at 1-2 hearts must be worth it, and with 2-heart hits it is deadlier
+// than ever, so the reward goes past Isaac's Whore of Babylon or Dark Souls' Red Tearstone Ring.
+test("hearts: Desperado Dose doubles damage and adds 30% fire rate at 2 hearts or fewer", () => {
+  const st = (hearts) => buildStats(new Map([["desperado-dose", 1]]), 1, { hearts, hpFrac: hearts / 5 });
+  assert.equal(st(2).damage, 20);
+  assert.equal(st(2).fireRate, 3.9); // 3 shots/s +30%
+  assert.equal(st(3).damage, 10);
+});
+
+test("hearts: Last Gasp Glory gives +150% damage, +30% crit and +30% speed on the last heart", () => {
+  const st = (hearts) => buildStats(new Map([["last-gasp-glory", 1]]), 1, { hearts, hpFrac: hearts / 5 });
+  assert.equal(st(1).damage, 25);
+  assert.equal(st(1).crit, 0.05 + 0.3);
+  assert.equal(st(1).speed, 140 * 1.3);
+  assert.equal(st(2).damage, 10);
+});
+
 test("hearts: dying at 0 hearts sets state dead", () => {
   const w = quiet();
   w.player.hp = 1;
