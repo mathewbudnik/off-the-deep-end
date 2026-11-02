@@ -52,6 +52,9 @@ export function playHurt() { activeMusicInstance?.playHurt(); }
 // A blast or reaction: a low boom that briefly ducks the music under it.
 export function playBoom() { activeMusicInstance?.playBoom(); }
 export function playStamp() { activeMusicInstance?.playStamp?.(); }
+export function playDash() { activeMusicInstance?.playDash?.(); }
+export function playLayerBreak() { activeMusicInstance?.playLayerBreak?.(); }
+export function playShoot(weaponId = "dart") { activeMusicInstance?.playShoot?.(weaponId); }
 
 // True when a sound may play: at least `gap` seconds since the last one (all times in seconds).
 export function soundThrottle(last, now, gap = 0.05) {
@@ -77,7 +80,7 @@ export function createMusic(src = "audio/theme.m4a") {
   let duckT = Infinity;
 
   // Web Audio and the element are created lazily on the first gesture.
-  let audioCtx = null, musicBus = null, sfxBus = null, audio = null, lastBlipAt = -Infinity;
+  let audioCtx = null, musicBus = null, sfxBus = null, audio = null, lastBlipAt = -Infinity, lastShotBlipAt = -Infinity;
   let playing = false; // play() has resolved
   let listening = false;
   let applied = -1; // last gain/volume written, to skip redundant writes
@@ -244,6 +247,24 @@ export function createMusic(src = "audio/theme.m4a") {
     playCrit() { this.blip({ type: "sine", from: 740, to: 1480, peak: 0.07, duration: 0.09 }); },
     playBoom() { this.blip({ type: "sawtooth", from: 160, to: 38, peak: 0.12, duration: 0.22, force: true }); this.duck(0.5, 0.3); }, // force: never swallowed by the blip throttle
     playStamp() { this.blip({ type: "square", from: 95, to: 42, peak: 0.14, duration: 0.11, force: true }); }, // a rubber stamp landing on paper
+    playDash() { this.blip({ type: "sine", from: 280, to: 120, peak: 0.14, duration: 0.16, force: true }); }, // water surge whoosh
+    playLayerBreak() { this.blip({ type: "sawtooth", from: 180, to: 42, peak: 0.22, duration: 0.35, force: true }); this.duck(0.7, 0.45); }, // boss layer shatter crunch
+    playShoot(weapon = "dart") {
+      if (!audioCtx || !sfxBus || muted || !unlocked()) return;
+      const now = audioCtx.currentTime;
+      const minGap = weapon.includes("rifle") ? 0.05 : 0.08;
+      if (!soundThrottle(lastShotBlipAt, now, minGap)) return;
+      lastShotBlipAt = now;
+      if (weapon.includes("shotgun")) {
+        this.blip({ type: "sawtooth", from: 140, to: 42, peak: 0.10, duration: 0.13, force: true });
+      } else if (weapon.includes("rifle")) {
+        this.blip({ type: "sawtooth", from: 540, to: 280, peak: 0.05, duration: 0.06, force: true });
+      } else if (weapon.includes("pistol")) {
+        this.blip({ type: "square", from: 380, to: 160, peak: 0.07, duration: 0.08, force: true });
+      } else {
+        this.blip({ type: "triangle", from: 420, to: 220, peak: 0.05, duration: 0.05, force: true });
+      }
+    },
     blip(v) {
       if (!audioCtx || !sfxBus || muted || !unlocked()) return;
       const now = audioCtx.currentTime;

@@ -33,7 +33,7 @@ import { createCamera, updateCamera, worldToScreen } from "./render/camera.js";
 import { podPos } from "./pods.js";
 import { hash, mulberry } from "./rng.js";
 import { freezeForFrame, shakeFor, critShakeFor, shakeOffset } from "./render/feel.js";
-import { createMusic, playHit, playKill, playCrit, playHurt, playBoom, playStamp } from "./audio.js";
+import { createMusic, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playLayerBreak, playShoot } from "./audio.js";
 
 const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -275,7 +275,7 @@ function showBanner(id) {
 
 // ---- frame loop ----
 let fx = null, cam = null, fxFor = null, shakeRng = null, freeze = { until: 0, lastAt: -1 }, shake = null;
-let lastHurtT = -Infinity, lastCritShakeAt = -Infinity;
+let lastHurtT = -Infinity, lastCritShakeAt = -Infinity, lastShotN = 0;
 let lastMusic = performance.now();
 function musicTick(now) {
   const dt = Math.min(0.1, (now - lastMusic) / 1000);
@@ -291,7 +291,7 @@ function frame(dt) {
   if (!w) return;
   if (fxFor !== w) {
     freeze = { until: 0, lastAt: -1 };
-    shake = null; lastHurtT = w.lastHurtT; lastCritShakeAt = -Infinity;
+    shake = null; lastHurtT = w.lastHurtT; lastCritShakeAt = -Infinity; lastShotN = w.shotN;
     pool = new NumberPool(mulberry(hash(w.day.seedKey + "|numbers")));
     fx = createFx(hash(w.day.seedKey + "|fx")); cam = createCamera(w); shakeRng = mulberry(hash(w.day.seedKey + "|shake")); fxFor = w;
   }
@@ -312,6 +312,12 @@ function frame(dt) {
       if (cs.amp > left) shake = { ...cs, at: now };
     }
   }
+  if (w.shotN > lastShotN) {
+    playShoot(w.shotSpec?.weaponId || "dart");
+    lastShotN = w.shotN;
+  }
+  if (w.events.layerBreak.length) playLayerBreak();
+  if (w.events.dash?.length) playDash();
   if (w.events.blasts?.some((b) => b.kind !== "arc")) playBoom(); // area hits boom (and duck the music) before the blips
   if (w.events.hurt.length) playHurt(); // first, so the shared blip throttle never silences it; read (like the freeze above) before fxEvents drains the hurt events
   if (w.events.damage.some((ev) => ev.crit)) playCrit(); // one combat sound per frame: crit over kill over hit

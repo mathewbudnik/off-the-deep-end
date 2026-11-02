@@ -56,7 +56,10 @@ async function boot(t, sim = false) {
       export const playCrit = () => globalThis.__mainFeel.sounds.push("crit");
       export const playHurt = () => globalThis.__mainFeel.sounds.push("hurt");
       export const playBoom = () => globalThis.__mainFeel.sounds.push("boom");
-      export const playStamp = () => {};`],
+      export const playStamp = () => {};
+      export const playDash = () => {};
+      export const playLayerBreak = () => {};
+      export const playShoot = () => {};`],
     [url("render/draw.js"), `export * from ${JSON.stringify(url("render/draw.js?real"))};
       export function draw(...args) { globalThis.__mainFeel.renders.push(args); }
       export function drawStick() {}`],

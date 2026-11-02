@@ -553,6 +553,7 @@ function drawHearts(ctx, world, fx) {
 }
 
 const HUD_TEXT_Y = 11; // the countdown bar fills y 4-9 and the text has a 1 px outline, so start below it
+const bossGhostState = new WeakMap();
 
 function drawHud(ctx, world, fx) {
   const p = world.player;
@@ -577,6 +578,21 @@ function drawHud(ctx, world, fx) {
       flesh: PALETTE.siren,               // siren red fire/plasma weakness
       swarm: PALETTE.element.cryo,        // cryo blue shield/gravity weakness
     };
+    let ghost = bossGhostState.get(boss);
+    if (!ghost || ghost.phase !== cur) {
+      ghost = { phase: cur, frac, lag: frac, timer: 0, lastT: world.t };
+      bossGhostState.set(boss, ghost);
+    }
+    const dt = Math.max(0, Math.min(0.1, world.t - (ghost.lastT ?? world.t)));
+    ghost.lastT = world.t;
+    if (frac < ghost.frac) {
+      ghost.lag = Math.max(ghost.frac, ghost.lag);
+      ghost.timer = 0.35;
+    }
+    ghost.frac = frac;
+    if (ghost.timer > 0) ghost.timer -= dt;
+    else if (ghost.lag > frac) ghost.lag = Math.max(frac, ghost.lag - dt * 0.8);
+
     for (let i = 0; i < 3; i++) { // one segment per layer: spent layers are empty, the current one drains, later ones wait full and dim
       const x = bossSegmentX(i, seg, gap);
       const lType = layers[i] || "flesh";
@@ -586,6 +602,11 @@ function drawHud(ctx, world, fx) {
       if (i < cur) continue;
       const w = seg * (i === cur ? frac : 1);
       ctx.globalAlpha = i === cur ? 1 : 0.4;
+      if (i === cur && ghost.lag > frac) {
+        const gw = seg * ghost.lag;
+        ctx.fillStyle = PALETTE.danger;
+        ctx.fillRect(x + w, 58, gw - w, 8);
+      }
       ctx.fillStyle = col; ctx.fillRect(x, 58, w, 8);
       ctx.fillStyle = PALETTE.flash; ctx.globalAlpha = (i === cur ? 0.3 : 0.15);
       ctx.fillRect(x, 58, w, 2);
