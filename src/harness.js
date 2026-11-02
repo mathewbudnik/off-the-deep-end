@@ -16,6 +16,9 @@ import { ARENA, refreshStats } from "./world.js";
 import { CHALLENGE_DEFS } from "./challenges.js";
 import { ENEMY_TYPES, FINAL_TIER } from "./waves.js";
 import { counterIds, linkedIds } from "./offers.js";
+import { TENTACLE } from "./tentacles.js";
+import { WARDEN } from "./warden.js";
+import { LENS } from "./lens.js";
 
 const REEL_SECONDS = 3; // estimated menu time per reel pick, for the session estimate
 const NEAR = 220, CROWD = 70, CROWD_N = 4, GOAL_WEIGHT = 1.2;
@@ -38,7 +41,9 @@ function goal(world, podWant) {
   return null;
 }
 
-// Sidestep: for each enemy shot heading at the player, push sideways away from its path; for an aiming or firing eel, or a winding-up lunger, step off its line.
+// Sidestep: for each enemy shot heading at the player, push sideways away from its path; for an aiming or firing eel, a
+// winding-up lunger, a tentacle or the Warden's lane, step off its line; for the Warden's pound, make for the gap; for the
+// Lens's sweep, get past the end of its arc. The bot reads the same tells a player sees.
 function dodge(world) {
   const p = world.player;
   let dx = 0, dy = 0, urgent = false;
@@ -52,19 +57,43 @@ function dodge(world) {
     dx += sx * (1 - t / DODGE_LOOK); dy += sy * (1 - t / DODGE_LOOK);
     if (t < 0.15) urgent = true;
   }
+  const lines = [];
   for (const e of world.enemies) { // eel beams and lunger wind-ups: a locked line to step off
     const def = ENEMY_TYPES[e.type];
     const line = def?.beam && (e.mode === "aim" || e.mode === "beam") ? { ux: e.bx, uy: e.by, len: def.beam.length, now: e.mode === "beam" }
       : def?.lunge && (e.mode === "windup" || e.mode === "lunge") ? { ux: e.lx, uy: e.ly, len: def.lunge.speed * def.lunge.time + def.lunge.cone, now: e.mode === "lunge" } : null;
-    if (!line) continue;
-    const px = p.x - e.x, py = p.y - e.y, along = px * line.ux + py * line.uy, side = px * line.uy - py * line.ux;
-    if (along < 0 || along > line.len || Math.abs(side) > BEAM_MARGIN) continue;
+    if (line) lines.push({ x: e.x, y: e.y, margin: BEAM_MARGIN, ...line });
+    const w = e.warden; // the Warden's lane, as wide as the boss
+    if (w && (w.phase === "brace" || w.phase === "charge")) lines.push({ x: e.x, y: e.y, ux: w.dx, uy: w.dy, len: WARDEN.chargeLen + e.radius, margin: e.radius + BEAM_MARGIN, now: w.phase === "charge" });
+    if (w?.phase === "pound") { // head for the ring's gap, a little outside the boss; dash through the ring as it arrives
+      const gx = e.x + Math.cos(w.gapAngle) * (e.radius + 40), gy = e.y + Math.sin(w.gapAngle) * (e.radius + 40), gd = Math.hypot(gx - p.x, gy - p.y) || 1;
+      dx += ((gx - p.x) / gd) * 1.5; dy += ((gy - p.y) / gd) * 1.5;
+      const r = Math.max(0, (w.t - WARDEN.poundWindup) / WARDEN.ringTime) * WARDEN.ringMax, arrive = (Math.hypot(p.x - e.x, p.y - e.y) - r) / (WARDEN.ringMax / WARDEN.ringTime);
+      if (!w.hit && w.t >= WARDEN.poundWindup && arrive > -0.05 && arrive < 0.12) urgent = true;
+    }
+    const l = e.lens; // the Lens's sweep: get ahead of the beam and past the end of its arc, or out of its reach
+    if (l && (l.phase === "tell" || l.phase === "sweep")) {
+      const px = p.x - e.x, py = p.y - e.y, d = Math.hypot(px, py) || 1, sign = Math.sign(l.to - l.from);
+      if (d < LENS.length + BEAM_MARGIN && [0, Math.PI].slice(0, l.beams.length).some((off) => sign * angleTo(l.beams[0] + off, Math.atan2(py, px)) >= -0.2)) {
+        dx += (-py / d) * sign * 1.5 + (px / d); dy += (px / d) * sign * 1.5 + (py / d);
+        if (l.phase === "sweep") urgent = true;
+      }
+    }
+  }
+  for (const t of world.tentacles ?? []) // a tentacle's aim and slam: its line
+    if (t.phase === "aim" || t.phase === "slam") lines.push({ x: t.x, y: t.y, ux: t.dx, uy: t.dy, len: TENTACLE.length, margin: BEAM_MARGIN,
+      now: t.phase === "slam" || t.t > TENTACLE.warn + TENTACLE.aim - 0.12 }); // dash just as it comes down
+  for (const line of lines) {
+    const px = p.x - line.x, py = p.y - line.y, along = px * line.ux + py * line.uy, side = px * line.uy - py * line.ux;
+    if (along < 0 || along > line.len || Math.abs(side) > line.margin) continue;
     const k = side >= 0 ? 1 : -1;
     dx += line.uy * k * 1.5; dy += -line.ux * k * 1.5;
     if (line.now) urgent = true;
   }
   return { dx, dy, urgent };
 }
+// The signed angle from a to b, in (-π, π].
+const angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 // Kite: flee the weighted centroid of nearby enemies, drift toward the arena centre, sidestep shots and beams, dash when crowded or about to be hit (aim is automatic).
 export function autopilot(world, podWant = null) {

@@ -62,10 +62,13 @@ export function tickTentacles(world, dt, { hurt, spawn }) {
     if (ph === "slam" && !t.hit && onLine(t, p)) { t.hit = true; hurt(world, TENTACLE.hearts, { x: t.x, y: t.y }); }
   }
   world.tentacles = world.tentacles.filter((t) => t.phase !== "gone");
+  boss.busy = world.tentacles.some((t) => t.phase === "warn" || t.phase === "aim"); // it roots while it summons, like Illaoi
 }
 
 // A layer break: every live tentacle is cancelled, and the next cycle waits a 1 s reset.
 export function cancelTentacles(world) {
   world.tentacles = [];
+  const boss = world.enemies.find((e) => e.type === "boss" && e.boss?.strainId === "hive_mother");
+  if (boss) boss.busy = false;
   world.tentacleT = TENTACLE.afterBreak;
 }

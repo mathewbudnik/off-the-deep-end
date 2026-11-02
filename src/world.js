@@ -42,6 +42,7 @@ import { endlessPod, landPod, podSchedule, tickPod } from "./pods.js";
 import { CHALLENGE_DEFS, EVENT_END_LIMIT, EVENT_GAP, EVENT_MAX, applyHeal, challengeSchedule, endTierChallenge, endlessChallenges, startChallenge, tickChallenge } from "./challenges.js";
 import { cancelTentacles, tickTentacles } from "./tentacles.js";
 import { cancelWarden, tickWarden } from "./warden.js";
+import { cancelLens, tickLens } from "./lens.js";
 import { bossForDay, createBoss, tickBoss } from "./bosses.js";
 import { ENEMY_TYPES, FINAL_TIER, OPENING_PACK, SPECIALS, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
 
@@ -270,6 +271,7 @@ export function handleLayerBreaks(world) {
     healPlayer(world, LAYER_BREAK_HEAL); // breaking a layer is a win: hearts back
     cancelTentacles(world); // the break resets the boss's patterns (design §12.2)
     cancelWarden(world);
+    cancelLens(world);
   }
 }
 
@@ -348,7 +350,7 @@ function moveEnemies(world, dt) {
       }
       continue;
     }
-    const step = def.speed * (e.speedMult ?? 1) * (e.enrage ?? 1) * slow * dt;
+    const step = def.speed * (e.speedMult ?? 1) * (e.enrage ?? 1) * (e.chaseMult ?? 1) * slow * dt; // chaseMult: a boss pressing between attacks
     const v = world.vip, toVip = v && dist(e, v) < d; // an enemy nearer the drone than the player goes for the drone
     const tx = toVip ? v.x : p.x, ty = toVip ? v.y : p.y, td = toVip ? dist(e, v) || 1 : d;
     e.x += ((tx - e.x) / td) * step;
@@ -783,6 +785,7 @@ function advance(world, dt, input) {
   stepAllies(world, dt);
   tickEffects(world, dt);
   tickWarden(world, dt, { hurt: hurtPlayer }); // before contact damage, so a charge hits for its own 3 hearts
+  tickLens(world, dt, { hurt: hurtPlayer });
   contactDamage(world, dt);
   tickTentacles(world, dt, { hurt: hurtPlayer, spawn: spawnEnemy }); // the Amalgam's attacks (Hive Mother days)
   scheduleEvents(world);
