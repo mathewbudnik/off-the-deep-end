@@ -68,12 +68,14 @@ Both bosses have a hitbox radius of 34 units. Frames are **160×160**, with the 
 
 **Warden** (Sentinel days). The hero should read as a third of its height.
 
+The Warden charges in any direction, but the game can only flip a sprite left or right. So every Warden pose faces the camera and is left-right symmetric. The yellow lane shows the direction; the pose shows that a charge is coming.
+
 | Sheet | Plays | Length | Frames @ fps | Key poses |
 |---|---|---|---|---|
 | `_idle` | loop | — | 4 @ 6 | heavy breathing; shoulders rise and fall 2–3 px |
 | `_move` | loop | — | 6 @ 10 | a lumbering stomp; weight shifts side to side |
-| `_brace` | once | 0.85 s | 7 @ 8 | crouches low, head down, one foot scrapes back. The pose alone should say "charge". |
-| `_charge` | loop | 0.5 s | 4 @ 8 | leaning hard forward, shoulder first, stretched |
+| `_brace` | once | 0.85 s | 7 @ 8 | crouches low, head dropped below the shoulder line, back thrusters venting sparks. The pose alone should say "charge". |
+| `_charge` | loop | 0.5 s | 4 @ 8 | a smear frame: body stretched about 15% taller, thrusters at full flame beyond the outline |
 | `_stunned` | loop | 1.3 s | 4 @ 6 | slumped, armour plates open, the weak point lit |
 | `_pound` | once | 1.3 s | 0.7 s rise + 0.6 s slam = 10 @ 8 | both arms rise overhead for frames 1–5; the slam lands on frame 6 (at 0.7 s); then recovery |
 | `boss/fx_warden_ground_pound` | once | 0.6 s | 6 @ 10, 96×96 | dust and debris bursting at the feet only. No ring; the code draws it. |
@@ -120,7 +122,46 @@ Work on one boss at a time.
 - **Hyper Light Drifter.** It keeps a strict palette with high value contrast between characters and the floor, so small sprites on dark floors stay readable.
 - **Pedro Medeiros (Celeste, TowerFall).** His pixel-art tutorials teach anticipation, smear and recovery frames, and drawing at native resolution instead of downscaling.
 
-## 6. After the Warden and Lens
+## 6. Review of round 1 (2026-11-02)
+
+This covers the key poses in `assets/boss_review/`. Mathew has the final say in playtesting.
+
+### Lens: go ahead to full sheets
+
+`lens_authentic/*_clean.png` is the quality this brief asks for:
+- facets drawn with real light and shade;
+- it fills its hitbox;
+- each phase has its own silhouette.
+
+Measured against idle, the silhouettes differ by 22% (tell), 34% (sweep) and 42% (fan). Build the full sheets from these poses, using the frame counts in §3.
+
+### Warden: redraw before any sheets
+
+Size, floor contrast and colour roles are now right. Two things still block it.
+
+1. **It is drawn by code.**
+   - `tools/build_warden_key_poses.py` builds it from 63 rectangle and polygon calls, which rule 1 bans.
+   - That is why it reads as flat boxes, with no form, no material and no light.
+   - Redraw it by hand to the Lens's standard:
+     - light from the top left;
+     - a 3–4 step value ramp per material (armour plate, joints, visor);
+     - a rim light on the top edges.
+   - It is an "armoured hulk" (design §12.3), so heavy plating is right.
+2. **The attack poses look alike.**
+   - Brace, charge, slam impact and stun are all symmetric squats of about the same height: 115, 116, 111 and 109 px.
+   - At phone size the player can't tell a brace from a charge.
+   - Two poses already read; keep them:
+     - the pound wind-up, with its arms overhead (149 px tall);
+     - the stun's opened chest core.
+   - Give every other phase one feature that still shows in the black-fill silhouette:
+     - **brace:** the head drops below the shoulder line, and the back thrusters vent sparks past the outline;
+     - **charge:** a smear frame, about 15% taller, with full thruster flame beyond the outline;
+     - **move:** one foot clearly off the floor in alternate frames. Today it differs from idle by only 16%.
+   - The poses face the camera and stay symmetric (see §3). The direction comes from the yellow lane.
+
+Resubmit the Warden key poses on the same review sheet. It works well. Before redrawing, read the brace, charge, slam-impact and stun cells of the silhouette column side by side.
+
+## 7. After the Warden and Lens
 
 The same rules apply to:
 - the Amalgam boss sheets;
