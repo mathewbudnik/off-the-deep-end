@@ -232,9 +232,21 @@ function drawSpecialTell(ctx, world, e, def) {
       ctx.globalAlpha = locked ? 0.55 + 0.45 * Math.sin(world.t * 45) : 0.3 + 0.3 * k; ctx.lineWidth = locked ? 3 : 1.5; ctx.setLineDash(locked ? [] : [6, 5]); ctx.lineDashOffset = -world.t * 40;
       ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
       ctx.globalAlpha = 0.35 + 0.5 * k; ctx.fillStyle = PALETTE.danger; circle(ctx, e.x, e.y, e.radius + 3 + 5 * k); ctx.fill(); // the eel charges up
+      if (locked) { // locked target reticle flare
+        ctx.strokeStyle = PALETTE.siren; ctx.lineWidth = 2; circle(ctx, x1, y1, 5); ctx.stroke();
+      }
     } else {
-      ctx.globalAlpha = 0.45; ctx.lineWidth = B.width + 6; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(x1, y1); ctx.stroke();
-      ctx.globalAlpha = 1; ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = B.width * 0.5; ctx.stroke();
+      // Outer turbulent laser aura
+      ctx.globalAlpha = 0.35 + 0.15 * Math.sin(world.t * 60); ctx.strokeStyle = PALETTE.siren; ctx.lineWidth = B.width + 8;
+      ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(x1, y1); ctx.stroke();
+      // Mid plasma beam
+      ctx.globalAlpha = 0.7; ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = B.width + 2;
+      ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(x1, y1); ctx.stroke();
+      // Hyper-concentrated core
+      ctx.globalAlpha = 1; ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = B.width * 0.4;
+      ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(x1, y1); ctx.stroke();
+      // Terminus impact flare
+      circle(ctx, x1, y1, B.width * 0.6); ctx.fillStyle = PALETTE.flash; ctx.fill();
     }
   } else if (def.ranged) {
     const d = Math.hypot(p.x - e.x, p.y - e.y) || 1;
@@ -256,8 +268,11 @@ function drawEnemy(ctx, world, e) {
   const special = !!(def.beam || def.ranged || def.burst);
   if (special) drawSpecialTell(ctx, world, e, def);
   if (e.mode === "lunge") {
-    ctx.globalAlpha = 0.6; ctx.strokeStyle = PALETTE.mutant[3]; ctx.lineWidth = e.radius; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(e.x - e.lx * 22, e.y - e.ly * 22); ctx.lineTo(e.x, e.y); ctx.stroke();
+    // 2-stage motion trail behind lunger
+    ctx.globalAlpha = 0.4; ctx.strokeStyle = PALETTE.mutant[3]; ctx.lineWidth = e.radius * 1.4; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(e.x - e.lx * 28, e.y - e.ly * 28); ctx.lineTo(e.x, e.y); ctx.stroke();
+    ctx.globalAlpha = 0.75; ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = e.radius * 0.7;
+    ctx.beginPath(); ctx.moveTo(e.x - e.lx * 14, e.y - e.ly * 14); ctx.lineTo(e.x, e.y); ctx.stroke();
     ctx.lineCap = "butt"; ctx.globalAlpha = 1;
   }
   const a = enemyAnim(e, world), base = `mutants/${SHEET_BASE[e.type] || e.type}`;
@@ -267,21 +282,31 @@ function drawEnemy(ctx, world, e) {
   const sq = age >= 0 && age < SQUASH_SECONDS ? SQUASH * (1 - age / SQUASH_SECONDS) : 0, sx = 1 + sq, sy = 1 - sq; // squash and stretch after a hit
   const swell = def.burst && e.burstT < def.burst.windup ? 1 + 0.25 * (1 - e.burstT / def.burst.windup) : 1;
   const scale = (e.elite ? CHALLENGE_DEFS.elite.radiusMult : 1) * (SPECIAL_SCALE[e.type] ?? 1) * swell;
-  ctx.save(); ctx.translate(e.x, e.y); ctx.scale(sx, sy); ctx.translate(-e.x, -e.y);
-  if (!sheet || !drawSprite(ctx, name, frameAt(sheet, a.t), e.x, e.y, { flip: a.flip, scale })) {
-    ctx.fillStyle = flash ? PALETTE.flash : def.colour; circle(ctx, e.x, e.y, e.radius); ctx.fill();
-  } else if (flash) whiten(ctx, name, frameAt(sheet, a.t), e.x, e.y, a.flip, 1, 1, scale);
+  const jitterX = (e.mode === "windup") ? Math.sin(world.t * 80) * 1.5 : 0;
+  ctx.save(); ctx.translate(e.x + jitterX, e.y); ctx.scale(sx, sy); ctx.translate(-e.x - jitterX, -e.y);
+  if (!sheet || !drawSprite(ctx, name, frameAt(sheet, a.t), e.x + jitterX, e.y, { flip: a.flip, scale })) {
+    ctx.fillStyle = flash ? PALETTE.flash : def.colour; circle(ctx, e.x + jitterX, e.y, e.radius); ctx.fill();
+  } else if (flash) whiten(ctx, name, frameAt(sheet, a.t), e.x + jitterX, e.y, a.flip, 1, 1, scale);
   ctx.restore();
   if (depthFor(world.tier, world.endless).dark >= OUTLINE_DARK) { // the dark swallows silhouettes: a 1 px rim in the mutant's own colour
     ctx.strokeStyle = def.colour; ctx.lineWidth = 1; circle(ctx, e.x, e.y, e.radius + 1); ctx.stroke();
   }
   if (special) { ctx.globalAlpha = 0.9; ctx.strokeStyle = def.colour; ctx.lineWidth = 2; circle(ctx, e.x, e.y, e.radius * swell + 2); ctx.stroke(); ctx.globalAlpha = 1; }
   if (e.boss && !e.boss.dead) drawBossLayer(ctx, world, e);
-  if (e.mode === "windup" && def.lunge) { // the locked lunge path: a short dashed line that brightens as the wind-up ends
+  if (e.mode === "windup" && def.lunge) { // the locked lunge path: runway with chevron indicators
     const k = 1 - e.modeT / def.lunge.windup, len = def.lunge.speed * def.lunge.time + def.lunge.cone;
     ctx.save(); ctx.globalAlpha = 0.25 + 0.6 * k; ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2 + 2 * k; ctx.lineCap = "round";
     ctx.setLineDash([7, 5]); ctx.lineDashOffset = -world.t * 50;
     ctx.beginPath(); ctx.moveTo(e.x + e.lx * e.radius, e.y + e.ly * e.radius); ctx.lineTo(e.x + e.lx * len, e.y + e.ly * len); ctx.stroke(); ctx.restore();
+    // Chevron direction indicators along runway
+    ctx.save(); ctx.strokeStyle = PALETTE.danger; ctx.globalAlpha = 0.35 + 0.45 * k; ctx.lineWidth = 1.5;
+    for (let d = e.radius + 18; d < len - 10; d += 36) {
+      const px = e.x + e.lx * d, py = e.y + e.ly * d;
+      const nx = -e.ly * 5, ny = e.lx * 5;
+      ctx.beginPath(); ctx.moveTo(px - e.lx * 5 + nx, py - e.ly * 5 + ny);
+      ctx.lineTo(px, py); ctx.lineTo(px - e.lx * 5 - nx, py - e.ly * 5 - ny); ctx.stroke();
+    }
+    ctx.restore();
   }
   if (e.mode === "windup") {
     const k = 1 - e.modeT / def.lunge.windup;
@@ -566,11 +591,32 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
     else { ctx.fillStyle = visual.colour; circle(ctx, 0, 0, (q.spec?.width || 6) / 2); ctx.fill(); }
     ctx.restore();
   }
+  // High-visibility enemy danger projectiles with motion tracer trails
+  for (const q of enemyShots) {
+    const sp = Math.hypot(q.vx, q.vy) || 1;
+    ctx.save(); ctx.lineCap = "round";
+    ctx.globalAlpha = 0.45; ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.moveTo(q.x - (q.vx / sp) * 14, q.y - (q.vy / sp) * 14); ctx.lineTo(q.x, q.y); ctx.stroke();
+    ctx.globalAlpha = 0.8; ctx.strokeStyle = PALETTE.siren; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(q.x - (q.vx / sp) * 7, q.y - (q.vy / sp) * 7); ctx.lineTo(q.x, q.y); ctx.stroke();
+    ctx.restore();
+  }
   const es = getSheet("hero/shot_enemy");
-  if (es) { for (const q of enemyShots) drawSprite(ctx, "hero/shot_enemy", frameAt(es, world.t), q.x, q.y, { scale: 1.5 }); }
-  else { ctx.fillStyle = PALETTE.danger; for (const q of enemyShots) { circle(ctx, q.x, q.y, 3.5); ctx.fill(); } }
-  ctx.fillStyle = PALETTE.hero.hi;
-  for (const h of world.helpers) { circle(ctx, h.x, h.y, 4); ctx.fill(); }
+  for (const q of enemyShots) {
+    ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(Math.atan2(q.vy, q.vx));
+    if (!es || !drawSprite(ctx, "hero/shot_enemy", frameAt(es, world.t), 0, 0, { scale: 1 })) {
+      ctx.fillStyle = PALETTE.ink; circle(ctx, 0, 0, 5); ctx.fill();
+      ctx.fillStyle = PALETTE.danger; circle(ctx, 0, 0, 3.5); ctx.fill();
+      ctx.fillStyle = PALETTE.flash; circle(ctx, 1.5, 0, 1.5); ctx.fill();
+    }
+    ctx.restore();
+  }
+  const ds = getSheet("hero/hero_drone_companion");
+  for (const h of world.helpers) {
+    if (!ds || !drawSprite(ctx, "hero/hero_drone_companion", frameAt(ds, world.t), h.x, h.y, { scale: 1 })) {
+      ctx.fillStyle = PALETTE.hero.hi; circle(ctx, h.x, h.y, 4); ctx.fill();
+    }
+  }
   drawHero(ctx, world);
   if (fx) fxDraw(ctx, fx, world, "over");
   if (pool) pool.draw(ctx);

@@ -1261,15 +1261,15 @@
     },
     "hero/shot_enemy.png": {
       "file": "hero/shot_enemy.png",
-      "name": "Enemy Acid Glob Projectile",
-      "frameW": 8,
-      "frameH": 8,
-      "frames": 2,
-      "fps": 10,
+      "name": "High-Visibility Enemy Danger Dart",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 4,
+      "fps": 12,
       "loop": true,
       "anchor": [
-        4,
-        4
+        8,
+        8
       ]
     },
     "hero/hero_octo_idle.png": {
@@ -1897,6 +1897,97 @@
       "anchor": [
         40,
         72
+      ]
+    },
+    "hero/hero_drone_companion.png": {
+      "file": "hero/hero_drone_companion.png",
+      "name": "Mini-Me Security Drone Helper",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/fx_boss_plating.png": {
+      "file": "world/fx_boss_plating.png",
+      "name": "Sentinel Deep-Sea Biomechanical Carapace",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "anchor": [
+        80,
+        80
+      ]
+    },
+    "world/fx_boss_barrier.png": {
+      "file": "world/fx_boss_barrier.png",
+      "name": "Sentinel Hexagonal Forcefield Barrier",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 8,
+      "fps": 10,
+      "loop": true,
+      "anchor": [
+        40,
+        40
+      ]
+    },
+    "world/fx_shockwave_ring.png": {
+      "file": "world/fx_shockwave_ring.png",
+      "name": "Hexagonal Shockwave Ripple Ring",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 6,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        24,
+        24
+      ]
+    },
+    "world/fx_explosion_fire.png": {
+      "file": "world/fx_explosion_fire.png",
+      "name": "Heavy Volumetric Fire Explosion",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 8,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        40,
+        40
+      ]
+    },
+    "world/fx_explosion_plasma.png": {
+      "file": "world/fx_explosion_plasma.png",
+      "name": "Volatile Plasma Nova Explosion",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 8,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        40,
+        40
+      ]
+    },
+    "hero/hero_decoy_cortana.png": {
+      "file": "hero/hero_decoy_cortana.png",
+      "name": "Cortana Hologram Decoy",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "anchor": [
+        40,
+        40
       ]
     }
   }

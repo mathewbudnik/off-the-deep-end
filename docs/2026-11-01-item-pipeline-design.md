@@ -83,7 +83,7 @@ Verdicts: **Keep** = already visible (make it stronger). **Convert** = keep, add
 | Twitch Finger | C | none | covered by Bullet Hose's stream | **Cut** |
 | Eagle Eyeballs | C | none | crit owned by Lucky Tooth / Crit Cathedral | **Cut** |
 | Fang Multiplier | C | none | same | **Cut** |
-| Beefcake Gland | C | HUD heart | **bubble shield**: blocks the first hit each floor and visibly pops (Holy Mantle) | Convert |
+| Beefcake Gland | C | HUD heart | **bubble shield**: absorbs one hit of any size, regrows 8 s after it pops (§12.4) | Convert |
 | Jet Heels | C | none | covered by Cheetah's trail | **Cut** |
 | Fizzy Legs | C | none | **two dash charges**, fizz bubbles on each dash (Terraria-style new movement) | Convert |
 | Spare Guts | C | none | duplicate | **Cut** |
