@@ -6,6 +6,7 @@ import { ARENA, SHIELD_ID, SHIELD_REGROW, bubbleUp } from "../world.js";
 import { lowHeartActive } from "../augments.js";
 import { TENTACLE } from "../tentacles.js";
 import { WARDEN } from "../warden.js";
+import { LENS } from "../lens.js";
 import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER, BUILD_END, phaseAt } from "../waves.js";
 import { formatTime } from "../ui/lab.js";
 import { CHALLENGE_DEFS, EVENT_MAX } from "../challenges.js";
@@ -365,49 +366,6 @@ function drawSpecialTell(ctx, world, e, def) {
   ctx.restore();
 }
 
-// The Lens's beam tells (art agent's draft). The Warden's tells are drawWarden; the Lens's state is wired in slice B4.
-function drawBossTells(ctx, world, e) {
-  if (!e.boss) return;
-  const strain = e.boss.strainId;
-
-  if (strain === "prism_core") {
-    // The Lens: Sweeping Prismatic Beam
-    if (e.lensMode === "beam_tell") {
-      const k = 1 - (e.lensTimer / 0.8);
-      ctx.save();
-      ctx.strokeStyle = PALETTE.element.nanites;
-      ctx.lineWidth = 1.5; ctx.globalAlpha = 0.4 + 0.5 * k;
-      ctx.setLineDash([6, 4]); ctx.lineDashOffset = -world.t * 40;
-      ctx.beginPath();
-      ctx.moveTo(e.x, e.y);
-      ctx.lineTo(e.x + Math.cos(e.beamAngle) * 220, e.y + Math.sin(e.beamAngle) * 220);
-      ctx.stroke();
-      ctx.restore();
-    } else if (e.lensMode === "beam_sweep") {
-      const angles = [e.beamAngle];
-      if (e.boss.phaseIndex === 2) angles.push(e.beamAngle + Math.PI);
-
-      for (const ang of angles) {
-        ctx.save();
-        const beamLen = 220;
-        const bEndX = e.x + Math.cos(ang) * beamLen, bEndY = e.y + Math.sin(ang) * beamLen;
-
-        ctx.globalAlpha = 0.4; ctx.strokeStyle = PALETTE.element.nanites; ctx.lineWidth = 14; ctx.lineCap = "round";
-        ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(bEndX, bEndY); ctx.stroke();
-
-        ctx.globalAlpha = 0.75; ctx.strokeStyle = PALETTE.element.cryo; ctx.lineWidth = 8;
-        ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(bEndX, bEndY); ctx.stroke();
-
-        ctx.globalAlpha = 0.95; ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(bEndX, bEndY); ctx.stroke();
-
-        circle(ctx, e.x, e.y, 8); ctx.fillStyle = PALETTE.flash; ctx.fill();
-        ctx.restore();
-      }
-    }
-  }
-}
-
 export function drawEnemy(ctx, world, e) {
   const def = ENEMY_TYPES[e.type];
   const special = !!(def.beam || def.ranged || def.burst);
@@ -472,7 +430,7 @@ export function drawEnemy(ctx, world, e) {
     }
     ctx.restore();
   }
-  if (e.boss && !e.boss.dead) { drawBossTells(ctx, world, e); drawBossLayer(ctx, world, e); }
+  if (e.boss && !e.boss.dead) drawBossLayer(ctx, world, e);
   if (e.mode === "windup" && def.lunge) { // the locked lunge path: runway with chevron indicators
     const k = 1 - e.modeT / def.lunge.windup, len = def.lunge.speed * def.lunge.time + def.lunge.cone;
     ctx.save(); ctx.globalAlpha = 0.25 + 0.6 * k; ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2 + 2 * k; ctx.lineCap = "round";
@@ -701,6 +659,53 @@ export function drawTentacles(ctx, world, layer) {
 //          windup ring closing in, then the shockwave ring, both leaving the safe gap open
 //          and a streak behind the charging boss
 //   body:  three circles orbiting its head while stunned (the opening)
+// The Lens's attacks (design §12.3). "floor": during the tell, the whole 90° the beam will cover (faint danger-yellow wedge
+// out to its full length) and a dashed line at its start; during the sweep, the part still to come stays faintly marked.
+// "body": the beam itself, prismatic (art hook boss/fx_prismatic_beam, tiled along it; else layered code lines), and the
+// glow before a crystal fan (shards are drawn with the other enemy shots, boss/lens_crystal_shard).
+const BEAM_SHEET = "boss/fx_prismatic_beam";
+export function drawLens(ctx, world, layer) {
+  const e = world.enemies.find((q) => q.type === "boss" && q.lens && !q.dead);
+  if (!e) return;
+  const l = e.lens, two = l.beams?.length === 2;
+  ctx.save();
+  if (layer === "floor" && (l.phase === "tell" || l.phase === "sweep")) {
+    const k = l.phase === "sweep" ? Math.min(1, l.t / LENS.sweep) : 0, at = l.from + (l.to - l.from) * k;
+    const lo = Math.min(at, l.to), hi = Math.max(at, l.to);
+    ctx.fillStyle = PALETTE.danger; ctx.globalAlpha = l.phase === "tell" ? 0.12 + 0.1 * (l.t / LENS.tell) : 0.08;
+    for (const off of two ? [0, Math.PI] : [0]) {
+      ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, LENS.length, lo + off, hi + off); ctx.closePath(); ctx.fill();
+    }
+    if (l.phase === "tell") {
+      ctx.strokeStyle = PALETTE.danger; ctx.globalAlpha = 0.85; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+      for (const a of l.beams) { ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + Math.cos(a) * LENS.length, e.y + Math.sin(a) * LENS.length); ctx.stroke(); }
+    }
+  } else if (layer === "body" && l.phase === "sweep") {
+    const sheet = getSheet(BEAM_SHEET);
+    for (const a of l.beams) {
+      ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(a);
+      if (sheet) { // tiles laid end to end along the beam
+        const step = sheet.frameW * SPRITE_K;
+        for (let d = step / 2; d < LENS.length; d += step) drawSprite(ctx, BEAM_SHEET, frameAt(sheet, world.t), d, 0);
+      } else {
+        ctx.lineCap = "round";
+        ctx.globalAlpha = 0.4; ctx.strokeStyle = PALETTE.element.nanites; ctx.lineWidth = LENS.width + 2;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(LENS.length, 0); ctx.stroke();
+        ctx.globalAlpha = 0.75; ctx.strokeStyle = PALETTE.element.cryo; ctx.lineWidth = LENS.width * 0.6;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(LENS.length, 0); ctx.stroke();
+        ctx.globalAlpha = 0.95; ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(LENS.length, 0); ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (layer === "body" && l.phase === "fan" && l.t < LENS.fanTell) { // the fan's tell: a glow gathering on the core
+    const k = l.t / LENS.fanTell;
+    ctx.strokeStyle = PALETTE.danger; ctx.globalAlpha = 0.4 + 0.5 * k; ctx.lineWidth = 2;
+    circle(ctx, e.x, e.y, e.radius + 14 * (1 - k) + 2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 const POUND_SHEET = "boss/fx_warden_ground_pound";
 export function drawWarden(ctx, world, layer) {
   const e = world.enemies.find((q) => q.type === "boss" && q.warden && !q.dead);
@@ -949,6 +954,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   drawMarkers(ctx, world);
   drawTentacles(ctx, world, "floor");
   drawWarden(ctx, world, "floor");
+  drawLens(ctx, world, "floor");
   const enemies = world.enemies.filter((e) => inRect(r, e));
   ctx.save();
   ctx.fillStyle = PALETTE.world.abyss;
@@ -967,6 +973,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   for (const e of enemies) drawEnemy(ctx, world, e);
   drawTentacles(ctx, world, "body");
   drawWarden(ctx, world, "body");
+  drawLens(ctx, world, "body");
   const shots = world.shots.filter((q) => inRect(r, q)), enemyShots = world.enemyShots.filter((q) => inRect(r, q));
   const els = [...buildElements(world.owned)].sort();
   for (const q of shots) { // trail first: the build's element for this dart (same cycle as combat), longer with pierce and bounce, wider with level

@@ -14,6 +14,7 @@ export const WARDEN = Object.freeze({
   gap: [2.4, 2.0, 1.4], firstAt: 1.5, afterBreak: 1.0,
   brace: 0.85, track: 0.35, chargeSpeed: 520, chargeLen: 260, chargeHearts: 3, stun: 1.3,
   poundWindup: 0.7, ringTime: 0.6, ringMax: 190, ringBand: 14, gapArc: Math.PI / 3, poundHearts: 2,
+  chase: 2.2, // its chase speed between attacks, x the boss's own: it presses, it doesn't wait
 });
 const DIVER_R = 8;
 export const wardenSequence = (layer) => (layer === 0 ? ["charge"] : ["charge", "pound"]);
@@ -30,6 +31,7 @@ export function tickWarden(world, dt, { hurt }) {
   const e = world.enemies.find((q) => q.type === "boss" && q.boss && !q.boss.dead);
   if (!e || e.boss.strainId !== "sentinel") return;
   const w = (e.warden ??= { phase: "idle", t: WARDEN.firstAt, step: 0, dx: 0, dy: 1, locked: false });
+  e.chaseMult = WARDEN.chase;
   world.wardenRng ??= rngFor(world.day.seedKey, "warden");
   const p = world.player, layer = e.boss.phaseIndex;
   const aim = () => { const d = Math.hypot(p.x - e.x, p.y - e.y) || 1; w.dx = (p.x - e.x) / d; w.dy = (p.y - e.y) / d; };

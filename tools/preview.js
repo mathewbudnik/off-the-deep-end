@@ -2,9 +2,10 @@
 // own code. A hook shows its placeholder until its sheet is in assets/manifest.json, then the sprite. Add a row per new hook.
 import { loadAssets, getSheet, drawSprite } from "../src/render/assets.js";
 import { frameAt } from "../src/render/anim.js";
-import { drawBubble, drawFury, drawTentacles, drawWarden, drawEnemy } from "../src/render/draw.js";
+import { drawBubble, drawFury, drawTentacles, drawWarden, drawLens, drawEnemy } from "../src/render/draw.js";
 import { TENTACLE } from "../src/tentacles.js";
 import { WARDEN } from "../src/warden.js";
+import { LENS } from "../src/lens.js";
 import { createBoss } from "../src/bosses.js";
 import { ENEMY_TYPES } from "../src/waves.js";
 import { drawHero } from "../src/render/hero.js";
@@ -113,7 +114,46 @@ const HOOKS = [
     ],
     draw: (ctx, w) => { drawWarden(ctx, w, "floor"); drawEnemy(ctx, w, w.enemies[0]); drawWarden(ctx, w, "body"); drawHero(ctx, w); },
   },
+  {
+    sheet: "mutants/boss_lens_idle", title: "Lens (Prism Core)", zoom: 0.5,
+    spec: "body: mutants/boss_lens_idle · beam: boss/fx_prismatic_beam, tiled along it · shards: boss/lens_crystal_shard · the swept wedge and start line stay code-drawn",
+    owned: [],
+    states: [
+      { label: "tell", set: (w) => lens(w, { phase: "tell", t: 0.5 }) },
+      { label: "sweep: half way", set: (w) => lens(w, { phase: "sweep", t: LENS.sweep / 2 }) },
+      { label: "layer 3: two beams", set: (w) => lens(w, { phase: "sweep", t: LENS.sweep / 3 }, 2) },
+      { label: "fan: glow", set: (w) => lens(w, { phase: "fan", t: LENS.fanTell * 0.6 }) },
+      { label: "fan: shards", set: (w) => { lens(w, { phase: "idle", t: 1 }, 1); fan(w); } },
+    ],
+    draw: (ctx, w) => { drawLens(ctx, w, "floor"); drawEnemy(ctx, w, w.enemies[0]); drawLens(ctx, w, "body"); drawEnemyShots(ctx, w); drawHero(ctx, w); },
+  },
 ];
+
+// The Lens left of the diver, its sweep centred on the diver (from above to below).
+function lens(w, state, layer = 0) {
+  const boss = createBoss("prism_core", 3); boss.phaseIndex = layer;
+  const from = -LENS.sweepArc / 2, to = LENS.sweepArc / 2, k = state.phase === "sweep" ? state.t / LENS.sweep : 0;
+  const at = from + (to - from) * k, beams = layer === 2 ? [at, at + Math.PI] : [at];
+  w.enemies = [{ type: "boss", boss, radius: ENEMY_TYPES.boss.radius, x: w.player.x - 90, y: w.player.y, hp: 1, maxHp: 1,
+    lens: { from, to, beams, ...state } }];
+}
+// Five shards on their way to the diver.
+function fan(w) {
+  const e = w.enemies[0];
+  for (let i = 0; i < 5; i++) {
+    const a = LENS.fanSpread * (i / 4 - 0.5);
+    w.enemyShots.push({ x: e.x + Math.cos(a) * 50, y: e.y + Math.sin(a) * 50, vx: Math.cos(a), vy: Math.sin(a), life: 4, crystal: true });
+  }
+}
+// Crystal shards as the game draws them, sprite or not.
+function drawEnemyShots(ctx, w) {
+  const cs = getSheet("boss/lens_crystal_shard");
+  for (const q of w.enemyShots) {
+    ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(Math.atan2(q.vy, q.vx));
+    if (!cs || !drawSprite(ctx, "boss/lens_crystal_shard", frameAt(cs, w.t), 0, 0)) { ctx.fillStyle = "#9be7ff"; ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
+}
 
 // The Warden left of the diver, braced or running to the right; `ahead` moves it along the lane. The pound's gap points up.
 function warden(w, state, ahead = 0) {
