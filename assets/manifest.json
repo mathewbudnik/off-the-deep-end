@@ -2518,6 +2518,116 @@
         24
       ],
       "fps": 10
+    },
+    "icons/icon_element_acid.png": {
+      "file": "icons/icon_element_acid.png",
+      "name": "Element Acid Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_element_cryo.png": {
+      "file": "icons/icon_element_cryo.png",
+      "name": "Element Cryo Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_element_electric.png": {
+      "file": "icons/icon_element_electric.png",
+      "name": "Element Electric Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_element_kinetic.png": {
+      "file": "icons/icon_element_kinetic.png",
+      "name": "Element Kinetic Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_element_plasma.png": {
+      "file": "icons/icon_element_plasma.png",
+      "name": "Element Plasma Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_event_unknown_specimen.png": {
+      "file": "icons/icon_event_unknown_specimen.png",
+      "name": "Unknown Specimen Event Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_layer_carapace.png": {
+      "file": "icons/icon_layer_carapace.png",
+      "name": "Boss Carapace Layer Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_layer_core.png": {
+      "file": "icons/icon_layer_core.png",
+      "name": "Boss Core Layer Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_layer_enrage.png": {
+      "file": "icons/icon_layer_enrage.png",
+      "name": "Boss Enrage Layer Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_layer_shield.png": {
+      "file": "icons/icon_layer_shield.png",
+      "name": "Boss Shield Layer Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
     }
   }
 }

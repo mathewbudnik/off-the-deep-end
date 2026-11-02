@@ -73,7 +73,12 @@ const HOOKS = [
     ],
     draw: (ctx, w) => {
       const s = getSheet("world/fx_explosion_fire");
-      if (s) drawSprite(ctx, "world/fx_explosion_fire", frameAt(s, w.t), w.player.x, w.player.y);
+      if (s) {
+        const period = (s.frames / s.fps) + 0.35;
+        const t = (w.t || 0) % period;
+        const f = Math.min(s.frames - 1, Math.floor(t * s.fps));
+        drawSprite(ctx, "world/fx_explosion_fire", f, w.player.x, w.player.y);
+      }
     },
   },
   {
@@ -84,7 +89,12 @@ const HOOKS = [
     ],
     draw: (ctx, w) => {
       const s = getSheet("world/fx_explosion_plasma");
-      if (s) drawSprite(ctx, "world/fx_explosion_plasma", frameAt(s, w.t), w.player.x, w.player.y);
+      if (s) {
+        const period = (s.frames / s.fps) + 0.35;
+        const t = (w.t || 0) % period;
+        const f = Math.min(s.frames - 1, Math.floor(t * s.fps));
+        drawSprite(ctx, "world/fx_explosion_plasma", f, w.player.x, w.player.y);
+      }
     },
   },
   {
@@ -101,7 +111,7 @@ const HOOKS = [
     draw: (ctx, w) => { drawTentacles(ctx, w, "floor"); drawTentacles(ctx, w, "body"); drawHero(ctx, w); },
   },
   {
-    sheet: "mutants/boss_warden_idle", title: "Warden (Sentinel)", zoom: 0.6,
+    sheet: "mutants/boss_warden_idle", title: "Warden (Sentinel)", zoom: 1.0, offsetX: -35,
     spec: "body sheets: _idle, _move, _brace, _charge, _stunned, _pound · pound impact: boss/fx_warden_ground_pound · lane, rings and streak stay code-drawn",
     owned: [],
     states: [
@@ -115,7 +125,7 @@ const HOOKS = [
     draw: (ctx, w) => { drawWarden(ctx, w, "floor"); drawEnemy(ctx, w, w.enemies[0]); drawWarden(ctx, w, "body"); drawHero(ctx, w); },
   },
   {
-    sheet: "mutants/boss_lens_idle", title: "Lens (Prism Core)", zoom: 0.5,
+    sheet: "mutants/boss_lens_idle", title: "Lens (Prism Core)", zoom: 0.8, offsetX: -45,
     spec: "body: mutants/boss_lens_idle · beam: boss/fx_prismatic_beam, tiled along it · shards: boss/lens_crystal_shard · the swept wedge and start line stay code-drawn",
     owned: [],
     states: [
@@ -128,7 +138,7 @@ const HOOKS = [
     draw: (ctx, w) => { drawLens(ctx, w, "floor"); drawEnemy(ctx, w, w.enemies[0]); drawLens(ctx, w, "body"); drawEnemyShots(ctx, w); drawHero(ctx, w); },
   },
   {
-    sheet: "mutants/boss_dread_maw_idle", title: "The Dread Maw (Abyssal Angler)", zoom: 0.6,
+    sheet: "mutants/boss_dread_maw_idle", title: "The Dread Maw (Abyssal Angler)", zoom: 1.6, offsetX: 14,
     spec: "apex trench predator: _idle (lure sway), _snap (140° chomp) · vortex: boss/fx_lure_vortex · snap shock: boss/fx_abyssal_snap",
     owned: [],
     states: [
@@ -140,11 +150,11 @@ const HOOKS = [
     draw: (ctx, w, st) => {
       drawHero(ctx, w);
       const s = getSheet(st.sheet);
-      if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 40, w.player.y);
+      if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 28, w.player.y);
     },
   },
   {
-    sheet: "mutants/boss_pyroclast_idle", title: "The Pyroclast (Geothermal Furnace)", zoom: 0.6,
+    sheet: "mutants/boss_pyroclast_idle", title: "The Pyroclast (Geothermal Furnace)", zoom: 1.6, offsetX: 14,
     spec: "volcanic reactor: _idle (fissure glow), _vent (boiler eruption) · geyser: boss/fx_geyser_eruption · blast: boss/fx_steam_blast",
     owned: [],
     states: [
@@ -156,11 +166,11 @@ const HOOKS = [
     draw: (ctx, w, st) => {
       drawHero(ctx, w);
       const s = getSheet(st.sheet);
-      if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 40, w.player.y);
+      if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 28, w.player.y);
     },
   },
   {
-    sheet: "mutants/boss_vector_idle", title: "The Vector (Nanite Queen Matriarch)", zoom: 0.6,
+    sheet: "mutants/boss_vector_idle", title: "The Vector (Nanite Queen Matriarch)", zoom: 1.6, offsetX: 14,
     spec: "cyber-organic spider: _idle (jointed crawl), _cast (artillery launch) · mortar: boss/fx_nanite_mortar · tripwire: boss/fx_filament_grid",
     owned: [],
     states: [
@@ -172,11 +182,11 @@ const HOOKS = [
     draw: (ctx, w, st) => {
       drawHero(ctx, w);
       const s = getSheet(st.sheet);
-      if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 40, w.player.y);
+      if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 28, w.player.y);
     },
   },
   {
-    sheet: "mutants/boss_rime_stalker_idle", title: "The Rime Stalker (Cryo Phantom)", zoom: 0.6,
+    sheet: "mutants/boss_rime_stalker_idle", title: "The Rime Stalker (Cryo Phantom)", zoom: 1.6, offsetX: 14,
     spec: "sub-zero wraith: _idle (frost aura), _slash (scythe cleave) · glacier: boss/fx_glacier_spike · mist: boss/fx_phase_mist",
     owned: [],
     states: [
@@ -188,7 +198,7 @@ const HOOKS = [
     draw: (ctx, w, st) => {
       drawHero(ctx, w);
       const s = getSheet(st.sheet);
-      if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 40, w.player.y);
+      if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 28, w.player.y);
     },
   },
 ];
@@ -259,7 +269,9 @@ function frame(now) {
     w.t = now / 1000;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, SIZE, SIZE);
     const z = hook.zoom ?? ZOOM;
-    ctx.setTransform(z, 0, 0, z, SIZE / 2 - w.player.x * z, SIZE / 2 - w.player.y * z);
+    const cx = hook.offsetX != null ? w.player.x + hook.offsetX : w.player.x;
+    const cy = hook.offsetY != null ? w.player.y + hook.offsetY : w.player.y;
+    ctx.setTransform(z, 0, 0, z, SIZE / 2 - cx * z, SIZE / 2 - cy * z);
     hook.draw(ctx, w, st);
   }
   requestAnimationFrame(frame);
