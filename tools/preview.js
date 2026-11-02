@@ -101,17 +101,98 @@ const HOOKS = [
   },
   {
     sheet: "mutants/boss_warden_idle", title: "Warden (Sentinel)", zoom: 0.6,
-    spec: "body sheets: _idle, _move, _brace (also the charge), _stunned, _pound (falls back to _idle) · pound impact: boss/fx_warden_ground_pound · lane, rings and streak stay code-drawn",
+    spec: "body sheets: _idle, _move, _brace, _charge, _stunned, _pound · pound impact: boss/fx_warden_ground_pound · lane, rings and streak stay code-drawn",
     owned: [],
     states: [
       { label: "brace: tracking", set: (w) => warden(w, { phase: "brace", t: 0.1, locked: false }) },
       { label: "brace: locked", set: (w) => warden(w, { phase: "brace", t: 0.6, locked: true }) },
-      { label: "charge", set: (w) => warden(w, { phase: "charge", t: 0 }, 60) },
-      { label: "stunned", set: (w) => warden(w, { phase: "stunned", t: 0.3 }, 40) },
+      { label: "charge rush", set: (w) => warden(w, { phase: "charge", t: 0 }, 60) },
+      { label: "stunned opening", set: (w) => warden(w, { phase: "stunned", t: 0.3 }, 40) },
       { label: "pound: windup", set: (w) => warden(w, { phase: "pound", t: 0.35 }) },
       { label: "pound: shockwave", set: (w) => warden(w, { phase: "pound", t: WARDEN.poundWindup + 0.3 }) },
     ],
     draw: (ctx, w) => { drawWarden(ctx, w, "floor"); drawEnemy(ctx, w, w.enemies[0]); drawWarden(ctx, w, "body"); drawHero(ctx, w); },
+  },
+  {
+    sheet: "mutants/boss_lens_idle", title: "The Lens (Prism Core)", zoom: 0.7,
+    spec: "crystalline core: _idle, _sweep, _fan · beam: boss/fx_prismatic_beam · projectile: boss/lens_crystal_shard",
+    owned: [],
+    states: [
+      { label: "idle float", sheet: "mutants/boss_lens_idle" },
+      { label: "beam sweep tell", sheet: "mutants/boss_lens_sweep" },
+      { label: "crystal needle fan", sheet: "mutants/boss_lens_fan" },
+      { label: "prismatic beam", sheet: "boss/fx_prismatic_beam" },
+      { label: "crystal needle", sheet: "boss/lens_crystal_shard" },
+    ],
+    draw: (ctx, w, st) => {
+      drawHero(ctx, w);
+      const s = getSheet(st.sheet);
+      if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 36, w.player.y);
+    },
+  },
+  {
+    sheet: "mutants/boss_dread_maw_idle", title: "The Dread Maw (Abyssal Angler)", zoom: 0.6,
+    spec: "apex trench predator: _idle (lure sway), _snap (140° chomp) · vortex: boss/fx_lure_vortex · snap shock: boss/fx_abyssal_snap",
+    owned: [],
+    states: [
+      { label: "lure stalk idle", sheet: "mutants/boss_dread_maw_idle" },
+      { label: "apex chomp snap", sheet: "mutants/boss_dread_maw_snap" },
+      { label: "gravity vortex", sheet: "boss/fx_lure_vortex" },
+      { label: "cavitation chomp", sheet: "boss/fx_abyssal_snap" },
+    ],
+    draw: (ctx, w, st) => {
+      drawHero(ctx, w);
+      const s = getSheet(st.sheet);
+      if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 40, w.player.y);
+    },
+  },
+  {
+    sheet: "mutants/boss_pyroclast_idle", title: "The Pyroclast (Geothermal Furnace)", zoom: 0.6,
+    spec: "volcanic reactor: _idle (fissure glow), _vent (boiler eruption) · geyser: boss/fx_geyser_eruption · blast: boss/fx_steam_blast",
+    owned: [],
+    states: [
+      { label: "basalt reactor idle", sheet: "mutants/boss_pyroclast_idle" },
+      { label: "boiler vent discharge", sheet: "mutants/boss_pyroclast_vent" },
+      { label: "magma geyser plume", sheet: "boss/fx_geyser_eruption" },
+      { label: "steam blast (270°)", sheet: "boss/fx_steam_blast" },
+    ],
+    draw: (ctx, w, st) => {
+      drawHero(ctx, w);
+      const s = getSheet(st.sheet);
+      if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 40, w.player.y);
+    },
+  },
+  {
+    sheet: "mutants/boss_vector_idle", title: "The Vector (Nanite Queen Matriarch)", zoom: 0.6,
+    spec: "cyber-organic spider: _idle (jointed crawl), _cast (artillery launch) · mortar: boss/fx_nanite_mortar · tripwire: boss/fx_filament_grid",
+    owned: [],
+    states: [
+      { label: "matriarch crawl", sheet: "mutants/boss_vector_idle" },
+      { label: "mortar artillery cast", sheet: "mutants/boss_vector_cast" },
+      { label: "corrosive nanite pool", sheet: "boss/fx_nanite_mortar" },
+      { label: "filament tripwire grid", sheet: "boss/fx_filament_grid" },
+    ],
+    draw: (ctx, w, st) => {
+      drawHero(ctx, w);
+      const s = getSheet(st.sheet);
+      if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 40, w.player.y);
+    },
+  },
+  {
+    sheet: "mutants/boss_rime_stalker_idle", title: "The Rime Stalker (Cryo Phantom)", zoom: 0.6,
+    spec: "sub-zero wraith: _idle (frost aura), _slash (scythe cleave) · glacier: boss/fx_glacier_spike · mist: boss/fx_phase_mist",
+    owned: [],
+    states: [
+      { label: "frost wraith idle", sheet: "mutants/boss_rime_stalker_idle" },
+      { label: "ice scythe cleave", sheet: "mutants/boss_rime_stalker_slash" },
+      { label: "permafrost spike", sheet: "boss/fx_glacier_spike" },
+      { label: "nitrogen phase mist", sheet: "boss/fx_phase_mist" },
+    ],
+    draw: (ctx, w, st) => {
+      drawHero(ctx, w);
+      const s = getSheet(st.sheet);
+      if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 40, w.player.y);
+    },
   },
 ];
 
@@ -141,8 +222,9 @@ function build() {
       const cv = document.createElement("canvas"); cv.width = SIZE; cv.height = SIZE;
       const label = document.createElement("div"); label.textContent = st.label;
       cell.append(cv, label); row.appendChild(cell);
-      const w = world(hook.owned); st.set(w);
-      tiles.push({ hook, ctx: cv.getContext("2d"), w });
+      const w = world(hook.owned);
+      if (st.set) st.set(w);
+      tiles.push({ hook, ctx: cv.getContext("2d"), w, st });
     }
     box.appendChild(row); board.appendChild(box);
   }
@@ -150,12 +232,12 @@ function build() {
 
 // Animated, so looping sprites and pulses can be judged; each state's own timers stay as set.
 function frame(now) {
-  for (const { hook, ctx, w } of tiles) {
+  for (const { hook, ctx, w, st } of tiles) {
     w.t = now / 1000;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, SIZE, SIZE);
     const z = hook.zoom ?? ZOOM;
     ctx.setTransform(z, 0, 0, z, SIZE / 2 - w.player.x * z, SIZE / 2 - w.player.y * z);
-    hook.draw(ctx, w);
+    hook.draw(ctx, w, st);
   }
   requestAnimationFrame(frame);
 }
