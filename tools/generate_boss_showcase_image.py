@@ -12,9 +12,9 @@ REPO_ROOT = "/Users/mathewbudnik/Library/Application Support/Claude/scratch-work
 ARTIFACTS_DIR = "/Users/mathewbudnik/.gemini/antigravity/brain/bf4574fb-efe4-46e7-bc0a-416eb8c04074"
 
 ASSETS = [
-    # (Day, Boss Name, Strain, Layer Sequence, Boss Body Sprite, Attack VFX Sprite)
+    # (Day, Boss Name, Strain, Layer Sequence, Boss Body Sprite, Attack VFX Sprite, b_fw, v_fw)
     ("MON", "The Warden", "sentinel", "PLATING > BARRIER > FLESH", "mutants/boss_warden_idle.png", "boss/fx_warden_ground_pound.png", 64, 96),
-    ("TUE", "The Amalgam", "hive_mother", "SWARM > FLESH > BARRIER", "boss/tentacle.png", "vfx/tentacle_slam.png", 48, 48),
+    ("TUE", "The Amalgam", "hive_mother", "SWARM > FLESH > BARRIER", "mutants/boss_amalgam_idle.png", "vfx/tentacle_slam.png", 160, 48),
     ("WED", "The Lens", "prism_core", "BARRIER > PLATING > FLESH", "mutants/boss_lens_idle.png", "boss/fx_prismatic_beam.png", 64, 128),
     ("THU", "The Dread Maw", "dread_maw", "FLESH > SWARM > PLATING", "mutants/boss_dread_maw_idle.png", "boss/fx_abyssal_snap.png", 64, 96),
     ("FRI", "The Pyroclast", "pyroclast", "PLATING > FLESH > BARRIER", "mutants/boss_pyroclast_idle.png", "boss/fx_steam_blast.png", 64, 96),
@@ -58,7 +58,8 @@ def main():
         if os.path.exists(bp):
             bim = Image.open(bp)
             frame0 = bim.crop((0, 0, b_fw, bim.height))
-            f_scaled = frame0.resize((frame0.width * SCALE, frame0.height * SCALE), Image.NEAREST)
+            b_scale = min(92 / frame0.width, 78 / frame0.height, 2.0)
+            f_scaled = frame0.resize((max(1, int(round(frame0.width * b_scale))), max(1, int(round(frame0.height * b_scale)))), Image.NEAREST)
             # Center on tile
             draw.rectangle([540, y + 12, 640, y + ROW_H - 22], fill=(14, 12, 38, 255), outline=(47, 43, 107, 255))
             canvas.paste(f_scaled, (540 + (100 - f_scaled.width) // 2, y + 12 + (ROW_H - 34 - f_scaled.height) // 2), f_scaled)

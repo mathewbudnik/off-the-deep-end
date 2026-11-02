@@ -385,9 +385,26 @@ export function fxDraw(ctx, fx, world, layer, rect) {
 
       if (!drewSprite) {
         const k = b.age / b.life, e = 1 - (1 - k) * (1 - k), r = b.r * (0.3 + 0.7 * e);
-        ctx.globalAlpha = 0.22 * (1 - k); ctx.fillStyle = b.colour; circle(ctx, b.x, b.y, r); ctx.fill();
-        ctx.globalAlpha = 0.9 * (1 - k); ctx.strokeStyle = b.colour; ctx.lineWidth = 1 + 4 * (1 - k); circle(ctx, b.x, b.y, r); ctx.stroke();
-        if (b.kind === "shock" || b.kind === "reaction") { ctx.globalAlpha = 0.5 * (1 - k); ctx.lineWidth = 1.5; circle(ctx, b.x, b.y, r * 0.65); ctx.stroke(); }
+        ctx.save();
+        // Dynamic jagged blast shockwave (no raw smooth CAD circles!)
+        const numPts = 10;
+        ctx.beginPath();
+        for (let i = 0; i < numPts; i++) {
+          const a = (i / numPts) * Math.PI * 2;
+          const dist = r * (0.9 + 0.2 * Math.sin(i * 3 + b.age * 20));
+          const px = b.x + Math.cos(a) * dist, py = b.y + Math.sin(a) * dist;
+          i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+        }
+        ctx.closePath();
+        ctx.globalAlpha = 0.22 * (1 - k); ctx.fillStyle = b.colour; ctx.fill();
+        ctx.globalAlpha = 0.9 * (1 - k); ctx.strokeStyle = b.colour; ctx.lineWidth = 1 + 3 * (1 - k); ctx.stroke();
+        // Flying ember sparks
+        ctx.fillStyle = PALETTE.flash; ctx.globalAlpha = 0.85 * (1 - k);
+        for (let i = 0; i < 4; i++) {
+          const sa = (i / 4) * Math.PI * 2 + k * 2;
+          ctx.fillRect(b.x + Math.cos(sa) * (r + 4) - 1, b.y + Math.sin(sa) * (r + 4) - 1, 2, 2);
+        }
+        ctx.restore();
       }
     }
     ctx.lineCap = "round"; ctx.lineJoin = "round";

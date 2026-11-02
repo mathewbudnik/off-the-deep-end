@@ -241,12 +241,12 @@ const BOSS_BASE = { sentinel: "mutants/boss_warden", prism_core: "mutants/boss_l
 const SPECIAL_SCALE = { puffer: 1.3 }, EEL_ANIM = { aim: "windup", beam: "lunge" }, SPIT_TELL = 0.35; // spitter glows this long before a shot
 
 const FLASH_SECONDS = 0.05, SQUASH_SECONDS = 0.1, SQUASH = 0.15;
-// whiten: the white hit flash (a tinted silhouette from assets.js).
-function whiten(ctx, name, frame, x, y, flip, sx = 1, sy = 1, scale = 1) {
-  drawTinted(ctx, name, frame, x, y, { flip, sx, sy, scale, colour: PALETTE.flash });
+// whiten: the white hit flash (a tinted silhouette from assets.js with semi-transparent impact highlight).
+function whiten(ctx, name, frame, x, y, flip, sx = 1, sy = 1, scale = 1, alpha = 0.55) {
+  drawTinted(ctx, name, frame, x, y, { flip, sx, sy, scale, colour: PALETTE.flash, alpha });
 }
 
-// The boss's current layer drawn over its sprite: plating = 6 grey hex plates, barrier = translucent bubble, flesh = pulsing violet rim, swarm = 10 orbiting dots.
+// The boss's current layer drawn over its sprite: plating = 6 grey hex plates, barrier = hexagonal honeycomb forcefield, flesh = pulsing bio-tendrils, swarm = 10 orbiting parasites.
 function drawBossLayer(ctx, world, e) {
   const layer = e.boss.layer, r = e.radius;
   ctx.save();
@@ -264,17 +264,39 @@ function drawBossLayer(ctx, world, e) {
   } else if (layer === "barrier") {
     const sb = getSheet("world/fx_boss_barrier");
     if (!sb || !drawSprite(ctx, "world/fx_boss_barrier", frameAt(sb, world.t), e.x, e.y, { scale: (r * 2.3) / sb.frameW })) {
-      ctx.globalAlpha = 0.35; ctx.fillStyle = PALETTE.world.sheen; circle(ctx, e.x, e.y, r + 6); ctx.fill();
-      ctx.globalAlpha = 0.6; ctx.strokeStyle = PALETTE.world.sheen; ctx.lineWidth = 2; ctx.stroke();
+      // Procedural hexagonal forcefield fallback (no flat circles!)
+      ctx.strokeStyle = PALETTE.loot.rare; ctx.lineWidth = 1.8; ctx.globalAlpha = 0.75 + 0.25 * Math.sin(world.t * 6);
+      const rot = world.t * 0.5;
+      for (let i = 0; i < 8; i++) {
+        const a1 = rot + (i / 8) * Math.PI * 2, a2 = rot + ((i + 1) / 8) * Math.PI * 2;
+        const p1x = e.x + Math.cos(a1) * (r + 8), p1y = e.y + Math.sin(a1) * (r + 8);
+        const p2x = e.x + Math.cos(a2) * (r + 8), p2y = e.y + Math.sin(a2) * (r + 8);
+        ctx.beginPath(); ctx.moveTo(p1x, p1y); ctx.lineTo(p2x, p2y); ctx.stroke();
+        ctx.fillStyle = PALETTE.flash; ctx.fillRect(p1x - 1.5, p1y - 1.5, 3, 3);
+      }
     }
   } else if (layer === "flesh") {
-    ctx.globalAlpha = 0.55 + 0.35 * Math.sin(world.t * 5); ctx.strokeStyle = PALETTE.mutant[5]; ctx.lineWidth = 3;
-    circle(ctx, e.x, e.y, r + 3); ctx.stroke();
+    // Bio-tendril vascular carapace (organic ribs hugging boss frame, no flat circles)
+    ctx.strokeStyle = PALETTE.mutant[5]; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.65 + 0.35 * Math.sin(world.t * 6);
+    for (let i = 0; i < 6; i++) {
+      const a = world.t * 1.5 + (i / 6) * Math.PI * 2;
+      const rx = (r + 4 + Math.sin(world.t * 8 + i) * 2);
+      const bx = e.x + Math.cos(a) * rx, by = e.y + Math.sin(a) * rx;
+      ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a) * (r * 0.4), e.y + Math.sin(a) * (r * 0.4));
+      ctx.quadraticCurveTo(e.x + Math.cos(a + 0.3) * (r * 0.8), e.y + Math.sin(a + 0.3) * (r * 0.8), bx, by);
+      ctx.stroke();
+    }
   } else if (layer === "swarm") {
-    ctx.fillStyle = PALETTE.mutant[1]; ctx.globalAlpha = 0.9;
+    // Orbiting nanite leeches / swarmer parasites with animated wings
+    ctx.fillStyle = PALETTE.mutant[1]; ctx.globalAlpha = 0.95;
     for (let i = 0; i < 10; i++) {
       const a = world.t * 2.4 + (i / 10) * Math.PI * 2;
-      circle(ctx, e.x + Math.cos(a) * (r + 8), e.y + Math.sin(a) * (r + 8), 3); ctx.fill();
+      const px = e.x + Math.cos(a) * (r + 8), py = e.y + Math.sin(a) * (r + 8);
+      ctx.fillRect(px - 2, py - 2, 4, 4);
+      // Wing spark
+      ctx.fillStyle = PALETTE.hero.main;
+      ctx.fillRect(px + (i % 2 === 0 ? 2 : -2), py - 1, 2, 2);
+      ctx.fillStyle = PALETTE.mutant[1];
     }
   }
   ctx.restore();
@@ -437,7 +459,10 @@ export function drawEnemy(ctx, world, e) {
   ctx.save(); ctx.translate(e.x + jitterX, e.y); ctx.scale(sx, sy); ctx.translate(-e.x - jitterX, -e.y);
   if (!sheet || !drawSprite(ctx, name, frameAt(sheet, a.t), e.x + jitterX, e.y, { flip: a.flip, scale })) {
     ctx.fillStyle = flash ? PALETTE.flash : def.colour; circle(ctx, e.x + jitterX, e.y, e.radius); ctx.fill();
-  } else if (flash) whiten(ctx, name, frameAt(sheet, a.t), e.x + jitterX, e.y, a.flip, 1, 1, scale);
+  } else if (flash) {
+    const flashAlpha = Math.max(0.12, 0.55 * (1 - age / FLASH_SECONDS));
+    whiten(ctx, name, frameAt(sheet, a.t), e.x + jitterX, e.y, a.flip, 1, 1, scale, flashAlpha);
+  }
   ctx.restore();
   if (depthFor(world.tier, world.endless).dark >= OUTLINE_DARK) { // the dark swallows silhouettes: a 1 px rim in the mutant's own colour
     ctx.strokeStyle = def.colour; ctx.lineWidth = 1; circle(ctx, e.x, e.y, e.radius + 1); ctx.stroke();
@@ -794,22 +819,29 @@ export function drawBubble(ctx, world) {
     ctx.fillStyle = PALETTE.hero.main; ctx.globalAlpha = 0.7;
     ctx.beginPath(); ctx.arc(p.x + Math.cos(o2) * (R - 1), cy + Math.sin(o2) * (R - 1), 1.4, 0, Math.PI * 2); ctx.fill();
   } else {
+    // Regrowing: An animated charging energy arc + swirling condensation bubble motes
     const k = Math.min(1, Math.max(0, 1 - world.bubbleT / SHIELD_REGROW[Math.min(3, lvl) - 1]));
     const startAngle = -Math.PI / 2;
     const sweep = k * Math.PI * 2 * 0.96;
-    // Soft guide track
-    ctx.strokeStyle = PALETTE.loot.rare; ctx.globalAlpha = 0.2; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(p.x, cy, R, 0, Math.PI * 2 * 0.96); ctx.stroke();
-
-    // Bright charging arc
     ctx.strokeStyle = PALETTE.hero.main; ctx.globalAlpha = 0.85; ctx.lineWidth = 2.2;
     ctx.beginPath(); ctx.arc(p.x, cy, R, startAngle, startAngle + sweep); ctx.stroke();
 
     // Leading spark at charging tip
     const headAngle = startAngle + sweep;
     const hx = p.x + Math.cos(headAngle) * R, hy = cy + Math.sin(headAngle) * R;
-    ctx.fillStyle = PALETTE.pureWhite; ctx.globalAlpha = 0.95;
+    ctx.fillStyle = PALETTE.flash; ctx.globalAlpha = 0.95;
     ctx.fillRect(hx - 1.5, hy - 1.5, 3, 3);
+
+    // Swirling condensation motes orbiting inward
+    const numMotes = 4;
+    for (let i = 0; i < numMotes; i++) {
+      const moteAng = (world.t || 0) * 3.5 + (i / numMotes) * Math.PI * 2;
+      const dist = R * (1.15 - 0.65 * k) + Math.sin((world.t || 0) * 7 + i) * 2;
+      const mx = p.x + Math.cos(moteAng) * dist, my = cy + Math.sin(moteAng) * dist;
+      ctx.globalAlpha = 0.45 + 0.5 * k;
+      ctx.fillStyle = i % 2 === 0 ? PALETTE.hero.main : PALETTE.loot.rare;
+      ctx.fillRect(mx - 1, my - 1, 2, 2);
+    }
   }
   ctx.restore();
 }
@@ -971,13 +1003,23 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   const els = [...buildElements(world.owned)].sort();
   for (const q of shots) { // trail first: the build's element for this dart (same cycle as combat), longer with pierce and bounce, wider with level
     const sp = Math.hypot(q.vx, q.vy) || 1, spec = q.spec, colour = els.length ? ELEMENT_COLOUR[els[(q.n ?? 0) % els.length]] : PALETTE.hero.hi;
-    const len = 10 + 5 * ((spec?.pierce ?? 0) + (spec?.bounce ?? 0)) + (spec?.body === "shard" ? -4 : 0), w = Math.min(3.5, (spec?.width ?? 6) * (spec?.visual?.scale ?? 1.5) / 5);
+    const len = 12 + 6 * ((spec?.pierce ?? 0) + (spec?.bounce ?? 0)) + (spec?.body === "shard" ? -4 : 0);
+    const w = Math.min(3, (spec?.width ?? 6) * (spec?.visual?.scale ?? 1.5) / 5);
+    const nx = q.vx / sp, ny = q.vy / sp;
+    const px = -ny, py = nx;
     ctx.save();
-    // High-speed tapered kinetic ion trail (sleek energy needle, replacing raw round pill)
-    ctx.globalAlpha = 0.45; ctx.strokeStyle = colour; ctx.lineWidth = w * 1.5; ctx.lineCap = "butt";
-    ctx.beginPath(); ctx.moveTo(q.x - (q.vx / sp) * len, q.y - (q.vy / sp) * len); ctx.lineTo(q.x, q.y); ctx.stroke();
-    ctx.globalAlpha = 0.9; ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = Math.max(1, w * 0.7);
-    ctx.beginPath(); ctx.moveTo(q.x - (q.vx / sp) * len * 0.5, q.y - (q.vy / sp) * len * 0.5); ctx.lineTo(q.x, q.y); ctx.stroke();
+    // Tapered aerodynamic plasma lance trail (eliminates chunky pill capsule)
+    ctx.globalAlpha = 0.45; ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.moveTo(q.x + nx * 2, q.y + ny * 2);
+    ctx.lineTo(q.x - nx * len - px * (w * 0.8), q.y - ny * len - py * (w * 0.8));
+    ctx.lineTo(q.x - nx * len * 0.75, q.y - ny * len * 0.75);
+    ctx.lineTo(q.x - nx * len + px * (w * 0.8), q.y - ny * len + py * (w * 0.8));
+    ctx.closePath();
+    ctx.fill();
+    // Bright razor-sharp white core beam
+    ctx.globalAlpha = 0.95; ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = Math.max(1, w * 0.6); ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(q.x - nx * len * 0.5, q.y - ny * len * 0.5); ctx.lineTo(q.x, q.y); ctx.stroke();
     ctx.restore();
   }
   for (const q of shots) {

@@ -1237,13 +1237,13 @@
     },
     "icons/icon_wrecking-skull.png": {
       "file": "icons/icon_wrecking-skull.png",
-      "name": "Reinforced Spartan Wrecking Skull",
-      "frameW": 32,
-      "frameH": 32,
+      "name": "Wrecking Skull Icon",
+      "frameW": 24,
+      "frameH": 24,
       "frames": 1,
       "anchor": [
-        16,
-        16
+        12,
+        12
       ]
     },
     "hero/shot_player.png": {
@@ -1931,12 +1931,11 @@
       "frameW": 80,
       "frameH": 80,
       "frames": 8,
-      "fps": 10,
-      "loop": true,
       "anchor": [
         40,
         40
-      ]
+      ],
+      "fps": 10
     },
     "world/fx_shockwave_ring.png": {
       "file": "world/fx_shockwave_ring.png",
@@ -2057,16 +2056,15 @@
     },
     "mutants/boss_lens_idle.png": {
       "file": "mutants/boss_lens_idle.png",
-      "name": "The Lens Crystalline Prism Core",
+      "name": "Boss Lens Crystal Core Idle",
       "frameW": 64,
       "frameH": 64,
       "frames": 6,
-      "fps": 8,
-      "loop": true,
       "anchor": [
         32,
         32
-      ]
+      ],
+      "fps": 6
     },
     "boss/lens_crystal_shard.png": {
       "file": "boss/lens_crystal_shard.png",
@@ -2096,29 +2094,27 @@
     },
     "boss/amalgam_tentacle_erupt.png": {
       "file": "boss/amalgam_tentacle_erupt.png",
-      "name": "The Amalgam Tentacle Eruption",
+      "name": "The Amalgam Tentacle Crater Eruption",
       "frameW": 48,
       "frameH": 64,
       "frames": 6,
-      "fps": 10,
-      "loop": false,
       "anchor": [
         24,
-        56
-      ]
+        58
+      ],
+      "fps": 10
     },
     "boss/amalgam_tentacle_slam.png": {
       "file": "boss/amalgam_tentacle_slam.png",
-      "name": "The Amalgam Overhead Tentacle Slam",
+      "name": "The Amalgam Tentacle Overhead Slam",
       "frameW": 48,
       "frameH": 80,
       "frames": 6,
-      "fps": 10,
-      "loop": false,
       "anchor": [
         24,
-        70
-      ]
+        72
+      ],
+      "fps": 10
     },
     "boss/amalgam_tentacle_idle.png": {
       "file": "boss/amalgam_tentacle_idle.png",
@@ -2165,12 +2161,11 @@
       "frameW": 104,
       "frameH": 104,
       "frames": 6,
-      "fps": 6,
-      "loop": true,
       "anchor": [
         52,
         52
-      ]
+      ],
+      "fps": 8
     },
     "vfx/fury.png": {
       "file": "vfx/fury.png",
@@ -2252,29 +2247,51 @@
     },
     "boss/tentacle.png": {
       "file": "boss/tentacle.png",
-      "name": "Amalgam Rising Tentacle",
+      "name": "The Amalgam Writhing Tentacle",
       "frameW": 48,
       "frameH": 64,
       "frames": 4,
-      "fps": 8,
-      "loop": true,
       "anchor": [
         24,
-        56
-      ]
+        58
+      ],
+      "fps": 8
     },
     "vfx/tentacle_slam.png": {
       "file": "vfx/tentacle_slam.png",
-      "name": "Amalgam Overhead Tentacle Slam",
+      "name": "The Amalgam Tentacle Ground Slam VFX",
       "frameW": 48,
       "frameH": 80,
       "frames": 6,
-      "fps": 10,
-      "loop": false,
       "anchor": [
         24,
-        70
-      ]
+        72
+      ],
+      "fps": 10
+    },
+    "mutants/boss_lens_sweep.png": {
+      "file": "mutants/boss_lens_sweep.png",
+      "name": "Boss Lens Prismatic Sweep Flare",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "anchor": [
+        32,
+        32
+      ],
+      "fps": 8
+    },
+    "mutants/boss_lens_fan.png": {
+      "file": "mutants/boss_lens_fan.png",
+      "name": "Boss Lens Crystal Needle Discharge",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "anchor": [
+        32,
+        32
+      ],
+      "fps": 8
     }
   },
   "mutants/boss_warden_charge.png": {
