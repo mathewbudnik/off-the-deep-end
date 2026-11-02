@@ -4,6 +4,7 @@
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
 import { ARENA, SHIELD_ID, SHIELD_REGROW, bubbleUp } from "../world.js";
 import { lowHeartActive } from "../augments.js";
+import { TENTACLE } from "../tentacles.js";
 import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER, BUILD_END, phaseAt } from "../waves.js";
 import { formatTime } from "../ui/lab.js";
 import { CHALLENGE_DEFS, EVENT_MAX } from "../challenges.js";
@@ -444,83 +445,6 @@ function drawBossTells(ctx, world, e) {
   }
 }
 
-function drawTentacles(ctx, world, layer) {
-  if (!world.tentacles || world.tentacles.length === 0) return;
-
-  if (layer === "ground") {
-    const shRing = getSheet("boss/tell_cracked_ring");
-    const shLane = getSheet("boss/tell_slam_lane");
-
-    for (const t of world.tentacles) {
-      if (t.mode === "tell") {
-        // 1. Cracked warning ring on the floor
-        if (shRing) {
-          drawSprite(ctx, "boss/tell_cracked_ring", frameAt(shRing, world.t), t.x, t.y, { scale: 1 });
-        } else {
-          ctx.save();
-          ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2; ctx.globalAlpha = 0.6;
-          circle(ctx, t.x, t.y, 22); ctx.stroke();
-          ctx.restore();
-        }
-
-        // 2. Slam direction lane tell
-        const locked = t.modeT <= 0.4;
-        ctx.save();
-        ctx.translate(t.x, t.y);
-        ctx.rotate(t.aimAngle - Math.PI / 2);
-        ctx.globalAlpha = locked ? 0.95 : 0.65;
-        if (shLane) {
-          drawSprite(ctx, "boss/tell_slam_lane", frameAt(shLane, world.t), 0, 0, { scale: 1 });
-        } else {
-          ctx.strokeStyle = locked ? PALETTE.siren : PALETTE.danger;
-          ctx.lineWidth = 14;
-          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 120); ctx.stroke();
-        }
-        ctx.restore();
-      }
-    }
-  } else if (layer === "entities") {
-    const shErupt = getSheet("boss/amalgam_tentacle_erupt");
-    const shSlam = getSheet("boss/amalgam_tentacle_slam");
-    const shIdle = getSheet("boss/amalgam_tentacle_idle");
-
-    for (const t of world.tentacles) {
-      if (t.mode === "erupt") {
-        if (shErupt) {
-          const fr = Math.min(shErupt.frames - 1, Math.floor((1 - t.modeT / 0.3) * shErupt.frames));
-          drawSprite(ctx, "boss/amalgam_tentacle_erupt", fr, t.x, t.y, { scale: 1 });
-        } else {
-          ctx.save();
-          ctx.fillStyle = PALETTE.loot.rare;
-          circle(ctx, t.x, t.y, 14); ctx.fill();
-          ctx.restore();
-        }
-      } else if (t.mode === "slam") {
-        ctx.save();
-        ctx.translate(t.x, t.y);
-        ctx.rotate(t.aimAngle + Math.PI / 2);
-        if (shSlam) {
-          const fr = Math.min(shSlam.frames - 1, Math.floor((1 - t.modeT / 0.3) * shSlam.frames));
-          drawSprite(ctx, "boss/amalgam_tentacle_slam", fr, 0, 0, { scale: 1 });
-        } else {
-          ctx.fillStyle = PALETTE.siren;
-          ctx.fillRect(-10, 0, 20, 120);
-        }
-        ctx.restore();
-      } else if (t.mode === "obstacle") {
-        if (shIdle) {
-          drawSprite(ctx, "boss/amalgam_tentacle_idle", frameAt(shIdle, world.t), t.x, t.y, { scale: 1 });
-        } else {
-          ctx.save();
-          ctx.fillStyle = PALETTE.element.cryo;
-          circle(ctx, t.x, t.y, 14); ctx.fill();
-          ctx.restore();
-        }
-      }
-    }
-  }
-}
-
 function drawEnemy(ctx, world, e) {
   const def = ENEMY_TYPES[e.type];
   const special = !!(def.beam || def.ranged || def.burst);
@@ -760,8 +684,58 @@ function drawRhythm(ctx, world, view) {
   }
 }
 
-// Beefcake Gland's bubble (design 2026-11-01 §12.4): a soft ring around the diver while it is up; while it regrows, a thin
-// arc fills back toward a full ring, so the player can see it coming back.
+// The Amalgam's tentacles (src/tentacles.js). "floor": the warning ring where it will rise (art hook boss/tell_cracked_ring),
+// then the real hit lane while aiming, dashed while it still tracks the diver and solid once locked. The lane stays
+// code-drawn so it always matches the hit exactly. "body": the tentacle erupting (boss/amalgam_tentacle_erupt, played once)
+// and swaying (boss/tentacle), both anchored at its base; then the slam: the line it covers, code-drawn, with the slam
+// sprite (vfx/tentacle_slam, drawn upward from its base, so rotated onto the line) at the base, fading as it retracts.
+const TENTACLE_SHEET = "boss/tentacle", ERUPT_SHEET = "boss/amalgam_tentacle_erupt", SLAM_SHEET = "vfx/tentacle_slam", RING_SHEET = "boss/tell_cracked_ring";
+export function drawTentacles(ctx, world, layer) {
+  for (const t of world.tentacles ?? []) {
+    if (t.phase === "wait" || t.phase === "gone") continue;
+    const ex = t.x + t.dx * TENTACLE.length, ey = t.y + t.dy * TENTACLE.length;
+    ctx.save();
+    if (layer === "floor") {
+      ctx.strokeStyle = PALETTE.danger; ctx.fillStyle = PALETTE.danger;
+      if (t.phase === "warn") {
+        const k = Math.min(1, t.t / TENTACLE.warn), ring = getSheet(RING_SHEET);
+        ctx.globalAlpha = 0.5 + 0.4 * k;
+        if (!ring || !drawSprite(ctx, RING_SHEET, frameAt(ring, t.t), t.x, t.y)) {
+          ctx.lineWidth = 2; ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.arc(t.x, t.y, 6 + 8 * k, 0, Math.PI * 2); ctx.stroke();
+        }
+      } else if (t.phase === "aim") { // the full hit width, so the warning shows exactly what will be hit
+        const hw = TENTACLE.width / 2, nx = -t.dy * hw, ny = t.dx * hw;
+        ctx.beginPath(); ctx.moveTo(t.x + nx, t.y + ny); ctx.lineTo(ex + nx, ey + ny); ctx.lineTo(ex - nx, ey - ny); ctx.lineTo(t.x - nx, t.y - ny); ctx.closePath();
+        ctx.globalAlpha = t.locked ? 0.3 : 0.15; ctx.fill();
+        ctx.setLineDash(t.locked ? [] : [4, 4]); ctx.globalAlpha = t.locked ? 0.9 : 0.6; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+    } else if (t.phase === "aim") {
+      const since = t.t - TENTACLE.warn, erupt = getSheet(ERUPT_SHEET), eruptLen = erupt ? erupt.frames / erupt.fps : 0;
+      const sheet = getSheet(TENTACLE_SHEET);
+      if (erupt && since < eruptLen) drawSprite(ctx, ERUPT_SHEET, Math.floor(since * erupt.fps), t.x, t.y);
+      else if (!sheet || !drawSprite(ctx, TENTACLE_SHEET, frameAt(sheet, world.t), t.x, t.y)) {
+        ctx.strokeStyle = PALETTE.mutant[0]; ctx.lineWidth = 7; ctx.lineCap = "round"; // placeholder: a stalk with a knob
+        ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(t.x, t.y - 22); ctx.stroke();
+        ctx.fillStyle = PALETTE.mutant[5]; ctx.beginPath(); ctx.arc(t.x, t.y - 22, 5, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (t.phase === "slam" || t.phase === "recover") {
+      const fade = t.phase === "slam" ? 1 : 1 - (t.t - TENTACLE.warn - TENTACLE.aim - TENTACLE.slam) / TENTACLE.recover;
+      const sheet = getSheet(SLAM_SHEET);
+      ctx.globalAlpha = Math.max(0, fade);
+      ctx.strokeStyle = PALETTE.mutant[0]; ctx.lineWidth = 9; ctx.lineCap = "round"; // the tentacle lying along its line
+      ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(ex, ey); ctx.stroke();
+      if (t.phase === "slam") { ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(ex, ey); ctx.stroke(); }
+      if (sheet) { // played once from the start of the slam, then held on its last frame
+        const since = t.t - TENTACLE.warn - TENTACLE.aim;
+        ctx.translate(t.x, t.y); ctx.rotate(Math.atan2(t.dy, t.dx) + Math.PI / 2);
+        drawSprite(ctx, SLAM_SHEET, Math.min(sheet.frames - 1, Math.floor(since * sheet.fps)), 0, 0);
+      }
+    }
+    ctx.restore();
+  }
+}
+
 // The low-heart fury aura: while Desperado Dose or Last Gasp Glory is active, the diver visibly burns. Placeholder: two
 // heart-red rings pulsing at 2 Hz (heart red, not danger yellow: it is the player's own buff). Art hook "vfx/fury".
 const FURY_SHEET = "vfx/fury";
@@ -780,6 +754,8 @@ export function drawFury(ctx, world) {
   ctx.restore();
 }
 
+// Beefcake Gland's bubble (design 2026-11-01 §12.4): a soft ring around the diver while it is up; while it regrows, a thin
+// arc fills back toward a full ring, so the player can see it coming back.
 const BUBBLE_SHEET = "vfx/bubble"; // art hook (docs/ART-HOOKS.md)
 export function drawBubble(ctx, world) {
   const lvl = world.owned.get(SHIELD_ID) || 0, p = world.player;
@@ -971,7 +947,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   drawDepth(ctx, world, cam, view, world.t);
   drawEffects(ctx, world);
   drawMarkers(ctx, world);
-  drawTentacles(ctx, world, "ground");
+  drawTentacles(ctx, world, "floor");
   const enemies = world.enemies.filter((e) => inRect(r, e));
   ctx.save();
   ctx.fillStyle = PALETTE.world.abyss;
@@ -987,8 +963,8 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   }
   ctx.restore();
   drawProps(ctx, world);
-  drawTentacles(ctx, world, "entities");
   for (const e of enemies) drawEnemy(ctx, world, e);
+  drawTentacles(ctx, world, "body");
   const shots = world.shots.filter((q) => inRect(r, q)), enemyShots = world.enemyShots.filter((q) => inRect(r, q));
   const els = [...buildElements(world.owned)].sort();
   for (const q of shots) { // trail first: the build's element for this dart (same cycle as combat), longer with pierce and bounce, wider with level

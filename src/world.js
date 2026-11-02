@@ -40,6 +40,7 @@ import { PROP_DEFS, propSchedule } from "./props.js";
 import { podOffers, rewardOffers } from "./offers.js";
 import { endlessPod, landPod, podSchedule, tickPod } from "./pods.js";
 import { CHALLENGE_DEFS, EVENT_END_LIMIT, EVENT_GAP, EVENT_MAX, applyHeal, challengeSchedule, endTierChallenge, endlessChallenges, startChallenge, tickChallenge } from "./challenges.js";
+import { cancelTentacles, tickTentacles } from "./tentacles.js";
 import { bossForDay, createBoss, tickBoss } from "./bosses.js";
 import { ENEMY_TYPES, FINAL_TIER, OPENING_PACK, SPECIALS, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
 
@@ -266,6 +267,7 @@ export function handleLayerBreaks(world) {
     if (ev.handled) continue;
     ev.handled = true;
     healPlayer(world, LAYER_BREAK_HEAL); // breaking a layer is a win: hearts back
+    cancelTentacles(world); // the break resets the boss's patterns (design §12.2)
   }
 }
 
@@ -777,6 +779,7 @@ function advance(world, dt, input) {
   stepAllies(world, dt);
   tickEffects(world, dt);
   contactDamage(world, dt);
+  tickTentacles(world, dt, { hurt: hurtPlayer, spawn: spawnEnemy }); // the Amalgam's attacks (Hive Mother days)
   scheduleEvents(world);
   tickChallenge(world, dt);
   const pspec = world.podSpecs[world.podNext];

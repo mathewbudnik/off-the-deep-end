@@ -547,6 +547,25 @@ test("the low-heart fury aura (placeholder ring) shows only while Desperado or L
   assert.equal(arcs([], 1), 0, "no item, no aura");
 });
 
+test("tentacle placeholders: a warning ring on the floor, the real hit line while aiming (dashed, then solid once locked), the body on top", async () => {
+  const { drawTentacles } = await import("../src/render/draw.js");
+  const rec = (tentacles, layer) => {
+    const calls = [];
+    const ctx = new Proxy({ setLineDash: (d) => calls.push(["dash", d.length]) }, { get: (t, k) => (k in t ? t[k] : (...a) => calls.push([k, ...a])), set: (t, k, v) => { t[k] = v; return true; } });
+    drawTentacles(ctx, { tentacles, t: 1 }, layer);
+    return calls;
+  };
+  const base = { x: 100, y: 100, dx: 1, dy: 0, locked: false, t: 0 };
+  assert.ok(rec([{ ...base, phase: "warn" }], "floor").some((c) => c[0] === "arc"), "a warning ring");
+  assert.equal(rec([{ ...base, phase: "warn" }], "body").filter((c) => c[0] === "stroke" || c[0] === "fill").length, 0, "no body yet");
+  const tracking = rec([{ ...base, phase: "aim", t: 1 }], "floor"), locked = rec([{ ...base, phase: "aim", t: 1.4, locked: true }], "floor");
+  assert.ok(tracking.some((c) => c[0] === "dash" && c[1] > 0), "dashed while tracking");
+  assert.ok(locked.some((c) => c[0] === "dash" && c[1] === 0), "solid once locked");
+  assert.ok(rec([{ ...base, phase: "aim", t: 1 }], "body").some((c) => c[0] === "stroke"), "the risen tentacle");
+  assert.equal(rec([{ ...base, phase: "wait", t: -0.3 }], "floor").length, 0, "a staggered one is not drawn before its turn");
+  assert.equal(rec([], "floor").length, 0);
+});
+
 // Art hook (docs/ART-HOOKS.md): once a "vfx/bubble" sheet is in the manifest, the up bubble is that sprite instead of the
 // placeholder circles; the regrow ring stays a code-drawn meter. Last in this file: loaded sheets stay loaded.
 test("art hook: a vfx/bubble sheet replaces the placeholder circles while the bubble is up", async () => {

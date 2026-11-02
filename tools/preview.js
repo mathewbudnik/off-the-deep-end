@@ -1,7 +1,8 @@
 // The visual review board (preview.html): every art hook from docs/ART-HOOKS.md, in each of its states, drawn by the game's
 // own code. A hook shows its placeholder until its sheet is in assets/manifest.json, then the sprite. Add a row per new hook.
 import { loadAssets, getSheet, drawSprite, frameAt } from "../src/render/assets.js";
-import { drawBubble, drawFury } from "../src/render/draw.js";
+import { drawBubble, drawFury, drawTentacles } from "../src/render/draw.js";
+import { TENTACLE } from "../src/tentacles.js";
 import { drawHero } from "../src/render/hero.js";
 import { createWorld } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
@@ -60,28 +61,6 @@ const HOOKS = [
     },
   },
   {
-    sheet: "boss/tentacle", title: "Amalgam rising tentacle", spec: "48×64 · anchor 24,56 · 4 frames at 8 fps",
-    owned: [],
-    states: [
-      { label: "obstacle idle", set: () => {} },
-    ],
-    draw: (ctx, w) => {
-      const s = getSheet("boss/tentacle");
-      if (s) drawSprite(ctx, "boss/tentacle", frameAt(s, w.t), w.player.x, w.player.y);
-    },
-  },
-  {
-    sheet: "vfx/tentacle_slam", title: "Amalgam tentacle slam", spec: "48×80 · anchor 24,70 · 6 frames at 10 fps",
-    owned: [],
-    states: [
-      { label: "overhead slam", set: () => {} },
-    ],
-    draw: (ctx, w) => {
-      const s = getSheet("vfx/tentacle_slam");
-      if (s) drawSprite(ctx, "vfx/tentacle_slam", frameAt(s, w.t), w.player.x, w.player.y);
-    },
-  },
-  {
     sheet: "world/fx_explosion_fire", title: "Volumetric fire explosion", spec: "80×80 · anchor 40,40 · 8 frames at 12 fps",
     owned: [],
     states: [
@@ -103,7 +82,25 @@ const HOOKS = [
       if (s) drawSprite(ctx, "world/fx_explosion_plasma", frameAt(s, w.t), w.player.x, w.player.y);
     },
   },
+  {
+    sheet: "boss/tentacle", title: "Amalgam tentacle (Hive Mother), in game", zoom: 1,
+    spec: "ring: boss/tell_cracked_ring · rising: boss/amalgam_tentacle_erupt then boss/tentacle · slam: vfx/tentacle_slam at the base · the hit lane stays code-drawn (120 units long)",
+    owned: [],
+    states: [
+      { label: "warn (ring)", set: (w) => tentacle(w, 0.6, "warn") },
+      { label: "aim: tracking", set: (w) => tentacle(w, TENTACLE.warn + 0.1, "aim") },
+      { label: "aim: locked", set: (w) => tentacle(w, TENTACLE.warn + 0.4, "aim", true) },
+      { label: "slam", set: (w) => tentacle(w, TENTACLE.warn + TENTACLE.aim + 0.05, "slam", true) },
+      { label: "retracting", set: (w) => tentacle(w, TENTACLE.warn + TENTACLE.aim + TENTACLE.slam + 0.3, "recover", true) },
+    ],
+    draw: (ctx, w) => { drawTentacles(ctx, w, "floor"); drawTentacles(ctx, w, "body"); drawHero(ctx, w); },
+  },
 ];
+
+// One tentacle beside the diver, aiming right through it, frozen at time t of its life.
+function tentacle(w, t, phase, locked = false) {
+  w.tentacles = [{ x: w.player.x - 55, y: w.player.y + 8, dx: 1, dy: 0, t, phase, locked, hit: false }];
+}
 
 const tiles = [];
 function build() {
@@ -131,7 +128,8 @@ function frame(now) {
   for (const { hook, ctx, w } of tiles) {
     w.t = now / 1000;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, SIZE, SIZE);
-    ctx.setTransform(ZOOM, 0, 0, ZOOM, SIZE / 2 - w.player.x * ZOOM, SIZE / 2 - w.player.y * ZOOM);
+    const z = hook.zoom ?? ZOOM;
+    ctx.setTransform(z, 0, 0, z, SIZE / 2 - w.player.x * z, SIZE / 2 - w.player.y * z);
     hook.draw(ctx, w);
   }
   requestAnimationFrame(frame);
