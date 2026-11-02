@@ -32,7 +32,7 @@ On localhost, `?dev` opens the dev kit and `?sim` exposes `window.__game`. Neith
 
 ## Design docs (current)
 
-1. `docs/2026-11-01-item-pipeline-design.md` is the active design. It holds the build slices; slices 1 and 2 are done, 2b (visible items) is next.
+1. `docs/2026-11-01-item-pipeline-design.md` is the active design. It holds the build slices; slices 1, 1b (orientation tank) and 2 are done, 2b (visible items) is next.
 2. `docs/2026-10-27-composable-items-augments-design.md` still governs composition, proc limits, presentation and test gates. Item sections are superseded by (1).
 3. `docs/2026-10-28-rarity-and-recognition-design.md` covers the Anomaly / specimen-file result screen.
 
