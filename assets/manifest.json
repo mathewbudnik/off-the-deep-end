@@ -2303,7 +2303,7 @@
   },
   "mutants/boss_warden_pound.png": {
     "file": "mutants/boss_warden_pound.png",
-    "name": "Boss Warden Ground Pound Windup & Slam",
+    "name": "Boss Warden Ground Pound",
     "frameW": 64,
     "frameH": 64,
     "frames": 6,
@@ -2528,5 +2528,41 @@
       24
     ],
     "fps": 10
+  },
+  "mutants/boss_warden_idle.png": {
+    "file": "mutants/boss_warden_idle.png",
+    "name": "Boss Warden Idle",
+    "frameW": 64,
+    "frameH": 64,
+    "frames": 4,
+    "anchor": [
+      32,
+      34
+    ],
+    "fps": 6
+  },
+  "mutants/boss_warden_brace.png": {
+    "file": "mutants/boss_warden_brace.png",
+    "name": "Boss Warden Brace",
+    "frameW": 64,
+    "frameH": 64,
+    "frames": 4,
+    "anchor": [
+      32,
+      34
+    ],
+    "fps": 8
+  },
+  "mutants/boss_lens_idle.png": {
+    "file": "mutants/boss_lens_idle.png",
+    "name": "Boss Lens Crystal Core Idle",
+    "frameW": 64,
+    "frameH": 64,
+    "frames": 6,
+    "anchor": [
+      32,
+      32
+    ],
+    "fps": 6
   }
 }
