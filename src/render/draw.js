@@ -18,7 +18,7 @@ import { BOSS_LAYERS } from "../bosses.js";
 import { font, outlined } from "./type.js";
 import { deathPose, drawHero } from "./hero.js";
 import { getSheet, drawSprite, drawTinted, SPRITE_K } from "./assets.js";
-import { frameAt, enemyAnim } from "./anim.js";
+import { frameAt, enemyAnim, bossPhase } from "./anim.js";
 import { fxDraw } from "./fx.js";
 import { depthFor, drawDepth } from "./depth.js";
 import { viewScale, createCamera, worldToScreen } from "./camera.js";
@@ -412,11 +412,12 @@ export function drawEnemy(ctx, world, e) {
   const bossBase = e.type === "boss" && BOSS_BASE[e.boss?.strainId]; // each strain's own art once its _idle sheet exists
   const base = bossBase && getSheet(`${bossBase}_idle`) ? bossBase : `mutants/${SHEET_BASE[e.type] || e.type}`;
   if (def.beam && EEL_ANIM[a.name]) a.name = EEL_ANIM[a.name];
-  if (e.warden && e.warden.phase !== "idle") { // brace, charge, stunned, pound; a charge without its own sheet runs on the brace sheet
-    a.name = e.warden.phase;
+  const attack = bossPhase(e);
+  if (e.warden && attack) { // brace, charge, stunned, pound; a charge without its own sheet runs on the brace sheet
+    a.name = attack.name; a.t = attack.t;
     if (!getSheet(`${base}_${a.name}`) && WARDEN_ANIM[a.name]) a.name = WARDEN_ANIM[a.name];
-  } else if (e.lens && e.lens.phase !== "idle" && getSheet(`${base}_${e.lens.phase}`)) {
-    a.name = e.lens.phase;
+  } else if (e.lens && attack && getSheet(`${base}_${attack.name}`)) {
+    a.name = attack.name; a.t = attack.t;
   } else if (e.dread_maw?.phase === "snap" && getSheet(`${base}_snap`)) {
     a.name = "snap";
   } else if (e.pyroclast?.phase === "vent" && getSheet(`${base}_vent`)) {

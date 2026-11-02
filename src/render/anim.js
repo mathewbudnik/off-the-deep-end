@@ -14,6 +14,13 @@ export function heroAnim(world) {
   return { name, t: Math.max(0, now - st.start) };
 }
 
+// A boss attack phase and seconds into it, or null between attacks. The Warden and Lens reset t to 0 as each phase starts,
+// so a once-played sheet (a brace, a pound) starts at frame 1 of every attack.
+export function bossPhase(e) {
+  const p = e.warden ?? e.lens;
+  return p && p.phase !== "idle" ? { name: p.phase, t: p.t } : null;
+}
+
 // Enemy animation state: flinch > lunger mode > move > idle. Entry time, last position and facing are tracked here (render layer), keyed by the enemy.
 // Call once per drawn frame: movement is judged against the position seen on the previous call. flip = last horizontal move was leftward.
 const enemyState = new WeakMap();
