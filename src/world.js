@@ -747,7 +747,7 @@ function scheduleEvents(world) {
 }
 
 function advance(world, dt, input) {
-  if (world.hold) { refreshStats(world); movePlayer(world, dt, input); return; } // first-dive coaching: only the diver moves until the first swim
+  if (world.hold) { refreshStats(world); movePlayer(world, dt, input); return; } // held (the orientation tank's last note): only the diver moves
   world.t += dt; world.runTime = world.t;
   world.tierT += dt;
   if (world.endless) world.endlessT += dt;

@@ -18,7 +18,8 @@ import { homeModel, showHome } from "./ui/home.js";
 import { showStats, statsModel } from "./ui/stats.js";
 import { archiveModel, showArchive } from "./ui/archive.js";
 import { showIntake } from "./ui/intake.js";
-import { COACH_START, coachState, showCoaching } from "./ui/coaching.js";
+import { TUTORIAL_KEY, noteFor, startTutorial, tutorialTick } from "./tutorial.js";
+import { showTutorialNotes } from "./ui/tutorial-notes.js";
 import { anomalyFor, loadRarity, RARITY_VIEWS } from "./rarity.js";
 import { isPracticeKey, practiceKey } from "./practice.js";
 import { ensureLabType } from "./ui/lab-type.css.js";
@@ -28,7 +29,8 @@ import { PALETTE } from "./render/palette.js";
 import { FONT } from "./render/type.js";
 import { loadAssets, settleOrTimeout } from "./render/assets.js";
 import { createFx, fxEvents, fxUpdate } from "./render/fx.js";
-import { createCamera, updateCamera } from "./render/camera.js";
+import { createCamera, updateCamera, worldToScreen } from "./render/camera.js";
+import { podPos } from "./pods.js";
 import { hash, mulberry } from "./rng.js";
 import { freezeForFrame, shakeFor, critShakeFor, shakeOffset } from "./render/feel.js";
 import { createMusic, playHit, playKill, playCrit, playHurt, playBoom, playStamp } from "./audio.js";
@@ -40,17 +42,21 @@ const dev = local && params.has("dev");
 // Playtest build: the dev kit and a "Reset run" button are available everywhere (the published link too). Set false for release.
 const PLAYTEST = true;
 const practice = isPracticeKey(params.get("practice")) ? params.get("practice") : null;
-const key = practice ?? (((sim || dev) && /^\d{4}-\d{2}-\d{2}$/.test(params.get("key") || "") && params.get("key")) || dayKey(new Date()));
+const tutorial = !practice && params.has("tutorial"); // the orientation tank (src/tutorial.js): its own key and storage, never the daily
+const key = tutorial ? TUTORIAL_KEY : practice ?? (((sim || dev) && /^\d{4}-\d{2}-\d{2}$/.test(params.get("key") || "") && params.get("key")) || dayKey(new Date()));
 let backend;
 try { backend = dev || (sim && params.has("fresh")) ? undefined : window.localStorage; } catch { backend = undefined; }
-const storage = createStorage(practice ? undefined : backend);
-const lab = practice ? createStorage(backend) : storage; // the subject's profile; a practice dive never writes the journey
+const storage = createStorage(practice || tutorial ? undefined : backend);
+const lab = practice || tutorial ? createStorage(backend) : storage; // the subject's profile; a practice dive never writes the journey
 if (sim && params.has("fresh") && !params.has("intake")) lab.saveProfile({ ...lab.getProfile(), onboarded: true, coached: true }); // agent playtests start at the lab
 const game = createGame(key, storage);
+const toTutorial = () => { location.href = `${location.pathname}?${sim ? "sim&" : ""}tutorial`; };
+const needsTutorial = () => !practice && !tutorial && lab.getProfile().onboarded && !lab.getProfile().coached && game.state === "briefing";
+if (needsTutorial()) toTutorial();
 // Journey: a dive already on file (also from before history existed) is recorded; the day's rarity table loads in the background.
 if (game.result) { storage.recordDive(game.result); storage.logDiscoveries(game.result); }
 let rarity = null;
-if (!practice) loadRarity(key).then((t) => {
+if (!practice && !tutorial) loadRarity(key).then((t) => {
   rarity = t;
   const a = game.result && !game.result.anomaly ? anomalyFor(game.result, t) : null; // a dive filed before its table loaded
   if (a) { game.result.anomaly = a; storage.saveResult(key, game.result); storage.recordDive(game.result); }
@@ -136,7 +142,7 @@ window.addEventListener("resize", resize);
 // labView: "intake" | "howto" | "home" | "report" | "stats" | "archive" | null. A first launch opens the intake form before home. Home sits in front of the briefing before the dive and of the locked state after it.
 let shown = null, screen = null;
 let archiveTab = "reactions";
-let labView = practice ? null : !lab.getProfile().onboarded && game.state === "briefing" ? "intake" : game.state === "briefing" || game.state === "locked" ? "home" : null;
+let labView = practice || tutorial ? null : !lab.getProfile().onboarded && game.state === "briefing" ? "intake" : game.state === "briefing" || game.state === "locked" ? "home" : null;
 function sync() {
   music.setState(game.state);
   const want = labView ?? game.state;
@@ -155,7 +161,7 @@ function sync() {
   if (shown === "intake" || shown === "howto") {
     const p = lab.getProfile();
     screen = showIntake(ui, { subject: p.subject, date: intakeDate(), signature: shown === "howto" ? p.signature : null, readOnly: shown === "howto" }, {
-      onDone: (strokes) => { lab.saveProfile({ ...lab.getProfile(), onboarded: true, signature: strokes }); labView = "home"; sync(); },
+      onDone: (strokes) => { lab.saveProfile({ ...lab.getProfile(), onboarded: true, signature: strokes }); if (needsTutorial()) toTutorial(); else { labView = "home"; sync(); } },
       onBack: () => { labView = "home"; sync(); },
     });
   } else if (shown === "home") {
@@ -170,7 +176,7 @@ function sync() {
   } else if (shown === "briefing") {
     screen = showBriefing(ui, game.day, () => { game.dive(); sync(); });
   } else if (shown === "lab") {
-    screen = showLab(ui, game.day, (id) => { game.release(id); flashHero(); startCoaching(); sync(); startLoop(); });
+    screen = showLab(ui, game.day, (id) => { game.release(id); flashHero(); sync(); startLoop(); });
   } else if (shown === "reel") {
     const reroll = { left: game.rerolls, onReroll: () => { game.reroll(); shown = null; sync(); } }; // shown = null: redraw the reel screen
     screen = showReel(ui, { offers: game.reelOffers, owned: game.owned, title: `FLOOR ${game.world.tier} CLEAR`, reroll }, (id) => { game.takeReel(id); flashHero(); sync(); });
@@ -220,7 +226,7 @@ function showLabHome() {
     onOpenFile: () => { labView = "report"; sync(); },
     onStats: () => { labView = "stats"; sync(); },
     onNotebook: () => { labView = "archive"; sync(); },
-    onHowTo: () => { labView = "howto"; sync(); },
+    onHowTo: toTutorial, // replays the orientation tank
     onPractice: () => { location.href = `${location.pathname}?${sim ? "sim&" : ""}practice=${practiceKey(Math.random)}`; },
     onTransmit: transmit,
     todayKey: key, onDayRollover: () => location.reload(),
@@ -229,35 +235,6 @@ function showLabHome() {
 
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 function intakeDate() { const [y, m, d] = key.split("-"); return `${Number(d)} ${MONTH_NAMES[Number(m) - 1]} ${y}`; }
-
-// First-dive coaching: Dr. V's notes over the arena until the subject has swum, seen the gun work, met an enemy and dashed.
-// The world is held (no timer, no spawns) until the first swim. Shown once per device (profile.coached).
-let coach = null;
-function startCoaching() {
-  const p = lab.getProfile();
-  if (practice || p.coached || !game.world) return;
-  const w = game.world;
-  w.hold = true;
-  w.pickFlashT = null; // the pick flash fades by world.t, which the hold stops: it would sit on the diver the notes point at
-  coach = { ui: showCoaching(ui, p.subject, endCoaching), s: COACH_START, t: 0, x0: w.player.x, y0: w.player.y };
-}
-function endCoaching() {
-  if (!coach) return;
-  coach.ui.destroy();
-  coach = null;
-  if (game.world) game.world.hold = false;
-  lab.saveProfile({ ...lab.getProfile(), coached: true });
-}
-function tickCoaching(w, dt) {
-  if (game.state !== "fight") { if (game.state === "result") endCoaching(); return; }
-  coach.t += dt;
-  const p = w.player;
-  const nearest = w.enemies.reduce((m, e) => Math.min(m, Math.hypot(e.x - p.x, e.y - p.y)), Infinity);
-  coach.s = coachState(coach.s, { t: coach.t, moved: Math.hypot(p.x - coach.x0, p.y - coach.y0), nearest: Number.isFinite(nearest) ? nearest : null, dashed: w.events.dash.length > 0 });
-  if (coach.s.stepIndex > 0) w.hold = false; // swum: release the floor
-  coach.ui.update(coach.s, { hidden: w.state === "cue" });
-  if (coach.s.done && !coach.ending) { coach.ending = true; setTimeout(endCoaching, 700); } // let the last note fade
-}
 
 // Whitens the hero briefly after a pick (drawHero reads world.pickFlashT).
 function flashHero() { if (game.world) game.world.pickFlashT = game.world.t; }
@@ -319,10 +296,10 @@ function frame(dt) {
     fx = createFx(hash(w.day.seedKey + "|fx")); cam = createCamera(w); shakeRng = mulberry(hash(w.day.seedKey + "|shake")); fxFor = w;
   }
   const now = performance.now() / 1000;
+  if (tut && dt > 0) tut = tutorialTick(tut, game, dt); // the script runs before the step, in every state (it watches pick and reel too)
   if (dt > 0 && (sim || now >= freeze.until) && (game.state === "fight" || game.state === "endless")) game.step(dt, readInput());
   else if (dt > 0 && game.state === "dying") game.step(dt, null);
   if (game.state === "dying") deathBeat(w);
-  if (coach) tickCoaching(w, dt);
   freeze = freezeForFrame(freeze, w.events.kills, w.events.damage, w.enemies, now, w.events.layerBreak, w.events.hurt); // read before FX and number drains
   lastHurtT = w.lastHurtT; // Player damage never shakes the screen; token stays consumed.
   const sk = shakeFor(w.events.kills, w.events.layerBreak);
@@ -345,7 +322,7 @@ function frame(dt) {
   for (const ev of w.events.damage) pool.spawn(ev);
   w.events.damage.length = 0;
   w.events.layerBreak.length = 0;
-  for (const k of w.events.hint) hints.push(k);
+  if (!tutorial) for (const k of w.events.hint) hints.push(k); // the tank has its own notes
   w.events.hint.length = 0;
   pool.update(dt);
   fxUpdate(fx, w.cue?.kind === "clear" ? dt * 0.35 : dt, w); // the floor-clear breather slows time
@@ -355,6 +332,7 @@ function frame(dt) {
   if (shake && !off) shake = null;
   updateCamera(cam, w, dt, view);
   draw(ctx, w, view, pool, fx, off, cam);
+  if (tut) placeNote(w);
   if (dpr) drawStick(ctx, readInput.stick, readInput.stickRadius, dpr);
   sync();
 }
@@ -378,6 +356,28 @@ if (practice) {
   tag.textContent = "PRACTICE · UNRANKED";
   tag.style.cssText = "position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:998;pointer-events:none;padding:2px 8px;border:2px solid #F4E04D;color:#F4E04D;font:13px 'Allerta Stencil',monospace;letter-spacing:.08em;background:#07060FB3";
   document.body.appendChild(tag);
+}
+// ---- the orientation tank ----
+let tut = null, notes = null;
+function finishTutorial() { lab.saveProfile({ ...lab.getProfile(), coached: true }); location.href = `${location.pathname}${sim ? "?sim" : ""}`; }
+// The current note's anchor in CSS px: the diver, the enemy or pod it names, the hearts in the HUD, or null for a screen note.
+function placeNote(w) {
+  const n = noteFor(tut), a = n.anchor, at = (x, y) => { const q = worldToScreen(view, cam, x, y); return { x: q.x / dpr, y: q.y / dpr }; };
+  const fight = game.state === "fight";
+  const e = a.kind === "enemy" && w.enemies.find((q) => q.id === a.id);
+  const pos = !fight ? null : a.kind === "player" ? at(w.player.x, w.player.y) : e ? at(e.x, e.y)
+    : a.kind === "pod" && w.pod ? at(podPos(w.pod).x, podPos(w.pod).y) : a.kind === "hearts" ? { x: 48, y: 46 + topInset } : null;
+  notes.update(n, pos);
+}
+if (tutorial) {
+  ensureLabType();
+  const tag = document.createElement("div");
+  tag.textContent = "ORIENTATION · UNRANKED";
+  tag.style.cssText = "position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:998;pointer-events:none;padding:2px 8px;border:2px solid #F4E04D;color:#F4E04D;font:13px 'Allerta Stencil',monospace;letter-spacing:.08em;background:#07060FB3";
+  document.body.appendChild(tag);
+  tut = startTutorial(game);
+  notes = showTutorialNotes(document.body, { onSkip: finishTutorial, onDone: finishTutorial });
+  startLoop();
 }
 resize();
 sync();
