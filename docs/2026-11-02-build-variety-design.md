@@ -39,26 +39,63 @@ Each build type needs four things:
 - a clear relationship with the boss layers through an existing element, so the counter system keeps working;
 - cards that show their real numbers.
 
-### V2. Toxin: stacking damage over time (Radiation)
+### V2. Status buildup: bleed and toxin (revised 2026-11-02 after Mathew asked for Elden Ring-style builds)
+
+This replaces the earlier plain toxin-stacks idea.
 
 **Borrowed from:**
-- Slay the Spire's Poison, where stacks add up and the build is about piling them on;
-- Risk of Rain 2's Bleed, where every stack ticks on its own;
-- Path of Exile, where poison stacks but ignite does not. That is the same split we would have between toxin and burn.
+- **Elden Ring's status buildup.** Every hit fills a hidden meter on the enemy. When it fills, the status triggers:
+  - Hemorrhage takes a chunk of maximum health at once;
+  - Poison and Scarlet Rot become a strong damage over time.
 
-**The mechanic:**
-- Hits add toxin stacks. Each stack deals a small, fixed damage per second for 4 s.
-- The cap is 30 stacks per enemy; the oldest stack drops first.
-- The stack count shows on the enemy as a number, drawn in code.
-- Burn stays a single, non-stacking heavy tick. Burn and toxin are different builds.
+  The meter then empties, and the enemy needs more to trigger it again. Bosses resist more, and each trigger raises their resistance, so bleed is strong on bosses without melting them.
+- **Risk of Rain 2's percent damage** against bosses, cut down so a boss never melts.
+
+**The mechanic** (one system for every status):
+- **The meter.** Each enemy has a meter per status, starting at 100. Grunts empty it slowly; a boss's meter never decays.
+- **Filling it.** An item's hits add buildup, for example 25 per hit.
+- **The trigger.** When the meter is full, the status triggers, the meter resets, and that enemy's threshold rises by 50%.
+- **Visible.** A thin meter under the enemy shows the buildup, drawn in code in the status colour. You can see a bleed coming, as in Elden Ring.
+
+**The two statuses:**
+- **Bleed** (Kinetic), the percent build:
+  - a trigger deals 15% of the enemy's maximum health at once;
+  - on a boss it deals 5% of the current layer's maximum health.
+  - It shreds tanks, lungers, elites and bosses, and is weak against swarms of small grunts.
+- **Toxin** (Radiation), the crowd build:
+  - a trigger poisons the enemy for 6 s, at 60% of your damage per second;
+  - it scales with your damage, so damage cards feed it.
+  - Radiation is strong against Plating, so toxin also counters that boss layer.
 
 **The items:**
-- a starter: hits add 1 stack;
-- a scaler: stacks last longer and tick faster;
-- a spreader: a kill passes its stacks to the nearest enemy (Slay the Spire's "Corpse Explosion" idea);
-- a payoff: every 10th hit on an enemy cashes in all its stacks at once (Slay the Spire's Catalyst).
+- **Rusty Hook** (common): hits build bleed.
+- **Toxic Drool** (common): hits build toxin.
+- **Plague Pustule** (rare), the spreader: when a foe dies, its status meters pass to the nearest foe.
+- **Arterial Spray** (rare): a bleed trigger also builds bleed on foes nearby, so it chains through a crowd.
+- **Meltdown Core** (prismatic), the payoff: after any status triggers, the enemy takes extra damage from everything for 3 s, like Elden Ring's Frostbite.
 
-**Boss tie-in:** Radiation is already strong against Plating. Toxin becomes Radiation's real mechanic; today Radiation is only stat cards.
+**Changes made while building it** (the balance gate drove all three):
+- **Prerequisites, as Hades' legendary boons have.** Plague Pustule and Meltdown Core are offered only once you own Rusty Hook or Toxic Drool. Arterial Spray is offered only once you own Rusty Hook.
+  - Without this, the reel offered them as boss counters (they are Radiation) to builds with no starter, where they did nothing.
+  - Synergy clears fell from 22% to 7% until this went in.
+- **Toxin is contagious.** A toxin trigger puffs 50 toxin onto foes within 40 units, and a trigger caused by a puff never puffs again. That gives toxin a crowd role of its own: bleed is the single-target burst, toxin the spreading rot.
+- **Status kills count as dart kills** for on-kill items. Otherwise a status build, which kills mostly through ticks, starved its own explosions and kill reactions.
+
+**Build-around note:** in the bot runs, one or two status items clear about 12.5%; three clear 22%, the same as other builds. Half a status build is weak, which is normal for build-around items such as Slay the Spire's poison.
+
+**Boss tie-in:** bleed is the boss-shredder. Its damage is a share of the layer's health, not of your damage, so it rewards a build that hits often instead of hard. That is the opposite of the crit builds.
+
+### V2b. Dash items that matter (Mathew: "dash abilities feel quite weak")
+
+**Measured cause:**
+- Skid Marks' streak deals a flat 4 damage per second, and burn a flat 3–8, however strong the build gets.
+- A floor-5 swarmer has about 96 health, so a dash streak takes about 8% of its health per dash.
+- The shockwaves scale with your damage, but fire only once per 1.6 s dash cooldown.
+
+**Changes:**
+- **Burn and streaks scale with your damage.** Their damage per second becomes a share of your damage, as Hades' boons scale with the god's level. Cards show the share.
+- **Shockwaves hit about twice as hard,** so a dash is a deliberate attack, not a side effect.
+- **A new item, Bloodhound Step** (rare, named after Elden Ring's dash skill): dashing through enemies builds bleed on each one. Dashing becomes part of the bleed build.
 
 ### V3. Armour and the shredder (Nanites)
 
@@ -113,7 +150,8 @@ This is original to us, built on our own layered boss bar, and it answers Mathew
 | Slice | What | Main files |
 |---|---|---|
 | V1 | Boss-floor adds and layer-break bursts | `waves.js`, `world.js` |
-| V2 | Toxin stacks (Radiation) | `combat.js`, `augments.js`, `elements.js`, `render/draw.js` |
+| V2 | Status buildup: bleed and toxin, 5 items | `status.js` (new), `combat.js`, `augments.js`, `elements.js`, `render/draw.js` |
+| V2b | Dash and burn scale with damage, bigger shockwaves, Bloodhound Step | `combat.js`, `augments.js` |
 | V3 | Armour, shredder, percent hit (Nanites) | `combat.js`, `waves.js`, `augments.js` |
 | V4 | Bore (Gravity) | `combat.js`, `augments.js`, HUD bar |
 | V5 | One card per mechanic; wider counters; a passed card sits out the next reel | `augments.js`, `offers.js` |

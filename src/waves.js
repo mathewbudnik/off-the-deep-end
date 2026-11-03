@@ -58,6 +58,11 @@
 //   Boss-floor adds (design 2026-11-02 §2; 270 runs): BOSS_ADDS 0.35 of the floor rate, BOSS_CAP 9, 4 grunts per layer break.
 //       Adds alone: clear random 7.8% / firstCard 17.8% / synergy 18.9%, median clear 212 s (auto-aim spends shots on adds).
 //       Final: BOSS_HP_MULT 6.7 -> 6.1: random 7.4% / firstCard 17.0% / synergy 22.2%, median clear 208 s (was 12.6 / 33 / 29.3, 203 s).
+//   Status buildup, 5 items (design 2026-11-02 V2; 270 runs): first cut synergy 6.7%: Meltdown Core and Plague Pustule were taken as
+//       Plating counters with no starter (dead cards). Hades-style `requires` (offers.js offerable): synergy 19.3%, median 211 s.
+//       Status kills fuel on-kill items like dart kills; BOSS_HP_MULT 6.1 -> 5.8 (median sat 2 s under the bound, pool reshuffles
+//       move it +-4 s): random 3.7% / firstCard 13.7% / synergy 19.6%, median clear 206 s. One or two status items: synergy
+//       ~12.5% (half a build-around is weak); three: 22%, level with non-status builds.
 // Waves: tier plans, boss waves and endless pressure. Pure data plus rate functions.
 //
 // Shapes (documented decision):

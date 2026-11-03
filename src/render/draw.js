@@ -12,6 +12,7 @@ import { formatTime } from "../ui/lab.js";
 import { CHALLENGE_DEFS, EVENT_MAX } from "../challenges.js";
 import { POD, podPos } from "../pods.js";
 import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
+import { STATUS_KINDS, meterFrac } from "../status.js";
 import { buildElements } from "../combat.js";
 import { PROP_DEFS } from "../props.js";
 import { BOSS_LAYERS } from "../bosses.js";
@@ -396,6 +397,21 @@ function drawSpecialTell(ctx, world, e, def) {
   ctx.restore();
 }
 
+// Status buildup meters (status.js), as in Elden Ring: a thin bar under the enemy per status with buildup, in its colour,
+// so a bleed or poison is seen coming. A poisoned enemy's toxin bar stays full while the poison runs. Code-drawn so it
+// always matches the real meter.
+export function drawMeters(ctx, e) {
+  let row = 0;
+  for (const kind of STATUS_KINDS) {
+    const f = kind === "toxin" && e.status?.toxin ? 1 : meterFrac(e, kind);
+    if (!(f > 0)) continue;
+    const w = Math.max(14, e.radius * 2), x = e.x - w / 2, y = e.y + e.radius + 4 + row * 4;
+    ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - 1, y - 1, w + 2, 4);
+    ctx.fillStyle = PALETTE.status[kind]; ctx.fillRect(x, y, w * Math.min(1, f), 2);
+    row++;
+  }
+}
+
 export function drawEnemy(ctx, world, e) {
   const def = ENEMY_TYPES[e.type];
   const special = !!(def.beam || def.ranged || def.burst);
@@ -443,6 +459,7 @@ export function drawEnemy(ctx, world, e) {
     whiten(ctx, name, frameAt(sheet, a.t), e.x + jitterX, e.y, a.flip, 1, 1, scale, flashAlpha);
   }
   ctx.restore();
+  drawMeters(ctx, e);
   if (def.ranged) {
     // Underfoot tactical target reticle: 4 rotating corner brackets
     ctx.save();

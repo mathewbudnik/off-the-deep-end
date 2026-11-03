@@ -14,6 +14,8 @@
 //   onHit : chain{n,dmgMult} pierce{n} bounce{n} split{n,dmgMult} burn{dps,dur} slow{pct,dur} doubleHit{dmgMult}
 //   onKill: explode{radius,dmgMult} heal{every} (+1 heart every N kills) helper{n,dur} blackHole{radius,dur,dps}
 //   onDash: shockwave{radius,dmgMult} clones{n,dur} trail{dps,dur}
+//   onHit : build{status,amount} (status buildup)   onKill: spread{share}   onStatus: spray{radius,amount} expose{mult,dur}
+// requires: [ids]: only offered once one of them is owned (offers.js offerable; Hades-style prerequisites).
 import { levelStats } from "./progression.js";
 
 export const TIERS = ["common", "rare", "prismatic", "mythic"];
@@ -33,6 +35,8 @@ const dash = (id, n, t, i, l, hook) => A(id, n, t, i, l, "onDash", { hooks: [{ h
 const cond = (id, n, t, i, l, when, value, mods) => A(id, n, t, i, l, "conditional", { when, value, mods });
 // cap = max counted units, keeps growth sane (kill 150, tier 6, level 30 by default).
 const scale = (id, n, t, i, l, per, mods, cap) => A(id, n, t, i, l, "scaling", { per, mods, cap });
+// onStatus: fires when a status (bleed, toxin) triggers on an enemy (status.js; design 2026-11-02 V2).
+const onStatus = (id, n, t, i, l, hook) => A(id, n, t, i, l, "onStatus", { hooks: [{ hook: "onStatus", ...hook }] });
 
 export const AUGMENTS = [
   // ---- common ----
@@ -49,6 +53,10 @@ export const AUGMENTS = [
   // Low-heart payoffs are big on purpose (Mathew, 2026-11-01): at 1-2 hearts one heavy hit ends the run.
   cond("desperado-dose", "Desperado Dose", "common", "💉", "Double damage, faster fire at 2 hearts", "heartsAtMost", 2, { damagePct: 1, fireRatePct: 0.3 }),
 
+  // Status buildup (design 2026-11-02 V2, after Elden Ring). Icons are two-letter placeholders until the art lands.
+  hit("rusty-hook", "Rusty Hook", "common", "RH", "Hits build bleed", { effect: "build", status: "bleed", amount: 50 }),
+  hit("toxic-drool", "Toxic Drool", "common", "TD", "Hits build toxin", { effect: "build", status: "toxin", amount: 50 }),
+
   // ---- rare ----
   hit("prism-splitter", "Prism Splitter", "rare", "🔱", "Hits release two weak shards", { effect: "split", n: 2, dmgMult: 0.4 }),
   hit("frostbite-fang", "Frostbite Fang", "rare", "🧊", "Hits slow enemies by 35%", { effect: "slow", pct: 0.35, dur: 2 }),
@@ -64,6 +72,9 @@ export const AUGMENTS = [
   scale("veterans-itch", "Veteran's Itch", "rare", "🎖️", "+10% damage per tier survived", "tier", { damagePct: 0.1 }, 6),
   cond("glass-cannon-heart", "Glass Cannon Heart", "rare", "🔮", "+25% damage at full health", "hpFull", 1, { damagePct: 0.25 }),
 
+  { ...kill("plague-pustule", "Plague Pustule", "rare", "PP", "Kills pass their buildup on", { effect: "spread", share: 0.6 }), requires: ["rusty-hook", "toxic-drool"] },
+  { ...onStatus("arterial-spray", "Arterial Spray", "rare", "AS", "Bleeds splash bleed onto nearby foes", { effect: "spray", radius: 60, amount: 40 }), requires: ["rusty-hook"] },
+
   // ---- prismatic ----
   stat("bullet-hose-gland", "Bullet Hose Gland", "prismatic", "🚿", "+40% fire rate", { fireRatePct: 0.4 }),
   stat("crit-cathedral", "Crit Cathedral", "prismatic", "⛪", "+20% crit, +0.8 crit damage", { crit: 0.2, critMult: 0.8 }),
@@ -75,6 +86,8 @@ export const AUGMENTS = [
   scale("level-up-lunacy", "Level-Up Lunacy", "prismatic", "📈", "+3% damage per level", "level", { damagePct: 0.03 }, 30),
   scale("kill-spree-fever", "Kill Spree Fever", "prismatic", "🌪️", "+0.5% fire rate per kill", "kill", { fireRatePct: 0.005 }, 200),
   cond("last-gasp-glory", "Last Gasp Glory", "prismatic", "☠️", "Huge damage, crit and speed on last heart", "heartsAtMost", 1, { damagePct: 1.5, crit: 0.3, speedPct: 0.3 }),
+
+  { ...onStatus("meltdown-core", "Meltdown Core", "prismatic", "MC", "Status triggers leave foes exposed", { effect: "expose", mult: 0.3, dur: 3 }), requires: ["rusty-hook", "toxic-drool"] },
 
   // ---- mythic ----
   hit("echo-of-violence", "Echo of Violence", "mythic", "🔁", "Every hit lands twice", { effect: "doubleHit", dmgMult: 1 }),

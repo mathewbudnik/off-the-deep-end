@@ -14,6 +14,13 @@ import { pickType } from "./waves.js";
 const idsOf = (tier) => AUGMENTS.filter((a) => a.tier === tier).map((a) => a.id);
 const level = (owned, id) => owned.get(id) || 0;
 
+// An item with `requires` is offered only once the build owns one of those ids (Hades-style prerequisites), so a status
+// payoff never shows up as a dead card before its starter.
+export function offerable(id, owned) {
+  const a = getAugment(id);
+  return !!a && (!a.requires || a.requires.some((r) => level(owned, r) > 0));
+}
+
 // Ids that complete a reaction with an owned id, or share a non-kinetic element with one. Never an owned level-3 id.
 export function linkedIds(owned) {
   const out = new Set();
@@ -49,7 +56,7 @@ function drawOne(rng, weights, pool) {
 
 // Up to 3 distinct offers: lean slot first, then weighted draws, then shuffled. `only` limits every slot (and the repair) to one tier.
 function build(rng, weights, owned, repair, only = null, skip = []) {
-  const valid = (id) => getAugment(id) && level(owned, id) < 3 && (!only || getAugment(id).tier === only) && !skip.includes(id);
+  const valid = (id) => offerable(id, owned) && level(owned, id) < 3 && (!only || getAugment(id).tier === only) && !skip.includes(id);
   const linked = linkedIds(owned);
   const out = [];
   let lean = null;

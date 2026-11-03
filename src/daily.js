@@ -12,7 +12,7 @@
 //   reel 1 (first):  common 6, rare 3,   prismatic 1,   mythic 0.3
 //   reel last:       common 2, rare 4,   prismatic 3,   mythic 1.5
 import { TIERS, getAugment } from "./augments.js";
-import { counterIds } from "./offers.js";
+import { counterIds, offerable } from "./offers.js";
 import { rngFor, pick } from "./rng.js";
 import { FINAL_TIER, pickType } from "./waves.js";
 
@@ -40,7 +40,7 @@ function buildDraft(key) {
   const draft = DRAFT_BRANCHES.map((branch) => pick(rng, branch));
   const counters = counterIds(key, 0);
   if (!draft.some((id) => counters.has(id))) {
-    const all = [...DRAFT_BRANCHES[0], ...counters].filter((id) => counters.has(id));
+    const all = [...DRAFT_BRANCHES[0], ...counters].filter((id) => counters.has(id) && offerable(id, new Map())); // never a payoff before its starter
     const commons = all.filter((id) => getAugment(id).tier === "common");
     draft[0] = pick(rng, commons.length ? commons : all);
   }

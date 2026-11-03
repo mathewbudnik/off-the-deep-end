@@ -25,6 +25,11 @@ const STAND_MUZZLE = { pistol: [56, 47], rifle: [56, 52], shotgun: [56, 50] };
 // Art-spec 4.3 slot per augment.
 export const AUGMENT_SLOTS = {
   "rage-juice": "back",
+  "rusty-hook": "armR",
+  "toxic-drool": "helmet",
+  "plague-pustule": "back",
+  "arterial-spray": "armL",
+  "meltdown-core": "aura",
   "beefcake-gland": "back",
   "fizzy-legs": "legs",
   "daisy-zapper": "armR",

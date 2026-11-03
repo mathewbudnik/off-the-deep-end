@@ -8,7 +8,7 @@ const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} !~ ${b}`);
 test("library size and spread", () => {
   assert.deepEqual(TIERS, ["common", "rare", "prismatic", "mythic"]);
   const n = (f) => AUGMENTS.filter(f).length;
-  assert.equal(AUGMENTS.length, 39); // 31 items + 8 scaling (design 2026-11-01 §4.4)
+  assert.equal(AUGMENTS.length, 44); // 31 items + 8 scaling (design 2026-11-01 §4.4) + 5 status items (design 2026-11-02 V2)
   assert.ok(n((a) => a.tier === "common") >= 11);
   assert.ok(n((a) => a.tier === "rare") >= 12);
   assert.ok(n((a) => a.tier === "prismatic") >= 8);
