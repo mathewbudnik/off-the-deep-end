@@ -18,6 +18,7 @@ function bossFloor(key = SENTINEL) {
   const day = buildDay(key);
   const w = createWorld(day, new Map(), rngFor(day.seedKey, "run"));
   startTier(w, FINAL_TIER); skipCue(w);
+  w.plan = { ...w.plan, spawnRate: () => 0 }; // the boss alone: these tests time its attacks, and an add would get in the way
   w.bonusMaxHp = 1e9; update(w, DT, idle); w.player.hp = w.player.maxHp;
   return w;
 }

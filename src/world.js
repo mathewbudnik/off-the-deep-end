@@ -209,7 +209,7 @@ export function spawnPoint(world, edge, along, margin) {
   return { x, y };
 }
 
-const BOSS_HP_MULT = 6.7; // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 170-210 s
+const BOSS_HP_MULT = 6.1; // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 170-210 s
 
 export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) {
   const def = ENEMY_TYPES[type], rng = world.spawnRng;
@@ -236,7 +236,7 @@ function spawnWave(world, dt) {
   const press = world.endless ? endlessPressure(world.endlessT) : { mult: 1, capBonus: 0, speedMult: 1 };
   const esc = (isBossTier(world.tier) ? finalEscalation(world.tierT) : 1) * press.mult; // boss-tier time backstop
   world.cap = plan.cap + press.capBonus;
-  // The stall backstop on a boss floor: no adds to escalate, so the boss itself enrages and runs the diver down.
+  // The stall backstop on a boss floor: the boss itself enrages and runs the diver down (the adds there are only a trickle).
   // Its own factor (e.enrage), so it stacks with the layer-break speed-up in speedMult instead of replacing it.
   if (isBossTier(world.tier)) for (const e of world.enemies) if (e.type === "boss") e.enrage = Math.min(BOSS_ENRAGE_MAX, finalEscalation(world.tierT));
   world.spawnAcc += plan.spawnRate(world.tierT) * dt;
@@ -264,12 +264,14 @@ function spawnWave(world, dt) {
   }
 }
 
-// Each new layerBreak event (pushed by combat) heals LAYER_BREAK_HEAL hearts. No swarmer burst: the boss floor holds only the boss.
-export const LAYER_BREAK_HEAL = 2;
+// Each new layerBreak event (pushed by combat) heals LAYER_BREAK_HEAL hearts and sends in BREAK_ADDS grunts, so each new phase
+// opens with pressure and kills to feed on (Hades' Megaera summons at each phase; design 2026-11-02 §2).
+export const LAYER_BREAK_HEAL = 2, BREAK_ADDS = 4;
 export function handleLayerBreaks(world) {
   for (const ev of world.events.layerBreak) {
     if (ev.handled) continue;
     ev.handled = true;
+    world.spawnAcc += BREAK_ADDS; // spawned by the next tick's grunt loop, through the cap and the fixed spawnRng order
     healPlayer(world, LAYER_BREAK_HEAL); // breaking a layer is a win: hearts back
     cancelTentacles(world); // the break resets the boss's patterns (design §12.2)
     cancelWarden(world);
