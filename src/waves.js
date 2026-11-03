@@ -63,6 +63,9 @@
 //       Status kills fuel on-kill items like dart kills; BOSS_HP_MULT 6.1 -> 5.8 (median sat 2 s under the bound, pool reshuffles
 //       move it +-4 s): random 3.7% / firstCard 13.7% / synergy 19.6%, median clear 206 s. One or two status items: synergy
 //       ~12.5% (half a build-around is weak); three: 22%, level with non-status builds.
+//   Dash (V2b): burn, streak and black-hole dps scale with damage, Skid Marks 0.4 -> 1.5x damage/s, Quake Boots 1.5 -> 3x,
+//       Barnacle Boots (dash builds rupture). Median clear sat at 210.4 s; BOSS_HP_MULT 5.8 -> 5.5 barely moved it (210.3,
+//       newly clearing runs are slow ones), 5.0 gave 199 s, 5.2: random 5.2% / firstCard 20.0% / synergy 24.4%, median 202 s.
 // Waves: tier plans, boss waves and endless pressure. Pure data plus rate functions.
 //
 // Shapes (documented decision):

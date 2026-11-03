@@ -16,7 +16,7 @@
 // enemies, one shard each. Only full-proc source:"hit" events run onHit hooks, so secondary/augment/reaction
 // damage never re-triggers them. Hook damage numbers (dmgMult, dps, amount, heal, pct) scale by levelFactor
 // of the owning augment (reaction: max of its two levels). Counts stay fixed; helpers and clones remember f.
-import { getAugment, levelFactor } from "./augments.js";
+import { getAugment, levelFactor, baseStats } from "./augments.js";
 import { activeReactions } from "./reactions.js";
 import { xpForKill, levelFromXp } from "./progression.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENTS, calculateDamage } from "./elements.js";
@@ -54,6 +54,10 @@ const blastFx = (world, kind, x, y, r, colour = HERO_FX) => world.events.blasts?
 const arcFx = (world, x, y, t, colour = HERO_FX) => world.events.blasts?.push({ kind: "arc", x, y, x2: t.x, y2: t.y, colour });
 const dist = (e, x, y) => Math.hypot(e.x - x, e.y - y);
 const roll = (rng, chance) => chance === undefined || rng() < chance;
+// Burns, streaks and black holes are written at base damage and scale with the build's damage (design 2026-11-02 V2b):
+// flat damage per second fell to nothing against later floors' health.
+const BASE_DAMAGE = baseStats().damage;
+const perDamage = (world, dps) => dps * (world.stats?.damage ?? BASE_DAMAGE) / BASE_DAMAGE;
 
 // Living enemies within range of (x,y), nearest first, excluding `skip`.
 function nearby(world, x, y, range, skip = []) {
@@ -130,15 +134,15 @@ function applyBurn(enemy, dps, dur, tag) {
   else b.life = Math.max(b.life, dur);
 }
 
-// Status buildup (status.js, design 2026-11-02 V2). sprayed: this buildup came from a splash (Arterial Spray or a toxin puff),
+// Status buildup (status.js, design 2026-11-02 V2). sprayed: this buildup came from a splash (Popped Rivets or a toxin puff),
 // so its trigger never splashes again (one splash per real trigger, never a chain across the room).
 function buildStatus(world, target, kind, amount, sprayed = false) {
   if (alive(target) && buildUp(target, kind, amount)) triggerStatus(world, target, kind, sprayed);
 }
 
 function triggerStatus(world, t, kind, sprayed) {
-  if (kind === "bleed") { // a share of max health at once; a boss's maxHp mirrors its current layer
-    applyDamage(world, t, (t.boss ? STATUS.bleed.bossPct : STATUS.bleed.pct) * (t.maxHp ?? t.hp), { source: "bleed", element: ELEMENTS.KINETIC });
+  if (kind === "rupture") { // a share of max health at once; a boss's maxHp mirrors its current layer
+    applyDamage(world, t, (t.boss ? STATUS.rupture.bossPct : STATUS.rupture.pct) * (t.maxHp ?? t.hp), { source: "rupture", element: ELEMENTS.KINETIC });
   } else if (kind === "toxin" && alive(t)) {
     t.status ??= {};
     t.status.toxin = { dps: STATUS.toxin.dmgMult * world.stats.damage, life: STATUS.toxin.dur, acc: 0 };
@@ -146,8 +150,8 @@ function triggerStatus(world, t, kind, sprayed) {
   }
   world.events.status?.push({ x: t.x, y: t.y, kind });
   for (const { h, f } of hooksOf(world.owned, "onStatus")) {
-    if (h.effect === "spray" && kind === "bleed" && !sprayed) {
-      for (const o of nearby(world, t.x, t.y, h.radius, [t])) buildStatus(world, o, "bleed", h.amount * f, true);
+    if (h.effect === "spray" && kind === "rupture" && !sprayed) {
+      for (const o of nearby(world, t.x, t.y, h.radius, [t])) buildStatus(world, o, "rupture", h.amount * f, true);
     } else if (h.effect === "expose" && alive(t)) {
       t.status ??= {};
       t.status.exposed = { until: world.t + h.dur, mult: h.mult * f };
@@ -220,7 +224,7 @@ function onHitHook(world, atk, target, base, { h, f, id }) {
   switch (h.effect) {
     case "chain": for (const t of nearby(world, target.x, target.y, CHAIN_RANGE, [target]).slice(0, h.n)) { arcFx(world, target.x, target.y, t); hitExtra(t, dmg); } break;
     case "doubleHit": hitExtra(target, base * (h.dmgMult || 1) * f); break;
-    case "burn": if (alive(target)) applyBurn(target, h.dps * f, h.dur, { source: "augment", element: ELEMENTS.PLASMA }); break;
+    case "burn": if (alive(target)) applyBurn(target, perDamage(world, h.dps * f), h.dur, { source: "augment", element: ELEMENTS.PLASMA }); break;
     case "slow": if (alive(target)) applySlow(target, Math.min(0.9, h.pct * f), h.dur); break;
     case "build": buildStatus(world, target, h.status, h.amount * f); break;
   }
@@ -242,7 +246,7 @@ export function resolveHit(attacker, target, base, world) {
   return world.events.damage.slice(start);
 }
 
-// source: what dealt the killing blow. A "hit" (direct dart) or a status kill ("status" poison tick, "bleed" burst) always fires on-kill hooks and reactions, anything else CHAIN_PROC of the time; every kill still counts, levels and heals.
+// source: what dealt the killing blow. A "hit" (direct dart) or a status kill ("status" poison tick, "rupture" burst) always fires on-kill hooks and reactions, anything else CHAIN_PROC of the time; every kill still counts, levels and heals.
 export function onKill(world, enemy, source = "hit") {
   if (enemy.dead) return;
   enemy.dead = true;
@@ -254,7 +258,7 @@ export function onKill(world, enemy, source = "hit") {
   world.events.kills?.push({ x: enemy.x, y: enemy.y, type: enemy.type, elite: !!enemy.elite || enemy.type === "boss" });
   world.killLog?.push({ t: world.t, id: enemy.id, near: Math.hypot(enemy.x - player.x, enemy.y - player.y) });
 
-  const fuel = source === "hit" || source === "status" || source === "bleed" || rng() < CHAIN_PROC; // a status kill is the status build's dart kill
+  const fuel = source === "hit" || source === "status" || source === "rupture" || rng() < CHAIN_PROC; // a status kill is the status build's dart kill
   for (const { h, f, id } of hooks) {
     if (!fuel && h.effect !== "heal" && h.effect !== "spread") continue; // heal counts every kill; spread only moves meters, never chains damage
     switch (h.effect) {
@@ -276,7 +280,7 @@ export function onKill(world, enemy, source = "hit") {
         if (roll(rng, h.chance)) for (let i = 0; i < h.n; i++) world.helpers.push({ x: player.x, y: player.y, life: h.dur, f });
         break;
       case "blackHole":
-        if (roll(rng, h.chance) && holeRoom(world)) world.effects.push({ kind: "blackHole", x: enemy.x, y: enemy.y, radius: h.radius, dps: h.dps * f, life: h.dur, acc: 0, source: "augment", element: elementOf(id) });
+        if (roll(rng, h.chance) && holeRoom(world)) world.effects.push({ kind: "blackHole", x: enemy.x, y: enemy.y, radius: h.radius, dps: perDamage(world, h.dps * f), life: h.dur, acc: 0, source: "augment", element: elementOf(id) });
         break;
     }
   }
@@ -295,11 +299,16 @@ export function onDash(world) {
         for (let i = 0; i < h.n; i++) world.effects.push({ kind: "clone", x: player.x, y: player.y, life: h.dur, f });
         break;
       case "trail":
-        world.effects.push({ kind: "zone", x: player.x, y: player.y, radius: TRAIL_RADIUS, dps: h.dps * f, life: h.dur, acc: 0, source: "augment", element: elementOf(id) });
+        world.effects.push({ kind: "zone", x: player.x, y: player.y, radius: TRAIL_RADIUS, dps: perDamage(world, h.dps * f), life: h.dur, acc: 0, source: "augment", element: elementOf(id) });
         break;
     }
   }
   fireReactions(world, owned, stats, rng, "onDash", player.x, player.y);
+}
+
+// The dash passed through `e` (world.js calls this once per foe per dash). Barnacle Boots builds rupture on it.
+export function onDashThrough(world, e) {
+  for (const { h, f } of hooksOf(world.owned, "onDash")) if (h.effect === "dashRupture") buildStatus(world, e, "rupture", h.amount * f);
 }
 
 // Whole-number damage from a dps accumulator; returns the integer amount to apply now.

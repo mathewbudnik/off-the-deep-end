@@ -1,12 +1,16 @@
-import { getAugment, levelFactor } from "../augments.js";
+import { getAugment, levelFactor, baseStats } from "../augments.js";
 import { KILL_HEAL_GAP } from "../combat.js";
 import { SHIELD_REGROW } from "../world.js";
 import { STATUS } from "../status.js";
 
 // Presentation only; each augment's original line remains its detailed effect text.
 export const AUGMENT_COPY = {
+  "barnacle-boots": {
+    headline: "Dashing Through Foes Builds Rupture",
+    flavor: "Hull inspectors report the barnacles are spreading.",
+  },
   "rusty-hook": {
-    headline: "Build Bleed With Every Hit",
+    headline: "Build Rupture With Every Hit",
     flavor: "The tetanus waiver runs to four pages.",
   },
   "toxic-drool": {
@@ -17,9 +21,9 @@ export const AUGMENT_COPY = {
     headline: "Kills Pass Their Buildup On",
     flavor: "Quarantine was declared and immediately ignored.",
   },
-  "arterial-spray": {
-    headline: "Bleeds Splash Onto Nearby Foes",
-    flavor: "The ceiling has been added to the cleaning rota.",
+  "popped-rivets": {
+    headline: "Ruptures Fling Rivets At Foes",
+    flavor: "Station maintenance has stopped counting the rivets.",
   },
   "meltdown-core": {
     headline: "Triggered Foes Take More Damage",
@@ -187,6 +191,7 @@ export const AUGMENT_COPY = {
 // heal thresholds by levelFactor; counts stay fixed). A line is a list of strings and number tokens; with a next
 // level each changing number prints as "a→b", so a card reads "+20→32% damage" and a tooltip reads one level.
 const num = (v, unit = "") => ({ v, unit }); // v: level -> number; unit: string or (last value) -> string
+const BASE_DAMAGE = baseStats().damage; // burn, streak and black-hole dps are written at base damage and scale with yours
 const round1 = (x) => Math.round(x * 10) / 10;
 const pctOf = (fn) => num((lvl) => round1(fn(levelFactor(lvl)) * 100), "%");
 const plural = (word, many) => (v) => ` ${v === 1 ? word : many}`;
@@ -208,22 +213,23 @@ const HOOK_FORMAT = {
   pierce: (h) => ["Shots pass through ", num(() => h.n, plural("enemy", "enemies")), ...power],
   bounce: (h) => ["Shots bounce ", num(() => h.n, plural("time", "times")), ...power],
   split: (h) => ["Hits release ", num(() => h.n, plural("shard", "shards")), " for ", pctOf((f) => h.dmgMult * f), " damage"],
-  burn: (h) => ["Hits burn foes for ", num((lvl) => round1(h.dps * levelFactor(lvl)), " damage/s"), ` over ${h.dur}s`],
+  burn: (h) => ["Hits burn foes for ", pctOf((f) => h.dps * f / BASE_DAMAGE), ` of your damage per second over ${h.dur}s`],
   slow: (h) => ["Hits slow foes by ", pctOf((f) => Math.min(0.9, h.pct * f))],
   doubleHit: (h) => ["Every hit lands again for ", pctOf((f) => h.dmgMult * f), " damage"],
   explode: (h) => ["Kills blast for ", pctOf((f) => h.dmgMult * f), " damage"],
   heal: (h) => ["Every ", num((lvl) => Math.max(1, Math.round(h.every / levelFactor(lvl))), " kills"), `: +1 heart (at most once per ${KILL_HEAL_GAP}s)`],
   helper: (h) => [`${Math.round(h.chance * 100)}% of kills spawn a helper`, ...power],
-  blackHole: (h) => [`${Math.round(h.chance * 100)}% of kills open a black hole for `, num((lvl) => round1(h.dps * levelFactor(lvl)), " damage/s")],
+  blackHole: (h) => [`${Math.round(h.chance * 100)}% of kills open a black hole for `, pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
   shockwave: (h) => ["Dashing sends a shockwave for ", pctOf((f) => h.dmgMult * f), " damage"],
   clones: (h) => ["Dashing leaves ", num(() => h.n, plural("clone", "clones")), ...power],
-  trail: (h) => ["Dashing leaves a burning streak for ", num((lvl) => round1(h.dps * levelFactor(lvl)), " damage/s")],
-  build: (h) => h.status === "bleed"
-    ? ["Hits build ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), " bleed"), ` (a full meter takes ${STATUS.bleed.pct * 100}% of max health, ${STATUS.bleed.bossPct * 100}% of a boss layer)`]
+  trail: (h) => ["Dashing leaves a burning streak for ", pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
+  dashRupture: (h) => ["Dashing through foes builds ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), " rupture"), " on each one"],
+  build: (h) => h.status === "rupture"
+    ? ["Hits build ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), " rupture"), ` (a full meter takes ${STATUS.rupture.pct * 100}% of max health, ${STATUS.rupture.bossPct * 100}% of a boss layer)`]
     : ["Hits build ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), " toxin"), ` (a full meter poisons for ${STATUS.toxin.dur}s at ${STATUS.toxin.dmgMult * 100}% of your damage per second, and puffs ${STATUS.toxin.puff.amount} toxin onto foes close by)`],
-  spread: (h) => ["Kills pass ", pctOf((f) => Math.min(1, h.share * f)), " of their bleed and toxin buildup to the nearest foe"],
-  spray: (h) => ["A bleed builds ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), " bleed"), " on every foe nearby"],
-  expose: (h) => ["After a bleed or toxin triggers, the foe takes ", pctOf((f) => h.mult * f), ` more damage for ${h.dur}s`],
+  spread: (h) => ["Kills pass ", pctOf((f) => Math.min(1, h.share * f)), " of their rupture and toxin buildup to the nearest foe"],
+  spray: (h) => ["A rupture flings rivets that build ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), " rupture"), " on every foe nearby"],
+  expose: (h) => ["After a rupture or toxin triggers, the foe takes ", pctOf((f) => h.mult * f), ` more damage for ${h.dur}s`],
 };
 const PER_UNIT = { kill: ["kill", "kills"], tier: ["floor survived", "floors"], level: ["level", "levels"] };
 

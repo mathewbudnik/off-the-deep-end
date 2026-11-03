@@ -123,7 +123,7 @@ test("onDash shockwave hits enemies in radius", () => {
   const near = enemy("n", 50, 0), far = enemy("f", 300, 0);
   const w = makeWorld({ owned: ["quake-boots"], enemies: [near, far] });
   onDash(w);
-  assert.equal(near.hp, 100 - 15); // 1.5 x 10
+  assert.equal(near.hp, 100 - 30); // 3 x 10 (design 2026-11-02 V2b: was 1.5)
   assert.equal(far.hp, 100);
 });
 
