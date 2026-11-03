@@ -32,19 +32,29 @@ export function cardText(id) {
   return `${a.name}\n${a.line}`;
 }
 
-// Augment icon: { src } when icons/icon_<id> is loaded, else the emoji. `lookup` is injectable for tests.
+// Augment icon: { src, size? } when icons/icon_<id> is loaded (size = the art's frame width), else the emoji. `lookup` is injectable for tests.
 export function iconFor(id, lookup = getSheet) {
   const s = lookup(`icons/icon_${id}`);
-  return s?.img?.src ? { src: s.img.src } : { emoji: getAugment(id).icon };
+  if (!s?.img?.src) return { emoji: getAugment(id).icon };
+  return s.frameW ? { src: s.img.src, size: s.frameW } : { src: s.img.src };
 }
 
-// Icon on its rarity tile: scale 1 = 24 px art on a 28 px tile, 2 = 48 px on 56 px (whole-number scales only).
+// Tile size for `art`-px icon art at whole-number `scale`: 24 px art gives today's 32/60/84 px tiles, 32 px art (the item
+// revamp, docs/2026-11-02-item-art-revamp.md) 40/76/108, so either stays pixel-crisp.
+export const iconPx = (art, scale) => ({ img: art * scale, box: art * scale + (scale === 1 ? 8 : 12) });
+
+// Icon on its rarity tile (whole-number scales only). The CSS sizes 24 px art; other art sizes set the tile inline.
 export function iconEl(id, tier, scale = 2) {
   const box = h("span", `ic dl-ic s${scale} ${tier}`);
   const ic = iconFor(id);
   if (ic.src) {
     const img = h("img");
     img.src = ic.src; img.alt = ""; img.draggable = false;
+    if (ic.size && ic.size !== 24) {
+      const px = iconPx(ic.size, scale);
+      img.style.width = img.style.height = `${px.img}px`;
+      box.style.width = box.style.height = `${px.box}px`;
+    }
     box.appendChild(img);
   } else box.textContent = ic.emoji;
   return box;

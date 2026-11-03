@@ -102,6 +102,13 @@ test("augment icon falls back to emoji when no icon asset", () => {
   assert.deepEqual(seen, ["icons/icon_rage-juice"]);
 });
 
+test("icon tiles size from the art: whole-number scales for 24 px and 32 px icons alike", () => {
+  assert.deepEqual([1, 2, 3].map((s) => lab.iconPx(24, s)), [{ img: 24, box: 32 }, { img: 48, box: 60 }, { img: 72, box: 84 }], "24 px art keeps today's tiles");
+  assert.deepEqual([1, 2, 3].map((s) => lab.iconPx(32, s)), [{ img: 32, box: 40 }, { img: 64, box: 76 }, { img: 96, box: 108 }], "32 px art (item revamp) stays crisp");
+  const got = lab.iconFor("rage-juice", () => ({ img: { src: "x.png" }, frameW: 32 }));
+  assert.deepEqual(got, { src: "x.png", size: 32 });
+});
+
 test("terminal CSS includes scanlines, comic outline and flicker", () => {
   const css = lab.TERMINAL_CSS;
   assert.match(css, /repeating-linear-gradient/);
