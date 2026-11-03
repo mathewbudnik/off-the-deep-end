@@ -1,4 +1,4 @@
-// Bleed and toxin in combat (design 2026-11-02 §3 V2): the five status items.
+// Rupture and toxin in combat (design 2026-11-02 §3 V2): the five status items.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resolveHit, onKill, tickEffects, applyDamage } from "../src/combat.js";
@@ -21,16 +21,16 @@ function makeWorld({ owned = [], enemies = [] } = {}) {
 const atk = (w) => ({ stats: w.stats, owned: w.owned, rng: w.rng });
 const hitsToFill = (id, need = BASE_THRESHOLD) => Math.ceil(need / getAugment(id).hooks[0].amount);
 
-test("Rusty Hook: hits build bleed; the hit that fills it takes 15% of max health on top", () => {
+test("Rusty Hook: hits build rupture; the hit that fills it takes 15% of max health on top", () => {
   const e = enemy(1, 20, 0), w = makeWorld({ owned: ["rusty-hook"], enemies: [e] });
   const n = hitsToFill("rusty-hook");
   for (let i = 0; i < n - 1; i++) resolveHit(atk(w), e, 10, w);
-  assert.equal(e.hp, 1000 - 10 * (n - 1), "no bleed before the meter fills");
+  assert.equal(e.hp, 1000 - 10 * (n - 1), "no rupture before the meter fills");
   resolveHit(atk(w), e, 10, w);
-  assert.equal(e.hp, 1000 - 10 * n - STATUS.bleed.pct * 1000);
+  assert.equal(e.hp, 1000 - 10 * n - STATUS.rupture.pct * 1000);
 });
 
-test("bleed on a boss takes 5% of the current layer, through the layer matchup", () => {
+test("rupture on a boss takes 5% of the current layer, through the layer matchup", () => {
   const boss = createBoss("sentinel", 1, 1);
   const e = { id: 9, type: "boss", x: 20, y: 0, radius: 34, xp: 1, status: {}, boss, hp: boss.hp, maxHp: boss.maxHp };
   const w = makeWorld({ owned: ["rusty-hook"], enemies: [e] });
@@ -38,9 +38,9 @@ test("bleed on a boss takes 5% of the current layer, through the layer matchup",
   w.events.layerBreak = [];
   const n = hitsToFill("rusty-hook", BASE_THRESHOLD * STATUS.bossResist);
   for (let i = 0; i < n; i++) resolveHit(atk(w), e, 1, w);
-  const bleedEv = w.events.damage.find((ev) => ev.source === "bleed");
-  assert.ok(bleedEv, "the bleed burst is its own damage event");
-  assert.ok(Math.abs(bleedEv.amount - STATUS.bleed.bossPct * layerMax * 0.5) < 1e-6, "kinetic bleed is resisted (x0.5) like any off-element hit");
+  const ruptureEv = w.events.damage.find((ev) => ev.source === "rupture");
+  assert.ok(ruptureEv, "the rupture burst is its own damage event");
+  assert.ok(Math.abs(ruptureEv.amount - STATUS.rupture.bossPct * layerMax * 0.5) < 1e-6, "kinetic rupture is resisted (x0.5) like any off-element hit");
   assert.ok(boss.hp < before);
 });
 
@@ -57,22 +57,22 @@ test("Toxic Drool: a toxin trigger poisons for 6 s at 60% of the diver's damage 
 });
 
 test("Plague Pustule: a kill passes its status meters to the nearest foe, even from a tick kill", () => {
-  const dying = enemy(1, 0, 0, { hp: 1, meters: { bleed: { v: 80, need: 100 } } });
+  const dying = enemy(1, 0, 0, { hp: 1, meters: { rupture: { v: 80, need: 100 } } });
   const near = enemy(2, 30, 0), far = enemy(3, 300, 0);
   const w = makeWorld({ owned: ["plague-pustule"], enemies: [dying, near, far] });
   applyDamage(w, dying, 5, { source: "augment", tick: true });
   assert.ok(dying.dead);
   const share = getAugment("plague-pustule").hooks[0].share;
-  assert.equal(near.meters.bleed.v, 80 * share);
+  assert.equal(near.meters.rupture.v, 80 * share);
   assert.equal(far.meters, undefined);
 });
 
-test("Arterial Spray: a bleed trigger builds bleed on foes nearby, and a sprayed trigger never sprays again", () => {
-  const e = enemy(1, 20, 0), a = enemy(2, 40, 0, { meters: { bleed: { v: 99, need: 100 } } }), b = enemy(3, 60, 0);
-  const w = makeWorld({ owned: ["rusty-hook", "arterial-spray"], enemies: [e, a, b] });
+test("Popped Rivets: a rupture trigger builds rupture on foes nearby, and a sprayed trigger never sprays again", () => {
+  const e = enemy(1, 20, 0), a = enemy(2, 40, 0, { meters: { rupture: { v: 99, need: 100 } } }), b = enemy(3, 60, 0);
+  const w = makeWorld({ owned: ["rusty-hook", "popped-rivets"], enemies: [e, a, b] });
   for (let i = 0; i < hitsToFill("rusty-hook"); i++) resolveHit(atk(w), e, 1, w);
   assert.ok(a.hp < 1000, "the spray filled a's meter and bled it");
-  assert.ok(!b.meters || b.meters.bleed.v === 0 || b.meters.bleed.v === getAugment("arterial-spray").hooks[0].amount,
+  assert.ok(!b.meters || b.meters.rupture.v === 0 || b.meters.rupture.v === getAugment("popped-rivets").hooks[0].amount,
     "b got one spray from e, never a second from a's sprayed trigger");
 });
 
@@ -98,7 +98,7 @@ test("a toxin trigger puffs toxin buildup onto foes close by; a puffed trigger n
   assert.equal(b.meters?.toxin?.v ?? 0, 0, "b is out of e's puff, and a's puffed trigger does not puff on");
 });
 
-test("a kill by a status (poison tick or bleed burst) fuels on-kill items like a dart kill; other tick kills stay at CHAIN_PROC", () => {
+test("a kill by a status (poison tick or rupture burst) fuels on-kill items like a dart kill; other tick kills stay at CHAIN_PROC", () => {
   const blastsFrom = (setup) => {
     const e = enemy(1, 20, 0, { hp: 3, maxHp: 1000 }), near = enemy(2, 30, 0);
     const w = makeWorld({ owned: ["pocket-boom"], enemies: [e, near] });
@@ -107,11 +107,11 @@ test("a kill by a status (poison tick or bleed burst) fuels on-kill items like a
     return w.events.blasts.length;
   };
   assert.equal(blastsFrom((w, e) => { e.status.toxin = { dps: 10, life: 6, acc: 0 }; tickEffects(w, 1); }), 1, "a poison tick kill pops Pocket Boom");
-  assert.equal(blastsFrom((w, e) => applyDamage(w, e, 5, { source: "bleed" })), 1, "a bleed kill pops it");
+  assert.equal(blastsFrom((w, e) => applyDamage(w, e, 5, { source: "rupture" })), 1, "a rupture kill pops it");
   assert.equal(blastsFrom((w, e) => applyDamage(w, e, 5, { source: "augment", tick: true })), 0, "a burn-zone tick kill still rolls CHAIN_PROC (NEVER here)");
 });
 
-test("bleed items are Kinetic; toxin items are Radiation (strong against Plating)", () => {
-  for (const id of ["rusty-hook", "arterial-spray"]) assert.equal(AUGMENT_ELEMENT_MAP[id], "kinetic", id);
+test("rupture items are Kinetic; toxin items are Radiation (strong against Plating)", () => {
+  for (const id of ["rusty-hook", "popped-rivets"]) assert.equal(AUGMENT_ELEMENT_MAP[id], "kinetic", id);
   for (const id of ["toxic-drool", "plague-pustule", "meltdown-core"]) assert.equal(AUGMENT_ELEMENT_MAP[id], "radiation", id);
 });

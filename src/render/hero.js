@@ -26,9 +26,10 @@ const STAND_MUZZLE = { pistol: [56, 47], rifle: [56, 52], shotgun: [56, 50] };
 export const AUGMENT_SLOTS = {
   "rage-juice": "back",
   "rusty-hook": "armR",
+  "barnacle-boots": "legs",
   "toxic-drool": "helmet",
   "plague-pustule": "back",
-  "arterial-spray": "armL",
+  "popped-rivets": "armL",
   "meltdown-core": "aura",
   "beefcake-gland": "back",
   "fizzy-legs": "legs",

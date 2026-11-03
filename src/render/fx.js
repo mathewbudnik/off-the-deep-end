@@ -94,7 +94,7 @@ export function fxEvents(fx, world) {
     scatter(fx, b.x, b.y, 50, 80);
   }
   if (ev.props) ev.props.length = 0;
-  for (const st of ev.status ?? []) if (okXY(st)) push(fx.blasts, { kind: "status", x: st.x, y: st.y, r: st.kind === "bleed" ? 22 : 16, colour: PALETTE.status[st.kind], age: 0, life: POP_LIFE }, CAPS.blasts); // a status trigger: a code-drawn ring in its colour (bleed: blood red, bigger), never the kill-burst sprite
+  for (const st of ev.status ?? []) if (okXY(st)) push(fx.blasts, { kind: "status", x: st.x, y: st.y, r: st.kind === "rupture" ? 22 : 16, colour: PALETTE.status[st.kind], age: 0, life: POP_LIFE }, CAPS.blasts); // a status trigger: a code-drawn ring in its colour (rupture: red, bigger), never the kill-burst sprite
   if (ev.status) ev.status.length = 0;
   ev.cleared.forEach((c, i) => { if (okXY(c)) push(fx.goo, { x: c.x, y: c.y, wait: i * Math.min(GOO_STAGGER, GOO_BUDGET / ev.cleared.length) }, CAPS.goo); });
   ev.cleared.length = 0;

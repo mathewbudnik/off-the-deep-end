@@ -34,7 +34,7 @@
 // world.bonusMaxHp (default 0) is added to stats.maxHp each frame: a test/harness hook for god builds.
 import { rngFor } from "./rng.js";
 import { buildStats } from "./augments.js";
-import { onDash, resolveHit, applyDamage, tickEffects } from "./combat.js";
+import { onDash, onDashThrough, resolveHit, applyDamage, tickEffects } from "./combat.js";
 import { BASE_SHOT, WEAPONS, composeShotSpec, splitShotSpec } from "./shots.js";
 import { PROP_DEFS, propSchedule } from "./props.js";
 import { podOffers, rewardOffers } from "./offers.js";
@@ -71,6 +71,13 @@ const HELPER_ORBIT = 40, FLEE_MARGIN = 12;
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const alive = (e) => !e.dead && e.hp > 0;
+
+// Distance from point e to the segment (x1,y1)-(x2,y2).
+function segDist(e, x1, y1, x2, y2) {
+  const vx = x2 - x1, vy = y2 - y1, l2 = vx * vx + vy * vy;
+  const k = l2 > 0 ? Math.max(0, Math.min(1, ((e.x - x1) * vx + (e.y - y1) * vy) / l2)) : 0;
+  return Math.hypot(e.x - (x1 + k * vx), e.y - (y1 + k * vy));
+}
 
 function nearestEnemy(world, from) {
   let best = null, bd = Infinity;
@@ -209,7 +216,7 @@ export function spawnPoint(world, edge, along, margin) {
   return { x, y };
 }
 
-const BOSS_HP_MULT = 5.8; // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 170-210 s
+const BOSS_HP_MULT = 5.2; // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 170-210 s
 
 export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) {
   const def = ENEMY_TYPES[type], rng = world.spawnRng;
@@ -292,6 +299,7 @@ function movePlayer(world, dt, input) {
     world.dashT = stats.dashCd; world.dashLeft = DASH_TIME; world.iframes = Math.max(world.iframes, IFRAMES);
     world.dashCount++;
     world.events.dash.push({ x: p.x, y: p.y, dx: world.moveFacing[0], dy: world.moveFacing[1] });
+    world.dashHits = new Set();
     onDash(world);
   }
   world.prevDash = !!input.dash;
@@ -299,9 +307,17 @@ function movePlayer(world, dt, input) {
   const [dx, dy] = bursting ? world.moveFacing : dir;
   const c = world.challenge, vent = c && c.type === "vent" && c.status === "active" && dist(p, c.vent) <= c.vent.r ? c.vent : null; // water vent: slows and pushes, never hurts
   const speed = stats.speed * (bursting ? DASH_SPEED : 1) * (vent ? CHALLENGE_DEFS.vent.slow : 1);
+  const ox = p.x, oy = p.y;
   if (bursting || len > 0) {
     p.x = Math.min(ARENA.w, Math.max(0, p.x + dx * speed * dt));
     p.y = Math.min(ARENA.h, Math.max(0, p.y + dy * speed * dt));
+  }
+  if (bursting && world.dashHits) { // each foe the dash passes through, once per dash (swept: a dash covers ~22 units per bot step)
+    for (const e of world.enemies) {
+      if (!alive(e) || world.dashHits.has(e.id) || segDist(e, ox, oy, p.x, p.y) > PLAYER_HURT + (e.radius || 0)) continue;
+      world.dashHits.add(e.id);
+      onDashThrough(world, e);
+    }
   }
   if (vent) {
     p.x = Math.min(ARENA.w, Math.max(0, p.x + Math.cos(vent.dir) * CHALLENGE_DEFS.vent.push * dt));

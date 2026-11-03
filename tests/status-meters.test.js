@@ -21,15 +21,15 @@ const rec = () => {
 
 test("a bar per status with buildup, in its colour and as long as the meter is full", () => {
   const { ctx, bars } = rec();
-  drawMeters(ctx, { x: 0, y: 0, radius: 10, meters: { bleed: { v: 50, need: 100 }, toxin: { v: 0, need: 100 } } });
-  assert.deepEqual(bars.map((b) => b.colour), [PALETTE.status.bleed], "no bar for an empty meter");
+  drawMeters(ctx, { x: 0, y: 0, radius: 10, meters: { rupture: { v: 50, need: 100 }, toxin: { v: 0, need: 100 } } });
+  assert.deepEqual(bars.map((b) => b.colour), [PALETTE.status.rupture], "no bar for an empty meter");
   assert.equal(bars[0].w, 10, "half full: half of the 20-unit bar");
 });
 
 test("a poisoned enemy shows a full toxin bar; an enemy with no buildup shows none", () => {
   const a = rec();
-  drawMeters(a.ctx, { x: 0, y: 0, radius: 10, status: { toxin: { dps: 5, life: 3 } }, meters: { bleed: { v: 25, need: 100 } } });
-  assert.deepEqual(a.bars.map((b) => [b.colour, b.w]), [[PALETTE.status.bleed, 5], [PALETTE.status.toxin, 20]]);
+  drawMeters(a.ctx, { x: 0, y: 0, radius: 10, status: { toxin: { dps: 5, life: 3 } }, meters: { rupture: { v: 25, need: 100 } } });
+  assert.deepEqual(a.bars.map((b) => [b.colour, b.w]), [[PALETTE.status.rupture, 5], [PALETTE.status.toxin, 20]]);
   assert.ok(a.bars[1].y > a.bars[0].y, "stacked, not overlapping");
   const b = rec();
   drawMeters(b.ctx, { x: 0, y: 0, radius: 10 });

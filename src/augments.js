@@ -13,7 +13,8 @@
 // Hook effect vocabulary (for combat.js):
 //   onHit : chain{n,dmgMult} pierce{n} bounce{n} split{n,dmgMult} burn{dps,dur} slow{pct,dur} doubleHit{dmgMult}
 //   onKill: explode{radius,dmgMult} heal{every} (+1 heart every N kills) helper{n,dur} blackHole{radius,dur,dps}
-//   onDash: shockwave{radius,dmgMult} clones{n,dur} trail{dps,dur}
+//   onDash: shockwave{radius,dmgMult} clones{n,dur} trail{dps,dur} dashRupture{amount} (each foe the dash passes through)
+//   burn, trail and blackHole dps are written at base damage (10); combat.js scales them with the build's damage
 //   onHit : build{status,amount} (status buildup)   onKill: spread{share}   onStatus: spray{radius,amount} expose{mult,dur}
 // requires: [ids]: only offered once one of them is owned (offers.js offerable; Hades-style prerequisites).
 import { levelStats } from "./progression.js";
@@ -35,7 +36,7 @@ const dash = (id, n, t, i, l, hook) => A(id, n, t, i, l, "onDash", { hooks: [{ h
 const cond = (id, n, t, i, l, when, value, mods) => A(id, n, t, i, l, "conditional", { when, value, mods });
 // cap = max counted units, keeps growth sane (kill 150, tier 6, level 30 by default).
 const scale = (id, n, t, i, l, per, mods, cap) => A(id, n, t, i, l, "scaling", { per, mods, cap });
-// onStatus: fires when a status (bleed, toxin) triggers on an enemy (status.js; design 2026-11-02 V2).
+// onStatus: fires when a status (rupture, toxin) triggers on an enemy (status.js; design 2026-11-02 V2).
 const onStatus = (id, n, t, i, l, hook) => A(id, n, t, i, l, "onStatus", { hooks: [{ hook: "onStatus", ...hook }] });
 
 export const AUGMENTS = [
@@ -48,13 +49,13 @@ export const AUGMENTS = [
   hit("boing-bullets", "Boing Bullets", "common", "🏀", "Shots bounce off walls once", { effect: "bounce", n: 1 }),
   hit("smoldering-spit", "Smoldering Spit", "common", "🔥", "Hits set foes on fire", { effect: "burn", dps: 3, dur: 3 }),
   kill("pocket-boom", "Pocket Boom", "common", "💣", "Kills pop a small blast", { effect: "explode", radius: 40, dmgMult: 0.6 }),
-  dash("skid-marks", "Skid Marks", "common", "🛞", "Dashing leaves a burning streak", { effect: "trail", dps: 4, dur: 2 }),
+  dash("skid-marks", "Skid Marks", "common", "🛞", "Dashing leaves a burning streak", { effect: "trail", dps: 15, dur: 2 }),
   scale("bloodlust-meter", "Bloodlust Meter", "common", "🩸", "+1% damage per kill", "kill", { damagePct: 0.01 }, 150),
   // Low-heart payoffs are big on purpose (Mathew, 2026-11-01): at 1-2 hearts one heavy hit ends the run.
   cond("desperado-dose", "Desperado Dose", "common", "💉", "Double damage, faster fire at 2 hearts", "heartsAtMost", 2, { damagePct: 1, fireRatePct: 0.3 }),
 
   // Status buildup (design 2026-11-02 V2, after Elden Ring). Icons are two-letter placeholders until the art lands.
-  hit("rusty-hook", "Rusty Hook", "common", "RH", "Hits build bleed", { effect: "build", status: "bleed", amount: 50 }),
+  hit("rusty-hook", "Rusty Hook", "common", "RH", "Hits build rupture", { effect: "build", status: "rupture", amount: 50 }),
   hit("toxic-drool", "Toxic Drool", "common", "TD", "Hits build toxin", { effect: "build", status: "toxin", amount: 50 }),
 
   // ---- rare ----
@@ -68,12 +69,13 @@ export const AUGMENTS = [
   kill("revenge-pinata", "Revenge Pinata", "rare", "🪅", "Kills burst in a big blast", { effect: "explode", radius: 70, dmgMult: 1 }),
   kill("fountain-fangs", "Fountain Fangs", "rare", "🧛", "Every 8 kills: +1 heart", { effect: "heal", every: 8 }),
   kill("mini-me-maker", "Mini-Me Maker", "rare", "🤖", "Kills may spawn a helper", { effect: "helper", n: 1, dur: 8, chance: 0.15 }),
-  dash("quake-boots", "Quake Boots", "rare", "🥾", "Dashing sends out a shockwave", { effect: "shockwave", radius: 80, dmgMult: 1.5 }),
+  dash("quake-boots", "Quake Boots", "rare", "🥾", "Dashing sends out a shockwave", { effect: "shockwave", radius: 80, dmgMult: 3 }),
   scale("veterans-itch", "Veteran's Itch", "rare", "🎖️", "+10% damage per tier survived", "tier", { damagePct: 0.1 }, 6),
   cond("glass-cannon-heart", "Glass Cannon Heart", "rare", "🔮", "+25% damage at full health", "hpFull", 1, { damagePct: 0.25 }),
 
+  dash("barnacle-boots", "Barnacle Boots", "rare", "BB", "Dashing through foes builds rupture", { effect: "dashRupture", amount: 60 }),
   { ...kill("plague-pustule", "Plague Pustule", "rare", "PP", "Kills pass their buildup on", { effect: "spread", share: 0.6 }), requires: ["rusty-hook", "toxic-drool"] },
-  { ...onStatus("arterial-spray", "Arterial Spray", "rare", "AS", "Bleeds splash bleed onto nearby foes", { effect: "spray", radius: 60, amount: 40 }), requires: ["rusty-hook"] },
+  { ...onStatus("popped-rivets", "Popped Rivets", "rare", "PR", "Ruptures fling rivets into nearby foes", { effect: "spray", radius: 60, amount: 40 }), requires: ["rusty-hook"] },
 
   // ---- prismatic ----
   stat("bullet-hose-gland", "Bullet Hose Gland", "prismatic", "🚿", "+40% fire rate", { fireRatePct: 0.4 }),

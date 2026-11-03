@@ -192,9 +192,9 @@ test("area hits leave visible cues: blasts, shocks and reactions ring, chains ar
 test("a status trigger shows as a ring in the status colour, never the kill burst, and the events drain", async () => {
   const { PALETTE } = await import("../src/render/palette.js");
   const w = make(), fx = fresh(w);
-  w.events.status = [{ x: 40, y: 40, kind: "bleed" }, { x: 80, y: 80, kind: "toxin" }];
+  w.events.status = [{ x: 40, y: 40, kind: "rupture" }, { x: 80, y: 80, kind: "toxin" }];
   fxEvents(fx, w);
-  assert.deepEqual(fx.blasts.map((b) => [b.kind, b.colour]), [["status", PALETTE.status.bleed], ["status", PALETTE.status.toxin]]);
+  assert.deepEqual(fx.blasts.map((b) => [b.kind, b.colour]), [["status", PALETTE.status.rupture], ["status", PALETTE.status.toxin]]);
   assert.equal(w.events.status.length, 0);
 });
 

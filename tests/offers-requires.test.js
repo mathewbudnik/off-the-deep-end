@@ -7,10 +7,10 @@ import { dayKey } from "../src/rng.js";
 import { offerable, reelOffers, podOffers } from "../src/offers.js";
 
 test("status payoffs need a starter: nothing before it, everything after", () => {
-  const none = new Map(), bleed = new Map([["rusty-hook", 1]]), toxin = new Map([["toxic-drool", 1]]);
-  for (const id of ["plague-pustule", "meltdown-core", "arterial-spray"]) assert.equal(offerable(id, none), false, id);
-  for (const id of ["plague-pustule", "meltdown-core", "arterial-spray"]) assert.equal(offerable(id, bleed), true, id);
-  assert.equal(offerable("arterial-spray", toxin), false, "Arterial Spray splashes bleed: it needs the bleed starter");
+  const none = new Map(), rupture = new Map([["rusty-hook", 1]]), toxin = new Map([["toxic-drool", 1]]);
+  for (const id of ["plague-pustule", "meltdown-core", "popped-rivets"]) assert.equal(offerable(id, none), false, id);
+  for (const id of ["plague-pustule", "meltdown-core", "popped-rivets"]) assert.equal(offerable(id, rupture), true, id);
+  assert.equal(offerable("popped-rivets", toxin), false, "Popped Rivets splashes rupture: it needs the rupture starter");
   assert.equal(offerable("meltdown-core", toxin), true);
   for (const id of ["rusty-hook", "toxic-drool", "rage-juice"]) assert.equal(offerable(id, none), true, id);
 });
