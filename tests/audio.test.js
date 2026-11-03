@@ -3,6 +3,25 @@ import assert from "node:assert/strict";
 import * as audioModule from "../src/audio.js";
 const { musicLevel, rampVolume, duckedLevel, createMusic, duck, playSfx } = audioModule;
 
+test("moment cues: each starts once on its edge, the heartbeat repeats only at one heart", () => {
+  const { soundCues, BEAT_SECONDS, CUE_PHRASES } = audioModule;
+  const world = (o = {}) => ({ state: "fight", cue: null, enemies: [], player: { hp: 3, level: 1 }, ...o });
+  const memo = {};
+  assert.deepEqual(soundCues(memo, world(), 0), [], "a calm frame is silent; the first frame never fires level");
+  const boss = { type: "boss", hp: 100, busy: true };
+  assert.deepEqual(soundCues(memo, world({ enemies: [boss] }), 0.1), ["tell"]);
+  assert.deepEqual(soundCues(memo, world({ enemies: [boss] }), 0.2), [], "held, not repeated");
+  assert.deepEqual(soundCues(memo, world({ player: { hp: 3, level: 2 } }), 0.3), ["level"]);
+  const clear = world({ state: "cue", cue: { kind: "clear" }, player: { hp: 3, level: 2 } });
+  assert.deepEqual(soundCues(memo, clear, 0.4), ["clear"]);
+  assert.deepEqual(soundCues(memo, clear, 0.5), []);
+  const low = world({ player: { hp: 1, level: 2 } });
+  assert.deepEqual(soundCues(memo, low, 1), ["beat"]);
+  assert.deepEqual(soundCues(memo, low, 1 + BEAT_SECONDS / 2), []);
+  assert.deepEqual(soundCues(memo, low, 1 + BEAT_SECONDS + 0.01), ["beat"]);
+  for (const k of ["clear", "tell", "level", "beat"]) assert.ok(CUE_PHRASES[k]?.length, k);
+});
+
 test("audio.js imports cleanly in Node without touching DOM or AudioContext", () => {
   assert.equal(typeof musicLevel, "function");
   assert.equal(typeof rampVolume, "function");

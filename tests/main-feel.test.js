@@ -59,7 +59,9 @@ async function boot(t, sim = false) {
       export const playStamp = () => {};
       export const playDash = () => {};
       export const playLayerBreak = () => {};
-      export const playShoot = () => {};`],
+      export const playShoot = () => {};
+      export const soundCues = () => [];
+      export const playCue = () => {};`],
     [url("render/draw.js"), `export * from ${JSON.stringify(url("render/draw.js?real"))};
       export function draw(...args) { globalThis.__mainFeel.renders.push(args); }
       export function drawStick() {}`],

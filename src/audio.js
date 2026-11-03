@@ -56,6 +56,33 @@ export function playDash() { activeMusicInstance?.playDash?.(); }
 export function playLayerBreak() { activeMusicInstance?.playLayerBreak?.(); }
 export function playShoot(weaponId = "dart") { activeMusicInstance?.playShoot?.(weaponId); }
 
+// Moment cues (cycle 4, provisional; Hades scores a room clear, Vampire Survivors a level-up, and most action games
+// sound a boss wind-up before you see it): which ones this frame's world starts. memo carries the last frame's state;
+// it is the caller's, never the sim's. Names: "clear" (a tier-clear pause begins), "tell" (the boss begins an attack),
+// "level" (the diver levels up), "beat" (one heart left: every BEAT_SECONDS).
+export const BEAT_SECONDS = 0.9;
+export function soundCues(memo, world, t) {
+  const out = [], p = world.player, boss = world.enemies.find((e) => e.type === "boss" && e.hp > 0);
+  const clearing = world.state === "cue" && world.cue?.kind === "clear", busy = !!boss?.busy;
+  if (clearing && !memo.clearing) out.push("clear");
+  if (busy && !memo.busy) out.push("tell");
+  if (memo.level != null && p.level > memo.level) out.push("level");
+  const low = world.state === "fight" && p.hp > 0 && p.hp <= 1;
+  if (low && t - (memo.beatAt ?? -Infinity) >= BEAT_SECONDS) { out.push("beat"); memo.beatAt = t; }
+  Object.assign(memo, { clearing, busy, level: p.level });
+  return out;
+}
+export function playCue(name) { activeMusicInstance?.playCue?.(name); }
+// at: seconds after the cue starts. clear: a rising major arpeggio; tell: a rising alarm swell; level: two bright notes up a fifth;
+// beat: a soft double thump, the second quieter.
+export const CUE_PHRASES = {
+  clear: [{ type: "triangle", from: 523, to: 523, peak: 0.07, duration: 0.12 }, { type: "triangle", from: 659, to: 659, peak: 0.07, duration: 0.12, at: 0.09 },
+    { type: "triangle", from: 784, to: 784, peak: 0.08, duration: 0.14, at: 0.18 }, { type: "sine", from: 1047, to: 1047, peak: 0.06, duration: 0.3, at: 0.27 }],
+  tell: [{ type: "sawtooth", from: 220, to: 440, peak: 0.06, duration: 0.28 }],
+  level: [{ type: "sine", from: 880, to: 880, peak: 0.05, duration: 0.08 }, { type: "sine", from: 1319, to: 1319, peak: 0.05, duration: 0.14, at: 0.07 }],
+  beat: [{ type: "sine", from: 70, to: 50, peak: 0.12, duration: 0.1 }, { type: "sine", from: 66, to: 48, peak: 0.08, duration: 0.1, at: 0.16 }],
+};
+
 // True when a sound may play: at least `gap` seconds since the last one (all times in seconds).
 export function soundThrottle(last, now, gap = 0.05) {
   return now - last >= gap;
@@ -265,11 +292,16 @@ export function createMusic(src = "audio/theme.m4a") {
         this.blip({ type: "triangle", from: 420, to: 220, peak: 0.05, duration: 0.05, force: true });
       }
     },
+    // Moment cues (soundCues): short phrases of blips, each note at its own offset.
+    playCue(name) {
+      const phrase = CUE_PHRASES[name];
+      if (phrase) for (const v of phrase) this.blip({ ...v, force: true });
+    },
     blip(v) {
       if (!audioCtx || !sfxBus || muted || !unlocked()) return;
-      const now = audioCtx.currentTime;
-      if (!v.force && !soundThrottle(lastBlipAt, now)) return;
-      lastBlipAt = now;
+      const start = audioCtx.currentTime, now = start + (v.at ?? 0); // a phrase note starts later; the throttle runs on real time
+      if (!v.force && !soundThrottle(lastBlipAt, start)) return;
+      lastBlipAt = start;
       const oscillator = audioCtx.createOscillator();
       const envelope = audioCtx.createGain();
       oscillator.type = v.type;
