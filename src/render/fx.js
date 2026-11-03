@@ -4,7 +4,8 @@
 import { ARENA, CLEAR_SECONDS } from "../world.js";
 import { hash, mulberry } from "../rng.js";
 import { PALETTE } from "./palette.js";
-import { drawSprite, getSheet, sheetNames, SPRITE_K } from "./assets.js";
+import { drawSprite, drawTinted, getSheet, sheetNames, SPRITE_K } from "./assets.js";
+import { idleSheet } from "./enemy-sheets.js";
 import { frameAt } from "./anim.js";
 import { ENEMY_TYPES } from "../waves.js";
 import { PROP_DEFS } from "../props.js";
@@ -96,7 +97,7 @@ export function fxEvents(fx, world) {
   if (ev.props) ev.props.length = 0;
   for (const st of ev.status ?? []) if (okXY(st)) push(fx.blasts, { kind: "status", x: st.x, y: st.y, r: st.kind === "rupture" ? 22 : 16, colour: PALETTE.status[st.kind], age: 0, life: POP_LIFE }, CAPS.blasts); // a status trigger: a code-drawn ring in its colour (rupture: red, bigger), never the kill-burst sprite
   if (ev.status) ev.status.length = 0;
-  ev.cleared.forEach((c, i) => { if (okXY(c)) push(fx.goo, { x: c.x, y: c.y, wait: i * Math.min(GOO_STAGGER, GOO_BUDGET / ev.cleared.length) }, CAPS.goo); });
+  ev.cleared.forEach((c, i) => { if (okXY(c)) push(fx.goo, { x: c.x, y: c.y, type: c.type, wait: i * Math.min(GOO_STAGGER, GOO_BUDGET / ev.cleared.length) }, CAPS.goo); }); // type: the ghost sprite and the goo colour
   ev.cleared.length = 0;
   for (const d of ev.dash) if (okXY(d)) scatter(fx, d.x, d.y, 40, 90);
   for (const h of ev.hurt ?? []) for (let i = 0; i < h.hearts; i++) push(fx.hearts, { slot: Math.max(0, h.left + i), age: 0, life: HEART_LIFE, dx: 6 + fx.rng() * 10 }, CAPS.hearts); // each lost heart cracks and flies off its HUD slot
@@ -312,6 +313,17 @@ function drawBubble(ctx, b) {
   ctx.restore();
 }
 
+// A cleared enemy waiting for its pop in the tier-clear chain (design 2026-11-02 flow T1, after Brotato's wave end): it
+// stands where it was, flashing white faster as its pop nears. The sim already removed it; this is drawing only.
+function drawWaiting(ctx, g, t) {
+  const flash = 0.2 + 0.4 * (0.5 + 0.5 * Math.sin(t * (12 + 40 / (g.wait + 0.15))));
+  const name = idleSheet(g.type), sh = getSheet(name);
+  if (sh && drawSprite(ctx, name, 0, g.x, g.y)) { drawTinted(ctx, name, 0, g.x, g.y, { colour: PALETTE.flash, alpha: flash }); return; }
+  ctx.save(); ctx.globalAlpha = 0.85; ctx.fillStyle = gooColour(g.type);
+  ctx.beginPath(); ctx.arc(g.x, g.y, ENEMY_TYPES[g.type]?.radius ?? 8, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+
 // rect (optional, arena units) limits the floor and stain blits to the visible area.
 export function fxDraw(ctx, fx, world, layer, rect) {
   if (world) {
@@ -340,6 +352,7 @@ export function fxDraw(ctx, fx, world, layer, rect) {
       ctx.beginPath(); ctx.ellipse(r.x, r.y, 4 + r.r * k, (4 + r.r * k) * 0.5, 0, 0, TAU); ctx.stroke();
     }
   } else {
+    for (const g of fx.goo) drawWaiting(ctx, g, fx.t); // cleared enemies stand until their own pop (no one-frame vanish)
     for (const b of fx.bubbles) drawBubble(ctx, b);
     for (const b of fx.bursts) {
       const sh = getSheet("world/fx_death_burst");

@@ -23,6 +23,7 @@ import { frameAt, enemyAnim, bossPhase } from "./anim.js";
 import { fxDraw } from "./fx.js";
 import { depthFor, drawDepth } from "./depth.js";
 import { viewScale, createCamera, worldToScreen } from "./camera.js";
+import { SHEET_BASE } from "./enemy-sheets.js";
 
 const OUTLINE_DARK = 0.45;
 const HUD_W = 360, HUD_H = 640, HUD_RIGHT = HUD_W - 48, CULL = 40; // HUD_RIGHT keeps the mute button's corner clear
@@ -238,7 +239,6 @@ function drawBreach(ctx, pod, t) {
 }
 
 // Specials borrow a mutant sheet until their own art lands (placeholder): spitter = runner, eel = lunger, puffer = a larger swarmer. A rim in their own colour tells them apart.
-const SHEET_BASE = { swarmer: "swarmer", runner: "runner", lunger: "lunger", marked: "marked_target", boss: "boss_amalgam", spitter: "runner", eel: "lunger", puffer: "swarmer" };
 const BOSS_BASE = {
   sentinel: "mutants/boss_warden",
   prism_core: "mutants/boss_lens",
@@ -1445,11 +1445,40 @@ function drawScreen(ctx, world, view, cam, fx) {
 
 // Draws one frame. `pool` (optional NumberPool) and `fx` (optional, fx.js) draw in arena coordinates under the camera;
 // `shake` (optional {x,y}, arena units) offsets the world pass; `cam` ({x,y}, camera.js) is the view centre (default: the player).
+// The iris between tiers (design 2026-11-02 flow T1): it closes on the diver over the last IRIS_SHARE of the clear pause,
+// stays shut under the reel, and opens from the diver over the first IRIS_SHARE of the next tier's card. Returns the open
+// fraction 0..1 (0 = shut), or null when no iris is drawn.
+export const IRIS_SHARE = 0.35;
+const ease = (k) => k * k * (3 - 2 * k);
+export function irisFrac(world) {
+  if (world.state === "tierClear") return 0;
+  const cue = world.cue;
+  if (world.state !== "cue" || !cue || !cue.total) return null;
+  const k = Math.min(1, Math.max(0, (cue.total - cue.left) / cue.total));
+  if (cue.kind === "clear") return k < 1 - IRIS_SHARE ? null : ease((1 - k) / IRIS_SHARE);
+  if (cue.kind === "floor") return k >= IRIS_SHARE ? null : ease(k / IRIS_SHARE);
+  return null;
+}
+
+function drawIris(ctx, world, view, cam) {
+  const f = irisFrac(world);
+  if (f == null) return;
+  const p = worldToScreen(view, cam, world.player.x, world.player.y), r = f * Math.hypot(view.cw, view.ch);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = PALETTE.ink;
+  ctx.beginPath(); ctx.rect(0, 0, view.cw, view.ch);
+  if (r > 0) ctx.arc(p.x, p.y, r, 0, Math.PI * 2, true);
+  ctx.fill("evenodd");
+  if (r > 0 && f < 1) { ctx.strokeStyle = PALETTE.hero.main; ctx.lineWidth = Math.max(2, view.scale); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.restore();
+}
+
 export function draw(ctx, world, view, pool, fx, shake, cam) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = PALETTE.world.abyss; ctx.fillRect(0, 0, view.cw, view.ch);
   cam = cam || createCamera(world);
   drawWorld(ctx, world, view, pool, fx, shake, cam);
+  drawIris(ctx, world, view, cam); // under the HUD, so the TIER card reads over the dark
   drawScreen(ctx, world, view, cam, fx);
 }
 

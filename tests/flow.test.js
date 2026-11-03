@@ -1,0 +1,48 @@
+// Tier handover (docs/2026-11-02-flow-and-onboarding-design.md §2, slice T1): cleared enemies pop in turn instead of
+// vanishing, an iris closes on the diver before the reel and opens on the next tier. Drawing only: no sim change.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { irisFrac, IRIS_SHARE } from "../src/render/draw.js";
+import { createFx, fxEvents, fxUpdate, fxDraw } from "../src/render/fx.js";
+import { createWorld } from "../src/world.js";
+import { buildDay } from "../src/daily.js";
+import { rngFor, hash } from "../src/rng.js";
+import { ENEMY_TYPES } from "../src/waves.js";
+
+const cue = (kind, total, elapsed) => ({ state: "cue", cue: { kind, total, left: total - elapsed } });
+
+test("the iris stays open through a fight and most of the clear pause, then closes onto the diver", () => {
+  assert.equal(irisFrac({ state: "fight", cue: null }), null);
+  assert.equal(irisFrac(cue("clear", 1.5, 0.2)), null, "the pops play in the open");
+  const late = irisFrac(cue("clear", 1.5, 1.5 * (1 - IRIS_SHARE / 2)));
+  assert.ok(late > 0 && late < 1, `half closed: ${late}`);
+  assert.equal(irisFrac(cue("clear", 1.5, 1.5)), 0);
+  assert.equal(irisFrac({ state: "tierClear", cue: null }), 0, "dark under the reel");
+  assert.equal(irisFrac(cue("event", 0.5, 0.1)), null, "an event card never closes it");
+});
+
+test("the iris opens from the diver as the next tier's card arrives", () => {
+  assert.equal(irisFrac(cue("floor", 2, 0)), 0);
+  const mid = irisFrac(cue("floor", 2, 2 * IRIS_SHARE / 2));
+  assert.ok(mid > 0 && mid < 1, `half open: ${mid}`);
+  assert.equal(irisFrac(cue("floor", 2, 1.5)), null, "fully open for the rest of the countdown");
+});
+
+const make = () => { const day = buildDay("2026-10-24"); return createWorld(day, new Map(), rngFor(day.seedKey, "run")); };
+const rec = () => {
+  const arcs = [];
+  const ctx = new Proxy({ arc(x, y) { arcs.push([x, y]); } }, { get: (t, k) => (k in t ? t[k] : typeof k === "string" && /^[a-z]/.test(k) ? () => {} : undefined), set: (t, k, v) => { t[k] = v; return true; } });
+  return { ctx, arcs };
+};
+
+test("cleared enemies stay on screen until their own pop, which splashes in their colour", () => {
+  const w = make(), fx = createFx(hash(w.day.seedKey + "|fx"));
+  w.events.cleared.push({ x: 50, y: 60, type: "lunger" }, { x: 150, y: 160, type: "swarmer" }, { x: 250, y: 260, type: "runner" });
+  fxEvents(fx, w);
+  const at = (x, y) => { const r = rec(); fxDraw(r.ctx, fx, w, "body"); return r.arcs.some(([ax, ay]) => ax === x && ay === y); };
+  assert.ok(at(250, 260), "the last one is still standing at the start");
+  fxUpdate(fx, 0.001, w);
+  assert.ok(fx.parts.some((p) => p.colour === ENEMY_TYPES.lunger.colour), "the first pop splashes lunger colour");
+  for (let i = 0; i < 40; i++) fxUpdate(fx, 0.05, w);
+  assert.ok(!at(250, 260), "and gone after its pop");
+});
