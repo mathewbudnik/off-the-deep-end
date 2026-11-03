@@ -22,9 +22,10 @@ import { xpForKill, levelFromXp } from "./progression.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENTS, calculateDamage } from "./elements.js";
 import { damageBoss } from "./bosses.js";
 import { healPlayer } from "./world.js";
+import { STATUS, buildUp, decayMeters } from "./status.js";
 
 const CHAIN_RANGE = 120, LIGHTNING_RANGE = 250, BURST_RANGE = 200;
-const BEAM_WIDTH = 8, TRAIL_RADIUS = 24, PULL_SPEED = 60;
+const BEAM_WIDTH = 8, TRAIL_RADIUS = 24, PULL_SPEED = 60, SPREAD_RANGE = 120;
 
 // On-kill heals (lifeNova reaction, heal-on-kill augments) share one cooldown of fight time.
 export const KILL_HEAL_GAP = 8;
@@ -107,6 +108,8 @@ function applyBossDamage(world, enemy, amount, meta) {
 
 export function applyDamage(world, enemy, amount, meta = {}) {
   if (!alive(enemy)) return null;
+  const ex = enemy.status?.exposed;
+  if (ex && world.t < ex.until) amount *= 1 + ex.mult; // Meltdown Core: a status trigger leaves the foe exposed
   if (enemy.boss) return applyBossDamage(world, enemy, amount, meta);
   if (meta.source === "reaction") amount = Math.min(amount, (enemy.maxHp ?? enemy.hp) * REACTION_HP_CAP);
   const ev = { targetId: enemy.id, amount, crit: !!meta.crit, source: meta.source || "augment", x: enemy.x, y: enemy.y };
@@ -125,6 +128,31 @@ function applyBurn(enemy, dps, dur, tag) {
   const b = enemy.status.burn;
   if (!b || dps >= b.dps) enemy.status.burn = { dps, life: Math.max(dur, b ? b.life : 0), acc: b ? b.acc : 0, ...tag };
   else b.life = Math.max(b.life, dur);
+}
+
+// Status buildup (status.js, design 2026-11-02 V2). sprayed: this buildup came from a splash (Arterial Spray or a toxin puff),
+// so its trigger never splashes again (one splash per real trigger, never a chain across the room).
+function buildStatus(world, target, kind, amount, sprayed = false) {
+  if (alive(target) && buildUp(target, kind, amount)) triggerStatus(world, target, kind, sprayed);
+}
+
+function triggerStatus(world, t, kind, sprayed) {
+  if (kind === "bleed") { // a share of max health at once; a boss's maxHp mirrors its current layer
+    applyDamage(world, t, (t.boss ? STATUS.bleed.bossPct : STATUS.bleed.pct) * (t.maxHp ?? t.hp), { source: "bleed", element: ELEMENTS.KINETIC });
+  } else if (kind === "toxin" && alive(t)) {
+    t.status ??= {};
+    t.status.toxin = { dps: STATUS.toxin.dmgMult * world.stats.damage, life: STATUS.toxin.dur, acc: 0 };
+    if (!sprayed) for (const o of nearby(world, t.x, t.y, STATUS.toxin.puff.radius, [t])) buildStatus(world, o, "toxin", STATUS.toxin.puff.amount, true);
+  }
+  world.events.status?.push({ x: t.x, y: t.y, kind });
+  for (const { h, f } of hooksOf(world.owned, "onStatus")) {
+    if (h.effect === "spray" && kind === "bleed" && !sprayed) {
+      for (const o of nearby(world, t.x, t.y, h.radius, [t])) buildStatus(world, o, "bleed", h.amount * f, true);
+    } else if (h.effect === "expose" && alive(t)) {
+      t.status ??= {};
+      t.status.exposed = { until: world.t + h.dur, mult: h.mult * f };
+    }
+  }
 }
 
 function applySlow(enemy, pct, dur) {
@@ -194,6 +222,7 @@ function onHitHook(world, atk, target, base, { h, f, id }) {
     case "doubleHit": hitExtra(target, base * (h.dmgMult || 1) * f); break;
     case "burn": if (alive(target)) applyBurn(target, h.dps * f, h.dur, { source: "augment", element: ELEMENTS.PLASMA }); break;
     case "slow": if (alive(target)) applySlow(target, Math.min(0.9, h.pct * f), h.dur); break;
+    case "build": buildStatus(world, target, h.status, h.amount * f); break;
   }
 }
 
@@ -213,7 +242,7 @@ export function resolveHit(attacker, target, base, world) {
   return world.events.damage.slice(start);
 }
 
-// source: what dealt the killing blow. A "hit" (direct dart) always fires on-kill hooks and reactions, anything else CHAIN_PROC of the time; every kill still counts, levels and heals.
+// source: what dealt the killing blow. A "hit" (direct dart) or a status kill ("status" poison tick, "bleed" burst) always fires on-kill hooks and reactions, anything else CHAIN_PROC of the time; every kill still counts, levels and heals.
 export function onKill(world, enemy, source = "hit") {
   if (enemy.dead) return;
   enemy.dead = true;
@@ -225,9 +254,9 @@ export function onKill(world, enemy, source = "hit") {
   world.events.kills?.push({ x: enemy.x, y: enemy.y, type: enemy.type, elite: !!enemy.elite || enemy.type === "boss" });
   world.killLog?.push({ t: world.t, id: enemy.id, near: Math.hypot(enemy.x - player.x, enemy.y - player.y) });
 
-  const fuel = source === "hit" || rng() < CHAIN_PROC;
+  const fuel = source === "hit" || source === "status" || source === "bleed" || rng() < CHAIN_PROC; // a status kill is the status build's dart kill
   for (const { h, f, id } of hooks) {
-    if (!fuel && h.effect !== "heal") continue;
+    if (!fuel && h.effect !== "heal" && h.effect !== "spread") continue; // heal counts every kill; spread only moves meters, never chains damage
     switch (h.effect) {
       case "explode":
         blastFx(world, "blast", enemy.x, enemy.y, h.radius * AOE_HOOK);
@@ -236,6 +265,11 @@ export function onKill(world, enemy, source = "hit") {
       case "heal": { // +1 heart every N kills, counted per augment (higher level, smaller N)
         const hk = (world.healKills ??= new Map()), n = (hk.get(id) ?? 0) + 1;
         if (n >= Math.max(1, Math.round(h.every / f)) && killHeal(world)) hk.set(id, 0); else hk.set(id, n);
+        break;
+      }
+      case "spread": { // Plague Pustule: the dying foe's status meters pass to the nearest foe
+        const to = enemy.meters && nearby(world, enemy.x, enemy.y, SPREAD_RANGE, [enemy])[0];
+        if (to) for (const [kind, m] of Object.entries(enemy.meters)) if (m.v > 0) buildStatus(world, to, kind, m.v * Math.min(1, h.share * f));
         break;
       }
       case "helper":
@@ -278,8 +312,16 @@ function drain(o, dt) {
 
 export function tickEffects(world, dt) {
   for (const e of world.enemies) {
-    if (!alive(e) || !e.status) continue;
-    const { burn, slow } = e.status;
+    if (!alive(e)) continue;
+    decayMeters(e, dt);
+    if (!e.status) continue;
+    const { burn, slow, toxin, exposed } = e.status;
+    if (toxin) {
+      const n = drain(toxin, dt);
+      if (n > 0) applyDamage(world, e, n, { source: "status", element: ELEMENTS.RADIATION, tick: true });
+      if ((toxin.life -= dt) <= 1e-9) delete e.status.toxin;
+    }
+    if (exposed && world.t >= exposed.until) delete e.status.exposed;
     if (burn) {
       const n = drain(burn, dt);
       if (n > 0) applyDamage(world, e, n, { source: burn.source || "augment", reactionId: burn.reactionId, colour: burn.colour, element: ELEMENTS.PLASMA, tick: true });

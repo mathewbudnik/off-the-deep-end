@@ -1,9 +1,30 @@
 import { getAugment, levelFactor } from "../augments.js";
 import { KILL_HEAL_GAP } from "../combat.js";
 import { SHIELD_REGROW } from "../world.js";
+import { STATUS } from "../status.js";
 
 // Presentation only; each augment's original line remains its detailed effect text.
 export const AUGMENT_COPY = {
+  "rusty-hook": {
+    headline: "Build Bleed With Every Hit",
+    flavor: "The tetanus waiver runs to four pages.",
+  },
+  "toxic-drool": {
+    headline: "Build Toxin With Every Hit",
+    flavor: "Drip trays now require a hazmat signature.",
+  },
+  "plague-pustule": {
+    headline: "Kills Pass Their Buildup On",
+    flavor: "Quarantine was declared and immediately ignored.",
+  },
+  "arterial-spray": {
+    headline: "Bleeds Splash Onto Nearby Foes",
+    flavor: "The ceiling has been added to the cleaning rota.",
+  },
+  "meltdown-core": {
+    headline: "Triggered Foes Take More Damage",
+    flavor: "The containment rating has been lowered to hopeful.",
+  },
   "rage-juice": {
     headline: "Deal More Hit Damage",
     flavor: "The sample has dented its measuring cup.",
@@ -197,6 +218,12 @@ const HOOK_FORMAT = {
   shockwave: (h) => ["Dashing sends a shockwave for ", pctOf((f) => h.dmgMult * f), " damage"],
   clones: (h) => ["Dashing leaves ", num(() => h.n, plural("clone", "clones")), ...power],
   trail: (h) => ["Dashing leaves a burning streak for ", num((lvl) => round1(h.dps * levelFactor(lvl)), " damage/s")],
+  build: (h) => h.status === "bleed"
+    ? ["Hits build ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), " bleed"), ` (a full meter takes ${STATUS.bleed.pct * 100}% of max health, ${STATUS.bleed.bossPct * 100}% of a boss layer)`]
+    : ["Hits build ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), " toxin"), ` (a full meter poisons for ${STATUS.toxin.dur}s at ${STATUS.toxin.dmgMult * 100}% of your damage per second, and puffs ${STATUS.toxin.puff.amount} toxin onto foes close by)`],
+  spread: (h) => ["Kills pass ", pctOf((f) => Math.min(1, h.share * f)), " of their bleed and toxin buildup to the nearest foe"],
+  spray: (h) => ["A bleed builds ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), " bleed"), " on every foe nearby"],
+  expose: (h) => ["After a bleed or toxin triggers, the foe takes ", pctOf((f) => h.mult * f), ` more damage for ${h.dur}s`],
 };
 const PER_UNIT = { kill: ["kill", "kills"], tier: ["floor survived", "floors"], level: ["level", "levels"] };
 
