@@ -1,11 +1,11 @@
-// The boss floor (design 2026-11-01 §12.2): only the boss, no ordinary spawns, no layer-break swarmer burst, and a stalled
+// The boss floor (design 2026-11-02 §2): the boss, a light trickle of grunts and a pack at each layer break; a stalled
 // fight ends by the boss enraging (it speeds up) instead of by stronger adds.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, startTier, update, handleLayerBreaks, BOSS_ENRAGE_MAX } from "../src/world.js";
+import { createWorld, startTier, update, handleLayerBreaks, BOSS_ENRAGE_MAX, BREAK_ADDS } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
-import { FINAL_TIER, TIER_SECONDS, FINAL_GRACE_SECONDS } from "../src/waves.js";
+import { FINAL_TIER, TIER_SECONDS, FINAL_GRACE_SECONDS, BOSS_CAP } from "../src/waves.js";
 import { skipCue } from "./skip-cue.js";
 
 const DT = 1 / 20;
@@ -27,20 +27,31 @@ const kite = (w) => {
   return { mx: mx / m, my: my / m, dash: false };
 };
 
-test("the boss floor holds only the boss: no ordinary spawns, not even an opening burst", () => {
+test("the boss floor keeps a light trickle of grunts beside the boss: never lungers or specials (design 2026-11-02 §2)", () => {
   const w = bossFloor();
-  for (let i = 0; i < 40 / DT && w.state === "fight"; i++) { w.player.hp = w.player.maxHp; update(w, DT, kite(w)); }
+  let most = 0;
+  const seen = new Set();
+  for (let i = 0; i < 40 / DT && w.state === "fight"; i++) {
+    w.player.hp = w.player.maxHp; update(w, DT, kite(w));
+    const adds = w.enemies.filter((e) => e.type !== "boss");
+    for (const e of adds) seen.add(e.type);
+    most = Math.max(most, adds.length);
+  }
   assert.ok(bossOf(w), "the boss arrived");
-  assert.deepEqual(w.enemies.filter((e) => e.type !== "boss").map((e) => e.type), []);
+  assert.ok(most >= 2, `adds on the floor at once: ${most}`);
+  assert.ok(most <= BOSS_CAP - 1, `the trickle stays light: ${most}`);
+  assert.deepEqual([...seen].filter((t) => t !== "swarmer" && t !== "runner"), []);
 });
 
-test("a layer break still heals, but brings no swarmers", () => {
+test("a layer break heals and sends in BREAK_ADDS grunts", () => {
   const w = bossFloor();
+  for (const e of [...w.enemies]) if (e.type !== "boss") w.enemies.splice(w.enemies.indexOf(e), 1);
   w.player.hp = 2;
   w.events.layerBreak.push({ dmgMult: 1 });
   handleLayerBreaks(w);
   assert.equal(w.player.hp, 4);
-  assert.equal(w.enemies.filter((e) => e.type !== "boss").length, 0);
+  update(w, DT, idle);
+  assert.ok(w.enemies.filter((e) => e.type !== "boss").length >= BREAK_ADDS, "the new phase opens with a pack");
 });
 
 test("a stalled boss enrages: it speeds up past the floor's time, up to BOSS_ENRAGE_MAX", () => {

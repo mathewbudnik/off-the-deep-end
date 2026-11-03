@@ -55,6 +55,9 @@
 //       Before retune: clear random 5.6% / firstCard 8.9% / synergy 14.4%; median synergy clear 183 s.
 //       Current: tier hp growth 1.70 -> 1.68, BOSS_HP_MULT 7 -> 7.5 (hp alone pushed the clear under 180 s); dmgMult stays 1.12^(tier-1).
 //       After: clear random 5.6% / firstCard 7.8% / synergy 20.0%; median synergy clear 191 s; random floor 1 deaths 0%.
+//   Boss-floor adds (design 2026-11-02 §2; 270 runs): BOSS_ADDS 0.35 of the floor rate, BOSS_CAP 9, 4 grunts per layer break.
+//       Adds alone: clear random 7.8% / firstCard 17.8% / synergy 18.9%, median clear 212 s (auto-aim spends shots on adds).
+//       Final: BOSS_HP_MULT 6.7 -> 6.1: random 7.4% / firstCard 17.0% / synergy 22.2%, median clear 208 s (was 12.6 / 33 / 29.3, 203 s).
 // Waves: tier plans, boss waves and endless pressure. Pure data plus rate functions.
 //
 // Shapes (documented decision):
@@ -156,9 +159,13 @@ export function tierPlan(key, tier) {
   };
 }
 
-// The boss floor holds only the boss (design 2026-11-01 §12.2): no grunts, lungers or specials, no opening burst.
+// The boss floor (design 2026-11-02 §2): the boss plus a trickle of grunts at BOSS_ADDS of the floor's rate, so kill-fed items
+// keep working (Vampire Survivors, Brotato). No lungers or specials and no opening burst: the boss stays the threat.
+// BOSS_CAP counts the boss: at most 8 adds on the floor at once, so a diver who isn't killing them never drowns.
+export const BOSS_ADDS = 0.35, BOSS_CAP = 9;
 export function bossWave(key, tier) {
-  return { ...tierPlan(key, tier), spawnRate: () => 0, lungerRate: () => 0, specialRate: () => 0, burst: 0, spawns: [{ type: "boss", at: BOSS_AT }] };
+  const plan = tierPlan(key, tier);
+  return { ...plan, spawnRate: (t) => BOSS_ADDS * plan.spawnRate(t), lungerRate: () => 0, specialRate: () => 0, burst: 0, cap: BOSS_CAP, spawns: [{ type: "boss", at: BOSS_AT }] };
 }
 
 export const isBossTier = (tier) => tier === FINAL_TIER || (tier > FINAL_TIER && (tier - FINAL_TIER) % ENDLESS_BOSS_EVERY === 0);
