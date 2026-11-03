@@ -43,6 +43,7 @@ import { CHALLENGE_DEFS, EVENT_END_LIMIT, EVENT_GAP, EVENT_MAX, applyHeal, chall
 import { cancelTentacles, tickTentacles } from "./tentacles.js";
 import { cancelWarden, tickWarden } from "./warden.js";
 import { cancelLens, tickLens } from "./lens.js";
+import { cancelEndlessBosses, tickEndlessBosses } from "./endless_boss_attacks.js";
 import { bossForDay, createBoss, tickBoss } from "./bosses.js";
 import { ENEMY_TYPES, FINAL_TIER, OPENING_PACK, SPECIALS, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
 
@@ -274,6 +275,7 @@ export function handleLayerBreaks(world) {
     cancelTentacles(world); // the break resets the boss's patterns (design §12.2)
     cancelWarden(world);
     cancelLens(world);
+    cancelEndlessBosses(world);
   }
 }
 
@@ -788,6 +790,7 @@ function advance(world, dt, input) {
   tickEffects(world, dt);
   tickWarden(world, dt, { hurt: hurtPlayer }); // before contact damage, so a charge hits for its own 3 hearts
   tickLens(world, dt, { hurt: hurtPlayer });
+  tickEndlessBosses(world, dt, { hurt: hurtPlayer, spawn: spawnEnemy });
   contactDamage(world, dt);
   tickTentacles(world, dt, { hurt: hurtPlayer, spawn: spawnEnemy }); // the Amalgam's attacks (Hive Mother days)
   scheduleEvents(world);

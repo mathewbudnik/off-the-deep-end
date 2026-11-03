@@ -43,7 +43,10 @@ export function createGame(key, storage, { rngSeed } = {}) {
     };
     result.stats = { kills: w.kills, time: w.runTime, weapon: game.day.weapon ?? "dart", levels: Object.fromEntries(game.owned) }; // for the autopsy tiles and build strip
     if (w.clearTime != null) result.clearTime = w.clearTime;
-    if (w.endless) result.endless = { tier: w.tier, bosses: w.bossesBeaten };
+    if (w.endless) {
+      result.endless = { tier: w.tier, bosses: w.bossesBeaten };
+      result.stats.endlessTime = w.endlessT;
+    }
     game.result = result;
     game.state = "result";
     storage.saveResult(key, result);

@@ -259,9 +259,10 @@ function whiten(ctx, name, frame, x, y, flip, sx = 1, sy = 1, scale = 1, alpha =
 function drawBossLayer(ctx, world, e) {
   const layer = e.boss.layer, r = e.radius;
   ctx.save();
+  ctx.globalAlpha = 0.82;
   if (layer === "plating") {
     const sh = getSheet("world/fx_boss_plating");
-    if (!sh || !drawSprite(ctx, "world/fx_boss_plating", frameAt(sh, world.t), e.x, e.y, { scale: (r * 4.6) / sh.frameW })) {
+    if (!sh || !drawSprite(ctx, "world/fx_boss_plating", frameAt(sh, world.t), e.x, e.y, { scale: (r * 6.2) / sh.frameW })) {
       ctx.fillStyle = PALETTE.mutant[2]; ctx.strokeStyle = PALETTE.world.edge; ctx.lineWidth = 1.8; ctx.globalAlpha = 0.85;
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2, px = e.x + Math.cos(a) * r * 1.05, py = e.y + Math.sin(a) * r * 1.05;
@@ -272,10 +273,10 @@ function drawBossLayer(ctx, world, e) {
     }
   } else if (layer === "barrier") {
     const sb = getSheet("world/fx_boss_barrier");
-    if (!sb || !drawSprite(ctx, "world/fx_boss_barrier", frameAt(sb, world.t), e.x, e.y, { scale: (r * 5.4) / sb.frameW })) {
+    if (!sb || !drawSprite(ctx, "world/fx_boss_barrier", frameAt(sb, world.t), e.x, e.y, { scale: (r * 7.4) / sb.frameW })) {
       // Procedural hexagonal forcefield fallback (no flat circles!)
       ctx.strokeStyle = PALETTE.loot.rare; ctx.lineWidth = 2.2; ctx.globalAlpha = 0.8 + 0.2 * Math.sin(world.t * 6);
-      const rot = world.t * 0.5, fieldR = r * 1.35;
+      const rot = world.t * 0.5, fieldR = r * 1.55;
       for (let i = 0; i < 8; i++) {
         const a1 = rot + (i / 8) * Math.PI * 2, a2 = rot + ((i + 1) / 8) * Math.PI * 2;
         const p1x = e.x + Math.cos(a1) * fieldR, p1y = e.y + Math.sin(a1) * fieldR;
@@ -418,13 +419,13 @@ export function drawEnemy(ctx, world, e) {
     if (!getSheet(`${base}_${a.name}`) && WARDEN_ANIM[a.name]) a.name = WARDEN_ANIM[a.name];
   } else if (e.lens && attack && getSheet(`${base}_${attack.name}`)) {
     a.name = attack.name; a.t = attack.t;
-  } else if (e.dread_maw?.phase === "snap" && getSheet(`${base}_snap`)) {
+  } else if ((e.dread_maw?.phase === "snap" || e.dread_maw?.phase === "prowl_rush") && getSheet(`${base}_snap`)) {
     a.name = "snap";
-  } else if (e.pyroclast?.phase === "vent" && getSheet(`${base}_vent`)) {
+  } else if ((e.pyroclast?.phase === "vent" || e.pyroclast?.phase === "geyser_erupt") && getSheet(`${base}_vent`)) {
     a.name = "vent";
-  } else if (e.vector?.phase === "cast" && getSheet(`${base}_cast`)) {
+  } else if ((e.vector?.phase === "cast" || e.vector?.phase === "grid_active") && getSheet(`${base}_cast`)) {
     a.name = "cast";
-  } else if (e.rime_stalker?.phase === "slash" && getSheet(`${base}_slash`)) {
+  } else if ((e.rime_stalker?.phase === "slash" || e.rime_stalker?.phase === "spikes_erupt") && getSheet(`${base}_slash`)) {
     a.name = "slash";
   }
   const name = getSheet(`${base}_${a.name}`) ? `${base}_${a.name}` : `${base}_idle`, sheet = getSheet(name);
@@ -521,17 +522,86 @@ export function drawEnemy(ctx, world, e) {
   }
   if (e.type === "marked") {
     ctx.save();
-    ctx.strokeStyle = GOLD; ctx.lineWidth = 1.8;
-    const mr = e.radius + 6, rot = world.t * 2;
+    const t = world.t || 0;
+    const rot = t * 2.2;
+    const mr = e.radius + 7;
+
+    // 0. Outward expanding tactical radar pulse
+    const pulse = (t * 0.75) % 1.0;
+    ctx.globalAlpha = 0.55 * (1 - pulse);
+    ctx.strokeStyle = PALETTE.crit;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(e.x, e.y + 4, mr + pulse * 32, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 1. Underfoot glowing solar beacon disc
+    ctx.globalAlpha = 0.26 + 0.12 * Math.sin(t * 6);
+    ctx.fillStyle = PALETTE.hope.orange;
+    circle(ctx, e.x, e.y + 4, mr + 4);
+    ctx.fill();
+
+    // 2. Rotating dashed tactical ring
+    ctx.globalAlpha = 0.85;
+    ctx.strokeStyle = PALETTE.hope.peach;
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.arc(e.x, e.y + 4, mr, rot, rot + Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 3. Four sharp inward-pointing target brackets
+    ctx.strokeStyle = PALETTE.crit;
+    ctx.lineWidth = 2.0;
     for (let i = 0; i < 4; i++) {
-      const a = rot + (i * Math.PI) / 2;
-      const px = e.x + Math.cos(a) * mr, py = e.y + Math.sin(a) * mr;
+      const a = -rot + (i * Math.PI) / 2;
+      const px = e.x + Math.cos(a) * (mr + 3), py = e.y + 4 + Math.sin(a) * (mr + 3);
       ctx.beginPath();
-      ctx.moveTo(px - Math.sin(a) * 4, py + Math.cos(a) * 4);
+      ctx.moveTo(px - Math.sin(a) * 5, py + Math.cos(a) * 5);
       ctx.lineTo(px, py);
-      ctx.lineTo(px + Math.cos(a) * 4, py - Math.sin(a) * 4);
+      ctx.lineTo(px + Math.cos(a) * 5, py - Math.sin(a) * 5);
       ctx.stroke();
     }
+
+    // 4. Rising aura energy motes around the body
+    for (let i = 0; i < 4; i++) {
+      const pPhase = ((t * 1.5 + i * 0.25) % 1);
+      const pAng = (i * Math.PI / 2) + t * 1.2;
+      const pDist = e.radius + 3 + Math.sin(pPhase * Math.PI) * 2;
+      const px = e.x + Math.cos(pAng) * pDist;
+      const py = e.y - pPhase * 18 + 2;
+      ctx.fillStyle = (i % 2 === 0) ? PALETTE.crit : PALETTE.flash;
+      ctx.globalAlpha = 0.85 * (1 - pPhase);
+      ctx.fillRect(px - 1, py - 1, 2, 2);
+    }
+
+    // 5. Overhead floating priority target diamond
+    const bob = Math.sin(t * 5) * 2.5;
+    const markerY = e.y - e.radius - 12 + bob;
+    ctx.globalAlpha = 0.95;
+    ctx.fillStyle = PALETTE.danger;
+    ctx.beginPath();
+    ctx.moveTo(e.x, markerY - 5);
+    ctx.lineTo(e.x + 4, markerY);
+    ctx.lineTo(e.x, markerY + 5);
+    ctx.lineTo(e.x - 4, markerY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.ink;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    // Specular center dot
+    ctx.fillStyle = PALETTE.flash;
+    ctx.fillRect(e.x - 1, markerY - 1, 2, 2);
+    // Downward targeting needle
+    ctx.strokeStyle = PALETTE.danger;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(e.x, markerY + 6);
+    ctx.lineTo(e.x, markerY + 9);
+    ctx.stroke();
+
     ctx.restore();
   }
 }
@@ -815,6 +885,153 @@ export function drawWarden(ctx, world, layer) {
   ctx.restore();
 }
 
+export function drawEndlessBosses(ctx, world, layer) {
+  const e = world.enemies.find((q) => q.type === "boss" && q.boss && !q.dead);
+  if (!e) return;
+  const strain = e.boss.strainId;
+  const r = e.radius;
+  ctx.save();
+
+  // 1. DREAD MAW
+  if (strain === "dread_maw" && e.dread_maw) {
+    const d = e.dread_maw;
+    if (layer === "floor") {
+      if (d.phase === "tell") {
+        const lx = e.x + d.aimX * 28, ly = e.y + d.aimY * 28;
+        const vs = getSheet("boss/fx_lure_vortex");
+        if (vs) {
+          ctx.globalAlpha = 0.85;
+          drawSprite(ctx, "boss/fx_lure_vortex", frameAt(vs, world.t), lx, ly, { scale: 1.2 });
+        }
+        const a = Math.atan2(d.aimY, d.aimX);
+        ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 1.8;
+        ctx.setLineDash([5, 4]); ctx.globalAlpha = 0.55;
+        ctx.beginPath(); ctx.arc(e.x, e.y, r + 45, a - 0.7, a + 0.7); ctx.stroke();
+        ctx.setLineDash([]);
+      } else if (d.phase === "prowl_tell") {
+        ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2;
+        ctx.setLineDash([6, 5]); ctx.globalAlpha = 0.65;
+        ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + d.aimX * 120, e.y + d.aimY * 120); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    } else if (layer === "body") {
+      if (d.phase === "snap") {
+        const ss = getSheet("boss/fx_abyssal_snap");
+        if (ss) {
+          ctx.globalAlpha = 0.95;
+          drawSprite(ctx, "boss/fx_abyssal_snap", frameAt(ss, world.t), e.x + d.aimX * 24, e.y + d.aimY * 24, { scale: 1.25 });
+        }
+      }
+    }
+  }
+
+  // 2. PYROCLAST
+  else if (strain === "pyroclast" && e.pyroclast) {
+    const py = e.pyroclast;
+    if (layer === "floor") {
+      if (py.phase === "tell" || py.phase === "vent") {
+        const rear = py.blastAngle + Math.PI;
+        const from = rear + Math.PI * 0.25, to = rear - Math.PI * 0.25 + Math.PI * 2;
+        const blastR = r + 36;
+        if (py.phase === "tell") {
+          ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2;
+          ctx.setLineDash([6, 4]); ctx.globalAlpha = 0.75;
+          ctx.beginPath(); ctx.arc(e.x, e.y, blastR, from, to); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.strokeStyle = PALETTE.hero.main; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.45;
+          ctx.beginPath(); ctx.arc(e.x, e.y, blastR * 0.7, rear - Math.PI * 0.25, rear + Math.PI * 0.25); ctx.stroke();
+        } else if (py.phase === "vent") {
+          const bs = getSheet("boss/fx_steam_blast");
+          if (bs) {
+            ctx.globalAlpha = 0.9;
+            drawSprite(ctx, "boss/fx_steam_blast", frameAt(bs, world.t), e.x, e.y, { scale: 1.3 });
+          }
+        }
+      } else if (py.phase === "geyser_tell" || py.phase === "geyser_erupt") {
+        for (const g of (py.geysers || [])) {
+          ctx.fillStyle = PALETTE.danger; ctx.globalAlpha = py.phase === "geyser_tell" ? 0.35 + 0.2 * Math.sin(world.t * 20) : 0.6;
+          circle(ctx, g.x, g.y, 16); ctx.fill();
+          ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 1.5;
+          circle(ctx, g.x, g.y, 16); ctx.stroke();
+        }
+      }
+    } else if (layer === "body") {
+      if (py.phase === "geyser_erupt") {
+        const gs = getSheet("boss/fx_geyser_eruption");
+        if (gs) {
+          ctx.globalAlpha = 0.95;
+          for (const g of (py.geysers || [])) {
+            drawSprite(ctx, "boss/fx_geyser_eruption", frameAt(gs, world.t), g.x, g.y, { scale: 1.15 });
+          }
+        }
+      }
+    }
+  }
+
+  // 3. VECTOR
+  else if (strain === "vector" && e.vector) {
+    const v = e.vector;
+    if (layer === "floor") {
+      if (v.phase === "grid_tell" || v.phase === "grid_active") {
+        const active = v.phase === "grid_active";
+        ctx.strokeStyle = active ? PALETTE.crit : PALETTE.danger;
+        ctx.lineWidth = active ? 2.5 : 1.5;
+        if (!active) ctx.setLineDash([5, 5]);
+        ctx.globalAlpha = active ? 0.85 : 0.55;
+        for (const w of (v.wires || [])) {
+          ctx.beginPath(); ctx.moveTo(w.x1, w.y1); ctx.lineTo(w.x2, w.y2); ctx.stroke();
+        }
+        ctx.setLineDash([]);
+        const ms = getSheet("boss/fx_filament_grid");
+        if (ms && active) {
+          ctx.globalAlpha = 0.9;
+          for (const w of (v.wires || [])) {
+            drawSprite(ctx, "boss/fx_filament_grid", frameAt(ms, world.t), (w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2, { scale: 1.0 });
+          }
+        }
+      }
+    }
+  }
+
+  // 4. RIME STALKER
+  else if (strain === "rime_stalker" && e.rime_stalker) {
+    const rk = e.rime_stalker;
+    if (layer === "floor") {
+      if (rk.phase === "tell") {
+        ctx.strokeStyle = PALETTE.loot.rare; ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]); ctx.globalAlpha = 0.7;
+        ctx.beginPath(); ctx.arc(e.x, e.y, r + 30, rk.slashAngle - Math.PI * 0.4, rk.slashAngle + Math.PI * 0.4); ctx.stroke();
+        ctx.setLineDash([]);
+      } else if (rk.phase === "spikes_tell" || rk.phase === "spikes_erupt") {
+        for (const s of (rk.spikes || [])) {
+          ctx.fillStyle = PALETTE.loot.rare; ctx.globalAlpha = rk.phase === "spikes_tell" ? 0.3 + 0.2 * Math.sin(world.t * 20) : 0.55;
+          circle(ctx, s.x, s.y, 14); ctx.fill();
+          ctx.strokeStyle = PALETTE.pureWhite; ctx.lineWidth = 1.5;
+          circle(ctx, s.x, s.y, 14); ctx.stroke();
+        }
+      }
+    } else if (layer === "body") {
+      if (rk.phase === "slash") {
+        const ms = getSheet("boss/fx_phase_mist");
+        if (ms) {
+          ctx.globalAlpha = 0.85;
+          drawSprite(ctx, "boss/fx_phase_mist", frameAt(ms, world.t), e.x, e.y, { scale: 1.2 });
+        }
+      } else if (rk.phase === "spikes_erupt") {
+        const gs = getSheet("boss/fx_glacier_spike");
+        if (gs) {
+          ctx.globalAlpha = 0.95;
+          for (const s of (rk.spikes || [])) {
+            drawSprite(ctx, "boss/fx_glacier_spike", frameAt(gs, world.t), s.x, s.y, { scale: 1.15 });
+          }
+        }
+      }
+    }
+  }
+
+  ctx.restore();
+}
+
 // The low-heart fury aura: while Desperado Dose or Last Gasp Glory is active, the diver visibly burns. Placeholder: two
 // heart-red rings pulsing at 2 Hz (heart red, not danger yellow: it is the player's own buff). Art hook "vfx/fury".
 const FURY_SHEET = "vfx/fury";
@@ -841,7 +1058,7 @@ export function drawBubble(ctx, world) {
   if (!lvl) return;
   const R = 25, cy = p.y - 4;
   const sheet = getSheet(BUBBLE_SHEET);
-  if (bubbleUp(world) && sheet) { drawSprite(ctx, BUBBLE_SHEET, frameAt(sheet, world.t), p.x, cy, { scale: 1.45 }); return; } // the art replaces the code-drawn bubble
+  if (bubbleUp(world) && sheet) { drawSprite(ctx, BUBBLE_SHEET, frameAt(sheet, world.t), p.x, cy, { scale: 1.0 }); return; } // the art replaces the code-drawn bubble
   ctx.save();
   if (bubbleUp(world)) {
     // 1. Soft oceanic sheen fill
@@ -1036,6 +1253,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   drawTentacles(ctx, world, "floor");
   drawWarden(ctx, world, "floor");
   drawLens(ctx, world, "floor");
+  drawEndlessBosses(ctx, world, "floor");
   const enemies = world.enemies.filter((e) => inRect(r, e));
   ctx.save();
   ctx.fillStyle = PALETTE.world.abyss;
@@ -1055,6 +1273,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   drawTentacles(ctx, world, "body");
   drawWarden(ctx, world, "body");
   drawLens(ctx, world, "body");
+  drawEndlessBosses(ctx, world, "body");
   const shots = world.shots.filter((q) => inRect(r, q)), enemyShots = world.enemyShots.filter((q) => inRect(r, q));
   const els = [...buildElements(world.owned)].sort();
   for (const q of shots) { // trail first: the build's element for this dart (same cycle as combat), longer with pierce and bounce, wider with level
