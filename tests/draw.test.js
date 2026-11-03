@@ -101,7 +101,7 @@ test("HUD shows ENDLESS · TIER 10 in endless", () => {
   assert.ok(rec.texts.includes("ENDLESS · TIER 10"));
   assert.ok(rec.texts.includes("1:15"));
   const f = run(make());
-  assert.ok(f.texts.includes("TIER 1/5"));
+  assert.ok(f.texts.includes("TIER 1/6"));
 });
 
 test("the HUD line fits: the measured title text is under 340 units", () => {
@@ -262,7 +262,7 @@ test("world pass is translated so the camera centre is the canvas centre", () =>
 test("HUD text is drawn with the hud transform, not the camera", () => {
   const w = make(), view = computeView(390, 844), c = fakeCtx();
   draw(c, w, view, null, null, null, { x: 200, y: 300 });
-  const label = c.rec.labels.find((l) => l.text === "TIER 1/5");
+  const label = c.rec.labels.find((l) => l.text === "TIER 1/6");
   assert.ok(label);
   assert.ok(near(label.transform, [view.hud.scale, 0, 0, view.hud.scale, view.hud.ox, 0]), String(label.transform));
   assert.ok(view.hud.ox >= 0 && view.hud.ox + 360 * view.hud.scale <= 390 + 1e-9);
@@ -346,7 +346,7 @@ test("computeView takes the top safe-area inset into hud.oy and the HUD is drawn
   const view = computeView(780, 1688, 94), w = make(), c = fakeCtx();
   assert.equal(view.hud.oy, 94);
   draw(c, w, view, null, null, null, { x: 200, y: 300 });
-  const label = c.rec.labels.find((l) => l.text === "TIER 1/5");
+  const label = c.rec.labels.find((l) => l.text === "TIER 1/6");
   assert.equal(label.transform[5], 94);
 });
 

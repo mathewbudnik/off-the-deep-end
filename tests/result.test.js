@@ -79,11 +79,24 @@ test("report for an old saved result without new fields (Review Focus 2)", () =>
   const m = reportModel({ key: "2026-10-28", dive: 8, cleared: false, tierReached: 4, build: [] }, { subject: "0427", discoveries: [] });
   assert.equal(m.stamp, "TERMINATED");
   assert.equal(m.anomaly, null);
-  assert.deepEqual(m.layers.map((l) => l.state), ["resisted", "not reached", "not reached"]);
+  assert.deepEqual(m.layers.map((l) => l.state), ["not reached", "not reached", "not reached"], "tier 4 never met the specimen");
   assert.deepEqual(m.header, { dive: 8, label: "Dive 008", date: "28 Oct", subject: "0427" });
   assert.deepEqual(m.fields[0], ["Cause", "Tier 4 of 6"]);
-  assert.match(m.margin, /^needed [a-z]+ for the [a-z]+$/);
+  assert.match(m.margin, /^the [a-z]+ falls to [a-z]+$/);
   assert.deepEqual(m.reactions, []);
+});
+
+test("the autopsy never blames a layer the subject never met, nor asks for an element it already had", () => {
+  // 2026-11-02 Prism Core: Barrier > Plating > Flesh; Daisy Zapper is nanites, strong against Barrier.
+  const base = { key: "2026-11-02", dive: 7, cleared: false, build: ["daisy-zapper"] };
+  const early = reportModel({ ...base, tierReached: 1, layersBroken: 0 }, { subject: "1", discoveries: [] });
+  assert.ok(early.layers.every((l) => l.state === "not reached"));
+  assert.equal(early.margin, "the barrier falls to nanites");
+  const held = reportModel({ ...base, tierReached: 6, layersBroken: 0 }, { subject: "1", discoveries: [] });
+  assert.equal(held.layers[0].state, "resisted");
+  assert.equal(held.margin, "the barrier held", "nanites were drafted: no 'needed nanites'");
+  const bare = reportModel({ ...base, build: [], tierReached: 6, layersBroken: 0 }, { subject: "1", discoveries: [] });
+  assert.equal(bare.margin, "needed nanites for the barrier");
 });
 
 test("cleared report", () => {

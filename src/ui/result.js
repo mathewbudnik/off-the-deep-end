@@ -135,10 +135,15 @@ export function reportModel(result, { subject, table = null } = {}) {
   const layers = BOSS_LAYERS[bossForDay(result.key)];
   const verdicts = layerVerdicts(result);
   const broken = result.layersBroken ?? (result.cleared ? 3 : 0);
+  const met = result.cleared || result.tierReached >= FINAL_TIER; // a layer can only resist a subject that reached the specimen
   const layerRows = layers.map((layer, i) => ({
-    name: cap(layer), state: i < broken ? "countered" : i === broken ? "resisted" : "not reached", by: verdicts[i].by,
+    name: cap(layer), state: i < broken ? "countered" : met && i === broken ? "resisted" : "not reached", by: verdicts[i].by,
   }));
   const need = !result.cleared && broken < 3 ? strongVs(layers[broken]) : null;
+  const at = need && layers[broken].toLowerCase();
+  // Not reached: what the first layer falls to (tomorrow's lesson, no blame). Reached with the counter drafted: it held. Else what was missing.
+  const margin = result.cleared ? "all three. textbook." : !need ? "" : !met ? `the ${at} falls to ${need.toLowerCase()}`
+    : verdicts[broken].by.length ? `the ${at} held` : `needed ${need.toLowerCase()} for the ${at}`;
   const ids = result.reactionIds ?? REACTIONS.filter((r) => (result.reactions ?? []).includes(r.name)).map((r) => r.id);
   const lines = result.cleared ? SIGNOFF_CLEAR : SIGNOFF_LOSS;
   return {
@@ -153,7 +158,7 @@ export function reportModel(result, { subject, table = null } = {}) {
       ["Issued weapon", sentence(WEAPON_NAMES[st.weapon] ?? WEAPON_NAMES.dart)],
     ],
     layers: layerRows,
-    margin: result.cleared ? "all three. textbook." : need ? `needed ${need.toLowerCase()} for the ${layers[broken].toLowerCase()}` : "",
+    margin,
     mutations: [...result.build],
     levels: st.levels ?? {},
     reactions: ids.map((id) => ({ name: (REACTIONS.find((r) => r.id === id)?.name ?? id).toUpperCase(), newToScience: table ? foundByPct(id, table) < NEW_TO_SCIENCE_PCT : false })),
