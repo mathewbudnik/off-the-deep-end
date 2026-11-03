@@ -42,9 +42,10 @@ Later in the first dive:
 |---|---|---|
 | 1 | Dying on tier 1 showed "Barrier · resisted" and "needed nanites for the barrier", with a nanites item in the build. | **Fixed** `c7e84ad`. Unmet layers read "not reached". The margin teaches what the first layer falls to, and never asks for an element already drafted. |
 | 2 | The HUD said "TIER 1/5"; the result and share said "Tier 1 of 6". | **Fixed** `c7e84ad`: the HUD now counts out of 6. |
-| 3 | The starter card headed KINETIC is Boing Bullets, whose element tag says Gravity. "Kinetic" is both a draft slot and an element. | Open: rename the slot (slice C1b). |
-| 4 | The starter card's stat block is clipped at the card's bottom edge (Daisy Zapper loses its layer line). | Open (C1b). |
-| 5 | "Lv 3" changes in the HUD, but nothing says what a level does: +4% damage each, silently. | Open (C1c). |
+| 3 | The starter card headed KINETIC is Boing Bullets, whose element tag says Gravity. "Kinetic" is both a draft slot and an element. | **Fixed** (C1b): the slot is now CONTROL. |
+| 4 | The starter card's stat block is clipped at the card's bottom edge (Daisy Zapper loses its layer line). Only the 3-column layout (≥ 520 px) has a height cap; phones stack cards in rows with no cap. | **Fixed** (C1b): cap raised 260 → 360 px. All 45 items checked in the browser: none overflows. |
+| 5 | "Lv 3" changes in the HUD, but nothing says what a level does: +4% damage each, silently. | **Fixed** `41fc488` (C1c): "+4% DMG" rises from the level for 1.2 s. |
+| 6 | The bot report said the gun does 7–20% of damage. | **Fixed** `bb52e79`: a counting error (shotgun pellets 2–6 and the rifle's non-proc shots were filed as item damage). The real gun share is 34–68%. |
 
 ### Other evidence
 
@@ -73,10 +74,19 @@ Hiding systems **mechanically** for new players would break the daily rule that 
 | Slice | What | Files | Status |
 |---|---|---|---|
 | C1a | Autopsy truth, tier count | `ui/result.js`, `render/draw.js` | done `c7e84ad` |
-| T2 | Lighter first briefing, layer line hidden until a boss is met, first-time lines queued and held during boss attacks | `ui/briefing.js`, `ui/hints.js`, `ui/lab.js`, `main.js` | in progress (own session) |
-| C1b | Starter slot labels that don't collide with element names (Element / Control / Defense); stat block fits the card | `ui/lab.js` | after T2 lands |
-| C1c | A level-up says what it did: a short "+4% DMG" pop by the hearts (Vampire Survivors and Brotato both make a level-up loud) | `render/draw.js` | next |
-| C1d | Re-walk the first minute and update this table | — | after C1b |
+| T2 | Lighter first briefing, layer line hidden until a boss is met, first-time lines queued and held during boss attacks | `ui/briefing.js`, `ui/hints.js`, `ui/lab.js`, `main.js` | done `f7460ed` |
+| C1b | Starter slot labels that don't collide with element names (Element / Control / Defense); stat block fits the card | `ui/lab.js` | done |
+| C1c | A level-up says what it did: a short "+4% DMG" pop by the hearts (Vampire Survivors and Brotato both make a level-up loud) | `render/draw.js` | done `41fc488` |
+| C1d | Re-walk the first minute and update this table | — | done: the briefing shows the name, gun and SPECIMEN FILE; starter cards read ELEMENT / CONTROL / DEFENSE with no layer line and nothing clipped |
+
+## 6. Score
+
+**Onboarding: C → B−** (my read; Mathew's phone playtest confirms or revises it).
+- Every wrong line I found is fixed.
+- The first briefing and the starter cards now show less.
+- First-time lines exist.
+
+**Not fixed:** the system count. A first dive still *runs* about 18 systems (the daily rule allows only presentation changes). What changed is how many are labelled up front. The next onboarding cycle should test a real new player before cutting further.
 
 ## 5. Phone playtest targets (for Mathew)
 

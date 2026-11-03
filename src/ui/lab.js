@@ -10,7 +10,7 @@ import { AUGMENT_COPY, cardLine, effectLine, statLines } from "./augment-copy.js
 import { getSheet } from "../render/assets.js";
 import * as audio from "../audio.js";
 
-export const DRAFT_LABELS = ["Element", "Kinetic", "Defense"];
+export const DRAFT_LABELS = ["Element", "Control", "Defense"]; // not "Kinetic": that is also an element name, and a gravity card sat under it (cycle 1)
 // Reel timing (ms): icons cycle every REEL_TICK_MS and card i locks at DRAFT_LOCK_MS[i].
 export const REEL_TICK_MS = 70;
 export const DRAFT_LOCK_MS = [500, 800, 1100];
@@ -97,7 +97,7 @@ export const TERMINAL_CSS = `
 .dl-lab{padding:calc(8px + env(safe-area-inset-top,0px)) calc(10px + env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px))}
 @keyframes dl-reel{from{transform:translateY(-4px);opacity:.55}to{transform:translateY(4px);opacity:1}}
 .dl-draft{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-items:center;align-content:center}
-.dl-draft .dl-card{position:relative;min-width:0;max-height:260px;min-height:200px;margin:12px 0;background:${PALETTE.term.panel};border:3px solid var(--common);border-radius:0;padding:10px 6px;
+.dl-draft .dl-card{position:relative;min-width:0;max-height:360px;min-height:200px;margin:12px 0;background:${PALETTE.term.panel};border:3px solid var(--common);border-radius:0;padding:10px 6px;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;cursor:pointer;overflow:hidden;
   box-shadow:3px 3px 0 var(--ink);transition:transform .12s}
 .dl-draft .dl-card.rare{border-color:var(--rare)}
