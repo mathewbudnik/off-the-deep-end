@@ -24,6 +24,7 @@ import { fxDraw } from "./fx.js";
 import { depthFor, drawDepth } from "./depth.js";
 import { viewScale, createCamera, worldToScreen } from "./camera.js";
 import { SHEET_BASE } from "./enemy-sheets.js";
+import { levelStats } from "../progression.js";
 
 const OUTLINE_DARK = 0.45;
 const HUD_W = 360, HUD_H = 640, HUD_RIGHT = HUD_W - 48, CULL = 40; // HUD_RIGHT keeps the mute button's corner clear
@@ -1191,6 +1192,18 @@ function drawHearts(ctx, world, fx) {
   }
 }
 
+// A level-up says what it gave (cycle 1, C1c; Vampire Survivors and Brotato make a level-up loud): "+4% DMG" rises from the
+// level for LEVEL_POP_SECONDS and the level shows in the hero colour meanwhile. Drawing only: it watches player.level per world.
+export const LEVEL_POP_SECONDS = 1.2;
+const levelSeen = new WeakMap();
+export function levelPop(world, t) {
+  const lv = world.player.level, seen = levelSeen.get(world);
+  if (!seen || lv < seen.lv) { levelSeen.set(world, { lv, at: -Infinity, gain: 0 }); return null; } // a new run starts quiet
+  if (lv > seen.lv) Object.assign(seen, { gain: Math.round((levelStats(lv).damagePct - levelStats(seen.lv).damagePct) * 100), lv, at: t });
+  const k = (t - seen.at) / LEVEL_POP_SECONDS;
+  return k >= 0 && k < 1 ? { k, text: `+${seen.gain}% DMG` } : null;
+}
+
 const HUD_TEXT_Y = 11; // the countdown bar fills y 4-9 and the text has a 1 px outline, so start below it
 const bossGhostState = new WeakMap();
 
@@ -1205,7 +1218,9 @@ function drawHud(ctx, world, fx) {
   outlined(ctx, formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), HUD_W / 2, HUD_TEXT_Y, TEXT, 12);
   drawHearts(ctx, world, fx);
   ctx.textAlign = "left"; ctx.textBaseline = "middle"; // the level sits on the hearts' centre line
-  outlined(ctx, `Lv ${p.level}`, heartsEnd(heartSlots(p.hp, p.maxHp).length) + 4, HEARTS_MID, TEXT, 12);
+  const lvX = heartsEnd(heartSlots(p.hp, p.maxHp).length) + 4, pop = levelPop(world, fx?.t ?? world.t);
+  outlined(ctx, `Lv ${p.level}`, lvX, HEARTS_MID, pop ? PALETTE.hero.hi : TEXT, 12);
+  if (pop) { ctx.globalAlpha = 1 - pop.k; outlined(ctx, pop.text, lvX + 30, HEARTS_MID - 6 * pop.k, PALETTE.hero.hi, 12); ctx.globalAlpha = 1; }
   ctx.textBaseline = "top";
   const boss = world.enemies.find((e) => e.type === "boss");
   if (boss) {

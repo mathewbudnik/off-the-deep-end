@@ -2,7 +2,7 @@
 // vanishing, an iris closes on the diver before the reel and opens on the next tier. Drawing only: no sim change.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { irisFrac, IRIS_SHARE } from "../src/render/draw.js";
+import { irisFrac, IRIS_SHARE, levelPop, LEVEL_POP_SECONDS } from "../src/render/draw.js";
 import { createFx, fxEvents, fxUpdate, fxDraw } from "../src/render/fx.js";
 import { createWorld } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
@@ -26,6 +26,17 @@ test("the iris opens from the diver as the next tier's card arrives", () => {
   const mid = irisFrac(cue("floor", 2, 2 * IRIS_SHARE / 2));
   assert.ok(mid > 0 && mid < 1, `half open: ${mid}`);
   assert.equal(irisFrac(cue("floor", 2, 1.5)), null, "fully open for the rest of the countdown");
+});
+
+test("a level-up says what it gave, then fades; a fresh run starts quiet", () => {
+  const w = { player: { level: 1 } };
+  assert.equal(levelPop(w, 0), null, "first sight of a world: no pop");
+  w.player.level = 2;
+  assert.deepEqual(levelPop(w, 1), { k: 0, text: "+4% DMG" });
+  assert.ok(levelPop(w, 1 + LEVEL_POP_SECONDS / 2).k > 0.4);
+  assert.equal(levelPop(w, 1 + LEVEL_POP_SECONDS), null, "gone after LEVEL_POP_SECONDS");
+  w.player.level = 4;
+  assert.equal(levelPop(w, 5).text, "+8% DMG", "two levels at once add up");
 });
 
 const make = () => { const day = buildDay("2026-10-24"); return createWorld(day, new Map(), rngFor(day.seedKey, "run")); };
