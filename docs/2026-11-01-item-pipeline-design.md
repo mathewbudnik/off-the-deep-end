@@ -287,7 +287,8 @@ Each slice leaves the game playable, passes `node --test` and `node tools/verify
      - System 1 started: dart size follows damage (`shotPower`, 1× at base, capped at 1.8×), which covers Rage Juice and the other damage items.
      - System 2 started: burning foes flicker plasma orange; slowed foes are frosted cryo cyan (Pilot Light, Smoldering Spit, Frostbite Fang).
      - System 1, crit: every crit throws 4 gold sparks off the target (none in reduced-effects mode).
-     - Still to do: fire rate → stream, echo → ghost dart, and systems 3–5.
+     - System 1, echo: a doubleHit build (Echo of Violence) draws a faint ghost dart behind each dart.
+     - Still to do: fire rate → stream, and systems 3–5.
 3. **Pod slice:** tier-below pods, item shown over the pod, direct grant, no pick screen. *Playtest:* do players swim for the pod, or ignore it?
 4. **Scaling slice:** live values, caps and the 8 evolutions. *Playtest:* is the evolution moment exciting, and is the number readable?
 5. **Volatile slice:** about 6 tagged items with on-card drawbacks. *Playtest:* do people take them, and regret them for the right reasons?

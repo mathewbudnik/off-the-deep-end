@@ -2,7 +2,7 @@
 // vanishing, an iris closes on the diver before the reel and opens on the next tier. Drawing only: no sim change.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { irisFrac, IRIS_SHARE, levelPop, LEVEL_POP_SECONDS, shotPower, SHOT_POWER_MAX, burnAlpha } from "../src/render/draw.js";
+import { irisFrac, IRIS_SHARE, levelPop, LEVEL_POP_SECONDS, shotPower, SHOT_POWER_MAX, burnAlpha, hasEcho } from "../src/render/draw.js";
 import { createFx, fxEvents, fxUpdate, fxDraw, CRIT_SPARKS } from "../src/render/fx.js";
 import { PALETTE } from "../src/render/palette.js";
 import { drawHero, wallSeconds, PICK_FLASH } from "../src/render/hero.js";
@@ -53,6 +53,12 @@ test("shot signature: darts grow with the build's damage, from 1x at base to a c
   assert.equal(shotPower({ stats: { damage: 5 } }), 1, "never smaller than base");
   assert.ok(Math.abs(shotPower({ stats: { damage: 15 } }) - 1.3) < 1e-9, "+50% damage reads as +30% size");
   assert.equal(shotPower({ stats: { damage: 1000 } }), SHOT_POWER_MAX);
+});
+
+test("a doubleHit build draws a ghost dart; other builds don't", () => {
+  assert.equal(hasEcho(new Map([["echo-of-violence", 1]])), true);
+  assert.equal(hasEcho(new Map([["rage-juice", 3], ["daisy-zapper", 1]])), false);
+  assert.equal(hasEcho(new Map()), false);
 });
 
 test("a burning pack flickers out of step, each between 0.2 and 0.5", () => {

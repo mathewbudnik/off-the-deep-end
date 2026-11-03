@@ -69,7 +69,7 @@ Grades: **A** ship-ready, **B** good with known gaps, **C** works but doesn't ca
 - Gap: guns differ in numbers, not in how you move. The best weapon designs (Enter the Gungeon, Nuclear Throne) change your positioning: shotgun pulls you in, rifle keeps you out.
 - Gap: the gun's share swings by weapon (shotgun 68% vs pistol and rifle about 35%), because only the first pellet procs items. A shotgun day is a gun day; a rifle day is an item day. That may be good identity, or an imbalance; the playtest decides.
 
-### 3.5 Items, reactions, status — **C+**
+### 3.5 Items, reactions, status — **C+ → B−** (slice 2b started: items now show on the dart and the foe)
 - Good: 45 items, 24 reactions (all fire), status builds (rupture, toxin), requires-gating, real numbers on cards.
 - Gap: **complexity budget.** A first-time player meets elements, reactions, layers, statuses, meters, pips, rarities and rerolls in one dive. That's about eight systems in five minutes; Brotato teaches about three in its first run.
 - Gap: many items are stat bumps you can't see on screen (P5).
@@ -177,5 +177,6 @@ After cycle 8, the loop restarts from the lowest grade.
 | 2026-11-03 | 8: tomorrow | `docs/cycles/2026-11-03-cycle-8-tomorrow.md` | `b9acbbc` | daily loop B → B+ |
 
 | 2026-11-03 | 7: UI (first pass) | `docs/cycles/2026-11-03-cycle-7-ui.md` | `45afeaf` | art and presentation: C (the 6-step type scale needs an art pass) |
+| 2026-11-03 | items: visible items (slice 2b) | item design §10 2b progress | `b988a5d` `bafa487` + this | items C+ → B− (damage size, burn and slow tints, crit sparks, ghost dart) |
 
 Cycles 5 and 6 wait on the items-bound question above. The loop restarts at the lowest grade: items (C+), with slice 2b (visible items) of `docs/2026-11-01-item-pipeline-design.md`.

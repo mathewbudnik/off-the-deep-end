@@ -3,7 +3,7 @@
 // The hero is drawn by hero.js (layered suit, or a mint circle without art);
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
 import { ARENA, SHIELD_ID, SHIELD_REGROW, bubbleUp } from "../world.js";
-import { lowHeartActive, baseStats } from "../augments.js";
+import { lowHeartActive, baseStats, getAugment } from "../augments.js";
 import { TENTACLE } from "../tentacles.js";
 import { WARDEN } from "../warden.js";
 import { LENS } from "../lens.js";
@@ -1158,6 +1158,9 @@ export const BEAT_HZ = 1.2;
 // Shot signature (item design 2026-11-01 §4.3 system 1; Binding of Isaac's tears grow with damage): a dart's size follows the
 // build's damage against the base, so a damage item shows in the dart itself. Clamped so a big build never floods the screen.
 export const SHOT_POWER_MAX = 1.8;
+// Echo → ghost dart (§4.3 system 1; Echo of Violence's row): a build with a doubleHit hook draws a faint second dart ECHO_GAP behind each one.
+export const ECHO_ALPHA = 0.35, ECHO_GAP = 9;
+export const hasEcho = (owned) => [...owned.keys()].some((id) => getAugment(id)?.hooks?.some((h) => h.effect === "doubleHit"));
 export function shotPower(world) {
   const k = (world.stats?.damage ?? 0) / baseStats().damage;
   return Math.min(SHOT_POWER_MAX, Math.max(1, 1 + 0.6 * (k - 1)));
@@ -1331,7 +1334,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   drawLens(ctx, world, "body");
   drawEndlessBosses(ctx, world, "body");
   const shots = world.shots.filter((q) => inRect(r, q)), enemyShots = world.enemyShots.filter((q) => inRect(r, q));
-  const els = [...buildElements(world.owned)].sort(), power = shotPower(world);
+  const els = [...buildElements(world.owned)].sort(), power = shotPower(world), echo = hasEcho(world.owned);
   for (const q of shots) { // trail first: the build's element for this dart (same cycle as combat), longer with pierce and bounce, wider with level
     const sp = Math.hypot(q.vx, q.vy) || 1, spec = q.spec, colour = els.length ? ELEMENT_COLOUR[els[(q.n ?? 0) % els.length]] : PALETTE.hero.hi;
     const len = (12 + 6 * ((spec?.pierce ?? 0) + (spec?.bounce ?? 0)) + (spec?.body === "shard" ? -4 : 0)) * power;
@@ -1361,8 +1364,12 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
     else if (q.spec?.weaponId === "trench-shotgun" && getSheet("hero/shot_trench_shotgun")) spriteName = "hero/shot_trench_shotgun";
     const sheet = getSheet(spriteName);
     ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(Math.atan2(q.vy, q.vx));
-    if (sheet) drawSprite(ctx, spriteName, frameAt(sheet, world.t), 0, 0, { scale: (spriteName === "hero/shot_player" ? visual.scale : 1) * power });
-    else { ctx.fillStyle = visual.colour; circle(ctx, 0, 0, (q.spec?.width || 6) / 2 * power); ctx.fill(); }
+    const body = () => {
+      if (sheet) drawSprite(ctx, spriteName, frameAt(sheet, world.t), 0, 0, { scale: (spriteName === "hero/shot_player" ? visual.scale : 1) * power });
+      else { ctx.fillStyle = visual.colour; circle(ctx, 0, 0, (q.spec?.width || 6) / 2 * power); ctx.fill(); }
+    };
+    if (echo) { ctx.save(); ctx.globalAlpha = ECHO_ALPHA; ctx.translate(-ECHO_GAP * power, 0); body(); ctx.restore(); } // the ghost dart that strikes again
+    body();
     ctx.restore();
   }
   // High-visibility enemy danger projectiles with motion tracer trails
