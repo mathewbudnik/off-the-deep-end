@@ -74,10 +74,12 @@ const HOOKS = [
     draw: (ctx, w) => {
       const s = getSheet("world/fx_explosion_fire");
       if (s) {
-        const period = (s.frames / s.fps) + 0.35;
-        const t = (w.t || 0) % period;
-        const f = Math.min(s.frames - 1, Math.floor(t * s.fps));
-        drawSprite(ctx, "world/fx_explosion_fire", f, w.player.x, w.player.y);
+        const period = (s.frames / s.fps) + 0.12;
+        const cycleT = (w.t || 0) % period;
+        if (cycleT < s.frames / s.fps) {
+          const f = Math.floor(cycleT * s.fps);
+          drawSprite(ctx, "world/fx_explosion_fire", f, w.player.x, w.player.y);
+        }
       }
     },
   },
@@ -90,10 +92,12 @@ const HOOKS = [
     draw: (ctx, w) => {
       const s = getSheet("world/fx_explosion_plasma");
       if (s) {
-        const period = (s.frames / s.fps) + 0.35;
-        const t = (w.t || 0) % period;
-        const f = Math.min(s.frames - 1, Math.floor(t * s.fps));
-        drawSprite(ctx, "world/fx_explosion_plasma", f, w.player.x, w.player.y);
+        const period = (s.frames / s.fps) + 0.12;
+        const cycleT = (w.t || 0) % period;
+        if (cycleT < s.frames / s.fps) {
+          const f = Math.floor(cycleT * s.fps);
+          drawSprite(ctx, "world/fx_explosion_plasma", f, w.player.x, w.player.y);
+        }
       }
     },
   },
@@ -138,7 +142,7 @@ const HOOKS = [
     draw: (ctx, w) => { drawLens(ctx, w, "floor"); drawEnemy(ctx, w, w.enemies[0]); drawLens(ctx, w, "body"); drawEnemyShots(ctx, w); drawHero(ctx, w); },
   },
   {
-    sheet: "mutants/boss_dread_maw_idle", title: "The Dread Maw (Abyssal Angler)", zoom: 1.6, offsetX: 14,
+    sheet: "mutants/boss_dread_maw_idle", title: "The Dread Maw (Abyssal Angler)", zoom: 2.2, offsetX: 12,
     spec: "apex trench predator: _idle (lure sway), _snap (140° chomp) · vortex: boss/fx_lure_vortex · snap shock: boss/fx_abyssal_snap",
     owned: [],
     states: [
@@ -148,13 +152,19 @@ const HOOKS = [
       { label: "cavitation chomp", sheet: "boss/fx_abyssal_snap" },
     ],
     draw: (ctx, w, st) => {
-      drawHero(ctx, w);
-      const s = getSheet(st.sheet);
-      if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 28, w.player.y);
+      const isVfx = st.sheet.startsWith("boss/fx_");
+      if (isVfx) {
+        const s = getSheet(st.sheet);
+        if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 12, w.player.y, { scale: 1.35 });
+      } else {
+        drawHero(ctx, w);
+        const s = getSheet(st.sheet);
+        if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 24, w.player.y, { scale: 1.15 });
+      }
     },
   },
   {
-    sheet: "mutants/boss_pyroclast_idle", title: "The Pyroclast (Geothermal Furnace)", zoom: 1.6, offsetX: 14,
+    sheet: "mutants/boss_pyroclast_idle", title: "The Pyroclast (Geothermal Furnace)", zoom: 2.2, offsetX: 12,
     spec: "volcanic reactor: _idle (fissure glow), _vent (boiler eruption) · geyser: boss/fx_geyser_eruption · blast: boss/fx_steam_blast",
     owned: [],
     states: [
@@ -164,13 +174,19 @@ const HOOKS = [
       { label: "steam blast (270°)", sheet: "boss/fx_steam_blast" },
     ],
     draw: (ctx, w, st) => {
-      drawHero(ctx, w);
-      const s = getSheet(st.sheet);
-      if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 28, w.player.y);
+      const isVfx = st.sheet.startsWith("boss/fx_");
+      if (isVfx) {
+        const s = getSheet(st.sheet);
+        if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 12, w.player.y, { scale: 1.35 });
+      } else {
+        drawHero(ctx, w);
+        const s = getSheet(st.sheet);
+        if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 24, w.player.y, { scale: 1.15 });
+      }
     },
   },
   {
-    sheet: "mutants/boss_vector_idle", title: "The Vector (Nanite Queen Matriarch)", zoom: 1.6, offsetX: 14,
+    sheet: "mutants/boss_vector_idle", title: "The Vector (Nanite Queen Matriarch)", zoom: 2.2, offsetX: 12,
     spec: "cyber-organic spider: _idle (jointed crawl), _cast (artillery launch) · mortar: boss/fx_nanite_mortar · tripwire: boss/fx_filament_grid",
     owned: [],
     states: [
@@ -180,13 +196,19 @@ const HOOKS = [
       { label: "filament tripwire grid", sheet: "boss/fx_filament_grid" },
     ],
     draw: (ctx, w, st) => {
-      drawHero(ctx, w);
-      const s = getSheet(st.sheet);
-      if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 28, w.player.y);
+      const isVfx = st.sheet.startsWith("boss/fx_");
+      if (isVfx) {
+        const s = getSheet(st.sheet);
+        if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 12, w.player.y, { scale: 1.35 });
+      } else {
+        drawHero(ctx, w);
+        const s = getSheet(st.sheet);
+        if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 24, w.player.y, { scale: 1.15 });
+      }
     },
   },
   {
-    sheet: "mutants/boss_rime_stalker_idle", title: "The Rime Stalker (Cryo Phantom)", zoom: 1.6, offsetX: 14,
+    sheet: "mutants/boss_rime_stalker_idle", title: "The Rime Stalker (Cryo Phantom)", zoom: 2.2, offsetX: 12,
     spec: "sub-zero wraith: _idle (frost aura), _slash (scythe cleave) · glacier: boss/fx_glacier_spike · mist: boss/fx_phase_mist",
     owned: [],
     states: [
@@ -196,9 +218,47 @@ const HOOKS = [
       { label: "nitrogen phase mist", sheet: "boss/fx_phase_mist" },
     ],
     draw: (ctx, w, st) => {
+      const isVfx = st.sheet.startsWith("boss/fx_");
+      if (isVfx) {
+        const s = getSheet(st.sheet);
+        if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 12, w.player.y, { scale: 1.35 });
+      } else {
+        drawHero(ctx, w);
+        const s = getSheet(st.sheet);
+        if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 24, w.player.y, { scale: 1.15 });
+      }
+    },
+  },
+  {
+    sheet: "mutants/runner_idle", title: "Runner (The Blue Guy · High-Contrast Articulated)", zoom: 2.2, offsetX: 12,
+    spec: "40×48 · anchor 20,44 · authentic 16-bit pixel art · high-contrast ivory/lavender legs and ink borders on #15133A · walk cycle & mantis claw strike",
+    owned: [],
+    states: [
+      { label: "idle breathing", sheet: "mutants/runner_idle" },
+      { label: "scampering run", sheet: "mutants/runner_move" },
+      { label: "mantis claw strike", sheet: "mutants/runner_attack" },
+      { label: "impact flinch", sheet: "mutants/runner_flinch" },
+    ],
+    draw: (ctx, w, st) => {
       drawHero(ctx, w);
       const s = getSheet(st.sheet);
-      if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 28, w.player.y);
+      if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 22, w.player.y, { scale: 1.0 });
+    },
+  },
+  {
+    sheet: "mutants/swarmer_idle", title: "Swarmer (The Coral Bio-Mite · Articulated Locust)", zoom: 2.4, offsetX: 12,
+    spec: "32×32 · anchor 16,28 · authentic 16-bit pixel art · blood orange carapace & ivory underbelly · pulsing propulsion & mandible chomp",
+    owned: [],
+    states: [
+      { label: "bio-mite idle", sheet: "mutants/swarmer_idle" },
+      { label: "pulsing surge", sheet: "mutants/swarmer_move" },
+      { label: "mandible chomp", sheet: "mutants/swarmer_attack" },
+      { label: "recoil flinch", sheet: "mutants/swarmer_flinch" },
+    ],
+    draw: (ctx, w, st) => {
+      drawHero(ctx, w);
+      const s = getSheet(st.sheet);
+      if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 20, w.player.y, { scale: 1.0 });
     },
   },
 ];

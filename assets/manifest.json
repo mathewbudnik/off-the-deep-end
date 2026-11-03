@@ -2054,15 +2054,16 @@
     },
     "mutants/boss_lens_idle.png": {
       "file": "mutants/boss_lens_idle.png",
-      "name": "Boss Lens Crystal Core Idle",
-      "frameW": 64,
-      "frameH": 64,
-      "frames": 6,
+      "name": "The Lens Prismatic Octahedral Core Idle",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 4,
       "anchor": [
-        32,
-        32
+        80,
+        80
       ],
-      "fps": 6
+      "fps": 6,
+      "loop": true
     },
     "boss/lens_crystal_shard.png": {
       "file": "boss/lens_crystal_shard.png",
@@ -2269,27 +2270,29 @@
     },
     "mutants/boss_lens_sweep.png": {
       "file": "mutants/boss_lens_sweep.png",
-      "name": "Boss Lens Prismatic Beam Sweep",
-      "frameW": 64,
-      "frameH": 64,
+      "name": "The Lens Prismatic Beam Sweep Flare",
+      "frameW": 160,
+      "frameH": 160,
       "frames": 4,
       "anchor": [
-        32,
-        32
+        80,
+        80
       ],
-      "fps": 8
+      "fps": 8,
+      "loop": true
     },
     "mutants/boss_lens_fan.png": {
       "file": "mutants/boss_lens_fan.png",
-      "name": "Boss Lens Crystal Needle Fan Discharge",
-      "frameW": 64,
-      "frameH": 64,
+      "name": "The Lens Kinetic Shard Fan Discharge",
+      "frameW": 160,
+      "frameH": 160,
       "frames": 4,
       "anchor": [
-        32,
-        32
+        80,
+        80
       ],
-      "fps": 8
+      "fps": 8,
+      "loop": true
     },
     "mutants/boss_warden_charge.png": {
       "file": "mutants/boss_warden_charge.png",
@@ -2628,6 +2631,32 @@
         12,
         12
       ]
+    },
+    "mutants/runner_attack.png": {
+      "file": "mutants/runner_attack.png",
+      "name": "Runner Claw Strike",
+      "frameW": 40,
+      "frameH": 48,
+      "frames": 4,
+      "anchor": [
+        20,
+        44
+      ],
+      "fps": 11,
+      "loop": false
+    },
+    "mutants/swarmer_attack.png": {
+      "file": "mutants/swarmer_attack.png",
+      "name": "Swarmer Mandible Chomp",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "anchor": [
+        16,
+        28
+      ],
+      "fps": 11,
+      "loop": false
     }
   }
 }
