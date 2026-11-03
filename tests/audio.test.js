@@ -22,6 +22,11 @@ test("moment cues: each starts once on its edge, the heartbeat repeats only at o
   for (const k of ["clear", "tell", "level", "beat"]) assert.ok(CUE_PHRASES[k]?.length, k);
 });
 
+test("the heartbeat thumps in step with the red last-heart pulse", async () => {
+  const { BEAT_HZ } = await import("../src/render/draw.js");
+  assert.equal(audioModule.BEAT_SECONDS, 1 / BEAT_HZ);
+});
+
 test("audio.js imports cleanly in Node without touching DOM or AudioContext", () => {
   assert.equal(typeof musicLevel, "function");
   assert.equal(typeof rampVolume, "function");

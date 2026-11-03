@@ -183,7 +183,9 @@ function drawBakedFlash(ctx, world, base, muzzle, fx, fy, flip) {
   ctx.restore();
 }
 
-const PICK_FLASH = 0.15, HURT_FLASH = 0.15, HURT_BLINK = 0.1; // seconds
+export const PICK_FLASH = 0.15;
+const HURT_FLASH = 0.15, HURT_BLINK = 0.1; // seconds
+export const wallSeconds = () => (globalThis.performance?.now?.() ?? 0) / 1000;
 // A bigger hit flashes longer and redder (damage tiers, design 2026-11-01 §12.1); 1 heart keeps the original 0.15 s at 0.55.
 export const hurtFlashFor = (hearts) => ({ dur: HURT_FLASH * (1 + 0.5 * (hearts - 1)), alpha: Math.min(0.85, 0.55 + 0.15 * (hearts - 1)) });
 
@@ -274,7 +276,9 @@ export function drawHero(ctx, world) {
     const hand = pieceAnchor(base || FALLBACK_BASE, frame, "armR", flip);
     drawWeapon(ctx, world, fx + hand[0], fy + hand[1], flip);
   }
-  const sincePick = world.t - (world.pickFlashT ?? -1);
+  // On the wall clock (seconds, main.js flashHero), not world.t: a pick lands just before a tier card, when world.t stands
+  // still, and the bloom froze at full over the diver for the whole 2 s countdown. Drawing only, so the clock is allowed here.
+  const sincePick = wallSeconds() - (world.pickFlashAt ?? -Infinity);
   if (sincePick >= 0 && sincePick < PICK_FLASH && !hidden) { // pick flash: a fading white bloom over the hero
     ctx.globalAlpha = 0.7 * (1 - sincePick / PICK_FLASH); ctx.fillStyle = PALETTE.flash;
     ctx.beginPath(); ctx.arc(p.x, p.y, 11, 0, Math.PI * 2); ctx.fill();

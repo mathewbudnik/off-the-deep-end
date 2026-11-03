@@ -33,7 +33,7 @@ All sound is synthesized in `src/audio.js`, plus one music track. Each of these 
   - `clear`: a tier-clear pause begins; plays a rising major arpeggio (C E G C).
   - `tell`: the boss begins an attack (`e.busy` turns on); plays a rising sawtooth swell.
   - `level`: the diver levels up; plays two bright notes a fifth apart.
-  - `beat`: one heart left, every 0.9 s; plays a soft double thump.
+  - `beat`: one heart left, in step with the red edge pulse (1.2 per second); plays a soft double thump.
 - Each cue fires once on its edge; the heartbeat repeats only while at one heart.
 - Phrases are short blips, scheduled ahead (`at` offsets). They never trip the combat-blip throttle, so hits stay audible.
 

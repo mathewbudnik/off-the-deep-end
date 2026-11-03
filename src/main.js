@@ -17,6 +17,8 @@ import { showLab, showReel, ensureStyle, h, applyUiArt } from "./ui/lab.js";
 import { showResult } from "./ui/result.js";
 import { shareCard } from "./ui/sharecard.js";
 import { homeModel, showHome } from "./ui/home.js";
+import { streak } from "./journey.js";
+import { wallSeconds } from "./render/hero.js";
 import { showStats, statsModel } from "./ui/stats.js";
 import { archiveModel, showArchive } from "./ui/archive.js";
 import { showIntake } from "./ui/intake.js";
@@ -248,7 +250,8 @@ const toLab = () => { location.href = location.pathname + (sim ? "?sim" : ""); }
 function showReport() {
   const p = lab.getProfile();
   if (practice) return showResult(ui, game.result, { subject: p.subject, signature: p.signature, transmit: false, onBack: toLab });
-  return showResult(ui, game.result, { subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, share: transmit, onReset, onBack: () => { labView = "home"; sync(); } });
+  return showResult(ui, game.result, { subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, share: transmit, onReset, onBack: () => { labView = "home"; sync(); },
+    streakDays: streak(storage.history(), key) });
 }
 
 function showLabHome() {
@@ -272,8 +275,8 @@ function showLabHome() {
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 function intakeDate() { const [y, m, d] = key.split("-"); return `${Number(d)} ${MONTH_NAMES[Number(m) - 1]} ${y}`; }
 
-// Whitens the hero briefly after a pick (drawHero reads world.pickFlashT).
-function flashHero() { if (game.world) game.world.pickFlashT = game.world.t; }
+// Whitens the hero briefly after a pick (drawHero reads world.pickFlashAt, on the wall clock: world.t stands still under a tier card).
+function flashHero() { if (game.world) game.world.pickFlashAt = wallSeconds(); }
 
 // Playtest only: forget today's attempt and start fresh.
 const onReset = PLAYTEST ? () => { storage.clearAttempt(key); location.reload(); } : undefined;

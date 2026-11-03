@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { irisFrac, IRIS_SHARE, levelPop, LEVEL_POP_SECONDS } from "../src/render/draw.js";
 import { createFx, fxEvents, fxUpdate, fxDraw } from "../src/render/fx.js";
+import { drawHero, wallSeconds, PICK_FLASH } from "../src/render/hero.js";
 import { createWorld } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor, hash } from "../src/rng.js";
@@ -45,6 +46,20 @@ const rec = () => {
   const ctx = new Proxy({ arc(x, y) { arcs.push([x, y]); } }, { get: (t, k) => (k in t ? t[k] : typeof k === "string" && /^[a-z]/.test(k) ? () => {} : undefined), set: (t, k, v) => { t[k] = v; return true; } });
   return { ctx, arcs };
 };
+
+test("the pick flash fades on the wall clock, even while a tier card holds world.t still", () => {
+  const w = make(); // a fresh world opens on its tier card: world.state is "cue", world.t does not move
+  assert.equal(w.state, "cue");
+  const flashes = (at) => {
+    w.pickFlashAt = at;
+    const arcs = [];
+    const ctx = new Proxy({ arc(x, y, r) { arcs.push(r); } }, { get: (t, k) => (k in t ? t[k] : typeof k === "string" && /^[a-z]/.test(k) ? () => {} : undefined), set: (t, k, v) => { t[k] = v; return true; } });
+    drawHero(ctx, w);
+    return arcs.includes(11);
+  };
+  assert.ok(flashes(wallSeconds()), "a pick this instant blooms");
+  assert.ok(!flashes(wallSeconds() - PICK_FLASH - 0.01), "and is gone PICK_FLASH later, though world.t never moved");
+});
 
 test("cleared enemies stay on screen until their own pop, which splashes in their colour", () => {
   const w = make(), fx = createFx(hash(w.day.seedKey + "|fx"));

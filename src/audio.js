@@ -59,8 +59,8 @@ export function playShoot(weaponId = "dart") { activeMusicInstance?.playShoot?.(
 // Moment cues (cycle 4, provisional; Hades scores a room clear, Vampire Survivors a level-up, and most action games
 // sound a boss wind-up before you see it): which ones this frame's world starts. memo carries the last frame's state;
 // it is the caller's, never the sim's. Names: "clear" (a tier-clear pause begins), "tell" (the boss begins an attack),
-// "level" (the diver levels up), "beat" (one heart left: every BEAT_SECONDS).
-export const BEAT_SECONDS = 0.9;
+// "level" (the diver levels up), "beat" (one heart left: every BEAT_SECONDS, in step with the red pulse).
+export const BEAT_SECONDS = 1 / 1.2; // one thump per beat of the red last-heart pulse (draw.js BEAT_HZ 1.2)
 export function soundCues(memo, world, t) {
   const out = [], p = world.player, boss = world.enemies.find((e) => e.type === "boss" && e.hp > 0);
   const clearing = world.state === "cue" && world.cue?.kind === "clear", busy = !!boss?.busy;

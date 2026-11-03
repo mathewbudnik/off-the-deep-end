@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { bossForDay } from "../src/bosses.js";
 import { AUGMENT_ELEMENT_MAP } from "../src/elements.js";
 
-const { autopsy, autopsyText, shareText, reportModel } = await import("../src/ui/result.js");
+const { autopsy, autopsyText, shareText, reportModel, nextLine } = await import("../src/ui/result.js");
 
 // 2026-01-01 is rotation day 0 -> sentinel, then hive_mother, prism_core.
 test("autopsy reveals the day's strain, its layers and the intended counter", () => {
@@ -97,6 +97,11 @@ test("the autopsy never blames a layer the subject never met, nor asks for an el
   assert.equal(held.margin, "the barrier held", "nanites were drafted: no 'needed nanites'");
   const bare = reportModel({ ...base, build: [], tierReached: 6, layersBroken: 0 }, { subject: "1", discoveries: [] });
   assert.equal(bare.margin, "needed nanites for the barrier");
+});
+
+test("the closing line names the streak and the time to tomorrow's specimen", () => {
+  assert.equal(nextLine(1, 3 * 3600e3 + 5 * 60e3), "streak 1 day · next specimen in 03:05");
+  assert.equal(nextLine(4, 59 * 60e3 + 1), "streak 4 days · next specimen in 01:00");
 });
 
 test("cleared report", () => {

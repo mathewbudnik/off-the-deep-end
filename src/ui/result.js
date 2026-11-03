@@ -14,6 +14,8 @@ import { playStamp } from "../audio.js";
 import { createScene } from "./scene.js";
 import { INK, PAPER } from "./lab-type.css.js";
 import { bindTransmit } from "./transmit.js";
+import { msUntilNextDay } from "../journey.js";
+import { countdownLabel } from "./home.js";
 
 export { formatTime };
 
@@ -224,7 +226,11 @@ function signature(strokes) {
 }
 
 // opts: { subject, signature, discoveries, table, onShare, onBack, onReset, transmit = true, share = defaultShare }
-export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare } = {}) {
+// The line that closes the file (cycle 8; Wordle's result card shows the streak and the time to the next puzzle). UI clock only.
+export const nextLine = (days, ms) => `streak ${days} day${days === 1 ? "" : "s"} · next specimen in ${countdownLabel(ms)}`;
+
+// streakDays: the daily streak including today, or null (practice, the come-back-tomorrow view) for no line.
+export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare, streakDays = null } = {}) {
   ensureCss();
   const m = reportModel(result, { subject, discoveries, table });
   const scene = createScene(root, { art: "ui/scenes/desk.png", label: "Autopsy report" });
@@ -293,6 +299,12 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   }
 
   sheet.appendChild(el("div", "rp-hand", m.signoff, "margin-top:6px;font-size:14px;line-height:1.2;transform:rotate(-1deg)"));
+  let tick = null;
+  if (streakDays != null) {
+    const next = el("div", "rp-next", nextLine(streakDays, msUntilNextDay(new Date())), `margin-top:8px;font-size:12px;letter-spacing:.06em;color:${INK.green}`);
+    tick = setInterval(() => { next.textContent = nextLine(streakDays, msUntilNextDay(new Date())); }, 30000);
+    sheet.appendChild(next);
+  }
 
   const acts = el("div", "", null, "margin-top:auto;padding-top:8px;display:flex;gap:10px;align-items:center");
   if (transmit) {
@@ -321,5 +333,5 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   // The clip and the red pen sit above the paper.
   const topArt = el("div", "", null, "pointer-events:none;background:url(assets/ui/scenes/desk_top.png) 0 0/390px 844px no-repeat;image-rendering:pixelated");
   scene.place(topArt, { x: 0, y: 0, w: 390, h: 844 });
-  return { destroy: () => scene.destroy() };
+  return { destroy: () => { clearInterval(tick); scene.destroy(); } };
 }

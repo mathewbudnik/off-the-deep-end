@@ -1148,7 +1148,8 @@ export function drawBubble(ctx, world) {
 // ---- hearts ----
 const HEART = [[1, 0, 2], [4, 0, 2], [0, 1, 7], [0, 2, 7], [1, 3, 5], [2, 4, 3], [3, 5, 1]]; // [x, y, width] rows of the 7x6 prototype heart
 const MAX_HEARTS_SHOWN = 10;
-const HEARTS_X = 8, HEARTS_MID = 27.5, BEAT_HZ = 1.2, BEAT_GROW = 0.12, EDGE_ALPHA_MAX = 0.3; // the row stays above y 35 (the event tracker), even at full beat
+export const BEAT_HZ = 1.2;
+const HEARTS_X = 8, HEARTS_MID = 27.5, BEAT_GROW = 0.12, EDGE_ALPHA_MAX = 0.3; // the row stays above y 35 (the event tracker), even at full beat
 
 // One slot per heart, at most 10: "full" for each heart in hand, "empty" for the rest.
 export function heartSlots(hp, maxHp) {
