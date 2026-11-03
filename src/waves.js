@@ -66,6 +66,10 @@
 //   Dash (V2b): burn, streak and black-hole dps scale with damage, Skid Marks 0.4 -> 1.5x damage/s, Quake Boots 1.5 -> 3x,
 //       Barnacle Boots (dash builds rupture). Median clear sat at 210.4 s; BOSS_HP_MULT 5.8 -> 5.5 barely moved it (210.3,
 //       newly clearing runs are slow ones), 5.0 gave 199 s, 5.2: random 5.2% / firstCard 20.0% / synergy 24.4%, median 202 s.
+//   Gemini's faster boss attacks (gaps about a third shorter, shorter recoveries; kept by Mathew 2026-11-02) made the fight
+//       easier: synergy 28.5%, median 196 s (a boss roots while it winds up, so it chases less). BOSS_HP_MULT 5.6 broke the
+//       6-10 augments bound (median 11: a longer boss fight drops more pods). Final 5.2 -> 5.4: random 6.7% / firstCard
+//       19.6% / synergy 26.7%, median clear 203 s, augments in bounds.
 // Waves: tier plans, boss waves and endless pressure. Pure data plus rate functions.
 //
 // Shapes (documented decision):
