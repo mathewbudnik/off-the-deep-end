@@ -397,9 +397,13 @@ function drawSpecialTell(ctx, world, e, def) {
   ctx.restore();
 }
 
-// Status buildup meters (status.js), as in Elden Ring: a thin bar under the enemy per status with buildup, in its colour,
-// so a bleed or poison is seen coming. A poisoned enemy's toxin bar stays full while the poison runs. Code-drawn so it
-// always matches the real meter.
+// Status buildup meters (status.js), as in Elden Ring: shown only on the locked-on enemy (here the auto-aim target) and the
+// boss, never on every grunt (Mathew 2026-11-02: clutter). Everyone else shows a status on its body: a poisoned enemy pulses
+// green (Diablo IV / Path of Exile tint ailments on the monster), and a trigger rings in its colour (fx.js).
+export const showsMeter = (world, e) => !!e.boss || (world.aimId != null && e.id === world.aimId);
+
+// A thin bar under the enemy per status with buildup, in its colour; a poisoned enemy's toxin bar stays full while the poison
+// runs. Code-drawn so it always matches the real meter.
 export function drawMeters(ctx, e) {
   let row = 0;
   for (const kind of STATUS_KINDS) {
@@ -457,9 +461,11 @@ export function drawEnemy(ctx, world, e) {
   } else if (flash) {
     const flashAlpha = Math.max(0.12, 0.55 * (1 - age / FLASH_SECONDS));
     whiten(ctx, name, frameAt(sheet, a.t), e.x + jitterX, e.y, a.flip, 1, 1, scale, flashAlpha);
+  } else if (e.status?.toxin) { // poisoned: a slow green pulse on the body itself, no bar (cached silhouette, cheap)
+    drawTinted(ctx, name, frameAt(sheet, a.t), e.x + jitterX, e.y, { flip: a.flip, scale, colour: PALETTE.status.toxin, alpha: 0.2 + 0.15 * Math.sin(world.t * 6) });
   }
   ctx.restore();
-  drawMeters(ctx, e);
+  if (showsMeter(world, e)) drawMeters(ctx, e);
   if (def.ranged) {
     // Underfoot tactical target reticle: 4 rotating corner brackets
     ctx.save();

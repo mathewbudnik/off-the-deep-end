@@ -1,7 +1,16 @@
 // The status meter bars under enemies (render/draw.js drawMeters).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { drawMeters } from "../src/render/draw.js";
+import { drawMeters, showsMeter } from "../src/render/draw.js";
+
+// Elden Ring shows buildup only on the locked-on enemy: here the auto-aim target and the boss. Grunts stay bare.
+test("only the aim target and the boss show a status meter", () => {
+  const world = { aimId: 7 };
+  assert.equal(showsMeter(world, { id: 7 }), true);
+  assert.equal(showsMeter(world, { id: 8 }), false);
+  assert.equal(showsMeter(world, { id: 9, boss: {} }), true);
+  assert.equal(showsMeter({ aimId: null }, { id: 7 }), false);
+});
 import { PALETTE } from "../src/render/palette.js";
 
 const rec = () => {

@@ -626,6 +626,7 @@ function stepShots(world, dt) {
 function autoFire(world, dt) {
   // Nearest-enemy auto-aim: darts leave straight at the nearest living enemy; holds fire when none is alive.
   const p = world.player, target = nearestEnemy(world, p), d = target ? dist(target, p) : 0;
+  world.aimId = target ? target.id : null; // render: the aim target alone shows its status meter (Elden Ring lock-on)
   if (d > 0) world.facing = [(target.x - p.x) / d, (target.y - p.y) / d];
   p.backpedaling = p.moving && world.moveFacing[0] * world.facing[0] + world.moveFacing[1] * world.facing[1] < 0;
   const spec = world.shotSpec, interval = 1 / (world.stats.fireRate * (spec.rateMult ?? 1));
