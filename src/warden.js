@@ -11,8 +11,8 @@ import { rngFor } from "./rng.js";
 import { ARENA } from "./world.js"; // read at call time: world.js imports this module too
 
 export const WARDEN = Object.freeze({
-  gap: [1.8, 1.4, 1.0], firstAt: 1.2, afterBreak: 0.9,
-  brace: 0.85, track: 0.35, chargeSpeed: 520, chargeLen: 260, chargeHearts: 3, stun: 1.1,
+  gap: [2.4, 2.0, 1.4], firstAt: 1.5, afterBreak: 1.0,
+  brace: 0.85, track: 0.35, chargeSpeed: 520, chargeLen: 260, chargeHearts: 3, stun: 1.3,
   poundWindup: 0.7, ringTime: 0.6, ringMax: 190, ringBand: 14, gapArc: Math.PI / 3, poundHearts: 2,
   chase: 2.2, // its chase speed between attacks, x the boss's own: it presses, it doesn't wait
 });

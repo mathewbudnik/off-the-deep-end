@@ -27,29 +27,11 @@ const enemyState = new WeakMap();
 export function enemyAnim(e, world) {
   const now = world.t || 0;
   let st = enemyState.get(e);
-  if (!st) enemyState.set(e, st = { name: "", start: now, px: e.x, py: e.y, flip: false, attackEnd: 0, attackNext: 0 });
+  if (!st) enemyState.set(e, st = { name: "", start: now, px: e.x, py: e.y, flip: false });
   const dx = e.x - st.px, moved = Math.hypot(dx, e.y - st.py) > 0.05;
   if (Math.abs(dx) > 0.05) st.flip = dx < 0;
   st.px = e.x; st.py = e.y;
-  
-  // Melee attack cycle for basic swarmers & runners when closing into strike distance
-  let isAttacking = false;
-  if (world.player && (world.player.hp > 0 || world.player.hp == null) && (e.type === "runner" || e.type === "swarmer")) {
-    const dist = Math.hypot(e.x - world.player.x, e.y - world.player.y);
-    const strikeRange = (e.radius || 10) + 14;
-    if (dist <= strikeRange) {
-      if (now >= st.attackNext) {
-        st.attackEnd = now + 0.36;
-        st.attackNext = now + 0.90;
-      }
-    }
-    if (now < st.attackEnd) {
-      isAttacking = true;
-      st.flip = world.player.x < e.x;
-    }
-  }
-
-  const name = (e.stunT || 0) > 0 ? "flinch" : e.mode && e.mode !== "chase" ? e.mode : isAttacking ? "attack" : moved ? "move" : "idle";
+  const name = (e.stunT || 0) > 0 ? "flinch" : e.mode && e.mode !== "chase" ? e.mode : moved ? "move" : "idle";
   if (st.name !== name) { st.name = name; st.start = now; }
   return { name, t: Math.max(0, now - st.start), flip: st.flip };
 }

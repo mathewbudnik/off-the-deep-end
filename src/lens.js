@@ -9,9 +9,9 @@
 import { rngFor } from "./rng.js";
 
 export const LENS = Object.freeze({
-  gap: [1.6, 1.3, 1.0], firstAt: 1.2, afterBreak: 0.9,
-  tell: 0.8, sweep: 2.0, sweepArc: Math.PI / 2, length: 220, width: 12, beamHearts: 2, recover: 0.4,
-  fanTell: 0.4, fanSpread: Math.PI / 3, shardSpeed: 195, maxBullets: 10,
+  gap: [2.2, 1.9, 1.5], firstAt: 1.5, afterBreak: 1.0,
+  tell: 0.8, sweep: 2.0, sweepArc: Math.PI / 2, length: 220, width: 12, beamHearts: 2, recover: 0.5,
+  fanTell: 0.4, fanSpread: Math.PI / 3, shardSpeed: 150, maxBullets: 10,
   chase: 2.0, // its chase speed between sweeps, x the boss's own
 });
 const DIVER_R = 8;

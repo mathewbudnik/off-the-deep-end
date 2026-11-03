@@ -10,9 +10,9 @@ import { ARENA } from "./world.js"; // read at call time: world.js imports this 
 
 export const TENTACLE = Object.freeze({
   near: 70, ringR: 70, // where they rise: this far from the diver (layer 3: a ring of this radius)
-  warn: 0.9, aim: 0.6, track: 0.2, slam: 0.15, recover: 0.5, // seconds; the aim locks after `track`
+  warn: 0.9, aim: 0.6, track: 0.2, slam: 0.15, recover: 0.6, // seconds; the aim locks after `track`
   length: 120, width: 18, hearts: 2,
-  stagger: 0.35, period: [2.2, 2.0, 1.8], firstAt: 1.2, afterBreak: 0.9,
+  stagger: 0.35, period: [3.2, 3.6, 4.2], firstAt: 1.5, afterBreak: 1.0,
 });
 const BROOD = 3, DIVER_R = 8;
 export const tentaclesPerCycle = (layer) => Math.min(3, layer + 1);

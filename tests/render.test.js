@@ -180,18 +180,6 @@ test("enemyAnim picks flinch > lunger mode > move > idle", () => {
   w.t = 3; e.x = 20; assert.equal(enemyAnim(e, w).name, "move"); w.t = 3.5; e.x = 21; assert.equal(enemyAnim(e, w).t, 0.5);
 });
 
-test("enemyAnim triggers attack state when runner/swarmer enters strike range of living player", () => {
-  const w = { t: 5.0, player: { x: 50, y: 50, hp: 3 } };
-  const runner = { type: "runner", radius: 8, x: 68, y: 50, stunT: 0 }; // distance = 18 <= 22
-  const a1 = enemyAnim(runner, w);
-  assert.equal(a1.name, "attack");
-  assert.equal(a1.flip, true); // player is at 50, runner at 68 -> faces left toward player
-  
-  // Stun flinch overrides attack
-  runner.stunT = 0.2;
-  assert.equal(enemyAnim(runner, w).name, "flinch");
-});
-
 import { bossPhase } from "../src/render/anim.js";
 test("bossPhase times a boss attack sheet from the start of its phase, not from when the boss last moved", () => {
   assert.equal(bossPhase({ x: 0, y: 0 }), null);
