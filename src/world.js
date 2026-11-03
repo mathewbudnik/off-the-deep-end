@@ -35,7 +35,7 @@
 import { rngFor } from "./rng.js";
 import { buildStats } from "./augments.js";
 import { onDash, onDashThrough, resolveHit, applyDamage, tickEffects } from "./combat.js";
-import { BASE_SHOT, WEAPONS, composeShotSpec, splitShotSpec } from "./shots.js";
+import { BASE_SHOT, WEAPONS, composeShotSpec, splitShotSpec, rangeMult } from "./shots.js";
 import { PROP_DEFS, propSchedule } from "./props.js";
 import { podOffers, rewardOffers } from "./offers.js";
 import { endlessPod, landPod, podSchedule, tickPod } from "./pods.js";
@@ -602,7 +602,7 @@ function stepShots(world, dt) {
       s.x += hit.dx * hit.entry; s.y += hit.dy * hit.entry;
       remaining *= 1 - hit.entry;
       const direct = s.hitCount === 0 && s.spec.proc.coefficient > 0;
-      const damageMult = s.hitCount === 0 ? s.spec.damageMult : s.spec.secondaryDamageMult;
+      const damageMult = s.hitCount === 0 ? s.spec.damageMult * rangeMult(s.spec, Math.hypot(s.x - (s.ox ?? s.x), s.y - (s.oy ?? s.y))) : s.spec.secondaryDamageMult;
       resolveHit({ ...attacker, shotN: s.n, procCoefficient: direct ? s.spec.proc.coefficient : 0, generation: s.spec.proc.generation,
         gun: s.hitCount === 0 && s.spec.proc.generation === 0 }, hit.target, world.stats.damage * damageMult, world);
       s.hitIds.add(hit.target.id);
@@ -659,7 +659,7 @@ function autoFire(world, dt) {
     for (let i = 0; i < n && world.shots.length < MAX_PLAYER_SHOTS; i++) {
       const procs = i === 0 && world.shotN % (spec.procEvery || 1) === 0, a = aim + (n > 1 ? (i / (n - 1) - 0.5) * spec.spread : 0), s = procs ? spec : world.pelletSpec;
       const [ux, uy] = n === 1 && !spec.sway ? world.facing : [Math.cos(a), Math.sin(a)]; // a lone straight dart flies exactly along the aim
-      const shot = { x: p.x, y: p.y, vx: ux * s.speed, vy: uy * s.speed, spec: s };
+      const shot = { x: p.x, y: p.y, ox: p.x, oy: p.y, vx: ux * s.speed, vy: uy * s.speed, spec: s }; // ox, oy: where it left, for rangeMult
       shot.n = world.shotN; // dart index, so its element in resolveHit is exact
       initializeShot(shot);
       world.shots.push(shot);

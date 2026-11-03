@@ -49,13 +49,23 @@ export const BASE_SHOT = freeze({
 // procEvery: only every Nth trigger runs on-hit effects (the rifle's stream would otherwise proc twice as often as any other gun).
 // gun is the held sprite and its muzzle point in sprite pixels. "dart" is the pre-weapon default (unit tests, bare worlds).
 const DEG = Math.PI / 180;
+// Range identity (cycle 2, provisional; Enter the Gungeon and Nuclear Throne guns set where you stand): a gun's first hit scales
+// from at[0] at `near` flight distance to at[1] at `far`, linear between, clamped outside. The shotgun pulls you in, the rifle keeps you out.
+export const SHOTGUN_FALLOFF = freeze({ near: 50, far: 250, at: [1.1, 0.6] });
+export const RIFLE_FALLOFF = freeze({ near: 60, far: 200, at: [0.85, 1.2] });
+export function rangeMult(spec, flown) {
+  const f = spec.falloff;
+  if (!f) return 1;
+  const k = Math.min(1, Math.max(0, (flown - f.near) / (f.far - f.near)));
+  return f.at[0] + (f.at[1] - f.at[0]) * k;
+}
 export const WEAPONS = freeze({
   dart: BASE_SHOT,
   pistol: { ...BASE_SHOT, weaponId: "plasma-pistol", rateMult: 1.6 / 3, damageMult: 2.4, speed: 360, length: 22, width: 9,
     visual: { ...BASE_SHOT.visual, scale: 2.4 }, gun: { sprite: "hero/hero_weapon_plasma_pistol", tip: [43, 12] } },
-  rifle: { ...BASE_SHOT, weaponId: "plasma-rifle", rateMult: 5.5 / 3, damageMult: 0.6, procEvery: 2, speed: 560, length: 16, width: 5, sway: 6 * DEG,
+  rifle: { ...BASE_SHOT, weaponId: "plasma-rifle", rateMult: 5.5 / 3, damageMult: 0.6, procEvery: 2, speed: 560, length: 16, width: 5, sway: 6 * DEG, falloff: RIFLE_FALLOFF,
     visual: { ...BASE_SHOT.visual, scale: 1.2 }, gun: { sprite: "hero/hero_weapon_plasma_rifle", tip: [47, 12] } },
-  shotgun: { ...BASE_SHOT, weaponId: "trench-shotgun", rateMult: 1.3 / 3, damageMult: 0.95, count: 6, spread: 30 * DEG, speed: 450, range: 260, length: 12, width: 6,
+  shotgun: { ...BASE_SHOT, weaponId: "trench-shotgun", rateMult: 1.3 / 3, damageMult: 0.95, count: 6, spread: 30 * DEG, speed: 450, range: 260, length: 12, width: 6, falloff: SHOTGUN_FALLOFF,
     visual: { ...BASE_SHOT.visual, scale: 1.1 }, gun: { sprite: "hero/hero_weapon_trench_shotgun", tip: [47, 11] } },
 });
 export const WEAPON_IDS = ["pistol", "rifle", "shotgun"];

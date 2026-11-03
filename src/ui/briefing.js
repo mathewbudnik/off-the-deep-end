@@ -9,7 +9,7 @@ import { ELEMENTS, calculateDamage } from "../elements.js";
 import { PALETTE, ELEMENT_COLOUR } from "../render/palette.js";
 import { STRAIN_NAMES } from "./result.js";
 import { ensureStyle, h } from "./lab.js";
-import { WEAPON_NAMES } from "../shots.js";
+import { WEAPON_NAMES, SHOTGUN_FALLOFF, RIFLE_FALLOFF } from "../shots.js";
 import { getSheet } from "../render/assets.js";
 
 export { diveNumber };
@@ -79,7 +79,9 @@ const CSS = `
 .dl-brief-bubble{position:absolute;bottom:-20px;border-radius:50%;border:1px solid ${PALETTE.term.text}55;z-index:0;animation:dl-brief-rise linear infinite}
 @keyframes dl-brief-rise{to{transform:translateY(-110vh)}}`;
 
-export const GUN_LINE = { pistol: "Slow, heavy plasma bolts", rifle: "A fast, light plasma stream", shotgun: "A six-pellet fan, best up close", dart: "Steady darts" };
+// The range guns state their real range numbers (cycle 2: shots.js rangeMult).
+const near = (f) => `x${f.at[0]} up close, x${f.at[1]} far`;
+export const GUN_LINE = { pistol: "Slow, heavy plasma bolts", rifle: `A fast stream: ${near(RIFLE_FALLOFF)}`, shotgun: `Six pellets: ${near(SHOTGUN_FALLOFF)}`, dart: "Steady darts" };
 const GUN_SPRITE = { pistol: "hero/hero_weapon_plasma_pistol", rifle: "hero/hero_weapon_plasma_rifle", shotgun: "hero/hero_weapon_trench_shotgun", dart: "hero/hero_weapon_dartgun" };
 
 // The diver holding the Gun of the Day (menu pose), else the first idle frame, as a scaled CSS sprite (blank until the sheet loads).

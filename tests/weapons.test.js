@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { buildDay } from "../src/daily.js";
 import { mulberry } from "../src/rng.js";
 import { createWorld, spawnEnemy, update } from "../src/world.js";
-import { WEAPONS, WEAPON_IDS, weaponForDay } from "../src/shots.js";
+import { WEAPONS, WEAPON_IDS, weaponForDay, rangeMult, SHOTGUN_FALLOFF, RIFLE_FALLOFF } from "../src/shots.js";
 import { onKill, BLACK_HOLE_CAP } from "../src/combat.js";
 import { createGame } from "../src/game.js";
 import { createStorage } from "../src/storage.js";
@@ -56,6 +56,24 @@ test("black holes are capped on screen, however many kills open them", () => {
   w.owned.set("black-hole-burps", 3); w.rng = () => 0; // every roll passes
   for (let i = 0; i < 10; i++) { const e = spawnEnemy(w, "swarmer", 1, 1); e.hp = 0; onKill(w, e); }
   assert.equal(w.effects.filter((fx) => fx.kind === "blackHole").length, BLACK_HOLE_CAP);
+});
+
+test("range identity: the shotgun hits harder close, the rifle harder far, the pistol is flat", () => {
+  assert.equal(rangeMult(WEAPONS.shotgun, 0), SHOTGUN_FALLOFF.at[0]);
+  assert.equal(rangeMult(WEAPONS.shotgun, 1000), SHOTGUN_FALLOFF.at[1]);
+  assert.ok(SHOTGUN_FALLOFF.at[0] > 1 && SHOTGUN_FALLOFF.at[1] < 1);
+  assert.ok(RIFLE_FALLOFF.at[0] < 1 && RIFLE_FALLOFF.at[1] > 1);
+  assert.equal(rangeMult(WEAPONS.rifle, (RIFLE_FALLOFF.near + RIFLE_FALLOFF.far) / 2), (RIFLE_FALLOFF.at[0] + RIFLE_FALLOFF.at[1]) / 2, "linear between near and far");
+  assert.equal(rangeMult(WEAPONS.pistol, 50), 1); assert.equal(rangeMult(WEAPONS.pistol, 500), 1);
+});
+
+test("a point-blank shotgun pellet deals more than one from range (the hit uses the shot's flight distance)", () => {
+  const dmgAt = (gap) => {
+    const w = world("shotgun"); w.enemies[0].y = w.player.y - gap; w.enemies[0].speedMult = 0; // it stays at the gap
+    w.fireT = 1 / (w.stats.fireRate * w.shotSpec.rateMult);
+    for (let i = 0; i < 200; i++) { update(w, 1 / 20, { mx: 0, my: 0, dash: false }); const d = w.events.damage.find((e) => e.gun && !e.crit); if (d) return d.amount; w.events.damage.length = 0; }
+  };
+  assert.ok(dmgAt(30) > dmgAt(220) * 1.4, `${dmgAt(30)} vs ${dmgAt(220)}`);
 });
 
 test("every gun pellet and stream shot is tagged as the gun's damage, procs or not (playtest report: gun share)", () => {
