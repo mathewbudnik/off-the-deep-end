@@ -24,8 +24,10 @@ import { damageBoss } from "./bosses.js";
 import { healPlayer } from "./world.js";
 import { STATUS, buildUp, decayMeters } from "./status.js";
 
-const CHAIN_RANGE = 120, LIGHTNING_RANGE = 250, BURST_RANGE = 200;
-const BEAM_WIDTH = 8, TRAIL_RADIUS = 24, PULL_SPEED = 60, SPREAD_RANGE = 120;
+export const CHAIN_RANGE = 120;
+const LIGHTNING_RANGE = 250, BURST_RANGE = 200;
+const BEAM_WIDTH = 8, PULL_SPEED = 60;
+export const TRAIL_RADIUS = 24, SPREAD_RANGE = 120; // shown on cards (ui/augment-copy.js statLines)
 
 // On-kill heals (lifeNova reaction, heal-on-kill augments) share one cooldown of fight time.
 export const KILL_HEAL_GAP = 8;

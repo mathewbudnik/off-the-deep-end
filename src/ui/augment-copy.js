@@ -1,7 +1,8 @@
 import { getAugment, levelFactor, baseStats } from "../augments.js";
-import { KILL_HEAL_GAP } from "../combat.js";
+import { KILL_HEAL_GAP, CHAIN_RANGE, TRAIL_RADIUS, SPREAD_RANGE, AOE_HOOK, CHAIN_PROC, BLACK_HOLE_CAP, LAYER_STRONG } from "../combat.js";
 import { SHIELD_REGROW } from "../world.js";
-import { STATUS } from "../status.js";
+import { STATUS, BASE_THRESHOLD } from "../status.js";
+import { AUGMENT_ELEMENT_MAP, ELEMENTS, LAYERS, calculateDamage } from "../elements.js";
 
 // Presentation only; each augment's original line remains its detailed effect text.
 export const AUGMENT_COPY = {
@@ -224,9 +225,7 @@ const HOOK_FORMAT = {
   clones: (h) => ["Dashing leaves ", num(() => h.n, plural("clone", "clones")), ...power],
   trail: (h) => ["Dashing leaves a burning streak for ", pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
   dashRupture: (h) => ["Dashing through foes builds ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), " rupture"), " on each one"],
-  build: (h) => h.status === "rupture"
-    ? ["Hits build ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), " rupture"), ` (a full meter takes ${STATUS.rupture.pct * 100}% of max health, ${STATUS.rupture.bossPct * 100}% of a boss layer)`]
-    : ["Hits build ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), " toxin"), ` (a full meter poisons for ${STATUS.toxin.dur}s at ${STATUS.toxin.dmgMult * 100}% of your damage per second, and puffs ${STATUS.toxin.puff.amount} toxin onto foes close by)`],
+  build: (h) => ["Hits build ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), ` ${h.status}`)], // what a full meter does: statLines
   spread: (h) => ["Kills pass ", pctOf((f) => Math.min(1, h.share * f)), " of their rupture and toxin buildup to the nearest foe"],
   spray: (h) => ["A rupture flings rivets that build ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), " rupture"), " on every foe nearby"],
   expose: (h) => ["After a rupture or toxin triggers, the foe takes ", pctOf((f) => h.mult * f), ` more damage for ${h.dur}s`],
@@ -261,4 +260,45 @@ export function cardLine(id, level) {
   if (!level) return effectLine(id, 1);
   if (level >= 3) return effectLine(id, 3);
   return `Lv${level}→Lv${level + 1}: ${effectLine(id, level, level + 1)}`;
+}
+
+// The stat block under a card's rule (Mathew 2026-11-02: show every number): reach, duration, chance, caps, what sets it off
+// and what its element does to boss layers, all read from the constants combat uses. Facts only, never pick advice.
+const DASH_CD = baseStats().dashCd;
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+const DART_KILLS = `Dart kills always, other kills ${Math.round(CHAIN_PROC * 100)}%`;
+const HOOK_STATS = {
+  chain: () => [`Reach ${CHAIN_RANGE}`, "Triggers on dart hits"],
+  pierce: () => ["Each dart, every shot"],
+  bounce: () => ["Bounces to the nearest foe"],
+  split: () => ["Triggers on dart hits"],
+  burn: (h) => [`Lasts ${h.dur}s`, "Burns don't stack: the hotter one wins", "Grows with your damage"],
+  slow: (h) => [`Lasts ${h.dur}s`, "Slow caps at 90%"],
+  doubleHit: () => ["Every dart hit"],
+  explode: (h) => [`Radius ${Math.round(h.radius * AOE_HOOK)}`, DART_KILLS],
+  heal: () => [`At most once per ${KILL_HEAL_GAP}s`, "Counts every kill"],
+  helper: (h) => [`${h.n} helper, lasts ${h.dur}s`, DART_KILLS],
+  blackHole: (h) => [`Radius ${h.radius}, lasts ${h.dur}s`, `At most ${BLACK_HOLE_CAP} at once`, "Pulls foes in", "Grows with your damage"],
+  shockwave: (h) => [`Radius ${Math.round(h.radius * AOE_HOOK)}`, `Every dash (cooldown ${DASH_CD}s)`],
+  clones: (h) => [`Lasts ${h.dur}s`, `Every dash (cooldown ${DASH_CD}s)`],
+  trail: (h) => [`Lasts ${h.dur}s, ${TRAIL_RADIUS * 2} wide`, `Every dash (cooldown ${DASH_CD}s)`, "Grows with your damage"],
+  build: (h) => [
+    ...(h.status === "rupture"
+      ? [`Full meter: ${STATUS.rupture.pct * 100}% of max health`, `On a boss: ${STATUS.rupture.bossPct * 100}% of its current layer`]
+      : [`Full meter: poison ${STATUS.toxin.dur}s at ${STATUS.toxin.dmgMult * 100}% damage/s`, `Then puffs ${STATUS.toxin.puff.amount} toxin on foes close by`]),
+    `Meter ${BASE_THRESHOLD}, +${Math.round((STATUS.rise - 1) * 100)}% per trigger`, `Boss meter ${BASE_THRESHOLD * STATUS.bossResist}, never drains`, `Grunt meters drain ${STATUS.decay}/s`],
+  spread: () => [`Reach ${SPREAD_RANGE}`, "Counts every kill"],
+  spray: (h) => [`Radius ${h.radius}`, "One splash per rupture"],
+  expose: (h) => [`Lasts ${h.dur}s`, "Every source of damage"],
+  dashRupture: () => ["Once per foe per dash", `Every dash (cooldown ${DASH_CD}s)`],
+};
+const strongLayer = (el) => Object.values(LAYERS).find((layer) => calculateDamage(el, layer, 1).isStrong);
+
+export function statLines(id, level = 1) {
+  const a = getAugment(id), out = [];
+  for (const h of a.hooks || []) out.push(...(HOOK_STATS[h.effect]?.(h, level) ?? []));
+  if (a.requires) out.push(`Offered once you own ${a.requires.map((r) => getAugment(r).name).join(" or ")}`);
+  const el = AUGMENT_ELEMENT_MAP[id], layer = el && el !== ELEMENTS.KINETIC && strongLayer(el);
+  if (layer) out.push(`${cap(el)}: x${LAYER_STRONG} damage to ${cap(layer)} layers`);
+  return out;
 }
