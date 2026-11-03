@@ -188,3 +188,21 @@ test("area hits leave visible cues: blasts, shocks and reactions ring, chains ar
   fxUpdate(fx, 1, w);
   assert.equal(fx.blasts.length + fx.arcs.length, 0, "short-lived");
 });
+
+test("plain hits leave no ring, and a kill throws 6 goo specks; reduced effects keeps only the pop and 3 specks", () => {
+  const w = make(), fx = fresh(w);
+  w.events.damage.push({ targetId: 1, amount: 5, crit: false, x: 50, y: 50 });
+  w.events.kills.push({ x: 60, y: 60, type: "swarmer" });
+  fxEvents(fx, w);
+  assert.equal(fx.ripples.length, 0);
+  assert.equal(fx.parts.length, 6);
+  assert.equal(fx.bursts.length, 1);
+  assert.equal(fx.stains.length, 1);
+  assert.equal(fx.blasts.filter((b) => b.kind === "pop").length, 1);
+  const low = fresh(w); low.low = true;
+  w.events.kills.push({ x: 60, y: 60, type: "swarmer" });
+  fxEvents(low, w);
+  assert.equal(low.parts.length, 3);
+  assert.equal(low.bursts.length + low.stains.length + low.bubbles.length, 0);
+  assert.equal(low.blasts.filter((b) => b.kind === "pop").length, 1);
+});

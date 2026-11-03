@@ -65,7 +65,7 @@ const CSS = `
 .dl-dev .pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}`;
 
 // onReset (optional) adds a "Reset run" button that forgets today's attempt and reloads.
-export function showDevKit(root, { game, sync, startLoop, onReset }) {
+export function showDevKit(root, { game, sync, startLoop, onReset, toggleMeter }) {
   ensureStyle();
   const st = document.createElement("style");
   st.textContent = CSS;
@@ -125,7 +125,7 @@ export function showDevKit(root, { game, sync, startLoop, onReset }) {
   drawer.hidden = true;
   drawer.append(
     h("div", "dl-hd", onReset ? "DEV KIT" : "DEV KIT (nothing is saved)"),
-    ...(onReset ? [row(btn("Reset run", onReset))] : []),
+    row(...(onReset ? [btn("Reset run", onReset)] : []), ...(toggleMeter ? [btn("Frame meter", (e) => { e.target.textContent = toggleMeter() ? "Frame meter: on" : "Frame meter"; })] : [])),
     row(...DEV_PRESETS.map((p) => btn(p, () => preset(p)))),
     pick,
     row(h("label", "", "Start tier "), tier, h("label", "", " God "), god, play),

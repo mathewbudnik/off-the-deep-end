@@ -103,6 +103,8 @@ test("main pauses simulation after a real projectile boss hit while audio, FX an
   const app = await boot(t), w = app.game.world;
   const boss = spawnEnemy(w, "boss", 1, 1);
   boss.x = 100; boss.y = 100;
+  const marked = spawnEnemy(w, "swarmer", 1, 1); marked.x = 300; marked.y = 500;
+  applyDamage(w, marked, 1, { source: "hit", crit: true }); // only crits and reactions float a number (showNumber)
   w.shots.push({ x: 100, y: 100, vx: 520, vy: 0, life: 1 });
   const x = w.player.x;
   app.tick(10_010);
@@ -110,8 +112,8 @@ test("main pauses simulation after a real projectile boss hit while audio, FX an
   assert.ok(w.player.x > x, "movement input reaches the real simulation");
   assert.equal(w.events.damage.length, 0, "main drains damage after consumers read it");
   const [, , , pool, fx] = app.renders.at(-1);
-  assert.ok(pool.items.some((n) => n.targetId === boss.id && n.amount > 0));
-  assert.ok(fx.ripples.length > 0, "damage still reaches FX before being drained");
+  assert.ok(!pool.items.some((n) => n.targetId === boss.id), "a plain hit floats no number");
+  assert.ok(pool.items.some((n) => n.targetId === marked.id && n.kind === "crit"), "damage still reaches the numbers before being drained");
   const paused = w.t, pausedX = w.player.x, fxTime = fx.t, age = pool.items[0].age;
   const reads = app.input.reads, frames = app.renders.length, music = app.musicUpdates.length;
   app.tick(10_060);
@@ -166,7 +168,7 @@ test("main ignores ordinary hits, player hurt and indirect boss damage", async (
 test("main retains normal-kill priority and sends kills and damage to downstream consumers", async (t) => {
   const app = await boot(t), w = app.game.world;
   const boss = hit(w), grunt = spawnEnemy(w, "swarmer", 1, 1);
-  applyDamage(w, grunt, grunt.hp, { source: "hit" });
+  applyDamage(w, grunt, grunt.hp, { source: "hit", crit: true });
   app.tick(10_010);
   assert.equal(w.events.kills.length, 0);
   assert.equal(w.events.damage.length, 0);

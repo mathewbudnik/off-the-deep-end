@@ -78,3 +78,13 @@ test("the camera settles on the diver within a quarter second of stopping (playt
   for (let i = 0; i < 15; i++) updateCamera(cam, w, 1 / 60, view);
   assert.ok(Math.abs(cam.x - w.player.x) < 3, `camera ${cam.x.toFixed(1)} vs diver ${w.player.x}`);
 });
+
+import { canvasRatio, MAX_PX_PER_UNIT } from "../src/render/camera.js";
+test("canvasRatio never draws finer than MAX_PX_PER_UNIT canvas px per world unit", () => {
+  const big = canvasRatio(1800, 1100, 2), scale = viewScale(1800 * big, 1100 * big);
+  assert.ok(big < 1 && scale <= MAX_PX_PER_UNIT + 1e-9, `big hi-dpi window: ratio ${big}, ${scale} px/unit`);
+  const phone = canvasRatio(390, 844, 3); // a phone at dpr 3 is capped too
+  assert.ok(phone <= 2 && viewScale(390 * phone, 844 * phone) <= MAX_PX_PER_UNIT + 1e-9);
+  assert.equal(canvasRatio(200, 360, 1), 1); // a small window keeps its own ratio (2 ratio 1 would be under the cap anyway)
+  assert.equal(canvasRatio(8000, 8000, 1), 0.5); // never below half
+});

@@ -3,13 +3,13 @@
 // formatDamage(n): commas below 1M, then M/B/T with one decimal rounded DOWN (1.25M -> "1.2M").
 // NumberPool: spawn(event) takes a world.events.damage event; update(dt) ages items; draw(ctx) paints them.
 // Every direct hit is its own number, launched on a seeded arc; only status ticks (ev.tick) on one target within MERGE_WINDOW merge.
-// Fill is the hit's element colour; crits are PALETTE.crit with a CRIT! tag. At most MAX_LIVE numbers live; the oldest goes first.
+// Fill is the hit's element colour; crits are PALETTE.crit with a CRIT! tag. At most MAX_LIVE numbers live; the oldest goes first. main.js spawns only what showNumber passes.
 
 import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
 import { font, outlined } from "./type.js";
 
 const LIFE = 0.9;
-const MERGE_WINDOW = 0.15, MAX_LIVE = 50, SPREAD_VX = 40, LAUNCH_VY = -90, GRAVITY = 260;
+const MERGE_WINDOW = 0.15, MAX_LIVE = 12, SPREAD_VX = 40, LAUNCH_VY = -90, GRAVITY = 260;
 const UNITS = [[1e12, "T"], [1e9, "B"], [1e6, "M"]];
 
 export function formatDamage(n) {
@@ -22,6 +22,10 @@ export function formatDamage(n) {
 
 const kindOf = (ev) => (ev.reactionId ? "reaction" : ev.crit ? "crit" : "normal");
 const SIZE = { normal: 10, crit: 15, reaction: 19 };
+
+// Which hits float a number: crits and reactions, the hits worth reading. Plain hits and ticks were most of the on-screen
+// clutter (Hades and Brotato keep numbers to the hits that matter). reduced: the "reduce effects" setting floats none.
+export const showNumber = (ev, reduced = false) => !reduced && ev.amount > 0 && kindOf(ev) !== "normal";
 
 export class NumberPool {
   // rng: seeded () => [0,1) for the arc velocities (never Math.random).

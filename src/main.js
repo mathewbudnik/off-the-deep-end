@@ -9,7 +9,8 @@ import { createStorage } from "./storage.js";
 import { createHintQueue } from "./ui/hints.js";
 import { createInput } from "./input.js";
 import { computeView, draw, drawStick, heartsRow } from "./render/draw.js";
-import { NumberPool } from "./render/numbers.js";
+import { NumberPool, showNumber } from "./render/numbers.js";
+import { createPerf, perfFrame, perfStats } from "./render/perf.js";
 import { REACTIONS } from "./reactions.js";
 import { showLab, showReel, ensureStyle, h, applyUiArt } from "./ui/lab.js";
 import { showResult } from "./ui/result.js";
@@ -29,7 +30,7 @@ import { PALETTE } from "./render/palette.js";
 import { FONT } from "./render/type.js";
 import { loadAssets, settleOrTimeout } from "./render/assets.js";
 import { createFx, fxEvents, fxUpdate } from "./render/fx.js";
-import { createCamera, updateCamera, worldToScreen } from "./render/camera.js";
+import { canvasRatio, createCamera, updateCamera, worldToScreen } from "./render/camera.js";
 import { podPos } from "./pods.js";
 import { hash, mulberry } from "./rng.js";
 import { freezeForFrame, shakeFor, critShakeFor, shakeOffset } from "./render/feel.js";
@@ -93,7 +94,8 @@ style.textContent = `
   background:${PALETTE.term.panel}D9;color:${PALETTE.hero.hi};border:3px solid ${PALETTE.hero.main};
   border-radius:0;font:400 17px ${FONT};padding:4px 8px;cursor:pointer;line-height:1.2;
   box-shadow:3px 3px 0 ${PALETTE.ink};user-select:none;-webkit-user-select:none;transition:opacity .2s,background .2s}
-.dl-mute-btn:hover{background:${PALETTE.term.screen};border-color:${PALETTE.hero.hi}}`;
+.dl-mute-btn:hover{background:${PALETTE.term.screen};border-color:${PALETTE.hero.hi}}
+.dl-fx-btn{right:calc(64px + env(safe-area-inset-right))}`;
 document.head.appendChild(style);
 ensureStyle();
 
@@ -113,6 +115,29 @@ muteBtn.addEventListener("click", (e) => {
 updateMuteBtn();
 (cv.parentElement || document.body).appendChild(muteBtn);
 
+// "Reduce effects": no damage numbers and a bare kill pop (fx.low). The player's choice is saved; a slow machine
+// (render/perf.js) switches it on for the session without saving, and the button shows it.
+const FX_KEY = "dl-reduce-fx";
+let reduceFx = (() => { try { return window.localStorage.getItem(FX_KEY) === "true"; } catch { return false; } })();
+const perf = createPerf();
+let meter = false; // the dev kit's frame meter
+const fxBtn = document.createElement("button");
+fxBtn.className = "dl-mute-btn dl-fx-btn";
+fxBtn.setAttribute("aria-label", "Toggle reduced effects");
+function updateFxBtn() {
+  fxBtn.textContent = reduceFx ? "FX-" : "FX";
+  fxBtn.title = reduceFx ? "Effects reduced: tap for full effects" : "Reduce effects";
+  fxBtn.style.opacity = reduceFx ? "0.45" : "0.9";
+}
+fxBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  reduceFx = !reduceFx;
+  try { window.localStorage.setItem(FX_KEY, reduceFx ? "true" : "false"); } catch {}
+  updateFxBtn();
+});
+updateFxBtn();
+(cv.parentElement || document.body).appendChild(fxBtn);
+
 // Top safe-area inset in CSS px, read once through a hidden probe (0 where env() is unsupported or there is no DOM).
 const topInset = (() => {
   try {
@@ -127,10 +152,10 @@ const topInset = (() => {
 
 let dpr = 1, view = computeView(1, 1);
 function resize() {
-  dpr = Math.min(window.devicePixelRatio || 1, 2);
   const rect = typeof cv.getBoundingClientRect === "function" ? cv.getBoundingClientRect() : null;
   const w = rect && rect.width > 0 ? rect.width : (window.innerWidth || 360);
   const h = rect && rect.height > 0 ? rect.height : (window.innerHeight || 640);
+  dpr = canvasRatio(w, h, window.devicePixelRatio || 1); // capped: the art has no detail finer than this
   cv.width = Math.round(w * dpr);
   cv.height = Math.round(h * dpr);
   view = computeView(cv.width, cv.height, topInset * dpr);
@@ -325,12 +350,13 @@ function frame(dt) {
   else if (w.events.damage.some((ev) => ev.amount > 0 && !ev.tick)) playHit();
   fxEvents(fx, w);
   w.events.heal.length = 0;
-  for (const ev of w.events.damage) pool.spawn(ev);
+  for (const ev of w.events.damage) if (showNumber(ev, reduceFx)) pool.spawn(ev);
   w.events.damage.length = 0;
   w.events.layerBreak.length = 0;
   if (!tutorial) for (const k of w.events.hint) hints.push(k); // the tank has its own notes
   w.events.hint.length = 0;
   pool.update(dt);
+  fx.low = reduceFx;
   fxUpdate(fx, w.cue?.kind === "clear" ? dt * 0.35 : dt, w); // the floor-clear breather slows time
   if (w.events.firstReaction) { showBanner(w.events.firstReaction); w.events.firstReaction = null; }
   if (w.events.challenge) { w.hud = { since: w.t, kind: w.events.challenge.status }; w.events.challenge = null; }
@@ -340,7 +366,19 @@ function frame(dt) {
   draw(ctx, w, view, pool, fx, off, cam);
   if (tut) placeNote(w);
   if (dpr) drawStick(ctx, readInput.stick, readInput.stickRadius, dpr);
+  if (meter) drawMeter();
   sync();
+}
+
+// Frame meter (dev kit): fps and the slowest 5% of recent frames, top left in CSS pixels.
+function drawMeter() {
+  const s = perfStats(perf);
+  ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = PALETTE.term.panel; ctx.fillRect(8, 40, 150, 34);
+  ctx.fillStyle = s.fps < 45 ? PALETTE.danger : PALETTE.hero.hi; ctx.font = `14px ${FONT}`; ctx.textBaseline = "top";
+  ctx.fillText(`${s.fps.toFixed(0)} fps  slow ${s.p95.toFixed(0)} ms`, 14, 44);
+  ctx.fillText(`${cv.width}x${cv.height}${reduceFx ? "  FX-" : ""}${perf.slow ? " auto" : ""}`, 14, 58);
+  ctx.restore();
 }
 
 let looping = false, last = 0;
@@ -349,6 +387,7 @@ function startLoop() {
   looping = true;
   last = performance.now();
   const tick = (now) => {
+    if (perfFrame(perf, now - last) && !reduceFx) { reduceFx = true; updateFxBtn(); } // a struggling machine sheds effects
     frame(Math.min(0.05, (now - last) / 1000));
     last = now;
     requestAnimationFrame(tick);
@@ -392,6 +431,6 @@ if (tutorial) {
 }
 resize();
 sync();
-if (dev || PLAYTEST) import("./dev.js").then((m) => m.showDevKit(document.body, { game, sync, startLoop, onReset }));
+if (dev || PLAYTEST) import("./dev.js").then((m) => m.showDevKit(document.body, { game, sync, startLoop, onReset, toggleMeter: () => { meter = !meter; return meter; } }));
 if (sim) { window.__game = game; window.__start = startLoop; window.__frame = frame; window.__challenges = import("./challenges.js"); import("./harness.js").then((m) => { window.__simulateRun = m.simulateRun; }); }
 else if (game.world) startLoop();

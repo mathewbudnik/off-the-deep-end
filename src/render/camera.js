@@ -10,7 +10,14 @@ export function viewScale(cw, ch) {
   return Math.max(cw / VIEW_MAX.w, ch / VIEW_MAX.h, Math.min(cw / VIEW.w, ch / VIEW.h));
 }
 
-export const createCamera = (world) => ({ x: world.player.x, y: world.player.y });
+// Canvas pixels per CSS pixel. Sprites are 2 art px per unit, so drawing finer than MAX_PX_PER_UNIT adds pixels, not detail;
+// the browser upscales the canvas (image-rendering: pixelated). On a big hi-dpi window this draws several times fewer pixels.
+export const MAX_PX_PER_UNIT = 3;
+export function canvasRatio(cssW, cssH, deviceRatio = 1) {
+  return Math.max(0.5, Math.min(deviceRatio, 2, MAX_PX_PER_UNIT / viewScale(cssW, cssH)));
+}
+
+export const createCamera =(world) => ({ x: world.player.x, y: world.player.y });
 
 // Keeps the visible span inside the arena on one axis; centres on the arena when the span covers it.
 const clampAxis = (c, half, size) => (half * 2 >= size ? size / 2 : Math.min(size - half, Math.max(half, c)));

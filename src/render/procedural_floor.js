@@ -59,14 +59,14 @@ export function generateFloorPlan(seedKey, tier = 1, cols = COLS, rows = ROWS) {
   if (canalType === 0) {
     // Cross trench
     for (let y = 2; y < rows - 2; y++) {
-      grid[y * cols + midX - 1] = "world/floor_hazard_stripe";
-      grid[y * cols + midX] = "world/floor_grate_lit";
-      grid[y * cols + midX + 1] = "world/floor_hazard_stripe";
+      grid[y * cols + midX - 1] = "world/floor_rivet_seam"; // a quiet border: yellow stripes under the fight read as danger
+      grid[y * cols + midX] = "world/floor_grate";
+      grid[y * cols + midX + 1] = "world/floor_rivet_seam"; // a quiet border: yellow stripes under the fight read as danger
     }
     for (let x = 2; x < cols - 2; x++) {
-      grid[(midY - 1) * cols + x] = "world/floor_hazard_stripe";
-      grid[midY * cols + x] = "world/floor_grate_lit";
-      grid[(midY + 1) * cols + x] = "world/floor_hazard_stripe";
+      grid[(midY - 1) * cols + x] = "world/floor_rivet_seam"; // a quiet border: yellow stripes under the fight read as danger
+      grid[midY * cols + x] = "world/floor_grate";
+      grid[(midY + 1) * cols + x] = "world/floor_rivet_seam"; // a quiet border: yellow stripes under the fight read as danger
     }
     // High-capacity suction drains at junctions and ends
     grid[midY * cols + midX] = "world/floor_drain";
@@ -79,9 +79,9 @@ export function generateFloorPlan(seedKey, tier = 1, cols = COLS, rows = ROWS) {
     const canalLeft = 14, canalRight = 35;
     for (const cx of [canalLeft, canalRight]) {
       for (let y = 2; y < rows - 2; y++) {
-        grid[y * cols + cx - 1] = "world/floor_hazard_stripe";
-        grid[y * cols + cx] = "world/floor_grate_lit";
-        grid[y * cols + cx + 1] = "world/floor_hazard_stripe";
+        grid[y * cols + cx - 1] = "world/floor_rivet_seam"; // a quiet border: yellow stripes under the fight read as danger
+        grid[y * cols + cx] = "world/floor_grate";
+        grid[y * cols + cx + 1] = "world/floor_rivet_seam"; // a quiet border: yellow stripes under the fight read as danger
       }
       grid[8 * cols + cx] = "world/floor_drain";
       grid[midY * cols + cx] = "world/floor_drain";

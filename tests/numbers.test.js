@@ -73,11 +73,21 @@ test("NumberPool still merges status ticks on one target within the window", () 
   assert.equal(pool.items[0].amount, 6);
 });
 
-test("NumberPool caps at 50, dropping the oldest", () => {
+test("NumberPool caps at 12, dropping the oldest", () => {
   const pool = new NumberPool(mulberry(1));
   for (let i = 0; i < 120; i++) pool.spawn({ targetId: i, amount: i + 1, crit: false, source: "hit", x: 0, y: 0 });
-  assert.equal(pool.items.length, 50);
-  assert.equal(pool.items[0].amount, 71);
+  assert.equal(pool.items.length, 12);
+  assert.equal(pool.items[0].amount, 109);
+});
+
+import { showNumber } from "../src/render/numbers.js";
+test("showNumber floats only crits and reactions, and nothing with reduced effects", () => {
+  assert.equal(showNumber({ amount: 8, crit: false }), false); // plain hits and ticks are the clutter
+  assert.equal(showNumber({ amount: 8, crit: false, tick: true }), false);
+  assert.equal(showNumber({ amount: 30, crit: true }), true);
+  assert.equal(showNumber({ amount: 40, crit: false, reactionId: "steam" }), true);
+  assert.equal(showNumber({ amount: 30, crit: true }, true), false);
+  assert.equal(showNumber({ amount: 0, crit: true }), false); // a zero (shield soak) never floats
 });
 
 test("crit number fill is PALETTE.crit and larger, with a CRIT! tag", () => {

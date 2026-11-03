@@ -54,19 +54,20 @@ const push = (list, item, n) => { list.push(item); cap(list, n); };
 // Ripples + death bursts + stains + debris blasts from kills; debris pushes from dashes; hit ripples from damage events (left for the number pool).
 export function fxEvents(fx, world) {
   const ev = world.events;
-  for (const e of ev.damage) if (okXY(e)) push(fx.ripples, { x: e.x, y: e.y, age: 0, life: 0.7, r: 14 }, CAPS.ripples);
+  // Plain hits leave no ring (they were most of the screen's rings); the hit flash on the sprite already shows the hit.
+  // fx.low ("reduce effects", set by the player or by a slow machine): a kill is just the pop and a few specks.
   for (const k of ev.kills) {
     if (!okXY(k)) continue;
-    push(fx.ripples, { x: k.x, y: k.y, age: 0, life: 1, r: k.elite ? 44 : 30 }, CAPS.ripples);
-    push(fx.bursts, { x: k.x, y: k.y, age: 0 }, CAPS.bursts);
     push(fx.blasts, { kind: "pop", x: k.x, y: k.y, r: k.elite ? 34 : 18, colour: PALETTE.flash, age: 0, life: POP_LIFE }, CAPS.blasts); // a white pop on every kill
-    const colour = gooColour(k.type);
-    for (let i = 0; i < 12; i++) { // goo burst in the enemy's own colour
-      const a = (i / 12) * TAU + fx.rng() * 0.6, s = 35 + fx.rng() * 45;
+    const colour = gooColour(k.type), specks = fx.low ? 3 : 6;
+    for (let i = 0; i < specks; i++) { // goo burst in the enemy's own colour
+      const a = (i / specks) * TAU + fx.rng() * 0.6, s = 35 + fx.rng() * 45;
       push(fx.parts, { x: k.x, y: k.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, age: 0, life: 0.5, r: 2 + fx.rng() * 1.5, colour }, CAPS.parts);
     }
+    if (fx.low) continue;
+    push(fx.bursts, { x: k.x, y: k.y, age: 0 }, CAPS.bursts);
     push(fx.stains, { x: k.x, y: k.y, u: fx.rng(), age: 0, colour }, CAPS.stains);
-    for (let i = 0; i < 2; i++) push(fx.bubbles, { x: k.x + (fx.rng() - 0.5) * 16, y: k.y, vy: -(18 + fx.rng() * 14), wob: fx.rng() * TAU, r: 1.5 + fx.rng() * 1.5 }, CAPS.bubbles);
+    push(fx.bubbles, { x: k.x + (fx.rng() - 0.5) * 16, y: k.y, vy: -(18 + fx.rng() * 14), wob: fx.rng() * TAU, r: 1.5 + fx.rng() * 1.5 }, CAPS.bubbles);
     scatter(fx, k.x, k.y, 60, 70);
   }
   for (const b of ev.blasts ?? []) { // area hits: rings (blasts, dash shocks, reactions) and jagged arcs (chains, lightning, shards, beams)
@@ -78,7 +79,7 @@ export function fxEvents(fx, world) {
       continue;
     }
     push(fx.blasts, { kind: b.kind, x: b.x, y: b.y, r: b.r, colour: b.colour, age: 0, life: BLAST_LIFE * (b.kind === "reaction" ? 1.4 : 1) }, CAPS.blasts);
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < (fx.low ? 2 : 5); i++) {
       const a = fx.rng() * TAU, s = b.r * (1.2 + fx.rng() * 1.6);
       push(fx.parts, { x: b.x, y: b.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, age: 0, life: 0.35, r: 1.5 + fx.rng() * 1.5, colour: b.colour }, CAPS.parts);
     }
@@ -322,7 +323,7 @@ export function fxDraw(ctx, fx, world, layer, rect) {
   ctx.save();
   if (layer === "floor") {
     drawFloor(ctx, fx, rect);
-    drawCaustics(ctx, fx, rect);
+    if (!fx.low) drawCaustics(ctx, fx, rect); // a full-view blended overlay every frame: the first thing a slow machine sheds
     drawStains(ctx, fx);
     ctx.fillStyle = PALETTE.world.sheen;
     for (const b of fx.blobs) {
