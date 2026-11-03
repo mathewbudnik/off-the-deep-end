@@ -283,6 +283,10 @@ Each slice leaves the game playable, passes `node --test` and `node tools/verify
 2. **Pool slice:** cut to 39 (§4.4), same-rarity reels with 2 in-tier rerolls, daily order pips on the briefing. Code keeps the `augment` name (the UI already says "mutations"). *Playtest:* do reels feel like one decision each?
 1b. **Orientation tank:** the §9.1 first-dive tutorial, replacing `src/ui/coaching.js`. *Playtest:* a first-time tester finishes it unaided and can explain dash, pods, long-press and rerolls.
 2b. **Visible-items slice:** the five shared systems in §4.3, then each Convert row in §4.4, highest-traffic items first. *Playtest:* can a tester name what changed within 5 s of each pickup?
+   - **Progress (2026-11-03, quality loop):**
+     - System 1 started: dart size follows damage (`shotPower`, 1× at base, capped at 1.8×), which covers Rage Juice and the other damage items.
+     - System 2 started: burning foes flicker plasma orange; slowed foes are frosted cryo cyan (Pilot Light, Smoldering Spit, Frostbite Fang).
+     - Still to do: fire rate → stream, crit → gold flare, echo → ghost dart, and systems 3–5.
 3. **Pod slice:** tier-below pods, item shown over the pod, direct grant, no pick screen. *Playtest:* do players swim for the pod, or ignore it?
 4. **Scaling slice:** live values, caps and the 8 evolutions. *Playtest:* is the evolution moment exciting, and is the number readable?
 5. **Volatile slice:** about 6 tagged items with on-card drawbacks. *Playtest:* do people take them, and regret them for the right reasons?

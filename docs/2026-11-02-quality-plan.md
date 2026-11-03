@@ -176,4 +176,6 @@ After cycle 8, the loop restarts from the lowest grade.
 | 2026-11-03 | 4: sound | `docs/cycles/2026-11-03-cycle-4-sound.md` | `0613a37` | sound C → B− |
 | 2026-11-03 | 8: tomorrow | `docs/cycles/2026-11-03-cycle-8-tomorrow.md` | `b9acbbc` | daily loop B → B+ |
 
-Cycles 5 and 6 wait on the items-bound question above. Cycle 7 (art and UI kit) is next.
+| 2026-11-03 | 7: UI (first pass) | `docs/cycles/2026-11-03-cycle-7-ui.md` | `45afeaf` | art and presentation: C (the 6-step type scale needs an art pass) |
+
+Cycles 5 and 6 wait on the items-bound question above. The loop restarts at the lowest grade: items (C+), with slice 2b (visible items) of `docs/2026-11-01-item-pipeline-design.md`.

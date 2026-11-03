@@ -2,7 +2,7 @@
 // vanishing, an iris closes on the diver before the reel and opens on the next tier. Drawing only: no sim change.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { irisFrac, IRIS_SHARE, levelPop, LEVEL_POP_SECONDS } from "../src/render/draw.js";
+import { irisFrac, IRIS_SHARE, levelPop, LEVEL_POP_SECONDS, shotPower, SHOT_POWER_MAX, burnAlpha } from "../src/render/draw.js";
 import { createFx, fxEvents, fxUpdate, fxDraw } from "../src/render/fx.js";
 import { drawHero, wallSeconds, PICK_FLASH } from "../src/render/hero.js";
 import { createWorld } from "../src/world.js";
@@ -46,6 +46,19 @@ const rec = () => {
   const ctx = new Proxy({ arc(x, y) { arcs.push([x, y]); } }, { get: (t, k) => (k in t ? t[k] : typeof k === "string" && /^[a-z]/.test(k) ? () => {} : undefined), set: (t, k, v) => { t[k] = v; return true; } });
   return { ctx, arcs };
 };
+
+test("shot signature: darts grow with the build's damage, from 1x at base to a capped SHOT_POWER_MAX", () => {
+  assert.equal(shotPower({ stats: { damage: 10 } }), 1, "base damage, base size");
+  assert.equal(shotPower({ stats: { damage: 5 } }), 1, "never smaller than base");
+  assert.ok(Math.abs(shotPower({ stats: { damage: 15 } }) - 1.3) < 1e-9, "+50% damage reads as +30% size");
+  assert.equal(shotPower({ stats: { damage: 1000 } }), SHOT_POWER_MAX);
+});
+
+test("a burning pack flickers out of step, each between 0.2 and 0.5", () => {
+  const a = [0, 1, 2].map((id) => burnAlpha(0.3, id));
+  assert.equal(new Set(a.map((x) => x.toFixed(3))).size, 3);
+  for (let t = 0; t < 2; t += 0.07) { const x = burnAlpha(t, 4); assert.ok(x >= 0.2 && x <= 0.5); }
+});
 
 test("the pick flash fades on the wall clock, even while a tier card holds world.t still", () => {
   const w = make(); // a fresh world opens on its tier card: world.state is "cue", world.t does not move

@@ -3,7 +3,7 @@
 // The hero is drawn by hero.js (layered suit, or a mint circle without art);
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
 import { ARENA, SHIELD_ID, SHIELD_REGROW, bubbleUp } from "../world.js";
-import { lowHeartActive } from "../augments.js";
+import { lowHeartActive, baseStats } from "../augments.js";
 import { TENTACLE } from "../tentacles.js";
 import { WARDEN } from "../warden.js";
 import { LENS } from "../lens.js";
@@ -24,7 +24,9 @@ import { fxDraw } from "./fx.js";
 import { depthFor, drawDepth } from "./depth.js";
 import { viewScale, createCamera, worldToScreen } from "./camera.js";
 import { borrowsSheet, sheetBase } from "./enemy-sheets.js";
-export const BORROWED_TINT = 0.5;
+export const BORROWED_TINT = 0.5, SLOW_TINT = 0.4;
+// A flicker per enemy (its id offsets the phase so a burning pack doesn't pulse in lockstep), 0.2-0.5.
+export const burnAlpha = (t, id) => 0.35 + 0.15 * Math.sin(t * 18 + id * 1.7);
 import { levelStats } from "../progression.js";
 
 const OUTLINE_DARK = 0.45;
@@ -467,6 +469,10 @@ export function drawEnemy(ctx, world, e) {
     whiten(ctx, name, frameAt(sheet, a.t), e.x + jitterX, e.y, a.flip, 1, 1, scale, flashAlpha);
   } else if (e.status?.toxin) { // poisoned: a slow green pulse on the body itself, no bar (cached silhouette, cheap)
     drawTinted(ctx, name, frameAt(sheet, a.t), e.x + jitterX, e.y, { flip: a.flip, scale, colour: PALETTE.status.toxin, alpha: 0.2 + 0.15 * Math.sin(world.t * 6) });
+  } else if (e.status?.burn) { // burning: a fast plasma-orange flicker on the body (item design §4.3 system 2: no extra sprites)
+    drawTinted(ctx, name, frameAt(sheet, a.t), e.x + jitterX, e.y, { flip: a.flip, scale, colour: PALETTE.element.plasma, alpha: burnAlpha(world.t, e.id) });
+  } else if (e.status?.slow) { // slowed: a steady cryo frost
+    drawTinted(ctx, name, frameAt(sheet, a.t), e.x + jitterX, e.y, { flip: a.flip, scale, colour: PALETTE.element.cryo, alpha: SLOW_TINT });
   } else if (borrowed) { // a borrowed sheet wears its own type's colour, so a spitter never reads as a runner
     drawTinted(ctx, name, frameAt(sheet, a.t), e.x + jitterX, e.y, { flip: a.flip, scale, colour: def.colour, alpha: BORROWED_TINT });
   }
@@ -1149,6 +1155,13 @@ export function drawBubble(ctx, world) {
 const HEART = [[1, 0, 2], [4, 0, 2], [0, 1, 7], [0, 2, 7], [1, 3, 5], [2, 4, 3], [3, 5, 1]]; // [x, y, width] rows of the 7x6 prototype heart
 const MAX_HEARTS_SHOWN = 10;
 export const BEAT_HZ = 1.2;
+// Shot signature (item design 2026-11-01 §4.3 system 1; Binding of Isaac's tears grow with damage): a dart's size follows the
+// build's damage against the base, so a damage item shows in the dart itself. Clamped so a big build never floods the screen.
+export const SHOT_POWER_MAX = 1.8;
+export function shotPower(world) {
+  const k = (world.stats?.damage ?? 0) / baseStats().damage;
+  return Math.min(SHOT_POWER_MAX, Math.max(1, 1 + 0.6 * (k - 1)));
+}
 const HEARTS_X = 8, HEARTS_MID = 27.5, BEAT_GROW = 0.12, EDGE_ALPHA_MAX = 0.3; // the row stays above y 35 (the event tracker), even at full beat
 
 // One slot per heart, at most 10: "full" for each heart in hand, "empty" for the rest.
@@ -1318,11 +1331,11 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   drawLens(ctx, world, "body");
   drawEndlessBosses(ctx, world, "body");
   const shots = world.shots.filter((q) => inRect(r, q)), enemyShots = world.enemyShots.filter((q) => inRect(r, q));
-  const els = [...buildElements(world.owned)].sort();
+  const els = [...buildElements(world.owned)].sort(), power = shotPower(world);
   for (const q of shots) { // trail first: the build's element for this dart (same cycle as combat), longer with pierce and bounce, wider with level
     const sp = Math.hypot(q.vx, q.vy) || 1, spec = q.spec, colour = els.length ? ELEMENT_COLOUR[els[(q.n ?? 0) % els.length]] : PALETTE.hero.hi;
-    const len = 12 + 6 * ((spec?.pierce ?? 0) + (spec?.bounce ?? 0)) + (spec?.body === "shard" ? -4 : 0);
-    const w = Math.min(3, (spec?.width ?? 6) * (spec?.visual?.scale ?? 1.5) / 5);
+    const len = (12 + 6 * ((spec?.pierce ?? 0) + (spec?.bounce ?? 0)) + (spec?.body === "shard" ? -4 : 0)) * power;
+    const w = Math.min(3, (spec?.width ?? 6) * (spec?.visual?.scale ?? 1.5) / 5) * power;
     const nx = q.vx / sp, ny = q.vy / sp;
     const px = -ny, py = nx;
     ctx.save();
@@ -1348,8 +1361,8 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
     else if (q.spec?.weaponId === "trench-shotgun" && getSheet("hero/shot_trench_shotgun")) spriteName = "hero/shot_trench_shotgun";
     const sheet = getSheet(spriteName);
     ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(Math.atan2(q.vy, q.vx));
-    if (sheet) drawSprite(ctx, spriteName, frameAt(sheet, world.t), 0, 0, { scale: spriteName === "hero/shot_player" ? visual.scale : 1 });
-    else { ctx.fillStyle = visual.colour; circle(ctx, 0, 0, (q.spec?.width || 6) / 2); ctx.fill(); }
+    if (sheet) drawSprite(ctx, spriteName, frameAt(sheet, world.t), 0, 0, { scale: (spriteName === "hero/shot_player" ? visual.scale : 1) * power });
+    else { ctx.fillStyle = visual.colour; circle(ctx, 0, 0, (q.spec?.width || 6) / 2 * power); ctx.fill(); }
     ctx.restore();
   }
   // High-visibility enemy danger projectiles with motion tracer trails
