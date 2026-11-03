@@ -50,7 +50,7 @@ Grades: **A** ship-ready, **B** good with known gaps, **C** works but doesn't ca
 
 ### 3.1 Core feel: movement, auto-aim, dash — **B**
 - Good: nearest-enemy auto-aim (P1), dash with items, hitstop and shake, kill pops.
-- Gap: the gun barely matters. Bot data (2026-10-27 findings): darts do 7% of damage, reactions 60%. The player's own verb is the least important damage source.
+- ~~Gap: the gun barely matters (darts 7% of damage).~~ **Corrected 2026-11-03:** that was a counting error. The report filed shotgun pellets 2–6 and the rifle's non-proc shots under "hook". With every gun projectile tagged (`gun: true` on damage events), the gun does 68% of damage on shotgun days and 34–36% on pistol and rifle days (90 days, first-card bot).
 - Gap: dash items were called weak (Mathew); V2 raised them, but nobody has tested it on a phone.
 
 ### 3.2 Enemies — **C**
@@ -67,7 +67,7 @@ Grades: **A** ship-ready, **B** good with known gaps, **C** works but doesn't ca
 ### 3.4 Weapons — **C**
 - Four guns (dart, pistol, rifle, shotgun), one per day.
 - Gap: guns differ in numbers, not in how you move. The best weapon designs (Enter the Gungeon, Nuclear Throne) change your positioning: shotgun pulls you in, rifle keeps you out.
-- Gap: the gun is the weakest damage source (see 3.1), so the Gun of the Day hardly changes the day.
+- Gap: the gun's share swings by weapon (shotgun 68% vs pistol and rifle about 35%), because only the first pellet procs items. A shotgun day is a gun day; a rifle day is an item day. That may be good identity, or an imbalance; the playtest decides.
 
 ### 3.5 Items, reactions, status — **C+**
 - Good: 45 items, 24 reactions (all fire), status builds (rupture, toxin), requires-gating, real numbers on cards.
@@ -141,7 +141,7 @@ Overhauls are allowed. When a system fails its check twice in a row, the next cy
 | Cycle | Focus | Why first | Candidate changes (to confirm in the cycle's Measure step) |
 |---|---|---|---|
 | 1 | **Onboarding and complexity budget** | It's the first thing every player meets. T2 is already half built. | Finish T2. Decide which of the eight systems a day-1 player sees; stagger the rest over the first dives (Hades). One name for items in UI and code. |
-| 2 | **Core feel: the gun matters** | The player's own verb does 7% of damage. | Raise the gun's share; give each gun a movement identity (shotgun close, rifle far); make reactions build off the gun instead of replacing it. |
+| 2 | **Core feel: guns with identity** | The 7% gun share was a counting error (real: 34–68%); what's left is that guns differ in numbers more than in how you move. | Give each gun a movement identity (shotgun close, rifle far) and check the shotgun's 68% against the others. |
 | 3 | **Enemies readable and introduced** | Shared sprites and no intro beat break P4. | One sprite family per type (brief to Gemini); a "new enemy" beat the first tier a type appears; audio cue per type. |
 | 4 | **Sound pass** | Cheap, big impact on feel. | Boss music layer, tier-clear sting, low-health tension, boss-attack audio telegraphs. |
 | 5 | **Tiers 1–5 matter** | Most deaths are at the boss; the climb risks feeling empty. | A mid-run elite or mini-boss at tier 3; event pacing review. |

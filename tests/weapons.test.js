@@ -57,3 +57,14 @@ test("black holes are capped on screen, however many kills open them", () => {
   for (let i = 0; i < 10; i++) { const e = spawnEnemy(w, "swarmer", 1, 1); e.hp = 0; onKill(w, e); }
   assert.equal(w.effects.filter((fx) => fx.kind === "blackHole").length, BLACK_HOLE_CAP);
 });
+
+test("every gun pellet and stream shot is tagged as the gun's damage, procs or not (playtest report: gun share)", () => {
+  for (const weapon of ["shotgun", "rifle"]) {
+    const w = world(weapon);
+    const hits = [];
+    for (let i = 0; i < 200 && hits.length < 12; i++) { update(w, 1 / 20, { mx: 0, my: 0, dash: false }); hits.push(...w.events.damage); w.events.damage.length = 0; }
+    assert.ok(hits.length >= 6, `${weapon} landed hits`);
+    assert.ok(hits.every((d) => d.gun), `${weapon}: all gun-tagged`);
+    assert.ok(hits.some((d) => d.source === "augment"), `${weapon}: non-proc shots keep source augment (on-kill rules unchanged)`);
+  }
+});

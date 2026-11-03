@@ -145,7 +145,7 @@ function playRun(key, strategy, seed, o = {}) {
     for (const d of w.events.damage) {
       if (!Number.isFinite(d.amount) || d.amount < 0) flag(`bad damage ${d.amount} (${d.source})`);
       const amt = Number.isFinite(d.amount) ? d.amount : 0;
-      const src = d.source === "hit" ? "dart" : d.source === "reaction" ? "reaction" : d.element ? "hook" : "ally"; // helper/clone shots carry no element
+      const src = d.source === "hit" || d.gun ? "dart" : d.source === "reaction" ? "reaction" : d.element ? "hook" : "ally"; // helper/clone shots carry no element
       m.dmg[src] += amt;
       if (d.reactionId) m.reactionDmg[d.reactionId] = (m.reactionDmg[d.reactionId] || 0) + amt;
       if (boss && d.targetId === boss.id && d.tone) boss[d.tone] += amt;

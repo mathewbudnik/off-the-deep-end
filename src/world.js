@@ -603,7 +603,8 @@ function stepShots(world, dt) {
       remaining *= 1 - hit.entry;
       const direct = s.hitCount === 0 && s.spec.proc.coefficient > 0;
       const damageMult = s.hitCount === 0 ? s.spec.damageMult : s.spec.secondaryDamageMult;
-      resolveHit({ ...attacker, shotN: s.n, procCoefficient: direct ? s.spec.proc.coefficient : 0, generation: s.spec.proc.generation }, hit.target, world.stats.damage * damageMult, world);
+      resolveHit({ ...attacker, shotN: s.n, procCoefficient: direct ? s.spec.proc.coefficient : 0, generation: s.spec.proc.generation,
+        gun: s.hitCount === 0 && s.spec.proc.generation === 0 }, hit.target, world.stats.damage * damageMult, world);
       s.hitIds.add(hit.target.id);
       s.hitCount++;
       if (direct && alive(hit.target)) {

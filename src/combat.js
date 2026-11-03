@@ -99,6 +99,7 @@ function applyBossDamage(world, enemy, amount, meta) {
   const ev = { targetId: enemy.id, amount: amount * mult, crit: !!meta.crit, source: meta.source || "augment", x: enemy.x, y: enemy.y, tone };
   if (element || meta.element) ev.element = element || meta.element;
   if (meta.tick) ev.tick = true;
+  if (meta.gun) ev.gun = true;
   if (meta.reactionId) { ev.reactionId = meta.reactionId; ev.colour = meta.colour; }
   enemy.hp = boss.hp; enemy.maxHp = boss.maxHp;
   if (!meta.tick) enemy.hitT = world.t;
@@ -121,6 +122,7 @@ export function applyDamage(world, enemy, amount, meta = {}) {
   const ev = { targetId: enemy.id, amount, crit: !!meta.crit, source: meta.source || "augment", x: enemy.x, y: enemy.y };
   if (meta.element) ev.element = meta.element;
   if (meta.tick) ev.tick = true;
+  if (meta.gun) ev.gun = true; // the gun's own projectile (every pellet, every stream shot), whether or not it procs: report only
   if (meta.reactionId) { ev.reactionId = meta.reactionId; ev.colour = meta.colour; }
   enemy.hp -= amount;
   if (!meta.tick) enemy.hitT = world.t; // render: white flash and squash
@@ -239,7 +241,7 @@ export function resolveHit(attacker, target, base, world) {
   const crit = direct && rng() < stats.crit;
   const els = [...buildElements(owned)].sort(); // a mixed build throws a rainbow: one element per shot, cycling
   const element = els.length ? els[(attacker.shotN ?? world.shotN ?? 0) % els.length] : ELEMENTS.KINETIC;
-  applyDamage(world, target, crit ? base * stats.critMult : base, { source: direct ? "hit" : "augment", crit, element });
+  applyDamage(world, target, crit ? base * stats.critMult : base, { source: direct ? "hit" : "augment", crit, element, gun: !!attacker.gun });
   if (!direct) return world.events.damage.slice(start);
   for (const hook of hooksOf(owned, "onHit")) onHitHook(world, attacker, target, base, hook);
   const px = world.player.x, py = world.player.y;
