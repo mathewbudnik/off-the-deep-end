@@ -6,7 +6,7 @@ import { getAugment } from "../augments.js";
 import { PALETTE, ELEMENT_COLOUR } from "../render/palette.js";
 import { FONT, TEXT_FONT } from "../render/type.js";
 import { AUGMENT_ELEMENT_MAP } from "../elements.js";
-import { AUGMENT_COPY, cardLine, effectLine } from "./augment-copy.js";
+import { AUGMENT_COPY, cardLine, effectLine, statLines } from "./augment-copy.js";
 import { getSheet } from "../render/assets.js";
 import * as audio from "../audio.js";
 
@@ -94,7 +94,8 @@ export const TERMINAL_CSS = `
 .dl-draft .tx{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
 .dl-draft .tag{display:inline-flex;align-items:center;gap:4px;font-size:15px;color:var(--dim)}
 .dl-draft .line{font-size:17px;color:var(--fg)}
-.dl-draft .revealing .line,.dl-draft .revealing .tag{visibility:hidden}
+.dl-draft .stats{display:flex;flex-direction:column;gap:1px;margin-top:2px;padding-top:4px;border-top:1px dashed var(--dim);font-size:13px;line-height:1.25;color:var(--dim)}
+.dl-draft .revealing .line,.dl-draft .revealing .tag,.dl-draft .revealing .stats{visibility:hidden}
 .dl-strip{flex:none;display:flex;flex-wrap:wrap;gap:4px 8px;justify-content:center;align-items:center;min-height:36px}
 .dl-strip .sitem{display:inline-flex;align-items:center;gap:2px}.dl-strip .sl{font-size:14px;color:var(--dim)}
 @media (max-width:519px){
@@ -240,7 +241,7 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true, 
     disarmAuto(); // the auto-pick waits while the tooltip is open
     const have = owned.get(id) || 0;
     const levels = [1, 2, 3].map((l) => `Lv${l}${l === have ? " (yours)" : ""}: ${effectLine(id, l)}`); // the real rule at every level
-    tip = h("div", "dl-tip", [...levels, AUGMENT_COPY[id]?.flavor].filter(Boolean).join("\n"));
+    tip = h("div", "dl-tip", [...levels, ...statLines(id, Math.max(1, have)), AUGMENT_COPY[id]?.flavor].filter(Boolean).join("\n"));
     screen.appendChild(tip);
   };
 
@@ -261,6 +262,8 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true, 
       tx.appendChild(tag);
     }
     tx.appendChild(h("span", "line", cardLine(id, lvl)));
+    const st = statLines(id, Math.min(3, lvl + 1)); // the stat block: every number behind the rule
+    if (st.length) { const box = h("div", "stats"); for (const l of st) box.appendChild(h("span", "", l)); tx.appendChild(box); }
     c.append(cardIcon(id), tx);
     c.addEventListener("click", () => { if (pressed) { pressed = false; return; } choose(id); });
     c.addEventListener("keydown", (e) => {
