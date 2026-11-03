@@ -54,7 +54,7 @@ const CSS = `
 .hm-dive{border:0;border-radius:50%;background:radial-gradient(circle at 38% 32%,#FF8A9A 0%,#FF4058 32%,#B3203A 72%,#5A0F1F 100%);box-shadow:inset 0 -6px 0 #5A0F1F,0 4px 0 #07060F;
   color:#FFE8EC;font-size:18px;letter-spacing:.06em;text-shadow:1px 2px 0 #5A0F1F;display:flex;align-items:center;justify-content:center;transition:transform .06s}
 .hm-dive:active{transform:translateY(4px);box-shadow:inset 0 -2px 0 #5A0F1F,0 0 0 #07060F}
-.hm-paper{background:${PAPER.report};color:#2A2340;text-align:left;border:0;box-shadow:0 6px 0 #07060F55;font-size:10px;line-height:1.3;padding:9px 8px 0;box-sizing:border-box;
+.hm-paper{background:${PAPER.report};color:#2A2340;text-align:left;border:0;box-shadow:0 6px 0 #07060F55;font-size:11px;line-height:1.3;padding:9px 8px 0;box-sizing:border-box;
   clip-path:polygon(0 0,100% 0,100% 92%,94% 100%,86% 93%,77% 100%,68% 94%,58% 100%,49% 93%,39% 100%,30% 94%,20% 100%,11% 93%,0 99%)}
 .hm-paper span{display:block}
 .hm-print{animation:hm-print .6s steps(12) both}
@@ -172,7 +172,7 @@ export function showHome(root, model, h = {}) {
       const paper = el("button", "hm-paper" + (h.printFile ? " hm-print" : ""), null, type);
       paper.setAttribute("aria-label", "Open today's specimen file");
       paper.addEventListener("click", () => h.onOpenFile?.());
-      paper.append(el("span", "", `SPECIMEN FILE ${pad3(f.dive)}`, "font-size:10px;white-space:nowrap"), el("span", "", `Subject ${m.subject}`, "margin-top:2px;color:#6B6480"));
+      paper.append(el("span", "", `SPECIMEN FILE ${pad3(f.dive)}`, "font-size:11px;white-space:nowrap"), el("span", "", `Subject ${m.subject}`, "margin-top:2px;color:#6B6480"));
       paper.append(el("span", "", f.stamp, `width:fit-content;margin:8px 0 6px;padding:1px 6px;border:2px solid ${f.cls ? INK.purple : INK.red};color:${f.cls ? INK.purple : INK.red};${stencil};font-size:14px;letter-spacing:.06em;transform:rotate(-5deg)`));
       if (f.cls) paper.append(el("span", "", `Anomaly class ${f.cls}`), el("span", "", `1 in ${f.oneIn} subjects`));
       paper.append(el("span", "", f.fact ?? m.outcomeLine, "margin-top:4px;color:#6B6480"));

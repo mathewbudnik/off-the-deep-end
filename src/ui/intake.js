@@ -18,11 +18,11 @@ export const isSigned = (strokes) => inkLength(strokes) >= SIGNED_MIN_INK;
 const CSS = `
 .in-form{background-color:${PAPER.form};background-image:radial-gradient(#7A6A2010 1px,transparent 1px);background-size:4px 4px;box-shadow:2px 4px 0 #07060F80;
   box-sizing:border-box;padding:22px 18px 16px;font-family:'Special Elite',monospace;color:#1A1626;font-size:12.5px;line-height:1.45}
-.in-lbl{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.12em;color:#2A4A9A;text-transform:uppercase}
+.in-lbl{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.06em;color:#2A4A9A;text-transform:uppercase}
 .in-field{border:1.5px solid #2A4A9A;padding:3px 6px 4px;margin-top:-1.5px}
 .in-tick{display:inline-block;width:11px;height:11px;border:1.5px solid #2A4A9A;vertical-align:-1px;margin-right:6px;box-sizing:border-box}
 .in-enter{border:0;padding:9px 14px;background:${INK.green};color:${PAPER.form};font-family:'Allerta Stencil',monospace;font-size:14px;letter-spacing:.06em;white-space:nowrap;box-shadow:2px 3px 0 #07060F80}
-.in-clear{background:transparent;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;color:#2A4A9A;padding:2px 4px;border:1px solid #2A4A9A88}
+.in-clear{background:transparent;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.1em;color:#2A4A9A;padding:2px 4px;border:1px solid #2A4A9A88}
 .in-stamp{transition:opacity .2s}`;
 let styled = false;
 function ensureCss() { if (styled) return; styled = true; const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }

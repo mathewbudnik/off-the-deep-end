@@ -238,7 +238,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   sheet.style.overflowY = "auto";
   scene.place(sheet, { x: 28, y: 58, w: 334, h: 760, rot: -0.6 });
   sheet.appendChild(el("div", "", null, "position:absolute;left:22px;top:0;bottom:0;width:2px;background:#E8A3AE88"));
-  sheet.append(el("div", "", "STATION 4 · CONTAINMENT LAB", "font-size:10px;letter-spacing:.12em;color:#6B6480"), el("div", "", "AUTOPSY REPORT", "margin-top:2px;font-size:22px;letter-spacing:.04em"));
+  sheet.append(el("div", "", "STATION 4 · CONTAINMENT LAB", "font-size:11px;letter-spacing:.12em;color:#6B6480"), el("div", "", "AUTOPSY REPORT", "margin-top:2px;font-size:22px;letter-spacing:.04em"));
   const sub = el("div", "", `${m.header.label} · ${m.header.date} · Subject ${m.header.subject}`, "font-size:12px;color:#4A4360");
   if (sig?.length) sheet.appendChild(signature(sig)); // signed beside the title
   sheet.appendChild(sub);
