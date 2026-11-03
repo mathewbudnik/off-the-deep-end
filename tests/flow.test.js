@@ -3,7 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { irisFrac, IRIS_SHARE, levelPop, LEVEL_POP_SECONDS, shotPower, SHOT_POWER_MAX, burnAlpha } from "../src/render/draw.js";
-import { createFx, fxEvents, fxUpdate, fxDraw } from "../src/render/fx.js";
+import { createFx, fxEvents, fxUpdate, fxDraw, CRIT_SPARKS } from "../src/render/fx.js";
+import { PALETTE } from "../src/render/palette.js";
 import { drawHero, wallSeconds, PICK_FLASH } from "../src/render/hero.js";
 import { createWorld } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
@@ -58,6 +59,17 @@ test("a burning pack flickers out of step, each between 0.2 and 0.5", () => {
   const a = [0, 1, 2].map((id) => burnAlpha(0.3, id));
   assert.equal(new Set(a.map((x) => x.toFixed(3))).size, 3);
   for (let t = 0; t < 2; t += 0.07) { const x = burnAlpha(t, 4); assert.ok(x >= 0.2 && x <= 0.5); }
+});
+
+test("a crit throws gold sparks, a plain hit none, and reduced effects drop them; the damage events stay for the numbers", () => {
+  const w = make(), fx = createFx(hash(w.day.seedKey + "|fx"));
+  w.events.damage.push({ x: 40, y: 40, amount: 5, crit: false }, { x: 80, y: 80, amount: 9, crit: true });
+  fxEvents(fx, w);
+  assert.equal(fx.parts.filter((p) => p.colour === PALETTE.crit).length, CRIT_SPARKS);
+  assert.equal(w.events.damage.length, 2, "fx only reads them");
+  const low = createFx(hash(w.day.seedKey + "|fx")); low.low = true;
+  fxEvents(low, w);
+  assert.equal(low.parts.filter((p) => p.colour === PALETTE.crit).length, 0);
 });
 
 test("the pick flash fades on the wall clock, even while a tier card holds world.t still", () => {

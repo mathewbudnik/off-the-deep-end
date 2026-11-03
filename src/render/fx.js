@@ -12,6 +12,7 @@ import { PROP_DEFS } from "../props.js";
 import { paintProceduralDeck, drawCaustics } from "./procedural_floor.js";
 
 export const CAPS = { ripples: 40, bubbles: 60, leak: 30, sparks: 20, bursts: 24, parts: 96, stains: 40, goo: 40, hearts: 6, blasts: 24, arcs: 24 };
+export const CRIT_SPARKS = 4;
 const BLAST_LIFE = 0.32, ARC_LIFE = 0.16, POP_LIFE = 0.18;
 const HEART_LIFE = 0.8;
 const GOO_STAGGER = 0.06; // seconds between pops in the floor-clear chain
@@ -95,6 +96,12 @@ export function fxEvents(fx, world) {
     scatter(fx, b.x, b.y, 50, 80);
   }
   if (ev.props) ev.props.length = 0;
+  // A crit throws CRIT_SPARKS gold sparks off the target (item design §4.3 system 1: crit → gold flare; Lucky Tooth's row).
+  // The damage events stay for main.js (numbers), so only read them here. None in reduced-effects mode: the CRIT! number is enough.
+  if (!fx.low) for (const d of ev.damage ?? []) {
+    if (!d.crit || !okXY(d)) continue;
+    for (let i = 0; i < CRIT_SPARKS; i++) { const a = fx.rng() * TAU, s = 60 + fx.rng() * 60; push(fx.parts, { x: d.x, y: d.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, age: 0, life: 0.25, r: 1.2 + fx.rng(), colour: PALETTE.crit }, CAPS.parts); }
+  }
   for (const st of ev.status ?? []) if (okXY(st)) push(fx.blasts, { kind: "status", x: st.x, y: st.y, r: st.kind === "rupture" ? 22 : 16, colour: PALETTE.status[st.kind], age: 0, life: POP_LIFE }, CAPS.blasts); // a status trigger: a code-drawn ring in its colour (rupture: red, bigger), never the kill-burst sprite
   if (ev.status) ev.status.length = 0;
   ev.cleared.forEach((c, i) => { if (okXY(c)) push(fx.goo, { x: c.x, y: c.y, type: c.type, wait: i * Math.min(GOO_STAGGER, GOO_BUDGET / ev.cleared.length) }, CAPS.goo); }); // type: the ghost sprite and the goo colour
