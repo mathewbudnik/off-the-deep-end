@@ -317,7 +317,7 @@ function drawBubble(ctx, b) {
 // stands where it was, flashing white faster as its pop nears. The sim already removed it; this is drawing only.
 function drawWaiting(ctx, g, t) {
   const flash = 0.2 + 0.4 * (0.5 + 0.5 * Math.sin(t * (12 + 40 / (g.wait + 0.15))));
-  const name = idleSheet(g.type), sh = getSheet(name);
+  const name = idleSheet(g.type, getSheet), sh = getSheet(name);
   if (sh && drawSprite(ctx, name, 0, g.x, g.y)) { drawTinted(ctx, name, 0, g.x, g.y, { colour: PALETTE.flash, alpha: flash }); return; }
   ctx.save(); ctx.globalAlpha = 0.85; ctx.fillStyle = gooColour(g.type);
   ctx.beginPath(); ctx.arc(g.x, g.y, ENEMY_TYPES[g.type]?.radius ?? 8, 0, TAU); ctx.fill();

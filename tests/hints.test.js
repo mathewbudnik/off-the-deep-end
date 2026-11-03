@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createStorage } from "../src/storage.js";
-import { HINTS, REEL_NOTES, createHintQueue, fightHints, reelNote, HINT_SECONDS, HINT_STALE_SECONDS } from "../src/ui/hints.js";
+import { HINTS, REEL_NOTES, createHintQueue, fightHints, reelNote, HINT_SECONDS, HINT_STALE_SECONDS, INTRODUCED } from "../src/ui/hints.js";
+import { ENEMY_TYPES } from "../src/waves.js";
+import { borrowsSheet, sheetBase, idleSheet } from "../src/render/enemy-sheets.js";
 import { CHALLENGE_TYPES } from "../src/challenges.js";
 import { createWorld, startTier, update } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
@@ -33,6 +35,30 @@ test("fightHints names a filling meter, each status that goes off and a layer br
   assert.deepEqual(fightHints(w([{ meters: { rupture: { v: 12 } } }])), ["meter"]);
   assert.deepEqual(fightHints(w([], [{ kind: "toxin" }, { kind: "toxin" }, { kind: "rupture" }])), ["status:toxin", "status:rupture"]);
   assert.deepEqual(fightHints(w([], [], [{ layer: 0 }])), ["layerBreak"]);
+});
+
+test("each special enemy is introduced the first time a live one is on screen; grunts are not", () => {
+  const w = (enemies) => ({ enemies, events: {} });
+  assert.deepEqual(fightHints(w([{ type: "swarmer", hp: 5 }, { type: "runner", hp: 5 }])), []);
+  assert.deepEqual(fightHints(w([{ type: "eel", hp: 5 }, { type: "spitter", hp: 0 }])), ["enemy:eel"], "a dead one is not a sighting");
+  for (const t of INTRODUCED) assert.ok(HINTS["enemy:" + t] && HINTS["enemy:" + t].length <= 60, t);
+  for (const t of INTRODUCED) assert.ok(ENEMY_TYPES[t], `${t} is a real enemy type`);
+});
+
+test("an enemy on a borrowed sheet is tinted in its own colour; the eel no longer matches the lunger", () => {
+  assert.deepEqual(Object.keys(ENEMY_TYPES).filter(borrowsSheet).sort(), ["eel", "puffer", "spitter"]);
+  assert.notEqual(ENEMY_TYPES.eel.colour, ENEMY_TYPES.lunger.colour);
+  assert.notEqual(ENEMY_TYPES.spitter.colour, ENEMY_TYPES.runner.colour);
+  assert.notEqual(ENEMY_TYPES.puffer.colour, ENEMY_TYPES.swarmer.colour);
+});
+
+test("a special switches to its own sheet the moment one is loaded, with no code change", () => {
+  const none = () => false, spitterArt = (n) => n === "mutants/spitter_idle";
+  assert.equal(sheetBase("spitter", none), "runner");
+  assert.equal(sheetBase("spitter", spitterArt), "spitter");
+  assert.equal(idleSheet("spitter", spitterArt), "mutants/spitter_idle");
+  assert.equal(sheetBase("eel", spitterArt), "lunger", "only the type whose art landed");
+  assert.equal(sheetBase("marked", () => true), "marked_target", "a renamed family is not a loan");
 });
 
 test("a hint waits out a boss attack and shows once the attack ends", (t) => {

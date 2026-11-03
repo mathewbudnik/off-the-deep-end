@@ -114,7 +114,7 @@ export const ENEMY_TYPES = {
   lunger: { hp: 30, speed: 65, damage: 6, radius: 14, push: 12, xp: 3, colour: "#9C93B5", lunge: { range: 140, windup: 0.6, speed: 430, time: 0.32, recover: 0.9, damage: 22, cone: 26 } },
   marked: { hp: 120, speed: 70, damage: 0, radius: 11, xp: 5, colour: "#B08F8A", flees: true },
   spitter: { hp: 22, speed: 70, damage: 6, radius: 9, xp: 3, colour: "#CDBFAE", ranged: true, range: 220, keep: 110, fireEvery: 2.0 },
-  eel: { hp: 34, speed: 60, damage: 6, radius: 11, xp: 4, colour: "#9C93B5", beam: { range: 210, windup: 1.0, lock: 0.45, fire: 0.4, recover: 1.5, length: 320, width: 12 } },
+  eel: { hp: 34, speed: 60, damage: 6, radius: 11, xp: 4, colour: "#5E6B8A", beam: { range: 210, windup: 1.0, lock: 0.45, fire: 0.4, recover: 1.5, length: 320, width: 12 } },
   puffer: { hp: 48, speed: 38, damage: 6, radius: 13, push: 12, xp: 4, colour: "#4D3F63", burst: { every: 3.4, windup: 0.6, n: 8, speed: 105 } },
   boss: { hp: 900, speed: 45, damage: 25, radius: 34, xp: 50, colour: "#4D3F63" },
 };

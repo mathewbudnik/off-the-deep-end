@@ -23,7 +23,8 @@ import { frameAt, enemyAnim, bossPhase } from "./anim.js";
 import { fxDraw } from "./fx.js";
 import { depthFor, drawDepth } from "./depth.js";
 import { viewScale, createCamera, worldToScreen } from "./camera.js";
-import { SHEET_BASE } from "./enemy-sheets.js";
+import { borrowsSheet, sheetBase } from "./enemy-sheets.js";
+export const BORROWED_TINT = 0.5;
 import { levelStats } from "../progression.js";
 
 const OUTLINE_DARK = 0.45;
@@ -239,7 +240,7 @@ function drawBreach(ctx, pod, t) {
   }
 }
 
-// Specials borrow a mutant sheet until their own art lands (placeholder): spitter = runner, eel = lunger, puffer = a larger swarmer. A rim in their own colour tells them apart.
+// Specials borrow a mutant sheet until their own art lands (placeholder): spitter = runner, eel = lunger, puffer = a larger swarmer. Each wears its own colour as a tint (borrowsSheet); all from PALETTE.mutant (never mint or warm): the eel slate blue, the puffer deep violet, the spitter bone.
 const BOSS_BASE = {
   sentinel: "mutants/boss_warden",
   prism_core: "mutants/boss_lens",
@@ -432,7 +433,8 @@ export function drawEnemy(ctx, world, e) {
   }
   const a = enemyAnim(e, world);
   const bossBase = e.type === "boss" && BOSS_BASE[e.boss?.strainId]; // each strain's own art once its _idle sheet exists
-  const base = bossBase && getSheet(`${bossBase}_idle`) ? bossBase : `mutants/${SHEET_BASE[e.type] || e.type}`;
+  const family = sheetBase(e.type, getSheet), borrowed = family !== e.type && borrowsSheet(e.type); // its own art once loaded, else a tinted loan
+  const base = bossBase && getSheet(`${bossBase}_idle`) ? bossBase : `mutants/${family}`;
   if (def.beam && EEL_ANIM[a.name]) a.name = EEL_ANIM[a.name];
   const attack = bossPhase(e);
   if (e.warden && attack) { // brace, charge, stunned, pound; a charge without its own sheet runs on the brace sheet
@@ -465,6 +467,8 @@ export function drawEnemy(ctx, world, e) {
     whiten(ctx, name, frameAt(sheet, a.t), e.x + jitterX, e.y, a.flip, 1, 1, scale, flashAlpha);
   } else if (e.status?.toxin) { // poisoned: a slow green pulse on the body itself, no bar (cached silhouette, cheap)
     drawTinted(ctx, name, frameAt(sheet, a.t), e.x + jitterX, e.y, { flip: a.flip, scale, colour: PALETTE.status.toxin, alpha: 0.2 + 0.15 * Math.sin(world.t * 6) });
+  } else if (borrowed) { // a borrowed sheet wears its own type's colour, so a spitter never reads as a runner
+    drawTinted(ctx, name, frameAt(sheet, a.t), e.x + jitterX, e.y, { flip: a.flip, scale, colour: def.colour, alpha: BORROWED_TINT });
   }
   ctx.restore();
   if (showsMeter(world, e)) drawMeters(ctx, e);

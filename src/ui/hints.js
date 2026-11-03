@@ -25,7 +25,13 @@ export const HINTS = {
   "status:rupture": "Rupture: a full meter tears off a chunk of health",
   "status:toxin": "Toxin: a full meter poisons, then puffs on foes nearby",
   layerBreak: "Layer down. The boss speeds up and calls in grunts",
+  // First sighting of each special enemy (cycle 3; Hollow Knight's Hunter's Journal, one line): what it does, in its own words.
+  "enemy:lunger": "Lungers shake, then charge in a straight line",
+  "enemy:spitter": "Spitters hang back and glow before they shoot",
+  "enemy:eel": "Eels lock on, then fire a beam down that line",
+  "enemy:puffer": "Puffers swell, then burst a ring of shots",
 };
+export const INTRODUCED = ["lunger", "spitter", "eel", "puffer"];
 
 // Reel lines: a caption under the reel title (the toast sits under menus), once each, never on a card.
 export const REEL_NOTES = {
@@ -46,6 +52,7 @@ export function fightHints(world) {
   if (world.enemies.some((e) => e.meters && Object.values(e.meters).some((m) => m.v > 0))) out.push("meter");
   for (const st of world.events.status ?? []) if (!out.includes("status:" + st.kind)) out.push("status:" + st.kind);
   if (world.events.layerBreak?.length) out.push("layerBreak");
+  for (const type of INTRODUCED) if (world.enemies.some((e) => e.type === type && e.hp > 0)) out.push("enemy:" + type);
   return out;
 }
 for (const t of CHALLENGE_TYPES) if (!HINTS["event:" + t]) throw new Error("missing hint for " + t);
