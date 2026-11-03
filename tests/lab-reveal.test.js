@@ -384,7 +384,7 @@ test("other reels still auto-pick the middle card", (t) => {
 test("no card ever carries a counter mark, combo row or combo glow", (t) => {
   assert.doesNotMatch(TERMINAL_CSS, /counter|combo|dl-glow/);
   // Card effects key on rarity alone (common/rare/prismatic/mythic), never on what the build owns: no synergy hints.
-  for (const m of TERMINAL_CSS.matchAll(/\.dl-card\.([a-z-]+)/g)) assert.ok(["rare", "prismatic", "mythic", "revealing", "lock", "pulse", "picked", "gone"].includes(m[1]), m[1]);
+  for (const m of TERMINAL_CSS.matchAll(/\.dl-card\.([a-z-]+)/g)) assert.ok(["rare", "prismatic", "mythic", "revealing", "lock", "pulse", "picked", "gone", "tilting"].includes(m[1]), m[1]); // tilting: press state
   const lab = setup(t, false, { owned: new Map([["skid-marks", 1]]), offers: ["fizzy-legs", "smoldering-spit", "daisy-zapper"], labels: null, dayKey: "2026-10-25" });
   lab.advance(DRAFT_LOCK_MS.at(-1));
   for (const c of lab.cards) assert.ok(!c.querySelector(".counter") && !c.querySelector(".combo") && !c.classList.contains("comboing"));

@@ -39,6 +39,17 @@ export function iconFor(id, lookup = getSheet) {
   return s.frameW ? { src: s.img.src, size: s.frameW } : { src: s.img.src };
 }
 
+// Level pips on a card: owned levels "on", the level this pick gives "next" (it blinks), the rest "off".
+export const pipsFor = (level) => [1, 2, 3].map((l) => (l <= level ? "on" : l === level + 1 ? "next" : "off"));
+
+// A pressed card tilts toward the finger (Balatro's cards): degrees about x (top tips back) and y (right turns right).
+export const MAX_TILT = 8;
+export function tiltFor(px, py, rect) {
+  const clamp = (v) => Math.max(-1, Math.min(1, v));
+  const nx = clamp((px - rect.left - rect.width / 2) / (rect.width / 2)), ny = clamp((py - rect.top - rect.height / 2) / (rect.height / 2));
+  return { rx: Math.round(-ny * MAX_TILT * 10) / 10 || 0, ry: Math.round(nx * MAX_TILT * 10) / 10 || 0 };
+}
+
 // Tile size for `art`-px icon art at whole-number `scale`: 24 px art gives today's 32/60/84 px tiles, 32 px art (the item
 // revamp, docs/2026-11-02-item-art-revamp.md) 40/76/108, so either stays pixel-crisp.
 export const iconPx = (art, scale) => ({ img: art * scale, box: art * scale + (scale === 1 ? 8 : 12) });
@@ -115,19 +126,32 @@ export const TERMINAL_CSS = `
 }
 .dl-tip{position:absolute;left:10px;right:10px;bottom:16px;background:var(--bg);border:3px solid var(--common);box-shadow:3px 3px 0 var(--ink);padding:8px 10px;
   font-size:17px;white-space:pre-wrap;text-align:center;pointer-events:none;z-index:2}
-@keyframes dl-lock{0%{outline:6px solid var(--accent)}100%{outline:6px solid transparent}}
+@keyframes dl-lock{0%{outline:6px solid var(--accent);scale:1.08}100%{outline:6px solid transparent;scale:1}}
 /* Pick screens: the arena shows through; each rarity has its own life (never on what the build owns: no hints); cards bob, lift and get stamped. */
 .dl-lab{background:rgba(7,6,15,.74)}
 .dl-draft .dl-card{animation:dl-bob 3.2s ease-in-out infinite}
 .dl-draft .dl-card:nth-child(2){animation-delay:-1.1s}.dl-draft .dl-card:nth-child(3){animation-delay:-2.2s}
-@keyframes dl-bob{50%{transform:translateY(-3px)}}
-.dl-draft .dl-card:active:not(.revealing){transform:translateY(-7px) rotate(-1.2deg) scale(1.03);box-shadow:6px 9px 0 var(--ink)}
+@keyframes dl-bob{50%{translate:0 -3px}}
+.dl-draft .dl-card:active:not(.revealing),.dl-draft .dl-card.tilting{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) scale(1.04);box-shadow:6px 9px 0 var(--ink)}
 .dl-draft .dl-card.rare{animation:dl-bob 3.2s ease-in-out infinite,dl-pulse-rare 2.4s ease-in-out infinite}
 @keyframes dl-pulse-rare{50%{box-shadow:3px 3px 0 var(--ink),0 0 18px 2px var(--rare)}}
 .dl-draft .dl-card.prismatic{animation:dl-bob 3.2s ease-in-out infinite,dl-prism 3s linear infinite}
-@keyframes dl-prism{0%,100%{border-color:#FF4D6D;box-shadow:3px 3px 0 var(--ink),0 0 16px #FF4D6D}20%{border-color:#F4E04D;box-shadow:3px 3px 0 var(--ink),0 0 16px #F4E04D}40%{border-color:#5BE38A;box-shadow:3px 3px 0 var(--ink),0 0 16px #5BE38A}60%{border-color:#3EC1FF;box-shadow:3px 3px 0 var(--ink),0 0 16px #3EC1FF}80%{border-color:#B05CFF;box-shadow:3px 3px 0 var(--ink),0 0 16px #B05CFF}}
+@keyframes dl-prism{0%,100%{border-color:#FF4D6D;box-shadow:3px 3px 0 var(--ink),0 0 16px #FF4D6D}20%{border-color:#FFB547;box-shadow:3px 3px 0 var(--ink),0 0 16px #FFB547}40%{border-color:#5BE38A;box-shadow:3px 3px 0 var(--ink),0 0 16px #5BE38A}60%{border-color:#3EC1FF;box-shadow:3px 3px 0 var(--ink),0 0 16px #3EC1FF}80%{border-color:#B05CFF;box-shadow:3px 3px 0 var(--ink),0 0 16px #B05CFF}}
 .dl-draft .dl-card.prismatic::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 35%,#FFFFFF2E 50%,transparent 65%);background-size:250% 100%;animation:dl-sheen 2.6s ease-in-out infinite}
 @keyframes dl-sheen{0%{background-position:120% 0}60%,100%{background-position:-120% 0}}
+.dl-draft .dl-card::before{content:"";position:absolute;inset:0;pointer-events:none}
+.dl-draft .dl-card.rare::before{background:linear-gradient(105deg,transparent 42%,#FFFFFF24 50%,transparent 58%);background-size:300% 100%;animation:dl-sweep 4.5s ease-in-out infinite}
+@keyframes dl-sweep{0%{background-position:130% 0}45%,100%{background-position:-130% 0}}
+.dl-draft .dl-card.prismatic::before{background:linear-gradient(115deg,#FF4D6D2E,#FFB5472E,#5BE38A2E,#3EC1FF2E,#B05CFF2E,#FF4D6D2E);background-size:300% 300%;mix-blend-mode:screen;animation:dl-holo 5s linear infinite}
+@keyframes dl-holo{to{background-position:300% 300%}}
+.dl-draft .dl-card.mythic::before{background:repeating-linear-gradient(120deg,transparent 0 10px,#FFD27A14 12px,transparent 16px),linear-gradient(135deg,#B05CFF1A,transparent 50%,#FFD27A1A);background-size:200% 200%,100% 100%;mix-blend-mode:screen;animation:dl-foil 3.2s linear infinite}
+@keyframes dl-foil{to{background-position:200% 0,0 0}}
+.dl-draft .pips{display:inline-flex;gap:4px;margin-top:2px}.dl-draft .pips i{width:8px;height:8px;border:2px solid var(--dim);display:inline-block}
+.dl-draft .pips i.on{background:var(--accent);border-color:var(--accent)}.dl-draft .pips i.next{border-color:var(--accent);animation:dl-blink 1s steps(2) infinite}
+.dl-draft .revealing .pips{visibility:hidden}
+/* Calm: the FX button (reduce effects) stills every card finish and motion. */
+.dl-calm .dl-draft .dl-card,.dl-calm .dl-draft .dl-card::before,.dl-calm .dl-draft .dl-card::after,.dl-calm .dl-draft .pips i{animation:none!important}
+.dl-calm .dl-draft .dl-card::before{display:none}
 .dl-draft .dl-card.mythic{animation:dl-bob 3.2s ease-in-out infinite,dl-heat 1.6s ease-in-out infinite}
 @keyframes dl-heat{50%{box-shadow:3px 3px 0 var(--ink),0 0 22px 4px var(--mythic)}}
 .dl-draft .dl-card.mythic::after{content:"";position:absolute;inset:0;pointer-events:none;
@@ -144,7 +168,7 @@ export const TERMINAL_CSS = `
 .dl-vnote{position:absolute;z-index:4;font:26px/1 'Gochi Hand',cursive;color:#F4F1E8;-webkit-text-stroke:0;text-shadow:2px 2px 0 #07060F,-1px -1px 0 #07060F,1px -1px 0 #07060F,-1px 1px 0 #07060F;
   transform:rotate(-5deg);opacity:0;animation:dl-vnote .25s ease-out forwards .22s;pointer-events:none;white-space:nowrap}
 @keyframes dl-vnote{to{opacity:1}}
-@media (prefers-reduced-motion:reduce){.dl-draft .dl-card,.dl-draft .dl-card::after,.dl-stamp,.dl-vnote{animation:none!important}.dl-stamp,.dl-vnote{opacity:1;transform:translate(-50%,-50%) rotate(-12deg)}.dl-vnote{transform:rotate(-5deg)}}
+@media (prefers-reduced-motion:reduce){.dl-draft .dl-card,.dl-draft .dl-card::before,.dl-draft .dl-card::after,.dl-stamp,.dl-vnote{animation:none!important}.dl-stamp,.dl-vnote{opacity:1;transform:translate(-50%,-50%) rotate(-12deg)}.dl-vnote{transform:rotate(-5deg)}}
 @media (prefers-reduced-motion:reduce){.dl,.dl-podbar,.dl-bar.low i,.dl-draft .revealing .dl-ic,.dl-draft .dl-card.lock,.dl-draft .dl-card.pulse{animation:none}}
 .dl-has-frame .dl{border:8px solid transparent;border-image:var(--dl-frame) 8 fill/8px stretch;box-shadow:none;image-rendering:pixelated}
 .dl *{box-sizing:border-box}
@@ -271,10 +295,23 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true, 
       tag.append(pip, h("span", "", el[0].toUpperCase() + el.slice(1)));
       tx.appendChild(tag);
     }
+    const pips = h("span", "pips");
+    pips.setAttribute("aria-label", `Level ${lvl} of 3`);
+    for (const p of pipsFor(lvl)) pips.appendChild(h("i", p));
+    tx.appendChild(pips);
     tx.appendChild(h("span", "line", cardLine(id, lvl)));
     const st = statLines(id, Math.min(3, lvl + 1)); // the stat block: every number behind the rule
     if (st.length) { const box = h("div", "stats"); for (const l of st) box.appendChild(h("span", "", l)); tx.appendChild(box); }
     c.append(cardIcon(id), tx);
+    const tilt = (e) => { // the pressed card leans toward the finger
+      if (revealing || !c.getBoundingClientRect) return;
+      const t = tiltFor(e.clientX, e.clientY, c.getBoundingClientRect());
+      c.style.setProperty?.("--rx", `${t.rx}deg`); c.style.setProperty?.("--ry", `${t.ry}deg`);
+      c.classList.add("tilting");
+    };
+    c.addEventListener("pointerdown", tilt);
+    c.addEventListener("pointermove", (e) => { if (c.classList.contains("tilting")) tilt(e); });
+    for (const type of ["pointerup", "pointercancel", "pointerleave"]) c.addEventListener(type, () => c.classList.remove("tilting"));
     c.addEventListener("click", () => { if (pressed) { pressed = false; return; } choose(id); });
     c.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" && e.key !== " ") return;

@@ -109,6 +109,28 @@ test("icon tiles size from the art: whole-number scales for 24 px and 32 px icon
   assert.deepEqual(got, { src: "x.png", size: 32 });
 });
 
+// Card shine and motion (docs/2026-11-02-item-art-revamp.md §1, after Balatro's editions and card tilt).
+test("level pips: owned levels filled, the level this pick gives marked next", () => {
+  assert.deepEqual(lab.pipsFor(0), ["next", "off", "off"]);
+  assert.deepEqual(lab.pipsFor(1), ["on", "next", "off"]);
+  assert.deepEqual(lab.pipsFor(2), ["on", "on", "next"]);
+  assert.deepEqual(lab.pipsFor(3), ["on", "on", "on"]);
+});
+
+test("a pressed card tilts toward the finger, at most MAX_TILT degrees", () => {
+  const rect = { left: 0, top: 0, width: 200, height: 100 };
+  assert.deepEqual(lab.tiltFor(100, 50, rect), { rx: 0, ry: 0 }, "centre: flat");
+  assert.deepEqual(lab.tiltFor(200, 50, rect), { rx: 0, ry: lab.MAX_TILT }, "right edge: turns right");
+  assert.deepEqual(lab.tiltFor(100, 0, rect), { rx: lab.MAX_TILT, ry: 0 }, "top edge: tips back");
+  assert.deepEqual(lab.tiltFor(900, -900, rect), { rx: lab.MAX_TILT, ry: lab.MAX_TILT }, "clamped");
+});
+
+test("rarity finishes exist, calm mode stills them, and no card colour is danger yellow", () => {
+  const css = lab.TERMINAL_CSS;
+  for (const k of ["dl-sweep", "dl-holo", "dl-foil", ".dl-calm", ".pips"]) assert.ok(css.includes(k), k);
+  assert.ok(!css.includes("#F4E04D"), "danger yellow is for attack warnings only");
+});
+
 test("terminal CSS includes scanlines, comic outline and flicker", () => {
   const css = lab.TERMINAL_CSS;
   assert.match(css, /repeating-linear-gradient/);

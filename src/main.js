@@ -128,6 +128,7 @@ function updateFxBtn() {
   fxBtn.textContent = reduceFx ? "FX-" : "FX";
   fxBtn.title = reduceFx ? "Effects reduced: tap for full effects" : "Reduce effects";
   fxBtn.style.opacity = reduceFx ? "0.45" : "0.9";
+  document.documentElement?.classList?.toggle("dl-calm", reduceFx); // lab.js: stills every card finish and motion
 }
 fxBtn.addEventListener("click", (e) => {
   e.stopPropagation();
