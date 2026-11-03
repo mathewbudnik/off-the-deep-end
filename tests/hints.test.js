@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createStorage } from "../src/storage.js";
-import { HINTS, createHintQueue, HINT_SECONDS, HINT_STALE_SECONDS } from "../src/ui/hints.js";
+import { HINTS, REEL_NOTES, createHintQueue, fightHints, reelNote, HINT_SECONDS, HINT_STALE_SECONDS } from "../src/ui/hints.js";
 import { CHALLENGE_TYPES } from "../src/challenges.js";
 import { createWorld, startTier, update } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
@@ -20,8 +20,44 @@ const fakeRoot = () => {
 const throwing = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
 
 test("every hint kind has a line of at most 60 characters", () => {
-  const kinds = ["pod", "boss", ...CHALLENGE_TYPES.map((t) => "event:" + t)];
+  const kinds = ["pod", "boss", ...CHALLENGE_TYPES.map((t) => "event:" + t), "meter", "status:rupture", "status:toxin", "layerBreak"];
   for (const k of kinds) assert.ok(HINTS[k] && HINTS[k].length <= 60, k);
+  for (const k of ["pip", "reroll"]) assert.ok(REEL_NOTES[k] && REEL_NOTES[k].length <= 60, k);
+  for (const l of [...Object.values(HINTS), ...Object.values(REEL_NOTES)]) assert.doesNotMatch(l, /\b(best|synergy|combo|strongest|recommended|pair with)\b/i, l);
+});
+
+// Flow design §3: first sightings, read from the frame's world before main.js drains its events.
+test("fightHints names a filling meter, each status that goes off and a layer break", () => {
+  const w = (enemies, status = [], layerBreak = []) => ({ enemies, events: { status, layerBreak } });
+  assert.deepEqual(fightHints(w([{ meters: { rupture: { v: 0 } } }])), []);
+  assert.deepEqual(fightHints(w([{ meters: { rupture: { v: 12 } } }])), ["meter"]);
+  assert.deepEqual(fightHints(w([], [{ kind: "toxin" }, { kind: "toxin" }, { kind: "rupture" }])), ["status:toxin", "status:rupture"]);
+  assert.deepEqual(fightHints(w([], [], [{ layer: 0 }])), ["layerBreak"]);
+});
+
+test("a hint waits out a boss attack and shows once the attack ends", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  let busy = true;
+  const root = fakeRoot(), q = createHintQueue(root, createStorage({ getItem: () => null, setItem() {} }), () => busy);
+  q.push("layerBreak");
+  q.poke();
+  assert.equal(root.shown.length, 0, "held during the attack");
+  busy = false;
+  q.poke();
+  assert.equal(root.shown.length, 1);
+  assert.equal(root.shown[0].textContent, HINTS.layerBreak);
+  q.destroy();
+});
+
+test("the reel explains the level squares when an owned item is offered, else the reroll, once each", () => {
+  const seen = new Set(), has = (k) => seen.has(k);
+  const owned = new Map([["daisy-zapper", 1]]);
+  assert.equal(reelNote({ offers: ["rage-juice", "toxic-drool"], owned, rerolls: 0 }, has), null);
+  assert.equal(reelNote({ offers: ["rage-juice", "daisy-zapper"], owned, rerolls: 2 }, has), "pip");
+  seen.add("pip");
+  assert.equal(reelNote({ offers: ["rage-juice", "daisy-zapper"], owned, rerolls: 2 }, has), "reroll");
+  seen.add("reroll");
+  assert.equal(reelNote({ offers: ["rage-juice", "daisy-zapper"], owned, rerolls: 2 }, has), null);
 });
 
 test("a kind is shown once and never again with the same storage", async (t) => {

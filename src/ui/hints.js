@@ -20,20 +20,48 @@ export const HINTS = {
   "event:keepAway": "Keep enemies off the drone",
   "event:elite": "Elites hit hard. Focus it down",
   "event:vent": "The vent slows you. Swim out of it",
+  // First sightings of a system (flow design §3): what it is, once, never what to pick.
+  meter: "Hits fill a foe's meter. A full meter sets it off",
+  "status:rupture": "Rupture: a full meter tears off a chunk of health",
+  "status:toxin": "Toxin: a full meter poisons, then puffs on foes nearby",
+  layerBreak: "Layer down. The boss speeds up and calls in grunts",
 };
+
+// Reel lines: a caption under the reel title (the toast sits under menus), once each, never on a card.
+export const REEL_NOTES = {
+  pip: "The squares are an item's level. One you own goes up",
+  reroll: "Reroll deals three new cards of the same rarity",
+};
+// Which reel line to show, if any: the level squares when an offer is already owned, else the reroll when one is on offer.
+export function reelNote({ offers, owned, rerolls = 0 }, seen) {
+  if (!seen("pip") && offers.some((id) => (owned.get(id) || 0) > 0)) return "pip";
+  if (!seen("reroll") && rerolls > 0 && offers.length) return "reroll";
+  return null;
+}
+
+// The first-sighting kinds this frame's world shows: a filling status meter, a status going off, a boss layer breaking.
+// Reads the events before main.js drains them; UI only, never touches the sim.
+export function fightHints(world) {
+  const out = [];
+  if (world.enemies.some((e) => e.meters && Object.values(e.meters).some((m) => m.v > 0))) out.push("meter");
+  for (const st of world.events.status ?? []) if (!out.includes("status:" + st.kind)) out.push("status:" + st.kind);
+  if (world.events.layerBreak?.length) out.push("layerBreak");
+  return out;
+}
 for (const t of CHALLENGE_TYPES) if (!HINTS["event:" + t]) throw new Error("missing hint for " + t);
 
 // z-index 0 keeps the toast under the .dl overlays (z-index 1 in lab.js): it never covers a pick screen's cards.
 const STYLE = `position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:92%;box-sizing:border-box;padding:6px 10px;
   font:400 17px/1.15 ${TEXT_FONT};font-variant-ligatures:none;color:#e8f4f0;background:rgba(10,24,32,.85);border:2px solid #0a1820;text-align:center;pointer-events:none;z-index:0`;
 
-export function createHintQueue(root, storage) {
+// hold(): while true (a boss attack is on), the next toast waits; poke() (each frame) shows it once the hold ends.
+export function createHintQueue(root, storage, hold = () => false) {
   const pending = [];
   let current = null, el = null, timer = null, dead = false;
 
   function next() {
     while (pending.length && Date.now() - pending[0].at > HINT_STALE_SECONDS * 1000) pending.shift();
-    if (dead || current || !pending.length) return;
+    if (dead || current || !pending.length || hold()) return;
     current = pending.shift().kind;
     storage.markHint(current);
     el = (root.ownerDocument ?? document).createElement("div");
@@ -50,6 +78,7 @@ export function createHintQueue(root, storage) {
       pending.push({ kind, at: Date.now() });
       next();
     },
+    poke: () => next(),
     clear() {
       pending.length = 0;
       if (timer) clearTimeout(timer);

@@ -28,7 +28,7 @@ There are three hard cuts: the vanish, the reel appearing, and the new tier appe
 
 **Not changed:** game logic, timings and balance. It is drawing only.
 
-## 3. Slice T2: onboarding without the flood (next; proposal)
+## 3. Slice T2: onboarding without the flood (built; waiting on a fresh-player playtest)
 
 **Borrowed from:**
 - **Hades.** It switches its systems on over the first runs. Many things are hidden until the run where they first matter, and each arrives with one line from a character.
@@ -47,5 +47,12 @@ There are three hard cuts: the vanish, the reel appearing, and the new tier appe
    - the first reroll;
    - the first boss layer break.
 4. **One idea at a time.** First-time lines queue instead of stacking, and they are held back during attacks and while a card is open.
+
+**As built:**
+- **First dive** = no history for any other day. The briefing shows DIVE #n, subject vs specimen, the strain name, the Gun of the Day and DIVE. A SPECIMEN FILE button opens the layers, WEAK TO and the reel pips (`showBriefing(..., { firstDive })`).
+- **The layer line** is off every card (starter draft, reels, pods, rewards, tooltip) until a past dive cleared or reached the boss tier, or this run reaches it (`statLines(id, level, { layers })`).
+- **Fight lines**, once each, through the hint toast: a filling meter, the first rupture, the first toxin, the first layer break (`fightHints(world)`). They wait while the boss is mid-attack (`e.busy`); a line that waits past the stale limit shows on a later dive instead.
+- **Reel lines**, once each, as a caption under the reel title, never on a card: the level squares (when an owned item is offered), then the reroll (`reelNote`).
+- Not in the tutorial tank, which has its own notes.
 
 **Gate:** a playtest by someone who has never seen the game. Before T2 ships, note every moment they ask "what is that?" and every time a tip appears when they did not need it.

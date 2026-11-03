@@ -6,7 +6,8 @@
 import { dayKey } from "./rng.js";
 import { createGame } from "./game.js";
 import { createStorage } from "./storage.js";
-import { createHintQueue } from "./ui/hints.js";
+import { createHintQueue, fightHints, reelNote, REEL_NOTES } from "./ui/hints.js";
+import { FINAL_TIER } from "./waves.js";
 import { createInput } from "./input.js";
 import { computeView, draw, drawStick, heartsRow } from "./render/draw.js";
 import { NumberPool, showNumber } from "./render/numbers.js";
@@ -63,7 +64,16 @@ if (!practice && !tutorial) loadRarity(key).then((t) => {
   if (a) { game.result.anomaly = a; storage.saveResult(key, game.result); storage.recordDive(game.result); }
   if (RARITY_VIEWS.has(labView)) { shown = null; sync(); }
 });
-const hints = createHintQueue(document.getElementById("ui"), storage);
+const hints = createHintQueue(document.getElementById("ui"), storage, () => !!game.world?.enemies.some((e) => e.busy)); // a toast waits out a boss attack
+// Onboarding (flow design §3): the first dive's briefing is short, and the layer line on cards waits until the player has met a boss.
+const firstDive = () => !storage.history().some((r) => r.key !== key);
+const metBoss = () => storage.history().some((r) => r.cleared || r.tierReached >= FINAL_TIER) || (game.world?.tier ?? 0) >= FINAL_TIER;
+// One reel line at a time, once each (the level squares, then the reroll); never on a card, never in the tutorial tank.
+function reelOpts(offers, rerolls = 0) {
+  const kind = tutorial ? null : reelNote({ offers, owned: game.owned, rerolls }, storage.hintSeen);
+  if (kind) storage.markHint(kind);
+  return { layers: metBoss(), note: kind && REEL_NOTES[kind] };
+}
 const music = createMusic("audio/theme.m4a");
 
 // Optional art: sprites appear as they load; UI frame/button/tile art is applied once all sheets are in.
@@ -200,16 +210,16 @@ function sync() {
   } else if (shown === "report") {
     screen = showReport();
   } else if (shown === "briefing") {
-    screen = showBriefing(ui, game.day, () => { game.dive(); sync(); });
+    screen = showBriefing(ui, game.day, () => { game.dive(); sync(); }, { firstDive: firstDive() });
   } else if (shown === "lab") {
-    screen = showLab(ui, game.day, (id) => { game.release(id); flashHero(); sync(); startLoop(); });
+    screen = showLab(ui, game.day, (id) => { game.release(id); flashHero(); sync(); startLoop(); }, { layers: metBoss() });
   } else if (shown === "reel") {
     const reroll = { left: game.rerolls, onReroll: () => { game.reroll(); shown = null; sync(); } }; // shown = null: redraw the reel screen
-    screen = showReel(ui, { offers: game.reelOffers, owned: game.owned, title: `TIER ${game.world.tier} CLEAR`, reroll }, (id) => { game.takeReel(id); flashHero(); sync(); });
+    screen = showReel(ui, { offers: game.reelOffers, owned: game.owned, title: `TIER ${game.world.tier} CLEAR`, reroll, ...reelOpts(game.reelOffers, game.rerolls) },(id) => { game.takeReel(id); flashHero(); sync(); });
   } else if (shown === "pick") {
-    screen = showReel(ui, { offers: game.world.pendingPick.offers, owned: game.owned, title: game.world.pendingPick.source === "event" ? "BONUS PICK" : "SUPPLY POD" }, (id) => { game.takePick(id); flashHero(); sync(); });
+    screen = showReel(ui, { offers: game.world.pendingPick.offers, owned: game.owned, title: game.world.pendingPick.source === "event" ? "BONUS PICK" : "SUPPLY POD", ...reelOpts(game.world.pendingPick.offers) },(id) => { game.takePick(id); flashHero(); sync(); });
   } else if (shown === "reward") {
-    screen = showReel(ui, { offers: game.rewardOffers, owned: game.owned, title: "BOSS DOWN" }, (id) => { game.takeReward(id); flashHero(); sync(); });
+    screen = showReel(ui, { offers: game.rewardOffers, owned: game.owned, title: "BOSS DOWN", ...reelOpts(game.rewardOffers) },(id) => { game.takeReward(id); flashHero(); sync(); });
   } else if (shown === "finalChoice") {
     screen = showFinalChoice(ui, (cont) => { game.chooseEndless(cont); sync(); });
   } else if (shown === "result") {
@@ -349,6 +359,8 @@ function frame(dt) {
   if (w.events.damage.some((ev) => ev.crit)) playCrit(); // one combat sound per frame: crit over kill over hit
   else if (w.events.kills.length) playKill();
   else if (w.events.damage.some((ev) => ev.amount > 0 && !ev.tick)) playHit();
+  if (!tutorial) for (const k of fightHints(w)) hints.push(k); // read before fxEvents drains the status events and before layerBreak is cleared
+  hints.poke(); // a toast held by a boss attack shows once it ends
   fxEvents(fx, w);
   w.events.heal.length = 0;
   for (const ev of w.events.damage) if (showNumber(ev, reduceFx)) pool.spawn(ev);

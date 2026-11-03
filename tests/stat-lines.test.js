@@ -38,3 +38,9 @@ test("an element item states what its element does to boss layers, as a number",
   assert.match(text("toxic-drool"), /Radiation: x1\.5 damage to Plating layers/);
   assert.doesNotMatch(text("rage-juice"), /layers/, "kinetic items have no layer line");
 });
+
+test("before the player has met a boss, the layer line is left out and the rest stays", () => {
+  const lines = statLines("daisy-zapper", 1, { layers: false });
+  assert.ok(!lines.some((l) => /layers/.test(l)));
+  assert.deepEqual(lines, statLines("daisy-zapper", 1).filter((l) => !/layers/.test(l)));
+});

@@ -294,11 +294,12 @@ const HOOK_STATS = {
 };
 const strongLayer = (el) => Object.values(LAYERS).find((layer) => calculateDamage(el, layer, 1).isStrong);
 
-export function statLines(id, level = 1) {
+// layers: false leaves out the element-against-layer line until the player has met a boss (flow design §3).
+export function statLines(id, level = 1, { layers = true } = {}) {
   const a = getAugment(id), out = [];
   for (const h of a.hooks || []) out.push(...(HOOK_STATS[h.effect]?.(h, level) ?? []));
   if (a.requires) out.push(`Offered once you own ${a.requires.map((r) => getAugment(r).name).join(" or ")}`);
-  const el = AUGMENT_ELEMENT_MAP[id], layer = el && el !== ELEMENTS.KINETIC && strongLayer(el);
+  const el = AUGMENT_ELEMENT_MAP[id], layer = layers && el && el !== ELEMENTS.KINETIC && strongLayer(el);
   if (layer) out.push(`${cap(el)}: x${LAYER_STRONG} damage to ${cap(layer)} layers`);
   return out;
 }

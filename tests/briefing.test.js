@@ -19,14 +19,14 @@ class Element extends EventTarget {
   getAttribute(k) { return this.attrs.get(k) ?? null; }
   all(pred) { return this.children.flatMap((c) => [...(pred(c) ? [c] : []), ...c.all(pred)]); }
 }
-function setup(t, key = "2026-10-27") {
+function setup(t, key = "2026-10-27", opts) {
   const prev = Object.getOwnPropertyDescriptor(globalThis, "document");
   const head = new Element("head");
   const document = { head, getElementById: () => null, createElement: (tag) => new Element(tag), createElementNS: (_ns, tag) => new Element(tag) };
   Object.defineProperty(globalThis, "document", { configurable: true, value: document, writable: true });
   t.after(() => { if (prev) Object.defineProperty(globalThis, "document", prev); else delete globalThis.document; });
   const root = new Element("main"), taps = [];
-  const view = showBriefing(root, buildDay(key), () => taps.push(1));
+  const view = showBriefing(root, buildDay(key), () => taps.push(1), opts);
   t.after(() => view.destroy());
   return { root, taps, view };
 }
@@ -45,6 +45,19 @@ test("briefing shows DIVE #n, subject vs ? specimen, the strain and its layers, 
   assert.equal(root.textContent, `DIVE #8SUBJECTVS?SPECIMEN${STRAIN_NAMES[strain]}${layers}WEAK TO${names}REELSGUN OF THE DAYDART GUNSteady dartsDIVE`);
   assert.equal(root.all((e) => e.tagName === "button").length, 1);
   assert.equal(root.all((e) => e.tagName === "canvas" || e.tagName === "img").length, 0, "no boss picture");
+});
+
+test("the first dive's briefing shows the name and the gun; SPECIMEN FILE opens the layers, weaknesses and reels", (t) => {
+  const { root, taps } = setup(t, "2026-11-03", { firstDive: true });
+  const strain = bossForDay("2026-11-03");
+  const names = weakElements(strain).flat().map((e) => e.toUpperCase()).join("");
+  const layers = BOSS_LAYERS[strain].map((l) => l.toUpperCase()).join("›");
+  assert.equal(root.textContent, `DIVE #8SUBJECTVS?SPECIMEN${STRAIN_NAMES[strain]}SPECIMEN FILEGUN OF THE DAYDART GUNSteady dartsDIVE`);
+  const file = root.all((e) => e.tagName === "button" && e.textContent === "SPECIMEN FILE")[0];
+  file.dispatchEvent(new Event("click"));
+  assert.equal(root.textContent, `DIVE #8SUBJECTVS?SPECIMEN${STRAIN_NAMES[strain]}${layers}WEAK TO${names}REELSGUN OF THE DAYDART GUNSteady dartsDIVE`);
+  assert.equal(root.all((e) => e.tagName === "button").length, 1, "only DIVE is left");
+  assert.equal(taps.length, 0, "opening the file never starts the dive");
 });
 
 test("weakElements follows calculateDamage isStrong per layer, in layer order, de-duplicated", () => {

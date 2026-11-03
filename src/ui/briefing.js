@@ -61,6 +61,7 @@ const CSS = `
 .dl-brief{position:relative;overflow:hidden}
 .dl-brief > *{position:relative;z-index:1}
 .dl-brief-vs{display:flex;align-items:center;gap:18px}
+.dl-brief-file{display:flex;flex-direction:column;align-items:center;gap:18px}
 .dl-brief-who{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:15px;color:${PALETTE.term.dim};letter-spacing:.08em}
 .dl-brief-hero{width:96px;height:96px;background-repeat:no-repeat;image-rendering:pixelated;animation:dl-brief-bob 2.4s ease-in-out infinite}
 @keyframes dl-brief-bob{50%{transform:translateY(-4px)}}
@@ -106,7 +107,7 @@ function bubbles(box) {
   }
 }
 
-export function showBriefing(root, day, onDive) {
+export function showBriefing(root, day, onDive, { firstDive = false } = {}) {
   ensureStyle();
   if (!document.getElementById?.("dl-brief-style")) {
     const s = h("style"); s.id = "dl-brief-style"; s.textContent = CSS;
@@ -129,7 +130,14 @@ export function showBriefing(root, day, onDive) {
   reels.appendChild(h("span", "", "REELS"));
   (day.reelTiers ?? []).forEach((tier, i) => { const p = h("i", `dl-brief-pip ${tier}`); p.setAttribute("aria-label", `Reel ${i + 1}: ${tier}`); reels.appendChild(p); });
   bubbles(box);
-  box.append(h("div", "dl-title", `DIVE #${diveNumber(day.key)}`), vs, h("div", "dl-title", STRAIN_NAMES[strain]), layers, weak, reels, gunCard(day.weapon), btn);
+  // First dive (Hades-style, flow design §3): name and gun only; the layers, weaknesses and reels wait behind SPECIMEN FILE.
+  const file = h("div", "dl-brief-file");
+  if (firstDive) {
+    const open = h("button", "dl-btn alt", "SPECIMEN FILE");
+    open.addEventListener("click", () => { open.remove(); file.append(layers, weak, reels); });
+    file.appendChild(open);
+  } else file.append(layers, weak, reels);
+  box.append(h("div", "dl-title", `DIVE #${diveNumber(day.key)}`), vs, h("div", "dl-title", STRAIN_NAMES[strain]), file, gunCard(day.weapon), btn);
   root.appendChild(box);
   return { destroy: () => box.remove() };
 }

@@ -179,6 +179,7 @@ export const TERMINAL_CSS = `
 .dl-bar.low i{background:var(--accent);animation:dl-blink .5s ease-in-out infinite}
 @keyframes dl-blink{50%{opacity:.45}}
 .dl-hint{text-align:center;color:var(--dim);font-size:12px}
+.dl-note{text-align:center;color:var(--fg);font-size:16px;margin:-4px 16px 6px}
 .dl-ic{display:inline-flex;align-items:center;justify-content:center;flex:none;border:3px solid var(--common);border-radius:0;background:${PALETTE.world.abyss} var(--tile,none) center/100% 100% no-repeat;
   image-rendering:pixelated;line-height:1;text-shadow:none;-webkit-text-stroke:0}
 .dl-ic.s1{width:32px;height:32px;font-size:18px}.dl-ic.s2{width:60px;height:60px;font-size:30px}.dl-ic.s3{width:84px;height:84px;font-size:44px}
@@ -251,7 +252,8 @@ export const LONG_PRESS_MS = 450;
 // One reel for every pick (opening draft, between floors, endless reward). Cards spin, lock left to right, one tap picks.
 // The middle card pulses PULSE_MS after the last lock and is auto-picked at AUTO_MS (unless autoPick is false: the opening draft must not spend the day's attempt without a tap).
 // With no offers: one Continue button. `reroll` ({ left, onReroll }) adds a reroll button (between-floor reels only).
-export function showReel(root, { offers, owned, title, labels, autoPick = true, reroll = null }, onPick) {
+// `layers: false` leaves the element-against-layer stat line off (a new player); `note` is a one-time line under the title, never on a card.
+export function showReel(root, { offers, owned, title, labels, autoPick = true, reroll = null, layers = true, note = null }, onPick) {
   ensureStyle();
   let done = false;
   let revealing = offers.length > 0 && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -261,7 +263,7 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true, 
 
   const screen = h("div", "dl dl-lab");
   const grid = h("div", "dl-draft");
-  screen.append(h("div", "dl-title", title), grid);
+  screen.append(h("div", "dl-title", title), ...(note ? [h("div", "dl-note", note)] : []), grid);
   root.appendChild(screen);
 
   const hideTip = () => {
@@ -275,7 +277,7 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true, 
     disarmAuto(); // the auto-pick waits while the tooltip is open
     const have = owned.get(id) || 0;
     const levels = [1, 2, 3].map((l) => `Lv${l}${l === have ? " (yours)" : ""}: ${effectLine(id, l)}`); // the real rule at every level
-    tip = h("div", "dl-tip", [...levels, ...statLines(id, Math.max(1, have)), AUGMENT_COPY[id]?.flavor].filter(Boolean).join("\n"));
+    tip = h("div", "dl-tip", [...levels, ...statLines(id, Math.max(1, have), { layers }), AUGMENT_COPY[id]?.flavor].filter(Boolean).join("\n"));
     screen.appendChild(tip);
   };
 
@@ -300,7 +302,7 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true, 
     for (const p of pipsFor(lvl)) pips.appendChild(h("i", p));
     tx.appendChild(pips);
     tx.appendChild(h("span", "line", cardLine(id, lvl)));
-    const st = statLines(id, Math.min(3, lvl + 1)); // the stat block: every number behind the rule
+    const st = statLines(id, Math.min(3, lvl + 1), { layers }); // the stat block: every number behind the rule
     if (st.length) { const box = h("div", "stats"); for (const l of st) box.appendChild(h("span", "", l)); tx.appendChild(box); }
     c.append(cardIcon(id), tx);
     const tilt = (e) => { // the pressed card leans toward the finger
@@ -435,6 +437,6 @@ export const drVNote = (id) => {
 export const PICK_MS = 650; // the stamp and the note before the pick goes through
 
 // Opening draft: day.draft on the shared reel; onRelease(id).
-export function showLab(root, day, onRelease) {
-  return showReel(root, { offers: day.draft, owned: new Map(), title: "Pick your starter", labels: DRAFT_LABELS, autoPick: false }, onRelease);
+export function showLab(root, day, onRelease, { layers = true } = {}) {
+  return showReel(root, { offers: day.draft, owned: new Map(), title: "Pick your starter", labels: DRAFT_LABELS, autoPick: false, layers }, onRelease);
 }
