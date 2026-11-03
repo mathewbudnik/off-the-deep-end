@@ -53,7 +53,7 @@ Grades: **A** ship-ready, **B** good with known gaps, **C** works but doesn't ca
 - ~~Gap: the gun barely matters (darts 7% of damage).~~ **Corrected 2026-11-03:** that was a counting error. The report filed shotgun pellets 2–6 and the rifle's non-proc shots under "hook". With every gun projectile tagged (`gun: true` on damage events), the gun does 68% of damage on shotgun days and 34–36% on pistol and rifle days (90 days, first-card bot).
 - Gap: dash items were called weak (Mathew); V2 raised them, but nobody has tested it on a phone.
 
-### 3.2 Enemies — **C**
+### 3.2 Enemies — **C → C+** (cycle 3: first-sighting lines, tinted placeholders; real sprites still needed)
 - Good: 7 types with distinct behaviours (swarmer, runner, lunger, spitter, eel, puffer, marked).
 - Gap: several share sprites (spitter draws as runner, eel as lunger, puffer as swarmer), so behaviours don't read (P4).
 - Gap: there's no introduction beat. A new enemy type just appears among others.
@@ -64,7 +64,7 @@ Grades: **A** ship-ready, **B** good with known gaps, **C** works but doesn't ca
 - Gap: "Floor 6 is the whole game": 49 of 72 bot deaths happen there. Tiers 1 to 5 risk feeling like a waiting room.
 - Gap: Hive Mother and Prism Core don't yet have hand-made attack patterns like the Warden's.
 
-### 3.4 Weapons — **C**
+### 3.4 Weapons — **C → B−** (cycle 2: shotgun and rifle range identity; pistol still flat)
 - Four guns (dart, pistol, rifle, shotgun), one per day.
 - Gap: guns differ in numbers, not in how you move. The best weapon designs (Enter the Gungeon, Nuclear Throne) change your positioning: shotgun pulls you in, rifle keeps you out.
 - Gap: the gun's share swings by weapon (shotgun 68% vs pistol and rifle about 35%), because only the first pellet procs items. A shotgun day is a gun day; a rifle day is an item day. That may be good identity, or an imbalance; the playtest decides.
@@ -75,7 +75,7 @@ Grades: **A** ship-ready, **B** good with known gaps, **C** works but doesn't ca
 - Gap: many items are stat bumps you can't see on screen (P5).
 - Gap: naming drifts. The code says augment, the intake says mutation, the docs say item.
 
-### 3.6 Onboarding and difficulty for different players — **C** (T2 in progress)
+### 3.6 Onboarding and difficulty for different players — **C → B−** (cycle 1 + T2; difficulty levels untouched)
 - Good: intake, a coached first dive, the tank tutorial, first-time hints, T2 under way (lighter briefing, layer line hidden until the first boss, first-time lines).
 - Gap: one difficulty for everyone. A daily game must work for a once-a-day casual and a min-maxer alike.
 - Borrow:
@@ -87,7 +87,7 @@ Grades: **A** ship-ready, **B** good with known gaps, **C** works but doesn't ca
   - **Regular (day 4–30):** wants to beat the boss. Needs: readable boss patterns, builds that feel different, the autopsy telling them why.
   - **Expert (cleared once):** wants mastery and bragging rights. Needs: endless depth, clear time, a harder modifier, every number available.
 
-### 3.7 Sound — **C**
+### 3.7 Sound — **C → B−** (cycle 4: clear sting, boss wind-up, level-up, heartbeat; one music track)
 - Good: a music track with ducking, synthesized hit/kill/crit/hurt/boom/dash/layer-break/shoot sounds, reel ticks and lock chimes.
 - Gap: one theme for every state. No boss music, no tier-clear sting, no low-health tension.
 - Gap: enemies make no sound; there are no audio telegraphs for boss attacks (P3, P4).
@@ -98,7 +98,7 @@ Grades: **A** ship-ready, **B** good with known gaps, **C** works but doesn't ca
 - Gap: quality varies between assets (Mathew: "pretty mediocre" animations); several enemies share sprites; item icons lack detail.
 - Gap: screens use different layouts and type sizes (P9). There is no single UI kit.
 
-### 3.9 Daily loop, result and sharing — **B**
+### 3.9 Daily loop, result and sharing — **B → B+** (cycle 1: a truthful autopsy; cycle 8: streak and countdown)
 - Good: one attempt a day, dive number, specimen file and Anomaly rarity, share card, autopsy, archive.
 - Gap: the reason to return tomorrow is weak in the result screen itself. Wordle shows a streak and a countdown; Spelunky Daily shows your rank.
 
@@ -164,3 +164,16 @@ After cycle 8, the loop restarts from the lowest grade.
 - Is eight systems too many even when staggered? Cycle 1 may propose cutting or merging some (for example folding status meters into reactions).
 - Should the gun of the day stay one-per-day, or become the first pick (Brotato's character choice)?
 - Does an assist mode belong in a one-attempt daily? Spelunky says no; Celeste says yes. Cycle 6 tests both.
+- **New (cycle 2):** the "median items 6–10" balance bound sits at exactly 10, so every survival-side change tips it to 11. Keep it, or re-baseline it the way the synergy floor was on 2026-11-01? Cycles 5 and 6 wait on this.
+
+## 6. Loop log
+
+| Date | Cycle | Note | Commits | Grades |
+|---|---|---|---|---|
+| 2026-11-03 | 1: onboarding | `docs/cycles/2026-11-03-cycle-1-onboarding.md` | `c7e84ad` `41fc488` `f7460ed` (T2) `349952d` | onboarding C → B− |
+| 2026-11-03 | 2: guns | `docs/cycles/2026-11-03-cycle-2-guns.md` | `bb52e79` `545afde` `9f98218` | weapons C → B− |
+| 2026-11-03 | 3: enemies | `docs/cycles/2026-11-03-cycle-3-enemies.md` | `deaee5b` | enemies C → C+ |
+| 2026-11-03 | 4: sound | `docs/cycles/2026-11-03-cycle-4-sound.md` | `0613a37` | sound C → B− |
+| 2026-11-03 | 8: tomorrow | `docs/cycles/2026-11-03-cycle-8-tomorrow.md` | `b9acbbc` | daily loop B → B+ |
+
+Cycles 5 and 6 wait on the items-bound question above. Cycle 7 (art and UI kit) is next.
