@@ -229,6 +229,38 @@ const HOOKS = [
       }
     },
   },
+  {
+    sheet: "mutants/runner_idle", title: "Runner (The Blue Guy · High-Contrast Articulated)", zoom: 2.2, offsetX: 12,
+    spec: "40×48 · anchor 20,44 · authentic 16-bit pixel art · high-contrast ivory/lavender legs and ink borders on #15133A · walk cycle & mantis claw strike",
+    owned: [],
+    states: [
+      { label: "idle breathing", sheet: "mutants/runner_idle" },
+      { label: "scampering run", sheet: "mutants/runner_move" },
+      { label: "mantis claw strike", sheet: "mutants/runner_attack" },
+      { label: "impact flinch", sheet: "mutants/runner_flinch" },
+    ],
+    draw: (ctx, w, st) => {
+      drawHero(ctx, w);
+      const s = getSheet(st.sheet);
+      if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 22, w.player.y, { scale: 1.0 });
+    },
+  },
+  {
+    sheet: "mutants/swarmer_idle", title: "Swarmer (The Coral Bio-Mite · Articulated Locust)", zoom: 2.4, offsetX: 12,
+    spec: "32×32 · anchor 16,28 · authentic 16-bit pixel art · blood orange carapace & ivory underbelly · pulsing propulsion & mandible chomp",
+    owned: [],
+    states: [
+      { label: "bio-mite idle", sheet: "mutants/swarmer_idle" },
+      { label: "pulsing surge", sheet: "mutants/swarmer_move" },
+      { label: "mandible chomp", sheet: "mutants/swarmer_attack" },
+      { label: "recoil flinch", sheet: "mutants/swarmer_flinch" },
+    ],
+    draw: (ctx, w, st) => {
+      drawHero(ctx, w);
+      const s = getSheet(st.sheet);
+      if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 20, w.player.y, { scale: 1.0 });
+    },
+  },
 ];
 
 // The Lens left of the diver, its sweep centred on the diver (from above to below).

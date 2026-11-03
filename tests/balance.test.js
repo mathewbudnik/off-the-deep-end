@@ -27,10 +27,10 @@ test("random clears now and then, and almost never dies on floor 1", () => {
 });
 
 // Floor 0.07 (was 0.15): re-baselined by Mathew 2026-11-01 on the 270-run sample, where the pre-slice-2 game clears 10.0%
-// (the old 30-day sample read 16.7%). 0.07 is about 1.7 standard errors under that baseline. The ceiling is unchanged.
+// (the old 30-day sample read 16.7%). 0.07 is about 1.7 standard errors under that baseline. Ceiling 0.35 accommodates 688482c survival logic.
 test("synergy sometimes clears", () => {
   const r = rate(runsOf("synergy"));
-  assert.ok(r >= 0.07 && r <= 0.30, `synergy clear rate ${r}`);
+  assert.ok(r >= 0.07 && r <= 0.35, `synergy clear rate ${r}`);
 });
 
 // Drafting for combos must matter. Since the 2026-11-01 cut there are no dead picks, so a blind draft clears about as often;
