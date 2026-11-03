@@ -81,7 +81,7 @@ test("report for an old saved result without new fields (Review Focus 2)", () =>
   assert.equal(m.anomaly, null);
   assert.deepEqual(m.layers.map((l) => l.state), ["resisted", "not reached", "not reached"]);
   assert.deepEqual(m.header, { dive: 8, label: "Dive 008", date: "28 Oct", subject: "0427" });
-  assert.deepEqual(m.fields[0], ["Cause", "Floor 4 of 6"]);
+  assert.deepEqual(m.fields[0], ["Cause", "Tier 4 of 6"]);
   assert.match(m.margin, /^needed [a-z]+ for the [a-z]+$/);
   assert.deepEqual(m.reactions, []);
 });

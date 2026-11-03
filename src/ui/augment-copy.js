@@ -230,7 +230,7 @@ const HOOK_FORMAT = {
   spray: (h) => ["A rupture flings rivets that build ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), " rupture"), " on every foe nearby"],
   expose: (h) => ["After a rupture or toxin triggers, the foe takes ", pctOf((f) => h.mult * f), ` more damage for ${h.dur}s`],
 };
-const PER_UNIT = { kill: ["kill", "kills"], tier: ["floor survived", "floors"], level: ["level", "levels"] };
+const PER_UNIT = { kill: ["kill", "kills"], tier: ["tier survived", "tiers"], level: ["level", "levels"] };
 
 function tokens(a) {
   if (a.kind === "stat") return statTokens(a.stats);

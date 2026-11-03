@@ -74,7 +74,7 @@ export function shareText(result) {
   const line = a ? `\nAnomaly class ${["I", "II", "III", "IV", "V"][a.cls - 1]} · 1 in ${a.oneIn.toLocaleString("en-US")}` : "";
   if (result.cleared) return solvedText(result) + line;
   const n = result.build.length;
-  return `DAILY LAB #${result.dive ?? result.key} · TERMINATED\nFloor ${result.tierReached} of ${FINAL_TIER}  ${floorBar(result.tierReached)}\nBuild: ${n ? `${n} mutation${n === 1 ? "" : "s"}` : "no mutations"}${line}`;
+  return `DAILY LAB #${result.dive ?? result.key} · TERMINATED\nTier ${result.tierReached} of ${FINAL_TIER}  ${floorBar(result.tierReached)}\nBuild: ${n ? `${n} mutation${n === 1 ? "" : "s"}` : "no mutations"}${line}`;
 }
 
 // Each boss layer with the drafted elements that beat it (empty: the layer resisted the whole build).
@@ -146,7 +146,7 @@ export function reportModel(result, { subject, table = null } = {}) {
     header: { dive: result.practice ? null : result.dive ?? null, label: result.practice ? "Practice dive" : `Dive ${String(result.dive ?? "").padStart(3, "0")}`, date: `${Number(d)} ${MONTHS[Number(m) - 1]}`, subject },
     strain: STRAIN_NAMES[bossForDay(result.key)],
     fields: [
-      result.cleared ? ["Outcome", "Specimen down"] : ["Cause", `Floor ${Math.min(result.tierReached, FINAL_TIER)} of ${FINAL_TIER}`],
+      result.cleared ? ["Outcome", "Specimen down"] : ["Cause", `Tier ${Math.min(result.tierReached, FINAL_TIER)} of ${FINAL_TIER}`],
       ["Time in water", formatTime(st.time ?? result.clearTime ?? 0)],
       ...(result.endless ? [["Endless survived", `${formatTime(result.endless.time ?? st.endlessTime ?? (st.time - (result.clearTime ?? 0)))} · Tier ${result.endless.tier}`]] : []),
       ["Confirmed kills", st.kills != null ? String(st.kills) : "–"],

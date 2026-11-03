@@ -13,7 +13,7 @@ test("card model carries no build, reaction or counter names", () => {
 test("card fields for a floor-4 death", () => {
   const m = cardModel(loss, { subject: "0427", table: null });
   assert.deepEqual(m.log, ["clear", "clear", "clear", "died", "none", "none"]);
-  assert.equal(m.outcome, "Floor 4 of 6");
+  assert.equal(m.outcome, "Tier 4 of 6");
   assert.equal(m.layers, "1 of 3");
   assert.equal(m.time, "2:31");
   assert.equal(m.gun, "Plasma rifle");

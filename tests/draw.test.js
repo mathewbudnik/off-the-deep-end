@@ -94,14 +94,14 @@ test("challengeHudText gives the right title and ring for each type", () => {
   assert.equal(challengeHudText(v), null);
 });
 
-test("HUD shows ENDLESS · Tier 10 in endless", () => {
+test("HUD shows ENDLESS · TIER 10 in endless", () => {
   const w = make();
   w.endless = true; w.tier = 10; w.endlessT = 75;
   const rec = run(w);
-  assert.ok(rec.texts.includes("ENDLESS · Tier 10"));
+  assert.ok(rec.texts.includes("ENDLESS · TIER 10"));
   assert.ok(rec.texts.includes("1:15"));
   const f = run(make());
-  assert.ok(f.texts.includes("FLOOR 1/5"));
+  assert.ok(f.texts.includes("TIER 1/5"));
 });
 
 test("the HUD line fits: the measured title text is under 340 units", () => {
@@ -157,20 +157,20 @@ test("an active challenge zone adds arcs", () => {
 
 const cueAt = (w, kind, total, elapsed) => { w.state = "cue"; w.cue = { kind, total, left: total - elapsed }; return w; };
 
-test("cueText counts 3-2-1 over the floor card, says BOSS on floor 6, FLOOR CLEAR on a clear cue, null in a fight", () => {
+test("cueText counts 3-2-1 over the floor card, says BOSS on floor 6, TIER CLEAR on a clear cue, null in a fight", () => {
   const w = skipCue(make()); startTier(w, 3); skipCue(w);
   assert.equal(cueText(w), null);
-  assert.deepEqual(cueText(cueAt(w, "floor", FLOOR_CARD_SECONDS, 0)), { big: "FLOOR 3", small: "3" });
+  assert.deepEqual(cueText(cueAt(w, "floor", FLOOR_CARD_SECONDS, 0)), { big: "TIER 3", small: "3" });
   assert.equal(cueText(cueAt(w, "floor", FLOOR_CARD_SECONDS, FLOOR_CARD_SECONDS * 0.5)).small, "2");
   assert.equal(cueText(cueAt(w, "floor", FLOOR_CARD_SECONDS, FLOOR_CARD_SECONDS * 0.9)).small, "1");
   const b = make(); startTier(b, 6);
   assert.equal(cueText(cueAt(b, "floor", FLOOR_CARD_SECONDS, 0)).big, "BOSS");
-  assert.deepEqual(cueText(cueAt(make(), "clear", CLEAR_SECONDS, 0.3)), { big: "FLOOR CLEAR", small: "" });
+  assert.deepEqual(cueText(cueAt(make(), "clear", CLEAR_SECONDS, 0.3)), { big: "TIER CLEAR", small: "" });
   assert.equal(cueText(cueAt(make(), "event", 0.5, 0.1)), null);
 });
 
-test("the FLOOR CLEAR stamp fades out before its cue ends", () => {
-  const alphaAt = (el) => run(cueAt(make(), "clear", CLEAR_SECONDS, el)).labels.find((l) => l.text === "FLOOR CLEAR").globalAlpha;
+test("the TIER CLEAR stamp fades out before its cue ends", () => {
+  const alphaAt = (el) => run(cueAt(make(), "clear", CLEAR_SECONDS, el)).labels.find((l) => l.text === "TIER CLEAR").globalAlpha;
   assert.ok(alphaAt(CLEAR_SECONDS - 0.05) < 0.1 && alphaAt(0.2) > 0.8);
 });
 
@@ -184,7 +184,7 @@ test("countdownFrac runs 1 to 0 over the floor, is null on the boss floor, and u
   assert.ok(Math.abs(countdownFrac(e) - 0.8) < 1e-9);
 });
 
-test("the floor card, countdown bar, HOLD ON stamp, edge pulse, FLOOR CLEAR and TIER N stamps draw; GO is gone", () => {
+test("the floor card, countdown bar, HOLD ON stamp, edge pulse, TIER CLEAR and TIER N stamps draw; GO is gone", () => {
   const w = make();
   assert.ok(!run(w).texts.some((t) => t.includes("GO")));
   const barOf = (rec) => rec.rects.filter((r) => r.kind === "fill" && r.y === 4 && r.h === 5).at(-1); // the fill is drawn after the track
@@ -201,8 +201,8 @@ test("the floor card, countdown bar, HOLD ON stamp, edge pulse, FLOOR CLEAR and 
   assert.equal(run(w).rects.filter((r) => r.fillStyle === PALETTE.siren).length, 0);
   const f = cueAt(make(), "floor", FLOOR_CARD_SECONDS, 0);
   const t = run(f).texts;
-  assert.ok(t.includes("FLOOR 1") && t.includes("3"));
-  assert.ok(run(cueAt(make(), "clear", CLEAR_SECONDS, 0.5)).texts.includes("FLOOR CLEAR"));
+  assert.ok(t.includes("TIER 1") && t.includes("3"));
+  assert.ok(run(cueAt(make(), "clear", CLEAR_SECONDS, 0.5)).texts.includes("TIER CLEAR"));
   const e = make(); e.endless = true; e.tier = 8; e.tierStartT = e.t = 20.5;
   assert.ok(run(e).texts.includes("TIER 8"));
   e.t = 21.6;
@@ -262,7 +262,7 @@ test("world pass is translated so the camera centre is the canvas centre", () =>
 test("HUD text is drawn with the hud transform, not the camera", () => {
   const w = make(), view = computeView(390, 844), c = fakeCtx();
   draw(c, w, view, null, null, null, { x: 200, y: 300 });
-  const label = c.rec.labels.find((l) => l.text === "FLOOR 1/5");
+  const label = c.rec.labels.find((l) => l.text === "TIER 1/5");
   assert.ok(label);
   assert.ok(near(label.transform, [view.hud.scale, 0, 0, view.hud.scale, view.hud.ox, 0]), String(label.transform));
   assert.ok(view.hud.ox >= 0 && view.hud.ox + 360 * view.hud.scale <= 390 + 1e-9);
@@ -346,7 +346,7 @@ test("computeView takes the top safe-area inset into hud.oy and the HUD is drawn
   const view = computeView(780, 1688, 94), w = make(), c = fakeCtx();
   assert.equal(view.hud.oy, 94);
   draw(c, w, view, null, null, null, { x: 200, y: 300 });
-  const label = c.rec.labels.find((l) => l.text === "FLOOR 1/5");
+  const label = c.rec.labels.find((l) => l.text === "TIER 1/5");
   assert.equal(label.transform[5], 94);
 });
 
@@ -474,7 +474,7 @@ test("the HUD text starts below the countdown bar (y 4-9) so they never touch", 
   const ys = [], c = fakeCtx();
   const ctx = new Proxy(c, { get: (t, k) => k === "fillText" ? (text, x, y) => { ys.push({ text: String(text), y }); t.fillText(text); } : t[k], set: (t, k, v) => { t[k] = v; return true; } });
   draw(ctx, make(), computeView(750, 1280));
-  const top = ys.filter((l) => l.text.startsWith("FLOOR 1/") || /^\d+:\d\d$/.test(l.text));
+  const top = ys.filter((l) => l.text.startsWith("TIER 1/") || /^\d+:\d\d$/.test(l.text));
   assert.equal(top.length, 2, "floor label and timer drawn");
   assert.ok(top.every((l) => l.y >= 11), JSON.stringify(top));
 });

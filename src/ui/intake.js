@@ -41,7 +41,7 @@ const ARRANGEMENT = [
   "One specimen is released each day.",
   "Every subject faces the same one, with the same gun.",
   "One attempt. About three minutes.",
-  "Pick a mutation between floors.",
+  "Pick a mutation between tiers.",
   "Some mutations react. We will not say which.",
 ];
 

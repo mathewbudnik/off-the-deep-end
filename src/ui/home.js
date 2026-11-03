@@ -27,7 +27,7 @@ export const dayRolledOver = (todayKey, now) => dayKey(now) !== todayKey;
 
 export function outcomeLine(result) {
   if (!result) return "ABANDONED";
-  return result.cleared ? `NEUTRALISED · ${formatTime(result.clearTime ?? 0)}` : `TERMINATED · FLOOR ${result.tierReached}`;
+  return result.cleared ? `NEUTRALISED · ${formatTime(result.clearTime ?? 0)}` : `TERMINATED · TIER ${result.tierReached}`;
 }
 
 export function homeModel({ todayKey, history, profile, result = null, anomaly = null, spent = false, now }) {

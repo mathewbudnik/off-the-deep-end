@@ -19,7 +19,7 @@ const NOTES = {
   hearts: "these are your hearts. lose them all and the run ends.",
   pod: "swim into supply pods for a free mutation.",
   pick: "hold a card to read it. tap one to take it.",
-  reel: "after every floor you pick one. a reel is one rarity. you get 2 rerolls a run.",
+  reel: "after every tier you pick one. a reel is one rarity. you get 2 rerolls a run.",
   done: "that's everything. today's specimen is waiting.",
 };
 

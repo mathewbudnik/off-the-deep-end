@@ -30,7 +30,7 @@ export function cardModel(result, { subject, table = null }) {
     cls: a ? `${a.name.toUpperCase()} ${ROMAN[a.cls - 1]}` : null, oneIn: a?.oneIn ?? null,
     serial: `SPEC-${dive}-${subject}${a ? "-" + ROMAN[a.cls - 1] : ""}`,
     stamp: result.cleared ? "NEUTRALISED" : "TERMINATED",
-    outcome: result.cleared ? "Specimen down" : `Floor ${reached} of ${FINAL_TIER}`,
+    outcome: result.cleared ? "Specimen down" : `Tier ${reached} of ${FINAL_TIER}`,
     layers: `${result.layersBroken ?? (result.cleared ? 3 : 0)} of 3`,
     time: formatTime(st.time ?? result.clearTime ?? 0),
     gun: (WEAPON_NAMES[st.weapon] ?? WEAPON_NAMES.dart)[0] + (WEAPON_NAMES[st.weapon] ?? WEAPON_NAMES.dart).slice(1).toLowerCase(),

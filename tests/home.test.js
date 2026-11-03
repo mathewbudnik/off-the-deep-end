@@ -22,7 +22,7 @@ test("after-dive model hides Anomaly with no table (Review Focus 4) and tolerate
   assert.equal(m.after, true);
   assert.equal(m.file.cls, null);
   assert.equal(m.file.dive, 8);
-  assert.equal(m.outcomeLine, "TERMINATED · FLOOR 4");
+  assert.equal(m.outcomeLine, "TERMINATED · TIER 4");
 });
 
 test("after-dive model with an Anomaly and a clear", () => {

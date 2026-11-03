@@ -205,7 +205,7 @@ function sync() {
     screen = showLab(ui, game.day, (id) => { game.release(id); flashHero(); sync(); startLoop(); });
   } else if (shown === "reel") {
     const reroll = { left: game.rerolls, onReroll: () => { game.reroll(); shown = null; sync(); } }; // shown = null: redraw the reel screen
-    screen = showReel(ui, { offers: game.reelOffers, owned: game.owned, title: `FLOOR ${game.world.tier} CLEAR`, reroll }, (id) => { game.takeReel(id); flashHero(); sync(); });
+    screen = showReel(ui, { offers: game.reelOffers, owned: game.owned, title: `TIER ${game.world.tier} CLEAR`, reroll }, (id) => { game.takeReel(id); flashHero(); sync(); });
   } else if (shown === "pick") {
     screen = showReel(ui, { offers: game.world.pendingPick.offers, owned: game.owned, title: game.world.pendingPick.source === "event" ? "BONUS PICK" : "SUPPLY POD" }, (id) => { game.takePick(id); flashHero(); sync(); });
   } else if (shown === "reward") {

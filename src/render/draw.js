@@ -679,9 +679,9 @@ export function countdownFrac(world) {
 export function cueText(world) {
   const cue = world.cue;
   if (world.state !== "cue" || !cue) return null;
-  if (cue.kind === "clear") return { big: "FLOOR CLEAR", small: "" };
+  if (cue.kind === "clear") return { big: "TIER CLEAR", small: "" };
   if (cue.kind !== "floor") return null;
-  const big = world.tier >= FINAL_TIER ? "BOSS" : `FLOOR ${world.tier}`;
+  const big = world.tier >= FINAL_TIER ? "BOSS" : `TIER ${world.tier}`;
   const third = Math.min(2, Math.max(0, Math.floor(((cue.total - cue.left) / cue.total) * 3)));
   return { big, small: String(3 - third) };
 }
@@ -1199,7 +1199,7 @@ function drawHud(ctx, world, fx) {
   // font(9) is 12 px of Jersey 10: the top line ends above the hearts (they start at y 23).
   ctx.textBaseline = "top"; ctx.font = font(9);
   ctx.textAlign = "left";
-  outlined(ctx, world.endless ? `ENDLESS · Tier ${world.tier}` : world.tier >= FINAL_TIER ? "BOSS" : `FLOOR ${world.tier}/${FINAL_TIER - 1}`, 8, HUD_TEXT_Y, TEXT, 12);
+  outlined(ctx, world.endless ? `ENDLESS · TIER ${world.tier}` : world.tier >= FINAL_TIER ? "BOSS" : `TIER ${world.tier}/${FINAL_TIER - 1}`, 8, HUD_TEXT_Y, TEXT, 12);
   ctx.textAlign = "center";
   const left = world.endless ? world.endlessT : TIER_SECONDS - world.tierT;
   outlined(ctx, formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), HUD_W / 2, HUD_TEXT_Y, TEXT, 12);
