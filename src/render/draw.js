@@ -591,8 +591,9 @@ export function drawEnemy(ctx, world, e) {
   // Predatory lean into movement heading & attack crouch/lunge
   const isWindup = e.mode === "windup", isAttack = e.mode === "attack";
   const leanAngle = (a.name === "move" && a.dx != null) ? Math.max(-0.06, Math.min(0.06, a.dx * 0.05)) : 0;
-  const attackScaleX = isWindup ? 1.12 : isAttack ? 1.25 : 1;
-  const attackScaleY = isWindup ? 0.88 : isAttack ? 0.90 : 1;
+  const hasDedicatedSheet = !!sheet;
+  const attackScaleX = hasDedicatedSheet ? 1 : (isWindup ? 1.12 : isAttack ? 1.25 : 1);
+  const attackScaleY = hasDedicatedSheet ? 1 : (isWindup ? 0.88 : isAttack ? 0.90 : 1);
   ctx.save();
   ctx.translate(e.x + jitterX, e.y + bobY);
   ctx.rotate(leanAngle);
@@ -663,7 +664,7 @@ export function drawEnemy(ctx, world, e) {
     ctx.restore();
   }
   if (e.mode === "windup") {
-    const k = 1 - e.modeT / (def.lunge?.windup ?? MELEE_WINDUP); // a lunger lunge, or a swarmer bite / runner pounce (no lunge def)
+    const k = 1 - e.modeT / (def.lunge?.windup ?? MELEE_WINDUP); // a lunger lunge, or a swarmer bite (no lunge def)
     ctx.save();
     ctx.globalAlpha = 0.65 + 0.35 * Math.sin(world.t * 40);
     ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2;
