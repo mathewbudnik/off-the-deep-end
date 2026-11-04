@@ -90,3 +90,26 @@ test("a specimen is drawn with a ring in its layer's colour; an ordinary grunt i
   assert.ok(rings({ ...base, specimen: "plating" }).some(([r, c]) => r === 10 + SPECIMEN_RING && c === LAYER_COLOURS.plating));
   assert.ok(!rings(base).some(([r]) => r === 10 + SPECIMEN_RING));
 });
+
+// D3: the share strip records the depth each layer first read VULNERABLE, without naming a layer.
+import { crackLine, shareText } from "../src/ui/result.js";
+test("a layer's crack depth is the floor its first VULNERABLE read came on; later reads never move it", () => {
+  const layer = layers[0], w = world([COUNTER[layer]]);
+  const e = { id: 1, x: 0, y: 0, hp: 1e6, maxHp: 1e6, radius: 10, status: {}, specimen: layer };
+  w.tier = 2; applyDamage(w, e, 1, { source: "hit" });
+  w.tier = 4; applyDamage(w, e, 1, { source: "hit" });
+  assert.deepEqual(w.crackedAt, { [layer]: 2 });
+  const resisted = world(); applyDamage(resisted, e, 1, { source: "hit" });
+  assert.equal(resisted.crackedAt, undefined, "a RESISTED read cracks nothing");
+});
+
+test("the share strip shows each layer's crack depth in boss order, a dot for never; no layer names, no emoji", () => {
+  assert.equal(crackLine([2, 3, null]), "layers  ▲2 ▲3 ·");
+  assert.equal(crackLine(undefined), "", "old results have no strip");
+  const t = shareText({ key: KEY, dive: 8, build: [], tierReached: 6, cleared: true, clearTime: 192, cracked: [2, 3, 5] });
+  assert.ok(t.includes("\nlayers  ▲2 ▲3 ▲5"));
+  const loss = shareText({ key: KEY, dive: 8, build: [], tierReached: 4, cleared: false, cracked: [1, null, null] });
+  assert.ok(loss.includes("terminated\nlayers  ▲1 · ·\nBuild:"));
+  for (const word of [...Object.values(ALL_BOSS_LAYERS).flat()].map((l) => l.toUpperCase())) assert.ok(!t.toUpperCase().includes(word), word);
+  assert.doesNotMatch(t + loss, /\p{Extended_Pictographic}/u);
+});

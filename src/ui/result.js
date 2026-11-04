@@ -60,10 +60,12 @@ export function autopsyText(result) {
 
 // Share text: plain text and geometric blocks only, no emojis (Mathew 2026-10-28). One block per floor: filled up to the floor reached.
 const floorBar = (reached) => "■".repeat(Math.min(FINAL_TIER, reached)) + "□".repeat(Math.max(0, FINAL_TIER - reached));
+// The depth each boss layer first read VULNERABLE, in boss order (hit-word deduction D3): "▲2 ▲3 ·" (a dot: never cracked). Names no layer.
+export const crackLine = (cracked) => (cracked?.length ? `layers  ${cracked.map((d) => (d == null ? "·" : `▲${d}`)).join(" ")}` : "");
 
 // Victory card: no strain, counter or build, so it can be posted before others have played.
 function solvedText(result) {
-  const lines = [`DAILY LAB #${result.dive ?? result.key} · LAB DEPTH ${labDepth(result)}`, `${floorBar(FINAL_TIER)}  solved in ${formatTime(result.clearTime ?? 0)}`];
+  const lines = [`DAILY LAB #${result.dive ?? result.key} · LAB DEPTH ${labDepth(result)}`, `${floorBar(FINAL_TIER)}  solved in ${formatTime(result.clearTime ?? 0)}`, crackLine(result.cracked)].filter(Boolean);
   if (result.endless) {
     const { bosses } = result.endless;
     lines.push(`Endless: ${bosses} boss${bosses === 1 ? "" : "es"} beaten`);
@@ -77,7 +79,7 @@ export function shareText(result) {
   const line = a ? `\nAnomaly class ${["I", "II", "III", "IV", "V"][a.cls - 1]} · 1 in ${a.oneIn.toLocaleString("en-US")}` : "";
   if (result.cleared) return solvedText(result) + line;
   const n = result.build.length;
-  return `DAILY LAB #${result.dive ?? result.key} · LAB DEPTH ${labDepth(result)}\n${floorBar(result.tierReached)}  terminated\nBuild: ${n ? `${n} mutation${n === 1 ? "" : "s"}` : "no mutations"}${line}`;
+  return `DAILY LAB #${result.dive ?? result.key} · LAB DEPTH ${labDepth(result)}\n${floorBar(result.tierReached)}  terminated${result.cracked ? "\n" + crackLine(result.cracked) : ""}\nBuild: ${n ? `${n} mutation${n === 1 ? "" : "s"}` : "no mutations"}${line}`;
 }
 
 // Each boss layer with the drafted elements that beat it (empty: the layer resisted the whole build).
@@ -155,6 +157,7 @@ export function reportModel(result, { subject, table = null } = {}) {
     strain: STRAIN_NAMES[bossForDay(result.key)],
     fields: [
       ["Lab depth", labDepth(result)],
+      ...(result.cracked ? [["Layers cracked", result.cracked.map((d) => (d == null ? "–" : `depth ${d}`)).join(" · ")]] : []), // D3: where each layer first read VULNERABLE
       ...(result.cleared ? [["Outcome", "Specimen down"]] : []),
       ["Time in water", formatTime(st.time ?? result.clearTime ?? 0)],
       ...(result.endless ? [["Endless survived", formatTime(result.endless.time ?? st.endlessTime ?? (st.time - (result.clearTime ?? 0)))]] : []),

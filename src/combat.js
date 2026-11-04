@@ -98,6 +98,7 @@ export function readLayer(world, layer, tone, at) {
   const reads = (world.layerReads ??= {});
   if (reads[layer] === tone) return;
   reads[layer] = tone;
+  if (tone === "strong") (world.crackedAt ??= {})[layer] ??= world.tier; // the depth this layer first read VULNERABLE: the share strip (D3)
   world.events.words?.push({ x: at.x, y: at.y - (at.radius || 10) - 6, word: WORDS[tone], tone, layer });
 }
 

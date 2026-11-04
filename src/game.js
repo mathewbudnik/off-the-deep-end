@@ -7,8 +7,9 @@
 //   endless --boss dies--> finalChoice --chooseEndless(true)--> reward --takeReward(id|null)--> endless (healed REWARD_HEAL hearts).
 // A world cue (floor card, event card, clear breather: world.state "cue") keeps game.state at "fight"/"endless", so step keeps running it; only a finished clear cue (tierClear) moves the game to "reel".
 // The attempt is spent in release(), before the first fight. The run keeps the key it was created with.
-// result = { key, build: id[], tierReached, cleared, clearTime?, endless?: { tier, bosses }, reactions: name[], reactionIds: id[], layersBroken: 0..3, firstPick: id|null, path: pickLog[], dive }
+// result = { key, build: id[], tierReached, cleared, clearTime?, endless?: { tier, bosses }, reactions: name[], reactionIds: id[], layersBroken: 0..3, cracked: (depth|null)[3], firstPick: id|null, path: pickLog[], dive }
 import { buildDay, diveNumber } from "./daily.js";
+import { ALL_BOSS_LAYERS, bossForDay } from "./bosses.js";
 import { weaponForDay } from "./shots.js";
 import { reelOffers, rewardOffers } from "./offers.js";
 import { hash, mulberry } from "./rng.js";
@@ -39,6 +40,7 @@ export function createGame(key, storage, { rngSeed } = {}) {
       reactions: REACTIONS.filter((r) => w.events.seen.has(r.id)).map((r) => r.name),
       reactionIds: REACTIONS.filter((r) => w.events.seen.has(r.id)).map((r) => r.id),
       layersBroken: Math.min(3, w.layersBroken), firstPick: w.picks[0] ?? null,
+      cracked: ALL_BOSS_LAYERS[bossForDay(key)].map((l) => w.crackedAt?.[l] ?? null), // per layer in boss order: the depth it first read VULNERABLE, or null
       path: w.pickLog.map((e) => ({ source: e.source, offers: [...e.offers], pick: e.pick })), dive: diveNumber(key),
     };
     result.stats = { kills: w.kills, time: w.runTime, weapon: game.day.weapon ?? "dart", levels: Object.fromEntries(game.owned) }; // for the autopsy tiles and build strip
