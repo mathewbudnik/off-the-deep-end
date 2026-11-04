@@ -60,7 +60,8 @@ const EVENT_CAP = 300, EVENT_CAP_SMALL = 64, KILL_LOG_CAP = 64;
 const PLAYER_HURT = 9, PLAYER_PUSH = 8, ENEMY_SHOT_SPEED = 180;
 const SHOT_MARGIN = 32, MAX_COLLISIONS_PER_STEP = 32, MAX_PLAYER_SHOTS = 512;
 const DASH_TIME = 0.18, DASH_SPEED = 3.2, IFRAMES = 0.3;
-export const BITE_SPEED = 5, BITE_REST = 0.25; // swarmer snap bite (Gemini 2026-11-03): x walking speed for its 0.16 s strike; rest before the next windup (was 0.65)
+export const BITE_SPEED = 5, BITE_REST = 0.15; // swarmer snap bite (Gemini 2026-11-03): x walking speed for its 0.16 s strike; rest before the next windup (was 0.65, then 0.25; see SLASH_REACH)
+export const SLASH_REACH = 6, SLASH_SPEED = 3; // runner slash (Gemini 2026-11-04): starts and lands this far past touch, so the claws hit where they flash, and lunges at SLASH_SPEED x walking speed for its 0.16 s strike. With BITE_REST 0.15 these hold the synergy bound after the slash merge (32% without, 28% with)
 export const MELEE_WINDUP = 0.20; // swarmer bite tell, in seconds (the draw reads it for the windup ring)
 export const FLOOR_CARD_SECONDS = 2.0, EVENT_CARD_SECONDS = 0.5, CLEAR_SECONDS = 1.5; // cue lengths (not fight time)
 export const HURT_IFRAMES = 1.0, HURT_PUSH = 14;
@@ -417,8 +418,12 @@ function moveEnemies(world, dt) {
     if (e.type === "runner") {
       if (e.mode === "attack") {
         e.modeT -= dt;
+        const slashStep = def.speed * SLASH_SPEED * (e.speedMult ?? 1) * slow * dt;
+        e.x = Math.min(ARENA.w, Math.max(0, e.x + (p.x - e.x) / (d || 1) * slashStep));
+        e.y = Math.min(ARENA.h, Math.max(0, e.y + (p.y - e.y) / (d || 1) * slashStep));
         if (e.modeT <= 0) e.mode = "chase";
-      } else if (d <= e.radius + PLAYER_HURT + 6 && !(e.stunT > 0)) {
+        continue;
+      } else if (d <= e.radius + PLAYER_HURT + SLASH_REACH && !(e.stunT > 0)) {
         e.mode = "attack";
         e.modeT = 0.16;
       }
@@ -789,7 +794,8 @@ function contactDamage(world, dt) {
       if (onLungePath(e, def.lunge, p) && !e.hitThisLunge && !(e.stunT > 0)) { e.hitThisLunge = true; hurtPlayer(world, LUNGE_HEARTS, e); }
     } else if (!e.mode || e.mode === "chase" || e.mode === "attack") {
       const hearts = e.type === "boss" ? (e.contactHearts ?? BOSS_TOUCH_HEARTS) : e.elite ? ELITE_TOUCH_HEARTS : 1; // the Warden: 3 charging, 0 stunned
-      if (hearts > 0 && d <= e.radius + PLAYER_HURT) hurtPlayer(world, hearts, e);
+      const reach = e.type === "runner" && e.mode === "attack" ? SLASH_REACH : 0;
+      if (hearts > 0 && d <= e.radius + PLAYER_HURT + reach) hurtPlayer(world, hearts, e);
     }
   }
 }
