@@ -1,0 +1,376 @@
+{
+ "date": "2026-11-04",
+ "days": 30,
+ "strategies": [
+  "synergy",
+  "firstCard",
+  "random"
+ ],
+ "endlessS": 60,
+ "targets": {
+  "cadenceMedian": 4,
+  "cadenceLongest": 12,
+  "escalation": 1.5
+ },
+ "all": {
+  "runs": 90,
+  "cleared": 90,
+  "reachedEndless60": 88,
+  "hangs": 2,
+  "fightS": 351.8,
+  "momentsPerMin": 23.215,
+  "cadenceMedian": 1.3,
+  "cadenceLongestP50": 31.05,
+  "cadenceLongestP90": 378.9,
+  "cadenceLongestMax": 1502,
+  "floorsLongestP50": 11.3,
+  "floorsLongestP90": 14.65,
+  "deadAirP50": 2.6,
+  "deadAirP90": 13,
+  "deadAirMax": 706.85,
+  "escalation": 3.417,
+  "killsPerS1": 1.067,
+  "killsPerS5": 3.646,
+  "novelty180": 16,
+  "noveltyGapP50": 53,
+  "noveltyGapP90": 53,
+  "longestDepths": {
+   "1": 5,
+   "2": 3,
+   "5": 4,
+   "6": 78
+  },
+  "clutterEnemies": 23,
+  "clutterShots": 38,
+  "clutterDamage": 71
+ },
+ "byStrategy": {
+  "synergy": {
+   "runs": 30,
+   "cleared": 30,
+   "reachedEndless60": 30,
+   "hangs": 0,
+   "fightS": 318.225,
+   "momentsPerMin": 25.66,
+   "cadenceMedian": 1.2,
+   "cadenceLongestP50": 20.925,
+   "cadenceLongestP90": 149.85,
+   "cadenceLongestMax": 423.8,
+   "floorsLongestP50": 10.25,
+   "floorsLongestP90": 14.65,
+   "deadAirP50": 2.5,
+   "deadAirP90": 10.8,
+   "deadAirMax": 13.5,
+   "escalation": 3.546,
+   "killsPerS1": 1.125,
+   "killsPerS5": 3.991,
+   "novelty180": 16,
+   "noveltyGapP50": 53,
+   "noveltyGapP90": 53,
+   "longestDepths": {
+    "1": 1,
+    "5": 2,
+    "6": 27
+   },
+   "clutterEnemies": 23,
+   "clutterShots": 10,
+   "clutterDamage": 71
+  },
+  "firstCard": {
+   "runs": 30,
+   "cleared": 30,
+   "reachedEndless60": 30,
+   "hangs": 0,
+   "fightS": 342.675,
+   "momentsPerMin": 23.721,
+   "cadenceMedian": 1.2,
+   "cadenceLongestP50": 27.725,
+   "cadenceLongestP90": 347.55,
+   "cadenceLongestMax": 638.95,
+   "floorsLongestP50": 11.5,
+   "floorsLongestP90": 14.7,
+   "deadAirP50": 2.4,
+   "deadAirP90": 8.95,
+   "deadAirMax": 83.2,
+   "escalation": 3.41,
+   "killsPerS1": 1.095,
+   "killsPerS5": 3.733,
+   "novelty180": 16,
+   "noveltyGapP50": 53,
+   "noveltyGapP90": 53,
+   "longestDepths": {
+    "1": 2,
+    "2": 2,
+    "5": 2,
+    "6": 24
+   },
+   "clutterEnemies": 23,
+   "clutterShots": 38,
+   "clutterDamage": 59
+  },
+  "random": {
+   "runs": 30,
+   "cleared": 30,
+   "reachedEndless60": 28,
+   "hangs": 2,
+   "fightS": 447.625,
+   "momentsPerMin": 14.905,
+   "cadenceMedian": 1.45,
+   "cadenceLongestP50": 108.525,
+   "cadenceLongestP90": 982.3,
+   "cadenceLongestMax": 1502,
+   "floorsLongestP50": 11.875,
+   "floorsLongestP90": 15.45,
+   "deadAirP50": 4.25,
+   "deadAirP90": 17.55,
+   "deadAirMax": 706.85,
+   "escalation": 3.276,
+   "killsPerS1": 0.981,
+   "killsPerS5": 3.215,
+   "novelty180": 16,
+   "noveltyGapP50": 50.35,
+   "noveltyGapP90": 53,
+   "longestDepths": {
+    "1": 2,
+    "2": 1,
+    "6": 27
+   },
+   "clutterEnemies": 23,
+   "clutterShots": 15,
+   "clutterDamage": 50
+  }
+ },
+ "sightings": [
+  {
+   "key": "enemy:swarmer",
+   "runs": 90,
+   "medianT": 0
+  },
+  {
+   "key": "enemy:runner",
+   "runs": 90,
+   "medianT": 5.625
+  },
+  {
+   "key": "word:RESISTED:swarm",
+   "runs": 14,
+   "medianT": 11.825
+  },
+  {
+   "key": "word:VULNERABLE:swarm",
+   "runs": 25,
+   "medianT": 11.85
+  },
+  {
+   "key": "word:VULNERABLE:plating",
+   "runs": 53,
+   "medianT": 15.75
+  },
+  {
+   "key": "proc:blast:arc",
+   "runs": 66,
+   "medianT": 23.125
+  },
+  {
+   "key": "enemy:spitter",
+   "runs": 90,
+   "medianT": 26.8
+  },
+  {
+   "key": "proc:blast:blast",
+   "runs": 88,
+   "medianT": 29.55
+  },
+  {
+   "key": "proc:reaction:pinball-blast",
+   "runs": 14,
+   "medianT": 39.125
+  },
+  {
+   "key": "proc:reaction:kaleidoscope",
+   "runs": 4,
+   "medianT": 43.125
+  },
+  {
+   "key": "proc:reaction:bloodbath",
+   "runs": 19,
+   "medianT": 51.35
+  },
+  {
+   "key": "word:VULNERABLE:barrier",
+   "runs": 66,
+   "medianT": 52.175
+  },
+  {
+   "key": "enemy:lunger",
+   "runs": 90,
+   "medianT": 52.65
+  },
+  {
+   "key": "enemy:eel",
+   "runs": 90,
+   "medianT": 52.75
+  },
+  {
+   "key": "word:RESISTED:plating",
+   "runs": 13,
+   "medianT": 53.3
+  },
+  {
+   "key": "proc:reaction:blood-bloom",
+   "runs": 13,
+   "medianT": 54.75
+  },
+  {
+   "key": "word:RESISTED:barrier",
+   "runs": 31,
+   "medianT": 54.75
+  },
+  {
+   "key": "proc:reaction:afterburner",
+   "runs": 1,
+   "medianT": 60.5
+  },
+  {
+   "key": "proc:blast:reaction",
+   "runs": 63,
+   "medianT": 70.75
+  },
+  {
+   "key": "proc:reaction:thunder-crit",
+   "runs": 14,
+   "medianT": 75.1
+  },
+  {
+   "key": "proc:reaction:shish-kebab",
+   "runs": 17,
+   "medianT": 75.5
+  },
+  {
+   "key": "enemy:puffer",
+   "runs": 87,
+   "medianT": 77.25
+  },
+  {
+   "key": "proc:reaction:soda-geyser",
+   "runs": 15,
+   "medianT": 77.95
+  },
+  {
+   "key": "proc:blast:shock",
+   "runs": 42,
+   "medianT": 78.8
+  },
+  {
+   "key": "enemy:marked",
+   "runs": 21,
+   "medianT": 80.85
+  },
+  {
+   "key": "proc:reaction:sonic-boom",
+   "runs": 6,
+   "medianT": 83.475
+  },
+  {
+   "key": "proc:reaction:napalm-pinata",
+   "runs": 3,
+   "medianT": 84.55
+  },
+  {
+   "key": "proc:blast:bubble",
+   "runs": 23,
+   "medianT": 87.7
+  },
+  {
+   "key": "proc:status:toxin",
+   "runs": 30,
+   "medianT": 89.225
+  },
+  {
+   "key": "proc:reaction:pinball-apocalypse",
+   "runs": 5,
+   "medianT": 92.4
+  },
+  {
+   "key": "proc:reaction:sugar-rush",
+   "runs": 5,
+   "medianT": 92.8
+  },
+  {
+   "key": "proc:reaction:dead-eye",
+   "runs": 8,
+   "medianT": 99.125
+  },
+  {
+   "key": "proc:reaction:perfect-storm",
+   "runs": 8,
+   "medianT": 99.775
+  },
+  {
+   "key": "proc:reaction:echo-storm",
+   "runs": 10,
+   "medianT": 100.6
+  },
+  {
+   "key": "word:VULNERABLE:flesh",
+   "runs": 51,
+   "medianT": 100.8
+  },
+  {
+   "key": "word:RESISTED:flesh",
+   "runs": 44,
+   "medianT": 101.225
+  },
+  {
+   "key": "proc:reaction:phantom-quake",
+   "runs": 5,
+   "medianT": 105.8
+  },
+  {
+   "key": "proc:reaction:event-horizon",
+   "runs": 4,
+   "medianT": 106.6
+  },
+  {
+   "key": "proc:reaction:eclipse",
+   "runs": 6,
+   "medianT": 109.625
+  },
+  {
+   "key": "proc:reaction:blood-opera",
+   "runs": 8,
+   "medianT": 110.8
+  },
+  {
+   "key": "proc:reaction:last-stand",
+   "runs": 7,
+   "medianT": 111.85
+  },
+  {
+   "key": "proc:reaction:golden-age",
+   "runs": 7,
+   "medianT": 117.35
+  },
+  {
+   "key": "proc:reaction:flash-freeze",
+   "runs": 3,
+   "medianT": 120.9
+  },
+  {
+   "key": "enemy:boss",
+   "runs": 90,
+   "medianT": 127
+  },
+  {
+   "key": "proc:status:rupture",
+   "runs": 10,
+   "medianT": 130.475
+  }
+ ],
+ "pass": {
+  "cadenceMedian": true,
+  "cadenceLongest": false,
+  "floorsLongest": false,
+  "escalation": true
+ }
+}
