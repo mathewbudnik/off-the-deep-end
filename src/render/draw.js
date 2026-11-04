@@ -29,6 +29,7 @@ export const BORROWED_TINT = 0.5, SLOW_TINT = 0.4;
 // A flicker per enemy (its id offsets the phase so a burning pack doesn't pulse in lockstep), 0.2-0.5.
 export const burnAlpha = (t, id) => 0.35 + 0.15 * Math.sin(t * 18 + id * 1.7);
 import { levelStats } from "../progression.js";
+import { depthOf } from "../depth.js";
 
 const OUTLINE_DARK = 0.45;
 const HUD_W = 360, HUD_H = 640, HUD_RIGHT = HUD_W - 48, CULL = 40; // HUD_RIGHT keeps the mute button's corner clear
@@ -804,9 +805,9 @@ export function countdownFrac(world) {
 export function cueText(world) {
   const cue = world.cue;
   if (world.state !== "cue" || !cue) return null;
-  if (cue.kind === "clear") return { big: "TIER CLEAR", small: "" };
+  if (cue.kind === "clear") return { big: "DEPTH CLEAR", small: "" };
   if (cue.kind !== "floor") return null;
-  const big = world.tier >= FINAL_TIER ? "BOSS" : `TIER ${world.tier}`;
+  const big = world.tier >= FINAL_TIER ? "BOSS" : `DEPTH ${world.tier}`;
   const third = Math.min(2, Math.max(0, Math.floor(((cue.total - cue.left) / cue.total) * 3)));
   return { big, small: String(3 - third) };
 }
@@ -893,7 +894,7 @@ function drawRhythm(ctx, world, view) {
     if (into < SURGE_STAMP_SECONDS) stamp(ctx, "HOLD ON!", HUD_H * 0.35, 48, into, SURGE_STAMP_SECONDS);
   }
   if (world.endless && world.t - world.tierStartT < TIER_STAMP_SECONDS && world.t >= world.tierStartT) {
-    stamp(ctx, `TIER ${world.tier}`, HUD_H * 0.35, 48, world.t - world.tierStartT, TIER_STAMP_SECONDS);
+    stamp(ctx, `DEPTH ${depthOf(world.tier)}`, HUD_H * 0.35, 48, world.t - world.tierStartT, TIER_STAMP_SECONDS);
   }
 }
 
@@ -1377,7 +1378,7 @@ function drawHud(ctx, world, fx) {
   // font(9) is 12 px of Jersey 10: the top line ends above the hearts (they start at y 23).
   ctx.textBaseline = "top"; ctx.font = font(9);
   ctx.textAlign = "left";
-  outlined(ctx, world.endless ? `ENDLESS · TIER ${world.tier}` : world.tier >= FINAL_TIER ? "BOSS" : `TIER ${world.tier}/${FINAL_TIER}`, 8, HUD_TEXT_Y, TEXT, 12);
+  outlined(ctx, `LAB DEPTH ${depthOf(world.tier)}`, 8, HUD_TEXT_Y, TEXT, 12);
   ctx.textAlign = "center";
   const left = world.endless ? world.endlessT : TIER_SECONDS - world.tierT;
   outlined(ctx, formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), HUD_W / 2, HUD_TEXT_Y, TEXT, 12);

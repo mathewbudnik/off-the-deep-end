@@ -22,13 +22,13 @@ test("after-dive model hides Anomaly with no table (Review Focus 4) and tolerate
   assert.equal(m.after, true);
   assert.equal(m.file.cls, null);
   assert.equal(m.file.dive, 8);
-  assert.equal(m.outcomeLine, "TERMINATED · TIER 4");
+  assert.equal(m.outcomeLine, "TERMINATED · LAB DEPTH 4/6");
 });
 
 test("after-dive model with an Anomaly and a clear", () => {
   const r = { key: "2026-10-28", dive: 8, cleared: true, clearTime: 171, tierReached: 6, build: [] };
   const m = homeModel({ todayKey: "2026-10-28", history: [r], profile, result: r, anomaly: { cls: 3, name: "Aberrant", oneIn: 240, rareFact: "Found PINBALL BLAST (6%)." }, now: new Date() });
-  assert.equal(m.outcomeLine, "NEUTRALISED · 2:51");
+  assert.equal(m.outcomeLine, "NEUTRALISED · LAB DEPTH 6/6");
   assert.deepEqual(m.file, { dive: 8, stamp: "ABERRANT", cls: "III", oneIn: 240, fact: "Found PINBALL BLAST (6%)." });
 });
 

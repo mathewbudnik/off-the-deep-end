@@ -11,6 +11,7 @@ import { getSheet } from "../render/assets.js";
 import { createScene } from "./scene.js";
 import { CRT, INK, PAPER } from "./lab-type.css.js";
 import { formatTime } from "./lab.js";
+import { labDepth } from "../depth.js";
 
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 export const ROMAN = ["I", "II", "III", "IV", "V"];
@@ -27,7 +28,7 @@ export const dayRolledOver = (todayKey, now) => dayKey(now) !== todayKey;
 
 export function outcomeLine(result) {
   if (!result) return "ABANDONED";
-  return result.cleared ? `NEUTRALISED · ${formatTime(result.clearTime ?? 0)}` : `TERMINATED · TIER ${result.tierReached}`;
+  return `${result.cleared ? "NEUTRALISED" : "TERMINATED"} · LAB DEPTH ${labDepth(result)}`;
 }
 
 export function homeModel({ todayKey, history, profile, result = null, anomaly = null, spent = false, now }) {

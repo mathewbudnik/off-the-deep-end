@@ -35,17 +35,18 @@ test("autopsyText follows the classified briefing wording", () => {
   assert.ok(autopsyText({ key: "2026-01-01", build: ["smoldering-spit", "daisy-zapper"], cleared: false }).endsWith("You drafted Plasma + Nanites."));
 });
 
-test("victory share card is DIVE SOLVED and spoiler-free", () => {
+test("victory share card leads with Lab depth 6/6 and is spoiler-free", () => {
   const r = { key: "2026-01-01", build: ["smoldering-spit", "daisy-zapper"], tierReached: 6, cleared: true, clearTime: 164 };
   const t = shareText(r);
-  assert.equal(t, "DAILY LAB #2026-01-01 · DIVE SOLVED 2:44\n■■■■■■");
+  assert.equal(t, "DAILY LAB #2026-01-01 · LAB DEPTH 6/6\n■■■■■■  solved in 2:44");
   for (const word of ["Sentinel", "SENTINEL", "Radiation", "Nanites", "Plasma", "Smoldering", "Daisy"]) assert.ok(!t.includes(word), word);
   assert.ok(!/\p{Extended_Pictographic}/u.test(t), "no emoji");
 });
 
 test("victory share card adds the endless line when endless was played", () => {
   const t = shareText({ key: "2026-01-01", build: [], tierReached: 14, cleared: true, clearTime: 164, endless: { tier: 14, bosses: 1 } });
-  assert.ok(t.endsWith("\nEndless: tier 14, 1 boss beaten"));
+  assert.ok(t.startsWith("DAILY LAB #2026-01-01 · LAB DEPTH 6/6 +8\n"), "endless counts on past 6/6");
+  assert.ok(t.endsWith("\nEndless: 1 boss beaten"));
 });
 
 test("shareText falls back to the key when result.dive is missing", () => {
@@ -71,8 +72,8 @@ test("showResult builds an opaque lab scene with a scrollable sheet", async (t) 
 
 test("loss share text uses the dive number, falling back to the key", () => {
   const base = { key: "2026-01-01", build: [], tierReached: 3, cleared: false };
-  assert.ok(shareText({ ...base, dive: 7 }).startsWith("DAILY LAB #7 · TERMINATED\n"));
-  assert.ok(shareText(base).startsWith("DAILY LAB #2026-01-01 · TERMINATED\n"));
+  assert.ok(shareText({ ...base, dive: 7 }).startsWith("DAILY LAB #7 · LAB DEPTH 3/6\n"));
+  assert.ok(shareText(base).startsWith("DAILY LAB #2026-01-01 · LAB DEPTH 3/6\n"));
 });
 
 test("report for an old saved result without new fields (Review Focus 2)", () => {
@@ -81,7 +82,7 @@ test("report for an old saved result without new fields (Review Focus 2)", () =>
   assert.equal(m.anomaly, null);
   assert.deepEqual(m.layers.map((l) => l.state), ["not reached", "not reached", "not reached"], "tier 4 never met the specimen");
   assert.deepEqual(m.header, { dive: 8, label: "Dive 008", date: "28 Oct", subject: "0427" });
-  assert.deepEqual(m.fields[0], ["Cause", "Tier 4 of 6"]);
+  assert.deepEqual(m.fields[0], ["Lab depth", "4/6"]);
   assert.match(m.margin, /^the [a-z]+ falls to [a-z]+$/);
   assert.deepEqual(m.reactions, []);
 });
@@ -109,7 +110,7 @@ test("cleared report", () => {
   const m = reportModel(r, { subject: "0427", discoveries: [] });
   assert.equal(m.stamp, "NEUTRALISED");
   assert.equal(m.margin, "all three. textbook.");
-  assert.deepEqual(m.fields, [["Outcome", "Specimen down"], ["Time in water", "3:04"], ["Confirmed kills", "212"], ["Issued weapon", "Plasma rifle"]]);
+  assert.deepEqual(m.fields, [["Lab depth", "6/6"], ["Outcome", "Specimen down"], ["Time in water", "3:04"], ["Confirmed kills", "212"], ["Issued weapon", "Plasma rifle"]]);
   assert.ok(m.layers.every((l) => l.state === "countered"));
 });
 
