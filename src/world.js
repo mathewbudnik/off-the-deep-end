@@ -61,6 +61,7 @@ const PLAYER_HURT = 9, PLAYER_PUSH = 8, ENEMY_SHOT_SPEED = 180;
 const SHOT_MARGIN = 32, MAX_COLLISIONS_PER_STEP = 32, MAX_PLAYER_SHOTS = 512;
 const DASH_TIME = 0.18, DASH_SPEED = 3.2, IFRAMES = 0.3;
 export const BITE_SPEED = 5, BITE_REST = 0.25; // swarmer snap bite (Gemini 2026-11-03): x walking speed for its 0.16 s strike; rest before the next windup (was 0.65)
+export const MELEE_WINDUP = 0.20; // swarmer bite and runner pounce tell, in seconds (the draw reads it for the windup ring)
 export const FLOOR_CARD_SECONDS = 2.0, EVENT_CARD_SECONDS = 0.5, CLEAR_SECONDS = 1.5; // cue lengths (not fight time)
 export const HURT_IFRAMES = 1.0, HURT_PUSH = 14;
 const BUBBLE_COLOUR = "#9FE8FF";
@@ -407,7 +408,7 @@ function moveEnemies(world, dt) {
         continue;
       }
       if (d <= e.radius + PLAYER_HURT + 12 && d > e.radius + PLAYER_HURT && e.biteCd <= 0 && !(e.stunT > 0)) {
-        Object.assign(e, { mode: "windup", modeT: 0.20, bx: (p.x - e.x) / d, by: (p.y - e.y) / d });
+        Object.assign(e, { mode: "windup", modeT: MELEE_WINDUP, bx: (p.x - e.x) / d, by: (p.y - e.y) / d });
         continue;
       }
     }
@@ -426,7 +427,7 @@ function moveEnemies(world, dt) {
         continue;
       }
       if (d <= e.radius + PLAYER_HURT + 16 && d > e.radius + PLAYER_HURT && e.pounceCd <= 0 && !(e.stunT > 0)) {
-        Object.assign(e, { mode: "windup", modeT: 0.20, bx: (p.x - e.x) / d, by: (p.y - e.y) / d });
+        Object.assign(e, { mode: "windup", modeT: MELEE_WINDUP, bx: (p.x - e.x) / d, by: (p.y - e.y) / d });
         const step = def.speed * (e.speedMult ?? 1) * slow * dt;
         e.x = Math.min(ARENA.w, Math.max(0, e.x + (e.bx || 0) * step));
         e.y = Math.min(ARENA.h, Math.max(0, e.y + (e.by || 0) * step));

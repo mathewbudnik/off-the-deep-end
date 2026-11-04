@@ -2,7 +2,7 @@
 // 360x640 virtual strip, centred horizontally and anchored to the top, in screen space.
 // The hero is drawn by hero.js (layered suit, or a mint circle without art);
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
-import { ARENA, SHIELD_ID, SHIELD_REGROW, bubbleUp } from "../world.js";
+import { ARENA, SHIELD_ID, SHIELD_REGROW, bubbleUp, MELEE_WINDUP } from "../world.js";
 import { lowHeartActive, baseStats, getAugment } from "../augments.js";
 import { TENTACLE } from "../tentacles.js";
 import { WARDEN } from "../warden.js";
@@ -663,7 +663,7 @@ export function drawEnemy(ctx, world, e) {
     ctx.restore();
   }
   if (e.mode === "windup") {
-    const k = 1 - e.modeT / def.lunge.windup;
+    const k = 1 - e.modeT / (def.lunge?.windup ?? MELEE_WINDUP); // a lunger lunge, or a swarmer bite / runner pounce (no lunge def)
     ctx.save();
     ctx.globalAlpha = 0.65 + 0.35 * Math.sin(world.t * 40);
     ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2;

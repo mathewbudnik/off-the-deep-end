@@ -9,7 +9,7 @@ import { landPod } from "../src/pods.js";
 import { TIER_SECONDS, BUILD_END } from "../src/waves.js";
 import { podOffers } from "../src/offers.js";
 import { draw, computeView, heartSlots, challengeHudText, REWARD_LABEL, breachPoints, breachFrame, edgeArrows, cueText, countdownFrac } from "../src/render/draw.js";
-import { startTier, FLOOR_CARD_SECONDS, CLEAR_SECONDS } from "../src/world.js";
+import { startTier, FLOOR_CARD_SECONDS, CLEAR_SECONDS, MELEE_WINDUP } from "../src/world.js";
 import { skipCue } from "./skip-cue.js";
 
 const make = () => {
@@ -626,4 +626,11 @@ test("the HUD's layer tiles are hidden until a hit reads the layer, then show it
   assert.ok(run(w).texts.includes(today[1].toUpperCase()), "drawn on the HUD");
   w.endless = true;
   assert.equal(layerTiles(w), null);
+});
+
+test("a swarmer or runner winding up its bite draws without a lunge def (crashed the game on touch, 2026-11-04)", () => {
+  for (const type of ["swarmer", "runner"]) {
+    const w = make(), e = spawnEnemy(w, type, 1, 1);
+    for (const modeT of [MELEE_WINDUP, MELEE_WINDUP / 2, 0]) { Object.assign(e, { mode: "windup", modeT, bx: 1, by: 0 }); run(w); }
+  }
 });
