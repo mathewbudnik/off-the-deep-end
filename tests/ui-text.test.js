@@ -38,7 +38,7 @@ test("shareText for a cleared run with endless", () => {
   const build = ["prism-splitter", "pocket-boom", "needle-nose"];
   assert.equal(
     shareText({ key: "2026-10-24", build, tierReached: 6, cleared: true, clearTime: 372, endless: { tier: 8, bosses: 2 } }),
-    "DAILY LAB #2026-10-24 · DIVE SOLVED 6:12\n■■■■■■\nEndless: tier 8, 2 bosses beaten"
+    "DAILY LAB #2026-10-24 · LAB DEPTH 6/6 +2\n■■■■■■  solved in 6:12\nEndless: 2 bosses beaten"
   );
 });
 
@@ -49,7 +49,7 @@ test("shareText for a cleared run without endless omits it", () => {
 
 test("shareText handles a v1 result with overtime", () => {
   const t = shareText({ key: "2026-10-24", build: ["rage-juice"], tierReached: 6, cleared: true, clearTime: 372, overtime: 100 });
-  assert.ok(t.startsWith("DAILY LAB #2026-10-24 · DIVE SOLVED 6:12\n"));
+  assert.ok(t.startsWith("DAILY LAB #2026-10-24 · LAB DEPTH 6/6\n■■■■■■  solved in 6:12"));
 });
 
 test("a v1 attempt record without v still locks the day", () => {
@@ -58,9 +58,9 @@ test("a v1 attempt record without v still locks the day", () => {
   assert.equal(createGame("2026-10-24", createStorage(backend)).state, "locked");
 });
 
-test("shareText for a death shows the tier and no time", () => {
+test("shareText for a death leads with Lab depth and shows no time", () => {
   const t = shareText({ key: "2026-10-24", build: ["rage-juice"], tierReached: 3, cleared: false });
-  assert.ok(t.includes("\nTier 3 of 6  ■■■□□□\n"));
+  assert.ok(t.startsWith("DAILY LAB #2026-10-24 · LAB DEPTH 3/6\n■■■□□□  terminated\n"));
   assert.ok(t.endsWith("\nBuild: 1 mutation"));
   assert.ok(!/\d:\d\d/.test(t));
   assert.ok(!/\p{Extended_Pictographic}/u.test(t), "no emoji");

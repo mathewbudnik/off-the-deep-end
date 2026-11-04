@@ -11,7 +11,7 @@ export const font = (px, weight = 400) => `${weight} ${Math.round(px * DISPLAY_S
 // Comic text: thick ink outline (miter joins), then the fill. The caller sets font, align and baseline.
 export function outlined(ctx, text, x, y, fill, size) {
   ctx.lineJoin = "miter";
-  ctx.lineWidth = Math.max(3, size / 5);
+  ctx.lineWidth = size < 16 ? 2 : Math.max(3, size / 5); // small text keeps its letter gaps (2026-11-03: hard to read)
   ctx.strokeStyle = PALETTE.ink;
   ctx.strokeText(text, x, y);
   ctx.fillStyle = fill;

@@ -50,7 +50,7 @@ import { ENEMY_TYPES, FINAL_TIER, OPENING_PACK, SPECIALS, endlessPressure, final
 
 export const ARENA = { w: 450, h: 800 };
 export const VIEW = { w: 225, h: 400 }; // nominal phone view in world units (was 180x320; playtesters 2026-11-03: too zoomed in to read)
-export const VIEW_MAX = { w: 360, h: 500 }; // the most the camera ever shows (render/camera.js re-exports it)
+export const VIEW_MAX = { w: 800, h: 500 }; // the most the camera ever shows (render/camera.js re-exports it); wide so a landscape PC window still shows ~400 units of height (2026-11-03: "way too zoomed in" on PC)
 export const LOOK_AHEAD = 0.06; // camera lead, as a fraction of VIEW.w (small: a big lead glides back when you stop, which reads as sliding)
 // Half-size of the box spawns stay outside: the widest phone view plus the camera lead, so spawns land off-screen on real phones (the sim stays camera-agnostic).
 const SPAWN_MARGIN = 0.2 * VIEW.w; // spawn distance beyond the view; fixed, so camera tuning never changes difficulty

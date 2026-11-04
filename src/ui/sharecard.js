@@ -2,6 +2,7 @@
 // (docs/mockups/2026-10-28-lab-screens/boards/ShareCard.dc.html at 2x). No build, item, reaction or boss-counter names.
 //   cardModel(result, { subject, table }) -> model (pure, tested)
 //   shareCard(result, opts) -> "shared" | "copied" | "downloaded" | "cancelled" | "failed"
+import { labDepth } from "../depth.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENTS } from "../elements.js";
 import { foundByPct } from "../rarity.js";
 import { ELEMENT_COLOUR } from "../render/palette.js";
@@ -30,7 +31,7 @@ export function cardModel(result, { subject, table = null }) {
     cls: a ? `${a.name.toUpperCase()} ${ROMAN[a.cls - 1]}` : null, oneIn: a?.oneIn ?? null,
     serial: `SPEC-${dive}-${subject}${a ? "-" + ROMAN[a.cls - 1] : ""}`,
     stamp: result.cleared ? "NEUTRALISED" : "TERMINATED",
-    outcome: result.cleared ? "Specimen down" : `Tier ${reached} of ${FINAL_TIER}`,
+    outcome: result.cleared && !result.endless ? "Specimen down" : `Lab depth ${labDepth(result)}`,
     layers: `${result.layersBroken ?? (result.cleared ? 3 : 0)} of 3`,
     time: formatTime(st.time ?? result.clearTime ?? 0),
     gun: (WEAPON_NAMES[st.weapon] ?? WEAPON_NAMES.dart)[0] + (WEAPON_NAMES[st.weapon] ?? WEAPON_NAMES.dart).slice(1).toLowerCase(),
