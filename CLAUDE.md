@@ -36,6 +36,7 @@ On localhost, `?dev` opens the dev kit and `?sim` exposes `window.__game`. Neith
 2. `docs/2026-10-27-composable-items-augments-design.md` still governs composition, proc limits, presentation and test gates. Item sections are superseded by (1).
 3. `docs/2026-10-28-rarity-and-recognition-design.md` covers the Anomaly / specimen-file result screen.
 4. `docs/2026-11-02-build-variety-design.md` holds the build-variety slices: V1 (boss-floor adds), V2 (status buildup: rupture and toxin) and V2b (dash) are done; V3 (armour and shredder) is next.
+5. `docs/2026-11-03-element-families-design.md` is the next build-and-boss rework (draft): commitment-scaled boss layers, Cryo gets a role, Kinetic items amplify your family. Readability and item fixes from the 2026-11-03 playtest are done (`docs/cycles/2026-11-03-readability.md`).
 
 Older docs and handoffs in `docs/` are history, not instructions.
 
