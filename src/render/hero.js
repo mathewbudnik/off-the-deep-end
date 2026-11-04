@@ -236,8 +236,12 @@ export function drawHero(ctx, world) {
         if (world.dashLeft > 0) {
           // Dynamic high-speed ghost afterimages along dash trajectory
           const [mx, my] = world.moveFacing || [0, -1];
-          drawTinted(ctx, baseName, frame, fx - mx * 14, fy - my * 14, { flip, colour: PALETTE.hero.main, alpha: 0.35 });
-          drawTinted(ctx, baseName, frame, fx - mx * 28, fy - my * 28, { flip, colour: PALETTE.element.cryo, alpha: 0.18 });
+          const hasFireDash = world.owned.has("skid-marks") || world.owned.has("pilot-light");
+          const hasClones = world.owned.has("shadow-legion");
+          const tint1 = hasFireDash ? PALETTE.element.plasma : (hasClones ? PALETTE.hero.hi : PALETTE.hero.main);
+          const tint2 = hasFireDash ? PALETTE.loot.rare : (hasClones ? PALETTE.element.nanites : PALETTE.element.cryo);
+          drawTinted(ctx, baseName, frame, fx - mx * 14, fy - my * 14, { flip, colour: tint1, alpha: 0.42 });
+          drawTinted(ctx, baseName, frame, fx - mx * 28, fy - my * 28, { flip, colour: tint2, alpha: 0.22 });
           // Hydrodynamic cavitation thrust jet plume
           const shDash = getSheet("vfx/fx_dash_burst");
           if (shDash) {
@@ -246,7 +250,7 @@ export function drawHero(ctx, world) {
             ctx.translate(fx, fy - 10);
             ctx.rotate(ang);
             const dFr = Math.floor((world.t * 12) % shDash.frames);
-            drawSprite(ctx, "vfx/fx_dash_burst", dFr, 0, 0, { scale: 1 });
+            drawSprite(ctx, "vfx/fx_dash_burst", dFr, 0, 0, { scale: 1.2 });
             ctx.restore();
           }
         }

@@ -372,12 +372,13 @@ export function fxDraw(ctx, fx, world, layer, rect) {
 
       if (b.kind === "blast") {
         // Heavy fire explosion + expanding shockwave ring (Pocket Boom, explosive props)
+        // Scaled cleanly so mobile screens aren't completely occluded
         const shFire = getSheet("world/fx_explosion_fire");
         const shShock = getSheet("world/fx_shockwave_ring");
-        const scale = Math.min(1.5, Math.max(0.6, (b.r * 2.0) / (shFire?.frameW || 80)));
+        const scale = Math.min(1.0, Math.max(0.5, (b.r * 1.25) / (shFire?.frameW || 80)));
         if (shShock) {
           const sFrame = Math.min(shShock.frames - 1, Math.floor(progress * shShock.frames));
-          const shockScale = Math.min(1.5, Math.max(0.6, (b.r * 2.0) / shShock.frameW));
+          const shockScale = Math.min(1.1, Math.max(0.5, (b.r * 1.3) / shShock.frameW));
           drawSprite(ctx, "world/fx_shockwave_ring", sFrame, b.x, b.y, { scale: shockScale });
         }
         if (shFire) {
@@ -389,10 +390,10 @@ export function fxDraw(ctx, fx, world, layer, rect) {
         // Elemental plasma burst + shockwave
         const shPlas = getSheet("world/fx_explosion_plasma") ?? getSheet("world/fx_explosion_fire");
         const shShock = getSheet("world/fx_shockwave_ring");
-        const scale = Math.min(1.5, Math.max(0.6, (b.r * 2.0) / (shPlas?.frameW || 80)));
+        const scale = Math.min(1.0, Math.max(0.5, (b.r * 1.25) / (shPlas?.frameW || 80)));
         if (shShock) {
           const sFrame = Math.min(shShock.frames - 1, Math.floor(progress * shShock.frames));
-          const shockScale = Math.min(1.5, Math.max(0.6, (b.r * 2.0) / shShock.frameW));
+          const shockScale = Math.min(1.1, Math.max(0.5, (b.r * 1.3) / shShock.frameW));
           drawSprite(ctx, "world/fx_shockwave_ring", sFrame, b.x, b.y, { scale: shockScale });
         }
         if (shPlas) {
@@ -405,7 +406,7 @@ export function fxDraw(ctx, fx, world, layer, rect) {
         // Shockwave ripple ring (quake boots, dash shock, bubble pop)
         const shShock = getSheet("world/fx_shockwave_ring");
         if (shShock) {
-          const scale = Math.min(1.5, Math.max(0.6, (b.r * 2.0) / shShock.frameW));
+          const scale = Math.min(1.1, Math.max(0.5, (b.r * 1.3) / shShock.frameW));
           const sFrame = Math.min(shShock.frames - 1, Math.floor(progress * shShock.frames));
           drawSprite(ctx, "world/fx_shockwave_ring", sFrame, b.x, b.y, { scale });
           drewSprite = true;
