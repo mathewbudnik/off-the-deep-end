@@ -15,9 +15,10 @@ import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
 import { STATUS_KINDS, meterFrac } from "../status.js";
 import { buildElements } from "../combat.js";
 import { PROP_DEFS } from "../props.js";
-import { BOSS_LAYERS } from "../bosses.js";
+import { BOSS_LAYERS, ALL_BOSS_LAYERS } from "../bosses.js";
+import { STRAIN_NAMES } from "../ui/result.js";
 import { font, outlined } from "./type.js";
-import { deathPose, drawHero } from "./hero.js";
+import { deathPose, drawHero, wallSeconds } from "./hero.js";
 import { getSheet, drawSprite, drawTinted, SPRITE_K } from "./assets.js";
 import { frameAt, enemyAnim, bossPhase } from "./anim.js";
 import { fxDraw } from "./fx.js";
@@ -46,7 +47,28 @@ const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI 
 // Boss HUD: layer 0 is the rightmost segment, so the whole bar empties right to left like each segment does.
 export const bossSegmentX = (i, seg, gap) => 40 + (2 - i) * (seg + gap);
 
-export const REWARD_ICON ={ pick: "\u{1F381}", heal: "\u271A", levelUp: "\u2B06" };
+// Mini-mission rewards: a code-drawn glyph (rewardGlyph) beside a word, never an emoji (playtesters 2026-11-03: what does the arrow do?).
+export const REWARD_LABEL = { pick: "ITEM", heal: "HEART", levelUp: "LEVEL" };
+
+// The reward glyph, centred on (x, y), s units across: a ribboned box (item), a heart, an up-chevron (level). Ink-outlined.
+export function rewardGlyph(ctx, kind, x, y, s, colour) {
+  ctx.save();
+  ctx.translate(x, y); ctx.fillStyle = colour; ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = Math.max(1.5, s / 10); ctx.lineJoin = "round";
+  ctx.beginPath();
+  if (kind === "pick") {
+    ctx.rect(-s / 2, -s / 3, s, s * 0.8); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -s / 3); ctx.lineTo(0, s * 0.47); ctx.moveTo(-s / 2, 0); ctx.lineTo(s / 2, 0); ctx.stroke();
+  } else if (kind === "heal") {
+    ctx.moveTo(0, s / 2);
+    ctx.bezierCurveTo(-s * 0.7, 0, -s * 0.45, -s * 0.55, 0, -s * 0.2);
+    ctx.bezierCurveTo(s * 0.45, -s * 0.55, s * 0.7, 0, 0, s / 2);
+    ctx.fill(); ctx.stroke();
+  } else if (kind === "levelUp") {
+    ctx.moveTo(-s / 2, s / 4); ctx.lineTo(0, -s / 3); ctx.lineTo(s / 2, s / 4); ctx.lineTo(s / 4, s / 4); ctx.lineTo(0, -s / 24); ctx.lineTo(-s / 4, s / 4);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+}
 const END_STAMP_SECONDS = 1, ELITE_WINDUP = 1.5;
 
 // What the corner tag shows for the active event, or null. ring runs 0..1, timeLeft is seconds.
@@ -414,16 +436,27 @@ function drawSpecialTell(ctx, world, e, def) {
 // green (Diablo IV / Path of Exile tint ailments on the monster), and a trigger rings in its colour (fx.js).
 export const showsMeter = (world, e) => !!e.boss || (world.aimId != null && e.id === world.aimId);
 
-// A thin bar under the enemy per status with buildup, in its colour; a poisoned enemy's toxin bar stays full while the poison
-// runs. Code-drawn so it always matches the real meter.
+// 5x5 pixel icons at the left of each meter bar (playtesters 2026-11-03: which bar is which?): a skull for toxin, a hook for rupture.
+export const METER_ICONS = {
+  toxin: [".###.", "#####", "#.#.#", "#####", ".#.#."],
+  rupture: ["...#.", "...#.", "#..#.", "##.#.", ".###."],
+};
+const METER_ROW = 7; // a row fits the 5-unit icon plus its outline
+
+// A thin bar under the enemy per status with buildup, in its colour, with its icon; a poisoned enemy's toxin bar stays full
+// while the poison runs. Code-drawn so it always matches the real meter.
 export function drawMeters(ctx, e) {
   let row = 0;
   for (const kind of STATUS_KINDS) {
     const f = kind === "toxin" && e.status?.toxin ? 1 : meterFrac(e, kind);
     if (!(f > 0)) continue;
-    const w = Math.max(14, e.radius * 2), x = e.x - w / 2, y = e.y + e.radius + 4 + row * 4;
+    const w = Math.max(14, e.radius * 2), x = e.x - w / 2 + 4, y = e.y + e.radius + 5 + row * METER_ROW;
     ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - 1, y - 1, w + 2, 4);
     ctx.fillStyle = PALETTE.status[kind]; ctx.fillRect(x, y, w * Math.min(1, f), 2);
+    const ix = x - 8, iy = y - 2;
+    ctx.fillStyle = PALETTE.ink; ctx.fillRect(ix - 1, iy - 1, 7, 7);
+    ctx.fillStyle = PALETTE.status[kind];
+    METER_ICONS[kind].forEach((line, r) => { for (let c = 0; c < 5; c++) if (line[c] === "#") ctx.fillRect(ix + c, iy + r, 1, 1); });
     row++;
   }
 }
@@ -673,7 +706,10 @@ function drawChallengeHud(ctx, world) {
     ctx.textAlign = "left"; outlined(ctx, h.goal, 28, 35, TEXT, 11);
     outlined(ctx, h.progressText, 28, 47, TEXT, 11);
     const w = ctx.measureText(h.progressText).width;
-    outlined(ctx, REWARD_ICON[h.reward] ?? "", 28 + w + 8, 47, GOLD, 11);
+    if (REWARD_LABEL[h.reward]) {
+      rewardGlyph(ctx, h.reward, 28 + w + 13, 52, 10, GOLD);
+      outlined(ctx, REWARD_LABEL[h.reward], 28 + w + 21, 47, GOLD, 11);
+    }
   }
   const hud = world.hud, since = hud ? world.t - hud.since : Infinity;
   if (c && hud && since >= 0 && since < END_STAMP_SECONDS && (hud.kind === "won" || hud.kind === "failed")) {
@@ -682,7 +718,10 @@ function drawChallengeHud(ctx, world) {
     ctx.translate(HUD_W / 2, HUD_H * 0.3); ctx.scale(s, s);
     ctx.globalAlpha = 1 - k * k; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(40);
     outlined(ctx, won ? "DONE" : "MISSED", 0, 0, won ? PALETTE.done : PALETTE.missed, 40);
-    if (won) { ctx.font = font(26); outlined(ctx, REWARD_ICON[c.reward] ?? "", 0, 38, GOLD, 26); }
+    if (won && REWARD_LABEL[c.reward]) {
+      rewardGlyph(ctx, c.reward, 0, 40, 24, GOLD);
+      ctx.font = font(18); outlined(ctx, REWARD_LABEL[c.reward], 0, 68, GOLD, 18);
+    }
     ctx.restore();
   }
 }
@@ -727,8 +766,11 @@ function drawEventCard(ctx, world, view) {
   ctx.translate(HUD_W / 2, HUD_H * 0.38); ctx.scale(s, s);
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.font = font(30); outlined(ctx, h.goal, 0, 0, PALETTE.crit, 30);
-  ctx.font = font(44); outlined(ctx, REWARD_ICON[h.reward] ?? "", 0, 62, GOLD, 44);
-  ctx.font = font(14); outlined(ctx, "REWARD", 0, 100, TEXT, 14);
+  if (REWARD_LABEL[h.reward]) {
+    rewardGlyph(ctx, h.reward, 0, 58, 36, GOLD);
+    ctx.font = font(22); outlined(ctx, REWARD_LABEL[h.reward], 0, 94, GOLD, 22);
+  }
+  ctx.font = font(14); outlined(ctx, "REWARD", 0, 118, TEXT, 14);
   ctx.restore();
 }
 
@@ -1232,6 +1274,33 @@ export function levelPop(world, t) {
   return k >= 0 && k < 1 ? { k, text: `+${seen.gain}% DMG` } : null;
 }
 
+// Boss title card (playtesters 2026-11-03: "flash the boss's name"; Hades and Hollow Knight name a boss as it arrives): the strain's
+// name and its layer order, for BOSS_CARD_SECONDS from the first frame each boss is drawn. Wall clock, so the sim never waits on it.
+export const BOSS_CARD_SECONDS = 1.8;
+const bossSeen = new WeakMap();
+export function bossCard(world, now) {
+  const e = world.enemies.find((q) => q.type === "boss" && q.boss && !q.dead);
+  if (!e) return null;
+  if (!bossSeen.has(e)) bossSeen.set(e, now);
+  const k = (now - bossSeen.get(e)) / BOSS_CARD_SECONDS;
+  if (!(k >= 0 && k < 1)) return null;
+  const id = e.boss.strainId;
+  return { k, name: STRAIN_NAMES[id] ?? "THE BOSS", layers: (ALL_BOSS_LAYERS[id] ?? []).map((l) => l.toUpperCase()) };
+}
+
+function drawBossCard(ctx, world) {
+  const card = bossCard(world, wallSeconds());
+  if (!card) return;
+  const { k } = card;
+  ctx.save();
+  ctx.globalAlpha = k < 0.12 ? k / 0.12 : k > 0.75 ? (1 - k) / 0.25 : 1;
+  ctx.translate(HUD_W / 2, HUD_H * 0.3); ctx.scale(0.9 + 0.1 * Math.min(1, k * 8), 0.9 + 0.1 * Math.min(1, k * 8));
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = font(30); outlined(ctx, card.name, 0, 0, PALETTE.crit, 30);
+  ctx.font = font(14); outlined(ctx, card.layers.join(" · "), 0, 28, TEXT, 14);
+  ctx.restore();
+}
+
 const HUD_TEXT_Y = 11; // the countdown bar fills y 4-9 and the text has a 1 px outline, so start below it
 const bossGhostState = new WeakMap();
 
@@ -1296,6 +1365,7 @@ function drawHud(ctx, world, fx) {
     }
   }
   drawChallengeHud(ctx, world);
+  drawBossCard(ctx, world);
 }
 
 // The visible arena rect for a view and camera, grown by `pad` units.

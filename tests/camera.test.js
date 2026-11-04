@@ -10,9 +10,9 @@ const visible = (cam, view) => {
   return { left: cam.x - hw, right: cam.x + hw, top: cam.y - hh, bottom: cam.y + hh };
 };
 
-test("viewScale on a 390x844 phone shows ~180 units across", () => {
+test("viewScale on a 390x844 phone shows ~225 units across (zoomed out 2026-11-03: playtesters could not read the fight)", () => {
   const across = 390 / viewScale(390, 844);
-  assert.ok(across >= 175 && across <= 185, String(across));
+  assert.ok(across >= 220 && across <= 230, String(across));
 });
 
 test("viewScale on 1440x900 never shows more than VIEW_MAX", () => {
@@ -71,7 +71,7 @@ test("worldToScreen puts the camera centre at the canvas centre", () => {
 
 test("the camera settles on the diver within a quarter second of stopping (playtest: movement felt like sliding)", () => {
   const view = phone();
-  const w = fakeWorld(ARENA.w / 2, ARENA.h / 2, true, [1, 0]);
+  const w = fakeWorld(ARENA.w / 2 - 100, ARENA.h / 2, true, [1, 0]); // far enough from the wall that the arena clamp never holds the camera back
   const cam = createCamera(w);
   for (let i = 0; i < 60; i++) { w.player.x += 2; updateCamera(cam, w, 1 / 60, view); }
   w.player.moving = false;

@@ -8,7 +8,7 @@ import { CHALLENGE_TYPES, CHALLENGE_DEFS, startChallenge } from "../src/challeng
 import { landPod } from "../src/pods.js";
 import { TIER_SECONDS, BUILD_END } from "../src/waves.js";
 import { podOffers } from "../src/offers.js";
-import { draw, computeView, heartSlots, challengeHudText, REWARD_ICON, breachPoints, breachFrame, edgeArrows, cueText, countdownFrac } from "../src/render/draw.js";
+import { draw, computeView, heartSlots, challengeHudText, REWARD_LABEL, breachPoints, breachFrame, edgeArrows, cueText, countdownFrac } from "../src/render/draw.js";
 import { startTier, FLOOR_CARD_SECONDS, CLEAR_SECONDS } from "../src/world.js";
 import { skipCue } from "./skip-cue.js";
 
@@ -127,7 +127,7 @@ test("the event card shows the goal and REWARD during an event cue, the tracker 
     rec = run(w);
     assert.equal(rec.texts.filter((t) => t === goal).length, 1, type);
     assert.ok(rec.texts.includes(challengeHudText(w).progressText), `${type}: tracker shows progress`);
-    assert.ok(rec.texts.includes(REWARD_ICON.heal));
+    assert.ok(rec.texts.includes(REWARD_LABEL.heal));
     assert.ok(rec.labels.find((l) => l.text === goal).fillStyle !== undefined);
   }
   const w = make(); startChallenge(w, spec("holdZone")); w.challenge.status = "won";
@@ -143,9 +143,9 @@ test("DONE (green, with the reward icon) and MISSED (grey) stamp for 1 s after a
   let rec = stampOf("won", 0.3);
   const done = rec.labels.find((l) => l.text === "DONE");
   assert.ok(done && done.fillStyle === PALETTE.done);
-  assert.ok(rec.texts.includes(REWARD_ICON.heal));
+  assert.ok(rec.texts.includes(REWARD_LABEL.heal));
   rec = stampOf("failed", 0.3);
-  assert.ok(rec.texts.includes("MISSED") && !rec.texts.includes("DONE") && !rec.texts.includes(REWARD_ICON.heal));
+  assert.ok(rec.texts.includes("MISSED") && !rec.texts.includes("DONE") && !rec.texts.includes(REWARD_LABEL.heal));
   for (const kind of ["won", "failed"]) assert.ok(!stampOf(kind, 1.1).texts.some((t) => t === "DONE" || t === "MISSED"));
 });
 
@@ -584,4 +584,33 @@ test("art hook: a vfx/bubble sheet replaces the placeholder circles while the bu
   calls.length = 0; w.bubbleT = 4;
   drawBubble(ctx, w);
   assert.ok(calls.some((c) => c[0] === "arc"), "the regrow ring is still drawn in code");
+});
+
+// Playtesters 2026-11-03: "the arrow pointing up, idk what that does". Every reward is a code-drawn glyph plus a plain word, never an emoji.
+import { rewardGlyph } from "../src/render/draw.js";
+test("mini-mission rewards read as a word with a drawn glyph, never an emoji", () => {
+  for (const [kind, word] of Object.entries(REWARD_LABEL)) {
+    assert.match(word, /^[A-Z]+$/, kind);
+    let filled = 0;
+    const ctx = new Proxy({ fill() { filled++; } }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
+    rewardGlyph(ctx, kind, 0, 0, 20, "#fff");
+    assert.ok(filled > 0, `${kind} draws a shape`);
+  }
+});
+
+// Playtesters 2026-11-03: a short intro that flashes the boss's name. The card shows the strain and its layers on arrival, then fades.
+import { bossCard, BOSS_CARD_SECONDS } from "../src/render/draw.js";
+test("the boss card names the strain and its layer order when the boss arrives, then is gone", () => {
+  const boss = { type: "boss", boss: { strainId: "sentinel" } };
+  const world = { enemies: [{ type: "swarmer" }] };
+  assert.equal(bossCard(world, 10), null, "no boss, no card");
+  world.enemies.push(boss);
+  const card = bossCard(world, 10);
+  assert.equal(card.name, "THE SENTINEL");
+  assert.deepEqual(card.layers, ["PLATING", "BARRIER", "FLESH"]);
+  assert.ok(bossCard(world, 10 + BOSS_CARD_SECONDS / 2), "still up halfway");
+  assert.equal(bossCard(world, 10 + BOSS_CARD_SECONDS), null, "gone after BOSS_CARD_SECONDS");
+  const next = { type: "boss", boss: { strainId: "vector" } }; // an endless boss gets its own card
+  world.enemies = [next];
+  assert.deepEqual(bossCard(world, 50).layers, ["SWARM", "BARRIER", "PLATING"]);
 });
