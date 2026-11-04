@@ -96,7 +96,8 @@ export const FINAL_GRACE_SECONDS = 90; // final tier: escalation starts this lon
 export const BOSS_AT = 2;
 export const ENDLESS_BOSS_EVERY = 5;
 export const ENDLESS_HARD_AFTER = 180;
-const LUNGER_SHARE = 0.4; // lunger spawns per second as a share of the grunt rate, added on top of it
+export const LUNGER_INTRO = 0.5; // the first tier with lungers brings them at half rate: an introduction, not a wall
+export const LUNGER_SHARE = 0.4; // lunger spawns per second as a share of the grunt rate, added on top of it
 const SPECIAL_SHARE = 0.4; // special (ranged/pattern) spawns per second as a share of the base grunt rate, their own channel
 // Mutant hp per floor. 1.68 was tuned when area reactions did most of the killing; with smaller areas and denser floors it is flatter.
 export const HP_GROWTH = 1.4;
@@ -160,7 +161,7 @@ export function tierPlan(key, tier) {
   return {
     spawnRate: tier < FINAL_TIER ? regular : grow,
     mix: mixFor(key, rng, tier),
-    lungerRate: (t) => (tier >= lungerFrom(key) ? LUNGER_SHARE * base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS) : 0),
+    lungerRate: (t) => (tier >= lungerFrom(key) ? (tier === lungerFrom(key) ? LUNGER_INTRO : 1) * LUNGER_SHARE * base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS) : 0),
     specialMix: Object.fromEntries(SPECIALS.filter((s) => tier >= s.from).map((s) => [s.type, s.weight])),
     specialRate: () => (tier >= SPECIALS[0].from ? SPECIAL_SHARE * base : 0),
     specialCap: tier >= SPECIALS[0].from ? (isBossTier(tier) ? 2 : 2 + Math.floor(tier / 2)) : 0, // middle floors carry the dodging; the boss floor keeps 2 so the boss stays the threat

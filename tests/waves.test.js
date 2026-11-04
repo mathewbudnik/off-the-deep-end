@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   TIER_SECONDS, FINAL_TIER, BOSS_AT, BOSS_ADDS, SURGE_SECONDS, ENDLESS_HARD_AFTER, ENEMY_TYPES,
-  tierPlan, bossWave, isBossTier, lungerFrom, endlessPressure, pickType,
+  tierPlan, bossWave, isBossTier, lungerFrom, endlessPressure, pickType, LUNGER_INTRO, LUNGER_SHARE,
 } from '../src/waves.js';
 import { PALETTE } from '../src/render/palette.js';
 import { rngFor } from '../src/rng.js';
@@ -79,6 +79,16 @@ test('lungers are their own channel: none before lungerFrom(key), a rate from it
       assert.equal(plan.lungerRate(10) > 0, tier >= from, `${k} tier ${tier}`);
       assert.equal(plan.lungerRate(0) > 0, tier >= from, `${k} tier ${tier}`);
     }
+  }
+});
+
+test('lungers arrive at LUNGER_INTRO of their rate on their first tier, then full rate (cycle 5: one new threat at a time)', () => {
+  const base = (tier) => 1 + (tier < FINAL_TIER ? 0.42 : 0.35) * (tier - 1);
+  const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
+  for (const k of DAYS(30)) {
+    const from = lungerFrom(k);
+    close(tierPlan(k, from).lungerRate(0), LUNGER_INTRO * LUNGER_SHARE * base(from));
+    close(tierPlan(k, from + 1).lungerRate(0), LUNGER_SHARE * base(from + 1));
   }
 });
 

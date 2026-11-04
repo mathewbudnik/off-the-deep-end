@@ -164,7 +164,7 @@ After cycle 8, the loop restarts from the lowest grade.
 - Is eight systems too many even when staggered? Cycle 1 may propose cutting or merging some (for example folding status meters into reactions).
 - Should the gun of the day stay one-per-day, or become the first pick (Brotato's character choice)?
 - Does an assist mode belong in a one-attempt daily? Spelunky says no; Celeste says yes. Cycle 6 tests both.
-- **New (cycle 2):** the "median items 6–10" balance bound sits at exactly 10, so every survival-side change tips it to 11. Keep it, or re-baseline it the way the synergy floor was on 2026-11-01? Cycles 5 and 6 wait on this.
+- ~~**New (cycle 2):** the "median items 6–10" balance bound sits at exactly 10, so every survival-side change tips it to 11. Keep it, or re-baseline it?~~ **Decided 2026-11-03 (Mathew): keep 6–10.** Cycles 5 and 6 must make early tiers fairer without adding late survival; a change that tips deep runs to 11 items is paid for elsewhere or dropped.
 
 ## 6. Loop log
 
@@ -179,4 +179,6 @@ After cycle 8, the loop restarts from the lowest grade.
 | 2026-11-03 | 7: UI (first pass) | `docs/cycles/2026-11-03-cycle-7-ui.md` | `45afeaf` | art and presentation: C (the 6-step type scale needs an art pass) |
 | 2026-11-03 | items: visible items (slice 2b) | item design §10 2b progress | `b988a5d` `bafa487` + this | items C+ → B− (damage size, burn and slow tints, crit sparks, ghost dart) |
 
-Cycles 5 and 6 wait on the items-bound question above. The loop restarts at the lowest grade: items (C+), with slice 2b (visible items) of `docs/2026-11-01-item-pipeline-design.md`.
+| 2026-11-03 | 5: early tiers (slice 1) | `docs/cycles/2026-11-03-cycle-5-early-tiers.md` | this | — (tier-2 synergy deaths 14 → 6, bound held) |
+
+The items bound was kept (2026-11-03), so cycles 5 and 6 work inside it. The loop restarts at the lowest grade: items (C+), with slice 2b (visible items) of `docs/2026-11-01-item-pipeline-design.md`.
