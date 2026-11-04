@@ -602,24 +602,24 @@
     },
     "icons/icon_prism-splitter.png": {
       "file": "icons/icon_prism-splitter.png",
-      "name": "Prism Splitter Crystal Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "name": "Prism Splitter Icon",
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_black-hole-burps.png": {
       "file": "icons/icon_black-hole-burps.png",
-      "name": "Black Hole Burps Void Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "name": "Black Hole Burps Icon",
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_ironclad-liver.png": {
@@ -635,13 +635,13 @@
     },
     "icons/icon_rage-juice.png": {
       "file": "icons/icon_rage-juice.png",
-      "name": "Rage Juice Vial Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "name": "Rage Juice Icon",
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_jet-heels.png": {
@@ -657,13 +657,13 @@
     },
     "icons/icon_mini-me-maker.png": {
       "file": "icons/icon_mini-me-maker.png",
-      "name": "Mini-Me Maker Drone Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "name": "Mini-Me Maker Icon",
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_loot-goblin.png": {
@@ -798,100 +798,100 @@
     "icons/icon_beefcake-gland.png": {
       "file": "icons/icon_beefcake-gland.png",
       "name": "Beefcake Gland Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_bloodlust-meter.png": {
       "file": "icons/icon_bloodlust-meter.png",
       "name": "Bloodlust Meter Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_boing-bullets.png": {
       "file": "icons/icon_boing-bullets.png",
       "name": "Boing Bullets Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_bullet-hose-gland.png": {
       "file": "icons/icon_bullet-hose-gland.png",
       "name": "Bullet Hose Gland Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_chain-gang-grin.png": {
       "file": "icons/icon_chain-gang-grin.png",
       "name": "Chain Gang Grin Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_cheetah-glands.png": {
       "file": "icons/icon_cheetah-glands.png",
       "name": "Cheetah Glands Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_crit-cathedral.png": {
       "file": "icons/icon_crit-cathedral.png",
       "name": "Crit Cathedral Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_daisy-zapper.png": {
       "file": "icons/icon_daisy-zapper.png",
       "name": "Daisy Zapper Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_desperado-dose.png": {
       "file": "icons/icon_desperado-dose.png",
       "name": "Desperado Dose Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_eagle-eyeballs.png": {
@@ -907,13 +907,13 @@
     },
     "icons/icon_echo-of-violence.png": {
       "file": "icons/icon_echo-of-violence.png",
-      "name": "Echo Of Violence Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "name": "Echo of Violence Icon",
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_fang-multiplier.png": {
@@ -930,45 +930,45 @@
     "icons/icon_fizzy-legs.png": {
       "file": "icons/icon_fizzy-legs.png",
       "name": "Fizzy Legs Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_fountain-fangs.png": {
       "file": "icons/icon_fountain-fangs.png",
       "name": "Fountain Fangs Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_frostbite-fang.png": {
       "file": "icons/icon_frostbite-fang.png",
       "name": "Frostbite Fang Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_glass-cannon-heart.png": {
       "file": "icons/icon_glass-cannon-heart.png",
       "name": "Glass Cannon Heart Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_hoarders-hunger.png": {
@@ -985,67 +985,67 @@
     "icons/icon_immortal-meat-pact.png": {
       "file": "icons/icon_immortal-meat-pact.png",
       "name": "Immortal Meat Pact Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_kill-spree-fever.png": {
       "file": "icons/icon_kill-spree-fever.png",
       "name": "Kill Spree Fever Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_last-gasp-glory.png": {
       "file": "icons/icon_last-gasp-glory.png",
       "name": "Last Gasp Glory Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_level-up-lunacy.png": {
       "file": "icons/icon_level-up-lunacy.png",
-      "name": "Level Up Lunacy Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "name": "Level-Up Lunacy Icon",
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_lucky-tooth.png": {
       "file": "icons/icon_lucky-tooth.png",
       "name": "Lucky Tooth Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_midas-apocalypse.png": {
       "file": "icons/icon_midas-apocalypse.png",
       "name": "Midas Apocalypse Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_mirage-mojo.png": {
@@ -1062,133 +1062,133 @@
     "icons/icon_needle-nose.png": {
       "file": "icons/icon_needle-nose.png",
       "name": "Needle Nose Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_overcharged-spleen.png": {
       "file": "icons/icon_overcharged-spleen.png",
       "name": "Overcharged Spleen Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_phase-stomp.png": {
       "file": "icons/icon_phase-stomp.png",
       "name": "Phase Stomp Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_pilot-light.png": {
       "file": "icons/icon_pilot-light.png",
       "name": "Pilot Light Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_pocket-boom.png": {
       "file": "icons/icon_pocket-boom.png",
       "name": "Pocket Boom Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_quake-boots.png": {
       "file": "icons/icon_quake-boots.png",
       "name": "Quake Boots Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_revenge-pinata.png": {
       "file": "icons/icon_revenge-pinata.png",
       "name": "Revenge Pinata Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_ricochet-rapture.png": {
       "file": "icons/icon_ricochet-rapture.png",
       "name": "Ricochet Rapture Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_shadow-legion.png": {
       "file": "icons/icon_shadow-legion.png",
       "name": "Shadow Legion Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_skewer-storm.png": {
       "file": "icons/icon_skewer-storm.png",
       "name": "Skewer Storm Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_skid-marks.png": {
       "file": "icons/icon_skid-marks.png",
       "name": "Skid Marks Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_smoldering-spit.png": {
       "file": "icons/icon_smoldering-spit.png",
       "name": "Smoldering Spit Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_spare-guts.png": {
@@ -1215,35 +1215,35 @@
     },
     "icons/icon_veterans-itch.png": {
       "file": "icons/icon_veterans-itch.png",
-      "name": "Veterans Itch Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "name": "Veteran's Itch Icon",
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_volcano-burp.png": {
       "file": "icons/icon_volcano-burp.png",
       "name": "Volcano Burp Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "icons/icon_wrecking-skull.png": {
       "file": "icons/icon_wrecking-skull.png",
       "name": "Wrecking Skull Icon",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        16
       ]
     },
     "hero/shot_player.png": {
@@ -1968,7 +1968,7 @@
       "name": "Volatile Plasma Nova Explosion",
       "frameW": 80,
       "frameH": 80,
-      "frames": 8,
+      "frames": 4,
       "fps": 12,
       "loop": false,
       "anchor": [
@@ -2223,8 +2223,8 @@
       "name": "Skid Marks Thermite Floor Tread",
       "frameW": 32,
       "frameH": 32,
-      "frames": 6,
-      "fps": 8,
+      "frames": 4,
+      "fps": 10,
       "loop": true,
       "anchor": [
         16,
@@ -2630,6 +2630,85 @@
       "anchor": [
         12,
         12
+      ]
+    },
+    "icons/icon_rusty-hook.png": {
+      "file": "icons/icon_rusty-hook.png",
+      "name": "Rusty Hook Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "icons/icon_toxic-drool.png": {
+      "file": "icons/icon_toxic-drool.png",
+      "name": "Toxic Drool Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "icons/icon_barnacle-boots.png": {
+      "file": "icons/icon_barnacle-boots.png",
+      "name": "Barnacle Boots Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "icons/icon_plague-pustule.png": {
+      "file": "icons/icon_plague-pustule.png",
+      "name": "Plague Pustule Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "icons/icon_popped-rivets.png": {
+      "file": "icons/icon_popped-rivets.png",
+      "name": "Popped Rivets Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "icons/icon_meltdown-core.png": {
+      "file": "icons/icon_meltdown-core.png",
+      "name": "Meltdown Core Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/fx_black_hole.png": {
+      "file": "world/fx_black_hole.png",
+      "name": "Cosmic Singularity Black Hole Vortex",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 8,
+      "fps": 10,
+      "loop": true,
+      "anchor": [
+        32,
+        32
       ]
     }
   }

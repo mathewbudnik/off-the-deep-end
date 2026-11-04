@@ -88,28 +88,35 @@ function drawEffects(ctx, world) {
         ctx.globalAlpha = 0.45; ctx.fillStyle = PALETTE.hero.main; circle(ctx, fx.x, fx.y, 10); ctx.fill();
       }
     } else if (fx.kind === "blackHole") {
+      const shHole = getSheet("world/fx_black_hole") ?? getSheet("vfx/fx_black_hole");
       const r = fx.radius || 40;
-      ctx.globalAlpha = 0.25; ctx.fillStyle = PALETTE.element.nanites; circle(ctx, fx.x, fx.y, r); ctx.fill();
-      ctx.save(); ctx.lineCap = "round";
-      for (let i = 0; i < 4; i++) {
-        const a = world.t * 3.5 + (i / 4) * Math.PI * 2;
-        ctx.globalAlpha = 0.65; ctx.strokeStyle = PALETTE.loot.prismatic; ctx.lineWidth = 2;
-        ctx.beginPath();
-        for (let step = 0; step < 8; step++) {
-          const frac = step / 8, curA = a + frac * 2.2, curR = r * (1 - frac * 0.75);
-          ctx[step ? "lineTo" : "moveTo"](fx.x + Math.cos(curA) * curR, fx.y + Math.sin(curA) * curR);
+      if (shHole) {
+        const scale = Math.min(1.5, Math.max(0.6, (r * 2.0) / (shHole.frameW || 64)));
+        const name = getSheet("world/fx_black_hole") ? "world/fx_black_hole" : "vfx/fx_black_hole";
+        drawSprite(ctx, name, frameAt(shHole, world.t), fx.x, fx.y, { scale });
+      } else {
+        ctx.globalAlpha = 0.25; ctx.fillStyle = PALETTE.element.nanites; circle(ctx, fx.x, fx.y, r); ctx.fill();
+        ctx.save(); ctx.lineCap = "round";
+        for (let i = 0; i < 4; i++) {
+          const a = world.t * 3.5 + (i / 4) * Math.PI * 2;
+          ctx.globalAlpha = 0.65; ctx.strokeStyle = PALETTE.loot.prismatic; ctx.lineWidth = 2;
+          ctx.beginPath();
+          for (let step = 0; step < 8; step++) {
+            const frac = step / 8, curA = a + frac * 2.2, curR = r * (1 - frac * 0.75);
+            ctx[step ? "lineTo" : "moveTo"](fx.x + Math.cos(curA) * curR, fx.y + Math.sin(curA) * curR);
+          }
+          ctx.stroke();
         }
-        ctx.stroke();
+        ctx.restore();
+        ctx.globalAlpha = 0.95; ctx.fillStyle = PALETTE.world.abyss; circle(ctx, fx.x, fx.y, r * 0.28); ctx.fill();
+        ctx.globalAlpha = 0.8; ctx.strokeStyle = PALETTE.loot.rare; ctx.lineWidth = 1.5; ctx.stroke();
       }
-      ctx.restore();
-      ctx.globalAlpha = 0.95; ctx.fillStyle = PALETTE.world.abyss; circle(ctx, fx.x, fx.y, r * 0.28); ctx.fill();
-      ctx.globalAlpha = 0.8; ctx.strokeStyle = PALETTE.loot.rare; ctx.lineWidth = 1.5; ctx.stroke();
     } else {
       // Ground AoE ability zone (Skid Marks burning trail or hazard zone)
       const shSkid = getSheet("vfx/fx_skid_marks");
       const r = fx.radius || 40;
       if (shSkid) {
-        drawSprite(ctx, "vfx/fx_skid_marks", frameAt(shSkid, world.t), fx.x, fx.y, { scale: (r * 4) / (shSkid.frameW || 32) });
+        drawSprite(ctx, "vfx/fx_skid_marks", frameAt(shSkid, world.t), fx.x, fx.y, { scale: Math.min(1.4, Math.max(0.6, (r * 1.8) / (shSkid.frameW || 32))) });
       } else {
         const col = fx.colour || PALETTE.hero.hi;
         ctx.save();

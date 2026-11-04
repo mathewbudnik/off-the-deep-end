@@ -66,6 +66,20 @@ const HOOKS = [
     },
   },
   {
+    sheet: "world/fx_black_hole", title: "Cosmic Singularity Black Hole Vortex", spec: "64×64 · anchor 32,32 · 8 frames at 10 fps",
+    owned: [],
+    states: [
+      { label: "cosmic vortex spin", set: () => {} },
+    ],
+    draw: (ctx, w) => {
+      drawHero(ctx, w);
+      const s = getSheet("world/fx_black_hole");
+      if (s) {
+        drawSprite(ctx, "world/fx_black_hole", frameAt(s, w.t), w.player.x + 28, w.player.y, { scale: 1.2 });
+      }
+    },
+  },
+  {
     sheet: "world/fx_explosion_fire", title: "Volumetric fire explosion", spec: "80×80 · anchor 40,40 · 8 frames at 12 fps",
     owned: [],
     states: [
