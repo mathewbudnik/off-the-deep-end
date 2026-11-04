@@ -18,7 +18,7 @@ import { PROP_DEFS } from "../props.js";
 import { BOSS_LAYERS, ALL_BOSS_LAYERS, bossForDay } from "../bosses.js";
 import { STRAIN_NAMES } from "../ui/result.js";
 import { font, outlined } from "./type.js";
-import { deathPose, drawHero, wallSeconds } from "./hero.js";
+import { deathPose, drawHero } from "./hero.js";
 import { getSheet, drawSprite, drawTinted, SPRITE_K } from "./assets.js";
 import { frameAt, enemyAnim, bossPhase } from "./anim.js";
 import { fxDraw } from "./fx.js";
@@ -1398,7 +1398,7 @@ function drawLayerTiles(ctx, world) {
 }
 
 // Boss title card (playtesters 2026-11-03: "flash the boss's name"; Hades and Hollow Knight name a boss as it arrives): the strain's
-// name and its layer order, for BOSS_CARD_SECONDS from the first frame each boss is drawn. Wall clock, so the sim never waits on it.
+// name and its layer order, for BOSS_CARD_SECONDS of fight time from the first frame each boss is drawn. Drawing only: the sim never waits.
 export const BOSS_CARD_SECONDS = 1.8;
 const bossSeen = new WeakMap();
 export function bossCard(world, now) {
@@ -1412,7 +1412,7 @@ export function bossCard(world, now) {
 }
 
 function drawBossCard(ctx, world) {
-  const card = bossCard(world, wallSeconds());
+  const card = bossCard(world, world.t); // fight time: the card plays out with the fight, and captures are deterministic
   if (!card) return;
   const { k } = card;
   ctx.save();

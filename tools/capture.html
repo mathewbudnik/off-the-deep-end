@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capture rig</title>
+<style>body{margin:0;background:#0F0E24;color:#C9B8FF;font:14px ui-monospace,monospace;padding:12px}#log{white-space:pre-wrap}canvas{display:none}</style>
+</head>
+<body>
+<!-- Dev-only (docs/LOOP-NIGHT.md): renders scripted, seeded fight scenes with an invincible diver into offscreen canvases and
+     posts each PNG to tools/serve.mjs (POST /__capture), which saves captures/<run>/<scene>.png. ?run=<id>&key=YYYY-MM-DD. -->
+<div id="log">capturing…</div>
+<script type="module" src="./capture.js"></script>
+</body>
+</html>

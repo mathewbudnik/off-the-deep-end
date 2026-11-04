@@ -77,7 +77,28 @@ function getCachedFile(filePath) {
   }
 }
 
+// Dev-only capture sink for tools/capture.html (docs/LOOP-NIGHT.md): POST /__capture?run=<id>&name=<scene> with a PNG data URL
+// as the body saves captures/<run>/<scene>.png. Loopback callers only; names are [a-z0-9_-] so nothing escapes captures/.
+const CAPTURES = path.join(ROOT, "captures");
+const SAFE = /^[a-z0-9_-]{1,64}$/i;
+const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
+function saveCapture(req, res) {
+  const q = new URL(req.url, "http://x").searchParams, run = q.get("run"), name = q.get("name");
+  if (!LOOPBACK.has(req.socket.remoteAddress) || !SAFE.test(run || "") || !SAFE.test(name || "")) { res.writeHead(403); res.end("Forbidden"); return; }
+  const chunks = [];
+  let size = 0;
+  req.on("data", (c) => { size += c.length; if (size > 20e6) req.destroy(); else chunks.push(c); });
+  req.on("end", () => {
+    const body = Buffer.concat(chunks).toString("utf8"), m = /^data:image\/png;base64,(.+)$/s.exec(body);
+    if (!m) { res.writeHead(400); res.end("Expected a PNG data URL"); return; }
+    fs.mkdirSync(path.join(CAPTURES, run), { recursive: true });
+    fs.writeFileSync(path.join(CAPTURES, run, name + ".png"), Buffer.from(m[1], "base64"));
+    res.writeHead(200, { "Content-Type": "text/plain" }); res.end("saved");
+  });
+}
+
 const server = http.createServer((req, res) => {
+  if (req.method === "POST" && req.url.startsWith("/__capture")) { saveCapture(req, res); return; }
   const urlPath = req.url.split("?")[0];
   let filePath = path.join(ROOT, urlPath === "/" ? "index.html" : urlPath);
 
