@@ -124,10 +124,10 @@ test("numbers launch on a seeded arc and fall under gravity", () => {
   assert.ok(a.items[0].vy > -90 && a.items[0].y < 0);
 });
 
-test("number sizes are small: 10 / 15 / 19, with a 9px CRIT! tag", () => {
+test("number sizes stay under the diver: 10 / 12 / 14, with a 9px CRIT! tag (loop 2026-11-04: hierarchy)", () => {
   const sizeOf = (ev) => { const p = new NumberPool(mulberry(1)); p.spawn({ targetId: 1, amount: 5, source: "hit", x: 0, y: 0, ...ev }); p.update(0.5); const r = recCtx(); p.draw(r.ctx); return r.sizes[0]; };
   const px = (n) => Math.round(n * DISPLAY_SCALE); // design sizes in the old Pixelify px, drawn in Jersey 10
   assert.equal(sizeOf({ crit: false }), px(10));
-  assert.equal(sizeOf({ crit: true }), px(15));
-  assert.equal(sizeOf({ crit: false, reactionId: "x", colour: "#fff" }), px(19));
+  assert.equal(sizeOf({ crit: true }), px(12));
+  assert.equal(sizeOf({ crit: false, reactionId: "x", colour: "#fff" }), px(14));
 });

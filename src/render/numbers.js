@@ -21,7 +21,7 @@ export function formatDamage(n) {
 }
 
 const kindOf = (ev) => (ev.reactionId ? "reaction" : ev.crit ? "crit" : "normal");
-const SIZE = { normal: 10, crit: 15, reaction: 19 };
+const SIZE = { normal: 10, crit: 12, reaction: 14 }; // under the diver's height so a number never outshouts the fight (loop 2026-11-04: hierarchy 2 → see docs/loop-log.md)
 
 // Which hits float a number: crits and reactions, the hits worth reading. Plain hits and ticks were most of the on-screen
 // clutter (Hades and Brotato keep numbers to the hits that matter). reduced: the "reduce effects" setting floats none.
