@@ -185,11 +185,11 @@
     "mutants/runner_idle.png": {
       "file": "mutants/runner_idle.png",
       "name": "Runner Idle",
-      "frameW": 40,
+      "frameW": 48,
       "frameH": 48,
       "frames": 4,
       "anchor": [
-        20,
+        24,
         44
       ],
       "fps": 4
@@ -603,23 +603,47 @@
     "mutants/runner_move.png": {
       "file": "mutants/runner_move.png",
       "name": "Runner Move",
-      "frameW": 40,
+      "frameW": 48,
       "frameH": 48,
       "frames": 6,
       "anchor": [
-        20,
+        24,
+        44
+      ],
+      "fps": 12
+    },
+    "mutants/runner_windup.png": {
+      "file": "mutants/runner_windup.png",
+      "name": "Runner Windup",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "anchor": [
+        24,
         44
       ],
       "fps": 10
     },
+    "mutants/runner_attack.png": {
+      "file": "mutants/runner_attack.png",
+      "name": "Runner Attack",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "anchor": [
+        24,
+        44
+      ],
+      "fps": 14
+    },
     "mutants/runner_flinch.png": {
       "file": "mutants/runner_flinch.png",
       "name": "Runner Flinch",
-      "frameW": 40,
+      "frameW": 48,
       "frameH": 48,
       "frames": 2,
       "anchor": [
-        20,
+        24,
         44
       ],
       "fps": 10

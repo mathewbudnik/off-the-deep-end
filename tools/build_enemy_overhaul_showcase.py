@@ -56,6 +56,10 @@ def extract_cell(im, box, target_size=None):
         return canvas
     return sprite
 
+def slice_strip_frame(path, f_idx, fw=48, fh=48):
+    im = Image.open(path)
+    return im.crop((f_idx * fw, 0, (f_idx + 1) * fw, fh))
+
 def main():
     im1 = Image.open(SHEET1_PATH).convert("RGB")
     im2 = Image.open(SHEET2_PATH).convert("RGB")
@@ -64,8 +68,23 @@ def main():
     cw1 = w1 / 6.0
     rh1 = h1 / 4.0
     
-    swarmer_frames = [extract_cell(im1, (int(c * cw1), 0, int((c + 1) * cw1), int(rh1)), (32, 32)) for c in range(6)]
-    runner_frames = [extract_cell(im1, (int(c * cw1), int(rh1), int((c + 1) * cw1), int(rh1 * 2)), (40, 48)) for c in range(6)]
+    # Real authentic production pixel-art frames from deployed assets/mutants/
+    swarmer_frames = [
+        slice_strip_frame("assets/mutants/swarmer_idle.png", 0, 32, 32),
+        slice_strip_frame("assets/mutants/swarmer_move.png", 0, 32, 32),
+        slice_strip_frame("assets/mutants/swarmer_move.png", 2, 32, 32),
+        slice_strip_frame("assets/mutants/swarmer_windup.png", 1, 32, 32),
+        slice_strip_frame("assets/mutants/swarmer_windup.png", 3, 32, 32),
+        slice_strip_frame("assets/mutants/swarmer_attack.png", 1, 32, 32),
+    ]
+    runner_frames = [
+        slice_strip_frame("assets/mutants/runner_idle.png", 0, 48, 48),
+        slice_strip_frame("assets/mutants/runner_move.png", 0, 48, 48),
+        slice_strip_frame("assets/mutants/runner_move.png", 2, 48, 48),
+        slice_strip_frame("assets/mutants/runner_move.png", 4, 48, 48),
+        slice_strip_frame("assets/mutants/runner_windup.png", 2, 48, 48),
+        slice_strip_frame("assets/mutants/runner_attack.png", 1, 48, 48),
+    ]
     spitter_frames = [extract_cell(im1, (int(c * cw1), int(rh1 * 2), int((c + 1) * cw1), int(rh1 * 3)), (48, 48)) for c in range(6)]
     eel_frames = [extract_cell(im1, (int(c * cw1), int(rh1 * 3), int((c + 1) * cw1), int(rh1 * 4)), (48, 48)) for c in range(3)]
     puffer_frames = [extract_cell(im1, (int(c * cw1), int(rh1 * 3), int((c + 1) * cw1), int(rh1 * 4)), (48, 48)) for c in range(3, 6)]
