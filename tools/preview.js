@@ -215,12 +215,14 @@ const HOOKS = [
     },
   },
   {
-    sheet: "mutants/swarmer_idle", title: "Swarmer (Original Canonical)", zoom: 2.0, offsetX: 12,
-    spec: "32×32 · anchor 16,28 · canonical 510-color hand-crafted pixel art · idle, move, flinch",
+    sheet: "mutants/swarmer_idle", title: "Swarmer (Abyssal Crimson Scuttler) · Overhaul Suite", zoom: 2.2, offsetX: 12,
+    spec: "32×32 · anchor 16,28 · 100% Authentic 16-Bit Pixel Art · Zero Floor Camouflage · 5 Animation States",
     owned: [],
     states: [
       { label: "idle", sheet: "mutants/swarmer_idle" },
-      { label: "move", sheet: "mutants/swarmer_move" },
+      { label: "move (scuttle)", sheet: "mutants/swarmer_move" },
+      { label: "windup (telegraph)", sheet: "mutants/swarmer_windup" },
+      { label: "attack (jaw snap)", sheet: "mutants/swarmer_attack" },
       { label: "flinch", sheet: "mutants/swarmer_flinch" },
     ],
     draw: (ctx, w, st) => {
