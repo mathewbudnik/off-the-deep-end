@@ -85,7 +85,14 @@ def main():
         slice_strip_frame("assets/mutants/runner_windup.png", 2, 48, 48),
         slice_strip_frame("assets/mutants/runner_attack.png", 1, 48, 48),
     ]
-    spitter_frames = [extract_cell(im1, (int(c * cw1), int(rh1 * 2), int((c + 1) * cw1), int(rh1 * 3)), (48, 48)) for c in range(6)]
+    spitter_frames = [
+        slice_strip_frame("assets/mutants/spitter_idle.png", 0, 48, 48),
+        slice_strip_frame("assets/mutants/spitter_move.png", 0, 48, 48),
+        slice_strip_frame("assets/mutants/spitter_move.png", 2, 48, 48),
+        slice_strip_frame("assets/mutants/spitter_windup.png", 1, 48, 48),
+        slice_strip_frame("assets/mutants/spitter_attack.png", 1, 48, 48),
+        slice_strip_frame("assets/mutants/spitter_attack.png", 3, 48, 48),
+    ]
     eel_frames = [extract_cell(im1, (int(c * cw1), int(rh1 * 3), int((c + 1) * cw1), int(rh1 * 4)), (48, 48)) for c in range(3)]
     puffer_frames = [extract_cell(im1, (int(c * cw1), int(rh1 * 3), int((c + 1) * cw1), int(rh1 * 4)), (48, 48)) for c in range(3, 6)]
     

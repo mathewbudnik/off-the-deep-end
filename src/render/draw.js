@@ -560,6 +560,11 @@ export function drawEnemy(ctx, world, e) {
   const family = sheetBase(e.type, getSheet), borrowed = family !== e.type && borrowsSheet(e.type); // its own art once loaded, else a tinted loan
   const base = bossBase && getSheet(`${bossBase}_idle`) ? bossBase : `mutants/${family}`;
   if (def.beam && EEL_ANIM[a.name]) a.name = EEL_ANIM[a.name];
+  if (def.ranged && e.fireT != null && e.fireT < SPIT_TELL) {
+    a.name = "attack";
+    a.t = SPIT_TELL - e.fireT;
+    a.flip = world.player.x < e.x;
+  }
   const attack = bossPhase(e);
   if (e.warden && attack) { // brace, charge, stunned, pound; a charge without its own sheet runs on the brace sheet
     a.name = attack.name; a.t = attack.t;

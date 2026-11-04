@@ -194,6 +194,18 @@
       ],
       "fps": 4
     },
+    "mutants/spitter_idle.png": {
+      "file": "mutants/spitter_idle.png",
+      "name": "Spitter Idle",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "anchor": [
+        24,
+        42
+      ],
+      "fps": 6
+    },
     "mutants/lunger_idle.png": {
       "file": "mutants/lunger_idle.png",
       "name": "Lunger Idle",
@@ -639,6 +651,54 @@
     "mutants/runner_flinch.png": {
       "file": "mutants/runner_flinch.png",
       "name": "Runner Flinch",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 2,
+      "anchor": [
+        24,
+        42
+      ],
+      "fps": 10
+    },
+    "mutants/spitter_move.png": {
+      "file": "mutants/spitter_move.png",
+      "name": "Spitter Move",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 6,
+      "anchor": [
+        24,
+        42
+      ],
+      "fps": 10
+    },
+    "mutants/spitter_windup.png": {
+      "file": "mutants/spitter_windup.png",
+      "name": "Spitter Windup",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "anchor": [
+        24,
+        42
+      ],
+      "fps": 10
+    },
+    "mutants/spitter_attack.png": {
+      "file": "mutants/spitter_attack.png",
+      "name": "Spitter Attack",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "anchor": [
+        24,
+        42
+      ],
+      "fps": 12
+    },
+    "mutants/spitter_flinch.png": {
+      "file": "mutants/spitter_flinch.png",
+      "name": "Spitter Flinch",
       "frameW": 48,
       "frameH": 48,
       "frames": 2,
