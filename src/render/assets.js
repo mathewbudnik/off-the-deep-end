@@ -65,12 +65,13 @@ const SHEETS_WITH_SLOTS = new Set([
 
 export async function loadAssets(base = "assets/") {
   try {
-    const res = await fetch(base + "manifest.json");
+    const bust = (typeof window !== "undefined") ? `?v=${Date.now()}` : "";
+    const res = await fetch(base + "manifest.json" + bust);
     if (!res.ok) return;
     const manifest = parseManifest(await res.json());
     await Promise.all([...manifest].map(async ([name, sheet]) => {
       try {
-        const img = await loadImage(base + sheet.file);
+        const img = await loadImage(base + sheet.file + bust);
         if (!img) return;
         if (!sheet.slots && name.startsWith("hero/") && (SHEETS_WITH_SLOTS.has(name) || !base.startsWith("assets/"))) {
           const slots = await markerSlots(base, sheet);

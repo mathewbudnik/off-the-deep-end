@@ -106,15 +106,12 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  const isStaticAsset = [".png", ".jpg", ".jpeg", ".svg", ".m4a", ".mp3", ".wav"].includes(path.extname(filePath).toLowerCase());
-  const cacheControl = isStaticAsset
-    ? "public, max-age=86400, stale-while-revalidate=3600"
-    : "no-cache";
-
   const headers = {
     "Content-Type": file.contentType,
     "Access-Control-Allow-Origin": "*",
-    "Cache-Control": cacheControl,
+    "Cache-Control": "no-cache, no-store, must-revalidate",
+    "Pragma": "no-cache",
+    "Expires": "0",
     "ETag": file.etag
   };
 

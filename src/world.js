@@ -393,12 +393,13 @@ function moveEnemies(world, dt) {
     // Swarmer melee telegraph & snap bite: approaching enemies halt briefly to unhinge jaws, then strike
     if (e.type === "swarmer") {
       e.biteCd = Math.max(0, (e.biteCd || 0) - dt);
+      const sMargin = e.radius + 2;
       if (e.mode === "windup" || e.mode === "attack") {
         e.modeT -= dt;
         if (e.mode === "attack") {
           const biteStep = def.speed * BITE_SPEED * (e.speedMult ?? 1) * slow * dt; // the snap is a real lunge: at walking speed the telegraph only slowed swarmers down (bounds broke 2026-11-03)
-          e.x = Math.min(ARENA.w, Math.max(0, e.x + (e.bx || 0) * biteStep));
-          e.y = Math.min(ARENA.h, Math.max(0, e.y + (e.by || 0) * biteStep));
+          e.x = Math.min(ARENA.w - sMargin, Math.max(sMargin, e.x + (e.bx || 0) * biteStep));
+          e.y = Math.min(ARENA.h - sMargin, Math.max(sMargin, e.y + (e.by || 0) * biteStep));
         }
         if (e.modeT <= 0) {
           if (e.mode === "windup") Object.assign(e, { mode: "attack", modeT: 0.16 });
@@ -411,26 +412,14 @@ function moveEnemies(world, dt) {
         continue;
       }
     }
-    // Runner melee telegraph & leaping pounce: coiled low spring tell -> explosive leaping claw pounce
+    // Runner melee slash tell: flashes scythe claws when striking in melee range
     if (e.type === "runner") {
-      e.pounceCd = Math.max(0, (e.pounceCd || 0) - dt);
-      if (e.mode === "windup" || e.mode === "attack") {
+      if (e.mode === "attack") {
         e.modeT -= dt;
-        const pounceStep = def.speed * (e.speedMult ?? 1) * slow * dt;
-        e.x = Math.min(ARENA.w, Math.max(0, e.x + (e.bx || 0) * pounceStep));
-        e.y = Math.min(ARENA.h, Math.max(0, e.y + (e.by || 0) * pounceStep));
-        if (e.modeT <= 0) {
-          if (e.mode === "windup") Object.assign(e, { mode: "attack", modeT: 0.16 });
-          else Object.assign(e, { mode: "chase", pounceCd: 0.60 });
-        }
-        continue;
-      }
-      if (d <= e.radius + PLAYER_HURT + 16 && d > e.radius + PLAYER_HURT && e.pounceCd <= 0 && !(e.stunT > 0)) {
-        Object.assign(e, { mode: "windup", modeT: 0.20, bx: (p.x - e.x) / d, by: (p.y - e.y) / d });
-        const step = def.speed * (e.speedMult ?? 1) * slow * dt;
-        e.x = Math.min(ARENA.w, Math.max(0, e.x + (e.bx || 0) * step));
-        e.y = Math.min(ARENA.h, Math.max(0, e.y + (e.by || 0) * step));
-        continue;
+        if (e.modeT <= 0) e.mode = "chase";
+      } else if (d <= e.radius + PLAYER_HURT + 6 && !(e.stunT > 0)) {
+        e.mode = "attack";
+        e.modeT = 0.16;
       }
     }
     const step = def.speed * (e.speedMult ?? 1) * (e.enrage ?? 1) * (e.chaseMult ?? 1) * slow * dt; // chaseMult: a boss pressing between attacks
