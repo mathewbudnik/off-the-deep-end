@@ -15,7 +15,7 @@ import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
 import { STATUS_KINDS, meterFrac } from "../status.js";
 import { buildElements } from "../combat.js";
 import { PROP_DEFS } from "../props.js";
-import { BOSS_LAYERS, ALL_BOSS_LAYERS } from "../bosses.js";
+import { BOSS_LAYERS, ALL_BOSS_LAYERS, bossForDay } from "../bosses.js";
 import { STRAIN_NAMES } from "../ui/result.js";
 import { font, outlined } from "./type.js";
 import { deathPose, drawHero, wallSeconds } from "./hero.js";
@@ -1356,6 +1356,31 @@ export function levelPop(world, t) {
   return k >= 0 && k < 1 ? { k, text: `+${seen.gain}% DMG` } : null;
 }
 
+// Today's three layer tiles (hit-word deduction D2): "?" until the first hit on that layer (a specimen or the boss) reads it,
+// then the layer's name in its colour, the word's tone deciding the text (green VULNERABLE, grey RESISTED). Off in endless.
+export function layerTiles(world) {
+  if (world.endless || !world.day?.key) return null;
+  return ALL_BOSS_LAYERS[bossForDay(world.day.key)].map((layer) => {
+    const tone = world.layerReads?.[layer] ?? null;
+    return { layer, label: tone ? layer.toUpperCase() : "?", tone };
+  });
+}
+const TILE_W = 40, TILE_H = 12, TILE_GAP = 3, TILE_Y = 27; // right of the hearts, below the centred clock
+
+function drawLayerTiles(ctx, world) {
+  const tiles = layerTiles(world);
+  if (!tiles) return;
+  const x0 = HUD_RIGHT - tiles.length * TILE_W - (tiles.length - 1) * TILE_GAP;
+  ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(6);
+  tiles.forEach((t, i) => {
+    const x = x0 + i * (TILE_W + TILE_GAP);
+    ctx.fillStyle = PALETTE.shade; ctx.fillRect(x, TILE_Y, TILE_W, TILE_H);
+    ctx.strokeStyle = t.tone ? LAYER_COLOURS[t.layer] ?? TEXT : PALETTE.term.dim; ctx.lineWidth = 1.5; ctx.strokeRect(x, TILE_Y, TILE_W, TILE_H);
+    outlined(ctx, t.label, x + TILE_W / 2, TILE_Y + TILE_H / 2 + 0.5, t.tone === "strong" ? PALETTE.done : t.tone ? PALETTE.missed : PALETTE.term.dim, 6);
+  });
+  ctx.restore();
+}
+
 // Boss title card (playtesters 2026-11-03: "flash the boss's name"; Hades and Hollow Knight name a boss as it arrives): the strain's
 // name and its layer order, for BOSS_CARD_SECONDS from the first frame each boss is drawn. Wall clock, so the sim never waits on it.
 export const BOSS_CARD_SECONDS = 1.8;
@@ -1441,6 +1466,7 @@ function drawHud(ctx, world, fx) {
     }
   }
   drawChallengeHud(ctx, world);
+  drawLayerTiles(ctx, world);
   drawBossCard(ctx, world);
 }
 

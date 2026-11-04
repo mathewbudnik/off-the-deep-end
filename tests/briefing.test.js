@@ -1,11 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildDay } from "../src/daily.js";
-import { BOSS_LAYERS, bossForDay } from "../src/bosses.js";
+import { bossForDay } from "../src/bosses.js";
 import { STRAIN_NAMES } from "../src/ui/result.js";
-import { ELEMENTS, calculateDamage } from "../src/elements.js";
-import { ELEMENT_COLOUR } from "../src/render/palette.js";
-import { diveNumber, showBriefing, weakElements } from "../src/ui/briefing.js";
+import { ELEMENTS, LAYERS } from "../src/elements.js";
+import { diveNumber, showBriefing, TILES_NOTE } from "../src/ui/briefing.js";
 import { musicLevel } from "../src/audio.js";
 
 class Element extends EventTarget {
@@ -37,52 +36,33 @@ test("diveNumber counts days since 2026-10-27, starting at 1", () => {
   assert.equal(diveNumber("2027-03-28"), 153);
 });
 
-test("briefing shows DIVE #n, subject vs ? specimen, the strain and its layers, WEAK TO, the reel pips, the Gun of the Day, one button", (t) => {
+// Hit-word deduction D2: the briefing names the strain and hides its layers; the diver finds them on the way down.
+const TILES = `???${TILES_NOTE}`;
+
+test("briefing shows DIVE #n, subject vs ? specimen, the strain, three hidden layer tiles, the reel pips, the Gun of the Day, one button", (t) => {
   const { root } = setup(t, "2026-11-03");
   const strain = bossForDay("2026-11-03");
-  const names = weakElements(strain).flat().map((e) => e.toUpperCase()).join("");
-  const layers = BOSS_LAYERS[strain].map((l) => l.toUpperCase()).join("›");
-  assert.equal(root.textContent, `DIVE #8SUBJECTVS?SPECIMEN${STRAIN_NAMES[strain]}${layers}WEAK TO${names}REELSGUN OF THE DAYDART GUNSteady dartsDIVE`);
+  assert.equal(root.textContent, `DIVE #8SUBJECTVS?SPECIMEN${STRAIN_NAMES[strain]}${TILES}REELSGUN OF THE DAYDART GUNSteady dartsDIVE`);
   assert.equal(root.all((e) => e.tagName === "button").length, 1);
   assert.equal(root.all((e) => e.tagName === "canvas" || e.tagName === "img").length, 0, "no boss picture");
 });
 
-test("the first dive's briefing shows the name and the gun; SPECIMEN FILE opens the layers, weaknesses and reels", (t) => {
+test("the briefing never gives the answer: no layer name, no element, no WEAK TO, no emoji", (t) => {
+  const { root } = setup(t, "2026-11-03");
+  const text = root.textContent;
+  for (const word of ["WEAK TO", ...Object.values(LAYERS).map((l) => l.toUpperCase()), ...Object.values(ELEMENTS).filter((e) => e !== "kinetic").map((e) => e.toUpperCase())]) assert.ok(!text.includes(word), word);
+  assert.doesNotMatch(text, /\p{Extended_Pictographic}/u);
+});
+
+test("the first dive's briefing shows the name and the gun; SPECIMEN FILE opens the hidden tiles and reels", (t) => {
   const { root, taps } = setup(t, "2026-11-03", { firstDive: true });
   const strain = bossForDay("2026-11-03");
-  const names = weakElements(strain).flat().map((e) => e.toUpperCase()).join("");
-  const layers = BOSS_LAYERS[strain].map((l) => l.toUpperCase()).join("›");
   assert.equal(root.textContent, `DIVE #8SUBJECTVS?SPECIMEN${STRAIN_NAMES[strain]}SPECIMEN FILEGUN OF THE DAYDART GUNSteady dartsDIVE`);
   const file = root.all((e) => e.tagName === "button" && e.textContent === "SPECIMEN FILE")[0];
   file.dispatchEvent(new Event("click"));
-  assert.equal(root.textContent, `DIVE #8SUBJECTVS?SPECIMEN${STRAIN_NAMES[strain]}${layers}WEAK TO${names}REELSGUN OF THE DAYDART GUNSteady dartsDIVE`);
+  assert.equal(root.textContent, `DIVE #8SUBJECTVS?SPECIMEN${STRAIN_NAMES[strain]}${TILES}REELSGUN OF THE DAYDART GUNSteady dartsDIVE`);
   assert.equal(root.all((e) => e.tagName === "button").length, 1, "only DIVE is left");
   assert.equal(taps.length, 0, "opening the file never starts the dive");
-});
-
-test("weakElements follows calculateDamage isStrong per layer, in layer order, de-duplicated", () => {
-  for (const strain of Object.keys(BOSS_LAYERS)) {
-    const groups = weakElements(strain), flat = groups.flat();
-    assert.equal(groups.length, 3);
-    assert.equal(new Set(flat).size, flat.length);
-    BOSS_LAYERS[strain].forEach((layer, i) => {
-      const strong = Object.values(ELEMENTS).filter((e) => calculateDamage(e, layer, 1).isStrong);
-      assert.ok(strong.length > 0);
-      for (const e of strong) assert.ok(flat.includes(e), `${strain} ${layer} ${e}`);
-    });
-  }
-  assert.deepEqual(weakElements("sentinel").flat(), ["radiation", "nanites", "plasma"]);
-});
-
-test("each element is a filled circle in its colour; no emoji glyphs", (t) => {
-  const { root } = setup(t, "2026-11-03");
-  const marks = root.all((e) => e.getAttribute("data-element"));
-  assert.ok(marks.length >= 2);
-  for (const m of marks) {
-    const circle = m.all((e) => e.tagName === "circle")[0];
-    assert.equal(circle.getAttribute("fill"), ELEMENT_COLOUR[m.getAttribute("data-element")]);
-  }
-  assert.doesNotMatch(root.textContent, /\p{Extended_Pictographic}/u);
 });
 
 test("tapping DIVE calls onDive once", (t) => {

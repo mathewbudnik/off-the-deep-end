@@ -614,3 +614,16 @@ test("the boss card names the strain and its layer order when the boss arrives, 
   world.enemies = [next];
   assert.deepEqual(bossCard(world, 50).layers, ["SWARM", "BARRIER", "PLATING"]);
 });
+
+// Hit-word deduction D2: three "?" tiles on the HUD flip to the layer's name when a hit first reads it.
+import { layerTiles } from "../src/render/draw.js";
+import { ALL_BOSS_LAYERS as ALL_LAYERS, bossForDay as dayBoss } from "../src/bosses.js";
+test("the HUD's layer tiles are hidden until a hit reads the layer, then show its name and the read's tone; none in endless", () => {
+  const w = make(), today = ALL_LAYERS[dayBoss(w.day.key)];
+  assert.deepEqual(layerTiles(w).map((t) => t.label), ["?", "?", "?"]);
+  w.layerReads = { [today[1]]: "resist" };
+  assert.deepEqual(layerTiles(w).map((t) => [t.label, t.tone]), [["?", null], [today[1].toUpperCase(), "resist"], ["?", null]]);
+  assert.ok(run(w).texts.includes(today[1].toUpperCase()), "drawn on the HUD");
+  w.endless = true;
+  assert.equal(layerTiles(w), null);
+});

@@ -1,12 +1,11 @@
 // Briefing card shown before each dive: dive number, a grey "?" unknown-specimen box (the boss look stays secret), the strain name
-// and a WEAK TO row: the elements strong against the boss's layers, in layer order (code-drawn circles, no portrait, no emoji).
-// This is the only boss hint in the game. Around it: the subject (the diver's idle frame) facing the specimen box, the Gun of the Day card,
-// the strain's layer order and a field of rising bubbles, so the card never sits in empty space.
+// and three hidden layer tiles. The layers and their weaknesses are not shown: the diver finds them on the way down, from the
+// specimens and the VULNERABLE / RESISTED reads (docs/2026-11-03-hit-word-deduction-design.md, slice D2). Around it: the subject
+// (the diver's idle frame) facing the specimen box, the Gun of the Day card and a field of rising bubbles.
 // No DOM access at import time, so Node tests can import this module.
 import { diveNumber } from "../daily.js";
-import { BOSS_LAYERS, bossForDay } from "../bosses.js";
-import { ELEMENTS, calculateDamage } from "../elements.js";
-import { PALETTE, ELEMENT_COLOUR } from "../render/palette.js";
+import { bossForDay } from "../bosses.js";
+import { PALETTE } from "../render/palette.js";
 import { STRAIN_NAMES } from "./result.js";
 import { ensureStyle, h } from "./lab.js";
 import { WEAPON_NAMES, SHOTGUN_FALLOFF, RIFLE_FALLOFF } from "../shots.js";
@@ -14,29 +13,8 @@ import { getSheet } from "../render/assets.js";
 
 export { diveNumber };
 
-const SVG_NS = "http://www.w3.org/2000/svg";
-const el = (tag, attrs) => {
-  const e = document.createElementNS ? document.createElementNS(SVG_NS, tag) : document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-  return e;
-};
-
-// The elements strong against the strain's layers (calculateDamage isStrong, the rule bossLayerMultiplier uses), one group per layer in layer order, de-duplicated.
-export function weakElements(strain) {
-  const seen = new Set();
-  return BOSS_LAYERS[strain].map((layer) => Object.values(ELEMENTS).filter((e) => calculateDamage(e, layer, 1).isStrong && !seen.has(e) && seen.add(e)));
-}
-
-// A filled circle in the element's colour with its name under it in caps.
-function elementMark(element, small) {
-  const r = small ? 11 : 16, d = r * 2 + 4;
-  const svg = el("svg", { viewBox: `0 0 ${d} ${d}`, width: d, height: d });
-  svg.appendChild(el("circle", { cx: d / 2, cy: d / 2, r, fill: ELEMENT_COLOUR[element], stroke: PALETTE.ink, "stroke-width": 2 }));
-  const box = h("div", "dl-brief-el");
-  box.setAttribute("data-element", element);
-  box.append(svg, h("div", small ? "dl-brief-elname dl-brief-small" : "dl-brief-elname", element.toUpperCase()));
-  return box;
-}
+export const LAYER_COUNT = 3;
+export const TILES_NOTE = "three layers · find them on the way down";
 
 // A grey "unknown specimen" box: the boss stays hidden until its floor.
 function unknownBox() {
@@ -50,12 +28,10 @@ function unknownBox() {
 const CSS = `
 .dl-brief{justify-content:center;align-items:center;gap:18px;text-align:center}
 .dl-brief-unknown{width:96px;height:96px;display:flex;align-items:center;justify-content:center;font-size:56px;border-radius:14px;background:#6B6B73;color:${PALETTE.ink};border:4px solid ${PALETTE.ink};box-shadow:3px 3px 0 ${PALETTE.ink}}
-.dl-brief-weak{display:flex;flex-direction:column;align-items:center;gap:8px;opacity:0;animation:dl-brief-in .6s ease-out .2s forwards}
-.dl-brief-weak-label{font-size:18px;color:${PALETTE.term.dim}}
-.dl-brief-els{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}
-.dl-brief-el{display:flex;flex-direction:column;align-items:center;gap:4px}
-.dl-brief-elname{font-size:16px;color:${PALETTE.term.text}}
-.dl-brief-small{font-size:14px}
+.dl-brief-tiles{display:flex;flex-direction:column;align-items:center;gap:8px;opacity:0;animation:dl-brief-in .6s ease-out .2s forwards}
+.dl-brief-tiles div{display:flex;gap:8px}
+.dl-brief-tiles i{font-style:normal;width:64px;padding:4px 0;font-size:16px;color:${PALETTE.term.dim};border:2px solid ${PALETTE.term.dim};box-shadow:2px 2px 0 ${PALETTE.ink}}
+.dl-brief-tiles span{font-size:14px;color:${PALETTE.term.dim}}
 .dl-brief .dl-btn{min-width:200px;opacity:0;animation:dl-brief-in .6s ease-out .2s forwards}
 @keyframes dl-brief-in{to{opacity:1}}
 .dl-brief{position:relative;overflow:hidden}
@@ -70,8 +46,6 @@ const CSS = `
 .dl-brief-gun img{height:36px;image-rendering:pixelated}
 .dl-brief-gun b{display:block;color:${PALETTE.hero.hi};font-size:20px}
 .dl-brief-gun span{font-size:15px;color:${PALETTE.term.dim}}
-.dl-brief-layers{display:flex;align-items:center;gap:6px;font-size:16px;color:${PALETTE.term.text}}
-.dl-brief-layers i{font-style:normal;padding:4px 8px;border:2px solid ${PALETTE.term.dim};box-shadow:2px 2px 0 ${PALETTE.ink}}
 .dl-brief-reels{display:flex;align-items:center;gap:6px;font-size:15px;color:${PALETTE.term.dim};letter-spacing:.08em;opacity:0;animation:dl-brief-in .6s ease-out .2s forwards}
 .dl-brief-pip{width:14px;height:14px;border:2px solid ${PALETTE.ink};box-shadow:2px 2px 0 ${PALETTE.ink}}
 .dl-brief-pip.common{background:${PALETTE.loot.common}}.dl-brief-pip.rare{background:${PALETTE.loot.rare}}
@@ -117,28 +91,26 @@ export function showBriefing(root, day, onDive, { firstDive = false } = {}) {
   }
   const strain = bossForDay(day.key);
   const box = h("div", "dl dl-brief");
-  const weak = h("div", "dl-brief-weak"), els = h("div", "dl-brief-els");
-  weakElements(strain).forEach((group) => els.append(...group.map((e) => elementMark(e, group.length > 1))));
-  weak.append(h("div", "dl-brief-weak-label", "WEAK TO"), els);
+  const tiles = h("div", "dl-brief-tiles"), row = h("div");
+  for (let i = 0; i < LAYER_COUNT; i++) row.appendChild(h("i", "", "?"));
+  tiles.append(row, h("span", "", TILES_NOTE));
   const btn = h("button", "dl-btn", "DIVE");
   let done = false;
   btn.addEventListener("click", () => { if (done) return; done = true; onDive(); });
   const vs = h("div", "dl-brief-vs"), who = (el, label) => { const w = h("div", "dl-brief-who"); w.append(el, h("div", "", label)); return w; };
   vs.append(who(heroFrame(day.weapon), "SUBJECT"), h("div", "dl-brief-x", "VS"), who(unknownBox(), "SPECIMEN"));
-  const layers = h("div", "dl-brief-layers");
-  BOSS_LAYERS[strain].forEach((l, i) => { if (i) layers.appendChild(h("span", "", "›")); layers.appendChild(h("i", "", l.toUpperCase())); });
   // Today's reel rarities, one pip per between-floor reel (League Arena shows the round's rarity up front). Rarity only, never items.
   const reels = h("div", "dl-brief-reels");
   reels.appendChild(h("span", "", "REELS"));
   (day.reelTiers ?? []).forEach((tier, i) => { const p = h("i", `dl-brief-pip ${tier}`); p.setAttribute("aria-label", `Reel ${i + 1}: ${tier}`); reels.appendChild(p); });
   bubbles(box);
-  // First dive (Hades-style, flow design §3): name and gun only; the layers, weaknesses and reels wait behind SPECIMEN FILE.
+  // First dive (Hades-style, flow design §3): name and gun only; the hidden layers and reels wait behind SPECIMEN FILE.
   const file = h("div", "dl-brief-file");
   if (firstDive) {
     const open = h("button", "dl-btn alt", "SPECIMEN FILE");
-    open.addEventListener("click", () => { open.remove(); file.append(layers, weak, reels); });
+    open.addEventListener("click", () => { open.remove(); file.append(tiles, reels); });
     file.appendChild(open);
-  } else file.append(layers, weak, reels);
+  } else file.append(tiles, reels);
   box.append(h("div", "dl-title", `DIVE #${diveNumber(day.key)}`), vs, h("div", "dl-title", STRAIN_NAMES[strain]), file, gunCard(day.weapon), btn);
   root.appendChild(box);
   return { destroy: () => box.remove() };
