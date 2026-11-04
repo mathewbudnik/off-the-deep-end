@@ -7,6 +7,8 @@ import { PALETTE } from "./palette.js";
 import { drawSprite, drawTinted, getSheet, sheetNames, SPRITE_K } from "./assets.js";
 import { idleSheet } from "./enemy-sheets.js";
 import { frameAt } from "./anim.js";
+import { font, outlined } from "./type.js";
+export const WORD_LIFE = 1.2;
 import { ENEMY_TYPES } from "../waves.js";
 import { PROP_DEFS } from "../props.js";
 import { paintProceduralDeck, drawCaustics } from "./procedural_floor.js";
@@ -29,7 +31,7 @@ const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); };
 
 export function createFx(seed) {
   const rng = mulberry(typeof seed === "string" ? hash(seed) : seed >>> 0), r = (a, b) => a + (b - a) * rng();
-  const fx = { seed, rng, t: 0, stepT: 0, bubbleT: 0, tankT: 0, sparkT: r(2, 4), sigT: 0, ripples: [], bubbles: [], bursts: [], goo: [], parts: [], sparks: [], leakParts: [], stains: [], hearts: [], blasts: [], arcs: [], breaks: [] };
+  const fx = { seed, rng, t: 0, stepT: 0, bubbleT: 0, tankT: 0, sparkT: r(2, 4), sigT: 0, ripples: [], bubbles: [], bursts: [], goo: [], parts: [], sparks: [], leakParts: [], stains: [], hearts: [], blasts: [], arcs: [], breaks: [], words: [] };
   fx.tiles = Array.from({ length: Math.ceil(W / TILE) * Math.ceil(H / TILE) }, rng);
   fx.pools = Array.from({ length: 5 }, () => ({ x: r(40, W - 40), y: r(60, H - 60), rx: r(20, 40), ry: r(10, 22) }));
   fx.wall = [];
@@ -104,6 +106,8 @@ export function fxEvents(fx, world) {
   }
   for (const st of ev.status ?? []) if (okXY(st)) push(fx.blasts, { kind: "status", x: st.x, y: st.y, r: st.kind === "rupture" ? 22 : 16, colour: PALETTE.status[st.kind], age: 0, life: POP_LIFE }, CAPS.blasts); // a status trigger: a code-drawn ring in its colour (rupture: red, bigger), never the kill-burst sprite
   if (ev.status) ev.status.length = 0;
+  for (const w of ev.words ?? []) if (okXY(w)) push(fx.words, { ...w, age: 0, life: WORD_LIFE }, 6); // VULNERABLE / RESISTED over the foe (specimens.js)
+  if (ev.words) ev.words.length = 0;
   ev.cleared.forEach((c, i) => { if (okXY(c)) push(fx.goo, { x: c.x, y: c.y, type: c.type, wait: i * Math.min(GOO_STAGGER, GOO_BUDGET / ev.cleared.length) }, CAPS.goo); }); // type: the ghost sprite and the goo colour
   ev.cleared.length = 0;
   for (const d of ev.dash) if (okXY(d)) scatter(fx, d.x, d.y, 40, 90);
@@ -163,6 +167,8 @@ export function fxUpdate(fx, dt, world) {
   fx.stains = fx.stains.filter((s) => s.age < STAIN_LIFE);
   for (const b of fx.breaks) b.age += dt;
   fx.breaks = fx.breaks.filter((b) => b.age < 0.4);
+  for (const w of fx.words) w.age += dt;
+  fx.words = fx.words.filter((w) => w.age < w.life);
   for (const b of fx.blasts) b.age += dt;
   fx.blasts = fx.blasts.filter((b) => b.age < b.life);
   for (const a of fx.arcs) a.age += dt;
@@ -461,6 +467,12 @@ export function fxDraw(ctx, fx, world, layer, rect) {
     }
     ctx.fillStyle = PALETTE.term.text;
     for (const s of fx.sparks) { ctx.globalAlpha = 1 - s.age / s.life; ctx.fillRect(s.x - 1, s.y - 1, 2, 2); }
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(9);
+    for (const w of fx.words) { // the read rises and fades; green when the build breaks the layer, grey when it is resisted
+      const k = w.age / w.life;
+      ctx.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3;
+      outlined(ctx, w.word, w.x, w.y - 10 * k, w.tone === "strong" ? PALETTE.done : PALETTE.missed, 9);
+    }
     const a = Math.PI / 2 + Math.sin(fx.t * SIREN.speed) * SIREN.sweep, ex = SIREN.x + Math.cos(a) * SIREN.len, ey = SIREN.y + Math.sin(a) * SIREN.len;
     const gr = ctx.createLinearGradient?.(SIREN.x, SIREN.y, ex, ey), rgb = [1, 3, 5].map((i) => parseInt(PALETTE.siren.slice(i, i + 2), 16)).join();
     if (gr) { gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(1, `rgba(${rgb},0)`); }

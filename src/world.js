@@ -46,6 +46,7 @@ import { cancelWarden, tickWarden } from "./warden.js";
 import { cancelLens, tickLens } from "./lens.js";
 import { cancelEndlessBosses, tickEndlessBosses } from "./endless_boss_attacks.js";
 import { bossForDay, createBoss, tickBoss } from "./bosses.js";
+import { SPECIMEN_HP, specimenLayer, specimenOrdinals } from "./specimens.js";
 import { ENEMY_TYPES, FINAL_TIER, OPENING_PACK, SPECIALS, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
 
 export const ARENA = { w: 450, h: 800 };
@@ -127,7 +128,7 @@ export function createWorld(day, owned, rng) {
     cue: null, tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0,
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
-    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [] },
+    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [] },
     vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null,
     nextId: 1, spawnAcc: 0, lungerAcc: 0, specialAcc: 0, fireT: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
@@ -153,6 +154,7 @@ export function startTier(world, tier) {
   world.podNext = 0;
   world.eventNext = 0;
   world.podSpecs = world.pods[tier - 1] ?? [];
+  world.gruntN = 0; world.specimenAt = specimenOrdinals(world.day.seedKey, tier); world.specimenLayer = specimenLayer(world.day.key, tier);
   world.plan = isBossTier(tier) ? bossWave(world.day.seedKey, tier) : tierPlan(world.day.seedKey, tier);
   clearField(world);
   world.cap = world.plan.cap;
@@ -255,7 +257,10 @@ function spawnWave(world, dt) {
       const i = world.enemies.findIndex((e) => e.type !== "boss");
       if (i >= 0) world.enemies.splice(i, 1);
     }
-    if (world.enemies.length + (world.vip ? 1 : 0) < world.cap) spawnEnemy(world, pickType(world.spawnRng, mix), plan.hpMult * esc, plan.dmgMult * esc);
+    if (world.enemies.length + (world.vip ? 1 : 0) < world.cap) {
+      const e = spawnEnemy(world, pickType(world.spawnRng, mix), plan.hpMult * esc, plan.dmgMult * esc);
+      if (world.specimenLayer && world.specimenAt?.has(world.gruntN++)) { e.specimen = world.specimenLayer; e.hp *= SPECIMEN_HP; e.maxHp = e.hp; } // wears a boss layer (specimens.js)
+    }
   }
   world.lungerAcc += plan.lungerRate(world.tierT) * dt; // after the grunts, always: fixed spawnRng order
   while (world.lungerAcc >= 1) {

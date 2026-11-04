@@ -54,3 +54,7 @@ Mathew wants Hades action with a Wordle-like daily puzzle: a low floor, a high c
 - Does a new player understand VULNERABLE and RESISTED without being told?
 - Does a wrong build *feel* the resistance on depths 1–5 before the boss?
 - Do players start drafting toward the layer they just found?
+
+## Progress
+- **D1 built (2026-11-03).** `src/specimens.js` seeds 3 specimens per depth on depths 1–5, each wearing today's layer for that depth. They take `bossLayerMultiplier`, and `readLayer` in `src/combat.js` emits VULNERABLE or RESISTED on the first hit per layer, and again when a pick changes the answer. The boss reads the same way. In the drawing, specimens get a ring in their layer's colour and the word rises over the foe in `src/render/fx.js`.
+  - At normal grunt health, specimens made runs *easier* (synergy clear 31.5%, deep-run items median 11), because counter builds took 1.5x off them. With `SPECIMEN_HP = 2` the bounds hold: random 9.6%, synergy 29.6%, items 10, clear time 205 s. Benchmark kills went from 10816 to 9485.

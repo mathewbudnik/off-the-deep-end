@@ -17,6 +17,7 @@
 // damage never re-triggers them. Hook damage numbers (dmgMult, dps, amount, heal, pct) scale by levelFactor
 // of the owning augment (reaction: max of its two levels). Counts stay fixed; helpers and clones remember f.
 import { getAugment, levelFactor, baseStats } from "./augments.js";
+import { WORDS } from "./specimens.js";
 import { activeReactions } from "./reactions.js";
 import { xpForKill, levelFromXp } from "./progression.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENTS, calculateDamage } from "./elements.js";
@@ -91,12 +92,22 @@ export function bossLayerMultiplier(elements, layer) {
   return { mult: LAYER_RESIST, tone: "resist" };
 }
 
+// The first hit on a layer (a specimen or the boss) reads the build against it in one word; a pick that changes the answer
+// reads it again. world.layerReads: layer -> last tone. The word is an event for render (fx.js); the sim only remembers the tone.
+export function readLayer(world, layer, tone, at) {
+  const reads = (world.layerReads ??= {});
+  if (reads[layer] === tone) return;
+  reads[layer] = tone;
+  world.events.words?.push({ x: at.x, y: at.y - (at.radius || 10) - 6, word: WORDS[tone], tone, layer });
+}
+
 // Boss damage: scaled by the layer matchup, then routed through damageBoss (kinetic = neutral there, the multiplier is already applied).
 // e.hp / e.maxHp mirror the current layer. A layer break pushes events.layerBreak (world.js then spawns the swarmers) and speeds the boss up.
 function applyBossDamage(world, enemy, amount, meta) {
   const boss = enemy.boss, layer = boss.layer;
   if (boss.transitionRemaining > 0) return null;
   const { mult, tone, element } = bossLayerMultiplier(buildElements(world.owned), layer);
+  readLayer(world, layer, tone, enemy);
   const dashBonus = meta.bossDashMult ?? 1;
   const res = damageBoss(boss, amount * mult * dashBonus, ELEMENTS.KINETIC);
   const ev = { targetId: enemy.id, amount: amount * mult * dashBonus, crit: !!meta.crit, source: meta.source || "augment", x: enemy.x, y: enemy.y, tone }; // the real layer matchup, so a dash never reads as the counter element
@@ -122,7 +133,14 @@ export function applyDamage(world, enemy, amount, meta = {}) {
   if (ex && world.t < ex.until) amount *= 1 + ex.mult; // Meltdown Core: a status trigger leaves the foe exposed
   if (enemy.boss) return applyBossDamage(world, enemy, amount, meta);
   if (meta.source === "reaction") amount = Math.min(amount, (enemy.maxHp ?? enemy.hp) * REACTION_HP_CAP);
+  let tone = null;
+  if (enemy.specimen) { // a specimen wears a boss layer and takes its multiplier (specimens.js)
+    const read = bossLayerMultiplier(buildElements(world.owned), enemy.specimen);
+    amount *= read.mult; tone = read.tone;
+    readLayer(world, enemy.specimen, tone, enemy);
+  }
   const ev = { targetId: enemy.id, amount, crit: !!meta.crit, source: meta.source || "augment", x: enemy.x, y: enemy.y };
+  if (tone) ev.tone = tone;
   if (meta.element) ev.element = meta.element;
   if (meta.tick) ev.tick = true;
   if (meta.gun) ev.gun = true; // the gun's own projectile (every pellet, every stream shot), whether or not it procs: report only

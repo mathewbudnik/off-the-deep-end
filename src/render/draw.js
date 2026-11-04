@@ -530,10 +530,23 @@ export function drawMeters(ctx, e) {
   }
 }
 
+// Each boss layer's colour: the boss bar segments and the specimen rings.
+export const LAYER_COLOURS = {
+  plating: PALETTE.element.radiation, // green corrosion weakness
+  barrier: PALETTE.element.nanites,   // purple nanites weakness
+  flesh: PALETTE.siren,               // siren red fire/plasma weakness
+  swarm: PALETTE.element.cryo,        // cryo blue shield/gravity weakness
+};
+export const SPECIMEN_RING = 4; // units outside the hurtbox
+
 export function drawEnemy(ctx, world, e) {
   const def = ENEMY_TYPES[e.type];
   const special = !!(def.beam || def.ranged || def.burst);
   if (special) drawSpecialTell(ctx, world, e, def);
+  if (e.specimen) { // a specimen wears a boss layer (specimens.js): a ring in the layer's colour, placeholder until Gemini's art
+    ctx.save(); ctx.globalAlpha = 0.9; ctx.strokeStyle = LAYER_COLOURS[e.specimen] ?? PALETTE.mutant[5]; ctx.lineWidth = 2;
+    circle(ctx, e.x, e.y, e.radius + SPECIMEN_RING); ctx.stroke(); ctx.restore();
+  }
   if (e.mode === "lunge") {
     // 2-stage motion trail behind lunger
     ctx.globalAlpha = 0.4; ctx.strokeStyle = PALETTE.mutant[3]; ctx.lineWidth = e.radius * 1.4; ctx.lineCap = "round";
@@ -1392,12 +1405,6 @@ function drawHud(ctx, world, fx) {
   if (boss) {
     const gap = 2, seg = (HUD_RIGHT - 40 - gap * 2) / 3, cur = boss.boss ? boss.boss.phaseIndex : 0, frac = Math.max(0, boss.hp / boss.maxHp);
     const layers = (boss.boss?.strainId && BOSS_LAYERS[boss.boss.strainId]) || ["plating", "barrier", "flesh"];
-    const LAYER_COLOURS = {
-      plating: PALETTE.element.radiation, // green corrosion weakness
-      barrier: PALETTE.element.nanites,   // purple nanites weakness
-      flesh: PALETTE.siren,               // siren red fire/plasma weakness
-      swarm: PALETTE.element.cryo,        // cryo blue shield/gravity weakness
-    };
     let ghost = bossGhostState.get(boss);
     if (!ghost || ghost.phase !== cur) {
       ghost = { phase: cur, frac, lag: frac, timer: 0, lastT: world.t };
