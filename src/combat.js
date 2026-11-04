@@ -31,6 +31,8 @@ export const TRAIL_RADIUS = 24, SPREAD_RANGE = 120; // shown on cards (ui/augmen
 
 // On-kill heals (lifeNova reaction, heal-on-kill augments) share one cooldown of fight time.
 export const KILL_HEAL_GAP = 8;
+// A heal-on-kill item's own cooldown shrinks with its level, or upgrades did nothing once kills came fast (playtest 2026-11-03).
+export const healGap = (lvl) => KILL_HEAL_GAP / Math.sqrt(levelFactor(lvl));
 // One reaction hit does at most this share of a normal enemy's max hp (bosses are exempt).
 export const REACTION_HP_CAP = 0.5;
 // At most this many black holes (augment or reaction) at once; a kill while the cap is full opens none. Mathew 2026-10-28: holes chained into screen wipes.
@@ -41,8 +43,8 @@ export const BLACK_HOLE_CAP = 2;
 // screen (the item design's proc-coefficient rule).
 export const AOE_REACTION = 0.6, AOE_HOOK = 0.75, CHAIN_PROC = 0.35;
 const holeRoom = (world) => world.effects.filter((fx) => fx.kind === "blackHole").length < BLACK_HOLE_CAP;
-function killHeal(world) {
-  if (world.t - (world.lastKillHealT ?? -Infinity) < KILL_HEAL_GAP) return false;
+function killHeal(world, gap = KILL_HEAL_GAP) {
+  if (world.t - (world.lastKillHealT ?? -Infinity) < gap) return false;
   if (healPlayer(world, 1) <= 0) return false; // a no-op heal at full hearts does not burn the cooldown
   world.lastKillHealT = world.t;
   return true;
@@ -272,7 +274,7 @@ export function onKill(world, enemy, source = "hit") {
         break;
       case "heal": { // +1 heart every N kills, counted per augment (higher level, smaller N)
         const hk = (world.healKills ??= new Map()), n = (hk.get(id) ?? 0) + 1;
-        if (n >= Math.max(1, Math.round(h.every / f)) && killHeal(world)) hk.set(id, 0); else hk.set(id, n);
+        if (n >= Math.max(1, Math.round(h.every / f)) && killHeal(world, healGap(owned.get(id)))) hk.set(id, 0); else hk.set(id, n); // the cooldown shrinks with level too, or upgrades did nothing (playtest 2026-11-03)
         break;
       }
       case "spread": { // Plague Pustule: the dying foe's status meters pass to the nearest foe

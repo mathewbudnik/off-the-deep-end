@@ -1,5 +1,5 @@
 import { getAugment, levelFactor, baseStats } from "../augments.js";
-import { KILL_HEAL_GAP, CHAIN_RANGE, TRAIL_RADIUS, SPREAD_RANGE, AOE_HOOK, CHAIN_PROC, BLACK_HOLE_CAP, LAYER_STRONG } from "../combat.js";
+import { healGap, CHAIN_RANGE, TRAIL_RADIUS, SPREAD_RANGE, AOE_HOOK, CHAIN_PROC, BLACK_HOLE_CAP, LAYER_STRONG } from "../combat.js";
 import { SHIELD_REGROW } from "../world.js";
 import { STATUS, BASE_THRESHOLD } from "../status.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENTS, LAYERS, calculateDamage } from "../elements.js";
@@ -218,7 +218,7 @@ const HOOK_FORMAT = {
   slow: (h) => ["Hits slow foes by ", pctOf((f) => Math.min(0.9, h.pct * f))],
   doubleHit: (h) => ["Every hit lands again for ", pctOf((f) => h.dmgMult * f), " damage"],
   explode: (h) => ["Kills blast for ", pctOf((f) => h.dmgMult * f), " damage"],
-  heal: (h) => ["Every ", num((lvl) => Math.max(1, Math.round(h.every / levelFactor(lvl))), " kills"), `: +1 heart (at most once per ${KILL_HEAL_GAP}s)`],
+  heal: (h) => ["Every ", num((lvl) => Math.max(1, Math.round(h.every / levelFactor(lvl))), " kills"), ": +1 heart"],
   helper: (h) => [`${Math.round(h.chance * 100)}% of kills spawn a helper`, ...power],
   blackHole: (h) => [`${Math.round(h.chance * 100)}% of kills open a black hole for `, pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
   shockwave: (h) => ["Dashing sends a shockwave for ", pctOf((f) => h.dmgMult * f), " damage"],
@@ -276,7 +276,7 @@ const HOOK_STATS = {
   slow: (h) => [`Lasts ${h.dur}s`, "Slow caps at 90%"],
   doubleHit: () => ["Every dart hit"],
   explode: (h) => [`Radius ${Math.round(h.radius * AOE_HOOK)}`, DART_KILLS],
-  heal: () => [`At most once per ${KILL_HEAL_GAP}s`, "Counts every kill"],
+  heal: (h, lvl) => [`At most once per ${round1(healGap(lvl))}s`, "Counts every kill"],
   helper: (h) => [`${h.n} helper, lasts ${h.dur}s`, DART_KILLS],
   blackHole: (h) => [`Radius ${h.radius}, lasts ${h.dur}s`, `At most ${BLACK_HOLE_CAP} at once`, "Pulls foes in", "Grows with your damage"],
   shockwave: (h) => [`Radius ${Math.round(h.radius * AOE_HOOK)}`, `Every dash (cooldown ${DASH_CD}s)`],

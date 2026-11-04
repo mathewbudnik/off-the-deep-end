@@ -616,16 +616,16 @@ function stepShots(world, dt) {
         }
       }
       queueSplitChildren(world, s, pending);
-      if (s.pierceLeft > 0) s.pierceLeft--;
-      else {
-        const next = s.bounceLeft > 0 ? bounceTarget(world, s) : null;
-        if (next) {
-          const d = dist(s, next) || 1;
-          s.vx = ((next.x - s.x) / d) * speed; s.vy = ((next.y - s.y) / d) * speed;
-          s.seekId = next.id;
-          s.bounceLeft--;
-        } else s.done = true;
-      }
+      // Bounce first while a target is in range, then pierce (Nova Drift, Brotato: every modifier adds hits). Pierce first
+      // used to carry the dart off screen before a bounce could fire (Mathew 2026-11-03: "going through takes priority").
+      const next = s.bounceLeft > 0 ? bounceTarget(world, s) : null;
+      if (next) {
+        const d = dist(s, next) || 1;
+        s.vx = ((next.x - s.x) / d) * speed; s.vy = ((next.y - s.y) / d) * speed;
+        s.seekId = next.id;
+        s.bounceLeft--;
+      } else if (s.pierceLeft > 0) { s.pierceLeft--; s.seekId = undefined; }
+      else s.done = true;
       if (remaining <= 0) break;
     }
     if (collisions > MAX_COLLISIONS_PER_STEP) s.done = true;

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AUGMENTS, getAugment } from "../src/augments.js";
 import { statLines } from "../src/ui/augment-copy.js";
-import { CHAIN_RANGE, AOE_HOOK, CHAIN_PROC, BLACK_HOLE_CAP, KILL_HEAL_GAP } from "../src/combat.js";
+import { CHAIN_RANGE, AOE_HOOK, CHAIN_PROC, BLACK_HOLE_CAP, KILL_HEAL_GAP, healGap } from "../src/combat.js";
 import { STATUS, BASE_THRESHOLD } from "../src/status.js";
 
 const text = (id) => statLines(id, 1).join(" | ");
@@ -29,6 +29,8 @@ test("the numbers are the ones combat uses", () => {
   assert.match(text("smoldering-spit"), /Lasts 3s/);
   assert.match(text("black-hole-burps"), new RegExp(`At most ${BLACK_HOLE_CAP} at once`));
   assert.match(text("fountain-fangs"), new RegExp(`${KILL_HEAL_GAP}s`));
+  assert.match(statLines("fountain-fangs", 2).join(" | "), new RegExp(`once per ${Math.round(healGap(2) * 10) / 10}s`), "the cooldown on the card is the level's own (playtest 2026-11-03)");
+  assert.ok(healGap(2) < healGap(1) && healGap(3) < healGap(2));
   assert.match(text("rusty-hook"), new RegExp(`Meter ${BASE_THRESHOLD}, \\+${Math.round((STATUS.rise - 1) * 100)}% per trigger`));
   assert.match(text("rusty-hook"), new RegExp(`Boss meter ${BASE_THRESHOLD * STATUS.bossResist}`));
 });

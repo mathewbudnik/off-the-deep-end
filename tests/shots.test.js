@@ -188,3 +188,12 @@ test("splitShotSpec caps generation and strips every physical trigger", () => {
   assert.equal(child.split, 0);
   assert.equal(splitShotSpec(child).proc.generation, SHOT_CAPS.generation);
 });
+
+// Mathew 2026-11-03: "going through enemies takes priority, so those don't combine". A dart with both bounces first, then pierces.
+test("pierce and bounce combine: the dart bounces to a nearby enemy first, then pierces on", () => {
+  const w = projectileWorld(owned("needle-nose", "boing-bullets"), [enemy(1, 100, 100), enemy(2, 110, 170), enemy(3, 400, 100)]);
+  launch(w, 0.2);
+  update(w, 0.2, idle);
+  const ids = w.events.damage.filter((e) => ["hit", "augment"].includes(e.source)).map((e) => e.targetId);
+  assert.deepEqual(ids.slice(0, 2), [1, 2], "the bounce fires even though the dart could pierce");
+});

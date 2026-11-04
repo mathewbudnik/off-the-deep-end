@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveHit, onKill, onDash, tickEffects, applyDamage } from "../src/combat.js";
+import { resolveHit, onKill, onDash, tickEffects, applyDamage, healGap } from "../src/combat.js";
 import { buildStats } from "../src/augments.js";
 import { createBoss } from "../src/bosses.js";
 
@@ -166,6 +166,21 @@ test("heal on kill restores 1 heart every N kills, capped at max hearts", () => 
   w.player.hp = 5;
   for (let i = 0; i < 5; i++) onKill(w, enemy("m" + i, 0, 0, { hp: 0 }));
   assert.equal(w.player.hp, 5);
+});
+
+// Playtest 2026-11-03: past level 1 the kill count dropped but the shared 8 s cooldown capped it, so upgrades did nothing.
+test("a higher fountain-fangs level also heals again sooner", () => {
+  const healsAfter = (lvl, gap) => {
+    const w = makeWorld({ owned: [["fountain-fangs", lvl]] });
+    w.player.hp = 1; w.player.maxHp = 5;
+    for (let i = 0; i < 8; i++) onKill(w, enemy("a" + i, 0, 0, { hp: 0 }));
+    w.t += gap;
+    for (let i = 0; i < 8; i++) onKill(w, enemy("b" + i, 0, 0, { hp: 0 }));
+    return w.player.hp - 1;
+  };
+  const between = (healGap(1) + healGap(2)) / 2;
+  assert.equal(healsAfter(1, between), 1, "level 1 is still on its cooldown");
+  assert.equal(healsAfter(2, between), 2, "level 2's shorter cooldown has passed");
 });
 
 // ---- level scaling: every hook effect gets stronger with level (physical shots are in shots.test.js) ----
