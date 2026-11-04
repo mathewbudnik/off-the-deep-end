@@ -51,9 +51,19 @@ Start it from the Claude desktop app, in the `feat/bosses` worktree, with `/loop
    - Copy the before and after captures into the gallery data (see below).
    - Send no messages and post nothing outside the repo.
 
-## Morning gallery
-- At the end of the night, publish the gallery artifact. One card per kept change shows its before and after captures, the score deltas, the why, and Keep and Revert buttons.
-- Mathew's button presses are stored on the artifact's database. The next session reads them first: reverts what he rejected, and marks the kept ones "done" in the backlog.
+## Morning gallery: "Night Shift", https://claude.ai/artifact/3ienWr2DsDKZdynwXdyEq6
+The page is already published and reads its database live, so the loop never republishes it. For each change:
+1. **Upload the images:** use the Artifact tool with `url`, `asset: true` and `file_paths` set to the before and after captures (phone PNGs and the strip). Each upload returns a `/_blob/<id>` url.
+2. **Write the record:** use the `ArtifactData` tool, `set` on collection `changes`, doc id `<YYYY-MM-DD>-<n>`, with:
+   - `night`, `n`, `title` and `item`;
+   - `why` (two or three plain sentences);
+   - `commit`;
+   - `kept` (`false` when the loop reverted it itself);
+   - `before` and `after` as `[{name, url, asset}]`;
+   - `scores` as `{ "<reading>": [before, after] }`.
+3. **Read Mathew's calls** at the start of the next session: `ArtifactData list` on collection `decisions`, where each doc id is a change id and `decision` is `"keep"` or `"revert"`.
+   - Revert each "revert" commit on `feat/bosses` with `git revert <commit>`, and note it in `docs/loop-log.md`.
+   - Mark each "keep" item done in the backlog.
 
 ## When something goes wrong
 - **The browser pane won't load:** skip the captures this iteration, pick a metric-driven item, and log that captures were skipped.
