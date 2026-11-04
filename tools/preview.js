@@ -228,7 +228,17 @@ const HOOKS = [
     draw: (ctx, w, st) => {
       drawHero(ctx, w);
       const s = getSheet(st.sheet);
-      if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 22, w.player.y, { scale: 1.0 });
+      if (s) {
+        ctx.save();
+        ctx.translate(w.player.x + 22, w.player.y + 2.5);
+        ctx.scale(1, 0.42);
+        ctx.fillStyle = PALETTE.world.abyss;
+        ctx.globalAlpha = 0.45;
+        circle(ctx, 0, 0, 10); ctx.fill();
+        ctx.restore();
+        const bob = st.label.startsWith("move") ? -Math.abs(Math.sin(w.t * Math.PI * 5)) * 1.4 : 0;
+        drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 22, w.player.y + bob, { scale: 1.0 });
+      }
     },
   },
 ];
