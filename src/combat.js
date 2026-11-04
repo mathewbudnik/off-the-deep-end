@@ -95,8 +95,9 @@ function applyBossDamage(world, enemy, amount, meta) {
   const boss = enemy.boss, layer = boss.layer;
   if (boss.transitionRemaining > 0) return null;
   const { mult, tone, element } = bossLayerMultiplier(buildElements(world.owned), layer);
-  const res = damageBoss(boss, amount * mult, ELEMENTS.KINETIC);
-  const ev = { targetId: enemy.id, amount: amount * mult, crit: !!meta.crit, source: meta.source || "augment", x: enemy.x, y: enemy.y, tone };
+  const dashBonus = meta.bossDashMult ?? 1;
+  const res = damageBoss(boss, amount * mult * dashBonus, ELEMENTS.KINETIC);
+  const ev = { targetId: enemy.id, amount: amount * mult * dashBonus, crit: !!meta.crit, source: meta.source || "augment", x: enemy.x, y: enemy.y, tone: dashBonus > 1 ? "strong" : tone };
   if (element || meta.element) ev.element = element || meta.element;
   if (meta.tick) ev.tick = true;
   if (meta.reactionId) { ev.reactionId = meta.reactionId; ev.colour = meta.colour; }
@@ -297,20 +298,65 @@ export function onDash(world) {
         blastFx(world, "shock", player.x, player.y, h.radius * AOE_HOOK);
         for (const t of nearby(world, player.x, player.y, h.radius * AOE_HOOK)) applyDamage(world, t, stats.damage * h.dmgMult * f, { source: "augment", element: elementOf(id) });
         break;
-      case "clones":
-        for (let i = 0; i < h.n; i++) world.effects.push({ kind: "clone", x: player.x, y: player.y, life: h.dur, f });
+      case "clones": {
+        const [dx, dy] = world.moveFacing || [0, -1];
+        const spread = 24;
+        const offsets = [
+          [0, 0],
+          [-dy * spread, dx * spread],
+          [dy * spread, -dx * spread]
+        ];
+        for (let i = 0; i < h.n; i++) {
+          const off = offsets[i % offsets.length] || [0, 0];
+          world.effects.push({ kind: "clone", x: player.x + off[0], y: player.y + off[1], life: h.dur, f, cloneId: i });
+        }
         break;
+      }
       case "trail":
-        world.effects.push({ kind: "zone", x: player.x, y: player.y, radius: TRAIL_RADIUS, dps: perDamage(world, h.dps * f), life: h.dur, acc: 0, source: "augment", element: elementOf(id) });
+        world.effects.push({ kind: "zone", x: player.x, y: player.y, radius: TRAIL_RADIUS, dps: perDamage(world, h.dps * f), life: h.dur, acc: 0, source: "augment", element: elementOf(id), isTrail: true, colour: "#FF6B35" });
         break;
     }
   }
   fireReactions(world, owned, stats, rng, "onDash", player.x, player.y);
 }
 
-// The dash passed through `e` (world.js calls this once per foe per dash). Barnacle Boots builds rupture on it.
+// Continuous fire trail deposition along dash wake
+export function onDashTrailStep(world, x, y) {
+  const { owned, stats } = world;
+  for (const { h, f, id } of hooksOf(owned, "onDash")) {
+    if (h.effect === "trail") {
+      world.effects.push({ kind: "zone", x, y, radius: TRAIL_RADIUS, dps: perDamage(world, h.dps * f), life: h.dur, acc: 0, source: "augment", element: elementOf(id), isTrail: true, colour: "#FF6B35" });
+    }
+  }
+  for (const r of activeReactions(owned)) {
+    if (r.id === "afterburner") {
+      const f = Math.max(...r.needs.map((id) => levelFactor(owned.get(id))));
+      world.effects.push({ kind: "zone", x, y, radius: 36, dps: perDamage(world, 25 * f), life: 3, acc: 0, source: "reaction", reactionId: "afterburner", colour: "#ff5a36", isTrail: true });
+    }
+  }
+}
+
+// The dash passed through `e` (world.js calls this once per foe per dash).
 export function onDashThrough(world, e) {
-  for (const { h, f } of hooksOf(world.owned, "onDash")) if (h.effect === "dashRupture") buildStatus(world, e, "rupture", h.amount * f);
+  const { owned, stats } = world;
+  for (const { h, f, id } of hooksOf(owned, "onDash")) {
+    if (h.effect === "dashRupture") {
+      buildStatus(world, e, "rupture", h.amount * f);
+      if (e.boss) applyDamage(world, e, stats.damage * 3.5 * f, { source: "augment", dash: true, element: ELEMENTS.KINETIC, bossDashMult: 2.5 });
+    } else if (h.effect === "shockwave") {
+      const mult = id === "phase-stomp" ? 5 : 3;
+      applyDamage(world, e, stats.damage * mult * f, { source: "augment", dash: true, element: ELEMENTS.GRAVITY, bossDashMult: id === "phase-stomp" ? 3.0 : 2.5 });
+    } else if (h.effect === "trail") {
+      applyBurn(e, perDamage(world, 15 * f), 2.5, { source: "augment", element: ELEMENTS.PLASMA, colour: "#FF6B35" });
+      if (e.boss) applyDamage(world, e, stats.damage * 2.5 * f, { source: "augment", dash: true, element: ELEMENTS.PLASMA, bossDashMult: 2.0 });
+    }
+  }
+  for (const r of activeReactions(owned)) {
+    if (r.id === "afterburner") {
+      const f = Math.max(...r.needs.map((id) => levelFactor(owned.get(id))));
+      applyBurn(e, perDamage(world, 25 * f), 3, { source: "reaction", reactionId: "afterburner", colour: "#ff5a36" });
+    }
+  }
 }
 
 // Whole-number damage from a dps accumulator; returns the integer amount to apply now.
@@ -345,6 +391,9 @@ export function tickEffects(world, dt) {
       const n = drain(fx, dt);
       for (const t of nearby(world, fx.x, fx.y, fx.radius)) {
         if (n > 0) applyDamage(world, t, n, { source: fx.source, reactionId: fx.reactionId, colour: fx.colour, element: fx.element, tick: true });
+        if (fx.isTrail && alive(t)) {
+          applyBurn(t, (fx.dps || 10) * 0.4, 1.8, { source: fx.source, reactionId: fx.reactionId, colour: fx.colour, element: fx.element });
+        }
         if (fx.kind === "blackHole" && alive(t)) {
           const d = dist(t, fx.x, fx.y);
           if (d > 1) { const s = Math.min(d, PULL_SPEED * dt) / d; t.x += (fx.x - t.x) * s; t.y += (fx.y - t.y) * s; }

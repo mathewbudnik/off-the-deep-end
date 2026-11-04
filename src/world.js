@@ -32,9 +32,10 @@
 // facing is the unit vector to the nearest living enemy (kept when none is alive); darts fly straight along it at fire time, no homing. moveFacing is the last swim direction (dash, camera).
 // shotN counts valid player shots across tiers; lastShotT is their latest world.t (-Infinity before firing).
 // world.bonusMaxHp (default 0) is added to stats.maxHp each frame: a test/harness hook for god builds.
+import { ELEMENTS } from "./elements.js";
 import { rngFor } from "./rng.js";
 import { buildStats } from "./augments.js";
-import { onDash, onDashThrough, resolveHit, applyDamage, tickEffects } from "./combat.js";
+import { onDash, onDashThrough, onDashTrailStep, resolveHit, applyDamage, tickEffects } from "./combat.js";
 import { BASE_SHOT, WEAPONS, composeShotSpec, splitShotSpec } from "./shots.js";
 import { PROP_DEFS, propSchedule } from "./props.js";
 import { podOffers, rewardOffers } from "./offers.js";
@@ -302,6 +303,8 @@ function movePlayer(world, dt, input) {
     world.dashCount++;
     world.events.dash.push({ x: p.x, y: p.y, dx: world.moveFacing[0], dy: world.moveFacing[1] });
     world.dashHits = new Set();
+    world.dashLastTrailX = p.x;
+    world.dashLastTrailY = p.y;
     onDash(world);
   }
   world.prevDash = !!input.dash;
@@ -314,11 +317,20 @@ function movePlayer(world, dt, input) {
     p.x = Math.min(ARENA.w, Math.max(0, p.x + dx * speed * dt));
     p.y = Math.min(ARENA.h, Math.max(0, p.y + dy * speed * dt));
   }
-  if (bursting && world.dashHits) { // each foe the dash passes through, once per dash (swept: a dash covers ~22 units per bot step)
-    for (const e of world.enemies) {
-      if (!alive(e) || world.dashHits.has(e.id) || segDist(e, ox, oy, p.x, p.y) > PLAYER_HURT + (e.radius || 0)) continue;
-      world.dashHits.add(e.id);
-      onDashThrough(world, e);
+  if (bursting) {
+    if (world.dashHits) { // each foe the dash passes through, once per dash (swept: a dash covers ~22 units per bot step)
+      for (const e of world.enemies) {
+        if (!alive(e) || world.dashHits.has(e.id) || segDist(e, ox, oy, p.x, p.y) > PLAYER_HURT + (e.radius || 0)) continue;
+        world.dashHits.add(e.id);
+        onDashThrough(world, e);
+      }
+    }
+    // Continuous fire trail deposition along dash trajectory
+    const dTrail = Math.hypot(p.x - (world.dashLastTrailX ?? ox), p.y - (world.dashLastTrailY ?? oy));
+    if (dTrail >= 24) {
+      world.dashLastTrailX = p.x;
+      world.dashLastTrailY = p.y;
+      onDashTrailStep(world, p.x, p.y);
     }
   }
   if (vent) {
@@ -374,7 +386,11 @@ function moveEnemies(world, dt) {
     }
     const step = def.speed * (e.speedMult ?? 1) * (e.enrage ?? 1) * (e.chaseMult ?? 1) * slow * dt; // chaseMult: a boss pressing between attacks
     const v = world.vip, toVip = v && dist(e, v) < d; // an enemy nearer the drone than the player goes for the drone
-    const tx = toVip ? v.x : p.x, ty = toVip ? v.y : p.y, td = toVip ? dist(e, v) || 1 : d;
+    // Hologram decoy distraction: basic enemies are drawn toward nearby shadow clones
+    const activeClone = e.type !== "boss" && world.effects?.find((fx) => fx.kind === "clone" && dist(e, fx) < Math.min(d, 160));
+    const tx = activeClone ? activeClone.x : (toVip ? v.x : p.x);
+    const ty = activeClone ? activeClone.y : (toVip ? v.y : p.y);
+    const td = activeClone ? dist(e, activeClone) || 1 : (toVip ? dist(e, v) || 1 : d);
     e.x += ((tx - e.x) / td) * step;
     e.y += ((ty - e.y) / td) * step;
   }
@@ -668,7 +684,7 @@ function autoFire(world, dt) {
   }
 }
 
-// Helpers orbit the player; clones stand still. Both shoot the nearest enemy at half fire rate.
+// Helpers orbit the player; clones stand still. Both shoot the nearest enemy.
 function stepAllies(world, dt) {
   const p = world.player, interval = 2 / world.stats.fireRate;
   const shooters = [];
@@ -679,12 +695,20 @@ function stepAllies(world, dt) {
   });
   for (const fx of world.effects) if (fx.kind === "clone") shooters.push(fx);
   for (const a of shooters) {
-    a.fireT = Math.min((a.fireT || 0) + dt, interval);
-    if (a.fireT < interval) continue;
+    const isClone = a.kind === "clone";
+    // Mythic shadow clones fire at the player's full fire rate!
+    const rateInterval = isClone ? (1.0 / world.stats.fireRate) : interval;
+    a.fireT = Math.min((a.fireT || 0) + dt, rateInterval);
+    if (a.fireT < rateInterval) continue;
     const target = nearestEnemy(world, a);
     if (!target) continue;
-    a.fireT -= interval;
-    applyDamage(world, target, world.stats.damage * (a.f || 1), { source: "augment" });
+    a.fireT -= rateInterval;
+    if (isClone) {
+      // Visceral holographic laser tracer beam + muzzle flash
+      world.events.blasts?.push({ kind: "arc", x: a.x, y: a.y - 12, x2: target.x, y2: target.y, colour: "#7FE6FF" });
+      world.events.blasts?.push({ kind: "shock", x: a.x, y: a.y - 12, r: 8, colour: "#7FE6FF" });
+    }
+    applyDamage(world, target, world.stats.damage * (a.f || 1), { source: "augment", element: ELEMENTS.KINETIC, colour: "#7FE6FF" });
   }
 }
 

@@ -78,10 +78,70 @@ export function challengeHudText(world) {
 function drawEffects(ctx, world) {
   for (const fx of world.effects) {
     if (fx.kind === "clone") {
-      const cs = getSheet("hero/hero_decoy_cortana");
-      if (!cs || !drawSprite(ctx, "hero/hero_decoy_cortana", frameAt(cs, world.t), fx.x, fx.y, { scale: 0.5 })) {
-        ctx.globalAlpha = 0.45; ctx.fillStyle = PALETTE.hero.main; circle(ctx, fx.x, fx.y, 10); ctx.fill();
+      const x = fx.x, y = fx.y;
+      
+      // 1. Holographic Floor Projector Disc & Emitter Brackets
+      ctx.save();
+      const pulse = Math.sin(world.t * 8 + (fx.cloneId || 0) * 2) * 0.15;
+      ctx.globalAlpha = 0.5 + pulse;
+      ctx.fillStyle = PALETTE.hero.hi; // electric cyan
+      ctx.beginPath();
+      ctx.ellipse(x, y, 16, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.element.nanites;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Rotating holographic emitter brackets
+      const rot = world.t * 3 + (fx.cloneId || 0);
+      ctx.beginPath();
+      ctx.arc(x, y, 20, rot, rot + Math.PI * 0.45);
+      ctx.arc(x, y, 20, rot + Math.PI, rot + Math.PI * 1.45);
+      ctx.strokeStyle = PALETTE.hero.hi;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
+
+      // 2. High-Tech Holographic Diver (Full 1.0x Scale Spartan Diver, not miniature 0.5x!)
+      const spriteToUse = getSheet("hero/hero_s0_idle_80") ? "hero/hero_s0_idle_80" : (getSheet("hero/hero_s0_idle") ? "hero/hero_s0_idle" : null);
+      
+      ctx.save();
+      const glitch = Math.sin(world.t * 22 + (fx.cloneId || 0)) > 0.95 ? (Math.sin(world.t * 70) * 3) : 0;
+      const drawX = x + glitch;
+      const drawY = y; // Anchor [40, 72] places diver feet directly on the floor emitter disc
+
+      ctx.globalAlpha = 0.88 + Math.sin(world.t * 10 + (fx.cloneId || 0)) * 0.1;
+      let drew = false;
+      if (spriteToUse) {
+        const sh = getSheet(spriteToUse);
+        const fr = frameAt(sh, world.t);
+        // Draw the full-detail authentic Spartan diver base
+        drew = drawSprite(ctx, spriteToUse, fr, drawX, drawY, { scale: 1.0, alpha: 0.85 });
+        // Overlay luminous electric cyan hologram sheen
+        drawTinted(ctx, spriteToUse, fr, drawX, drawY, { scale: 1.0, colour: PALETTE.hero.hi, alpha: 0.35 });
       }
+      if (!drew) {
+        ctx.globalAlpha = 0.65; ctx.fillStyle = PALETTE.hero.hi;
+        circle(ctx, drawX, drawY - 20, 16); ctx.fill();
+        ctx.fillRect(drawX - 10, drawY - 14, 20, 24);
+      }
+
+      // 3. Horizontal Hologram Scanlines
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      ctx.strokeStyle = PALETTE.hero.hi;
+      ctx.lineWidth = 1;
+      const scanY = ((world.t * 32 + (fx.cloneId || 0) * 12) % 36);
+      for (let s = -38; s < 8; s += 6) {
+        const lineY = drawY + s + (scanY % 6);
+        ctx.beginPath();
+        ctx.moveTo(drawX - 15, lineY);
+        ctx.lineTo(drawX + 15, lineY);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.restore();
     } else if (fx.kind === "blackHole") {
       const shHole = getSheet("world/fx_black_hole") ?? getSheet("vfx/fx_black_hole");
       const r = fx.radius || 40;
@@ -111,6 +171,14 @@ function drawEffects(ctx, world) {
       const shSkid = getSheet("vfx/fx_skid_marks");
       const r = fx.radius || 40;
       if (shSkid) {
+        // Floor thermal scorch glow
+        ctx.save();
+        ctx.globalAlpha = 0.4;
+        ctx.fillStyle = fx.colour || PALETTE.element.plasma;
+        ctx.beginPath();
+        ctx.ellipse(fx.x, fx.y + 4, r * 0.8, r * 0.4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
         drawSprite(ctx, "vfx/fx_skid_marks", frameAt(shSkid, world.t), fx.x, fx.y, { scale: Math.min(1.4, Math.max(0.6, (r * 1.8) / (shSkid.frameW || 32))) });
       } else {
         const col = fx.colour || PALETTE.hero.hi;
