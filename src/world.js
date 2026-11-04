@@ -60,6 +60,7 @@ const EVENT_CAP = 300, EVENT_CAP_SMALL = 64, KILL_LOG_CAP = 64;
 const PLAYER_HURT = 9, PLAYER_PUSH = 8, ENEMY_SHOT_SPEED = 180;
 const SHOT_MARGIN = 32, MAX_COLLISIONS_PER_STEP = 32, MAX_PLAYER_SHOTS = 512;
 const DASH_TIME = 0.18, DASH_SPEED = 3.2, IFRAMES = 0.3;
+export const BITE_SPEED = 5, BITE_REST = 0.25; // swarmer snap bite (Gemini 2026-11-03): x walking speed for its 0.16 s strike; rest before the next windup (was 0.65)
 export const FLOOR_CARD_SECONDS = 2.0, EVENT_CARD_SECONDS = 0.5, CLEAR_SECONDS = 1.5; // cue lengths (not fight time)
 export const HURT_IFRAMES = 1.0, HURT_PUSH = 14;
 const BUBBLE_COLOUR = "#9FE8FF";
@@ -395,13 +396,13 @@ function moveEnemies(world, dt) {
       if (e.mode === "windup" || e.mode === "attack") {
         e.modeT -= dt;
         if (e.mode === "attack") {
-          const biteStep = def.speed * (e.speedMult ?? 1) * slow * dt;
+          const biteStep = def.speed * BITE_SPEED * (e.speedMult ?? 1) * slow * dt; // the snap is a real lunge: at walking speed the telegraph only slowed swarmers down (bounds broke 2026-11-03)
           e.x = Math.min(ARENA.w, Math.max(0, e.x + (e.bx || 0) * biteStep));
           e.y = Math.min(ARENA.h, Math.max(0, e.y + (e.by || 0) * biteStep));
         }
         if (e.modeT <= 0) {
           if (e.mode === "windup") Object.assign(e, { mode: "attack", modeT: 0.16 });
-          else Object.assign(e, { mode: "chase", biteCd: 0.65 });
+          else Object.assign(e, { mode: "chase", biteCd: BITE_REST });
         }
         continue;
       }
