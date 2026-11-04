@@ -200,18 +200,30 @@ const HOOKS = [
     },
   },
   {
-    sheet: "mutants/runner_idle", title: "Runner (Original Canonical)", zoom: 2.0, offsetX: 12,
-    spec: "40×48 · anchor 20,44 · canonical 694-color hand-crafted pixel art · idle, move, flinch",
+    sheet: "mutants/runner_idle", title: "Runner (Trench Velociraptor) · Overhaul Suite", zoom: 2.0, offsetX: 12,
+    spec: "48×48 · anchor 24,44 · 100% Authentic 16-Bit Pixel Art · Zero Floor Camouflage · 5 Animation States",
     owned: [],
     states: [
-      { label: "idle", sheet: "mutants/runner_idle" },
-      { label: "move", sheet: "mutants/runner_move" },
+      { label: "idle (stalk)", sheet: "mutants/runner_idle" },
+      { label: "move (gallop)", sheet: "mutants/runner_move" },
+      { label: "windup (telegraph)", sheet: "mutants/runner_windup" },
+      { label: "attack (leaping pounce)", sheet: "mutants/runner_attack" },
       { label: "flinch", sheet: "mutants/runner_flinch" },
     ],
     draw: (ctx, w, st) => {
       drawHero(ctx, w);
       const s = getSheet(st.sheet);
-      if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 24, w.player.y, { scale: 1.0 });
+      if (s) {
+        ctx.save();
+        ctx.translate(w.player.x + 24, w.player.y + 2.5);
+        ctx.scale(1, 0.42);
+        ctx.fillStyle = PALETTE.world.abyss;
+        ctx.globalAlpha = 0.50;
+        circle(ctx, 0, 0, 13); ctx.fill();
+        ctx.restore();
+        const bob = st.label.startsWith("move") ? -Math.abs(Math.sin(w.t * Math.PI * 6)) * 1.5 : 0;
+        drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 24, w.player.y + bob, { scale: 1.0 });
+      }
     },
   },
   {
