@@ -557,12 +557,36 @@
       "name": "Swarmer Move",
       "frameW": 32,
       "frameH": 32,
-      "frames": 6,
+      "frames": 4,
       "anchor": [
         16,
         28
       ],
       "fps": 10
+    },
+    "mutants/swarmer_windup.png": {
+      "file": "mutants/swarmer_windup.png",
+      "name": "Swarmer Attack Windup",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "anchor": [
+        16,
+        28
+      ],
+      "fps": 8
+    },
+    "mutants/swarmer_attack.png": {
+      "file": "mutants/swarmer_attack.png",
+      "name": "Swarmer Mandible Bite",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "anchor": [
+        16,
+        28
+      ],
+      "fps": 12
     },
     "mutants/swarmer_flinch.png": {
       "file": "mutants/swarmer_flinch.png",

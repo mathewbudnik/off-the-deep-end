@@ -389,6 +389,27 @@ function moveEnemies(world, dt) {
       }
       continue;
     }
+    // Swarmer melee telegraph & snap bite: approaching enemies halt briefly to unhinge jaws, then strike
+    if (e.type === "swarmer") {
+      e.biteCd = Math.max(0, (e.biteCd || 0) - dt);
+      if (e.mode === "windup" || e.mode === "attack") {
+        e.modeT -= dt;
+        if (e.mode === "attack") {
+          const biteStep = def.speed * (e.speedMult ?? 1) * slow * dt;
+          e.x = Math.min(ARENA.w, Math.max(0, e.x + (e.bx || 0) * biteStep));
+          e.y = Math.min(ARENA.h, Math.max(0, e.y + (e.by || 0) * biteStep));
+        }
+        if (e.modeT <= 0) {
+          if (e.mode === "windup") Object.assign(e, { mode: "attack", modeT: 0.16 });
+          else Object.assign(e, { mode: "chase", biteCd: 0.65 });
+        }
+        continue;
+      }
+      if (d <= e.radius + PLAYER_HURT + 12 && d > e.radius + PLAYER_HURT && e.biteCd <= 0 && !(e.stunT > 0)) {
+        Object.assign(e, { mode: "windup", modeT: 0.20, bx: (p.x - e.x) / d, by: (p.y - e.y) / d });
+        continue;
+      }
+    }
     const step = def.speed * (e.speedMult ?? 1) * (e.enrage ?? 1) * (e.chaseMult ?? 1) * slow * dt; // chaseMult: a boss pressing between attacks
     const v = world.vip, toVip = v && dist(e, v) < d; // an enemy nearer the drone than the player goes for the drone
     // Hologram decoy distraction: basic enemies are drawn toward nearby shadow clones
@@ -753,7 +774,7 @@ function contactDamage(world, dt) {
     if (!alive(e) || def.ranged) continue;
     if (e.mode === "lunge") { // the lunge hits a narrow strip along its locked path, cone.length ahead of the lunger, once per lunge
       if (onLungePath(e, def.lunge, p) && !e.hitThisLunge && !(e.stunT > 0)) { e.hitThisLunge = true; hurtPlayer(world, LUNGE_HEARTS, e); }
-    } else if (!e.mode || e.mode === "chase") {
+    } else if (!e.mode || e.mode === "chase" || e.mode === "attack") {
       const hearts = e.type === "boss" ? (e.contactHearts ?? BOSS_TOUCH_HEARTS) : e.elite ? ELITE_TOUCH_HEARTS : 1; // the Warden: 3 charging, 0 stunned
       if (hearts > 0 && d <= e.radius + PLAYER_HURT) hurtPlayer(world, hearts, e);
     }

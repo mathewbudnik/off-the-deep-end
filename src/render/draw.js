@@ -581,22 +581,38 @@ export function drawEnemy(ctx, world, e) {
   const swell = def.burst && e.burstT < def.burst.windup ? 1 + 0.25 * (1 - e.burstT / def.burst.windup) : 1;
   const scale = (e.elite ? CHALLENGE_DEFS.elite.radiusMult : 1) * (SPECIAL_SCALE[e.type] ?? 1) * swell;
   const jitterX = (e.mode === "windup") ? Math.sin(world.t * 80) * 1.5 : 0;
-  ctx.save(); ctx.translate(e.x + jitterX, e.y); ctx.scale(sx, sy); ctx.translate(-e.x - jitterX, -e.y);
-  if (!sheet || !drawSprite(ctx, name, frameAt(sheet, a.t), e.x + jitterX, e.y, { flip: a.flip, scale })) {
+  // Distance-synchronized walk frames to eliminate foot-skating / sliding
+  const stridePerFrame = sheet ? Math.max(4, (def.speed || 90) / (sheet.fps || 10)) : 9;
+  const moveFrame = (a.walkDist != null && sheet) ? Math.floor(a.walkDist / stridePerFrame) % sheet.frames : (sheet ? frameAt(sheet, a.t) : 0);
+  const currentFrame = sheet ? ((a.name === "move") ? moveFrame : frameAt(sheet, a.t)) : 0;
+  // Organic vertical gait bobbing: torso dips and rises with footsteps
+  const strideCycle = (sheet && sheet.frames > 1) ? ((a.walkDist || 0) / (stridePerFrame * sheet.frames)) % 1 : (a.t * 2.5) % 1;
+  const bobY = (a.name === "move") ? -Math.abs(Math.sin(strideCycle * Math.PI * 2)) * 1.4 : 0;
+  // Predatory lean into movement heading & attack crouch/lunge
+  const isWindup = e.mode === "windup", isAttack = e.mode === "attack";
+  const leanAngle = (a.name === "move" && a.dx != null) ? Math.max(-0.06, Math.min(0.06, a.dx * 0.05)) : 0;
+  const attackScaleX = isWindup ? 1.12 : isAttack ? 1.25 : 1;
+  const attackScaleY = isWindup ? 0.88 : isAttack ? 0.90 : 1;
+  ctx.save();
+  ctx.translate(e.x + jitterX, e.y + bobY);
+  ctx.rotate(leanAngle);
+  ctx.scale(sx * attackScaleX, sy * attackScaleY);
+  ctx.translate(-e.x - jitterX, -e.y - bobY);
+  if (!sheet || !drawSprite(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, { flip: a.flip, scale })) {
     ctx.fillStyle = flash ? PALETTE.flash : def.colour;
-    circle(ctx, e.x + jitterX, e.y, e.radius);
+    circle(ctx, e.x + jitterX, e.y + bobY, e.radius);
     ctx.fill();
   } else if (flash) {
     const flashAlpha = Math.max(0.12, 0.55 * (1 - age / FLASH_SECONDS));
-    whiten(ctx, name, frameAt(sheet, a.t), e.x + jitterX, e.y, a.flip, 1, 1, scale, flashAlpha);
+    whiten(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, a.flip, 1, 1, scale, flashAlpha);
   } else if (e.status?.toxin) { // poisoned: a slow green pulse on the body itself, no bar (cached silhouette, cheap)
-    drawTinted(ctx, name, frameAt(sheet, a.t), e.x + jitterX, e.y, { flip: a.flip, scale, colour: PALETTE.status.toxin, alpha: 0.2 + 0.15 * Math.sin(world.t * 6) });
+    drawTinted(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, { flip: a.flip, scale, colour: PALETTE.status.toxin, alpha: 0.2 + 0.15 * Math.sin(world.t * 6) });
   } else if (e.status?.burn) { // burning: a fast plasma-orange flicker on the body (item design §4.3 system 2: no extra sprites)
-    drawTinted(ctx, name, frameAt(sheet, a.t), e.x + jitterX, e.y, { flip: a.flip, scale, colour: PALETTE.element.plasma, alpha: burnAlpha(world.t, e.id) });
+    drawTinted(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, { flip: a.flip, scale, colour: PALETTE.element.plasma, alpha: burnAlpha(world.t, e.id) });
   } else if (e.status?.slow) { // slowed: a steady cryo frost
-    drawTinted(ctx, name, frameAt(sheet, a.t), e.x + jitterX, e.y, { flip: a.flip, scale, colour: PALETTE.element.cryo, alpha: SLOW_TINT });
+    drawTinted(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, { flip: a.flip, scale, colour: PALETTE.element.cryo, alpha: SLOW_TINT });
   } else if (borrowed) { // a borrowed sheet wears its own type's colour, so a spitter never reads as a runner
-    drawTinted(ctx, name, frameAt(sheet, a.t), e.x + jitterX, e.y, { flip: a.flip, scale, colour: def.colour, alpha: BORROWED_TINT });
+    drawTinted(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, { flip: a.flip, scale, colour: def.colour, alpha: BORROWED_TINT });
   }
   ctx.restore();
   if (showsMeter(world, e)) drawMeters(ctx, e);
@@ -1502,8 +1518,22 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   }
   for (const e of enemies) {
     if (e.dead) continue;
-    ctx.save(); ctx.translate(e.x, e.y + e.radius * 0.7); ctx.scale(1, 0.45);
-    circle(ctx, 0, 0, e.radius * 0.95); ctx.fill(); ctx.restore();
+    // Ground contact shadow anchored directly beneath sprite feet baseline (e.y + 2)
+    const shadowY = e.y + 2.5;
+    const strideSquash = (e.mode === "windup" || e.mode === "attack") ? 1.15 : 1 + 0.08 * Math.cos(((e.x + e.y) * 0.1) + world.t * 8);
+    ctx.save();
+    ctx.translate(e.x, shadowY);
+    ctx.scale(strideSquash, 0.42);
+    // Outer penumbra
+    ctx.fillStyle = PALETTE.world.abyss;
+    ctx.globalAlpha = 0.42;
+    circle(ctx, 0, 0, e.radius * 0.95);
+    ctx.fill();
+    // Inner dense occlusion core
+    ctx.globalAlpha = 0.35;
+    circle(ctx, 0, 0, e.radius * 0.58);
+    ctx.fill();
+    ctx.restore();
   }
   ctx.restore();
   drawProps(ctx, world);

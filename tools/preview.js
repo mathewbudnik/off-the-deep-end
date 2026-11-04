@@ -215,18 +215,30 @@ const HOOKS = [
     },
   },
   {
-    sheet: "mutants/swarmer_idle", title: "Swarmer (Original Canonical)", zoom: 2.0, offsetX: 12,
-    spec: "32×32 · anchor 16,28 · canonical 510-color hand-crafted pixel art · idle, move, flinch",
+    sheet: "mutants/swarmer_idle", title: "Swarmer (Abyssal Crimson Scuttler) · Overhaul Suite", zoom: 2.2, offsetX: 12,
+    spec: "32×32 · anchor 16,28 · 100% Authentic 16-Bit Pixel Art · Zero Floor Camouflage · 5 Animation States",
     owned: [],
     states: [
       { label: "idle", sheet: "mutants/swarmer_idle" },
-      { label: "move", sheet: "mutants/swarmer_move" },
+      { label: "move (scuttle)", sheet: "mutants/swarmer_move" },
+      { label: "windup (telegraph)", sheet: "mutants/swarmer_windup" },
+      { label: "attack (jaw snap)", sheet: "mutants/swarmer_attack" },
       { label: "flinch", sheet: "mutants/swarmer_flinch" },
     ],
     draw: (ctx, w, st) => {
       drawHero(ctx, w);
       const s = getSheet(st.sheet);
-      if (s) drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 22, w.player.y, { scale: 1.0 });
+      if (s) {
+        ctx.save();
+        ctx.translate(w.player.x + 22, w.player.y + 2.5);
+        ctx.scale(1, 0.42);
+        ctx.fillStyle = PALETTE.world.abyss;
+        ctx.globalAlpha = 0.45;
+        circle(ctx, 0, 0, 10); ctx.fill();
+        ctx.restore();
+        const bob = st.label.startsWith("move") ? -Math.abs(Math.sin(w.t * Math.PI * 5)) * 1.4 : 0;
+        drawSprite(ctx, st.sheet, frameAt(s, w.t), w.player.x + 22, w.player.y + bob, { scale: 1.0 });
+      }
     },
   },
 ];
