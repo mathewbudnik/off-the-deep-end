@@ -3116,6 +3116,50 @@
         32,
         16
       ]
+    },
+    "world/wall_d6_bulkhead.png": {
+      "file": "world/wall_d6_bulkhead.png",
+      "name": "Trench Breach Fractured Bulkhead Wall",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/wall_d6_porthole.png": {
+      "file": "world/wall_d6_porthole.png",
+      "name": "Trench Breach Ruptured Abyssal Void",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/wall_d6_pipe.png": {
+      "file": "world/wall_d6_pipe.png",
+      "name": "Trench Breach Severed Conduit Line",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/wall_d6_door.png": {
+      "file": "world/wall_d6_door.png",
+      "name": "Trench Breach Imploded Blast Door",
+      "frameW": 64,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        32,
+        16
+      ]
     }
   }
 }
