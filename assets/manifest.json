@@ -2831,6 +2831,19 @@
         48,
         4
       ]
+    },
+    "hope/waterfall.png": {
+      "file": "hope/waterfall.png",
+      "name": "Breach Torrent Waterfall",
+      "frameW": 48,
+      "frameH": 80,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "anchor": [
+        24,
+        0
+      ]
     }
   }
 }
