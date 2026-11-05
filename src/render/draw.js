@@ -1515,6 +1515,42 @@ function drawBossCard(ctx, world) {
   ctx.restore();
 }
 
+// A layer break's beat (design §3 beat 3; Hades pauses on a phase change, Cuphead's bosses stagger): on the break cue's own clock, k 0..1,
+// with the layer that broke and the one now showing. null outside the break cue.
+export function breakBeat(world) {
+  const cue = world.cue, b = world.breakFx;
+  if (world.state !== "cue" || cue?.kind !== "break" || !b) return null;
+  return { k: 1 - cue.left / cue.total, ...b };
+}
+
+// The broken layer flies off: 14 shards in its colour from where the boss stood, fast then slowing, fading out.
+function drawBreakShards(ctx, world) {
+  const bb = breakBeat(world);
+  if (!bb) return;
+  const col = LAYER_COLOURS[bb.layer] ?? PALETTE.flash, u = 1 - (1 - bb.k) * (1 - bb.k);
+  ctx.save();
+  ctx.fillStyle = col; ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 1;
+  for (let i = 0; i < 14; i++) {
+    const a = i * 2.39996, d = 20 + (60 + (i % 3) * 25) * u, s = 4 + (i % 4);
+    ctx.globalAlpha = 1 - bb.k * bb.k;
+    ctx.save();
+    ctx.translate(bb.x + Math.cos(a) * d, bb.y + Math.sin(a) * d); ctx.rotate(a + bb.k * 6);
+    ctx.beginPath(); ctx.moveTo(-s, -s / 2); ctx.lineTo(s, 0); ctx.lineTo(-s / 2, s); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// The layer now showing flashes under the boss bar, three blinks in its colour.
+function drawBreakName(ctx, world) {
+  const bb = breakBeat(world);
+  if (!bb || !bb.next || (bb.k * 3) % 1 > 0.7) return;
+  ctx.save();
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(20);
+  outlined(ctx, bb.next.toUpperCase(), HUD_W / 2, 84, LAYER_COLOURS[bb.next] ?? TEXT, 20);
+  ctx.restore();
+}
+
 // The entrance shockwave: two rings out to SHOCK_RADIUS from the boss once the camera has arrived (k 0.25 to 0.65; the grunts were pushed as it spawned).
 function drawShockwave(ctx, world) {
   const card = bossCard(world);
@@ -1590,6 +1626,7 @@ function drawHud(ctx, world, fx) {
   }
   drawChallengeHud(ctx, world);
   drawLayerTiles(ctx, world);
+  drawBreakName(ctx, world);
   drawBossCard(ctx, world);
 }
 
@@ -1644,9 +1681,15 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   }
   ctx.restore();
   drawProps(ctx, world);
-  for (const e of enemies) drawEnemy(ctx, world, e);
+  const stagger = breakBeat(world); // the boss staggers through its break: a shake that dies away
+  for (const e of enemies) {
+    if (!(stagger && e.type === "boss")) { drawEnemy(ctx, world, e); continue; }
+    const j = 4 * (1 - stagger.k);
+    ctx.save(); ctx.translate(Math.sin(stagger.k * 70) * j, Math.cos(stagger.k * 55) * j * 0.5); drawEnemy(ctx, world, e); ctx.restore();
+  }
   drawBossFall(ctx, world);
   drawShockwave(ctx, world);
+  drawBreakShards(ctx, world);
   drawTentacles(ctx, world, "body");
   drawWarden(ctx, world, "body");
   drawLens(ctx, world, "body");

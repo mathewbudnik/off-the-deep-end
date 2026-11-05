@@ -65,6 +65,7 @@ export const SLASH_REACH = 6, SLASH_SPEED = 3; // runner slash (Gemini 2026-11-0
 export const MELEE_WINDUP = 0.20; // swarmer bite tell, in seconds (the draw reads it for the windup ring)
 export const FLOOR_CARD_SECONDS = 2.0, EVENT_CARD_SECONDS = 0.5, CLEAR_SECONDS = 1.5; // cue lengths (not fight time)
 export const KILL_SECONDS = 2.5, KILL_STAMP_AT = 0.7; // the boss-kill beat before the final choice (boss-to-ending design §3 beat 4); cue time, not fight time
+export const BREAK_SECONDS = 0.8; // a layer break's beat (design §3 beat 3): cue time; the break's grunts arrive as it ends
 export const ENTRANCE_SECONDS = 1.5, SHOCK_RADIUS = 120; // the boss's entrance (design §3 beat 2): a cue as it spawns, and grunts this close are pushed out to this distance
 export const HURT_IFRAMES = 1.0, HURT_PUSH = 14;
 const BUBBLE_COLOUR = "#9FE8FF";
@@ -130,7 +131,7 @@ export function takePick(world, source, offers, id) {
 export function createWorld(day, owned, rng) {
   const world = {
     day, rng, spawnRng: rngFor(day.seedKey, "spawns"), owned, weapon: day.weapon ?? "dart", props: [], propsOn: !!day.props, t: 0, runTime: 0, tier: 1, tierT: 0, endless: false, endlessT: 0, bossesBeaten: 0, layersBroken: 0, state: "fight",
-    cue: null, bossFall: null, tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0,
+    cue: null, bossFall: null, breakFx: null, breakAdds: 0, tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0,
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [] },
@@ -298,14 +299,18 @@ function shockwave(world, boss) {
   }
 }
 
-// Each new layerBreak event (pushed by combat) heals LAYER_BREAK_HEAL hearts and sends in BREAK_ADDS grunts, so each new phase
+// Each new layerBreak event (pushed by combat) starts the break's beat (a BREAK_SECONDS cue; world.breakFx is for drawing only), heals
+// LAYER_BREAK_HEAL hearts and sends in BREAK_ADDS grunts once the beat ends (the break reads first, the pressure second), so each new phase
 // opens with pressure and kills to feed on (Hades' Megaera summons at each phase; design 2026-11-02 §2).
 export const LAYER_BREAK_HEAL = 2, BREAK_ADDS = 4;
 export function handleLayerBreaks(world) {
   for (const ev of world.events.layerBreak) {
     if (ev.handled) continue;
     ev.handled = true;
-    world.spawnAcc += BREAK_ADDS; // spawned by the next tick's grunt loop, through the cap and the fixed spawnRng order
+    world.breakAdds += BREAK_ADDS; // added to spawnAcc as the beat ends: spawned by the next fight tick's grunt loop, through the cap and the fixed spawnRng order
+    world.breakFx = { x: ev.x, y: ev.y, layer: ev.layer, next: ev.next };
+    if (world.state === "fight") startCue(world, "break", BREAK_SECONDS);
+    else { world.spawnAcc += world.breakAdds; world.breakAdds = 0; } // another cue (an event card) started this frame: no beat, the grunts come at once
     healPlayer(world, LAYER_BREAK_HEAL); // breaking a layer is a win: hearts back
     cancelTentacles(world); // the break resets the boss's patterns (design §12.2)
     cancelWarden(world);
@@ -827,7 +832,7 @@ function openPod(world) {
 }
 
 // A cue is a presentation pause: world.state "cue", no fight time. kind "floor" (floor card) and "event" (event card) end in "fight", "clear" (floor-clear breather) in "tierClear",
-// "kill" (the final boss's death beat) in "finalClear"; "entrance" (the boss arriving, from spawnWave) in "fight".
+// "kill" (the final boss's death beat) in "finalClear"; "entrance" (the boss arriving, from spawnWave) and "break" (a layer break) in "fight".
 function startCue(world, kind, seconds) {
   world.cue = { kind, left: seconds, total: seconds };
   world.state = "cue";
@@ -839,6 +844,7 @@ function tickCue(world, dt) {
   if (cue.left > 0) return;
   world.cue = null;
   world.state = cue.kind === "clear" ? "tierClear" : cue.kind === "kill" ? "finalClear" : "fight";
+  if (cue.kind === "break") { world.spawnAcc += world.breakAdds; world.breakAdds = 0; }
 }
 
 export function update(world, dt, input) {

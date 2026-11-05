@@ -62,10 +62,11 @@ export function playShoot(weaponId = "dart") { activeMusicInstance?.playShoot?.(
 // sound a boss wind-up before you see it): which ones this frame's world starts. memo carries the last frame's state;
 // it is the caller's, never the sim's. Names: "clear" (a tier-clear pause begins), "tell" (the boss begins an attack),
 // "level" (the diver levels up), "beat" (one heart left: every BEAT_SECONDS, in step with the red pulse), "kill" (the final boss's death beat begins),
-// "warning" (the quiet window before a boss spawns begins), "entrance" (the boss's entrance cue begins), "drum" (a boss is up: every DRUM_SECONDS of the fight;
+// "warning" (the quiet window before a boss spawns begins), "entrance" (the boss's entrance cue begins), "drum" (a boss is up: every drumSeconds(layers broken) of the fight;
 // the boss's music layer until there's a second stem, SND-3).
 export const BEAT_SECONDS = 1 / 1.2; // one thump per beat of the red last-heart pulse (draw.js BEAT_HZ 1.2)
 export const DRUM_SECONDS = 1;
+export const drumSeconds = (phase = 0) => DRUM_SECONDS * [1, 0.75, 0.5][Math.min(2, phase)]; // the drum steps up with each layer broken (design §3 beat 3)
 export function soundCues(memo, world, t) {
   const out = [], p = world.player, boss = world.enemies.find((e) => e.type === "boss" && e.hp > 0);
   const clearing = world.state === "cue" && world.cue?.kind === "clear", busy = !!boss?.busy;
@@ -76,7 +77,7 @@ export function soundCues(memo, world, t) {
   if (killing && !memo.killing) out.push("kill");
   if (warning && !memo.warning) out.push("warning");
   if (entering && !memo.entering) out.push("entrance");
-  if (boss && world.state === "fight" && t - (memo.drumAt ?? -Infinity) >= DRUM_SECONDS) { out.push("drum"); memo.drumAt = t; }
+  if (boss && world.state === "fight" && t - (memo.drumAt ?? -Infinity) >= drumSeconds(boss.boss?.phaseIndex)) { out.push("drum"); memo.drumAt = t; }
   if (busy && !memo.busy) out.push("tell");
   if (memo.level != null && p.level > memo.level) out.push("level");
   const low = world.state === "fight" && p.hp > 0 && p.hp <= 1;

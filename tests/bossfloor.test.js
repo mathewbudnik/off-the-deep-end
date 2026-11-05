@@ -2,7 +2,7 @@
 // fight ends by the boss enraging (it speeds up) instead of by stronger adds.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, startTier, update, handleLayerBreaks, BOSS_ENRAGE_MAX, BREAK_ADDS } from "../src/world.js";
+import { createWorld, startTier, update, handleLayerBreaks, BOSS_ENRAGE_MAX, BREAK_ADDS, BREAK_SECONDS } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
 import { FINAL_TIER, TIER_SECONDS, FINAL_GRACE_SECONDS, BOSS_CAP } from "../src/waves.js";
@@ -45,15 +45,24 @@ test("the boss floor keeps a light trickle of grunts beside the boss: never lung
   assert.deepEqual([...seen].filter((t) => t !== "swarmer" && t !== "runner"), []);
 });
 
-test("a layer break heals and sends in BREAK_ADDS grunts", () => {
+test("a layer break heals at once and sends in BREAK_ADDS grunts after its beat (design §3 beat 3)", () => {
   const w = bossFloor();
   for (const e of [...w.enemies]) if (e.type !== "boss") w.enemies.splice(w.enemies.indexOf(e), 1);
   w.player.hp = 2;
-  w.events.layerBreak.push({ dmgMult: 1 });
+  w.events.layerBreak.push({ x: 1, y: 2, layer: "plating", next: "barrier", dmgMult: 1 });
   handleLayerBreaks(w);
   assert.equal(w.player.hp, 4);
+  assert.equal(w.cue?.kind, "break");
+  assert.deepEqual(w.breakFx, { x: 1, y: 2, layer: "plating", next: "barrier" });
+  const t = w.tierT;
+  for (let i = 0; i < Math.floor(BREAK_SECONDS / DT) - 2; i++) update(w, DT, idle);
+  assert.equal(w.state, "cue", "still in the beat");
+  assert.equal(w.tierT, t, "no fight time passes");
+  assert.equal(w.enemies.filter((e) => e.type !== "boss").length, 0, "the break reads first: no grunts yet");
+  for (let i = 0; i < 4; i++) update(w, DT, idle);
+  assert.equal(w.state, "fight");
   update(w, DT, idle);
-  assert.ok(w.enemies.filter((e) => e.type !== "boss").length >= BREAK_ADDS, "the new phase opens with a pack");
+  assert.ok(w.enemies.filter((e) => e.type !== "boss").length >= BREAK_ADDS, "then the new phase opens with a pack");
 });
 
 test("a stalled boss enrages: it speeds up past the floor's time, up to BOSS_ENRAGE_MAX", () => {

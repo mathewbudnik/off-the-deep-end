@@ -382,7 +382,7 @@ function frame(dt) {
   w.events.hint.length = 0;
   pool.update(dt);
   fx.low = reduceFx;
-  fxUpdate(fx, w.cue?.kind === "clear" || w.cue?.kind === "kill" ? dt * 0.35 : dt, w); // the floor-clear breather and the boss-kill beat slow time
+  fxUpdate(fx, ["clear", "kill", "break"].includes(w.cue?.kind) ? dt * 0.35 : dt, w); // the floor-clear breather, the boss-kill beat and a layer break slow time
   if (w.events.firstReaction) { showBanner(w.events.firstReaction); w.events.firstReaction = null; }
   if (w.events.challenge) { w.hud = { since: w.t, kind: w.events.challenge.status }; w.events.challenge = null; }
   const off = shake && shakeOffset(shake, now, shakeRng);

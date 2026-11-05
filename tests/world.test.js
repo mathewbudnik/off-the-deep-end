@@ -21,8 +21,8 @@ const make = (owned = new Map([["rage-juice", 1], ["smoldering-spit", 1]])) => {
 };
 // God build: world.bonusMaxHp is added to stats.maxHp every frame, so the player survives everything.
 const god = (w) => { w.bonusMaxHp = 1e9; update(w, DT, idle); w.player.hp = w.player.maxHp; return w; };
-// Steps the fight; the boss's entrance (a cue, no fight time) is skipped like the floor card.
-const skipEntrance = (w) => (w.cue?.kind === "entrance" ? skipCue(w) : w);
+// Steps the fight; the boss's entrance and a layer break's beat (cues, no fight time) are played through.
+const skipEntrance = (w) => { while (w.cue?.kind === "entrance" || w.cue?.kind === "break") update(w, DT, idle); return w; };
 const run = (w, seconds, input = idle) => { for (let i = 0; i < seconds / DT && skipEntrance(w).state === "fight"; i++) update(w, DT, input); skipEntrance(w); };
 
 test("two identical worlds stay in lockstep for 600 frames", () => {
