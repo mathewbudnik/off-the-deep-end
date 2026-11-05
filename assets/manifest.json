@@ -3424,6 +3424,17 @@
         32,
         32
       ]
+    },
+    "world/hull_exterior.png": {
+      "file": "world/hull_exterior.png",
+      "name": "PC Side Scene Outer Hull Backdrop",
+      "frameW": 360,
+      "frameH": 1000,
+      "frames": 1,
+      "anchor": [
+        180,
+        500
+      ]
     }
   }
 }
