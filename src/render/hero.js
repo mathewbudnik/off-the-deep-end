@@ -190,7 +190,9 @@ export const wallSeconds = () => (globalThis.performance?.now?.() ?? 0) / 1000;
 export const hurtFlashFor = (hearts) => ({ dur: HURT_FLASH * (1 + 0.5 * (hearts - 1)), alpha: Math.min(0.85, 0.55 + 0.15 * (hearts - 1)) });
 
 // The death beat (world.deathT seconds into game "dying"): a white flash, then the flooded suit tilts, sinks and fades,
-// while the screen darkens. Pure, so it is tested; DEATH_SECONDS (game.js) is 1.6.
+// while the screen darkens. Pure, so it is tested; DEATH_SECONDS (game.js) is 2. At DEATH_STAMP_AT, after a beat of silence,
+// TERMINATED stamps down and holds into the report (boss-to-ending design §7.2: the kill beat mirrored).
+export const DEATH_STAMP_AT = 0.9;
 export function deathPose(t) {
   const k = Math.min(1, t / 1.4);
   return {

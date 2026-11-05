@@ -19,7 +19,7 @@ import { createWorld, resumeEndless, startEndless, startTier, takePick, update }
 const REWARD_HEAL = 2; // hearts
 export const REROLLS = 2; // reel rerolls per run (League Arena style: a reroll stays in the reel's rarity)
 export const PICK_GRACE = 1.5; // seconds of i-frames after a mid-fight pick, so the diver is not hit before reorienting
-export const DEATH_SECONDS = 1.6; // the death plays out (flash, crack, sink) before the autopsy
+export const DEATH_SECONDS = 2; // the death plays out (flash, sink, then the TERMINATED stamp at hero.js DEATH_STAMP_AT) before the autopsy
 
 export function createGame(key, storage, { rngSeed } = {}) {
   const attempt = storage.getAttempt(key);

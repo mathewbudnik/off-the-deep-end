@@ -18,7 +18,7 @@ import { showResult } from "./ui/result.js";
 import { shareCard } from "./ui/sharecard.js";
 import { homeModel, showHome } from "./ui/home.js";
 import { streak } from "./journey.js";
-import { wallSeconds } from "./render/hero.js";
+import { wallSeconds, DEATH_STAMP_AT } from "./render/hero.js";
 import { showStats, statsModel } from "./ui/stats.js";
 import { archiveModel, showArchive } from "./ui/archive.js";
 import { showIntake } from "./ui/intake.js";
@@ -37,7 +37,7 @@ import { canvasRatio, createCamera, updateCamera, worldToScreen } from "./render
 import { podPos } from "./pods.js";
 import { hash, mulberry } from "./rng.js";
 import { freezeForFrame, shakeFor, critShakeFor, shakeOffset, podFeel } from "./render/feel.js";
-import { createMusic, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playLayerBreak, playPodWarn, playPodLand, playShoot, soundCues, playCue } from "./audio.js";
+import { createMusic, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playLayerBreak, playPodWarn, playPodLand, playShoot, soundCues, playCue } from "./audio.js";
 
 const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -98,8 +98,6 @@ style.textContent = `
 .dl-banner{position:absolute;left:0;right:0;top:30%;text-align:center;font:400 clamp(42px,13vw,83px)/1 ${FONT};
   color:${PALETTE.crit};paint-order:stroke fill;-webkit-text-stroke:6px ${PALETTE.ink};text-shadow:3px 3px 0 ${PALETTE.ink};letter-spacing:.04em;pointer-events:none;animation:dl-banner 1.5s ease-out forwards}
 @keyframes dl-banner{0%{transform:scale(.6);opacity:0}12%{transform:scale(1.15);opacity:1}25%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}
-.dl-death{color:${PALETTE.danger};animation:dl-death .9s cubic-bezier(.2,1.6,.4,1) forwards}
-@keyframes dl-death{0%{transform:rotate(-8deg) scale(2.2);opacity:0}30%{transform:rotate(-8deg) scale(1);opacity:1}100%{transform:rotate(-8deg) scale(1);opacity:1}}
 .dl.dl-final{justify-content:center;align-items:center;gap:12px;background:${PALETTE.term.panel}D9}
 .dl-final .dl-btn{min-width:220px}
 .dl-mute-btn{position:absolute;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:999;min-width:32px;min-height:32px;pointer-events:auto;
@@ -291,17 +289,12 @@ function showLocked() {
   return { destroy: () => box.remove() };
 }
 
-// The death beat's sound and stamp (the flash, sink and darkening are drawn from world.deathT in render/).
+// The death beat's sound, once per death: the hit, the music ducked out, then the stamp's thud as TERMINATED lands
+// (the flash, sink, darkening and stamp are drawn from world.deathT in render/).
 let deathFx = null;
 function deathBeat(w) {
-  if (!deathFx) { deathFx = { stamped: false }; playBoom(); playHurt(); }
-  if (!deathFx.stamped && w.deathT >= 0.7) {
-    deathFx.stamped = true;
-    const s = h("div", "dl-banner dl-death", "TERMINATED");
-    ui.appendChild(s);
-    playStamp();
-    setTimeout(() => s.remove(), 1200);
-  }
+  if (deathFx?.w !== w) { deathFx = { w, stamped: false }; playBoom(); playHurt(); duck(0.95, 2.5); }
+  if (!deathFx.stamped && w.deathT >= DEATH_STAMP_AT) { deathFx.stamped = true; playStamp(); }
 }
 
 function showBanner(id) {

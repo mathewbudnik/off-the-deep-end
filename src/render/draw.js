@@ -19,7 +19,7 @@ import { BOSS_LAYERS, ALL_BOSS_LAYERS, bossForDay } from "../bosses.js";
 import { STRAIN_NAMES } from "../ui/result.js";
 import { INK } from "../ui/lab-type.css.js";
 import { font, outlined } from "./type.js";
-import { deathPose, drawHero } from "./hero.js";
+import { deathPose, drawHero, DEATH_STAMP_AT } from "./hero.js";
 import { getSheet, drawSprite, drawTinted, SPRITE_K } from "./assets.js";
 import { frameAt, enemyAnim, bossPhase } from "./anim.js";
 import { fxDraw } from "./fx.js";
@@ -1843,6 +1843,7 @@ function drawScreen(ctx, world, view, cam, fx) {
   drawCueCard(ctx, world, view);
   drawBossWarning(ctx, world, view);
   drawKillStamp(ctx, world, view);
+  drawDeathStamp(ctx, world);
   ctx.restore();
 }
 
@@ -1915,15 +1916,26 @@ function drawKillStamp(ctx, world, view) {
   if (kb.phase === "burst") { ctx.globalAlpha = Math.max(0, 0.8 - kb.burst * 2.4); ctx.fillStyle = PALETTE.flash; ctx.fillRect(0, 0, view.cw, view.ch); }
   if (kb.phase === "stamp") { ctx.globalAlpha = 0.45 * kb.stamp; ctx.fillStyle = PALETTE.ink; ctx.fillRect(0, 0, view.cw, view.ch); }
   ctx.restore();
-  if (kb.phase !== "stamp") return;
-  const s = 1.6 - 0.6 * kb.stamp;
+  if (kb.phase === "stamp") inkStamp(ctx, "NEUTRALISED", INK.green, kb.stamp);
+}
+
+// A stamp in the kill beat's style: a boxed word in ink, slammed down from 1.6x and held. stamp 0..1 is how far it has landed.
+function inkStamp(ctx, word, colour, stamp) {
+  const s = 1.6 - 0.6 * stamp;
   ctx.save();
   ctx.translate(HUD_W / 2, HUD_H * 0.32); ctx.rotate(-0.12); ctx.scale(s, s);
-  ctx.globalAlpha = Math.min(1, kb.stamp * 1.5);
-  ctx.strokeStyle = INK.green; ctx.lineWidth = 4; ctx.strokeRect(-128, -26, 256, 52);
+  ctx.globalAlpha = Math.min(1, stamp * 1.5);
+  ctx.strokeStyle = colour; ctx.lineWidth = 4; ctx.strokeRect(-128, -26, 256, 52);
   ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(34);
-  outlined(ctx, "NEUTRALISED", 0, 2, INK.green, 34);
+  outlined(ctx, word, 0, 2, colour, 34);
   ctx.restore();
+}
+
+// The death's stamp, the kill's mirror: TERMINATED in red ink from DEATH_STAMP_AT, landing over 0.2 s, held into the report.
+export const deathStamp = (world) => (world.deathT != null && world.deathT >= DEATH_STAMP_AT ? Math.min(1, (world.deathT - DEATH_STAMP_AT) / 0.2) : null);
+function drawDeathStamp(ctx, world) {
+  const k = deathStamp(world);
+  if (k != null) inkStamp(ctx, "TERMINATED", INK.red, k);
 }
 
 // Draws one frame. `pool` (optional NumberPool) and `fx` (optional, fx.js) draw in arena coordinates under the camera;

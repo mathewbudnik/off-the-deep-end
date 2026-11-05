@@ -49,3 +49,15 @@ test("the choice reads as the win: NEUTRALISED, the clear time, DIVE DEEPER and 
   assert.equal(chose, false);
   v.destroy();
 });
+
+// Design §7.2: a loss gets the kill beat mirrored. TERMINATED lands after a beat of silence and holds into the report.
+test("the death beat stamps TERMINATED after the sink and holds it to the report", async () => {
+  const { deathStamp } = await import("../src/render/draw.js");
+  const { DEATH_STAMP_AT } = await import("../src/render/hero.js");
+  const { DEATH_SECONDS } = await import("../src/game.js");
+  assert.equal(deathStamp({ deathT: null }), null, "not dying");
+  assert.equal(deathStamp({ deathT: DEATH_STAMP_AT - 0.01 }), null, "silence first");
+  assert.ok(deathStamp({ deathT: DEATH_STAMP_AT + 0.1 }) > 0);
+  assert.equal(deathStamp({ deathT: DEATH_STAMP_AT + 0.2 }), 1, "landed");
+  assert.ok(DEATH_SECONDS - DEATH_STAMP_AT >= 0.8, "it reads for a while before the report");
+});
