@@ -2818,6 +2818,58 @@
         32,
         32
       ]
+    },
+    "hope/breach_top.png": {
+      "file": "hope/breach_top.png",
+      "name": "Pod Wall Breach (Top)",
+      "frameW": 96,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 4,
+      "loop": false,
+      "anchor": [
+        48,
+        4
+      ]
+    },
+    "hope/waterfall.png": {
+      "file": "hope/waterfall.png",
+      "name": "Breach Torrent Waterfall",
+      "frameW": 48,
+      "frameH": 80,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "anchor": [
+        24,
+        0
+      ]
+    },
+    "world/fx_breach_debris.png": {
+      "file": "world/fx_breach_debris.png",
+      "name": "Pod Breach Metal Debris Burst",
+      "frameW": 96,
+      "frameH": 96,
+      "frames": 6,
+      "fps": 18,
+      "loop": false,
+      "anchor": [
+        48,
+        8
+      ]
+    },
+    "world/spawn_grate_bulge.png": {
+      "file": "world/spawn_grate_bulge.png",
+      "name": "Floor Spawn Grate (Bulging Alert)",
+      "frameW": 40,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 6,
+      "loop": false,
+      "anchor": [
+        20,
+        16
+      ]
     }
   }
 }
