@@ -1069,41 +1069,61 @@ const BEAM_SHEET = "boss/fx_prismatic_beam";
 export function drawLens(ctx, world, layer) {
   const e = world.enemies.find((q) => q.type === "boss" && q.lens && !q.dead);
   if (!e) return;
-  const l = e.lens, two = l.beams?.length === 2;
+  const l = e.lens, crystals = (world.props ?? []).filter((q) => q.type === "crystal");
+  // A live beam along each segment: a nanite glow, a cryo core and a white heart (or tiles of boss/fx_prismatic_beam).
+  const beams = (segs) => {
+    const sheet = getSheet(BEAM_SHEET);
+    for (const sg of segs) {
+      const len = Math.hypot(sg.x2 - sg.x1, sg.y2 - sg.y1);
+      ctx.save(); ctx.translate(sg.x1, sg.y1); ctx.rotate(Math.atan2(sg.y2 - sg.y1, sg.x2 - sg.x1));
+      if (sheet) { const step = sheet.frameW * SPRITE_K; for (let d = step / 2; d < len; d += step) drawSprite(ctx, BEAM_SHEET, frameAt(sheet, world.t), d, 0); }
+      else {
+        ctx.lineCap = "round";
+        for (const [a, c, w] of [[0.4, PALETTE.element.nanites, LENS.width + 2], [0.75, PALETTE.element.cryo, LENS.width * 0.6], [0.95, PALETTE.flash, 3]]) {
+          ctx.globalAlpha = a; ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(len, 0); ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+  };
+  const dashed = (segs) => { ctx.strokeStyle = PALETTE.danger; ctx.globalAlpha = 0.85; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); for (const sg of segs) { ctx.beginPath(); ctx.moveTo(sg.x1, sg.y1); ctx.lineTo(sg.x2, sg.y2); ctx.stroke(); } ctx.setLineDash([]); };
   ctx.save();
+  if (layer === "floor") for (const c of crystals) { // each crystal's facet: where a beam that enters it will leave
+    ctx.strokeStyle = PALETTE.flash; ctx.globalAlpha = 0.7; ctx.lineWidth = 2;
+    const tx = c.x + Math.cos(c.aim) * (c.r + 10), ty = c.y + Math.sin(c.aim) * (c.r + 10);
+    ctx.beginPath(); ctx.moveTo(c.x + Math.cos(c.aim) * c.r, c.y + Math.sin(c.aim) * c.r); ctx.lineTo(tx, ty); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx - Math.cos(c.aim - 0.5) * 5, ty - Math.sin(c.aim - 0.5) * 5); ctx.moveTo(tx, ty); ctx.lineTo(tx - Math.cos(c.aim + 0.5) * 5, ty - Math.sin(c.aim + 0.5) * 5); ctx.stroke();
+  }
   if (layer === "floor" && (l.phase === "tell" || l.phase === "sweep")) {
     const k = l.phase === "sweep" ? Math.min(1, l.t / LENS.sweep) : 0, at = l.from + (l.to - l.from) * k;
     const lo = Math.min(at, l.to), hi = Math.max(at, l.to);
     ctx.fillStyle = PALETTE.danger; ctx.globalAlpha = l.phase === "tell" ? 0.12 + 0.1 * (l.t / LENS.tell) : 0.08;
-    for (const off of two ? [0, Math.PI] : [0]) {
+    for (const off of l.twin ? [0, Math.PI] : [0]) {
       ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, LENS.length, lo + off, hi + off); ctx.closePath(); ctx.fill();
     }
-    if (l.phase === "tell") {
-      ctx.strokeStyle = PALETTE.danger; ctx.globalAlpha = 0.85; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
-      for (const a of l.beams) { ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + Math.cos(a) * LENS.length, e.y + Math.sin(a) * LENS.length); ctx.stroke(); }
+    if (l.phase === "tell" && l.paths) dashed(l.paths.flat()); // the start of the sweep, bends and all
+  } else if (layer === "floor" && l.phase === "cage" && l.t <= LENS.cageTell && l.paths) dashed(l.paths.flat());
+  else if (layer === "floor" && l.phase === "overload") { // the charge: light gathering across the arena, the crystals' shadows safe
+    const k = Math.min(1, l.t / LENS.overloadTell), flash = l.t >= LENS.overloadTell;
+    ctx.fillStyle = PALETTE.flash; ctx.globalAlpha = flash ? 0.75 * (1 - (l.t - LENS.overloadTell) / LENS.overloadFlash) : 0.06 + 0.22 * k;
+    ctx.fillRect(0, 0, ARENA.w, ARENA.h);
+    ctx.fillStyle = PALETTE.world.abyss; ctx.globalAlpha = 0.7;
+    for (const c of crystals) { // the shadow: the crystal's silhouette cast away from the Lens, 400 units long
+      const a = Math.atan2(c.y - e.y, c.x - e.x), d = Math.hypot(c.x - e.x, c.y - e.y) || 1, half = Math.asin(Math.min(1, c.r / d)), far = d + 400;
+      ctx.beginPath(); ctx.moveTo(c.x + Math.cos(a + Math.PI / 2) * c.r, c.y + Math.sin(a + Math.PI / 2) * c.r);
+      ctx.lineTo(e.x + Math.cos(a + half) * far, e.y + Math.sin(a + half) * far); ctx.lineTo(e.x + Math.cos(a - half) * far, e.y + Math.sin(a - half) * far);
+      ctx.lineTo(c.x + Math.cos(a - Math.PI / 2) * c.r, c.y + Math.sin(a - Math.PI / 2) * c.r); ctx.closePath(); ctx.fill();
     }
-  } else if (layer === "body" && l.phase === "sweep") {
-    const sheet = getSheet(BEAM_SHEET);
-    for (const a of l.beams) {
-      ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(a);
-      if (sheet) { // tiles laid end to end along the beam
-        const step = sheet.frameW * SPRITE_K;
-        for (let d = step / 2; d < LENS.length; d += step) drawSprite(ctx, BEAM_SHEET, frameAt(sheet, world.t), d, 0);
-      } else {
-        ctx.lineCap = "round";
-        ctx.globalAlpha = 0.4; ctx.strokeStyle = PALETTE.element.nanites; ctx.lineWidth = LENS.width + 2;
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(LENS.length, 0); ctx.stroke();
-        ctx.globalAlpha = 0.75; ctx.strokeStyle = PALETTE.element.cryo; ctx.lineWidth = LENS.width * 0.6;
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(LENS.length, 0); ctx.stroke();
-        ctx.globalAlpha = 0.95; ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(LENS.length, 0); ctx.stroke();
-      }
-      ctx.restore();
-    }
-  } else if (layer === "body" && l.phase === "fan" && l.t < LENS.fanTell) { // the fan's tell: a glow gathering on the core
-    const k = l.t / LENS.fanTell;
+  } else if (layer === "body" && l.phase === "sweep" && l.paths) beams(l.paths.flat());
+  else if (layer === "body" && l.phase === "cage" && l.t > LENS.cageTell && l.paths) beams(l.paths.flat());
+  else if (layer === "body" && ((l.phase === "fan" && l.t < LENS.fanTell) || (l.phase === "spiral" && l.t < LENS.spiralTell))) { // a glow gathering on the core
+    const tell = l.phase === "fan" ? LENS.fanTell : LENS.spiralTell, k = l.t / tell;
     ctx.strokeStyle = PALETTE.danger; ctx.globalAlpha = 0.4 + 0.5 * k; ctx.lineWidth = 2;
     circle(ctx, e.x, e.y, e.radius + 14 * (1 - k) + 2); ctx.stroke();
+    if (l.phase === "spiral") { ctx.setLineDash([4, 4]); for (let i = 0; i < LENS.spiralArms; i++) { const a = l.spin + (i * Math.PI * 2) / LENS.spiralArms; ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a) * e.radius, e.y + Math.sin(a) * e.radius); ctx.lineTo(e.x + Math.cos(a) * (e.radius + 50), e.y + Math.sin(a) * (e.radius + 50)); ctx.stroke(); } }
+  } else if (layer === "body" && l.phase === "dizzy") { // spun out: three circles round its top, like the stunned Warden
+    ctx.fillStyle = PALETTE.flash; ctx.globalAlpha = 0.9;
+    for (let i = 0; i < 3; i++) { const a = world.t * 4 + (i * Math.PI * 2) / 3; circle(ctx, e.x + Math.cos(a) * e.radius * 0.7, e.y - e.radius - 6 + Math.sin(a) * 4, 4); ctx.fill(); }
   }
   ctx.restore();
 }

@@ -191,3 +191,39 @@ M1 goes first: it's the cheapest fix for "can't see it" and needs no balance cha
 - **Burrow:** the boss *is* the ripple. It can be shot while under, touching it costs nothing, and it trails the diver at 260 units/s.
 - **Bloom:** a 1.5 s warning band, then a 50-unit wall on every side that stays. A diver caught in the band as it rises is pushed in and loses 1 heart.
 - **Playtest risks:** the gulp's pull is new for a daily boss; the bloom shrinks an already cramped late fight.
+
+**As built: M5, the Lens (2026-11-04, waiting on a phone playtest):**
+- **Moves** (`lensMoves`):
+  - layer 1: sweep, fan (far), refract;
+  - layer 2: adds twin and spiral;
+  - layer 3: the cage replaces the sweep, plus overload once under 25%.
+- The Lens has no close-range move: it is the boss you have to get close to.
+- **The twin moved from layer 3 to a layer 2 move**, as in §4.
+- **Crystals are props.** They're solid, they're cover, and 6 hits break one. Each has a facet; a beam that enters a crystal leaves along that facet, and its total length stays 220.
+  - Refract puts 2 crystals either side of the line to the diver, with their facets turned towards where the diver is.
+  - Crystals clear when a layer breaks.
+- **Spiral:** volleys of 4 arms every 0.15 s for 2 s, with at most 28 shards live. Then the Lens is dizzy for 1 s, which is the opening.
+- **Cage:** 3 crystals 120 units out from the Lens, with beams from the centre to each crystal and from each crystal to the next. The ring turns at 0.6 rad/s for 3 s. Touching a beam costs 2 hearts, once.
+- **Overload:** 2 crystals 90 units either side of the diver, square to the line from the Lens, so the diver has 1.5 s to reach a shadow. Outside the shadows the flash costs 3 hearts.
+
+**Balance finding (2026-11-04, after M5): the movesets made each boss's day about half as clearable.**
+
+Synergy bot clears, 4 days × 10 seeds per boss; "before" is `2164e0e`, M1 without the movesets:
+
+| Boss | Before | After |
+|---|---|---|
+| Warden | 4/40 | 1/40 |
+| Amalgam | 15/40 | 7/40 |
+| Lens | 26/40 | 18/40 |
+
+- The suite's bounds still hold, because they average over many days, but this breaks §3.5: harder should come from *kinds* of attack, not from damage per second.
+- **Why:** the new moves come more often (a gap after every move) and most cost 2 hearts.
+- **Ablation on the Lens:**
+  - with no overload, 22/40 clear;
+  - with the overload at 2 hearts and the spiral capped at 16 shards, 19/40;
+  - with sweep and fan only, 10 seeds on one day give about the old rate, within noise.
+- **Caveat:** the bots can't read shadows, gaps or plates, so for people the drop may be smaller.
+- **Proposed fix:** a balance pass per boss, aiming to bring each day's clear rate back to its old value:
+  - new moves at 1 heart, except the desperation moves;
+  - longer gaps between moves;
+  - if that's not enough, less boss hp, so the fight is shorter but fuller.

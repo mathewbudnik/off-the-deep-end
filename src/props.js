@@ -18,6 +18,8 @@ export const PROP_DEFS = {
   plate: { hp: 4, r: 11, scale: 1.4, weight: 0, sprite: "boss/warden_plate", brk: "boss/warden_plate_break", colour: "#8A93A6" },
   // The Amalgam's egg sac (tentacles.js sacs): never placed by propSchedule; hatches swarmers unless broken first.
   sac: { hp: 2, r: 8, scale: 1.2, weight: 0, sprite: "boss/amalgam_sac", brk: "boss/amalgam_sac_burst", colour: "#9C6FB0" },
+  // The Lens's prism crystal (lens.js refract, cage, overload): never placed by propSchedule; bends beams, casts the overload's shadow.
+  crystal: { hp: 6, r: 12, scale: 1.3, weight: 0, sprite: "boss/lens_prism_crystal", brk: "boss/lens_prism_crystal_break", colour: "#8FE3FF" },
 };
 export const PROP_TYPES = Object.keys(PROP_DEFS).filter((t) => PROP_DEFS[t].weight > 0); // the placed types (not the Warden's plate)
 const CENTRE_CLEAR = 90, WALL_CLEAR = 30, GAP = 40;
