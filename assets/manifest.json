@@ -2927,6 +2927,52 @@
         32,
         16
       ]
+    },
+    "world/wall_d2_bulkhead.png": {
+      "file": "world/wall_d2_bulkhead.png",
+      "name": "Habitation Ring Bulkhead Wall",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/wall_d2_porthole.png": {
+      "file": "world/wall_d2_porthole.png",
+      "name": "Habitation Ring Cracked Porthole",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/wall_d2_pipe.png": {
+      "file": "world/wall_d2_pipe.png",
+      "name": "Habitation Ring Utility Pipe Run",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/wall_d2_door.png": {
+      "file": "world/wall_d2_door.png",
+      "name": "Habitation Ring Flickering Blast Door",
+      "frameW": 64,
+      "frameH": 32,
+      "frames": 2,
+      "anchor": [
+        32,
+        16
+      ],
+      "fps": 4,
+      "loop": true
     }
   }
 }
