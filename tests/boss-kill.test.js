@@ -32,13 +32,16 @@ test("the choice reads as the win: NEUTRALISED, the clear time, DIVE DEEPER and 
     remove() {} setAttribute() {} addEventListener(type, fn) { this.listeners[type] = fn; } }
   globalThis.document = { head: new El("head"), getElementById: () => null, createElement: (x) => new El(x), createElementNS: (_n, x) => new El(x) };
   t.after(() => { if (prev) Object.defineProperty(globalThis, "document", prev); else delete globalThis.document; });
-  const raf = globalThis.requestAnimationFrame, caf = globalThis.cancelAnimationFrame;
-  globalThis.requestAnimationFrame = () => 1; globalThis.cancelAnimationFrame = () => {}; // the countdown never runs out here
-  t.after(() => { globalThis.requestAnimationFrame = raf; globalThis.cancelAnimationFrame = caf; });
+  let frames = 0;
+  const raf = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = () => ++frames;
+  t.after(() => { globalThis.requestAnimationFrame = raf; });
   const { showFinalChoice } = await import("../src/ui/final.js");
   const root = new El("main");
   let chose = null;
   const v = showFinalChoice(root, (c) => { chose = c; }, { time: 252 });
+  assert.equal(frames, 0, "no countdown runs: the choice waits for a tap");
+  assert.equal(chose, null);
   const text = root.textContent;
   for (const s of ["NEUTRALISED", "4:12", "DIVE DEEPER", "FILE THE REPORT"]) assert.match(text, new RegExp(s));
   const all = (e) => [e, ...e.children.flatMap(all)];

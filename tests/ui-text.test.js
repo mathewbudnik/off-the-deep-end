@@ -17,8 +17,8 @@ test("ui modules import in Node without touching the DOM", () => {
   assert.equal(typeof lab.showReel, "function");
 });
 
-test("CHOICE_SECONDS is 5", async () => {
-  assert.equal((await import("../src/ui/final.js")).CHOICE_SECONDS, 5);
+test("the boss-down choice has no auto-continue: it waits for a tap", async () => {
+  assert.equal((await import("../src/ui/final.js")).CHOICE_SECONDS, undefined);
 });
 
 test("countdown clamps and returns frac", () => {

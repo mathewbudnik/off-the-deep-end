@@ -71,7 +71,7 @@ All times are cue time: the fight is paused or in slow motion, so fight-time bal
 ### Beat 5. The choice
 - The "Boss down!" box becomes part of the same moment. "NEUTRALISED" stays up, with the clear time underneath in big type.
 - The two choices read as a dare: DIVE DEEPER (endless) and FILE THE REPORT (end run).
-- **Open for Mathew:** keep or drop the 5 s auto-continue. A climax that hurries you is part of why it feels rushed.
+- **Mathew (2026-11-04):** no auto-continue. The choice waits for a tap.
 
 ## 4. The ending: one thing at a time
 
@@ -108,13 +108,13 @@ E1 goes first because it's the moment testers remember. E2 is independent and co
 **As built (2026-11-04, waiting on a phone playtest):**
 - **E2** (`c759f7a`): the autopsy shows its steps 0.6 s apart and a tap shows them all. The detail rows fold into "full file", and the come-back-tomorrow view shows the file whole.
 - **E1:** a `kill` cue of 2.5 s (`KILL_SECONDS`) between the boss's death and `finalClear`, cue time only. It runs freeze, crack, burst and then the NEUTRALISED stamp (`draw.js killBeat`), with its own sound and the music ducked out. The grunts pop in turn.
-- **The choice** shows the stamp, the clear time, DIVE DEEPER and FILE THE REPORT. The 5 s auto-continue stays until Mathew answers §7.1.
+- **The choice** shows the stamp, the clear time, DIVE DEEPER and FILE THE REPORT. It waits for a tap (Mathew dropped the 5 s auto-continue); the same screen follows endless boss kills, so those wait too.
 - **Edge case:** the boss floor only ends once its 25 s clock runs out. A boss killed earlier skips straight to the stamp, so it never dies twice. Bots never hit this in 90 runs.
 - **Endless boss kills** keep their old flow for now.
 
 ## 7. Open for Mathew only
 
-1. Keep the 5 s auto-continue on the choice screen, or wait for a tap?
+1. ~~Keep the 5 s auto-continue, or wait for a tap?~~ Answered: wait for a tap.
 2. On a loss, should the death get its own beat as well (a "TERMINATED" freeze before the report)? It's the same idea mirrored; I'd say yes.
 3. Is the folded "full file" right for kills, time, weapon and anomaly, or does any of those belong on the first screen?
 
