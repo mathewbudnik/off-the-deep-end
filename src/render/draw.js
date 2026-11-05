@@ -24,6 +24,7 @@ import { getSheet, drawSprite, drawTinted, SPRITE_K } from "./assets.js";
 import { frameAt, enemyAnim, bossPhase } from "./anim.js";
 import { fxDraw } from "./fx.js";
 import { depthFor, drawDepth } from "./depth.js";
+import { drawPerimeter } from "./perimeter.js";
 import { viewScale, createCamera, worldToScreen } from "./camera.js";
 import { borrowsSheet, sheetBase } from "./enemy-sheets.js";
 export const BORROWED_TINT = 0.5, SLOW_TINT = 0.4;
@@ -1023,7 +1024,37 @@ function drawCueCard(ctx, world, view) {
   if (world.state === "cue" && world.cue && world.cue.kind === "event") { drawEventCard(ctx, world, view); return; }
   const cue = world.cue, text = cueText(world);
   if (!text) return;
-  if (cue.kind === "clear") { stamp(ctx, text.big, HUD_H * 0.35, 40, cue.total - cue.left, cue.total); return; }
+  if (cue.kind === "clear") {
+    const age = cue.total - cue.left;
+    const k = Math.min(1, Math.max(0, age / cue.total));
+    const shDescent = getSheet("world/descent_section");
+    if (shDescent) {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 0.55; ctx.fillStyle = PALETTE.ink; ctx.fillRect(0, 0, view.cw, view.ch);
+      ctx.restore();
+      
+      ctx.save();
+      const cardW = 140, cardH = 200;
+      const cardX = (HUD_W - cardW) / 2, cardY = HUD_H * 0.38;
+      ctx.fillStyle = PALETTE.world.abyss;
+      ctx.fillRect(cardX - 4, cardY - 4, cardW + 8, cardH + 8);
+      ctx.strokeStyle = PALETTE.world.edge;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(cardX - 4, cardY - 4, cardW + 8, cardH + 8);
+      ctx.beginPath();
+      ctx.rect(cardX, cardY, cardW, cardH);
+      ctx.clip();
+      
+      // Scroll strip from depth tier to tier + 1
+      const fromY = (world.tier - 1) * 120 + 60;
+      const toY = Math.min(660, world.tier * 120 + 60);
+      const scrollY = fromY + (toY - fromY) * (k * k * (3 - 2 * k));
+      drawSprite(ctx, "world/descent_section", 0, cardX + cardW / 2, cardY + cardH / 2 + (360 - scrollY));
+      ctx.restore();
+    }
+    stamp(ctx, text.big, HUD_H * 0.25, 40, age, cue.total);
+    return;
+  }
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 0.6; ctx.fillStyle = PALETTE.ink; ctx.fillRect(0, 0, view.cw, view.ch);
   ctx.restore();
@@ -1953,6 +1984,7 @@ export function draw(ctx, world, view, pool, fx, shake, cam) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = PALETTE.world.abyss; ctx.fillRect(0, 0, view.cw, view.ch);
   cam = cam || createCamera(world);
+  drawPerimeter(ctx, world, view, cam);
   drawWorld(ctx, world, view, pool, fx, shake, cam);
   drawIris(ctx, world, view, cam); // under the HUD, so the TIER card reads over the dark
   drawScreen(ctx, world, view, cam, fx);
