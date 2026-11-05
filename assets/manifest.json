@@ -3248,6 +3248,50 @@
         32,
         32
       ]
+    },
+    "world/floor_d3_plate.png": {
+      "file": "world/floor_d3_plate.png",
+      "name": "Nursery A Drainage Channel Deck Plate",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/floor_d3_drain.png": {
+      "file": "world/floor_d3_drain.png",
+      "name": "Nursery A Nutrient Runoff Drain Plate",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/floor_d3_stain.png": {
+      "file": "world/floor_d3_stain.png",
+      "name": "Nursery A Chemical Specimen Stain Plate",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/landmark_d3_bay04.png": {
+      "file": "world/landmark_d3_bay04.png",
+      "name": "Landmark: Nursery A Containment Ring BAY 04",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 1,
+      "anchor": [
+        32,
+        32
+      ]
     }
   }
 }
