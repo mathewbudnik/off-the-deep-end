@@ -56,6 +56,8 @@ export function playDash() { activeMusicInstance?.playDash?.(); }
 export function playLayerBreak() { activeMusicInstance?.playLayerBreak?.(); }
 export function playPodWarn() { activeMusicInstance?.playPodWarn?.(); }
 export function playPodLand() { activeMusicInstance?.playPodLand?.(); }
+export function playGrateThud() { activeMusicInstance?.playGrateThud?.(); }
+export function playGrateBurst() { activeMusicInstance?.playGrateBurst?.(); }
 export function playShoot(weaponId = "dart") { activeMusicInstance?.playShoot?.(weaponId); }
 
 // Moment cues (cycle 4, provisional; Hades scores a room clear, Vampire Survivors a level-up, and most action games
@@ -300,6 +302,8 @@ export function createMusic(src = "audio/theme.m4a") {
     playDash() { this.blip({ type: "sine", from: 280, to: 120, peak: 0.14, duration: 0.16, force: true }); }, // water surge whoosh
     playPodWarn() { this.blip({ type: "sawtooth", from: 62, to: 44, peak: 0.1, duration: 0.5, force: true }); }, // the wall groaning under the pod
     playPodLand() { this.blip({ type: "sine", from: 110, to: 36, peak: 0.18, duration: 0.24, force: true }); }, // a heavy hull thump on the deck
+    playGrateThud() { this.blip({ type: "square", from: 70, to: 38, peak: 0.1, duration: 0.22, force: true }); }, // something heavy hitting a floor grate from below (C-04)
+    playGrateBurst() { this.blip({ type: "sawtooth", from: 230, to: 60, peak: 0.12, duration: 0.18, force: true }); }, // the cover tearing off
     playLayerBreak() { this.blip({ type: "sawtooth", from: 180, to: 42, peak: 0.22, duration: 0.35, force: true }); this.duck(0.7, 0.45); }, // boss layer shatter crunch
     playShoot(weapon = "dart") {
       if (!audioCtx || !sfxBus || muted || !unlocked()) return;

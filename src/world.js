@@ -40,6 +40,7 @@ import { BASE_SHOT, WEAPONS, composeShotSpec, splitShotSpec, rangeMult } from ".
 import { PROP_DEFS, propSchedule } from "./props.js";
 import { podOffers, rewardOffers } from "./offers.js";
 import { endlessPod, landPod, podSchedule, tickPod } from "./pods.js";
+import { GRATE, gratesRng, tickGrates } from "./grates.js";
 import { CHALLENGE_DEFS, EVENT_END_LIMIT, EVENT_GAP, EVENT_MAX, applyHeal, challengeSchedule, endTierChallenge, endlessChallenges, startChallenge, tickChallenge } from "./challenges.js";
 import { cancelTentacles, tickTentacles } from "./tentacles.js";
 import { cancelWarden, tickWarden } from "./warden.js";
@@ -129,11 +130,11 @@ export function takePick(world, source, offers, id) {
 
 export function createWorld(day, owned, rng) {
   const world = {
-    day, rng, spawnRng: rngFor(day.seedKey, "spawns"), owned, weapon: day.weapon ?? "dart", props: [], propsOn: !!day.props, t: 0, runTime: 0, tier: 1, tierT: 0, endless: false, endlessT: 0, bossesBeaten: 0, layersBroken: 0, state: "fight",
+    day, rng, spawnRng: rngFor(day.seedKey, "spawns"), grateRng: gratesRng(day.seedKey), grate: null, grateNext: 0, holes: [], owned, weapon: day.weapon ?? "dart", props: [], propsOn: !!day.props, t: 0, runTime: 0, tier: 1, tierT: 0, endless: false, endlessT: 0, bossesBeaten: 0, layersBroken: 0, state: "fight",
     cue: null, bossFall: null, tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0,
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
-    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [] },
+    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [], grate: [] },
     vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null,
     nextId: 1, spawnAcc: 0, lungerAcc: 0, specialAcc: 0, fireT: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
@@ -147,7 +148,7 @@ export function createWorld(day, owned, rng) {
 function clearField(world) {
   world.enemies = []; world.shots = []; world.enemyShots = []; world.effects = []; world.helpers = [];
   world.spawnAcc = 0; world.lungerAcc = 0; world.specialAcc = 0;
-  world.challenge = null; world.vip = null; world.pod = null; world.eventPickDue = null;
+  world.challenge = null; world.vip = null; world.pod = null; world.eventPickDue = null; world.grate = null;
 }
 
 export function startTier(world, tier) {
@@ -159,6 +160,7 @@ export function startTier(world, tier) {
   world.podNext = 0;
   world.eventNext = 0;
   world.podSpecs = world.pods[tier - 1] ?? [];
+  world.grateNext = GRATE.first; world.holes = [];
   world.gruntN = 0; world.specimenAt = specimenOrdinals(world.day.seedKey, tier); world.specimenLayer = specimenLayer(world.day.key, tier);
   world.plan = isBossTier(tier) ? bossWave(world.day.seedKey, tier) : tierPlan(world.day.seedKey, tier);
   clearField(world);
@@ -183,6 +185,7 @@ function rollEndlessTier(world, tier) {
   world.bossSpawned = false;
   world.podNext = 0;
   world.podSpecs = [endlessPod(key, tier)];
+  world.grateNext = GRATE.first;
   endTierChallenge(world); // a challenge still running when the tier rolls over fails, as on a regular floor
   world.challenges[tier - 1] = endlessChallenges(key, tier);
   world.eventNext = 0;
@@ -278,6 +281,7 @@ function spawnWave(world, dt) {
     const specials = world.enemies.filter((e) => SPECIALS.some((s) => s.type === e.type)).length;
     if (specials < plan.specialCap && world.enemies.length + (world.vip ? 1 : 0) < world.cap) spawnEnemy(world, pickType(world.spawnRng, plan.specialMix), plan.hpMult * esc, plan.dmgMult * esc);
   }
+  tickGrates(world, dt, (type) => spawnEnemy(world, type, plan.hpMult * esc, plan.dmgMult * esc, 0, 0)); // forced edge: no spawnRng draw, the grate places it
   for (const s of plan.spawns || []) {
     if (!world.bossSpawned && world.tierT >= s.at) {
       world.bossSpawned = true;
@@ -917,7 +921,7 @@ function advance(world, dt, input) {
 
   const d = world.events.damage;
   if (d.length > EVENT_CAP) d.splice(0, d.length - EVENT_CAP);
-  for (const l of [world.events.kills, world.events.dash, world.events.layerBreak, world.events.heal, world.events.hurt, world.events.hint, world.events.blasts, world.events.props, world.events.pod]) if (l.length > EVENT_CAP_SMALL) l.splice(0, l.length - EVENT_CAP_SMALL);
+  for (const l of [world.events.kills, world.events.dash, world.events.layerBreak, world.events.heal, world.events.hurt, world.events.hint, world.events.blasts, world.events.props, world.events.pod, world.events.grate]) if (l.length > EVENT_CAP_SMALL) l.splice(0, l.length - EVENT_CAP_SMALL);
   if (world.killLog.length > KILL_LOG_CAP) world.killLog.splice(0, world.killLog.length - KILL_LOG_CAP);
   if (world.player.hp <= 0) { world.player.hp = 0; world.cue = null; world.state = "dead"; return; } // dead always wins over a cue started this frame
   const bossDown = world.bossSpawned && !world.enemies.some((e) => e.type === "boss");
@@ -934,7 +938,7 @@ function advance(world, dt, input) {
     endTierChallenge(world);
     world.tiersSurvived++;
     world.events.cleared = world.enemies.map((e) => ({ x: e.x, y: e.y, type: e.type })); // the breather pops them: no kills, xp or heals
-    world.enemies = []; world.shots = []; world.enemyShots = []; world.pod = null;
+    world.enemies = []; world.shots = []; world.enemyShots = []; world.pod = null; world.grate = null;
     startCue(world, "clear", CLEAR_SECONDS);
   } else if (bossDown) {
     world.clearTime = world.runTime; world.bossesBeaten = 1;

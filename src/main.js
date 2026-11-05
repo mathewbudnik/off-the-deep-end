@@ -37,7 +37,7 @@ import { canvasRatio, createCamera, updateCamera, worldToScreen } from "./render
 import { podPos } from "./pods.js";
 import { hash, mulberry } from "./rng.js";
 import { freezeForFrame, shakeFor, critShakeFor, shakeOffset, podFeel } from "./render/feel.js";
-import { createMusic, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playLayerBreak, playPodWarn, playPodLand, playShoot, soundCues, playCue } from "./audio.js";
+import { createMusic, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playLayerBreak, playPodWarn, playPodLand, playGrateThud, playGrateBurst, playShoot, soundCues, playCue } from "./audio.js";
 
 const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -363,6 +363,11 @@ function frame(dt) {
     const left = shake ? shake.amp * Math.max(0, 1 - (now - shake.at) / shake.dur) : 0;
     if (pf.shake && pf.shake.amp > left) shake = { ...pf.shake, at: now };
     for (const e of w.events.pod) (e.kind === "warn" ? playPodWarn : e.kind === "breach" ? playBoom : playPodLand)();
+  }
+  if (w.events.grate?.length) { // a spawn grate's thud as it strains, then the cover tearing off and a small shake (C-04)
+    const gf = podFeel(w.events.grate), left = shake ? shake.amp * Math.max(0, 1 - (now - shake.at) / shake.dur) : 0;
+    if (gf.shake && gf.shake.amp > left) shake = { ...gf.shake, at: now };
+    for (const e of w.events.grate) (e.kind === "alert" ? playGrateThud : playGrateBurst)();
   }
   for (const c of soundCues(cueMemo, w, now)) playCue(c); // tier-clear sting, boss wind-up, level-up, last-heart heartbeat
   if (w.events.dash?.length) playDash();
