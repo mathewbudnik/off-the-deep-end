@@ -3435,6 +3435,19 @@
         180,
         500
       ]
+    },
+    "world/strain_silhouette.png": {
+      "file": "world/strain_silhouette.png",
+      "name": "Abyssal Strain Silhouette",
+      "frameW": 192,
+      "frameH": 128,
+      "frames": 8,
+      "anchor": [
+        96,
+        64
+      ],
+      "fps": 4,
+      "loop": true
     }
   }
 }
