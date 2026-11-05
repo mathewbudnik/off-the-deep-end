@@ -3072,6 +3072,50 @@
         32,
         32
       ]
+    },
+    "world/wall_d5_bulkhead.png": {
+      "file": "world/wall_d5_bulkhead.png",
+      "name": "Reactor Sump Corroded Bulkhead Wall",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/wall_d5_porthole.png": {
+      "file": "world/wall_d5_porthole.png",
+      "name": "Reactor Sump Emergency Beacon Housing",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/wall_d5_pipe.png": {
+      "file": "world/wall_d5_pipe.png",
+      "name": "Reactor Sump Leaking Coolant Pipe",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/wall_d5_door.png": {
+      "file": "world/wall_d5_door.png",
+      "name": "Reactor Sump Sealed Blast Door",
+      "frameW": 64,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        32,
+        16
+      ]
     }
   }
 }
