@@ -20,8 +20,31 @@ export function depthFor(tier, endless) {
 
 const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
 
+// A second light (the boss, boss movesets design §6): the dark is drawn on a reused offscreen canvas and each light is cut out of it
+// with the same falloff as the hero's, so two circles can overlap cleanly. Browser only; without a document the boss stays unlit.
+export const BOSS_LIGHT = 160; // units
+let lit = null;
+function drawLit(ctx, d, alpha, rect, lights) {
+  if (typeof document === "undefined" || !ctx.canvas || !ctx.getTransform) return false;
+  lit ??= document.createElement("canvas");
+  const w = ctx.canvas.width, h = ctx.canvas.height;
+  if (lit.width !== w || lit.height !== h) { lit.width = w; lit.height = h; }
+  const t = lit.getContext("2d");
+  t.setTransform(1, 0, 0, 1, 0, 0); t.clearRect(0, 0, w, h); t.setTransform(ctx.getTransform());
+  t.globalCompositeOperation = "source-over"; t.globalAlpha = alpha; t.fillStyle = d.tint; t.fillRect(rect.x, rect.y, rect.w, rect.h);
+  t.globalCompositeOperation = "destination-out"; t.globalAlpha = 1;
+  for (const l of lights) { // erase 1 at the centre, 0.65 at GLOW_STOPS[1], 0 at the edge: the hero's gradient, inverted
+    const g = t.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r);
+    g.addColorStop(GLOW_STOPS[0], rgba(d.tint, 1)); g.addColorStop(GLOW_STOPS[1], rgba(d.tint, 0.65)); g.addColorStop(GLOW_STOPS[2], rgba(d.tint, 0));
+    t.fillStyle = g; t.fillRect(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2);
+  }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(lit, 0, 0); ctx.restore();
+  return true;
+}
+
 // Called with the world transform already set. Fills the visible span; the light circle is the gradient's clear centre.
-export function drawDepth(ctx, world, cam, view, t) {
+// boss: { x, y } of the boss body's middle, lit too while it is up (on the tiers that have a light).
+export function drawDepth(ctx, world, cam, view, t, boss = null) {
   const d = depthFor(world.tier, world.endless);
   if (d.dark <= 0) return;
   const noise = d.flicker > 0 ? mulberry(hash(`${world.day.seedKey}|flicker|${Math.floor(t * FLICKER_HZ)}`))() : 0;
@@ -29,6 +52,7 @@ export function drawDepth(ctx, world, cam, view, t) {
   const hw = view.cw / view.scale / 2, hh = view.ch / view.scale / 2;
   const x = cam.x - hw, y = cam.y - hh, w = hw * 2, h = hh * 2;
   const p = world.player;
+  if (boss && d.light && p && drawLit(ctx, d, alpha, { x, y, w, h }, [{ x: p.x, y: p.y, r: d.light }, { x: boss.x, y: boss.y, r: BOSS_LIGHT }])) return;
   const g = d.light && p && ctx.createRadialGradient ? ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, d.light) : null;
   ctx.save();
   if (g && g.addColorStop) {

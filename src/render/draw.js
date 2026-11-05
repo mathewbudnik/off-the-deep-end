@@ -409,61 +409,21 @@ function whiten(ctx, name, frame, x, y, flip, sx = 1, sy = 1, scale = 1, alpha =
   drawTinted(ctx, name, frame, x, y, { flip, sx, sy, scale, colour: PALETTE.flash, alpha });
 }
 
-// The boss's current layer drawn over its sprite: plating = 6 grey hex plates, barrier = hexagonal honeycomb forcefield, flesh = pulsing bio-tendrils, swarm = 10 orbiting parasites.
-function drawBossLayer(ctx, world, e) {
-  const layer = e.boss.layer, r = e.radius;
-  ctx.save();
-  ctx.globalAlpha = 0.82;
-  if (layer === "plating") {
-    const sh = getSheet("world/fx_boss_plating");
-    if (!sh || !drawSprite(ctx, "world/fx_boss_plating", frameAt(sh, world.t), e.x, e.y, { scale: (r * 6.2) / sh.frameW })) {
-      ctx.fillStyle = PALETTE.mutant[2]; ctx.strokeStyle = PALETTE.world.edge; ctx.lineWidth = 1.8; ctx.globalAlpha = 0.85;
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2, px = e.x + Math.cos(a) * r * 1.05, py = e.y + Math.sin(a) * r * 1.05;
-        ctx.beginPath();
-        for (let k = 0; k < 6; k++) { const b = (k / 6) * Math.PI * 2 + a; ctx[k ? "lineTo" : "moveTo"](px + Math.cos(b) * r * 0.45, py + Math.sin(b) * r * 0.45); }
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-      }
-    }
-  } else if (layer === "barrier") {
-    const sb = getSheet("world/fx_boss_barrier");
-    if (!sb || !drawSprite(ctx, "world/fx_boss_barrier", frameAt(sb, world.t), e.x, e.y, { scale: (r * 7.4) / sb.frameW })) {
-      // Procedural hexagonal forcefield fallback (no flat circles!)
-      ctx.strokeStyle = PALETTE.loot.rare; ctx.lineWidth = 2.2; ctx.globalAlpha = 0.8 + 0.2 * Math.sin(world.t * 6);
-      const rot = world.t * 0.5, fieldR = r * 1.55;
-      for (let i = 0; i < 8; i++) {
-        const a1 = rot + (i / 8) * Math.PI * 2, a2 = rot + ((i + 1) / 8) * Math.PI * 2;
-        const p1x = e.x + Math.cos(a1) * fieldR, p1y = e.y + Math.sin(a1) * fieldR;
-        const p2x = e.x + Math.cos(a2) * fieldR, p2y = e.y + Math.sin(a2) * fieldR;
-        ctx.beginPath(); ctx.moveTo(p1x, p1y); ctx.lineTo(p2x, p2y); ctx.stroke();
-        ctx.fillStyle = PALETTE.flash; ctx.fillRect(p1x - 1.5, p1y - 1.5, 3, 3);
-      }
-    }
-  } else if (layer === "flesh") {
-    // Bio-tendril vascular carapace (organic ribs hugging boss frame, no flat circles)
-    ctx.strokeStyle = PALETTE.mutant[5]; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.65 + 0.35 * Math.sin(world.t * 6);
-    for (let i = 0; i < 6; i++) {
-      const a = world.t * 1.5 + (i / 6) * Math.PI * 2;
-      const rx = (r * 1.3 + Math.sin(world.t * 8 + i) * 3);
-      const bx = e.x + Math.cos(a) * rx, by = e.y + Math.sin(a) * rx;
-      ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a) * (r * 0.5), e.y + Math.sin(a) * (r * 0.5));
-      ctx.quadraticCurveTo(e.x + Math.cos(a + 0.3) * (r * 0.95), e.y + Math.sin(a + 0.3) * (r * 0.95), bx, by);
-      ctx.stroke();
-    }
-  } else if (layer === "swarm") {
-    // Orbiting nanite leeches / swarmer parasites with animated wings
-    ctx.fillStyle = PALETTE.mutant[1]; ctx.globalAlpha = 0.95;
-    for (let i = 0; i < 10; i++) {
-      const a = world.t * 2.4 + (i / 10) * Math.PI * 2;
-      const px = e.x + Math.cos(a) * (r * 1.4), py = e.y + Math.sin(a) * (r * 1.4);
-      ctx.fillRect(px - 2, py - 2, 4, 4);
-      // Wing spark
-      ctx.fillStyle = PALETTE.hero.main;
-      ctx.fillRect(px + (i % 2 === 0 ? 2 : -2), py - 1, 2, 2);
-      ctx.fillStyle = PALETTE.mutant[1];
-    }
-  }
-  ctx.restore();
+// The boss body draws about BOSS_BODY units across (3x the diver) whatever its sheet's frame size: 64 px sheets at scale 1 drew
+// at the diver's size, inside their own hurtbox. Whole multiples only, so pixels stay square (boss movesets design §6).
+export const BOSS_BODY = 96;
+export const bossBodyScale = (sheet) => Math.max(1, Math.round(BOSS_BODY / (sheet.frameW * SPRITE_K)));
+// Where the boss's feet are, below e.y: sheets anchor at the feet (the Amalgam) or the centre (the Warden), so read it off the sheet.
+export const bossFeet = (sheet, scale) => Math.max(0, (sheet.frameH * 0.95 - sheet.anchor[1]) * SPRITE_K * scale);
+// How far above e.y the middle of the boss's body is (0 for a centre anchor).
+export const bossMid = (sheet, scale) => (sheet.anchor[1] - sheet.frameH / 2) * SPRITE_K * scale;
+const bossIdleSheet = (e) => getSheet(`${BOSS_BASE[e.boss?.strainId]}_idle`) || getSheet(`mutants/${sheetBase("boss", getSheet)}_idle`);
+// The boss's current layer is a rim in that layer's colour around its silhouette: it lifts the body off the floor and says what it wears now.
+// Replaces the orbiting squares (swarm) and tendrils (flesh), which read as noise. BOSS_RIM units, four offsets of the cached silhouette.
+const BOSS_RIM = 2;
+function drawBossOutline(ctx, e, name, frame, x, y, flip, scale) {
+  const colour = LAYER_COLOURS[e.boss.layer] ?? PALETTE.ink;
+  for (const [dx, dy] of [[-BOSS_RIM, 0], [BOSS_RIM, 0], [0, -BOSS_RIM], [0, BOSS_RIM]]) drawTinted(ctx, name, frame, x + dx, y + dy, { flip, scale, colour });
 }
 
 // Wind-ups and attacks of the specials, under the body: the eel's aim line (dashed while it tracks, solid and flickering once locked), its charge glow and beam,
@@ -635,7 +595,7 @@ export function drawEnemy(ctx, world, e) {
   const age = world.t - (e.hitT ?? -Infinity), flash = age < FLASH_SECONDS;
   const sq = age >= 0 && age < SQUASH_SECONDS ? SQUASH * (1 - age / SQUASH_SECONDS) : 0, sx = 1 + sq, sy = 1 - sq; // squash and stretch after a hit
   const swell = def.burst && e.burstT < def.burst.windup ? 1 + 0.25 * (1 - e.burstT / def.burst.windup) : 1;
-  const scale = (e.elite ? CHALLENGE_DEFS.elite.radiusMult : 1) * (SPECIAL_SCALE[e.type] ?? 1) * swell;
+  const scale = (e.elite ? CHALLENGE_DEFS.elite.radiusMult : 1) * (SPECIAL_SCALE[e.type] ?? 1) * swell * (e.type === "boss" && sheet ? bossBodyScale(sheet) : 1);
   const jitterX = (e.mode === "windup") ? Math.sin(world.t * 80) * 1.5 : 0;
   // Distance-synchronized walk frames to eliminate foot-skating / sliding
   const stridePerFrame = sheet ? Math.max(4, (def.speed || 90) / (sheet.fps || 10)) : 9;
@@ -655,6 +615,7 @@ export function drawEnemy(ctx, world, e) {
   ctx.rotate(leanAngle);
   ctx.scale(sx * attackScaleX, sy * attackScaleY);
   ctx.translate(-e.x - jitterX, -e.y - bobY);
+  if (e.boss && !e.boss.dead && sheet) drawBossOutline(ctx, e, name, currentFrame, e.x + jitterX, e.y + bobY, a.flip, scale);
   if (!sheet || !drawSprite(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, { flip: a.flip, scale })) {
     ctx.fillStyle = flash ? PALETTE.flash : def.colour;
     circle(ctx, e.x + jitterX, e.y + bobY, e.radius);
@@ -703,7 +664,6 @@ export function drawEnemy(ctx, world, e) {
     }
     ctx.restore();
   }
-  if (e.boss && !e.boss.dead) drawBossLayer(ctx, world, e);
   if (e.mode === "windup" && def.lunge) { // the locked lunge path: runway with chevron indicators
     const k = 1 - e.modeT / def.lunge.windup, len = def.lunge.speed * def.lunge.time + def.lunge.cone;
     ctx.save(); ctx.globalAlpha = 0.25 + 0.6 * k; ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2 + 2 * k; ctx.lineCap = "round";
@@ -1637,6 +1597,14 @@ function visibleRect(view, cam, pad) {
 }
 const inRect = (r, o) => o.x >= r.x0 && o.x <= r.x1 && o.y >= r.y0 && o.y <= r.y1;
 
+// The middle of the live boss's body, which depth.js lights like the hero (boss movesets design §6); null without one.
+function bossLight(world) {
+  const boss = world.enemies.find((e) => e.type === "boss" && e.boss && !e.boss.dead);
+  if (!boss) return null;
+  const sheet = bossIdleSheet(boss);
+  return { x: boss.x, y: boss.y - (sheet ? bossMid(sheet, bossBodyScale(sheet)) : 0) };
+}
+
 // The arena, camera-transformed and clipped to ARENA. Things outside the visible rect plus CULL units are skipped.
 function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   const s = view.scale, r = visibleRect(view, cam, CULL);
@@ -1645,7 +1613,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, ARENA.w, ARENA.h); ctx.clip();
   if (fx) fxDraw(ctx, fx, world, "floor", r);
-  drawDepth(ctx, world, cam, view, world.t);
+  drawDepth(ctx, world, cam, view, world.t, bossLight(world));
   drawEffects(ctx, world);
   drawMarkers(ctx, world);
   drawTentacles(ctx, world, "floor");
@@ -1662,8 +1630,9 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   }
   for (const e of enemies) {
     if (e.dead) continue;
-    // Ground contact shadow anchored directly beneath sprite feet baseline (e.y + 2)
-    const shadowY = e.y + 2.5;
+    // Ground contact shadow anchored directly beneath sprite feet baseline (e.y + 2); the boss's at its scaled feet, as wide as its body
+    const bossSheet = e.type === "boss" && bossIdleSheet(e);
+    const shadowY = e.y + (bossSheet ? bossFeet(bossSheet, bossBodyScale(bossSheet)) : 2.5), shadowR = bossSheet ? BOSS_BODY * 0.4 : e.radius;
     const strideSquash = (e.mode === "windup" || e.mode === "attack") ? 1.15 : 1 + 0.08 * Math.cos(((e.x + e.y) * 0.1) + world.t * 8);
     ctx.save();
     ctx.translate(e.x, shadowY);
@@ -1671,11 +1640,11 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
     // Outer penumbra
     ctx.fillStyle = PALETTE.world.abyss;
     ctx.globalAlpha = 0.42;
-    circle(ctx, 0, 0, e.radius * 0.95);
+    circle(ctx, 0, 0, shadowR * 0.95);
     ctx.fill();
     // Inner dense occlusion core
     ctx.globalAlpha = 0.35;
-    circle(ctx, 0, 0, e.radius * 0.58);
+    circle(ctx, 0, 0, shadowR * 0.58);
     ctx.fill();
     ctx.restore();
   }

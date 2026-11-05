@@ -117,7 +117,7 @@ export const ENEMY_TYPES = {
   spitter: { hp: 22, speed: 70, damage: 6, radius: 9, xp: 3, colour: "#CDBFAE", ranged: true, range: 220, keep: 110, fireEvery: 2.0 },
   eel: { hp: 34, speed: 60, damage: 6, radius: 11, xp: 4, colour: "#5E6B8A", beam: { range: 210, windup: 1.0, lock: 0.45, fire: 0.4, recover: 1.5, length: 320, width: 12 } },
   puffer: { hp: 48, speed: 38, damage: 6, radius: 13, push: 12, xp: 4, colour: "#4D3F63", burst: { every: 3.4, windup: 0.6, n: 8, speed: 105 } },
-  boss: { hp: 900, speed: 45, damage: 25, radius: 34, xp: 50, colour: "#4D3F63" },
+  boss: { hp: 900, speed: 45, damage: 25, radius: 40, xp: 50, colour: "#4D3F63" },
 };
 
 // Floor 1 opener: 5 swarmers placed at the bulkheads on frame 0 ([edge, along] as spawnEnemy: 0 left, 1 right, 2 top, 3 bottom).

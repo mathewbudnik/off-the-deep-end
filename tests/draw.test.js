@@ -8,7 +8,8 @@ import { CHALLENGE_TYPES, CHALLENGE_DEFS, startChallenge } from "../src/challeng
 import { landPod, BREACH_WARN, ARRIVE_SECONDS } from "../src/pods.js";
 import { TIER_SECONDS, BUILD_END } from "../src/waves.js";
 import { podOffers } from "../src/offers.js";
-import { draw, computeView, heartSlots, challengeHudText, REWARD_LABEL, breachPoints, breachFrame, edgeArrows, cueText, countdownFrac } from "../src/render/draw.js";
+import { draw, computeView, heartSlots, challengeHudText, REWARD_LABEL, breachPoints, breachFrame, edgeArrows, cueText, countdownFrac, bossBodyScale, bossFeet, BOSS_BODY } from "../src/render/draw.js";
+import { SPRITE_K } from "../src/render/assets.js";
 import { startTier, FLOOR_CARD_SECONDS, CLEAR_SECONDS, MELEE_WINDUP } from "../src/world.js";
 import { skipCue } from "./skip-cue.js";
 
@@ -327,20 +328,27 @@ test("boss arrow tone is danger; elites too; marked and drone are hope", () => {
   assert.deepEqual(a.map((k) => k.tone), ["hope", "danger", "danger", "hope"]);
 });
 
-test("draw: plating overlay drawn for a plating boss", () => {
+test("draw: the boss's layer adds no shapes around it (no orbiting squares or tendrils); the rim is its silhouette", () => {
   const w = make();
   const boss = spawnEnemy(w, "boss", 1, 1);
   boss.x = w.player.x; boss.y = w.player.y - 20;
-  const hexes = (layer) => {
+  const shapes = (layer) => {
     boss.boss.layer = layer;
-    let closed = 0;
-    const c = fakeCtx(), ctx = new Proxy(c, { get: (t, k) => (k === "closePath" ? () => { closed++; } : t[k]) });
+    const c = fakeCtx(); let n = 0;
+    const ctx = new Proxy(c, { get: (t, k) => (k === "fillRect" || k === "closePath" || k === "quadraticCurveTo" ? (...a) => { n++; return t[k]?.(...a); } : t[k]) });
     draw(ctx, w, computeView(750, 1280));
-    return closed;
+    return n;
   };
-  const plating = hexes("plating"), others = ["barrier", "flesh", "swarm"].map(hexes);
-  assert.equal(plating - others[0], 6, "six hex plates");
-  assert.deepEqual(others, [others[0], others[0], others[0]]);
+  const counts = ["plating", "barrier", "flesh", "swarm"].map(shapes);
+  assert.deepEqual(counts, [counts[0], counts[0], counts[0], counts[0]]);
+});
+
+test("bossBodyScale draws every boss sheet about BOSS_BODY units across, in whole multiples", () => {
+  assert.equal(bossBodyScale({ frameW: 64 }), 3); // the Warden and the endless bosses: 32 units at scale 1, the diver's size
+  assert.equal(bossBodyScale({ frameW: 160 }), 1); // the Amalgam and the Lens already draw 80 units
+  assert.ok(Math.abs(64 * SPRITE_K * bossBodyScale({ frameW: 64 }) - BOSS_BODY) <= BOSS_BODY * 0.25);
+  assert.equal(bossFeet({ frameH: 64, anchor: [32, 34] }, 3), (64 * 0.95 - 34) * SPRITE_K * 3);
+  assert.equal(bossFeet({ frameH: 160, anchor: [80, 152] }, 1), 0);
 });
 
 test("computeView takes the top safe-area inset into hud.oy and the HUD is drawn below it", () => {
