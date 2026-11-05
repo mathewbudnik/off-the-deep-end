@@ -2818,6 +2818,19 @@
         32,
         32
       ]
+    },
+    "hope/breach_top.png": {
+      "file": "hope/breach_top.png",
+      "name": "Pod Wall Breach (Top)",
+      "frameW": 96,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 4,
+      "loop": false,
+      "anchor": [
+        48,
+        4
+      ]
     }
   }
 }
