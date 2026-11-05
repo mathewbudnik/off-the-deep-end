@@ -3292,6 +3292,50 @@
         32,
         32
       ]
+    },
+    "world/floor_d4_chitin.png": {
+      "file": "world/floor_d4_chitin.png",
+      "name": "Nursery B Chitin-Crusted Deck Plate",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/floor_d4_slime.png": {
+      "file": "world/floor_d4_slime.png",
+      "name": "Nursery B Slime-Stained Deck Plate",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/floor_d4_plate.png": {
+      "file": "world/floor_d4_plate.png",
+      "name": "Nursery B Fractured Containment Plate",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/landmark_d4_burst_tank.png": {
+      "file": "world/landmark_d4_burst_tank.png",
+      "name": "Landmark: Burst Specimen Tank & Shattered Glass",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 1,
+      "anchor": [
+        32,
+        32
+      ]
     }
   }
 }
