@@ -6,8 +6,9 @@ import { FINAL_TIER } from "../src/waves.js";
 import { dayKey } from "../src/rng.js";
 
 const ENDLESS_CAP = 600; // a god build must die in endless before this many endless seconds
-// 90 days x 3 seeds = 270 runs per strategy (was 30 days, 90 runs: too few to tell one or two clears from noise).
-const DAYS = 90, SEEDS = [1, 2, 3], DT = 1 / 20;
+// 90 days x 6 seeds = 540 runs per strategy (was 3 seeds, 270 runs, and before that 90: 2026-11-05, main measured 28% synergy and 10 items
+// on seeds 1-3 but 32% and 11 on 900 other runs, so the bounds passed by luck. 540 halves the standard error of the 270-run sample).
+const DAYS = 90, SEEDS = [1, 2, 3, 4, 5, 6], DT = 1 / 20;
 const keyOf = (d) => `2026-10-${String(d).padStart(2, "0")}`;
 const sampleKey = (i) => dayKey(new Date(2026, 6, 1 + i)); // 2026-07-01 onwards
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };

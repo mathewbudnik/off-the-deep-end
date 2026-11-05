@@ -13,7 +13,9 @@ import { ARENA } from "./world.js";
 export const POD = { radius: 26, life: 8, clearance: 80 }; // 8 s landed (was 6): time to swim to it; the edge arrow pulses while it is off-screen
 export const ARRIVE_SECONDS = 0.5, BREACH_WARN = 0.5; // world art plan C-01: the warning at the wall, before the pod breaks through
 export const SCATTER = { radius: 70, push: 24, stun: 0.3 }; // the landing throws non-boss enemies up to `push` units clear (half at the edge) and staggers them (Mathew 2026-11-04); push 36 broke the synergy bound (31%), 24 holds it (28%)
-const CANDIDATES = 6, AT_MIN = 3, GAP = 9, PODS_PER_TIER = [1, 1, 1, 2, 2]; // GAP >= BREACH_WARN + ARRIVE_SECONDS + life, so at most one pod is live; the warning is 0.5 s so GAP (and every day's pod times) stays 9
+const CANDIDATES = 6, AT_MIN = 3, GAP = 9, PODS_PER_TIER = [1, 1, 1, 2, 1]; // GAP >= BREACH_WARN + ARRIVE_SECONDS + life, so at most one pod is live; the warning is 0.5 s so GAP (and every day's pod times) stays 9.
+// Depth 5 dropped its second pod (was [1, 1, 1, 2, 2]; 2026-11-05, with breach spawns): measured on 540-run test and holdout samples the game cleared
+// 31-34% of synergy runs with a median of 11 items, over the 30% and 10 bounds; one pod fewer before the boss floor gives 26% and 10 on both.
 
 function candidatesFor(rng) {
   const out = [];
