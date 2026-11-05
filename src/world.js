@@ -146,7 +146,7 @@ export function createWorld(day, owned, rng) {
 function clearField(world) {
   world.enemies = []; world.shots = []; world.enemyShots = []; world.effects = []; world.helpers = [];
   world.spawnAcc = 0; world.lungerAcc = 0; world.specialAcc = 0;
-  world.challenge = null; world.vip = null; world.pod = null; world.eventPickDue = null;
+  world.challenge = null; world.vip = null; world.pod = null; world.eventPickDue = null; world.breaches = [];
 }
 
 export function startTier(world, tier) {

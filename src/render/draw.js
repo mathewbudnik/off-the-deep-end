@@ -383,6 +383,14 @@ function drawMarkers(ctx, world) {
       circle(ctx, v.x - 7 + i * 7, v.y - v.r - 6, 2.2); ctx.fill();
     }
   }
+  // Persistent breach holes & waterfalls that remain for the rest of the floor (C-03)
+  if (world.breaches) {
+    for (const b of world.breaches) {
+      if (!world.pod || world.pod.from.x !== b.from.x || world.pod.from.y !== b.from.y) {
+        drawBreach(ctx, { from: b.from, side: b.side, state: "landed", arriveT: ARRIVE_SECONDS }, world.t);
+      }
+    }
+  }
   const pod = world.pod;
   if (pod) {
     drawBreach(ctx, pod, world.t);
@@ -464,15 +472,35 @@ export function breachFrame(sheet, pod) {
 // The hole the pod came through, with a waterfall pouring in while the pod exists. Sprites, else a jagged dark hole and 3 falling sheen strips.
 function drawBreach(ctx, pod, t) {
   const sheet = getSheet("hope/breach_" + pod.side);
-  if (pod.state === "breaching") return drawBreachWarning(ctx, pod, t, sheet);
+  const baseSheet = getSheet("hope/breach_top");
+  if (pod.state === "breaching") return drawBreachWarning(ctx, pod, t, sheet || baseSheet);
   const { x, y } = pod.from, fall = getSheet("hope/waterfall");
   ctx.globalAlpha = 1;
-  if (!(sheet && drawSprite(ctx, "hope/breach_" + pod.side, breachFrame(sheet, pod), x, y))) {
+  if (sheet) {
+    drawSprite(ctx, "hope/breach_" + pod.side, breachFrame(sheet, pod), x, y);
+  } else if (baseSheet) {
+    // Rotate breach_top for left and right walls (C-02)
+    ctx.save();
+    ctx.translate(x, y);
+    if (pod.side === "left") ctx.rotate(Math.PI / 2);
+    else if (pod.side === "right") ctx.rotate(-Math.PI / 2);
+    else if (pod.side === "bottom") ctx.rotate(Math.PI);
+    drawSprite(ctx, "hope/breach_top", breachFrame(baseSheet, pod), 0, 0);
+    ctx.restore();
+  } else {
     ctx.fillStyle = PALETTE.world.abyss; ctx.strokeStyle = PALETTE.world.edge; ctx.lineWidth = 2;
     ctx.beginPath(); breachPoints(pod.side, pod.from).forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.closePath();
     ctx.fill(); ctx.stroke();
   }
-  if (!(fall && drawSprite(ctx, "hope/waterfall", frameAt(fall, t), x, y))) {
+  if (fall) {
+    ctx.save();
+    ctx.translate(x, y);
+    if (pod.side === "left") ctx.rotate(-Math.PI / 2);
+    else if (pod.side === "right") ctx.rotate(Math.PI / 2);
+    else if (pod.side === "bottom") ctx.rotate(Math.PI);
+    drawSprite(ctx, "hope/waterfall", frameAt(fall, t), 0, 0);
+    ctx.restore();
+  } else {
     ctx.fillStyle = PALETTE.world.sheen; ctx.globalAlpha = 0.35;
     const wall = pod.side === "top" ? 0 : pod.side === "left" ? 8 : -8;
     for (let i = 0; i < 3; i++) ctx.fillRect(x + wall + (pod.side === "top" ? (i - 1) * 9 : 0) - 1.5, y + (pod.side === "top" ? 0 : (i - 1) * 9) + ((t * 1.5 + i / 3) % 1) * 30, 3, 8);
