@@ -5,7 +5,7 @@ import { createWorld, spawnEnemy } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
 import { CHALLENGE_TYPES, CHALLENGE_DEFS, startChallenge } from "../src/challenges.js";
-import { landPod } from "../src/pods.js";
+import { landPod, BREACH_WARN, ARRIVE_SECONDS } from "../src/pods.js";
 import { TIER_SECONDS, BUILD_END } from "../src/waves.js";
 import { podOffers } from "../src/offers.js";
 import { draw, computeView, heartSlots, challengeHudText, REWARD_LABEL, breachPoints, breachFrame, edgeArrows, cueText, countdownFrac } from "../src/render/draw.js";
@@ -231,10 +231,12 @@ test("breachPoints stay inside the arena and reach inward on every side", () => 
   for (const [x, y] of breachPoints("top", { x: 3, y: 0 })) assert.ok(x >= 0 && y >= 0);
 });
 
-test("breachFrame animates while flying and holds the last frame once landed", () => {
-  const sheet = { fps: 12, frames: 5, loop: true };
-  assert.equal(breachFrame(sheet, { state: "flying", arriveT: 0.25 }), 3);
-  assert.equal(breachFrame(sheet, { state: "landed", arriveT: 0.5 }), 4);
+test("breachFrame dents across the warning, tears across the flight, then holds the last frame", () => {
+  const sheet = { fps: 4, frames: 4, loop: false }; // intact, dented, cracking, torn open
+  const at = (state, warnT, arriveT) => breachFrame(sheet, { state, warnT, arriveT });
+  assert.deepEqual([0, 0.2, 0.3, BREACH_WARN].map((w) => at("breaching", w, 0)), [0, 0, 1, 1]);
+  assert.deepEqual([0, 0.2, 0.3, ARRIVE_SECONDS].map((a) => at("flying", BREACH_WARN, a)), [2, 2, 3, 3]);
+  assert.equal(at("landed", BREACH_WARN, ARRIVE_SECONDS), 3);
 });
 
 test("draw does not stroke a siren perimeter when the player is hurt", () => {

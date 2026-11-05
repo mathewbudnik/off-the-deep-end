@@ -10,7 +10,7 @@ import { LENS } from "../lens.js";
 import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER, BUILD_END, phaseAt } from "../waves.js";
 import { formatTime } from "../ui/lab.js";
 import { CHALLENGE_DEFS, EVENT_MAX } from "../challenges.js";
-import { POD, podPos, BREACH_WARN } from "../pods.js";
+import { POD, podPos, BREACH_WARN, ARRIVE_SECONDS } from "../pods.js";
 import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
 import { STATUS_KINDS, meterFrac } from "../status.js";
 import { buildElements } from "../combat.js";
@@ -326,20 +326,30 @@ export function breachPoints(side, from) {
 // The warning before a pod breaks through (world art plan C-01): the wall dents inward along the hole's outline, deeper and shakier as
 // BREACH_WARN runs out, cracks open across the dent, and two siren beams sweep from either side. Red is only ever moving light here.
 const WARN_DENT = 0.45, WARN_SHAKE = 1.6, SIREN = { reach: 260, spread: 0.2, sweep: 7, alpha: 0.11 }; // reach: the wall is usually off a phone screen, so the beams sweep far enough to cross the visible floor
-function drawBreachWarning(ctx, pod, t) {
+function drawBreachWarning(ctx, pod, t, sheet) {
   const k = Math.min(1, pod.warnT / BREACH_WARN), jig = Math.sin(t * 90) * WARN_SHAKE * k;
   const along = pod.side === "top" ? { x: jig, y: 0 } : { x: 0, y: jig };
+  ctx.save();
+  if (!(sheet && drawSprite(ctx, "hope/breach_" + pod.side, breachFrame(sheet, pod), pod.from.x + along.x, pod.from.y + along.y))) drawDent(ctx, pod, k, along);
+  drawSirens(ctx, pod, t, k);
+  ctx.restore();
+}
+
+// The code-drawn dent, used only until a side has its breach sheet.
+function drawDent(ctx, pod, k, along) {
   const pts = breachPoints(pod.side, pod.from).map(([px, py]) => {
     const dx = px - pod.from.x, dy = py - pod.from.y; // the dent only sinks part of the way in
     return pod.side === "top" ? [px + along.x, pod.from.y + dy * WARN_DENT * k] : [pod.from.x + dx * WARN_DENT * k, py + along.y];
   });
-  ctx.save();
   ctx.fillStyle = PALETTE.world.edge; ctx.strokeStyle = PALETTE.world.sheen; ctx.lineWidth = 1.5;
   ctx.beginPath(); pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 1; ctx.globalAlpha = Math.min(1, k * 1.6); // cracks, from the middle out
   ctx.beginPath();
   for (let i = 1; i < pts.length - 1; i += 2) { ctx.moveTo((pts[0][0] + pts.at(-1)[0]) / 2, (pts[0][1] + pts.at(-1)[1]) / 2); ctx.lineTo(pts[i][0], pts[i][1]); }
   ctx.stroke();
+}
+
+function drawSirens(ctx, pod, t, k) {
   const inward = pod.side === "left" ? 0 : pod.side === "right" ? Math.PI : Math.PI / 2;
   ctx.fillStyle = PALETTE.siren;
   for (const side of [-1, 1]) {
@@ -351,16 +361,22 @@ function drawBreachWarning(ctx, pod, t) {
     ctx.lineTo(ox + Math.cos(a + SIREN.spread) * SIREN.reach, oy + Math.sin(a + SIREN.spread) * SIREN.reach);
     ctx.closePath(); ctx.fill();
   }
-  ctx.restore();
 }
 
-// Breach frame: cracks while the pod flies (seconds into the animation), then holds the last frame (a frame index, not a time).
-export const breachFrame = (sheet, pod) => (pod.state === "flying" ? frameAt(sheet, pod.arriveT) : sheet.frames - 1);
+// Breach frame, paced by the pod rather than the sheet's fps so the whole tear shows: the first half of the sheet (intact, dented)
+// across the warning, the second half (cracking, torn open) across the flight, then the last frame holds (a frame index, not a time).
+export function breachFrame(sheet, pod) {
+  const half = Math.floor(sheet.frames / 2), at = (u, n) => Math.min(n - 1, Math.floor(Math.max(0, u) * n));
+  if (pod.state === "breaching") return at(pod.warnT / BREACH_WARN, half);
+  if (pod.state === "flying") return half + at(pod.arriveT / ARRIVE_SECONDS, sheet.frames - half);
+  return sheet.frames - 1;
+}
 
 // The hole the pod came through, with a waterfall pouring in while the pod exists. Sprites, else a jagged dark hole and 3 falling sheen strips.
 function drawBreach(ctx, pod, t) {
-  if (pod.state === "breaching") return drawBreachWarning(ctx, pod, t);
-  const { x, y } = pod.from, sheet = getSheet("hope/breach_" + pod.side), fall = getSheet("hope/waterfall");
+  const sheet = getSheet("hope/breach_" + pod.side);
+  if (pod.state === "breaching") return drawBreachWarning(ctx, pod, t, sheet);
+  const { x, y } = pod.from, fall = getSheet("hope/waterfall");
   ctx.globalAlpha = 1;
   if (!(sheet && drawSprite(ctx, "hope/breach_" + pod.side, breachFrame(sheet, pod), x, y))) {
     ctx.fillStyle = PALETTE.world.abyss; ctx.strokeStyle = PALETTE.world.edge; ctx.lineWidth = 2;
