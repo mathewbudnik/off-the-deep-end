@@ -3448,6 +3448,17 @@
       ],
       "fps": 4,
       "loop": true
+    },
+    "world/descent_section.png": {
+      "file": "world/descent_section.png",
+      "name": "Station Deck Cross-Section Descent Strip",
+      "frameW": 180,
+      "frameH": 720,
+      "frames": 1,
+      "anchor": [
+        90,
+        360
+      ]
     }
   }
 }
