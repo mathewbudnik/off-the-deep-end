@@ -2870,6 +2870,19 @@
         20,
         16
       ]
+    },
+    "world/spawn_grate_burst.png": {
+      "file": "world/spawn_grate_burst.png",
+      "name": "Floor Spawn Grate (Burst Breakthrough)",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 5,
+      "fps": 14,
+      "loop": false,
+      "anchor": [
+        24,
+        24
+      ]
     }
   }
 }
