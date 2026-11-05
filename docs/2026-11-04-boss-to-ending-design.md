@@ -1,6 +1,6 @@
 # The boss, from arrival to the last screen
 
-**Status:** proposal; Mathew approves before anything is built and decides by playtest.
+**Status:** built (E1 to E4 and the loss beat), every §7 question answered; waiting on a phone playtest.
 
 **The ask (Mathew, 2026-11-04):**
 - The game "doesn't have enough".
@@ -120,7 +120,7 @@ E1 goes first because it's the moment testers remember. E2 is independent and co
 
 1. ~~Keep the 5 s auto-continue, or wait for a tap?~~ Answered: wait for a tap.
 2. ~~On a loss, should the death get its own beat as well?~~ Answered yes. A 1.6 s death beat already existed (flash, sink, darkening, and a plain TERMINATED banner that popped up and faded). It now mirrors the kill: `DEATH_SECONDS` 2, the music ducks out, and after a beat of silence TERMINATED stamps down at `DEATH_STAMP_AT` (0.9 s), in red ink and boxed like NEUTRALISED, then holds into the report.
-3. Is the folded "full file" right for kills, time, weapon and anomaly, or does any of those belong on the first screen?
+3. ~~Is the folded "full file" right for kills, time, weapon and anomaly?~~ Answered (Mathew, 2026-11-04): keep them folded.
 
 ## 8. Gate
 
