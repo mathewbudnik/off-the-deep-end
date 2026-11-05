@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ARENA, VIEW } from "../src/world.js";
-import { VIEW_MAX, createCamera, updateCamera, viewScale, worldToScreen } from "../src/render/camera.js";
+import { VIEW_MAX, HUD_BAND, createCamera, updateCamera, viewScale, worldToScreen } from "../src/render/camera.js";
+import { computeView } from "../src/render/draw.js";
 
 const phone = () => ({ scale: viewScale(390, 844), cw: 390, ch: 844 });
 const fakeWorld = (x, y, moving = false, facing = [0, -1]) => ({ player: { x, y, moving }, moveFacing: facing });
@@ -38,6 +39,16 @@ test("updateCamera clamps inside the arena with the player in a corner", () => {
   updateCamera(c2, far, 1 / 60, view);
   const r2 = visible(c2, view);
   assert.ok(r2.right <= ARENA.w + 1e-9 && r2.bottom <= ARENA.h + 1e-9, JSON.stringify(r2));
+});
+
+test("updateCamera keeps the top wall below the HUD band, and the bottom edge flush", () => {
+  const view = computeView(390, 844, 30), top = createCamera(fakeWorld(ARENA.w / 2, 0));
+  updateCamera(top, fakeWorld(ARENA.w / 2, 0), 1 / 60, view);
+  const wallY = worldToScreen(view, top, 0, 0).y;
+  assert.ok(Math.abs(wallY - (30 + HUD_BAND * view.hud.scale)) < 1e-6, String(wallY)); // just under the inset and the HUD
+  const low = createCamera(fakeWorld(ARENA.w / 2, ARENA.h));
+  updateCamera(low, fakeWorld(ARENA.w / 2, ARENA.h), 1 / 60, view);
+  assert.ok(Math.abs(worldToScreen(view, low, 0, ARENA.h).y - 844) < 1e-6);
 });
 
 test("updateCamera centres on the arena on an axis the view covers", () => {

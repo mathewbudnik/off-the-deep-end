@@ -19,8 +19,14 @@ export function canvasRatio(cssW, cssH, deviceRatio = 1) {
 
 export const createCamera =(world) => ({ x: world.player.x, y: world.player.y });
 
-// Keeps the visible span inside the arena on one axis; centres on the arena when the span covers it.
-const clampAxis = (c, half, size) => (half * 2 >= size ? size / 2 : Math.min(size - half, Math.max(half, c)));
+// Keeps the visible span inside the arena on one axis, letting it run `before` units past the near edge; centres on the arena
+// when the span covers it.
+const clampAxis = (c, half, size, before = 0) => (half * 2 >= size ? size / 2 : Math.min(size - half, Math.max(half - before, c)));
+
+// The top HUD (countdown bar, depth and timer, hearts, item slots) fills HUD units 0 to HUD_BAND below the safe-area inset. The
+// camera may look that far above the arena so the top wall, where pods breach, sits below the HUD instead of under it.
+export const HUD_BAND = 44;
+const hudTop = (view) => (view.hud ? (view.hud.oy + HUD_BAND * view.hud.scale) / view.scale : 0);
 
 export function updateCamera(cam, world, dt, view) {
   const p = world.player, lead = p.moving ? LOOK_AHEAD * VIEW.w : 0;
@@ -29,7 +35,7 @@ export function updateCamera(cam, world, dt, view) {
   cam.x += (tx - cam.x) * k;
   cam.y += (ty - cam.y) * k;
   cam.x = clampAxis(cam.x, view.cw / view.scale / 2, ARENA.w);
-  cam.y = clampAxis(cam.y, view.ch / view.scale / 2, ARENA.h);
+  cam.y = clampAxis(cam.y, view.ch / view.scale / 2, ARENA.h, hudTop(view));
   return cam;
 }
 
