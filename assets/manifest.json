@@ -2870,6 +2870,109 @@
         20,
         16
       ]
+    },
+    "world/spawn_grate_burst.png": {
+      "file": "world/spawn_grate_burst.png",
+      "name": "Floor Spawn Grate (Burst Breakthrough)",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 5,
+      "fps": 14,
+      "loop": false,
+      "anchor": [
+        24,
+        24
+      ]
+    },
+    "world/wall_d1_bulkhead.png": {
+      "file": "world/wall_d1_bulkhead.png",
+      "name": "Intake Deck Bulkhead Wall",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/wall_d1_porthole.png": {
+      "file": "world/wall_d1_porthole.png",
+      "name": "Intake Deck Abyssal Porthole",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/wall_d1_pipe.png": {
+      "file": "world/wall_d1_pipe.png",
+      "name": "Intake Deck Hydraulic Pipe Run",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/wall_d1_door.png": {
+      "file": "world/wall_d1_door.png",
+      "name": "Intake Deck Sealed Blast Door",
+      "frameW": 64,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        32,
+        16
+      ]
+    },
+    "world/wall_d2_bulkhead.png": {
+      "file": "world/wall_d2_bulkhead.png",
+      "name": "Habitation Ring Bulkhead Wall",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/wall_d2_porthole.png": {
+      "file": "world/wall_d2_porthole.png",
+      "name": "Habitation Ring Cracked Porthole",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/wall_d2_pipe.png": {
+      "file": "world/wall_d2_pipe.png",
+      "name": "Habitation Ring Utility Pipe Run",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/wall_d2_door.png": {
+      "file": "world/wall_d2_door.png",
+      "name": "Habitation Ring Flickering Blast Door",
+      "frameW": 64,
+      "frameH": 32,
+      "frames": 2,
+      "anchor": [
+        32,
+        16
+      ],
+      "fps": 4,
+      "loop": true
     }
   }
 }
