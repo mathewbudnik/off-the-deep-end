@@ -65,6 +65,7 @@ export const SLASH_REACH = 6, SLASH_SPEED = 3; // runner slash (Gemini 2026-11-0
 export const MELEE_WINDUP = 0.20; // swarmer bite tell, in seconds (the draw reads it for the windup ring)
 export const FLOOR_CARD_SECONDS = 2.0, EVENT_CARD_SECONDS = 0.5, CLEAR_SECONDS = 1.5; // cue lengths (not fight time)
 export const KILL_SECONDS = 2.5, KILL_STAMP_AT = 0.7; // the boss-kill beat before the final choice (boss-to-ending design §3 beat 4); cue time, not fight time
+export const ENTRANCE_SECONDS = 1.5, SHOCK_RADIUS = 120; // the boss's entrance (design §3 beat 2): a cue as it spawns, and grunts this close are pushed out to this distance
 export const HURT_IFRAMES = 1.0, HURT_PUSH = 14;
 const BUBBLE_COLOUR = "#9FE8FF";
 // Damage tiers (design 2026-11-01 §12.1): heavy hits only for heavy tells. Grunt touches and enemy shots cost 1.
@@ -278,7 +279,22 @@ function spawnWave(world, dt) {
     if (specials < plan.specialCap && world.enemies.length + (world.vip ? 1 : 0) < world.cap) spawnEnemy(world, pickType(world.spawnRng, plan.specialMix), plan.hpMult * esc, plan.dmgMult * esc);
   }
   for (const s of plan.spawns || []) {
-    if (!world.bossSpawned && world.tierT >= s.at) { world.bossSpawned = true; spawnEnemy(world, s.type, plan.hpMult * press.mult, plan.dmgMult * press.mult); }
+    if (!world.bossSpawned && world.tierT >= s.at) {
+      world.bossSpawned = true;
+      const boss = spawnEnemy(world, s.type, plan.hpMult * press.mult, plan.dmgMult * press.mult);
+      if (s.type === "boss") { shockwave(world, boss); startCue(world, "entrance", ENTRANCE_SECONDS); }
+    }
+  }
+}
+
+// The boss's arrival pushes every grunt within SHOCK_RADIUS of it out to that distance (straight up if one sits on it), inside the arena.
+function shockwave(world, boss) {
+  for (const e of world.enemies) {
+    if (e === boss || !alive(e)) continue;
+    const dx = e.x - boss.x, dy = e.y - boss.y, d = Math.hypot(dx, dy);
+    if (d >= SHOCK_RADIUS) continue;
+    const ux = d > 0 ? dx / d : 0, uy = d > 0 ? dy / d : -1;
+    e.x = Math.min(ARENA.w, Math.max(0, boss.x + ux * SHOCK_RADIUS)); e.y = Math.min(ARENA.h, Math.max(0, boss.y + uy * SHOCK_RADIUS));
   }
 }
 
@@ -811,7 +827,7 @@ function openPod(world) {
 }
 
 // A cue is a presentation pause: world.state "cue", no fight time. kind "floor" (floor card) and "event" (event card) end in "fight", "clear" (floor-clear breather) in "tierClear",
-// "kill" (the final boss's death beat) in "finalClear".
+// "kill" (the final boss's death beat) in "finalClear"; "entrance" (the boss arriving, from spawnWave) in "fight".
 function startCue(world, kind, seconds) {
   world.cue = { kind, left: seconds, total: seconds };
   world.state = "cue";

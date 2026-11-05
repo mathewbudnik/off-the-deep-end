@@ -175,10 +175,11 @@ export function tierPlan(key, tier) {
 // The boss floor (design 2026-11-02 §2): the boss plus a trickle of grunts at BOSS_ADDS of the floor's rate, so kill-fed items
 // keep working (Vampire Survivors, Brotato). No lungers or specials and no opening burst: the boss stays the threat.
 // BOSS_CAP counts the boss: at most 8 adds on the floor at once, so a diver who isn't killing them never drowns.
+// No adds before BOSS_AT: the warning window is quiet, so the player sees the boss coming (boss-to-ending design §3 beat 1).
 export const BOSS_ADDS = 0.35, BOSS_CAP = 9;
 export function bossWave(key, tier) {
   const plan = tierPlan(key, tier);
-  return { ...plan, spawnRate: (t) => BOSS_ADDS * plan.spawnRate(t), lungerRate: () => 0, specialRate: () => 0, burst: 0, cap: BOSS_CAP, spawns: [{ type: "boss", at: BOSS_AT }] };
+  return { ...plan, spawnRate: (t) => (t < BOSS_AT ? 0 : BOSS_ADDS * plan.spawnRate(t)), lungerRate: () => 0, specialRate: () => 0, burst: 0, cap: BOSS_CAP, spawns: [{ type: "boss", at: BOSS_AT }] };
 }
 
 export const isBossTier = (tier) => tier === FINAL_TIER || (tier > FINAL_TIER && (tier - FINAL_TIER) % ENDLESS_BOSS_EVERY === 0);

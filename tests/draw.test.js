@@ -600,21 +600,19 @@ test("mini-mission rewards read as a word with a drawn glyph, never an emoji", (
   }
 });
 
-// Playtesters 2026-11-03: a short intro that flashes the boss's name. The card shows the strain and its layers on arrival, then fades.
-import { bossCard, BOSS_CARD_SECONDS } from "../src/render/draw.js";
-test("the boss card names the strain and its layer order when the boss arrives, then is gone", () => {
+// Playtesters 2026-11-03: a short intro that flashes the boss's name. Boss-to-ending design §3 beat 2: it is the entrance cue's band.
+import { bossCard } from "../src/render/draw.js";
+test("the boss card names the strain and its layer order during the entrance, then is gone", () => {
   const boss = { type: "boss", boss: { strainId: "sentinel" } };
-  const world = { enemies: [{ type: "swarmer" }] };
-  assert.equal(bossCard(world, 10), null, "no boss, no card");
-  world.enemies.push(boss);
-  const card = bossCard(world, 10);
+  const entrance = (left) => ({ state: "cue", cue: { kind: "entrance", total: 1.5, left }, enemies: [{ type: "swarmer" }, boss] });
+  assert.equal(bossCard({ state: "cue", cue: { kind: "entrance", total: 1.5, left: 1 }, enemies: [{ type: "swarmer" }] }), null, "no boss, no card");
+  const card = bossCard(entrance(1.5));
   assert.equal(card.name, "THE SENTINEL");
   assert.deepEqual(card.layers, ["PLATING", "BARRIER", "FLESH"]);
-  assert.ok(bossCard(world, 10 + BOSS_CARD_SECONDS / 2), "still up halfway");
-  assert.equal(bossCard(world, 10 + BOSS_CARD_SECONDS), null, "gone after BOSS_CARD_SECONDS");
+  assert.ok(Math.abs(bossCard(entrance(0.75)).k - 0.5) < 1e-9, "on the cue's own clock");
+  assert.equal(bossCard({ state: "fight", cue: null, enemies: [boss] }), null, "gone once the fight resumes");
   const next = { type: "boss", boss: { strainId: "vector" } }; // an endless boss gets its own card
-  world.enemies = [next];
-  assert.deepEqual(bossCard(world, 50).layers, ["SWARM", "BARRIER", "PLATING"]);
+  assert.deepEqual(bossCard({ ...entrance(1), enemies: [next] }).layers, ["SWARM", "BARRIER", "PLATING"]);
 });
 
 // Hit-word deduction D2: three "?" tiles on the HUD flip to the layer's name when a hit first reads it.

@@ -27,10 +27,11 @@ test('tier plan surges in the last 6 s', () => {
   assert.ok(plan.spawnRate(TIER_SECONDS - SURGE_SECONDS) >= 1.9 * plan.spawnRate(TIER_SECONDS - SURGE_SECONDS - 0.01));
 });
 
-test('the boss floor brings the boss at 2 s and a trickle of grunts at BOSS_ADDS of the floor rate; no lungers or specials (design 2026-11-02 §2)', () => {
+test('the boss floor brings the boss at 2 s after a quiet warning, then a trickle of grunts at BOSS_ADDS of the floor rate; no lungers or specials (design 2026-11-02 §2)', () => {
   const plan = bossWave(KEY, FINAL_TIER), full = tierPlan(KEY, FINAL_TIER);
   assert.equal(plan.spawns[0].at, 2);
-  for (const t of [0, 10, 22, 200]) {
+  for (const t of [0, 1.9]) assert.equal(plan.spawnRate(t), 0, `no adds in the warning before the boss, t ${t}`);
+  for (const t of [10, 22, 200]) {
     assert.ok(plan.spawnRate(t) > 0 && Math.abs(plan.spawnRate(t) - BOSS_ADDS * full.spawnRate(t)) < 1e-9, `t ${t}`);
     assert.deepEqual([plan.lungerRate(t), plan.specialRate(t)], [0, 0], `t ${t}`);
   }

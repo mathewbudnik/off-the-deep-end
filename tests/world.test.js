@@ -21,7 +21,9 @@ const make = (owned = new Map([["rage-juice", 1], ["smoldering-spit", 1]])) => {
 };
 // God build: world.bonusMaxHp is added to stats.maxHp every frame, so the player survives everything.
 const god = (w) => { w.bonusMaxHp = 1e9; update(w, DT, idle); w.player.hp = w.player.maxHp; return w; };
-const run = (w, seconds, input = idle) => { for (let i = 0; i < seconds / DT && w.state === "fight"; i++) update(w, DT, input); };
+// Steps the fight; the boss's entrance (a cue, no fight time) is skipped like the floor card.
+const skipEntrance = (w) => (w.cue?.kind === "entrance" ? skipCue(w) : w);
+const run = (w, seconds, input = idle) => { for (let i = 0; i < seconds / DT && skipEntrance(w).state === "fight"; i++) update(w, DT, input); skipEntrance(w); };
 
 test("two identical worlds stay in lockstep for 600 frames", () => {
   const a = make(), b = make();
@@ -87,7 +89,7 @@ test("final tier needs the boss dead for finalClear", () => {
 // Endless runs its own challenges now: step through their event cards and decline any bonus pick, as game.js would on a skip.
 const runEndless = (w, seconds, input = idle) => {
   for (let i = 0; i < seconds / DT; i++) {
-    if (w.state === "cue" && w.cue.kind === "event") skipCue(w);
+    if (w.state === "cue" && (w.cue.kind === "event" || w.cue.kind === "entrance")) skipCue(w);
     if (w.state === "pick") { w.pendingPick = null; w.state = "fight"; }
     if (w.state !== "fight") break;
     update(w, DT, input);
@@ -226,7 +228,7 @@ test("final tier always ends: an unkillable boss cannot stall the run past the b
   startTier(w, FINAL_TIER); skipCue(w);
   w.player.hp = 1e9;
   const limit = TIER_SECONDS + 90 + 180;
-  for (let i = 0; i < (limit + 5) / 0.05 && w.state === "fight"; i++) {
+  for (let i = 0; i < (limit + 5) / 0.05 && skipEntrance(w).state === "fight"; i++) {
     for (const e of w.enemies) if (e.type === "boss") e.hp = e.maxHp = 1e12; // boss never dies
     update(w, 0.05, idle);
   }

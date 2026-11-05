@@ -2,12 +2,12 @@
 // 360x640 virtual strip, centred horizontally and anchored to the top, in screen space.
 // The hero is drawn by hero.js (layered suit, or a mint circle without art);
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
-import { ARENA, SHIELD_ID, SHIELD_REGROW, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT } from "../world.js";
+import { ARENA, SHIELD_ID, SHIELD_REGROW, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS } from "../world.js";
 import { lowHeartActive, baseStats, getAugment } from "../augments.js";
 import { TENTACLE } from "../tentacles.js";
 import { WARDEN } from "../warden.js";
 import { LENS } from "../lens.js";
-import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER, BUILD_END, phaseAt } from "../waves.js";
+import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER, BUILD_END, BOSS_AT, phaseAt } from "../waves.js";
 import { formatTime } from "../ui/lab.js";
 import { CHALLENGE_DEFS, EVENT_MAX } from "../challenges.js";
 import { POD, podPos, BREACH_WARN, ARRIVE_SECONDS } from "../pods.js";
@@ -1454,30 +1454,80 @@ function drawLayerTiles(ctx, world) {
   ctx.restore();
 }
 
-// Boss title card (playtesters 2026-11-03: "flash the boss's name"; Hades and Hollow Knight name a boss as it arrives): the strain's
-// name and its layer order, for BOSS_CARD_SECONDS of fight time from the first frame each boss is drawn. Drawing only: the sim never waits.
-export const BOSS_CARD_SECONDS = 1.8;
-const bossSeen = new WeakMap();
-export function bossCard(world, now) {
-  const e = world.enemies.find((q) => q.type === "boss" && q.boss && !q.dead);
-  if (!e) return null;
-  if (!bossSeen.has(e)) bossSeen.set(e, now);
-  const k = (now - bossSeen.get(e)) / BOSS_CARD_SECONDS;
-  if (!(k >= 0 && k < 1)) return null;
-  const id = e.boss.strainId;
-  return { k, name: STRAIN_NAMES[id] ?? "THE BOSS", layers: (ALL_BOSS_LAYERS[id] ?? []).map((l) => l.toUpperCase()) };
+// The boss's arrival (boss-to-ending design §3 beats 1-2; Hollow Knight cuts the music before the boss shows, Hades names it with a band).
+// The warning: the quiet BOSS_AT seconds before a boss spawns, k 0..1 on fight time. null otherwise.
+export function bossWarning(world) {
+  if (world.state !== "fight" || world.bossSpawned || !world.plan?.spawns?.some((s) => s.type === "boss") || world.tierT >= BOSS_AT) return null;
+  return { k: world.tierT / BOSS_AT };
 }
 
-function drawBossCard(ctx, world) {
-  const card = bossCard(world, world.t); // fight time: the card plays out with the fight, and captures are deterministic
-  if (!card) return;
-  const { k } = card;
+// The entrance band (playtesters 2026-11-03: "flash the boss's name"): the strain's name and its layer order on the entrance cue's own
+// clock, k 0..1. It slides in, holds, then slides off as the fight resumes. null outside the entrance cue.
+export function bossCard(world) {
+  const cue = world.cue;
+  if (world.state !== "cue" || cue?.kind !== "entrance") return null;
+  const e = world.enemies.find((q) => q.type === "boss" && q.boss && !q.dead);
+  if (!e) return null;
+  const id = e.boss.strainId;
+  return { k: 1 - cue.left / cue.total, name: STRAIN_NAMES[id] ?? "THE BOSS", layers: (ALL_BOSS_LAYERS[id] ?? []).map((l) => l.toUpperCase()) };
+}
+
+// The camera during the entrance: eased from where it is to the boss over the first 30% of the cue, held, and eased back over the last 25%,
+// so the fight resumes on the diver. The view stays inside the arena (a boss in a corner sits off-centre). Returns the camera to draw with;
+// the follow camera itself is untouched. view (optional, computeView) gives the visible span; without it the boss is centred.
+export function entranceCam(cam, world, view) {
+  const card = bossCard(world);
+  if (!card) return cam;
+  const boss = world.enemies.find((q) => q.type === "boss" && !q.dead), k = card.k;
+  const w = ease(Math.min(1, k / 0.3, (1 - k) / 0.25));
+  const inside = (c, half, size) => (half * 2 >= size ? size / 2 : Math.min(size - half, Math.max(half, c)));
+  const bx = view ? inside(boss.x, view.cw / view.scale / 2, ARENA.w) : boss.x, by = view ? inside(boss.y, view.ch / view.scale / 2, ARENA.h) : boss.y;
+  return { x: cam.x + (bx - cam.x) * w, y: cam.y + (by - cam.y) * w };
+}
+
+// The warning: the screen dims and CONTAINMENT BREACH blinks twice, in step with the klaxon (audio.js CUE_PHRASES.warning).
+function drawBossWarning(ctx, world, view) {
+  const w = bossWarning(world);
+  if (!w) return;
   ctx.save();
-  ctx.globalAlpha = k < 0.12 ? k / 0.12 : k > 0.75 ? (1 - k) / 0.25 : 1;
-  ctx.translate(HUD_W / 2, HUD_H * 0.3); ctx.scale(0.9 + 0.1 * Math.min(1, k * 8), 0.9 + 0.1 * Math.min(1, k * 8));
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 0.45 * Math.min(1, w.k * 3); ctx.fillStyle = PALETTE.ink; ctx.fillRect(0, 0, view.cw, view.ch);
+  ctx.restore();
+  if ((w.k * 2) % 1 > 0.6) return;
+  ctx.save();
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(30);
+  outlined(ctx, "CONTAINMENT BREACH", HUD_W / 2, HUD_H * 0.3, PALETTE.siren, 30);
+  ctx.restore();
+}
+
+// The band: full width, ink with crit-coloured rules, SPECIMEN over the strain name over its layers.
+function drawBossCard(ctx, world) {
+  const card = bossCard(world);
+  if (!card) return;
+  const { k } = card, x = k < 0.15 ? -HUD_W * (1 - ease(k / 0.15)) : k > 0.8 ? HUD_W * ease((k - 0.8) / 0.2) : 0, y = HUD_H * 0.3;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.globalAlpha = 0.88; ctx.fillStyle = PALETTE.ink; ctx.fillRect(0, -40, HUD_W, 84);
+  ctx.globalAlpha = 1; ctx.fillStyle = PALETTE.crit; ctx.fillRect(0, -40, HUD_W, 2); ctx.fillRect(0, 42, HUD_W, 2);
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.font = font(30); outlined(ctx, card.name, 0, 0, PALETTE.crit, 30);
-  ctx.font = font(14); outlined(ctx, card.layers.join(" · "), 0, 28, TEXT, 14);
+  ctx.font = font(12); outlined(ctx, "SPECIMEN", HUD_W / 2, -26, TEXT, 12);
+  ctx.font = font(34); outlined(ctx, card.name, HUD_W / 2, 0, PALETTE.crit, 34);
+  ctx.font = font(14); outlined(ctx, card.layers.join(" · "), HUD_W / 2, 28, TEXT, 14);
+  ctx.restore();
+}
+
+// The entrance shockwave: two rings out to SHOCK_RADIUS from the boss once the camera has arrived (k 0.25 to 0.65; the grunts were pushed as it spawned).
+function drawShockwave(ctx, world) {
+  const card = bossCard(world);
+  if (!card || card.k < 0.25 || card.k >= 0.65) return;
+  const boss = world.enemies.find((q) => q.type === "boss" && !q.dead), u = (card.k - 0.25) / 0.4;
+  ctx.save();
+  ctx.strokeStyle = PALETTE.flash;
+  for (const lag of [0, 0.25]) {
+    const v = Math.max(0, (u - lag) / (1 - lag));
+    if (v <= 0) continue;
+    ctx.globalAlpha = 0.7 * (1 - v); ctx.lineWidth = 6 * (1 - v) + 1;
+    circle(ctx, boss.x, boss.y, boss.radius + (SHOCK_RADIUS - boss.radius) * ease(v)); ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -1596,6 +1646,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   drawProps(ctx, world);
   for (const e of enemies) drawEnemy(ctx, world, e);
   drawBossFall(ctx, world);
+  drawShockwave(ctx, world);
   drawTentacles(ctx, world, "body");
   drawWarden(ctx, world, "body");
   drawLens(ctx, world, "body");
@@ -1747,6 +1798,7 @@ function drawScreen(ctx, world, view, cam, fx) {
   drawRhythm(ctx, world, view);
   drawEdgePulse(ctx, world, view);
   drawCueCard(ctx, world, view);
+  drawBossWarning(ctx, world, view);
   drawKillStamp(ctx, world, view);
   ctx.restore();
 }

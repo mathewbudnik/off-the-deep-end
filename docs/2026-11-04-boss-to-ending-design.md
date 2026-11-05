@@ -111,6 +111,9 @@ E1 goes first because it's the moment testers remember. E2 is independent and co
 - **The choice** shows the stamp, the clear time, DIVE DEEPER and FILE THE REPORT. It waits for a tap (Mathew dropped the 5 s auto-continue); the same screen follows endless boss kills, so those wait too.
 - **Edge case:** the boss floor only ends once its 25 s clock runs out. A boss killed earlier skips straight to the stamp, so it never dies twice. Bots never hit this in 90 runs.
 - **Endless boss kills** keep their old flow for now.
+- **E3:** the boss floor's first `BOSS_AT` (2 s) of fight are quiet: no adds, the screen dims, CONTAINMENT BREACH blinks twice over a klaxon and a drone, and the music drops out. The spawn starts an `entrance` cue (`ENTRANCE_SECONDS` 1.5, cue time): the camera eases to the boss (kept inside the arena) and back, two shockwave rings go out, grunts within `SHOCK_RADIUS` (120) are pushed out to it, and a full-width band shows SPECIMEN, the strain and its layers. A drum pulse (`DRUM_SECONDS` 1) plays while a boss is up. Endless boss tiers get the same warning and entrance.
+- **E3 not done:** the band shows the layers on every dive, not only after the first (the world doesn't know which dive it is); the dim covers the whole screen rather than the spawn edge (the spawn side is drawn from the RNG only at the spawn).
+- **E3 balance:** the quiet window shifts the spawn RNG, so the bot runs play out differently: the same 7 of 10 benchmark runs clear, kills 5280 to 6706 (most of it one seed going deeper into endless). All balance bounds hold.
 
 ## 7. Open for Mathew only
 

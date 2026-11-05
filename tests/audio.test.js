@@ -9,7 +9,7 @@ test("moment cues: each starts once on its edge, the heartbeat repeats only at o
   const memo = {};
   assert.deepEqual(soundCues(memo, world(), 0), [], "a calm frame is silent; the first frame never fires level");
   const boss = { type: "boss", hp: 100, busy: true };
-  assert.deepEqual(soundCues(memo, world({ enemies: [boss] }), 0.1), ["tell"]);
+  assert.deepEqual(soundCues(memo, world({ enemies: [boss] }), 0.1), ["drum", "tell"], "a boss up starts its drum");
   assert.deepEqual(soundCues(memo, world({ enemies: [boss] }), 0.2), [], "held, not repeated");
   assert.deepEqual(soundCues(memo, world({ player: { hp: 3, level: 2 } }), 0.3), ["level"]);
   const clear = world({ state: "cue", cue: { kind: "clear" }, player: { hp: 3, level: 2 } });

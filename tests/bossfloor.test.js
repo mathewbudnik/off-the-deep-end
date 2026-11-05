@@ -27,11 +27,13 @@ const kite = (w) => {
   return { mx: mx / m, my: my / m, dash: false };
 };
 
+const skipEntrance = (w) => (w.cue?.kind === "entrance" ? skipCue(w) : w); // the boss entrance is a cue, no fight time
+
 test("the boss floor keeps a light trickle of grunts beside the boss: never lungers or specials (design 2026-11-02 §2)", () => {
   const w = bossFloor();
   let most = 0;
   const seen = new Set();
-  for (let i = 0; i < 40 / DT && w.state === "fight"; i++) {
+  for (let i = 0; i < 40 / DT && skipEntrance(w).state === "fight"; i++) {
     w.player.hp = w.player.maxHp; update(w, DT, kite(w));
     const adds = w.enemies.filter((e) => e.type !== "boss");
     for (const e of adds) seen.add(e.type);
@@ -75,7 +77,7 @@ test("a kiting diver against an unkillable boss still dies before the limit", ()
   startTier(w, FINAL_TIER); skipCue(w);
   w.bonusMaxHp = 20; update(w, DT, idle); w.player.hp = w.player.maxHp;
   const limit = TIER_SECONDS + FINAL_GRACE_SECONDS + 120;
-  for (let i = 0; i < (limit + 5) / DT && w.state === "fight"; i++) {
+  for (let i = 0; i < (limit + 5) / DT && skipEntrance(w).state === "fight"; i++) {
     for (const e of w.enemies) if (e.type === "boss") e.hp = e.maxHp = 1e12;
     update(w, DT, kite(w));
   }

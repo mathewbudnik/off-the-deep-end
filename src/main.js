@@ -9,7 +9,7 @@ import { createStorage } from "./storage.js";
 import { createHintQueue, fightHints, reelNote, REEL_NOTES } from "./ui/hints.js";
 import { FINAL_TIER } from "./waves.js";
 import { createInput } from "./input.js";
-import { computeView, draw, drawStick, heartsRow } from "./render/draw.js";
+import { computeView, draw, drawStick, entranceCam, heartsRow } from "./render/draw.js";
 import { NumberPool, showNumber } from "./render/numbers.js";
 import { createPerf, perfFrame, perfStats } from "./render/perf.js";
 import { REACTIONS } from "./reactions.js";
@@ -388,7 +388,7 @@ function frame(dt) {
   const off = shake && shakeOffset(shake, now, shakeRng);
   if (shake && !off) shake = null;
   updateCamera(cam, w, dt, view);
-  draw(ctx, w, view, pool, fx, off, cam);
+  draw(ctx, w, view, pool, fx, off, entranceCam(cam, w, view)); // the boss's entrance pans to it and back
   if (tut) placeNote(w);
   if (dpr) drawStick(ctx, readInput.stick, readInput.stickRadius, dpr);
   if (meter) drawMeter();
