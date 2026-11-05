@@ -2973,6 +2973,50 @@
       ],
       "fps": 4,
       "loop": true
+    },
+    "world/wall_d3_bulkhead.png": {
+      "file": "world/wall_d3_bulkhead.png",
+      "name": "Nursery A Laboratory Bulkhead Wall",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/wall_d3_porthole.png": {
+      "file": "world/wall_d3_porthole.png",
+      "name": "Nursery A Drained Specimen Tank",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/wall_d3_pipe.png": {
+      "file": "world/wall_d3_pipe.png",
+      "name": "Nursery A Nutrient Feeder Pipe Run",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/wall_d3_door.png": {
+      "file": "world/wall_d3_door.png",
+      "name": "Nursery A Bio-Containment Blast Door",
+      "frameW": 64,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        32,
+        16
+      ]
     }
   }
 }
