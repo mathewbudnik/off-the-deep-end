@@ -60,8 +60,7 @@ It must never compete with the fight.
 ## Fixes to the first draft
 - **There are 6 floors plus endless**, not 8. Floor 6 is the boss.
 - **Enemies don't come out of the walls today.** They spawn just off-screen around the diver, anywhere in the arena.
-  - Doors and airlocks are set dressing until Mathew decides on breach spawns (see "Decisions for Mathew").
-  - The spawn-grate art (A-04, A-05) can be made now either way.
+  - Mathew approved breach spawns (see "Decided by Mathew"), so grates, vents and doors become real spawn points with C-04.
 - **No yellow chevrons or green glow on the fight floor.** Yellow means a wind-up and green means toxin, so use worn steel and dark rust instead.
 - **No floating vials or clipboards on the floor.** They read as pickups. Ambient life goes behind glass, at the walls, or in the PC side scene.
 
@@ -121,9 +120,9 @@ It must never compete with the fight.
 ### A-04: Spawn grate, bulging
 - **What:** a floor grate being pushed up from below, in 4 frames: flat, lifting, bolts popping, buckled.
 - **Emotion:** dread. Something is under the floor right now and you can't stop it.
-- **Where:** in the floor pass, at a spawn point, about 0.8 s before a pack appears (C-04). It stays decor until Mathew approves breach spawns.
+- **Where:** in the floor pass, at a spawn point, about 0.8 s before a pack appears (C-04). This *is* the spawn alert, so it must read at phone size by itself: the bulge and the gap opening should be clear, not subtle.
 - **File:** `assets/world/spawn_grate_bulge.png`, 4 frames of **40 × 32 px**, anchor `[20, 16]`, fps 6.
-- **Palette:** grate `#232055`, bars `#2F2B6B`, edge `#3A4C8F`, the dark gap `#07060F`. Code adds the yellow warning cracks, so leave the art yellow-free.
+- **Palette:** grate `#232055`, bars `#2F2B6B`, edge `#3A4C8F`, the dark gap `#07060F`. No yellow: code adds bubbles and silt rising through the bars, not markers.
 - **Look:**
   - the existing `world/floor_grate` style;
   - the middle bars bend upward and the corner bolts pop out;
@@ -200,23 +199,23 @@ Each sector is one brief, with 3–4 new 32 × 32 tiles that join the existing `
 - **File:** `assets/world/descent_section.png`, 1 frame of 180 × 720 px.
 
 ## Code briefs (Claude, alongside the art)
-- **C-01: pod impact.** Siren light and wall groan before the pod arrives. The arrival time is already known, so this is presentation only. Then hit-stop, shake and debris (A-03) on impact.
+- **C-01: pod impact.** Siren light and wall groan before the pod arrives. The arrival time is already known, so the warning is presentation only. Then hit-stop, shake and debris (A-03) on impact, and nearby enemies are pushed away from the hole (a rule change Mathew approved; it lands with a balance check).
 - **C-02:** rotate `breach_top` for the left and right walls.
 - **C-03:** keep the breach hole and waterfall open for the rest of the floor, not just while the pod exists.
-- **C-04:** play the grate bulge and burst (A-04, A-05) at spawns, with yellow warning cracks drawn in code. Decor-only until Mathew decides on breach spawns.
+- **C-04: breach spawns.** Packs spawn on screen from grates, vents and doors, after a 0.8 s in-world alert: the grate bulge (A-04), rising bubbles and silt, and a low thud. Then the burst (A-05). This changes where enemies spawn, so it gets a full balance pass and holds every bound.
 - **C-05:** a wall picker per depth for `wall_d<n>_*`, and sector recipes per depth in `generateFloorPlan`.
 - **C-06:** `src/render/perimeter.js` for the PC side scene and the strain silhouette.
 - **C-07:** the descent transition at depth clear.
 - **C-08:** an art audit check that every `world/floor_*`, `wall_*` and `decal_*` stays inside the value band and has no reserved colour.
 
-## Decisions for Mathew
-1. **Breach spawns:** should enemies come out of grates, vents and doors on screen, with a 0.8 s warning, Brotato-style? This is a rule change and needs a balance pass.
-2. **Breach knockback:** should the pod's impact blast nearby swarmers away? This is a rule change.
-3. **Red mutants:** the art spec says a mutant is never red, but the new swarmer is crimson chitin.
-   - Proposed: allow deep crimson on mutant bodies, since it reads well against the blue floor and you already call it "the red bug".
-   - Keep the warm pastels (peach, pink, orange) for help only, and keep danger yellow for tells only.
-   - The spec gets updated once you decide.
-4. **Sector name on the depth card:** "DEPTH 3 · SPECIMEN NURSERY". A text change.
+## Decided by Mathew (2026-11-04)
+1. **Breach spawns: yes.** Enemies burst out of grates, vents and doors on screen.
+   - The alert must not look cheesy and must fit the station: no UI markers, no exclamation icons, no arrows.
+   - The warning is the station itself: the grate rattles and bulges (A-04), bubbles and silt jet up through its bars, and a low metal thud sounds, all for about 0.8 s.
+   - This changes the rules, so it lands with a balance pass (C-04).
+2. **Pod impact disperses enemies: yes.** The impact pushes nearby enemies away from the hole. It scatters them; it doesn't kill them (C-01).
+3. **Red mutants: allowed.** The "never red" rule was out of date. Deep crimson chitin, like the new swarmer, is fine. `docs/art-spec.md` is updated.
+4. **No sector name on the depth card.** The card stays "DEPTH 3". The sector shows only through the world.
 
 ## Out of scope
 Floor hazards (slowing water, shocking cables), destructible props in the fight, and new enemy types. Each would be its own proposal.
