@@ -38,8 +38,16 @@ export function createFx(seed) {
   fx.pools = Array.from({ length: 5 }, () => ({ x: r(40, W - 40), y: r(60, H - 60), rx: r(20, 40), ry: r(10, 22) }));
   fx.wall = [];
   const cols = Math.ceil(W / TILE), rows = Math.ceil(H / TILE);
-  for (let i = 0; i < cols; i++) for (const y of [0, H - TILE]) fx.wall.push({ x: Math.min(i * TILE, W - TILE), y, win: i > 0 && i < cols - 1 && rng() < 0.14 });
-  for (let j = 1; j < rows - 1; j++) for (const x of [0, W - TILE]) fx.wall.push({ x, y: j * TILE, win: rng() < 0.14 });
+  for (let i = 0; i < cols; i++) for (const y of [0, H - TILE]) {
+    const isWin = i > 0 && i < cols - 1 && rng() < 0.14;
+    const isPipe = !isWin && i > 0 && i < cols - 1 && (i % 6 === 2);
+    fx.wall.push({ x: Math.min(i * TILE, W - TILE), y, win: isWin, pipe: isPipe });
+  }
+  for (let j = 1; j < rows - 1; j++) for (const x of [0, W - TILE]) {
+    const isWin = rng() < 0.14;
+    const isPipe = !isWin && (j % 6 === 2);
+    fx.wall.push({ x, y: j * TILE, win: isWin, pipe: isPipe });
+  }
   fx.blobs = Array.from({ length: 4 }, () => ({ x: r(60, W - 60), y: r(80, H - 80), r: r(90, 150), ph: r(0, TAU), sp: r(0.05, 0.12) }));
   fx.debris = Array.from({ length: 14 }, () => {
     const a = r(0, TAU), s = r(2, 6);
@@ -247,9 +255,20 @@ function paintStatic(g, fx) {
     for (const p of fx.pools) { g.beginPath(); g.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, TAU); g.fill(); }
     g.globalAlpha = 1;
   }
-  const win = walls.find((n) => n.includes("window")), bulk = walls.find((n) => !n.includes("window")) || win;
+  const depth = Math.min(6, Math.max(1, fx?.tier || 1));
+  const dBulk = `world/wall_d${depth}_bulkhead`;
+  const dPort = `world/wall_d${depth}_porthole`;
+  const dPipe = `world/wall_d${depth}_pipe`;
+  const win = getSheet(dPort) ? dPort : walls.find((n) => n.includes("window"));
+  const bulk = getSheet(dBulk) ? dBulk : (walls.find((n) => !n.includes("window")) || win);
+  const pipe = getSheet(dPipe) ? dPipe : bulk;
   if (walls.length) {
-    for (const t of fx.wall) drawSprite(g, t.win && win ? win : bulk, 0, t.x + TILE / 2, t.y + TILE / 2);
+    for (const t of fx.wall) {
+      let sheetToDraw = bulk;
+      if (t.win && win) sheetToDraw = win;
+      else if (t.pipe && pipe) sheetToDraw = pipe;
+      drawSprite(g, sheetToDraw, 0, t.x + TILE / 2, t.y + TILE / 2);
+    }
   } else {
     g.fillStyle = PALETTE.world.abyss;
     g.fillRect(0, 0, W, 10); g.fillRect(0, H - 10, W, 10); g.fillRect(0, 0, 10, H); g.fillRect(W - 10, 0, 10, H);
