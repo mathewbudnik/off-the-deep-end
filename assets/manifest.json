@@ -3204,6 +3204,50 @@
         32,
         32
       ]
+    },
+    "world/floor_d2_worn.png": {
+      "file": "world/floor_d2_worn.png",
+      "name": "Habitation Ring Worn Quarters Plate",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/floor_d2_puddle.png": {
+      "file": "world/floor_d2_puddle.png",
+      "name": "Habitation Ring Flooded Puddle Plate",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/floor_d2_plate.png": {
+      "file": "world/floor_d2_plate.png",
+      "name": "Habitation Ring Quartered Deck Plate",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/landmark_d2_lockers.png": {
+      "file": "world/landmark_d2_lockers.png",
+      "name": "Landmark: Flooded Crew Lockers",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 1,
+      "anchor": [
+        32,
+        32
+      ]
     }
   }
 }
