@@ -2844,6 +2844,19 @@
         24,
         0
       ]
+    },
+    "world/fx_breach_debris.png": {
+      "file": "world/fx_breach_debris.png",
+      "name": "Pod Breach Metal Debris Burst",
+      "frameW": 96,
+      "frameH": 96,
+      "frames": 6,
+      "fps": 18,
+      "loop": false,
+      "anchor": [
+        48,
+        8
+      ]
     }
   }
 }
