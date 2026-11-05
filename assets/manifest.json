@@ -3160,6 +3160,50 @@
         32,
         16
       ]
+    },
+    "world/floor_d1_clean.png": {
+      "file": "world/floor_d1_clean.png",
+      "name": "Intake Deck Brushed Steel Plate",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/floor_d1_bayline.png": {
+      "file": "world/floor_d1_bayline.png",
+      "name": "Intake Deck Painted Bay Line Plate",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/floor_d1_plate.png": {
+      "file": "world/floor_d1_plate.png",
+      "name": "Intake Deck Riveted Seam Plate",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/landmark_d1_airlock.png": {
+      "file": "world/landmark_d1_airlock.png",
+      "name": "Landmark: Intake Deck AIRLOCK 2 Seal",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 1,
+      "anchor": [
+        32,
+        32
+      ]
     }
   }
 }
