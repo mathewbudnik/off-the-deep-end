@@ -2,7 +2,7 @@
 // 360x640 virtual strip, centred horizontally and anchored to the top, in screen space.
 // The hero is drawn by hero.js (layered suit, or a mint circle without art);
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
-import { ARENA, SHIELD_ID, SHIELD_REGROW, bubbleUp, MELEE_WINDUP } from "../world.js";
+import { ARENA, SHIELD_ID, SHIELD_REGROW, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT } from "../world.js";
 import { lowHeartActive, baseStats, getAugment } from "../augments.js";
 import { TENTACLE } from "../tentacles.js";
 import { WARDEN } from "../warden.js";
@@ -17,6 +17,7 @@ import { buildElements } from "../combat.js";
 import { PROP_DEFS } from "../props.js";
 import { BOSS_LAYERS, ALL_BOSS_LAYERS, bossForDay } from "../bosses.js";
 import { STRAIN_NAMES } from "../ui/result.js";
+import { INK } from "../ui/lab-type.css.js";
 import { font, outlined } from "./type.js";
 import { deathPose, drawHero } from "./hero.js";
 import { getSheet, drawSprite, drawTinted, SPRITE_K } from "./assets.js";
@@ -1578,6 +1579,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   ctx.restore();
   drawProps(ctx, world);
   for (const e of enemies) drawEnemy(ctx, world, e);
+  drawBossFall(ctx, world);
   drawTentacles(ctx, world, "body");
   drawWarden(ctx, world, "body");
   drawLens(ctx, world, "body");
@@ -1729,6 +1731,87 @@ function drawScreen(ctx, world, view, cam, fx) {
   drawRhythm(ctx, world, view);
   drawEdgePulse(ctx, world, view);
   drawCueCard(ctx, world, view);
+  drawKillStamp(ctx, world, view);
+  ctx.restore();
+}
+
+// The boss-kill beat (boss-to-ending design §3 beat 4; Hades' slow last hit, Cuphead's KNOCKOUT): phases on the kill cue's own clock.
+// freeze: the boss flashes white where it died; crack: it shakes as seams open in its layers' colours; burst: rings and shards in
+// those colours, the body gone; stamp: silence, then NEUTRALISED, held to the end under the choice. null outside the kill cue.
+const KILL_CRACK = 0.16, KILL_BURST = 0.45, KILL_STAMP = KILL_STAMP_AT; // the kill sound in audio.js keeps step with these
+export function killBeat(world) {
+  const cue = world.cue;
+  if (world.state !== "cue" || cue?.kind !== "kill") return null;
+  const k = Math.min(1, Math.max(0, (cue.total - cue.left) / cue.total));
+  const phase = k < KILL_CRACK ? "freeze" : k < KILL_BURST ? "crack" : k < KILL_STAMP ? "burst" : "stamp";
+  return {
+    phase, k, body: k < KILL_BURST,
+    crack: Math.min(1, Math.max(0, (k - KILL_CRACK) / (KILL_BURST - KILL_CRACK))),
+    burst: Math.min(1, Math.max(0, (k - KILL_BURST) / (KILL_STAMP - KILL_BURST))),
+    stamp: Math.min(1, Math.max(0, (k - KILL_STAMP) / 0.08)),
+  };
+}
+
+function drawBossFall(ctx, world) {
+  const kb = killBeat(world), b = world.bossFall;
+  if (!kb || !b) return;
+  const layers = (b.boss?.strainId && BOSS_LAYERS[b.boss.strainId]) || ["plating", "barrier", "flesh"];
+  const col = (i) => LAYER_COLOURS[layers[i % layers.length]] || PALETTE.mutant[5], r = b.radius;
+  if (kb.body) {
+    const j = kb.phase === "crack" ? kb.crack * 3 : 0, a = kb.k * 90; // the shake grows as it cracks
+    ctx.save();
+    ctx.translate(Math.sin(a) * j, Math.cos(a * 1.3) * j);
+    drawEnemy(ctx, world, { ...b, dead: false, hp: 1, boss: b.boss && { ...b.boss, dead: true } }); // dead boss state: no layer overlay
+    ctx.globalCompositeOperation = "lighter"; // a glow from the core, brightest in the freeze, swelling as it cracks
+    const glow = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, r * (1 + 0.4 * kb.crack));
+    glow.addColorStop(0, PALETTE.flash); glow.addColorStop(1, "transparent");
+    ctx.globalAlpha = kb.phase === "freeze" ? 0.55 : 0.2 + 0.4 * kb.crack; ctx.fillStyle = glow;
+    circle(ctx, b.x, b.y, r * (1 + 0.4 * kb.crack)); ctx.fill();
+    ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    for (let i = 0; i < 7; i++) { // seams from the core out, one layer colour each, with a white-hot line inside
+      const ang = i * 2.399 + 0.4, len = r * 1.25 * kb.crack;
+      const mx = b.x + Math.cos(ang) * len * 0.55 + Math.cos(ang + 0.6) * len * 0.15, my = b.y + Math.sin(ang) * len * 0.55 + Math.sin(ang + 0.6) * len * 0.15;
+      for (const [w, c] of [[5, col(i)], [1.8, PALETTE.flash]]) {
+        ctx.lineWidth = w; ctx.strokeStyle = c;
+        ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(mx, my); ctx.lineTo(b.x + Math.cos(ang) * len, b.y + Math.sin(ang) * len); ctx.stroke();
+      }
+    }
+    ctx.restore();
+    return;
+  }
+  if (kb.burst >= 1) return;
+  const e = 1 - (1 - kb.burst) ** 2;
+  ctx.save();
+  for (let i = 0; i < 3; i++) { // three rings, one per layer
+    ctx.globalAlpha = (1 - kb.burst) * 0.9; ctx.strokeStyle = col(i); ctx.lineWidth = 4 * (1 - kb.burst) + 1;
+    circle(ctx, b.x, b.y, r * (0.8 + (4 + i * 1.5) * e)); ctx.stroke();
+  }
+  for (let i = 0; i < 18; i++) { // shards fly out and fall away
+    const ang = i * 2.399, d = r * (0.6 + (5 + (i % 4)) * e), sz = 5 * (1 - kb.burst) + 1.5;
+    ctx.globalAlpha = 1 - kb.burst; ctx.fillStyle = col(i);
+    ctx.save(); ctx.translate(b.x + Math.cos(ang) * d, b.y + Math.sin(ang) * d); ctx.rotate(ang + kb.burst * 6);
+    ctx.fillRect(-sz, -sz / 2, sz * 2, sz); ctx.restore();
+  }
+  ctx.restore();
+}
+
+// Screen space: the burst's white flash, then the dim and the NEUTRALISED stamp in the autopsy's green ink.
+function drawKillStamp(ctx, world, view) {
+  const kb = killBeat(world);
+  if (!kb) return;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (kb.phase === "burst") { ctx.globalAlpha = Math.max(0, 0.8 - kb.burst * 2.4); ctx.fillStyle = PALETTE.flash; ctx.fillRect(0, 0, view.cw, view.ch); }
+  if (kb.phase === "stamp") { ctx.globalAlpha = 0.45 * kb.stamp; ctx.fillStyle = PALETTE.ink; ctx.fillRect(0, 0, view.cw, view.ch); }
+  ctx.restore();
+  if (kb.phase !== "stamp") return;
+  const s = 1.6 - 0.6 * kb.stamp;
+  ctx.save();
+  ctx.translate(HUD_W / 2, HUD_H * 0.32); ctx.rotate(-0.12); ctx.scale(s, s);
+  ctx.globalAlpha = Math.min(1, kb.stamp * 1.5);
+  ctx.strokeStyle = INK.green; ctx.lineWidth = 4; ctx.strokeRect(-128, -26, 256, 52);
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(34);
+  outlined(ctx, "NEUTRALISED", 0, 2, INK.green, 34);
   ctx.restore();
 }
 

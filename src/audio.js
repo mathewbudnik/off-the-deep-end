@@ -61,28 +61,34 @@ export function playShoot(weaponId = "dart") { activeMusicInstance?.playShoot?.(
 // Moment cues (cycle 4, provisional; Hades scores a room clear, Vampire Survivors a level-up, and most action games
 // sound a boss wind-up before you see it): which ones this frame's world starts. memo carries the last frame's state;
 // it is the caller's, never the sim's. Names: "clear" (a tier-clear pause begins), "tell" (the boss begins an attack),
-// "level" (the diver levels up), "beat" (one heart left: every BEAT_SECONDS, in step with the red pulse).
+// "level" (the diver levels up), "beat" (one heart left: every BEAT_SECONDS, in step with the red pulse), "kill" (the final boss's death beat begins).
 export const BEAT_SECONDS = 1 / 1.2; // one thump per beat of the red last-heart pulse (draw.js BEAT_HZ 1.2)
 export function soundCues(memo, world, t) {
   const out = [], p = world.player, boss = world.enemies.find((e) => e.type === "boss" && e.hp > 0);
   const clearing = world.state === "cue" && world.cue?.kind === "clear", busy = !!boss?.busy;
+  const killing = world.state === "cue" && world.cue?.kind === "kill";
   if (clearing && !memo.clearing) out.push("clear");
+  if (killing && !memo.killing) out.push("kill");
   if (busy && !memo.busy) out.push("tell");
   if (memo.level != null && p.level > memo.level) out.push("level");
   const low = world.state === "fight" && p.hp > 0 && p.hp <= 1;
   if (low && t - (memo.beatAt ?? -Infinity) >= BEAT_SECONDS) { out.push("beat"); memo.beatAt = t; }
-  Object.assign(memo, { clearing, busy, level: p.level });
+  Object.assign(memo, { clearing, killing, busy, level: p.level });
   return out;
 }
 export function playCue(name) { activeMusicInstance?.playCue?.(name); }
 // at: seconds after the cue starts. clear: a rising major arpeggio; tell: a rising alarm swell; level: two bright notes up a fifth;
-// beat: a soft double thump, the second quieter.
+// beat: a soft double thump, the second quieter. kill (2.5 s, in step with draw.js killBeat): the impact, the burst as the body goes
+// (about 1.1 s in), then silence and the stamp's thud (about 1.75 s in); the music ducks out under all of it.
 export const CUE_PHRASES = {
   clear: [{ type: "triangle", from: 523, to: 523, peak: 0.07, duration: 0.12 }, { type: "triangle", from: 659, to: 659, peak: 0.07, duration: 0.12, at: 0.09 },
     { type: "triangle", from: 784, to: 784, peak: 0.08, duration: 0.14, at: 0.18 }, { type: "sine", from: 1047, to: 1047, peak: 0.06, duration: 0.3, at: 0.27 }],
   tell: [{ type: "sawtooth", from: 220, to: 440, peak: 0.06, duration: 0.28 }],
   level: [{ type: "sine", from: 880, to: 880, peak: 0.05, duration: 0.08 }, { type: "sine", from: 1319, to: 1319, peak: 0.05, duration: 0.14, at: 0.07 }],
   beat: [{ type: "sine", from: 70, to: 50, peak: 0.12, duration: 0.1 }, { type: "sine", from: 66, to: 48, peak: 0.08, duration: 0.1, at: 0.16 }],
+  kill: [{ type: "sawtooth", from: 150, to: 40, peak: 0.2, duration: 0.5 }, { type: "sine", from: 1400, to: 700, peak: 0.05, duration: 0.6 },
+    { type: "sawtooth", from: 320, to: 30, peak: 0.24, duration: 0.7, at: 1.12 }, { type: "triangle", from: 880, to: 1760, peak: 0.06, duration: 0.4, at: 1.12 },
+    { type: "square", from: 90, to: 55, peak: 0.14, duration: 0.12, at: 1.75 }],
 };
 
 // True when a sound may play: at least `gap` seconds since the last one (all times in seconds).
@@ -300,6 +306,7 @@ export function createMusic(src = "audio/theme.m4a") {
     playCue(name) {
       const phrase = CUE_PHRASES[name];
       if (phrase) for (const v of phrase) this.blip({ ...v, force: true });
+      if (name === "kill") this.duck(0.95, 2.5); // silence under the kill beat, the music back by the choice
     },
     blip(v) {
       if (!audioCtx || !sfxBus || muted || !unlocked()) return;

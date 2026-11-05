@@ -105,6 +105,13 @@ A tap skips straight to the full sheet, so a returning player is never made to w
 
 E1 goes first because it's the moment testers remember. E2 is independent and could run at the same time.
 
+**As built (2026-11-04, waiting on a phone playtest):**
+- **E2** (`c759f7a`): the autopsy shows its steps 0.6 s apart and a tap shows them all. The detail rows fold into "full file", and the come-back-tomorrow view shows the file whole.
+- **E1:** a `kill` cue of 2.5 s (`KILL_SECONDS`) between the boss's death and `finalClear`, cue time only. It runs freeze, crack, burst and then the NEUTRALISED stamp (`draw.js killBeat`), with its own sound and the music ducked out. The grunts pop in turn.
+- **The choice** shows the stamp, the clear time, DIVE DEEPER and FILE THE REPORT. The 5 s auto-continue stays until Mathew answers §7.1.
+- **Edge case:** the boss floor only ends once its 25 s clock runs out. A boss killed earlier skips straight to the stamp, so it never dies twice. Bots never hit this in 90 runs.
+- **Endless boss kills** keep their old flow for now.
+
 ## 7. Open for Mathew only
 
 1. Keep the 5 s auto-continue on the choice screen, or wait for a tap?

@@ -64,6 +64,7 @@ export const BITE_SPEED = 5, BITE_REST = 0.15; // swarmer snap bite (Gemini 2026
 export const SLASH_REACH = 6, SLASH_SPEED = 3; // runner slash (Gemini 2026-11-04): starts and lands this far past touch, so the claws hit where they flash, and lunges at SLASH_SPEED x walking speed for its 0.16 s strike. With BITE_REST 0.15 these hold the synergy bound after the slash merge (32% without, 28% with)
 export const MELEE_WINDUP = 0.20; // swarmer bite tell, in seconds (the draw reads it for the windup ring)
 export const FLOOR_CARD_SECONDS = 2.0, EVENT_CARD_SECONDS = 0.5, CLEAR_SECONDS = 1.5; // cue lengths (not fight time)
+export const KILL_SECONDS = 2.5, KILL_STAMP_AT = 0.7; // the boss-kill beat before the final choice (boss-to-ending design §3 beat 4); cue time, not fight time
 export const HURT_IFRAMES = 1.0, HURT_PUSH = 14;
 const BUBBLE_COLOUR = "#9FE8FF";
 // Damage tiers (design 2026-11-01 §12.1): heavy hits only for heavy tells. Grunt touches and enemy shots cost 1.
@@ -128,7 +129,7 @@ export function takePick(world, source, offers, id) {
 export function createWorld(day, owned, rng) {
   const world = {
     day, rng, spawnRng: rngFor(day.seedKey, "spawns"), owned, weapon: day.weapon ?? "dart", props: [], propsOn: !!day.props, t: 0, runTime: 0, tier: 1, tierT: 0, endless: false, endlessT: 0, bossesBeaten: 0, layersBroken: 0, state: "fight",
-    cue: null, tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0,
+    cue: null, bossFall: null, tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0,
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [] },
@@ -809,7 +810,8 @@ function openPod(world) {
   world.state = "pick";
 }
 
-// A cue is a presentation pause: world.state "cue", no fight time. kind "floor" (floor card) and "event" (event card) end in "fight", "clear" (floor-clear breather) in "tierClear".
+// A cue is a presentation pause: world.state "cue", no fight time. kind "floor" (floor card) and "event" (event card) end in "fight", "clear" (floor-clear breather) in "tierClear",
+// "kill" (the final boss's death beat) in "finalClear".
 function startCue(world, kind, seconds) {
   world.cue = { kind, left: seconds, total: seconds };
   world.state = "cue";
@@ -820,7 +822,7 @@ function tickCue(world, dt) {
   cue.left -= dt;
   if (cue.left > 0) return;
   world.cue = null;
-  world.state = cue.kind === "clear" ? "tierClear" : "fight";
+  world.state = cue.kind === "clear" ? "tierClear" : cue.kind === "kill" ? "finalClear" : "fight";
 }
 
 export function update(world, dt, input) {
@@ -893,6 +895,8 @@ function advance(world, dt, input) {
   tickPod(world, dt);
   handleLayerBreaks(world);
   for (const e of world.enemies) if (e.boss) tickBoss(e.boss, dt);
+  const fell = world.enemies.find((e) => e.type === "boss" && !alive(e));
+  if (fell) world.bossFall = { ...fell, at: world.t }; // drawing only: the kill beat draws the boss where it died
   world.enemies = world.enemies.filter(alive);
 
   const d = world.events.damage;
@@ -917,7 +921,11 @@ function advance(world, dt, input) {
     world.enemies = []; world.shots = []; world.enemyShots = []; world.pod = null;
     startCue(world, "clear", CLEAR_SECONDS);
   } else if (bossDown) {
-    world.clearTime = world.runTime; world.bossesBeaten = 1; world.state = "finalClear";
+    world.clearTime = world.runTime; world.bossesBeaten = 1;
+    world.events.cleared = world.enemies.map((e) => ({ x: e.x, y: e.y, type: e.type })); // the grunts pop in turn behind the kill (no kills, xp or heals)
     clearField(world); // nothing stays drawn behind the final-choice overlay
+    startCue(world, "kill", KILL_SECONDS);
+    // A boss killed before the floor's clock ran out died a while ago: skip its body to the stamp rather than kill it twice.
+    if (world.bossFall && world.t - world.bossFall.at > 0.2) world.cue.left = KILL_SECONDS * (1 - KILL_STAMP_AT);
   }
 }

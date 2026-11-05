@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, handleLayerBreaks, takePick, startTier, startEndless, update, spawnEnemy, spawnPoint, ARENA, VIEW, CLEAR_SECONDS } from "../src/world.js";
+import { createWorld, handleLayerBreaks, takePick, startTier, startEndless, update, spawnEnemy, spawnPoint, ARENA, VIEW, CLEAR_SECONDS, KILL_SECONDS } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
 import { TIER_SECONDS, FINAL_TIER, ENDLESS_BOSS_EVERY } from "../src/waves.js";
@@ -8,6 +8,9 @@ import { applyDamage } from "../src/combat.js";
 import { ENEMY_TYPES } from "../src/waves.js";
 import { bossForDay, BOSS_LAYERS, tickBoss } from "../src/bosses.js";
 import { skipCue } from "./skip-cue.js";
+
+// Runs the boss-kill beat (a cue, no fight time) to its end.
+const endKill = (w) => { while (w.state === "cue") update(w, 1 / 60, { mx: 0, my: 0, dash: false }); return w; };
 
 const DT = 1 / 60;
 function killBoss(w, boss) { for (let i = 0; i < 3; i++) { applyDamage(w, boss, 1e12, { source: "augment" }); tickBoss(boss.boss, 1); } }
@@ -76,6 +79,7 @@ test("final tier needs the boss dead for finalClear", () => {
   assert.ok(boss, "boss spawned");
   killBoss(w, boss);
   update(w, DT, idle);
+  endKill(w);
   assert.equal(w.state, "finalClear");
   assert.equal(w.clearTime, w.runTime);
 });
@@ -126,12 +130,47 @@ test("tier 13 is a boss tier: the counter holds until the boss dies, then state 
   assert.equal(w.enemies.length, 0);
 });
 
+// Boss-to-ending design §3 beat 4: the kill gets its moment before the choice. Cue time only, so the run's clock stops at the kill.
+test("a boss kill holds the kill beat for KILL_SECONDS, then finalClear", () => {
+  const w = god(make());
+  startTier(w, FINAL_TIER); skipCue(w);
+  run(w, TIER_SECONDS + 5);
+  const boss = w.enemies.find((e) => e.type === "boss");
+  w.enemies.push({ id: 999, type: "swarmer", x: 40, y: 40, hp: 5, maxHp: 5, radius: 9, xp: 0, status: {}, dmg: 0 });
+  killBoss(w, boss);
+  update(w, DT, idle);
+  assert.equal(w.state, "cue");
+  assert.equal(w.cue.kind, "kill");
+  assert.equal(w.clearTime, w.runTime);
+  assert.equal(w.enemies.length, 0);
+  assert.ok(w.events.cleared.some((c) => c.type === "swarmer"), "the grunts pop in turn, as on a depth clear");
+  assert.equal(w.bossFall.x, boss.x);
+  assert.equal(w.bossFall.type, "boss");
+  const t = w.runTime;
+  for (let i = 0; i < Math.floor(KILL_SECONDS * 60) - 2; i++) update(w, 1 / 60, idle);
+  assert.equal(w.state, "cue", "still in the beat");
+  endKill(w);
+  assert.equal(w.state, "finalClear");
+  assert.equal(w.runTime, t, "no fight time passes during the beat");
+});
+
+test("a boss that died before the floor's clock ran out skips to the stamp, never dying twice", () => {
+  const w = god(make());
+  startTier(w, FINAL_TIER); skipCue(w);
+  run(w, 3);
+  killBoss(w, w.enemies.find((e) => e.type === "boss"));
+  run(w, TIER_SECONDS);
+  assert.equal(w.cue?.kind, "kill");
+  assert.ok(w.cue.left <= KILL_SECONDS * 0.3 + 1e-9);
+});
+
 test("tier-8 boss sets bossesBeaten to 1", () => {
   const w = god(make());
   startTier(w, FINAL_TIER); skipCue(w);
   run(w, TIER_SECONDS + 5);
   killBoss(w, w.enemies.find((e) => e.type === "boss"));
   update(w, DT, idle);
+  endKill(w);
   assert.equal(w.state, "finalClear");
   assert.equal(w.bossesBeaten, 1);
 });
@@ -203,6 +242,7 @@ test("finalClear removes the remaining enemies from the field", () => {
   w.bossSpawned = true;
   w.enemies = [{ id: 5, type: "swarmer", x: 10, y: 10, hp: 1e9, maxHp: 1e9, radius: 9, xp: 0, status: {}, dmg: 0 }];
   update(w, DT, idle);
+  endKill(w);
   assert.equal(w.state, "finalClear");
   assert.equal(w.enemies.length, 0);
 });
@@ -840,6 +880,7 @@ test("final layer break kills the boss and clears the run", () => {
   assert.ok(boss.dead);
   assert.equal(boss.hp, 0);
   update(w, DT, idle);
+  endKill(w);
   assert.equal(w.state, "finalClear");
 });
 
