@@ -180,3 +180,14 @@ M1 goes first: it's the cheapest fix for "can't see it" and needs no balance cha
 - **Not built:** the daily mutation, and a camera nudge for long lanes.
 - **Playtest risk:** a ricochet's bounce lane can be off-screen when the Warden charges from far away. Edge arrows or a camera pull may be needed.
 - **Balance:** 984 tests pass and verify_build gives ALL GATES PASSED, with every bound in `tests/balance.test.js` held. The 10-seed benchmark is unchanged (6620 kills), so its seeds don't decide much at the boss. Sentinel-day clear rates need a bot report of their own.
+
+**As built: M4, the Amalgam (2026-11-04, waiting on a phone playtest):**
+- **Moves** (`amalgamMoves`), in `tentacles.js`, kept under that name because the renderer and tests import it:
+  - layer 1: slam, sacs (far), gulp (close);
+  - layer 2: adds sweep and burrow;
+  - layer 3: the cage replaces the slam, plus bloom once under 25%.
+- **Slams** raise 1, 2 and 2 tentacles; the old three-tentacle ring became the **cage**: 5 of 6 places with one gap, all aimed at the ring's centre, rising in turn.
+- **Egg sacs replace the old once-per-layer brood.** Each is a prop that hatches 2 swarmers after 1.5 s. A dash through it, or darts crossing it, breaks it first. This gives dash builds a job at the boss (backlog BOSS-1).
+- **Burrow:** the boss *is* the ripple. It can be shot while under, touching it costs nothing, and it trails the diver at 260 units/s.
+- **Bloom:** a 1.5 s warning band, then a 50-unit wall on every side that stays. A diver caught in the band as it rises is pushed in and loses 1 heart.
+- **Playtest risks:** the gulp's pull is new for a daily boss; the bloom shrinks an already cramped late fight.

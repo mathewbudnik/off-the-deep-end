@@ -16,6 +16,8 @@ export const PROP_DEFS = {
     puddle: { radius: 45, dpsMult: 1.2, dur: 5 } },
   // The Warden's armour plate (warden.js toss): never placed by propSchedule (weight 0); cover that a Warden charge shatters.
   plate: { hp: 4, r: 11, scale: 1.4, weight: 0, sprite: "boss/warden_plate", brk: "boss/warden_plate_break", colour: "#8A93A6" },
+  // The Amalgam's egg sac (tentacles.js sacs): never placed by propSchedule; hatches swarmers unless broken first.
+  sac: { hp: 2, r: 8, scale: 1.2, weight: 0, sprite: "boss/amalgam_sac", brk: "boss/amalgam_sac_burst", colour: "#9C6FB0" },
 };
 export const PROP_TYPES = Object.keys(PROP_DEFS).filter((t) => PROP_DEFS[t].weight > 0); // the placed types (not the Warden's plate)
 const CENTRE_CLEAR = 90, WALL_CLEAR = 30, GAP = 40;

@@ -1,21 +1,45 @@
-// The Amalgam's tentacles (design 2026-11-01 §12.3, slice B2): on Hive Mother days the boss raises tentacles near the diver.
-// A tentacle's life, from t = 0: warn (a ring on the floor) -> aim (risen; tracks the diver for `track` s, then locks) ->
-// slam (the locked line hurts for 2 hearts) -> recover (retracting; harmless) -> gone. Each warning shows the real hit line.
-// A cycle raises tentaclesPerCycle(layer) of them, `stagger` s apart; a new cycle starts only once the last has gone, so at
-// most one cycle is live (the research notes' "two demands" budget). Each layer releases one brood of at most BROOD swarmers.
-// world.tentacles = [{ x, y, t, phase, dx, dy, locked, hit }]; world.tentacleT counts down to the next cycle.
-// Random choices come from rngFor(seedKey, "tentacles") only, so a day's tentacles are the same for everyone.
+// The Amalgam (design 2026-11-01 §12.3, slice B2; movesets design 2026-11-04 §4, slice M4): the Hive Mother days' boss.
+// The floor is its body: its attacks come up from below. Moves per layer (amalgamMoves), picked by boss_moves.js:
+// range rules (gulp close, sacs far), else a shuffle bag. Between moves it waits gap[layer] s (enrage shortens it).
+//   slam   -> raises layer + 1 tentacles near the diver, `stagger` s apart. A tentacle's life, from t = 0: warn (a ring on the
+//             floor) -> aim (risen; tracks the diver for `track` s, then locks) -> slam (the locked line hurts for 2 hearts)
+//             -> recover (retracting; harmless) -> gone. Each warning shows the real hit line.
+//   sacs   -> (far) lobs `sacs` egg sacs at and around the diver; each lands on a marked spot (sacHearts to stand in) and
+//             is a prop that hatches sacHatch swarmers after sacTime s unless broken first (a dash through it, or darts)
+//   gulp   -> (close) its maw inhales for gulpPull s, drawing the diver in at gulpSpeed, then bites (gulpHearts within
+//             gulpReach of its body) and stays open, harmless, for gulpRecover s: the opening
+//   sweep  -> (layer 2+) a giant tentacle sweeps the half-disc facing the diver (sweepLen long) after sweepTell s; the rest is safe
+//   burrow -> (layer 2+) sinks, a ripple trails the diver for burrowTrail s, locks for burrowLock s on a marked ring, and the
+//             boss erupts there (burrowHearts within burrowR); then it is stuck, harmless, for burrowStuck s: the opening.
+//             The ripple is the boss: it can be shot while under, and touching it costs nothing
+//   cage   -> (layer 3) `cageRing` tentacles in a ring around the diver with one gap, aimed at the ring's centre, rising in turn
+//   bloom  -> (once, layer 3 under bloomAt of its hp) tentacles rise along every wall after bloomTell s and stay: the arena
+//             shrinks by bloomInset on each side, and the band costs bloomHearts to be caught in as it rises
+// world.tentacles = [{ x, y, t, phase, dx, dy, locked, hit, fixed }]; the boss keeps its move state in e.amalgam.
+// Random choices come from rngFor(seedKey, "tentacles") only, so a day's Amalgam is the same for everyone.
 import { rngFor } from "./rng.js";
 import { ARENA } from "./world.js"; // read at call time: world.js imports this module too (like challenges.js)
+import { pickMove } from "./boss_moves.js";
+import { PROP_DEFS } from "./props.js";
 
 export const TENTACLE = Object.freeze({
-  near: 70, ringR: 70, // where they rise: this far from the diver (layer 3: a ring of this radius)
+  near: 70, ringR: 70, // where they rise: this far from the diver (the cage: a ring of this radius)
   warn: 0.9, aim: 0.6, track: 0.2, slam: 0.15, recover: 0.5, // seconds; the aim locks after `track`
   length: 120, width: 18, hearts: 2,
-  stagger: 0.35, period: [2.2, 2.0, 1.8], firstAt: 1.2, afterBreak: 0.9,
+  stagger: 0.35, firstAt: 1.2, afterBreak: 0.9,
 });
-const BROOD = 3, DIVER_R = 8;
-export const tentaclesPerCycle = (layer) => Math.min(3, layer + 1);
+export const AMALGAM = Object.freeze({
+  gap: [1.6, 1.4, 1.2], close: 90, far: 210,
+  sacs: 3, sacSpread: 60, sacFlight: 0.8, sacLanding: 14, sacHearts: 1, sacTime: 1.5, sacHatch: 2,
+  gulpPull: 0.7, gulpSpeed: 55, gulpReach: 30, gulpHearts: 2, gulpRecover: 0.7,
+  sweepTell: 0.9, sweepTime: 0.6, sweepLen: 240, sweepWidth: 20, sweepHearts: 2,
+  burrowSink: 0.4, burrowTrail: 1.2, burrowSpeed: 260, burrowLock: 0.6, burrowR: 46, burrowHearts: 2, burrowStuck: 1.0,
+  cageRing: 6, cageStagger: 0.15,
+  bloomAt: 0.25, bloomTell: 1.5, bloomInset: 50, bloomHearts: 1,
+});
+const DIVER_R = 8;
+export const amalgamMoves = (layer) => (layer === 0 ? ["slam", "sacs", "gulp"] : layer === 1 ? ["slam", "sweep", "burrow", "sacs", "gulp"] : ["cage", "sweep", "burrow", "sacs", "gulp"]);
+export const tentaclesPerCycle = (layer) => Math.min(2, layer + 1);
 export const tentaclePhase = (t) => t < 0 ? "wait" : t < TENTACLE.warn ? "warn" : t < TENTACLE.warn + TENTACLE.aim ? "aim"
   : t < TENTACLE.warn + TENTACLE.aim + TENTACLE.slam ? "slam" : t < TENTACLE.warn + TENTACLE.aim + TENTACLE.slam + TENTACLE.recover ? "recover" : "gone";
 
@@ -23,52 +47,156 @@ const onLine = (t, p) => {
   const rx = p.x - t.x, ry = p.y - t.y, along = rx * t.dx + ry * t.dy, across = Math.abs(rx * t.dy - ry * t.dx);
   return along >= 0 && along <= TENTACLE.length && across <= TENTACLE.width / 2 + DIVER_R;
 };
+const angleGap = (a, b) => Math.abs(((a - b + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+const inside = (v, m, max) => Math.min(max - m, Math.max(m, v));
+// The play area while the bloom stands: the arena less bloomInset on every side.
+export const bloomRect = (world) => {
+  const m = world.bloom?.up ? AMALGAM.bloomInset : 0;
+  return { x0: m, y0: m, x1: ARENA.w - m, y1: ARENA.h - m };
+};
 
-// Called by world.js each fight frame; hurt(world, hearts, from) and spawn(world, type, hpMult, dmgMult) are world.js's own.
+function toIdle(boss, a, layer) {
+  Object.assign(a, { phase: "idle", t: AMALGAM.gap[Math.min(2, layer)] * Math.max(0.5, 1 / (boss.enrage ?? 1)) });
+  boss.busy = false; boss.contactHearts = undefined;
+}
+const tentacle = (x, y, t0, extra = {}) => ({ x: inside(x, 0, ARENA.w), y: inside(y, 0, ARENA.h), t: t0, phase: tentaclePhase(t0), dx: 0, dy: 0, locked: false, hit: false, ...extra });
+
+// Called by world.js each fight frame, after the diver moves; hurt(world, hearts, from) and spawn(world, type, hpMult, dmgMult) are world.js's own.
 export function tickTentacles(world, dt, { hurt, spawn }) {
   const boss = world.enemies.find((e) => e.type === "boss" && e.boss && !e.boss.dead);
   if (!boss || boss.boss.strainId !== "hive_mother") { if (world.tentacles?.length) world.tentacles = []; return; }
   world.tentacles ??= [];
   world.bossRng ??= rngFor(world.day.seedKey, "tentacles");
-  world.broodDone ??= [];
   const p = world.player, layer = boss.boss.phaseIndex, rng = world.bossRng;
-  world.tentacleT = (world.tentacleT ?? TENTACLE.firstAt) - dt;
-  if (world.tentacleT <= 0 && !world.tentacles.length) {
-    const n = tentaclesPerCycle(layer), ring = n === 3, base = rng() * Math.PI * 2;
-    for (let i = 0; i < n; i++) {
-      const a = ring ? base - (i * Math.PI * 2) / 3 : rng() * Math.PI * 2; // the ring slams clockwise
-      const r = ring ? TENTACLE.ringR : TENTACLE.near;
-      const x = Math.min(ARENA.w, Math.max(0, p.x + Math.cos(a) * r)), y = Math.min(ARENA.h, Math.max(0, p.y + Math.sin(a) * r));
-      const t0 = -i * TENTACLE.stagger;
-      world.tentacles.push({ x, y, t: t0, phase: tentaclePhase(t0), dx: 0, dy: 0, locked: false, hit: false });
+  const a = (boss.amalgam ??= { phase: "idle", t: TENTACLE.firstAt, sacN: 0 });
+  const dist = Math.hypot(p.x - boss.x, p.y - boss.y);
+  tickBloom(world, dt, boss, hurt);
+  tickSacs(world, spawn);
+  switch (a.phase) {
+    case "idle": {
+      a.t -= dt;
+      if (a.t > 0) break;
+      boss.busy = true;
+      if (layer === 2 && !world.bloom && boss.hp <= boss.maxHp * AMALGAM.bloomAt) { world.bloom = { t: 0, up: false, hit: false }; toIdle(boss, a, layer); break; } // the desperation move, once
+      startAmalgamMove(world, boss, pickMove(a, amalgamMoves(layer), dist, rng, { close: AMALGAM.close, far: AMALGAM.far, closeMove: "gulp", farMove: "sacs" }));
+      break;
     }
-    if (!world.broodDone.includes(layer)) { // the brood: at most BROOD swarmers, once per layer, emerging beside the boss
-      world.broodDone.push(layer);
-      for (let i = 0; i < BROOD; i++) {
-        const e = spawn(world, "swarmer", world.plan?.hpMult ?? 1, world.plan?.dmgMult ?? 1);
-        const a = (i * Math.PI * 2) / BROOD;
-        e.x = boss.x + Math.cos(a) * (boss.radius + 14); e.y = boss.y + Math.sin(a) * (boss.radius + 14);
+    case "tentacles": if (!world.tentacles.length) toIdle(boss, a, layer); break;
+    case "sacs": {
+      a.t += dt;
+      if (a.t < AMALGAM.sacFlight) break;
+      if (a.spots.some((s) => Math.hypot(p.x - s.x, p.y - s.y) <= AMALGAM.sacLanding + DIVER_R)) hurt(world, AMALGAM.sacHearts, { x: boss.x, y: boss.y });
+      for (const s of a.spots) world.props.push({ type: "sac", x: s.x, y: s.y, id: `sac${a.sacN++}`, hp: PROP_DEFS.sac.hp, r: PROP_DEFS.sac.r, hitT: -Infinity, hatchAt: world.t + AMALGAM.sacTime });
+      toIdle(boss, a, layer);
+      break;
+    }
+    case "gulp": {
+      a.t += dt;
+      if (a.t < AMALGAM.gulpPull) { // the inhale: a steady pull towards the maw, never closer than its lip
+        const d = dist || 1, step = Math.min(AMALGAM.gulpSpeed * dt, Math.max(0, d - boss.radius - DIVER_R - 6)); // stops short of touching it
+        p.x -= ((p.x - boss.x) / d) * step; p.y -= ((p.y - boss.y) / d) * step;
+        break;
       }
+      if (!a.hit) { a.hit = true; boss.contactHearts = 0; if (dist <= boss.radius + AMALGAM.gulpReach + DIVER_R) hurt(world, AMALGAM.gulpHearts, { x: boss.x, y: boss.y }); }
+      if (a.t >= AMALGAM.gulpPull + AMALGAM.gulpRecover) toIdle(boss, a, layer);
+      break;
     }
-    world.tentacleT = TENTACLE.period[Math.min(2, layer)] * Math.max(0.5, 1 / (boss.enrage ?? 1)); // enrage shortens the gaps
+    case "sweep": {
+      a.t += dt;
+      const k = (a.t - AMALGAM.sweepTell) / AMALGAM.sweepTime;
+      if (k >= 0 && k <= 1 && !a.hit) { // the arm turns from one edge of the half-disc to the other
+        const arm = a.facing - Math.PI / 2 + k * Math.PI, rx = p.x - boss.x, ry = p.y - boss.y;
+        const along = rx * Math.cos(arm) + ry * Math.sin(arm), across = Math.abs(-rx * Math.sin(arm) + ry * Math.cos(arm));
+        if (along >= 0 && along <= AMALGAM.sweepLen && across <= AMALGAM.sweepWidth / 2 + DIVER_R) { a.hit = true; hurt(world, AMALGAM.sweepHearts, { x: boss.x, y: boss.y }); }
+      }
+      if (k > 1) toIdle(boss, a, layer);
+      break;
+    }
+    case "burrow": {
+      a.t += dt;
+      const trailEnd = AMALGAM.burrowSink + AMALGAM.burrowTrail, lockEnd = trailEnd + AMALGAM.burrowLock;
+      if (a.t >= AMALGAM.burrowSink && a.t < trailEnd) { // under the floor: the ripple (the boss) closes on the diver
+        const d = Math.hypot(p.x - boss.x, p.y - boss.y) || 1, step = Math.min(d, AMALGAM.burrowSpeed * dt);
+        boss.x += ((p.x - boss.x) / d) * step; boss.y += ((p.y - boss.y) / d) * step;
+      }
+      a.under = a.t >= AMALGAM.burrowSink * 0.5 && a.t < lockEnd;
+      if (a.t >= lockEnd && !a.hit) { a.hit = true; if (dist <= AMALGAM.burrowR + DIVER_R) hurt(world, AMALGAM.burrowHearts, { x: boss.x, y: boss.y }); }
+      if (a.t >= lockEnd + AMALGAM.burrowStuck) toIdle(boss, a, layer);
+      break;
+    }
   }
+  tickTentacleLines(world, dt, p, hurt);
+  if (a.phase === "tentacles") boss.busy = world.tentacles.some((t) => t.phase === "wait" || t.phase === "warn" || t.phase === "aim"); // it roots while it summons, like Illaoi
+}
+
+// Starts one of the Amalgam's moves (pickMove's choice; tests call it directly).
+export function startAmalgamMove(world, boss, next) {
+  const p = world.player, layer = boss.boss.phaseIndex, rng = world.bossRng, a = boss.amalgam;
+  boss.busy = true;
+  if (next === "slam") {
+    for (let i = 0; i < tentaclesPerCycle(layer); i++) { const ang = rng() * Math.PI * 2; world.tentacles.push(tentacle(p.x + Math.cos(ang) * TENTACLE.near, p.y + Math.sin(ang) * TENTACLE.near, -i * TENTACLE.stagger)); }
+    a.phase = "tentacles";
+  } else if (next === "cage") { // a ring around the diver with one gap, every tentacle aimed at the centre: get out through the gap
+    const base = rng() * Math.PI * 2, gapAt = Math.floor(rng() * AMALGAM.cageRing), cx = p.x, cy = p.y;
+    for (let i = 0, n = 0; i < AMALGAM.cageRing; i++) {
+      if (i === gapAt) continue;
+      const ang = base + (i * Math.PI * 2) / AMALGAM.cageRing, x = cx + Math.cos(ang) * TENTACLE.ringR, y = cy + Math.sin(ang) * TENTACLE.ringR;
+      const d = Math.hypot(cx - x, cy - y) || 1;
+      world.tentacles.push(tentacle(x, y, -(n++) * AMALGAM.cageStagger, { fixed: true, locked: true, dx: (cx - x) / d, dy: (cy - y) / d }));
+    }
+    Object.assign(a, { phase: "tentacles", gapAngle: base + (gapAt * Math.PI * 2) / AMALGAM.cageRing });
+  } else if (next === "sacs") {
+    const spots = [{ x: p.x, y: p.y }], a0 = rng() * Math.PI * 2;
+    for (let i = 1; i < AMALGAM.sacs; i++) { const ang = a0 + (i * Math.PI * 2) / (AMALGAM.sacs - 1); spots.push({ x: inside(p.x + Math.cos(ang) * AMALGAM.sacSpread, 20, ARENA.w), y: inside(p.y + Math.sin(ang) * AMALGAM.sacSpread, 20, ARENA.h) }); }
+    Object.assign(a, { phase: "sacs", t: 0, spots });
+  } else if (next === "gulp") Object.assign(a, { phase: "gulp", t: 0, hit: false });
+  else if (next === "sweep") Object.assign(a, { phase: "sweep", t: 0, hit: false, facing: Math.atan2(p.y - boss.y, p.x - boss.x) });
+  else { Object.assign(a, { phase: "burrow", t: 0, hit: false }); boss.contactHearts = 0; }
+}
+
+function tickTentacleLines(world, dt, p, hurt) {
   for (const t of world.tentacles) {
     t.t += dt;
     const ph = t.phase = tentaclePhase(t.t); // stored for the renderer
-    if (ph === "warn" || (ph === "aim" && t.t < TENTACLE.warn + TENTACLE.track)) { // still tracking the diver
+    if (!t.fixed && (ph === "warn" || (ph === "aim" && t.t < TENTACLE.warn + TENTACLE.track))) { // still tracking the diver
       const d = Math.hypot(p.x - t.x, p.y - t.y) || 1;
       t.dx = (p.x - t.x) / d; t.dy = (p.y - t.y) / d;
     } else if (ph === "aim") t.locked = true;
     if (ph === "slam" && !t.hit && onLine(t, p)) { t.hit = true; hurt(world, TENTACLE.hearts, { x: t.x, y: t.y }); }
   }
   world.tentacles = world.tentacles.filter((t) => t.phase !== "gone");
-  boss.busy = world.tentacles.some((t) => t.phase === "warn" || t.phase === "aim"); // it roots while it summons, like Illaoi
 }
 
-// A layer break: every live tentacle is cancelled, and the next cycle waits a 1 s reset.
+// Egg sacs hatch sacHatch swarmers each once their time is up; one broken first (hitProp) simply goes.
+function tickSacs(world, spawn) {
+  if (!world.props.some((q) => q.type === "sac" && q.hatchAt <= world.t)) return;
+  for (const q of world.props.filter((s) => s.type === "sac" && s.hatchAt <= world.t)) {
+    world.props = world.props.filter((s) => s !== q);
+    for (let i = 0; i < AMALGAM.sacHatch; i++) {
+      const e = spawn(world, "swarmer", world.plan?.hpMult ?? 1, world.plan?.dmgMult ?? 1), ang = (i * Math.PI * 2) / AMALGAM.sacHatch;
+      e.x = inside(q.x + Math.cos(ang) * 10, 0, ARENA.w); e.y = inside(q.y + Math.sin(ang) * 10, 0, ARENA.h);
+    }
+  }
+}
+
+// The bloom: a warning band along every wall for bloomTell s, then the band rises and stays. A diver caught in it as it rises
+// is pushed inside and pays bloomHearts once; after that the band is a wall.
+function tickBloom(world, dt, boss, hurt) {
+  const b = world.bloom;
+  if (!b) return;
+  b.t += dt;
+  if (b.t < AMALGAM.bloomTell) return;
+  const p = world.player, r = (b.up = true, bloomRect(world));
+  const x = Math.min(r.x1, Math.max(r.x0, p.x)), y = Math.min(r.y1, Math.max(r.y0, p.y));
+  if (!b.hit && (x !== p.x || y !== p.y)) hurt(world, AMALGAM.bloomHearts, { x: boss.x, y: boss.y }); // caught as it rises
+  b.hit = true; p.x = x; p.y = y;
+}
+
+// A layer break: every live tentacle is cancelled, and the next move waits a 1 s reset. Sacs and the bloom stay.
 export function cancelTentacles(world) {
   world.tentacles = [];
   const boss = world.enemies.find((e) => e.type === "boss" && e.boss?.strainId === "hive_mother");
-  if (boss) boss.busy = false;
-  world.tentacleT = TENTACLE.afterBreak;
+  if (!boss) return;
+  boss.busy = false; boss.contactHearts = undefined;
+  if (boss.amalgam) Object.assign(boss.amalgam, { phase: "idle", t: TENTACLE.afterBreak, under: false });
 }

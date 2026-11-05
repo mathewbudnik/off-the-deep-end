@@ -4,7 +4,7 @@
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
 import { ARENA, SHIELD_ID, SHIELD_REGROW, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS } from "../world.js";
 import { lowHeartActive, baseStats, getAugment } from "../augments.js";
-import { TENTACLE } from "../tentacles.js";
+import { TENTACLE, AMALGAM, bloomRect } from "../tentacles.js";
 import { WARDEN } from "../warden.js";
 import { LENS } from "../lens.js";
 import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER, BUILD_END, BOSS_AT, phaseAt } from "../waves.js";
@@ -611,6 +611,7 @@ export function drawEnemy(ctx, world, e) {
   const attackScaleX = hasDedicatedSheet ? 1 : (isWindup ? 1.12 : isAttack ? 1.25 : 1);
   const attackScaleY = hasDedicatedSheet ? 1 : (isWindup ? 0.88 : isAttack ? 0.90 : 1);
   ctx.save();
+  if (e.amalgam?.under) ctx.globalAlpha *= 0.22; // burrowed: a shape under the floor (its ripple is drawn by drawAmalgam)
   ctx.translate(e.x + jitterX, e.y + bobY);
   ctx.rotate(leanAngle);
   ctx.scale(sx * attackScaleX, sy * attackScaleY);
@@ -950,7 +951,66 @@ function drawRhythm(ctx, world, view) {
 // and swaying (boss/tentacle), both anchored at its base; then the slam: the line it covers, code-drawn, with the slam
 // sprite (vfx/tentacle_slam, drawn upward from its base, so rotated onto the line) at the base, fading as it retracts.
 const TENTACLE_SHEET = "boss/tentacle", ERUPT_SHEET = "boss/amalgam_tentacle_erupt", SLAM_SHEET = "vfx/tentacle_slam", RING_SHEET = "boss/tell_cracked_ring";
+// The Amalgam's moves other than its tentacle lines (tentacles.js), in danger yellow where they hurt and its own purple where
+// it is body. Placeholders until Gemini's art (ART-HOOKS: boss/amalgam_*).
+function drawAmalgam(ctx, world, layer) {
+  const e = (world.enemies ?? []).find((q) => q.type === "boss" && q.amalgam && !q.dead), b = world.bloom;
+  if (!e && !b) return;
+  ctx.save();
+  ctx.strokeStyle = PALETTE.danger; ctx.fillStyle = PALETTE.danger;
+  if (b && layer === "floor") { // the bloom: a dashed band along every wall, then a wall of stalks that stays
+    const m = AMALGAM.bloomInset, k = Math.min(1, b.t / AMALGAM.bloomTell);
+    if (!b.up) {
+      ctx.globalAlpha = 0.12 + 0.2 * k; ctx.fillRect(0, 0, ARENA.w, m); ctx.fillRect(0, ARENA.h - m, ARENA.w, m); ctx.fillRect(0, m, m, ARENA.h - 2 * m); ctx.fillRect(ARENA.w - m, m, m, ARENA.h - 2 * m);
+      ctx.setLineDash([6, 5]); ctx.globalAlpha = 0.5 + 0.4 * k; ctx.lineWidth = 2; ctx.strokeRect(m, m, ARENA.w - 2 * m, ARENA.h - 2 * m); ctx.setLineDash([]);
+    } else {
+      const r = bloomRect(world);
+      ctx.fillStyle = PALETTE.mutant[1]; ctx.globalAlpha = 0.85;
+      ctx.fillRect(0, 0, ARENA.w, r.y0); ctx.fillRect(0, r.y1, ARENA.w, ARENA.h - r.y1); ctx.fillRect(0, r.y0, r.x0, r.y1 - r.y0); ctx.fillRect(r.x1, r.y0, ARENA.w - r.x1, r.y1 - r.y0);
+      ctx.strokeStyle = PALETTE.mutant[5]; ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.globalAlpha = 1;
+      for (let x = 12; x < ARENA.w; x += 24) for (const [y0, dir] of [[r.y0, -1], [r.y1, 1]]) { const sway = Math.sin(world.t * 3 + x) * 4; ctx.beginPath(); ctx.moveTo(x, y0 - dir * 2); ctx.lineTo(x + sway, y0 + dir * (r.y0 - 10)); ctx.stroke(); }
+      for (let y = r.y0 + 12; y < r.y1; y += 24) for (const [x0, dir] of [[r.x0, -1], [r.x1, 1]]) { const sway = Math.sin(world.t * 3 + y) * 4; ctx.beginPath(); ctx.moveTo(x0 - dir * 2, y); ctx.lineTo(x0 + dir * (r.x0 - 10), y + sway); ctx.stroke(); }
+    }
+  }
+  const a = e?.amalgam;
+  if (a && layer === "floor") {
+    ctx.strokeStyle = PALETTE.danger; ctx.fillStyle = PALETTE.danger;
+    if (a.phase === "sacs") { // where each sac lands, then the sac on a hop from the boss
+      const k = Math.min(1, a.t / AMALGAM.sacFlight);
+      for (const sp of a.spots) {
+        ctx.setLineDash([4, 4]); ctx.globalAlpha = 0.4 + 0.5 * k; ctx.lineWidth = 2; circle(ctx, sp.x, sp.y, AMALGAM.sacLanding + 10 * (1 - k)); ctx.stroke(); ctx.setLineDash([]);
+        const x = e.x + (sp.x - e.x) * k, y = e.y + (sp.y - e.y) * k - Math.sin(k * Math.PI) * 50;
+        ctx.globalAlpha = 1; ctx.fillStyle = PROP_DEFS.sac.colour; circle(ctx, x, y, 6); ctx.fill(); ctx.fillStyle = PALETTE.danger;
+      }
+    } else if (a.phase === "gulp") { // the reach of the bite, dashed through the inhale, a flash as it closes
+      const reach = e.radius + AMALGAM.gulpReach, bit = a.t >= AMALGAM.gulpPull;
+      ctx.globalAlpha = bit ? 0.5 * (1 - (a.t - AMALGAM.gulpPull) / AMALGAM.gulpRecover) : 0.1 + 0.2 * (a.t / AMALGAM.gulpPull);
+      circle(ctx, e.x, e.y, reach); ctx.fill();
+      ctx.setLineDash(bit ? [] : [5, 4]); ctx.globalAlpha = 0.8; ctx.lineWidth = 2; circle(ctx, e.x, e.y, reach); ctx.stroke(); ctx.setLineDash([]);
+      if (!bit) { // the inhale: streaks drawn in towards the maw
+        ctx.strokeStyle = PALETTE.flash; ctx.globalAlpha = 0.5; ctx.lineWidth = 1.5;
+        for (let i = 0; i < 8; i++) { const ang = (i * Math.PI) / 4 + world.t, f = (world.t * 2 + i / 8) % 1, r0 = reach + 60 * (1 - f); ctx.beginPath(); ctx.moveTo(e.x + Math.cos(ang) * r0, e.y + Math.sin(ang) * r0); ctx.lineTo(e.x + Math.cos(ang) * (r0 - 14), e.y + Math.sin(ang) * (r0 - 14)); ctx.stroke(); }
+      }
+    } else if (a.phase === "sweep") { // the half-disc it will sweep, then the arm crossing it
+      const from = a.facing - Math.PI / 2, k = (a.t - AMALGAM.sweepTell) / AMALGAM.sweepTime;
+      ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, AMALGAM.sweepLen, from, from + Math.PI); ctx.closePath();
+      ctx.globalAlpha = k < 0 ? 0.08 + 0.15 * (a.t / AMALGAM.sweepTell) : 0.12; ctx.fill();
+      ctx.setLineDash(k < 0 ? [6, 5] : []); ctx.globalAlpha = 0.7; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+      const arm = from + Math.max(0, Math.min(1, k)) * Math.PI; // the arm: where it starts during the tell, then turning
+      ctx.strokeStyle = k < 0 ? PALETTE.danger : PALETTE.mutant[0]; ctx.globalAlpha = 1; ctx.lineWidth = k < 0 ? 3 : AMALGAM.sweepWidth; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + Math.cos(arm) * AMALGAM.sweepLen, e.y + Math.sin(arm) * AMALGAM.sweepLen); ctx.stroke();
+    } else if (a.phase === "burrow") { // the ripple trailing the diver, then the ring it will erupt in
+      const lockAt = AMALGAM.burrowSink + AMALGAM.burrowTrail;
+      ctx.strokeStyle = PALETTE.mutant[5]; ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) { const f = (world.t * 1.5 + i / 3) % 1; ctx.globalAlpha = 0.7 * (1 - f); circle(ctx, e.x, e.y, 10 + 30 * f); ctx.stroke(); }
+      if (a.t >= lockAt && !a.hit) { const k = (a.t - lockAt) / AMALGAM.burrowLock; ctx.strokeStyle = PALETTE.danger; ctx.globalAlpha = 0.15 + 0.2 * k; circle(ctx, e.x, e.y, AMALGAM.burrowR); ctx.fill(); ctx.globalAlpha = 0.9; circle(ctx, e.x, e.y, AMALGAM.burrowR); ctx.stroke(); }
+    }
+  }
+  ctx.restore();
+}
+
 export function drawTentacles(ctx, world, layer) {
+  drawAmalgam(ctx, world, layer);
   for (const t of world.tentacles ?? []) {
     if (t.phase === "wait" || t.phase === "gone") continue;
     const ex = t.x + t.dx * TENTACLE.length, ey = t.y + t.dy * TENTACLE.length;
