@@ -10,7 +10,7 @@ import { FINAL_TIER } from "../waves.js";
 import { formatTime, iconEl } from "./lab.js";
 import { WEAPON_NAMES } from "../shots.js";
 import { getSheet } from "../render/assets.js";
-import { playStamp } from "../audio.js";
+import { playReelLock, playReelTick, playStamp } from "../audio.js";
 import { createScene } from "./scene.js";
 import { INK, PAPER } from "./lab-type.css.js";
 import { bindTransmit } from "./transmit.js";
@@ -185,6 +185,8 @@ const CSS = `
 @keyframes rp-thump{from{transform:rotate(-11deg) scale(1.6);opacity:0}to{transform:rotate(-11deg) scale(1);opacity:.85}}
 .rp-act{flex:1;height:46px;display:flex;align-items:center;justify-content:center;background:transparent}
 .rp-act:active{background:#2A23400F}
+.rp-step .rp-sticker{animation:rp-slap .16s ease-out both}
+@keyframes rp-slap{from{scale:1.5;opacity:0}to{scale:1;opacity:1}}
 .rp-sticker{padding:2px;background:#FFFFFF;box-shadow:1px 2px 0 #07060F33}
 .rp-sticker .dl-ic.s1{width:24px;height:24px;border-width:2px}.rp-sticker .dl-ic.s1 img{width:18px;height:18px}`; // nine stickers fit one row
 let styled = false;
@@ -232,10 +234,13 @@ function signature(strokes) {
 
 // opts: { subject, signature, discoveries, table, onShare, onBack, onReset, transmit = true, share = defaultShare }
 // The line that closes the file (cycle 8; Wordle's result card shows the streak and the time to the next puzzle). UI clock only.
+export const REVEAL_SECONDS = 0.6; // between steps of the file when the player doesn't tap
+const VERDICT_FIELDS = new Set(["Lab depth", "Outcome"]); // on the first step; every other field folds into the full file
 export const nextLine = (days, ms) => `streak ${days} day${days === 1 ? "" : "s"} · next specimen in ${countdownLabel(ms)}`;
 
 // streakDays: the daily streak including today, or null (practice, the come-back-tomorrow view) for no line.
-export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare, streakDays = null } = {}) {
+// reveal: false shows the whole file at once (a returning view of a file already read).
+export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare, streakDays = null, reveal = true } = {}) {
   ensureCss();
   const m = reportModel(result, { subject, discoveries, table });
   const scene = createScene(root, { art: "ui/scenes/desk.png", label: "Autopsy report" });
@@ -248,38 +253,43 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   if (sig?.length) sheet.appendChild(signature(sig)); // signed beside the title
   sheet.appendChild(sub);
 
+  // Each step is shown in turn (design 2026-11-04 §4, Balatro's count-up); a tap anywhere on the sheet shows them all.
+  const steps = [];
+  const step = (name, sound) => { const s = el("div", "rp-step"); s.step = name; s.sound = sound; if (reveal) s.style.display = "none"; steps.push(s); sheet.appendChild(s); return s; };
+
+  const verdict = step("verdict", () => setTimeout(playStamp, 0)); // after the sheet is in the page, as before
   const top = el("div", "", null, "margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:10px");
   const ink = result.cleared ? INK.green : "#C0283E";
   top.append(el("div", "rp-stamp", m.stamp, `flex:none;padding:2px 8px;border:3px solid ${ink};color:${ink};font-size:22px`), polaroid(m.strain, result.cleared));
-  sheet.appendChild(top);
-  setTimeout(() => playStamp(), 0);
-
+  verdict.appendChild(top);
   const fields = el("div", "", null, "margin-top:8px;display:flex;flex-direction:column;gap:2px");
-  for (const [k, v] of m.fields) { const r = el("div", "rp-row"); r.append(el("span", "", k), el("span", "rp-lead"), el("span", "", v)); fields.appendChild(r); }
-  sheet.appendChild(fields);
+  for (const [k, v] of m.fields.filter(([k]) => VERDICT_FIELDS.has(k))) { const r = el("div", "rp-row", null, "font-size:18px"); r.append(el("span", "", k), el("span", "rp-lead"), el("span", "", v)); fields.appendChild(r); }
+  verdict.appendChild(fields);
 
-  sheet.appendChild(el("div", "rp-h", "SPECIMEN LAYERS"));
-  const lay = el("div", "", null, "margin-top:2px;white-space:pre");
-  lay.textContent = m.layers.map((l) => `[${l.state === "countered" ? "X" : "  "}] ${l.name} · ${l.state}${l.state === "countered" && l.by.length ? ", " + l.by.join(" + ") : ""}`).join("\n");
-  sheet.appendChild(lay);
-  if (m.margin) sheet.appendChild(el("div", "rp-hand", m.margin, "margin-top:5px;text-align:right;font-size:15px;line-height:1.1;transform:rotate(-2deg)"));
+  m.layers.forEach((l, i) => {
+    const s = step("layer", () => playReelTick((i + 1) / m.layers.length, l.state === "countered"));
+    if (i === 0) s.appendChild(el("div", "rp-h", "SPECIMEN LAYERS"));
+    s.appendChild(el("div", "", `[${l.state === "countered" ? "X" : "  "}] ${l.name} · ${l.state}${l.state === "countered" && l.by.length ? ", " + l.by.join(" + ") : ""}`, "margin-top:2px;white-space:pre"));
+  });
+  if (m.margin) step("lesson").appendChild(el("div", "rp-hand", m.margin, "margin-top:8px;text-align:right;font-size:19px;line-height:1.15;transform:rotate(-2deg)"));
 
+  const build = m.mutations.length || m.reactions.length ? step("build", () => playReelLock(0)) : null;
   if (m.mutations.length) {
-    sheet.appendChild(el("div", "rp-h", `MUTATIONS LOGGED (${m.mutations.length})`));
+    build.appendChild(el("div", "rp-h", `MUTATIONS LOGGED (${m.mutations.length})`));
     const row = el("div", "", null, "margin-top:5px;display:flex;flex-wrap:wrap;gap:3px");
     m.mutations.forEach((id, i) => {
       const a = getAugment(id); if (!a) return;
-      const s = el("div", "rp-sticker", null, `transform:rotate(${[-3, 2, -1, 3, -2][i % 5]}deg)`);
+      const s = el("div", "rp-sticker", null, `transform:rotate(${[-3, 2, -1, 3, -2][i % 5]}deg);animation-delay:${(i * 0.07).toFixed(2)}s`);
       s.title = a.name;
       s.setAttribute("aria-label", a.name);
       s.appendChild(iconEl(id, a.tier, 1));
       row.appendChild(s);
     });
-    sheet.appendChild(row);
+    build.appendChild(row);
   }
 
   if (m.reactions.length) {
-    sheet.appendChild(el("div", "rp-h", "REACTIONS OBSERVED"));
+    build.appendChild(el("div", "rp-h", "REACTIONS OBSERVED"));
     const list = el("div", "", null, "display:flex;flex-wrap:wrap;column-gap:14px;row-gap:8px;margin-top:9px");
     for (const r of m.reactions) {
       const line = el("div", "", null, "position:relative;display:flex;align-items:center;gap:10px");
@@ -291,27 +301,36 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
       }
       list.appendChild(line);
     }
-    sheet.appendChild(list);
+    build.appendChild(list);
   }
 
+  const close = step("close");
+  close.style.marginTop = "auto";
+  close.appendChild(el("div", "rp-hand", m.signoff, "margin-top:6px;font-size:14px;line-height:1.2;transform:rotate(-1deg)"));
+  let tick = null;
+  if (streakDays != null) {
+    const next = el("div", "rp-next", nextLine(streakDays, msUntilNextDay(new Date())), `margin-top:8px;font-size:12px;letter-spacing:.06em;color:${INK.green}`);
+    tick = setInterval(() => { next.textContent = nextLine(streakDays, msUntilNextDay(new Date())); }, 30000);
+    close.appendChild(next);
+  }
+
+  // The full file: everything for the expert, folded so a newcomer never has to read it (quality plan P10).
+  const file = el("details", "rp-file", null, "margin-top:8px");
+  file.appendChild(el("summary", "", "full file", "cursor:pointer;font-size:11px;letter-spacing:.1em;color:#6B6480"));
+  const rest = el("div", "", null, "margin-top:4px;display:flex;flex-direction:column;gap:2px");
+  for (const [k, v] of m.fields.filter(([k]) => !VERDICT_FIELDS.has(k))) { const r = el("div", "rp-row"); r.append(el("span", "", k), el("span", "rp-lead"), el("span", "", v)); rest.appendChild(r); }
+  file.appendChild(rest);
   if (m.anomaly) {
     const a = el("div", "", null, "margin-top:10px;display:flex;align-items:center;gap:12px");
     a.append(el("div", "", `${m.anomaly.name} · ${m.anomaly.cls}`, `flex:none;white-space:nowrap;padding:3px 10px;border:3px double ${INK.purple};color:${INK.purple};font-family:'Allerta Stencil',monospace;font-size:17px;letter-spacing:.06em;transform:rotate(-4deg)`));
     const t = el("div", "", null, "font-size:12px;line-height:1.3");
     t.append(`Anomaly class ${m.anomaly.cls}`, el("br"), `rarer than 1 in ${m.anomaly.oneIn.toLocaleString("en-US")} subjects`);
     a.appendChild(t);
-    sheet.appendChild(a);
+    file.appendChild(a);
   }
+  close.appendChild(file);
 
-  sheet.appendChild(el("div", "rp-hand", m.signoff, "margin-top:6px;font-size:14px;line-height:1.2;transform:rotate(-1deg)"));
-  let tick = null;
-  if (streakDays != null) {
-    const next = el("div", "rp-next", nextLine(streakDays, msUntilNextDay(new Date())), `margin-top:8px;font-size:12px;letter-spacing:.06em;color:${INK.green}`);
-    tick = setInterval(() => { next.textContent = nextLine(streakDays, msUntilNextDay(new Date())); }, 30000);
-    sheet.appendChild(next);
-  }
-
-  const acts = el("div", "", null, "margin-top:auto;padding-top:8px;display:flex;gap:10px;align-items:center");
+  const acts = el("div", "", null, "padding-top:8px;display:flex;gap:10px;align-items:center");
   if (transmit) {
     const tx = el("button", "rp-act", "TRANSMIT", `border:3px solid ${INK.green};color:${INK.green};font-family:'Allerta Stencil',monospace;font-size:16px;letter-spacing:.1em;transform:rotate(-1.5deg)`);
     tx.setAttribute("aria-label", "Transmit the file (share)");
@@ -333,10 +352,20 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     reset.addEventListener("click", onReset);
     acts.appendChild(reset);
   }
-  sheet.appendChild(acts);
+  close.appendChild(acts);
+
+  let next = 0, timer = null;
+  const showNext = () => {
+    const s = steps[next++];
+    s.style.display = "";
+    s.sound?.();
+    timer = next < steps.length ? setTimeout(showNext, REVEAL_SECONDS * 1000) : null;
+  };
+  const showAll = () => { clearTimeout(timer); timer = null; while (next < steps.length) steps[next++].style.display = ""; };
+  if (reveal) { sheet.addEventListener("click", showAll); showNext(); } else steps[0].sound();
 
   // The clip and the red pen sit above the paper.
   const topArt = el("div", "", null, "pointer-events:none;background:url(assets/ui/scenes/desk_top.png) 0 0/390px 844px no-repeat;image-rendering:pixelated");
   scene.place(topArt, { x: 0, y: 0, w: 390, h: 844 });
-  return { destroy: () => { clearInterval(tick); scene.destroy(); } };
+  return { destroy: () => { clearInterval(tick); clearTimeout(timer); scene.destroy(); } };
 }

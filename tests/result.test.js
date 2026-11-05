@@ -70,6 +70,67 @@ test("showResult builds an opaque lab scene with a scrollable sheet", async (t) 
   assert.equal(find(scene, "rp-sheet").style.overflowY, "auto");
 });
 
+// Boss-to-ending design §4: the file shows one thing at a time; a tap skips to the whole sheet.
+async function resultDom(t) {
+  const prev = Object.getOwnPropertyDescriptor(globalThis, "document");
+  class El { constructor(tag) { this.tagName = tag; this.children = []; this.style = {}; this.className = ""; this.listeners = {}; this.text = ""; }
+    set textContent(v) { this.text = String(v); } get textContent() { return this.text + this.children.map((c) => c.textContent).join(" "); }
+    appendChild(c) { this.children.push(c); return c; } append(...cs) { cs.forEach((c) => this.appendChild(typeof c === "string" ? Object.assign(new El("#text"), { text: c }) : c)); }
+    remove() {} setAttribute() {} addEventListener(type, fn) { this.listeners[type] = fn; } }
+  globalThis.document = { head: new El("head"), getElementById: () => null, createElement: (x) => new El(x), createElementNS: (_n, x) => new El(x) };
+  t.after(() => { if (prev) Object.defineProperty(globalThis, "document", prev); else delete globalThis.document; });
+  const mod = await import("../src/ui/result.js");
+  const all = (el) => [el, ...el.children.flatMap((c) => all(c))];
+  return { ...mod, El, all };
+}
+const lossResult = { key: "2026-01-01", dive: 3, build: ["daisy-zapper"], tierReached: 6, cleared: false, layersBroken: 1, path: [], stats: { kills: 140, time: 200, weapon: "dart" },
+  anomaly: { cls: 3, name: "Aberrant", oneIn: 240 } };
+
+test("the file reveals one step at a time: verdict, each layer, the lesson, the build, the close", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const { showResult, REVEAL_SECONDS, El, all } = await resultDom(t);
+  const root = new El("main");
+  const view = showResult(root, lossResult, { streakDays: 2 });
+  const steps = all(root).filter((e) => e.className === "rp-step");
+  assert.deepEqual(steps.map((s) => s.step), ["verdict", "layer", "layer", "layer", "lesson", "build", "close"]);
+  const shown = () => steps.filter((s) => s.style.display !== "none").length;
+  assert.equal(shown(), 1, "only the verdict at first");
+  assert.match(steps[0].textContent, /Lab depth/);
+  assert.doesNotMatch(steps[0].textContent, /Confirmed kills|Time in water/);
+  t.mock.timers.tick(REVEAL_SECONDS * 1000);
+  assert.equal(shown(), 2);
+  for (let i = 0; i < 10; i++) t.mock.timers.tick(REVEAL_SECONDS * 1000);
+  assert.equal(shown(), steps.length);
+  view.destroy();
+});
+
+test("a tap on the sheet shows the whole file at once", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const { showResult, El, all } = await resultDom(t);
+  const root = new El("main");
+  const view = showResult(root, lossResult);
+  all(root).find((e) => e.className === "rp-sheet").listeners.click();
+  assert.ok(all(root).filter((e) => e.className === "rp-step").every((s) => s.style.display !== "none"));
+  view.destroy();
+});
+
+test("a returning view (reveal: false) shows everything at once", async (t) => {
+  const { showResult, El, all } = await resultDom(t);
+  const root = new El("main");
+  showResult(root, lossResult, { reveal: false }).destroy();
+  assert.ok(all(root).filter((e) => e.className === "rp-step").every((s) => s.style.display !== "none"));
+});
+
+test("kills, time, weapon and the anomaly fold into the full file; nothing is lost", async (t) => {
+  const { showResult, El, all } = await resultDom(t);
+  const root = new El("main");
+  showResult(root, lossResult, { reveal: false }).destroy();
+  const file = all(root).find((e) => e.tagName === "details");
+  assert.ok(file, "a folded full file");
+  for (const s of ["Time in water", "Confirmed kills", "Issued weapon", "ABERRANT"]) assert.match(file.textContent, new RegExp(s));
+  assert.doesNotMatch(file.textContent, /Lab depth/, "the verdict stays on top");
+});
+
 test("loss share text uses the dive number, falling back to the key", () => {
   const base = { key: "2026-01-01", build: [], tierReached: 3, cleared: false };
   assert.ok(shareText({ ...base, dive: 7 }).startsWith("DAILY LAB #7 · LAB DEPTH 3/6\n"));

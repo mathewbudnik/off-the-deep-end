@@ -57,6 +57,8 @@ async function boot(t, sim = false) {
       export const playHurt = () => globalThis.__mainFeel.sounds.push("hurt");
       export const playBoom = () => globalThis.__mainFeel.sounds.push("boom");
       export const playStamp = () => {};
+      export const playReelTick = () => {};
+      export const playReelLock = () => {};
       export const playDash = () => {};
       export const playLayerBreak = () => {};
       export const playShoot = () => {};

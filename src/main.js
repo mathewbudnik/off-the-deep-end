@@ -282,7 +282,7 @@ function flashHero() { if (game.world) game.world.pickFlashAt = wallSeconds(); }
 const onReset = PLAYTEST ? () => { storage.clearAttempt(key); location.reload(); } : undefined;
 
 function showLocked() {
-  if (game.result) return showResult(ui, game.result, { note: "Come back tomorrow", onReset });
+  if (game.result) return showResult(ui, game.result, { note: "Come back tomorrow", onReset, reveal: false }); // a file already read: shown whole
   const box = h("div", "dl");
   box.style.justifyContent = "center";
   box.append(h("div", "dl-title", "Come back tomorrow"), h("div", "dl-hint", "Today's run was abandoned."));
