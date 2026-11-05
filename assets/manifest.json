@@ -2883,6 +2883,50 @@
         24,
         24
       ]
+    },
+    "world/wall_d1_bulkhead.png": {
+      "file": "world/wall_d1_bulkhead.png",
+      "name": "Intake Deck Bulkhead Wall",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/wall_d1_porthole.png": {
+      "file": "world/wall_d1_porthole.png",
+      "name": "Intake Deck Abyssal Porthole",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/wall_d1_pipe.png": {
+      "file": "world/wall_d1_pipe.png",
+      "name": "Intake Deck Hydraulic Pipe Run",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/wall_d1_door.png": {
+      "file": "world/wall_d1_door.png",
+      "name": "Intake Deck Sealed Blast Door",
+      "frameW": 64,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        32,
+        16
+      ]
     }
   }
 }
