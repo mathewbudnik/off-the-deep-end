@@ -1,6 +1,6 @@
 // tools/verify_build.mjs
 // Automated verification gate for autonomous sub-agent iterations.
-// 1. Runs the Node test suite (all unit tests must pass).
+// 1. Runs the Node test suite (all unit tests must pass), including tests/draw-smoke.test.js, which draws real frames as enemies reach the diver.
 // 2. Runs headless autopilot simulations across 10 benchmark seeds to verify game stability and kill tempo.
 
 import { simulateRun } from "../src/harness.js";
