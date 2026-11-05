@@ -39,7 +39,7 @@ Rules:
 
 - **Pixel art with finer detail** [M]. That means hard pixel edges, a limited palette per sprite, no blur, no gradients inside sprites, and no anti-aliased edges. Gemini's magenta-key and `cut_sprites.py` pipeline must output alpha that is exactly 0 or 255.
 - **Scale** [C]:
-  - Art is drawn at **2 art pixels per world unit**. The arena is 360 × 640 world units (a phone screen).
+  - Art is drawn at **2 art pixels per world unit**. The arena is 450 × 800 world units; a phone shows about 225 × 400 of it and a PC up to 800 × 500 (updated 2026-11-04, was 360 × 640).
   - The hero's hit circle is 10 units across the radius. Its sprite is about **56 px tall** (≈ 28 units).
   - Sprites are meant to be bigger than hit circles. The 160 px boss is 80 units, close to its 68-unit hit circle.
   - **Rendering.** The canvas scales the arena to fit the screen, which on a phone is about 1 art pixel per device pixel at a non-integer scale, with smoothing off. Expect slight unevenness in pixel width; that's accepted. Art is never rotated except where the code squashes it for flinch and dash.
