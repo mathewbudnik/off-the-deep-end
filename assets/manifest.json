@@ -3336,6 +3336,50 @@
         32,
         32
       ]
+    },
+    "world/floor_d5_corroded.png": {
+      "file": "world/floor_d5_corroded.png",
+      "name": "Reactor Sump Corroded Oxide Plate",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/floor_d5_cables.png": {
+      "file": "world/floor_d5_cables.png",
+      "name": "Reactor Sump High-Voltage Cable Run",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/floor_d5_grate.png": {
+      "file": "world/floor_d5_grate.png",
+      "name": "Reactor Sump Heavy Iron Bilge Grate",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/landmark_d5_reactor.png": {
+      "file": "world/landmark_d5_reactor.png",
+      "name": "Landmark: Sub-Bilge Reactor Grille Housing",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 1,
+      "anchor": [
+        32,
+        32
+      ]
     }
   }
 }
