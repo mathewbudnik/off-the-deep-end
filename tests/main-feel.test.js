@@ -61,6 +61,8 @@ async function boot(t, sim = false) {
       export const playReelLock = () => {};
       export const playDash = () => {};
       export const playLayerBreak = () => {};
+      export const playPodWarn = () => {};
+      export const playPodLand = () => {};
       export const playShoot = () => {};
       export const soundCues = () => [];
       export const playCue = () => {};`],

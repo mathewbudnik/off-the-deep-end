@@ -36,8 +36,8 @@ import { createFx, fxEvents, fxUpdate } from "./render/fx.js";
 import { canvasRatio, createCamera, updateCamera, worldToScreen } from "./render/camera.js";
 import { podPos } from "./pods.js";
 import { hash, mulberry } from "./rng.js";
-import { freezeForFrame, shakeFor, critShakeFor, shakeOffset } from "./render/feel.js";
-import { createMusic, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playLayerBreak, playShoot, soundCues, playCue } from "./audio.js";
+import { freezeForFrame, shakeFor, critShakeFor, shakeOffset, podFeel } from "./render/feel.js";
+import { createMusic, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playLayerBreak, playPodWarn, playPodLand, playShoot, soundCues, playCue } from "./audio.js";
 
 const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -357,6 +357,13 @@ function frame(dt) {
     lastShotN = w.shotN;
   }
   if (w.events.layerBreak.length) playLayerBreak();
+  if (w.events.pod.length) { // a pod's warning groan, breach boom and freeze, landing thump (read before fxEvents drains them)
+    const pf = podFeel(w.events.pod);
+    if (pf.freeze) freeze = { ...freeze, until: Math.max(freeze.until, now + pf.freeze) };
+    const left = shake ? shake.amp * Math.max(0, 1 - (now - shake.at) / shake.dur) : 0;
+    if (pf.shake && pf.shake.amp > left) shake = { ...pf.shake, at: now };
+    for (const e of w.events.pod) (e.kind === "warn" ? playPodWarn : e.kind === "breach" ? playBoom : playPodLand)();
+  }
   for (const c of soundCues(cueMemo, w, now)) playCue(c); // tier-clear sting, boss wind-up, level-up, last-heart heartbeat
   if (w.events.dash?.length) playDash();
   if (w.events.blasts?.some((b) => b.kind !== "arc")) playBoom(); // area hits boom (and duck the music) before the blips

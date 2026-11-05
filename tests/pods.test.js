@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, startTier, update, ARENA } from "../src/world.js";
+import { createWorld, startTier, update, ARENA, spawnEnemy } from "../src/world.js";
 import { AUGMENTS } from "../src/augments.js";
 import { buildDay } from "../src/daily.js";
 import { podOffers } from "../src/offers.js";
 import { rngFor } from "../src/rng.js";
 import { BUILD_END, FINAL_TIER, OPEN_SECONDS, TIER_SECONDS } from "../src/waves.js";
-import { ARRIVE_SECONDS, POD, endlessPod, landPod, podPos, podSchedule, tickPod } from "../src/pods.js";
+import { ARRIVE_SECONDS, BREACH_WARN, SCATTER, POD, endlessPod, landPod, podPos, podSchedule, tickPod } from "../src/pods.js";
 import { skipCue } from "./skip-cue.js";
 
 const DT = 1 / 60;
@@ -17,7 +17,7 @@ const make = (key = "2026-10-24") => {
 };
 const keys = (n) => Array.from({ length: n }, (_, i) => buildDay(new Date(2026, 0, 1 + i).toISOString().slice(0, 10)).seedKey);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const land = (w) => { for (let t = 0; t < ARRIVE_SECONDS + 0.001; t += DT) tickPod(w, DT); };
+const land = (w) => { for (let t = 0; t < BREACH_WARN + ARRIVE_SECONDS + 0.001 || w.pod?.state === "breaching" || w.pod?.state === "flying"; t += DT) tickPod(w, DT); };
 // A world with an open pod on the player.
 const opened = () => {
   const w = make();
@@ -153,13 +153,20 @@ test("the fallback prefers an outside-zone candidate", () => {
   assert.deepEqual({ x: pod.x, y: pod.y }, { x: 150, y: 150 });
 });
 
-test("a landed pod starts flying from an edge and lands after 0.5 s", () => {
+test("a pod strains at an edge for BREACH_WARN, breaks through, and lands ARRIVE_SECONDS later", () => {
   const w = make();
   w.player.x = 10; w.player.y = 10;
   const pod = landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: ARENA.w - 60, y: 500 }) }, []);
-  assert.equal(pod.state, "flying");
+  assert.equal(pod.state, "breaching");
   assert.equal(pod.side, "right");
   assert.deepEqual(pod.from, { x: ARENA.w, y: 500 });
+  assert.deepEqual(podPos(pod), pod.from);
+  tickPod(w, BREACH_WARN - 0.01);
+  assert.equal(pod.state, "breaching");
+  assert.deepEqual(w.events.pod, [{ kind: "warn", x: ARENA.w, y: 500, side: "right" }]);
+  tickPod(w, 0.01);
+  assert.equal(pod.state, "flying");
+  assert.deepEqual(w.events.pod.at(-1), { kind: "breach", x: ARENA.w, y: 500, side: "right" });
   assert.deepEqual(podPos(pod), pod.from);
   tickPod(w, 0.25);
   assert.equal(pod.state, "flying");
@@ -169,10 +176,12 @@ test("a landed pod starts flying from an edge and lands after 0.5 s", () => {
   assert.deepEqual(podPos(pod), { x: ARENA.w - 60, y: 500 });
 });
 
-test("life does not tick while flying", () => {
+test("life does not tick while breaching or flying", () => {
   const w = make();
   w.player.x = 10; w.player.y = 10;
   const pod = landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: ARENA.w - 60, y: 500 }) }, []);
+  tickPod(w, BREACH_WARN);
+  assert.equal(pod.life, POD.life);
   tickPod(w, 0.4);
   assert.equal(pod.life, POD.life);
   tickPod(w, 0.1);
@@ -258,4 +267,22 @@ test("pod offers depend on picks so far", () => {
 
 test("a landed pod stays long enough to reach (playtest: half were missed)", () => {
   assert.ok(POD.life >= 8);
+});
+
+test("the landing throws nearby enemies clear and stuns them, without hurting them or moving bosses", () => {
+  const w = make();
+  w.player.x = 10; w.player.y = 10;
+  const pod = landPod(w, { tier: 1, at: 0, candidates: Array(6).fill({ x: 200, y: 400 }) }, []);
+  w.enemies.length = 0;
+  const near = spawnEnemy(w, "swarmer", 1, 1), edge = spawnEnemy(w, "swarmer", 1, 1), far = spawnEnemy(w, "swarmer", 1, 1);
+  Object.assign(near, { x: 210, y: 400 }); Object.assign(edge, { x: 200, y: 400 + SCATTER.radius - 1 }); Object.assign(far, { x: 200, y: 400 + SCATTER.radius + 5 });
+  const hp = near.hp;
+  land(w);
+  assert.equal(pod.state, "landed");
+  assert.deepEqual(w.events.pod.at(-1), { kind: "land", x: 200, y: 400 });
+  assert.ok(Math.abs(near.x - (210 + SCATTER.push * (1 - 0.5 * 10 / SCATTER.radius))) < 1e-9, "full push near the centre");
+  assert.ok(edge.y - (400 + SCATTER.radius - 1) > SCATTER.push * 0.5 - 0.1, "about half the push at the edge");
+  assert.equal(far.y, 400 + SCATTER.radius + 5, "outside the radius stays put");
+  assert.equal(near.stunT, SCATTER.stun);
+  assert.equal(near.hp, hp, "a shove, not a hit");
 });

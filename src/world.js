@@ -131,7 +131,7 @@ export function createWorld(day, owned, rng) {
     cue: null, tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0,
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
-    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [] },
+    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [] },
     vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null,
     nextId: 1, spawnAcc: 0, lungerAcc: 0, specialAcc: 0, fireT: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
@@ -897,7 +897,7 @@ function advance(world, dt, input) {
 
   const d = world.events.damage;
   if (d.length > EVENT_CAP) d.splice(0, d.length - EVENT_CAP);
-  for (const l of [world.events.kills, world.events.dash, world.events.layerBreak, world.events.heal, world.events.hurt, world.events.hint, world.events.blasts, world.events.props]) if (l.length > EVENT_CAP_SMALL) l.splice(0, l.length - EVENT_CAP_SMALL);
+  for (const l of [world.events.kills, world.events.dash, world.events.layerBreak, world.events.heal, world.events.hurt, world.events.hint, world.events.blasts, world.events.props, world.events.pod]) if (l.length > EVENT_CAP_SMALL) l.splice(0, l.length - EVENT_CAP_SMALL);
   if (world.killLog.length > KILL_LOG_CAP) world.killLog.splice(0, world.killLog.length - KILL_LOG_CAP);
   if (world.player.hp <= 0) { world.player.hp = 0; world.cue = null; world.state = "dead"; return; } // dead always wins over a cue started this frame
   const bossDown = world.bossSpawned && !world.enemies.some((e) => e.type === "boss");

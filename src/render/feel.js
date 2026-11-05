@@ -56,3 +56,17 @@ export function shakeOffset(shake, now, rng) {
   if (!(k > 0)) return null;
   return { x: (rng() * 2 - 1) * shake.amp * k, y: (rng() * 2 - 1) * shake.amp * k };
 }
+
+// World art plan C-01: a pod tearing through the wall stops the frame and shakes hard; its landing thumps. {shake, freeze} from
+// world.events.pod (either may be null). The warning itself is sound and light only.
+export const POD_FEEL = { breach: { amp: 5, dur: 0.3, freeze: 0.08 }, land: { amp: 3, dur: 0.2 } };
+export function podFeel(events) {
+  let shake = null, freeze = 0;
+  for (const e of events ?? []) {
+    const f = POD_FEEL[e.kind];
+    if (!f) continue;
+    if (!shake || f.amp > shake.amp) shake = { amp: f.amp, dur: f.dur };
+    freeze = Math.max(freeze, f.freeze ?? 0);
+  }
+  return { shake, freeze: freeze || null };
+}

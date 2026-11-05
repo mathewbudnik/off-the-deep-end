@@ -1,5 +1,6 @@
-// Drop pods: free bonus pods, tiers 1-5 (1,1,1,2,2 per floor) and one per endless tier. A pod crashes in from the nearest top/left/right arena edge
-// (state "flying", ARRIVE_SECONDS, ease-out), then is "landed"; life (8 s) only counts down once landed.
+// Drop pods: free bonus pods, tiers 1-5 (1,1,1,2,2 per floor) and one per endless tier. A pod first strains at the nearest top/left/right arena edge
+// (state "breaching", BREACH_WARN; world.events.pod gets {kind: "warn"}: sirens, the wall groans), then crashes through it ("flying", ARRIVE_SECONDS, ease-out; world.events.pod gets
+// {kind: "breach"}), then is "landed" ({kind: "land"}; enemies within SCATTER.radius are thrown clear). life (8 s) only counts down once landed.
 // A landed pod is open while the player is inside its radius. Entering it (world.js openPod) removes the pod and pauses the fight for a 3-card pick
 // (world.state "pick", world.pendingPick). A flying pod is never open.
 // PodSpec = { tier, index, at, candidates: [{x,y}] x 6 }. Positions are seeded; landPod picks one that is clear of the player and any challenge zone.
@@ -10,8 +11,9 @@ import { BUILD_END, OPEN_SECONDS, TIER_SECONDS } from "./waves.js";
 import { ARENA } from "./world.js";
 
 export const POD = { radius: 26, life: 8, clearance: 80 }; // 8 s landed (was 6): time to swim to it; the edge arrow pulses while it is off-screen
-export const ARRIVE_SECONDS = 0.5;
-const CANDIDATES = 6, AT_MIN = 3, GAP = 9, PODS_PER_TIER = [1, 1, 1, 2, 2];
+export const ARRIVE_SECONDS = 0.5, BREACH_WARN = 0.5; // world art plan C-01: the warning at the wall, before the pod breaks through
+export const SCATTER = { radius: 70, push: 24, stun: 0.3 }; // the landing throws non-boss enemies up to `push` units clear (half at the edge) and staggers them (Mathew 2026-11-04); push 36 broke the synergy bound (31%), 24 holds it (28%)
+const CANDIDATES = 6, AT_MIN = 3, GAP = 9, PODS_PER_TIER = [1, 1, 1, 2, 2]; // GAP >= BREACH_WARN + ARRIVE_SECONDS + life, so at most one pod is live; the warning is 0.5 s so GAP (and every day's pod times) stays 9
 
 function candidatesFor(rng) {
   const out = [];
@@ -51,6 +53,7 @@ function entry({ x, y }) {
 
 // Where the pod is drawn: ease-out from its breach to the landing spot.
 export function podPos(pod) {
+  if (pod.state === "breaching") return { x: pod.from.x, y: pod.from.y };
   if (pod.state !== "flying") return { x: pod.x, y: pod.y };
   const u = Math.min(1, pod.arriveT / ARRIVE_SECONDS), e = 1 - (1 - u) ** 3;
   return { x: pod.from.x + (pod.x - pod.from.x) * e, y: pod.from.y + (pod.y - pod.from.y) * e };
@@ -64,20 +67,44 @@ export function landPod(world, spec, offers) {
   const farthest = (list) => list.reduce((best, k) => (dist(k, p) > dist(best, p) ? k : best));
   const cs = spec.candidates;
   const c = cs.find((k) => dist(k, p) >= POD.clearance && outside(k)) ?? farthest(cs.filter(outside).length ? cs.filter(outside) : cs);
-  world.pod = { x: c.x, y: c.y, life: POD.life, open: false, offers, state: "flying", arriveT: 0, ...entry(c) };
+  world.pod = { x: c.x, y: c.y, life: POD.life, open: false, offers, state: "breaching", warnT: 0, arriveT: 0, ...entry(c) };
+  world.events.pod.push({ kind: "warn", x: world.pod.from.x, y: world.pod.from.y, side: world.pod.side });
   return world.pod;
 }
 
 export function tickPod(world, dt) {
   const pod = world.pod;
   if (!pod) return;
+  if (pod.state === "breaching") {
+    pod.warnT += dt;
+    if (pod.warnT < BREACH_WARN) return;
+    pod.state = "flying";
+    world.events.pod.push({ kind: "breach", x: pod.from.x, y: pod.from.y, side: pod.side });
+    return;
+  }
   if (pod.state === "flying") {
     pod.arriveT += dt;
     if (pod.arriveT < ARRIVE_SECONDS) return;
     pod.arriveT = ARRIVE_SECONDS; pod.state = "landed";
+    world.events.pod.push({ kind: "land", x: pod.x, y: pod.y });
+    scatterFrom(world, pod);
     return;
   }
   pod.life -= dt;
   if (pod.life <= 0) { world.pod = null; return; }
   pod.open = dist(world.player, pod) <= POD.radius;
+}
+
+// The landing shove: every live non-boss enemy within SCATTER.radius is pushed straight away from the pod (full push at the centre, half at the
+// edge) and stunned for SCATTER.stun, clamped to the arena. It scatters a pack; it never damages.
+function scatterFrom(world, pod) {
+  for (const e of world.enemies) {
+    if (e.dead || e.hp <= 0 || e.boss || e.type === "boss") continue;
+    const dx = e.x - pod.x, dy = e.y - pod.y, d = Math.hypot(dx, dy);
+    if (d >= SCATTER.radius) continue;
+    const n = d || 1, k = SCATTER.push * (1 - 0.5 * (d / SCATTER.radius)), ux = d ? dx / n : 1, uy = d ? dy / n : 0;
+    e.x = Math.min(ARENA.w, Math.max(0, e.x + ux * k));
+    e.y = Math.min(ARENA.h, Math.max(0, e.y + uy * k));
+    e.stunT = Math.max(e.stunT ?? 0, SCATTER.stun);
+  }
 }

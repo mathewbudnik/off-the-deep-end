@@ -12,10 +12,12 @@ export const WORD_LIFE = 1.2;
 import { ENEMY_TYPES } from "../waves.js";
 import { PROP_DEFS } from "../props.js";
 import { paintProceduralDeck, drawCaustics } from "./procedural_floor.js";
+import { SCATTER } from "../pods.js";
 
 export const CAPS = { ripples: 40, bubbles: 60, leak: 30, sparks: 20, bursts: 24, parts: 96, stains: 40, goo: 40, hearts: 6, blasts: 24, arcs: 24 };
 export const CRIT_SPARKS = 4;
 const BLAST_LIFE = 0.32, ARC_LIFE = 0.16, POP_LIFE = 0.18;
+const BREACH_SHARDS = 12; // torn-metal parts thrown in when a pod breaks through (A-03 adds its sprite burst on top)
 const HEART_LIFE = 0.8;
 const GOO_STAGGER = 0.06; // seconds between pops in the floor-clear chain
 const GOO_BUDGET = CLEAR_SECONDS * 0.35 * 0.7; // fx time (the breather runs fx at 0.35x): every pop fires by ~70% of the clear cue
@@ -98,6 +100,27 @@ export function fxEvents(fx, world) {
     scatter(fx, b.x, b.y, 50, 80);
   }
   if (ev.props) ev.props.length = 0;
+  for (const e of ev.pod ?? []) { // world art plan C-01: the pod tears through the wall, then slams down and throws the pack clear
+    if (!okXY(e)) continue;
+    if (e.kind === "breach") {
+      const [ix, iy] = e.side === "left" ? [1, 0] : e.side === "right" ? [-1, 0] : [0, 1]; // into the arena
+      push(fx.breaks, { name: "world/fx_breach_debris", x: e.x, y: e.y, scale: 1, age: 0 }, CAPS.blasts); // Gemini's A-03 sheet once it lands
+      push(fx.blasts, { kind: "shock", x: e.x + ix * 10, y: e.y + iy * 10, r: 44, colour: PALETTE.world.sheen, age: 0, life: BLAST_LIFE * 1.5 }, CAPS.blasts);
+      for (let i = 0; i < (fx.low ? 4 : BREACH_SHARDS); i++) { // torn metal fanned into the arena, slowed by the water (fxUpdate drags parts)
+        const a = Math.atan2(iy, ix) + (fx.rng() - 0.5) * 1.6, sp = 90 + fx.rng() * 110;
+        push(fx.parts, { x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life: 0.55, r: 1.5 + fx.rng() * 2, colour: fx.rng() < 0.5 ? PALETTE.world.sheen : PALETTE.term.dim }, CAPS.parts);
+      }
+      scatter(fx, e.x + ix * 30, e.y + iy * 30, 90, 160);
+    } else if (e.kind === "land") {
+      push(fx.blasts, { kind: "shock", x: e.x, y: e.y, r: SCATTER.radius, colour: PALETTE.world.sheen, age: 0, life: BLAST_LIFE * 1.5 }, CAPS.blasts);
+      for (let i = 0; i < (fx.low ? 3 : 8); i++) { // a ring of silt kicked up off the deck
+        const a = (i / 8) * TAU + fx.rng() * 0.4, sp = 50 + fx.rng() * 40;
+        push(fx.parts, { x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life: 0.5, r: 2 + fx.rng() * 1.5, colour: PALETTE.world.edge }, CAPS.parts);
+      }
+      scatter(fx, e.x, e.y, SCATTER.radius, 140);
+    }
+  }
+  if (ev.pod) ev.pod.length = 0;
   // A crit throws CRIT_SPARKS gold sparks off the target (item design §4.3 system 1: crit → gold flare; Lucky Tooth's row).
   // The damage events stay for main.js (numbers), so only read them here. None in reduced-effects mode: the CRIT! number is enough.
   if (!fx.low) for (const d of ev.damage ?? []) {

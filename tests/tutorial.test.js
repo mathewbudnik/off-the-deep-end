@@ -145,7 +145,7 @@ test("a pod pick taken before the script sees the pick screen still counts", () 
   until(s, "dash", idle);
   frame(s, { mx: 0, my: 0, dash: true });
   until(s, "pod", idle);
-  run(s, 1); // landed
+  run(s, 1.5); // landed (0.8 s breach warning + 0.5 s flight)
   w.player.x = w.pod.x; w.player.y = w.pod.y;
   s.game.step(DT, idle); // the pod opens without a script tick ...
   assert.equal(s.game.state, "pick");

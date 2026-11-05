@@ -10,7 +10,7 @@ import { LENS } from "../lens.js";
 import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER, BUILD_END, phaseAt } from "../waves.js";
 import { formatTime } from "../ui/lab.js";
 import { CHALLENGE_DEFS, EVENT_MAX } from "../challenges.js";
-import { POD, podPos } from "../pods.js";
+import { POD, podPos, BREACH_WARN } from "../pods.js";
 import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
 import { STATUS_KINDS, meterFrac } from "../status.js";
 import { buildElements } from "../combat.js";
@@ -296,6 +296,8 @@ function drawMarkers(ctx, world) {
   const pod = world.pod;
   if (pod) {
     drawBreach(ctx, pod, world.t);
+  }
+  if (pod && pod.state !== "breaching") { // still behind the wall
     const { x, y } = podPos(pod);
     const sprite = pod.state === "flying" ? ["hope/pod_fly", "hope/pod_closed"] : pod.open ? ["hope/pod_open", "hope/pod_breached"] : ["hope/pod_idle", "hope/pod_closed"];
     const name = sprite.find(getSheet), sh = name && getSheet(name);
@@ -320,11 +322,43 @@ export function breachPoints(side, from) {
     .map(([x, y]) => [cl(x, ARENA.w), cl(y, ARENA.h)]);
 }
 
+// The warning before a pod breaks through (world art plan C-01): the wall dents inward along the hole's outline, deeper and shakier as
+// BREACH_WARN runs out, cracks open across the dent, and two siren beams sweep from either side. Red is only ever moving light here.
+const WARN_DENT = 0.45, WARN_SHAKE = 1.6, SIREN = { reach: 260, spread: 0.2, sweep: 7, alpha: 0.11 }; // reach: the wall is usually off a phone screen, so the beams sweep far enough to cross the visible floor
+function drawBreachWarning(ctx, pod, t) {
+  const k = Math.min(1, pod.warnT / BREACH_WARN), jig = Math.sin(t * 90) * WARN_SHAKE * k;
+  const along = pod.side === "top" ? { x: jig, y: 0 } : { x: 0, y: jig };
+  const pts = breachPoints(pod.side, pod.from).map(([px, py]) => {
+    const dx = px - pod.from.x, dy = py - pod.from.y; // the dent only sinks part of the way in
+    return pod.side === "top" ? [px + along.x, pod.from.y + dy * WARN_DENT * k] : [pod.from.x + dx * WARN_DENT * k, py + along.y];
+  });
+  ctx.save();
+  ctx.fillStyle = PALETTE.world.edge; ctx.strokeStyle = PALETTE.world.sheen; ctx.lineWidth = 1.5;
+  ctx.beginPath(); pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 1; ctx.globalAlpha = Math.min(1, k * 1.6); // cracks, from the middle out
+  ctx.beginPath();
+  for (let i = 1; i < pts.length - 1; i += 2) { ctx.moveTo((pts[0][0] + pts.at(-1)[0]) / 2, (pts[0][1] + pts.at(-1)[1]) / 2); ctx.lineTo(pts[i][0], pts[i][1]); }
+  ctx.stroke();
+  const inward = pod.side === "left" ? 0 : pod.side === "right" ? Math.PI : Math.PI / 2;
+  ctx.fillStyle = PALETTE.siren;
+  for (const side of [-1, 1]) {
+    const ox = pod.from.x + (pod.side === "top" ? side * 30 : 0), oy = pod.from.y + (pod.side === "top" ? 0 : side * 30);
+    const a = inward + Math.sin(t * SIREN.sweep + side) * 0.7;
+    ctx.globalAlpha = SIREN.alpha * (0.6 + 0.4 * k);
+    ctx.beginPath(); ctx.moveTo(ox, oy);
+    ctx.lineTo(ox + Math.cos(a - SIREN.spread) * SIREN.reach, oy + Math.sin(a - SIREN.spread) * SIREN.reach);
+    ctx.lineTo(ox + Math.cos(a + SIREN.spread) * SIREN.reach, oy + Math.sin(a + SIREN.spread) * SIREN.reach);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
 // Breach frame: cracks while the pod flies (seconds into the animation), then holds the last frame (a frame index, not a time).
 export const breachFrame = (sheet, pod) => (pod.state === "flying" ? frameAt(sheet, pod.arriveT) : sheet.frames - 1);
 
 // The hole the pod came through, with a waterfall pouring in while the pod exists. Sprites, else a jagged dark hole and 3 falling sheen strips.
 function drawBreach(ctx, pod, t) {
+  if (pod.state === "breaching") return drawBreachWarning(ctx, pod, t);
   const { x, y } = pod.from, sheet = getSheet("hope/breach_" + pod.side), fall = getSheet("hope/waterfall");
   ctx.globalAlpha = 1;
   if (!(sheet && drawSprite(ctx, "hope/breach_" + pod.side, breachFrame(sheet, pod), x, y))) {
