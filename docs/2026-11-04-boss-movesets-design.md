@@ -166,3 +166,17 @@ M1 goes first: it's the cheapest fix for "can't see it" and needs no balance cha
   - This replaces the "dim outside a spotlight" idea in §6, which would have stacked a second darkness on the first.
 - **Shell bar: not built.** The boss bar already has one segment per layer in that layer's colour. Putting the layer's *word* on it would give away the weakness that hit-word deduction asks the player to work out, so it stays as it is.
 - **Balance:** `node --test` (976 pass) and `verify_build.mjs` give ALL GATES PASSED, with the bounds in `tests/balance.test.js` held after the hurtbox change.
+
+**As built: M2 and M3, the Warden (2026-11-04, waiting on a phone playtest):**
+- **Move picker** (`src/boss_moves.js pickMove`):
+  - Range rules come first: within `close` (100) the close move, beyond `far` (210) the far move, unless it was the last move.
+  - Otherwise a seeded shuffle bag of the layer's other moves, never the same move twice in a row.
+  - The Amalgam and Lens will use the same picker.
+- **The Warden's moves** (`wardenMoves`) are as §4:
+  - layer 1: charge, bash, toss;
+  - layer 2: ricochet, pound, bash, toss;
+  - layer 3: triple, pound, bash, toss, plus lockdown once under 25%.
+- **Plates are props** (`PROP_DEFS.plate`, weight 0, so the floor schedule never places one). They're solid, they're cover against enemy shots, and darts and dashes break them, all through the existing prop code. They last 8 s.
+- **Not built:** the daily mutation, and a camera nudge for long lanes.
+- **Playtest risk:** a ricochet's bounce lane can be off-screen when the Warden charges from far away. Edge arrows or a camera pull may be needed.
+- **Balance:** 984 tests pass and verify_build gives ALL GATES PASSED, with every bound in `tests/balance.test.js` held. The 10-seed benchmark is unchanged (6620 kills), so its seeds don't decide much at the boss. Sentinel-day clear rates need a bot report of their own.

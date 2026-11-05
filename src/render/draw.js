@@ -400,7 +400,7 @@ const BOSS_BASE = {
   pyroclast: "mutants/boss_pyroclast",
   vector: "mutants/boss_vector",
   rime_stalker: "mutants/boss_rime_stalker",
-}, WARDEN_ANIM = { charge: "brace" };
+}, WARDEN_ANIM = { charge: "brace", bash: "pound", toss: "brace" }; // a Warden move without its own sheet borrows one
 const SPECIAL_SCALE = { puffer: 1.3 }, EEL_ANIM = { aim: "windup", beam: "lunge" }, SPIT_TELL = 0.35; // spitter glows this long before a shot
 
 const FLASH_SECONDS = 0.05, SQUASH_SECONDS = 0.1, SQUASH = 0.15;
@@ -1055,11 +1055,34 @@ export function drawWarden(ctx, world, layer) {
   const w = e.warden, r = e.radius;
   ctx.save();
   ctx.strokeStyle = PALETTE.danger; ctx.fillStyle = PALETTE.danger;
-  if (layer === "floor" && w.phase === "brace") {
-    const ex = e.x + w.dx * WARDEN.chargeLen, ey = e.y + w.dy * WARDEN.chargeLen, nx = -w.dy * r, ny = w.dx * r;
-    ctx.beginPath(); ctx.moveTo(e.x + nx, e.y + ny); ctx.lineTo(ex + nx, ey + ny); ctx.lineTo(ex - nx, ey - ny); ctx.lineTo(e.x - nx, e.y - ny); ctx.closePath();
-    ctx.globalAlpha = w.locked ? 0.3 : 0.12; ctx.fill();
-    ctx.setLineDash(w.locked ? [] : [6, 5]); ctx.globalAlpha = w.locked ? 0.95 : 0.6; ctx.lineWidth = 2; ctx.stroke();
+  // A lane as wide as the Warden from (x1, y1) to (x2, y2): dashed while it tracks, solid once locked.
+  const lane = (x1, y1, x2, y2, locked) => {
+    const d = Math.hypot(x2 - x1, y2 - y1) || 1, nx = (-(y2 - y1) / d) * r, ny = ((x2 - x1) / d) * r;
+    ctx.beginPath(); ctx.moveTo(x1 + nx, y1 + ny); ctx.lineTo(x2 + nx, y2 + ny); ctx.lineTo(x2 - nx, y2 - ny); ctx.lineTo(x1 - nx, y1 - ny); ctx.closePath();
+    ctx.globalAlpha = locked ? 0.3 : 0.12; ctx.fill();
+    ctx.setLineDash(locked ? [] : [6, 5]); ctx.globalAlpha = locked ? 0.95 : 0.6; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+  };
+  if (layer === "floor" && w.phase === "brace" && w.ex != null) {
+    lane(e.x, e.y, w.ex, w.ey, w.locked);
+    if (w.kind === "ricochet") lane(w.ex, w.ey, w.bx, w.by, w.locked); // the bounce shows from the start: no surprise lanes
+  } else if (layer === "floor" && w.phase === "charge" && w.kind === "ricochet" && !w.bounced) {
+    lane(w.ex, w.ey, w.bx, w.by, true);
+  } else if (layer === "floor" && w.phase === "bash") { // the swipe's cone: dashed and filling during the windup, a flash as it lands
+    const a = Math.atan2(w.dy, w.dx), half = WARDEN.bashArc / 2, reach = r + WARDEN.bashReach;
+    const k = Math.min(1, w.t / WARDEN.bashWindup), struck = w.t >= WARDEN.bashWindup;
+    ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, reach, a - half, a + half); ctx.closePath();
+    ctx.globalAlpha = struck ? 0.55 * (1 - (w.t - WARDEN.bashWindup) / WARDEN.bashRecover) : 0.1 + 0.25 * k; ctx.fill();
+    ctx.setLineDash(struck ? [] : [6, 5]); ctx.globalAlpha = struck ? 0.4 : 0.5 + 0.45 * k; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+  } else if (layer === "floor" && w.phase === "toss") { // where each plate lands: a ring closing in, then the plate falling onto it
+    const k = Math.min(1, w.t / (WARDEN.tossWindup + WARDEN.tossFlight)), fly = Math.max(0, (w.t - WARDEN.tossWindup) / WARDEN.tossFlight);
+    for (const sp of w.spots) {
+      ctx.setLineDash([4, 4]); ctx.globalAlpha = 0.4 + 0.5 * k; ctx.lineWidth = 2;
+      circle(ctx, sp.x, sp.y, WARDEN.plateLanding + 12 * (1 - k)); ctx.stroke(); ctx.setLineDash([]);
+      if (fly > 0) { // placeholder plate in flight (art hook boss/warden_plate): boss to spot on a hop
+        const x = e.x + (sp.x - e.x) * fly, y = e.y + (sp.y - e.y) * fly - Math.sin(fly * Math.PI) * 40;
+        ctx.globalAlpha = 1; ctx.fillStyle = PROP_DEFS.plate.colour; ctx.fillRect(x - 6, y - 6, 12, 12); ctx.fillStyle = PALETTE.danger;
+      }
+    }
   } else if (layer === "floor" && w.phase === "pound") {
     const half = WARDEN.gapArc / 2, from = w.gapAngle + half, to = w.gapAngle - half + Math.PI * 2; // the arc that hurts: all but the gap
     if (w.t < WARDEN.poundWindup) { // windup: a dashed ring closing in on the boss
@@ -1076,7 +1099,7 @@ export function drawWarden(ctx, world, layer) {
   } else if (layer === "floor" && w.phase === "charge") { // under the boss, so its body stays readable
     ctx.strokeStyle = PALETTE.mutant[3]; ctx.lineCap = "round"; ctx.globalAlpha = 0.45; ctx.lineWidth = r * 1.6;
     ctx.beginPath(); ctx.moveTo(e.x - w.dx * 60, e.y - w.dy * 60); ctx.lineTo(e.x, e.y); ctx.stroke();
-  } else if (layer === "body" && w.phase === "stunned") {
+  } else if (layer === "body" && w.phase === "stunned") { // three circles over its head: the opening (longer after a plate)
     ctx.fillStyle = PALETTE.flash; ctx.globalAlpha = 0.9;
     for (let i = 0; i < 3; i++) { const a = world.t * 4 + (i * Math.PI * 2) / 3; circle(ctx, e.x + Math.cos(a) * r * 0.7, e.y - r - 6 + Math.sin(a) * 4, 4); ctx.fill(); }
   }
