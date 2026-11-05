@@ -199,15 +199,56 @@ function drawEffects(ctx, world) {
       // Ground AoE ability zone (Skid Marks burning trail or hazard zone)
       const shSkid = getSheet("vfx/fx_skid_marks");
       const r = fx.radius || 40;
-      if (shSkid) {
-        // Floor thermal scorch glow
+      if (fx.isTrail && shSkid) {
+        // High-impact live moving fire trail (Skid Marks / Afterburner)
+        const maxLife = fx.reactionId === "afterburner" ? 3 : 2;
+        const lifeFrac = Math.min(1, Math.max(0.08, (fx.life ?? maxLife) / maxLife));
+        const scale = 1.35 * (0.75 + 0.25 * lifeFrac);
+
+        // 1. Ground charred tyre scorch mark on metal deck
         ctx.save();
-        ctx.globalAlpha = 0.4;
+        ctx.fillStyle = PALETTE.world.ink;
+        ctx.globalAlpha = 0.65 * lifeFrac;
+        ctx.fillRect(fx.x - 14 * scale, fx.y + 1, 28 * scale, 3 * scale);
+        ctx.fillRect(fx.x - 9 * scale, fx.y, 18 * scale, 5 * scale);
+        ctx.restore();
+
+        // 2. Initial high-heat ignition flash during first 0.2s of deposition
+        if (lifeFrac > 0.88) {
+          ctx.save();
+          ctx.globalAlpha = (lifeFrac - 0.88) * 3.5;
+          ctx.fillStyle = PALETTE.flash;
+          circle(ctx, fx.x, fx.y + 1, 7 * scale);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 3. Ground thermal heat radiance (soft warm ambient glow under fire)
+        ctx.save();
+        ctx.globalAlpha = 0.2 * lifeFrac;
         ctx.fillStyle = fx.colour || PALETTE.element.plasma;
-        ctx.beginPath();
-        ctx.ellipse(fx.x, fx.y + 4, r * 0.8, r * 0.4, 0, 0, Math.PI * 2);
+        circle(ctx, fx.x, fx.y + 1, 14 * scale);
         ctx.fill();
         ctx.restore();
+
+        // 4. Live moving fire: 8-frame turbulent roaring flame sprite
+        const frameOffset = Math.floor((Math.abs(fx.x) * 0.23 + Math.abs(fx.y) * 0.37) % shSkid.frames);
+        const curFrame = (frameAt(shSkid, world.t) + frameOffset) % shSkid.frames;
+        drawSprite(ctx, "vfx/fx_skid_marks", curFrame, fx.x, fx.y, { scale, alpha: Math.min(1, lifeFrac * 1.35) });
+
+        // 5. Rising turbulent embers & plasma sparks floating upward
+        ctx.save();
+        for (let i = 0; i < 4; i++) {
+          const sparkT = (world.t * 2.8 + i * 0.29 + (Math.abs(fx.x) % 7) * 0.15) % 1;
+          const driftX = Math.sin(world.t * 6 + i * 2.3) * (8 * scale);
+          const sx = fx.x + driftX;
+          const sy = fx.y - sparkT * (26 * scale);
+          ctx.globalAlpha = (1 - sparkT) * 0.9 * lifeFrac;
+          ctx.fillStyle = i === 0 ? PALETTE.flash : (i === 1 ? PALETTE.crit : (fx.colour || PALETTE.element.plasma));
+          ctx.fillRect(sx - 0.75, sy - 0.75, 1.5, 1.5);
+        }
+        ctx.restore();
+      } else if (shSkid) {
         drawSprite(ctx, "vfx/fx_skid_marks", frameAt(shSkid, world.t), fx.x, fx.y, { scale: Math.min(1.4, Math.max(0.6, (r * 1.8) / (shSkid.frameW || 32))) });
       } else {
         const col = fx.colour || PALETTE.hero.hi;
@@ -252,16 +293,63 @@ function drawEffects(ctx, world) {
   ctx.globalAlpha = 1;
 }
 
-// The vent: a sheen-blue disc with bubbles drifting along its push direction.
+// The vent: an atmospheric underwater hydrothermal vent surge with subtle, non-distracting cavitation currents
 function drawVent(ctx, v, t) {
-  ctx.globalAlpha = 0.28; ctx.fillStyle = PALETTE.world.sheen; circle(ctx, v.x, v.y, v.r); ctx.fill();
-  ctx.globalAlpha = 0.8; ctx.strokeStyle = PALETTE.world.sheen; ctx.lineWidth = 2; ctx.setLineDash([4, 5]); ctx.stroke(); ctx.setLineDash([]);
+  const shVent = getSheet("world/fx_vent_surge");
   const cx = Math.cos(v.dir), cy = Math.sin(v.dir);
-  for (let i = 0; i < 9; i++) {
-    const u = (t * 0.5 + i / 9) % 1, side = ((i * 37) % 9 - 4) / 4 * v.r * 0.7;
-    ctx.globalAlpha = Math.sin(u * Math.PI) * 0.8;
-    circle(ctx, v.x + cx * (u - 0.5) * v.r * 1.6 - cy * side, v.y + cy * (u - 0.5) * v.r * 1.6 + cx * side, 2 + (i % 3)); ctx.stroke();
+
+  // 1. Subtle, gentle cavitation water wake streaks along push vector (faint background atmospheric read)
+  ctx.save();
+  ctx.lineCap = "round";
+  for (let s = 0; s < 4; s++) {
+    const lane = (s - 1.5) * (v.r * 0.28);
+    const streamT = (t * 1.1 + s * 0.27) % 1;
+    const sx = v.x - cy * lane + cx * (streamT * v.r * 1.6 - v.r * 0.3);
+    const sy = v.y + cx * lane + cy * (streamT * v.r * 1.6 - v.r * 0.3);
+    const len = 12 + (s % 2) * 6;
+    ctx.globalAlpha = Math.sin(streamT * Math.PI) * 0.18;
+    ctx.strokeStyle = PALETTE.world.sheen;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + cx * len, sy + cy * len);
+    ctx.stroke();
   }
+  ctx.restore();
+
+  // 2. Grounded vent aperture & swirling cavitation vortex sprite (light, subdued background opacity)
+  if (shVent) {
+    const scale = (v.r * 1.35) / (shVent.frameW || 64);
+    drawSprite(ctx, "world/fx_vent_surge", frameAt(shVent, t), v.x, v.y, { scale, alpha: 0.32 });
+  } else {
+    ctx.globalAlpha = 0.12; ctx.fillStyle = PALETTE.world.sheen; circle(ctx, v.x, v.y, v.r); ctx.fill();
+  }
+
+  // 3. Faint aeration bubbles drifting along current (subtle, non-distracting)
+  ctx.save();
+  for (let i = 0; i < 6; i++) {
+    const u = (t * 0.6 + i / 6) % 1;
+    const side = ((i * 37) % 7 - 3) / 3 * v.r * 0.45;
+    const bx = v.x + cx * (u * v.r * 1.5 - v.r * 0.2) - cy * side;
+    const by = v.y + cy * (u * v.r * 1.5 - v.r * 0.2) + cx * side;
+    const rad = 1.0 + (i % 2) * 0.6;
+    ctx.globalAlpha = Math.sin(u * Math.PI) * 0.22;
+    ctx.fillStyle = PALETTE.world.sheen;
+    ctx.beginPath();
+    ctx.arc(bx, by, rad, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 4. Very faint current perimeter indicator
+  ctx.globalAlpha = 0.16;
+  ctx.strokeStyle = PALETTE.world.sheen;
+  ctx.lineWidth = 1.0;
+  ctx.setLineDash([4, 8]);
+  circle(ctx, v.x, v.y, v.r);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
   ctx.globalAlpha = 1;
 }
 

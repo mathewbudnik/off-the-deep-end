@@ -2328,15 +2328,14 @@
     },
     "vfx/fx_skid_marks.png": {
       "file": "vfx/fx_skid_marks.png",
-      "name": "Skid Marks Thermite Floor Tread",
-      "frameW": 32,
-      "frameH": 32,
-      "frames": 4,
-      "fps": 10,
-      "loop": true,
+      "name": "VFX: Skid Marks living plasma fire trail",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 8,
+      "fps": 14,
       "anchor": [
-        16,
-        16
+        24,
+        44
       ]
     },
     "vfx/fx_dash_burst.png": {
@@ -3060,6 +3059,18 @@
       "anchor": [
         32,
         16
+      ]
+    },
+    "world/fx_vent_surge.png": {
+      "file": "world/fx_vent_surge.png",
+      "name": "World: Underwater hydrothermal vent surge",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 6,
+      "fps": 10,
+      "anchor": [
+        32,
+        32
       ]
     }
   }
