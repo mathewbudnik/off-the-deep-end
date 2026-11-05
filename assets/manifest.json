@@ -3017,6 +3017,50 @@
         32,
         16
       ]
+    },
+    "world/wall_d4_bulkhead.png": {
+      "file": "world/wall_d4_bulkhead.png",
+      "name": "Nursery B Infested Bulkhead Wall",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/wall_d4_porthole.png": {
+      "file": "world/wall_d4_porthole.png",
+      "name": "Nursery B BURST Specimen Tank",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/wall_d4_pipe.png": {
+      "file": "world/wall_d4_pipe.png",
+      "name": "Nursery B Encrusted Nutrient Conduit",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/wall_d4_door.png": {
+      "file": "world/wall_d4_door.png",
+      "name": "Nursery B Forced Containment Blast Door",
+      "frameW": 64,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        32,
+        16
+      ]
     }
   }
 }
