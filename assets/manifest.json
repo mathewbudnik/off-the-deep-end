@@ -3380,6 +3380,50 @@
         32,
         32
       ]
+    },
+    "world/floor_d6_shattered.png": {
+      "file": "world/floor_d6_shattered.png",
+      "name": "Trench Breach Shattered Basalt Plate",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/floor_d6_fracture.png": {
+      "file": "world/floor_d6_fracture.png",
+      "name": "Trench Breach Thermal Vent Fracture Plate",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/floor_d6_rock.png": {
+      "file": "world/floor_d6_rock.png",
+      "name": "Trench Breach Abyssal Basalt Shelf",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/landmark_d6_breach.png": {
+      "file": "world/landmark_d6_breach.png",
+      "name": "Landmark: Abyssal Trench Primary Breach",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 1,
+      "anchor": [
+        32,
+        32
+      ]
     }
   }
 }
