@@ -2857,6 +2857,19 @@
         48,
         8
       ]
+    },
+    "world/spawn_grate_bulge.png": {
+      "file": "world/spawn_grate_bulge.png",
+      "name": "Floor Spawn Grate (Bulging Alert)",
+      "frameW": 40,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 6,
+      "loop": false,
+      "anchor": [
+        20,
+        16
+      ]
     }
   }
 }
