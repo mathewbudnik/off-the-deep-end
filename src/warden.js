@@ -22,9 +22,9 @@ export const WARDEN = Object.freeze({
   gap: [1.8, 1.4, 1.0], firstAt: 1.2, afterBreak: 0.9,
   brace: 0.85, track: 0.35, chargeSpeed: 520, chargeLen: 260, chargeHearts: 3, stun: 1.1,
   poundWindup: 0.7, ringTime: 0.6, ringMax: 190, ringBand: 14, gapArc: Math.PI / 3, poundHearts: 2,
-  chase: 2.2, // its chase speed between attacks, x the boss's own: it presses, it doesn't wait
+  chase: 1.8, // its chase speed between attacks, x the boss's own: it presses (2.2 before the balance pass: with short moves it ran the diver down)
   close: 100, far: 210, // range rules, centre to centre
-  bashWindup: 0.6, bashLock: 0.45, bashArc: (Math.PI * 2) / 3, bashReach: 55, bashHearts: 2, bashRecover: 0.5,
+  bashWindup: 0.6, bashLock: 0.45, bashArc: (Math.PI * 2) / 3, bashReach: 55, bashHearts: 1, bashRecover: 0.5,
   tossWindup: 0.6, tossFlight: 0.7, plates: 3, plateSpread: 70, plateLanding: 16, plateHearts: 1, plateLife: 8, plateStun: 1.8,
   wallLen: 400, bounceLen: 220, // ricochet: the first lane runs to the wall (at most wallLen), the second bounceLen
   comboBrace: 0.55, comboTrack: 0.25, comboCharges: 3,

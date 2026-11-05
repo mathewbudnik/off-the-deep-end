@@ -223,7 +223,17 @@ Synergy bot clears, 4 days × 10 seeds per boss; "before" is `2164e0e`, M1 witho
   - with the overload at 2 hearts and the spiral capped at 16 shards, 19/40;
   - with sweep and fan only, 10 seeds on one day give about the old rate, within noise.
 - **Caveat:** the bots can't read shadows, gaps or plates, so for people the drop may be smaller.
-- **Proposed fix:** a balance pass per boss, aiming to bring each day's clear rate back to its old value:
-  - new moves at 1 heart, except the desperation moves;
-  - longer gaps between moves;
-  - if that's not enough, less boss hp, so the fight is shorter but fuller.
+
+**Balance pass (2026-11-04):**
+- **The main cause wasn't the new moves' hearts.** Counting hearts lost by source showed it: the new moves are short, so a fight has more gaps between moves, and in those gaps the Warden (2.2×) and Lens (2×) chased the diver down. Contact hits on Lens days rose from 258 to 366 hearts.
+- Lowering only the new moves' hearts barely moved the clear rates.
+- **The measure:** the mean number of layers broken per boss attempt (a clear counts 3), over 8 days × 10 synergy seeds per boss. It is steadier than clears alone, which are 4 to 20 per boss and noisy.
+
+| Boss | Before movesets | Movesets, untuned | Shipped | Change |
+|---|---|---|---|---|
+| Warden | 1.96 (17 clears / 71) | 1.59 (6) | **2.06 (25)** | chase 2.2 → 1.8; bash 2 → 1 heart |
+| Amalgam | 2.03 (19 / 67) | 1.67 (9) | **1.93 (15)** | gaps 1.6/1.4/1.2 → 2.0/1.8/1.6 s; gulp, sweep and burrow 2 → 1 heart |
+| Lens | 2.55 (46 / 73) | 2.33 (35) | **2.51 (42)** | chase 2.0 → 1.5 |
+
+- The desperation moves keep their full cost (lockdown, bloom, overload), and so do the original attacks: the charge, pound, slam and sweep beam.
+- The tuning scripts lived in the session's scratch folder. To repeat a check, compare `simulateRun(day, "synergy", seed)` across those 8 days of the strain.

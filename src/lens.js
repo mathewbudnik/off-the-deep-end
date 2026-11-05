@@ -23,7 +23,7 @@ export const LENS = Object.freeze({
   gap: [1.6, 1.3, 1.0], firstAt: 1.2, afterBreak: 0.9,
   tell: 0.8, sweep: 2.0, sweepArc: Math.PI / 2, length: 220, width: 12, beamHearts: 2, recover: 0.4,
   fanTell: 0.4, fanSpread: Math.PI / 3, shardSpeed: 195, maxBullets: 10,
-  chase: 2.0, // its chase speed between moves, x the boss's own
+  chase: 1.5, // its chase speed between moves, x the boss's own (2.0 before the balance pass: more moves meant more chasing, and more contact hits)
   far: 220,
   crystals: 2, crystalR: [100, 150], crystalAimJitter: 0.6,
   spiralTell: 0.6, spiralTime: 2.0, spiralEvery: 0.15, spiralArms: 4, spiralTurn: 1.6, spiralLife: 1.6, spiralCap: 28, dizzy: 1.0,

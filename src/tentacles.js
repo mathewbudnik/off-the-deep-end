@@ -29,11 +29,11 @@ export const TENTACLE = Object.freeze({
   stagger: 0.35, firstAt: 1.2, afterBreak: 0.9,
 });
 export const AMALGAM = Object.freeze({
-  gap: [1.6, 1.4, 1.2], close: 90, far: 210,
+  gap: [2.0, 1.8, 1.6], close: 90, far: 210, // balance pass 2026-11-04: back to the pre-moveset clear rate (design doc)
   sacs: 3, sacSpread: 60, sacFlight: 0.8, sacLanding: 14, sacHearts: 1, sacTime: 1.5, sacHatch: 2,
-  gulpPull: 0.7, gulpSpeed: 55, gulpReach: 30, gulpHearts: 2, gulpRecover: 0.7,
-  sweepTell: 0.9, sweepTime: 0.6, sweepLen: 240, sweepWidth: 20, sweepHearts: 2,
-  burrowSink: 0.4, burrowTrail: 1.2, burrowSpeed: 260, burrowLock: 0.6, burrowR: 46, burrowHearts: 2, burrowStuck: 1.0,
+  gulpPull: 0.7, gulpSpeed: 55, gulpReach: 30, gulpHearts: 1, gulpRecover: 0.7,
+  sweepTell: 0.9, sweepTime: 0.6, sweepLen: 240, sweepWidth: 20, sweepHearts: 1,
+  burrowSink: 0.4, burrowTrail: 1.2, burrowSpeed: 260, burrowLock: 0.6, burrowR: 46, burrowHearts: 1, burrowStuck: 1.0,
   cageRing: 6, cageStagger: 0.15,
   bloomAt: 0.25, bloomTell: 1.5, bloomInset: 50, bloomHearts: 1,
 });
