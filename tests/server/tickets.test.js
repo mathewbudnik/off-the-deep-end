@@ -1,0 +1,78 @@
+// Tickets: one run per account per day, pinned to the day's sim version.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { d1 } from './d1-shim.js';
+import { handle } from '../../server/src/index.js';
+import { boardDayKey } from '../../src/clock.js';
+
+const SECRET = 'ab'.repeat(32);
+const NOW = new Date('2026-11-05T15:00:00Z');
+const env = () => ({ DB: d1(), ORIGIN: 'https://x.test', SIM_VERSION: 'abc123def456' });
+
+async function account(e, username = 'Mat') {
+  const r = await handle(new Request('https://w.test/accounts', {
+    method: 'POST', body: JSON.stringify({ username, secret: SECRET }),
+    headers: { 'content-type': 'application/json' } }), e, NOW);
+  const { id } = await r.json();
+  return `Bearer ${id}.${SECRET}`;
+}
+const start = (e, auth, body = { simVersion: 'abc123def456' }, now = NOW) => handle(new Request('https://w.test/runs/start', {
+  method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body),
+  headers: auth ? { authorization: auth } : {} }), e, now);
+
+test('a good ticket returns 201 with the board day and stores a started run', async () => {
+  const e = env(); const auth = await account(e);
+  const r = await start(e, auth);
+  assert.equal(r.status, 201);
+  const body = await r.json();
+  assert.equal(body.day, boardDayKey(NOW));
+  const run = await e.DB.prepare('SELECT * FROM runs WHERE id = ?').bind(body.runId).first();
+  assert.equal(run.status, 'started');
+  assert.equal(run.day, body.day);
+  assert.equal(run.sim_version, 'abc123def456');
+  assert.equal(run.ticket_at, NOW.getTime());
+  const day = await e.DB.prepare('SELECT * FROM days WHERE day = ?').bind(body.day).first();
+  assert.equal(day.sim_version, 'abc123def456');
+});
+
+test('a second start for the same account and day is practice', async () => {
+  const e = env(); const auth = await account(e);
+  assert.equal((await start(e, auth)).status, 201);
+  const r = await start(e, auth);
+  assert.equal(r.status, 409);
+  assert.deepEqual(await r.json(), { practice: true });
+});
+
+test('two concurrent starts give exactly one 201', async () => {
+  const e = env(); const auth = await account(e);
+  const rs = await Promise.all([start(e, auth), start(e, auth)]);
+  assert.deepEqual(rs.map((r) => r.status).sort(), [201, 409]);
+  const lose = rs.find((r) => r.status === 409);
+  assert.deepEqual(await lose.json(), { practice: true });
+});
+
+test('a stale simVersion gets reload', async () => {
+  const e = env(); const auth = await account(e);
+  assert.equal((await start(e, auth)).status, 201);
+  const other = await account(e, 'Other');
+  const r = await start(e, other, { simVersion: 'old000000000' });
+  assert.equal(r.status, 409);
+  assert.deepEqual(await r.json(), { reload: true });
+});
+
+test('no auth is 401; bad JSON or a non-string simVersion is 400', async () => {
+  const e = env(); const auth = await account(e);
+  assert.equal((await start(e, null)).status, 401);
+  for (const body of ['{nope', {}, { simVersion: 5 }]) {
+    const r = await start(e, auth, body);
+    assert.equal(r.status, 400);
+    assert.deepEqual(await r.json(), { error: 'invalid' });
+  }
+});
+
+test('a ticket just before midnight ET belongs to the day that is ending', async () => {
+  const e = env(); const auth = await account(e);
+  const r = await start(e, auth, undefined, new Date('2026-11-06T04:59:30Z'));
+  assert.equal((await r.json()).day, '2026-11-05');
+  // TODO(Task 11): finish this run at 05:03Z and assert it still ranks on 2026-11-05.
+});
