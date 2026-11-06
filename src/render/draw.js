@@ -1048,6 +1048,15 @@ function drawEventCard(ctx, world, view) {
 
 const CUE_PORTRAIT_Y = 0.23; // fraction of HUD_H: the sprite stands on this line, between the HP row and the FLOOR title
 
+const DESCENT_SECTORS = [
+  null,
+  { name: "HABITATION RING", depth: "-420m", status: "STATUS: EVACUATED · HULL SEALED", col: "#7CF5D0" },
+  { name: "SPECIMEN NURSERY A", depth: "-890m", status: "RESTRICTED ACCESS · CONTAINMENT ACTIVE", col: "#7CF5D0" },
+  { name: "SPECIMEN NURSERY B", depth: "-1,450m", status: "WARNING: BIOHAZARD CONTAINMENT BREACH", col: "#FFB36B" },
+  { name: "REACTOR SUMP", depth: "-2,100m", status: "CRITICAL: REACTOR LEAK · RADIATION SPIKE", col: PALETTE.crit },
+  { name: "THE TRENCH BREACH", depth: "-3,200m", status: "DANGER: HULL LOST · ENTERING ABYSS", col: PALETTE.siren },
+];
+
 function drawCueCard(ctx, world, view) {
   if (world.state === "cue" && world.cue && world.cue.kind === "event") { drawEventCard(ctx, world, view); return; }
   const cue = world.cue, text = cueText(world);
@@ -1056,31 +1065,157 @@ function drawCueCard(ctx, world, view) {
     const age = cue.total - cue.left;
     const k = Math.min(1, Math.max(0, age / cue.total));
     const shDescent = getSheet("world/descent_section");
+    const sec = DESCENT_SECTORS[world.tier] || DESCENT_SECTORS[1];
     if (shDescent) {
       ctx.save();
-      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 0.55; ctx.fillStyle = PALETTE.ink; ctx.fillRect(0, 0, view.cw, view.ch);
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 0.6; ctx.fillStyle = PALETTE.ink; ctx.fillRect(0, 0, view.cw, view.ch);
       ctx.restore();
       
       ctx.save();
-      const cardW = 140, cardH = 200;
-      const cardX = (HUD_W - cardW) / 2, cardY = HUD_H * 0.38;
+      const cardW = 168, cardH = 216;
+      const cardX = (HUD_W - cardW) / 2, cardY = Math.round(HUD_H * 0.35);
+      
+      // Depth vibration & station pressure shudder on deeper tiers
+      const rumble = world.tier >= 3 ? Math.sin(world.t * 38) * ((world.tier - 2) * 0.75) : 0;
+      
+      // 1. Destination Sector Header Bar
+      ctx.save();
+      ctx.font = font(13);
+      ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      outlined(ctx, `DESCENDING: ${sec.name}`, cardX, cardY - 24, PALETTE.loot.rare, 13);
+      ctx.textAlign = "right";
+      outlined(ctx, sec.depth, cardX + cardW, cardY - 24, sec.col, 13);
+      ctx.restore();
+
+      // 2. Heavy Industrial Monitor Frame
       ctx.fillStyle = PALETTE.world.abyss;
-      ctx.fillRect(cardX - 4, cardY - 4, cardW + 8, cardH + 8);
+      ctx.fillRect(cardX - 4 + rumble, cardY - 4, cardW + 8, cardH + 8);
       ctx.strokeStyle = PALETTE.world.edge;
       ctx.lineWidth = 2;
-      ctx.strokeRect(cardX - 4, cardY - 4, cardW + 8, cardH + 8);
+      ctx.strokeRect(cardX - 4 + rumble, cardY - 4, cardW + 8, cardH + 8);
+
+      // Corner rivets
+      ctx.fillStyle = "#9A96BE";
+      ctx.fillRect(cardX - 3 + rumble, cardY - 3, 3, 3);
+      ctx.fillRect(cardX + cardW + rumble, cardY - 3, 3, 3);
+      ctx.fillRect(cardX - 3 + rumble, cardY + cardH, 3, 3);
+      ctx.fillRect(cardX + cardW + rumble, cardY + cardH, 3, 3);
+
+      ctx.save();
       ctx.beginPath();
-      ctx.rect(cardX, cardY, cardW, cardH);
+      ctx.rect(cardX + rumble, cardY, cardW, cardH);
       ctx.clip();
       
-      // Scroll strip from depth tier to tier + 1
+      // 3. Scroll diorama strip smoothly from depth tier to tier + 1
       const fromY = (world.tier - 1) * 120 + 60;
       const toY = Math.min(660, world.tier * 120 + 60);
-      const scrollY = fromY + (toY - fromY) * (k * k * (3 - 2 * k));
-      drawSprite(ctx, "world/descent_section", 0, cardX + cardW / 2, cardY + cardH / 2 + (360 - scrollY));
+      const smoothK = k * k * (3 - 2 * k);
+      const scrollY = fromY + (toY - fromY) * smoothK;
+      drawSprite(ctx, "world/descent_section", 0, cardX + cardW / 2 + rumble, cardY + cardH / 2 + (360 - scrollY));
+
+      // 4. Industrial Diving Capsule / Rig descending in central shaft
+      const cx = cardX + cardW / 2 + rumble, cy = cardY + cardH / 2;
+      
+      // Steel suspension cable leading up
+      ctx.strokeStyle = "#9A96BE";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, cardY);
+      ctx.lineTo(cx, cy - 14);
+      ctx.stroke();
+
+      // Downward conical floodlight beam
+      const flicker = (world.tier >= 4 && Math.sin(world.t * 22) > 0.82) ? 0.2 : 1;
+      const beamA = 0.22 * flicker;
+      const beamGrad = ctx.createLinearGradient(cx, cy + 14, cx, cy + 70);
+      beamGrad.addColorStop(0, `rgba(124, 245, 208, ${beamA})`);
+      beamGrad.addColorStop(1, "rgba(124, 245, 208, 0)");
+      ctx.fillStyle = beamGrad;
+      ctx.beginPath();
+      ctx.moveTo(cx - 4, cy + 14);
+      ctx.lineTo(cx + 4, cy + 14);
+      ctx.lineTo(cx + 26, cy + 68);
+      ctx.lineTo(cx - 26, cy + 68);
+      ctx.closePath();
+      ctx.fill();
+
+      // Welded cage frame & interior diver
+      ctx.fillStyle = "#16143A";
+      ctx.fillRect(cx - 10, cy - 12, 20, 24);
+      ctx.strokeStyle = PALETTE.world.edge;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(cx - 10, cy - 12, 20, 24);
+      
+      // Glowing diver visor
+      ctx.fillStyle = "#7CF5D0";
+      ctx.fillRect(cx - 5, cy - 4, 10, 5);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(cx - 2, cy - 3, 2, 2);
+
+      // Capsule base plate & floodlight
+      ctx.fillStyle = "#464B78";
+      ctx.fillRect(cx - 11, cy + 12, 22, 3);
+      ctx.fillStyle = flicker < 0.5 ? "#5BE38A" : "#FFFFFF";
+      ctx.fillRect(cx - 4, cy + 13, 8, 2);
+
+      // Faint aeration bubbles around capsule
+      for (let b = 0; b < 3; b++) {
+        const bt = (world.t * 2.5 + b * 0.33) % 1;
+        const bx = cx - 8 + b * 8 + Math.sin(world.t * 4 + b) * 2;
+        const by = cy + 10 - bt * 36;
+        ctx.fillStyle = "rgba(159, 232, 255, 0.45)";
+        ctx.fillRect(bx, by, 1.5, 1.5);
+      }
+
+      // 5. Vertical Depth Gauge Track on right side of card
+      const gaugeX = cardX + cardW - 7 + rumble;
+      ctx.strokeStyle = "#232055";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(gaugeX, cardY + 10);
+      ctx.lineTo(gaugeX, cardY + cardH - 10);
+      ctx.stroke();
+
+      for (let pi = 1; pi <= 6; pi++) {
+        const py = cardY + 14 + Math.round((pi - 1) * (cardH - 28) / 5);
+        ctx.fillStyle = (pi <= world.tier + 1) ? "#7CF5D0" : "#2F2B6B";
+        ctx.fillRect(gaugeX - 3, py - 2, 6, 4);
+      }
+      const curPipY = cardY + 14 + Math.round(((world.tier - 1) + smoothK) * (cardH - 28) / 5);
+      ctx.fillStyle = "#FFB36B";
+      ctx.beginPath();
+      ctx.moveTo(gaugeX - 6, curPipY);
+      ctx.lineTo(gaugeX - 1, curPipY - 3);
+      ctx.lineTo(gaugeX - 1, curPipY + 3);
+      ctx.closePath();
+      ctx.fill();
+
+      // 6. Subtle CCTV scanline pass
+      ctx.fillStyle = "rgba(0, 0, 0, 0.12)";
+      for (let sy = cardY; sy < cardY + cardH; sy += 3) {
+        ctx.fillRect(cardX + rumble, sy, cardW, 1);
+      }
+
+      ctx.restore(); // end clip
+
+      // 7. Status Telemetry Footer Bar below card
+      ctx.fillStyle = PALETTE.world.abyss;
+      ctx.fillRect(cardX - 4 + rumble, cardY + cardH + 8, cardW + 8, 22);
+      ctx.strokeStyle = PALETTE.world.base;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(cardX - 4 + rumble, cardY + cardH + 8, cardW + 8, 22);
+
+      const statusA = (world.tier >= 3 && Math.sin(world.t * 8) > 0) ? 0.6 : 1.0;
+      ctx.save();
+      ctx.font = font(11);
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.globalAlpha = statusA;
+      outlined(ctx, sec.status, cardX + cardW / 2 + rumble, cardY + cardH + 19, sec.col, 11);
       ctx.restore();
+
+      ctx.restore(); // end card
     }
-    stamp(ctx, text.big, HUD_H * 0.25, 40, age, cue.total);
+    stamp(ctx, text.big, HUD_H * 0.17, 34, age, cue.total);
     return;
   }
   ctx.save();
