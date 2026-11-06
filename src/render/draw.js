@@ -1504,9 +1504,11 @@ export function drawWarden(ctx, world, layer) {
     for (const sp of w.spots) {
       ctx.setLineDash([4, 4]); ctx.globalAlpha = 0.4 + 0.5 * k; ctx.lineWidth = 2;
       circle(ctx, sp.x, sp.y, K.plateLanding + 12 * (1 - k)); ctx.stroke(); ctx.setLineDash([]);
-      if (fly > 0) { // placeholder plate in flight (art hook boss/warden_plate): boss to spot on a hop
+      if (fly > 0) { // plate in flight (art hook boss/warden_plate): boss to spot on a hop
         const x = e.x + (sp.x - e.x) * fly, y = e.y + (sp.y - e.y) * fly - Math.sin(fly * Math.PI) * 40;
-        ctx.globalAlpha = 1; ctx.fillStyle = PROP_DEFS.plate.colour; ctx.fillRect(x - 6, y - 6, 12, 12); ctx.fillStyle = PALETTE.danger;
+        if (!drawSprite(ctx, "boss/warden_plate", 0, x, y, { scale: PROP_DEFS.plate.scale })) {
+          ctx.globalAlpha = 1; ctx.fillStyle = PROP_DEFS.plate.colour; ctx.fillRect(x - 6, y - 6, 12, 12); ctx.fillStyle = PALETTE.danger;
+        }
       }
     }
   } else if (layer === "floor" && w.phase === "pound") {

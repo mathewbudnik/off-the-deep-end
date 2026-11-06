@@ -3615,6 +3615,57 @@
         32
       ],
       "fps": 8
+    },
+    "mutants/boss_warden_bash.png": {
+      "file": "mutants/boss_warden_bash.png",
+      "name": "The Warden Close Shield Bash Swipe",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "anchor": [
+        32,
+        34
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "mutants/boss_warden_toss.png": {
+      "file": "mutants/boss_warden_toss.png",
+      "name": "The Warden Far Plate Toss",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "anchor": [
+        32,
+        34
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "boss/warden_plate.png": {
+      "file": "boss/warden_plate.png",
+      "name": "The Warden Armor Plate Cover Prop",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        24
+      ],
+      "fps": 1
+    },
+    "boss/warden_plate_break.png": {
+      "file": "boss/warden_plate_break.png",
+      "name": "The Warden Armor Plate Shatter Debris",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 6,
+      "anchor": [
+        16,
+        24
+      ],
+      "fps": 12,
+      "loop": false
     }
   }
 }
