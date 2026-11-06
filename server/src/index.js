@@ -1,7 +1,7 @@
 // Daily board Worker entry. Route modules import { route, json } from './router.js' and register on import;
 // add their side-effect imports below (before use), never import from this file.
 import { handle } from './router.js';
-// import './accounts.js';  // later tasks: accounts, runs, checks, board, admin
+import './accounts.js';  // later tasks: runs, checks, board, admin
 
 export { handle };
 export default { fetch: (request, env) => handle(request, env) };
