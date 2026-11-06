@@ -18,11 +18,12 @@ const positionOf = async (env, day, tier, killed, tiebreak) => 1 + (await env.DB
 
 route('GET', '/days/:day/rank', async ({ env, params, url }) => {
   const q = url.searchParams;
+  // Clients must send tiebreak exactly as stored (String(x), round-trippable), not rounded, or ties compare wrong.
   const [tier, killed, tiebreak] = ['tier', 'killed', 'tiebreak'].map((k) => (q.get(k) ?? '').trim() === '' ? NaN : Number(q.get(k)));
   if (!Number.isInteger(tier) || !Number.isInteger(killed) || !Number.isFinite(tiebreak)) return invalid();
   const total = (await env.DB.prepare(`SELECT COUNT(*) AS n FROM runs r WHERE r.day = ? AND ${COUNTED}`).bind(params.day).first()).n;
   if (total === 0) return { percentile: null, position: 1, total: 0, top: null };
-  const position = await positionOf(env, params.day, tier, killed, tiebreak);
+  const position = Math.min(await positionOf(env, params.day, tier, killed, tiebreak), total);  // the queries can straddle a write
   const t = await env.DB.prepare(
     `SELECT a.username, r.tier, r.time_alive, r.killed FROM runs r JOIN accounts a ON a.id = r.account_id
      WHERE r.day = ? AND ${COUNTED} ORDER BY r.tier DESC, r.killed DESC, r.tiebreak DESC LIMIT 1`).bind(params.day).first();
@@ -36,9 +37,16 @@ route('GET', '/days/:day/board', async ({ env, params, url }) => {
   const raw = Number(url.searchParams.get('limit'));
   const limit = url.searchParams.get('limit') === null || !Number.isFinite(raw) ? 50 : Math.min(100, Math.max(1, Math.trunc(raw)));
   const { results } = await env.DB.prepare(
-    `SELECT a.username, r.tier, r.killed, r.time_alive, r.clear_time, r.build FROM runs r JOIN accounts a ON a.id = r.account_id
+    `SELECT a.username, r.tier, r.killed, r.tiebreak, r.time_alive, r.clear_time, r.build FROM runs r JOIN accounts a ON a.id = r.account_id
      WHERE r.day = ? AND ${COUNTED} ORDER BY r.tier DESC, r.killed DESC, r.tiebreak DESC, r.id LIMIT ?`).bind(params.day, limit).all();
-  return results.map((r, i) => rowOf(r, i + 1));
+  // Competition ranking, matching /rank: rows are sorted best first, so a row's position is 1 + the rows before it unless it ties the previous row.
+  let pos = 0, prev = null;
+  return results.map((r, i) => {
+    const same = prev && prev.tier === r.tier && prev.killed === r.killed && prev.tiebreak === r.tiebreak;
+    if (!same) pos = i + 1;
+    prev = r;
+    return rowOf(r, pos);
+  });
 });
 
 route('GET', '/players', async ({ env, url }) => {

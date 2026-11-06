@@ -138,3 +138,19 @@ test('a run ticketed before midnight ET and finished after still ranks on its ti
   assert.deepEqual(rows.map((r) => [r.username, r.tier]), [['Mat', 3]]);
   assert.deepEqual(await (await get(e, '/days/2026-11-06/board')).json(), []);
 });
+
+test('tied runs share one position across the board, rank and player-day views', async () => {
+  const e = env();
+  await seed(e, 'Above', { tier: 5, tiebreak: 90 });
+  await seed(e, 'TieA', { tier: 4, tiebreak: 50.5 });
+  await seed(e, 'TieB', { tier: 4, tiebreak: 50.5 });
+  await seed(e, 'Below', { tier: 3, tiebreak: 10 });
+  const rows = await (await get(e, `/days/${DAY}/board`)).json();
+  assert.deepEqual(rows.map((r) => [r.username, r.position]).sort(), [['Above', 1], ['Below', 4], ['TieA', 2], ['TieB', 2]]);
+  for (const r of rows) {
+    const p = await (await get(e, `/players/${r.username}/days/${DAY}`)).json();
+    assert.equal(p.position, r.position, r.username);
+    const rk = await (await get(e, `/days/${DAY}/rank?tier=${r.tier}&killed=${+r.killed}&tiebreak=${r.timeAlive}`)).json();
+    assert.equal(rk.position, r.position, r.username);
+  }
+});
