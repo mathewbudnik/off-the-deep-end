@@ -71,7 +71,7 @@ function atan(x) {
   const z = a * a, w = z * z;
   const s1 = z * (aT[0] + w * (aT[2] + w * (aT[4] + w * (aT[6] + w * (aT[8] + w * aT[10])))));
   const s2 = w * (aT[1] + w * (aT[3] + w * (aT[5] + w * (aT[7] + w * aT[9]))));
-  if (id < 0) return a - a * (s1 + s2);
+  if (id < 0) return neg ? -(a - a * (s1 + s2)) : a - a * (s1 + s2);
   const r = atanhi[id] - ((a * (s1 + s2) - atanlo[id]) - a);
   return neg ? -r : r;
 }
