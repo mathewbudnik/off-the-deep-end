@@ -6,7 +6,7 @@
 import { boardDayKey } from "./clock.js";
 import { BOARD_URL } from "./board-config.js";
 import { createBoardClient } from "./board.js";
-import { askTicket, trackRankedRun } from "./ranked.js";
+import { askTicket, reloadOnce, trackRankedRun } from "./ranked.js";
 import { createGame } from "./game.js";
 import { SIM_VERSION } from "./sim-version.js";
 import { encodeLog, recordGame } from "./runlog.js";
@@ -20,6 +20,8 @@ import { createPerf, perfFrame, perfStats } from "./render/perf.js";
 import { REACTIONS } from "./reactions.js";
 import { showLab, showReel, ensureStyle, h, applyUiArt } from "./ui/lab.js";
 import { showResult } from "./ui/result.js";
+import { resultRankLine, showBoard } from "./ui/board.js";
+import { showClaim } from "./ui/claim.js";
 import { shareCard } from "./ui/sharecard.js";
 import { homeModel, showHome } from "./ui/home.js";
 import { streak } from "./journey.js";
@@ -193,7 +195,7 @@ function resize() {
 window.addEventListener("resize", resize);
 
 // ---- screens: shown whenever the game state (or the lab view in front of it) changes ----
-// labView: "intake" | "howto" | "home" | "report" | "stats" | "archive" | null. A first launch opens the intake form before home. Home sits in front of the briefing before the dive and of the locked state after it.
+// labView: "intake" | "howto" | "home" | "report" | "stats" | "archive" | "board" | null. A first launch opens the intake form before home. Home sits in front of the briefing before the dive and of the locked state after it.
 let shown = null, screen = null;
 let archiveTab = "reactions";
 let labView = practice || tutorial ? null : !lab.getProfile().onboarded && game.state === "briefing" ? "intake" : game.state === "briefing" || game.state === "locked" ? "home" : null;
@@ -225,6 +227,8 @@ function sync() {
     screen = showStats(ui, statsModel(storage.history(), key, storage.getProfile().subject), { onLab: goHome, onShare: game.result ? transmit : null, onNotebook: () => { labView = "archive"; sync(); } });
   } else if (shown === "archive") {
     screen = showArchive(ui, archiveModel(storage.discoveries(), archiveTab, rarity), { onTab: (t) => { archiveTab = t; shown = null; sync(); }, onBack: () => { labView = "home"; sync(); } });
+  } else if (shown === "board") {
+    screen = openBoard();
   } else if (shown === "report") {
     screen = showReport();
   } else if (shown === "briefing") {
@@ -267,7 +271,7 @@ function showReport() {
   const p = lab.getProfile();
   if (practice || boardPractice) return showResult(ui, game.result, { subject: p.subject, signature: p.signature, transmit: false, onBack: toLab });
   return showResult(ui, game.result, { subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, share: transmit, onReset, onBack: () => { labView = "home"; sync(); },
-    streakDays: streak(storage.history(), key) });
+    streakDays: streak(storage.history(), key), ...rankProps() });
 }
 
 function showLabHome() {
@@ -283,33 +287,44 @@ function showLabHome() {
     onNotebook: () => { labView = "archive"; sync(); },
     onHowTo: toTutorial, // replays the orientation tank
     onPractice: () => { location.href = `${location.pathname}?${sim ? "sim&" : ""}practice=${practiceKey(Math.random)}`; },
-    onTransmit: transmit,
+    onTransmit: transmit, onBoard: client ? () => { labView = "board"; sync(); } : undefined,
     todayKey: key, onDayRollover: () => location.reload(),
   });
 }
 
 // DIVE with a claimed account asks for today's ticket (src/ranked.js; at most 3 s, then the run plays unranked). A ticket ranks the run;
 // "practice" (today's ranked run is already spent on the board) plays today's seed unranked on in-memory storage, so the local attempt is untouched.
-let boardPractice = false, asking = false;
+let boardPractice = false, asking = false, rankedRunId = null;
 async function diveAsked(go) {
   if (!client?.account() || game.state !== "briefing") return go();
   if (asking) return;
   asking = true;
   const t = await askTicket(client);
   asking = false;
-  if ((t?.reload || (t?.runId && t.day !== key)) && reloadOnce()) { location.reload(); return; } // a new sim or a new day: this page is stale
+  if ((t?.reload || (t?.runId && t.day !== key)) && reloadOnce(sessionStorageOrNull(), `${SIM_VERSION}|${key}`)) { location.reload(); return; } // a new sim or a new day: this page is stale
   if (t?.practice) { game = createGame(key, createStorage(), { firstMeet: game.day.firstMeet }); boardPractice = true; practiceTag(); }
-  else if (t?.runId) trackRankedRun({ game, rec, client, runId: t.runId });
+  else if (t?.runId) { rankedRunId = t.runId; trackRankedRun({ game, rec, client, runId: t.runId }); }
   go();
 }
-// True the first time per (sim, day) in this tab: a reload that lands on the same build again (the Worker not yet on it) plays unranked.
-function reloadOnce() {
-  const mark = `${SIM_VERSION}|${key}`;
-  try {
-    if (sessionStorage.getItem("dailylab:board-reload") === mark) return false;
-    sessionStorage.setItem("dailylab:board-reload", mark);
-  } catch { /* no session storage: still reload once */ }
-  return true;
+function sessionStorageOrNull() { try { return sessionStorage; } catch { return null; } } // blocked: reloadOnce is false, play unranked
+
+// The result's rank line (a guest sees what the run would have placed, with a Claim a name button) and the board page.
+function rankProps() {
+  if (!client || !game.result) return {};
+  return { rankLine: resultRankLine(client, game.result, rankedRunId), onClaim: client.account() ? null : (done) => openClaim(done) };
+}
+function openClaim(done) {
+  showClaim(ui, (name) => client.claim(name), (claimed) => { if (claimed) done?.(); });
+}
+function openBoard() {
+  const view = showBoard(ui, { rows: null, onBack: () => { labView = "home"; sync(); },
+    onSearch: (q) => client.search(q), onPlayer: (name) => client.player(name, key) });
+  const me = client.account()?.username;
+  client.board(key, 50).then(async (rows) => {
+    const mine = me ? rows?.find((r) => r.username === me) ?? await client.player(me, key) : null;
+    view.set({ rows, mine, failed: !rows });
+  });
+  return view;
 }
 
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

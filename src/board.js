@@ -150,6 +150,11 @@ export function createBoardClient({ base, fetch, store }) {
       return r && r.status === 200 ? r.data : null;
     },
 
+    async player(name, day) {
+      const r = await call("GET", `/players/${encodeURIComponent(name)}/days/${encodeURIComponent(day)}`, null, false);
+      return r && r.status === 200 ? r.data : null;
+    },
+
     async search(q) {
       const r = await call("GET", `/players?q=${encodeURIComponent(q)}`, null, false);
       return r && r.status === 200 ? r.data : null;

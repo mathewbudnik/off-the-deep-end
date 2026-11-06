@@ -213,3 +213,16 @@ test("claim resolves failed when crypto throws; rank resolves null for a bad key
   assert.equal(await client.rank("d", null), null);
   assert.equal(await client.rank("d", undefined), null);
 });
+
+test("player(name, day) is one player's row for the day, or null when none or offline", async () => {
+  const row = { position: 7, username: "Mat", tier: 6, killed: true, timeAlive: 300, clearTime: 250, build: {} };
+  let status = 200;
+  const fetch = fakeFetch((c) => (status === 200 ? reply(200, row) : status === 0 ? Promise.reject(new Error("off")) : reply(status, { error: "not_found" })));
+  const client = createBoardClient({ base: BASE, fetch, store: memStore() });
+  assert.deepEqual(await client.player("Mat", "2026-11-05"), row);
+  assert.equal(fetch.calls[0].url, "/players/Mat/days/2026-11-05");
+  status = 404;
+  assert.equal(await client.player("Ghost", "2026-11-05"), null);
+  status = 0;
+  assert.equal(await client.player("Mat", "2026-11-05"), null);
+});

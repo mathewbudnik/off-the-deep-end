@@ -105,7 +105,7 @@ function diver(weapon) {
   return d;
 }
 
-// handlers: { weapon, todayKey, onDive, onNotebook, onStats, onPractice, onHowTo, onTransmit, onOpenFile, onDayRollover, printFile }
+// handlers: { weapon, todayKey, onDive, onNotebook, onStats, onPractice, onHowTo, onTransmit, onOpenFile, onDayRollover, printFile, onBoard? }
 export function showHome(root, model, h = {}) {
   ensureCss();
   const m = model;
@@ -130,6 +130,13 @@ export function showHome(root, model, h = {}) {
   place(hit(m.after ? "Practice tank" : "Practice tank, opens after today's dive", h.onPractice, { disabled: !m.after }), { x: 318, y: 426, w: 68, h: 168 });
   place(el("div", "", "PRACTICE", `${stencil};text-align:center;font-size:12px;letter-spacing:.06em;color:#F4E04D;opacity:${m.after ? 0.85 : 0.5}`), { x: 300, y: 404, w: 100 });
   if (!m.after) place(el("div", "", "after today's dive", `${hand};text-align:center;font-size:12px;line-height:12px;color:#F4E04D;opacity:.7`), { x: 314, y: 422, w: 76 });
+
+  if (h.onBoard) { // the daily board's page; only offered with the board on
+    const b = el("button", "", "board", `${type};padding:0 14px;height:44px;background:transparent;border:0;color:#C9B8FF;font-size:15px;text-decoration:underline;opacity:.85`);
+    b.setAttribute("aria-label", "Daily board");
+    b.addEventListener("click", h.onBoard);
+    place(b, { x: 6, y: 14 });
+  }
 
   // Both states watch the calendar: after the dive the countdown runs; before it, DIVE must never start yesterday's dive.
   let clock = null, rolled = false;

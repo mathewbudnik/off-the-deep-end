@@ -80,3 +80,15 @@ test("askTicket gives up after the wait and resolves null", async () => {
   assert.deepEqual(await askTicket({ startRun: async () => ({ runId: "r", day: "d" }) }), { runId: "r", day: "d" });
 });
 
+
+test("reloadOnce: true the first time per mark, false after, and false when session storage throws", async () => {
+  const { reloadOnce } = await import("../src/ranked.js");
+  const m = new Map();
+  const store = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
+  assert.equal(reloadOnce(store, "a|d1"), true);
+  assert.equal(reloadOnce(store, "a|d1"), false);
+  assert.equal(reloadOnce(store, "a|d2"), true);
+  const blocked = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
+  assert.equal(reloadOnce(blocked, "a|d1"), false);
+  assert.equal(reloadOnce(undefined, "a|d1"), false);
+});

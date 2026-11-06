@@ -41,3 +41,13 @@ export function trackRankedRun({ game, rec, client, runId }) {
     game[m] = (...args) => { const r = call(...args); check(); return r; };
   }
 }
+
+// True the first time per mark in this tab (main.js passes sim|day): a reload that lands on the same build again plays unranked.
+// With no usable session storage it is false too, so a browser that blocks it never reloads on every DIVE.
+export function reloadOnce(store, mark) {
+  try {
+    if (store.getItem("dailylab:board-reload") === mark) return false;
+    store.setItem("dailylab:board-reload", mark);
+    return true;
+  } catch { return false; }
+}
