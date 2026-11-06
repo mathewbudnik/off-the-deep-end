@@ -70,6 +70,9 @@
 //       easier: synergy 28.5%, median 196 s (a boss roots while it winds up, so it chases less). BOSS_HP_MULT 5.6 broke the
 //       6-10 augments bound (median 11: a longer boss fight drops more pods). Final 5.2 -> 5.4: random 6.7% / firstCard
 //       19.6% / synergy 26.7%, median clear 203 s, augments in bounds.
+//   Breach spawns (C-04) + boss movesets (M2-M5), measured together on 540 runs per seed set (seeds 1-6, 7-12, 13-18): the
+//       merge sat at 210.8 / 210.9 / 212.9 s median clear (each alone was under 210). BOSS_HP_MULT 5.4 -> 5.2: synergy 29.3 /
+//       28.3 / 27.6%, random 7.8 / 10.2 / 8.0%, median clear 208.7 / 206.7 / 209.0 s, augments 10. 5.3 and 5.0 each broke a bound on one set.
 // Waves: tier plans, boss waves and endless pressure. Pure data plus rate functions.
 //
 // Shapes (documented decision):
