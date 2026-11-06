@@ -121,6 +121,16 @@ export function fxEvents(fx, world) {
     }
   }
   if (ev.pod) ev.pod.length = 0;
+  for (const e of ev.grate ?? []) { // C-04: the grate blows open; the sprite (A-05) is drawn from world.holes, this is the water and silt
+    if (e.kind !== "burst" || !okXY(e)) continue;
+    push(fx.blasts, { kind: "shock", x: e.x, y: e.y, r: 30, colour: PALETTE.world.sheen, age: 0, life: BLAST_LIFE }, CAPS.blasts);
+    for (let i = 0; i < (fx.low ? 3 : 8); i++) {
+      const a = (i / 8) * TAU + fx.rng() * 0.5, sp = 40 + fx.rng() * 50;
+      push(fx.parts, { x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 30, age: 0, life: 0.45, r: 1.5 + fx.rng() * 1.5, colour: i % 2 ? PALETTE.world.sheen : PALETTE.world.edge }, CAPS.parts);
+    }
+    scatter(fx, e.x, e.y, 40, 110);
+  }
+  if (ev.grate) ev.grate.length = 0;
   // A crit throws CRIT_SPARKS gold sparks off the target (item design §4.3 system 1: crit → gold flare; Lucky Tooth's row).
   // The damage events stay for main.js (numbers), so only read them here. None in reduced-effects mode: the CRIT! number is enough.
   if (!fx.low) for (const d of ev.damage ?? []) {

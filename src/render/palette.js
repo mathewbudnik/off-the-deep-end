@@ -13,6 +13,7 @@ export const PALETTE = {
   element: { plasma: "#FF8A1A", radiation: "#A8FF3E", nanites: "#C06BFF", cryo: "#7FE6FF", gravity: "#4D7BFF" }, // Borderlands-bright element colours (pips, numbers)
   status: { rupture: "#C2183A", toxin: "#A8FF3E" }, // status buildup meters (status.js): rupture red; toxin is Radiation green
   ink: "#07060F", // near-black comic outline
+  water: "#9FE8FF", // pale water: bubbles and spray streaks only (the shield bubble, spawn grates)
   loot: { common: "#F4F1E8", rare: "#3EC1FF", prismatic: "#B05CFF", mythic: "#FF9F1A" }, // rarity colours
   crit: "#FFE03A",
   done: "#5BE38A", missed: "#9A98B0", // event end stamps: green DONE, grey MISSED

@@ -59,7 +59,7 @@ export function shakeOffset(shake, now, rng) {
 
 // World art plan C-01: a pod tearing through the wall stops the frame and shakes hard; its landing thumps. {shake, freeze} from
 // world.events.pod (either may be null). The warning itself is sound and light only.
-export const POD_FEEL = { breach: { amp: 5, dur: 0.3, freeze: 0.08 }, land: { amp: 3, dur: 0.2 } };
+export const POD_FEEL = { breach: { amp: 5, dur: 0.3, freeze: 0.08 }, land: { amp: 3, dur: 0.2 }, burst: { amp: 2, dur: 0.15 } }; // burst: a spawn grate blowing open (world.events.grate, C-04)
 export function podFeel(events) {
   let shake = null, freeze = 0;
   for (const e of events ?? []) {

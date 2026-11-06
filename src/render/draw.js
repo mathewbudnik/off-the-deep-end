@@ -11,6 +11,7 @@ import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER, BUILD_END, BOSS_AT, phaseAt } fr
 import { formatTime } from "../ui/lab.js";
 import { CHALLENGE_DEFS, EVENT_MAX } from "../challenges.js";
 import { POD, podPos, BREACH_WARN, ARRIVE_SECONDS } from "../pods.js";
+import { GRATE } from "../grates.js";
 import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
 import { STATUS_KINDS, meterFrac } from "../status.js";
 import { buildElements } from "../combat.js";
@@ -361,6 +362,39 @@ function drawSirens(ctx, pod, t, k) {
     ctx.lineTo(ox + Math.cos(a + SIREN.spread) * SIREN.reach, oy + Math.sin(a + SIREN.spread) * SIREN.reach);
     ctx.closePath(); ctx.fill();
   }
+}
+
+// Spawn grates (C-04): the opened holes stay for the floor (A-05, which ends on the open hole), and the grate about to blow bulges
+// across its alert (A-04, paced by the alert, not the sheet's fps) with silt and bubbles rising through its bars. No markers: the floor is the tell.
+// GRATE_SCALE: the art is 20 x 16 units, small on a phone; the alert has to read on its own (world art plan A-04). Bubbles are PALETTE.water,
+// the pale blue A-05 allows for streaks, so they lift off the dark floor; silt stays in the world's own blue.
+const GRATE_BUBBLES = 9, GRATE_SCALE = 1.4;
+function drawGrates(ctx, world) {
+  const burst = getSheet("world/spawn_grate_burst"), bulge = getSheet("world/spawn_grate_bulge");
+  ctx.globalAlpha = 1;
+  for (const h of world.holes) {
+    if (!(burst && drawSprite(ctx, "world/spawn_grate_burst", frameAt(burst, world.t - h.at), h.x, h.y, { scale: GRATE_SCALE }))) {
+      ctx.fillStyle = PALETTE.world.abyss; ctx.strokeStyle = PALETTE.world.sheen; ctx.lineWidth = 1.5;
+      ctx.fillRect(h.x - 9, h.y - 9, 18, 18); ctx.strokeRect(h.x - 9, h.y - 9, 18, 18);
+    }
+  }
+  const g = world.grate;
+  if (!g) return;
+  const k = Math.min(1, g.t / GRATE.alert), jig = Math.sin(world.t * 70) * 1.2 * k;
+  ctx.globalAlpha = 0.25 + 0.45 * k; ctx.fillStyle = PALETTE.world.abyss; // the floor around it darkens as the water under it rises
+  ctx.save(); ctx.translate(g.x, g.y + 2); ctx.scale(1, 0.7); circle(ctx, 0, 0, 16 + 6 * k); ctx.fill(); ctx.restore();
+  ctx.globalAlpha = 1;
+  if (!(bulge && drawSprite(ctx, "world/spawn_grate_bulge", Math.min(bulge.frames - 1, Math.floor(k * bulge.frames)), g.x + jig, g.y, { scale: GRATE_SCALE }))) {
+    ctx.fillStyle = PALETTE.world.plate; ctx.strokeStyle = PALETTE.world.sheen; ctx.lineWidth = 1;
+    ctx.fillRect(g.x - 10 + jig, g.y - 8 - 3 * k, 20, 16); ctx.strokeRect(g.x - 10 + jig, g.y - 8 - 3 * k, 20, 16);
+  }
+  for (let i = 0; i < GRATE_BUBBLES; i++) { // rising through the bars, faster and thicker as the alert runs out
+    const u = (world.t * (1.6 + 2 * k) + i / GRATE_BUBBLES) % 1, x = g.x + ((i * 37) % 21) - 10 + Math.sin(world.t * 6 + i) * 1.5;
+    ctx.globalAlpha = (1 - u) * (0.4 + 0.6 * k);
+    ctx.fillStyle = i % 3 ? PALETTE.water : PALETTE.world.sheen; // bubbles, and silt in the world's own blue
+    circle(ctx, x, g.y - 4 - u * (12 + 18 * k), i % 3 ? 1.1 + 0.6 * k : 1.8); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
 }
 
 // Breach frame, paced by the pod rather than the sheet's fps so the whole tear shows: the first half of the sheet (intact, dented)
@@ -1717,6 +1751,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   ctx.beginPath(); ctx.rect(0, 0, ARENA.w, ARENA.h); ctx.clip();
   if (fx) fxDraw(ctx, fx, world, "floor", r);
   drawDepth(ctx, world, cam, view, world.t, bossLight(world));
+  drawGrates(ctx, world);
   drawEffects(ctx, world);
   drawMarkers(ctx, world);
   drawTentacles(ctx, world, "floor");
