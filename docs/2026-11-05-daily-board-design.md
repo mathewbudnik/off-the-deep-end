@@ -60,7 +60,7 @@ browser (game)                         Cloudflare Worker (API)                  
                                         nightly job after rollover: replay the day's top runs ─> verified | rejected
 ```
 
-- **Ticket at DIVE.** The server issues the ticket. A second ticket for the same account on the same day is refused, so the second run plays today's seed unranked, as scouting. *(My call. Scouting is allowed, so a guest who claims a name later that day still gets a ranked run, as long as they haven't used one.)*
+- **Ticket at DIVE.** The server issues the ticket. A second ticket for the same account on the same day is refused, so the second run plays today's seed unranked, as scouting. *(My call.)* A guest who claims a name after playing ranks from tomorrow, matching the "Claim a name to rank tomorrow" line Mathew approved.
 - **Stale tabs.** The ticket request carries the client's sim version. If it isn't today's, the server refuses the ticket and the client reloads *before* the dive starts. An honest run is never rejected for being on an old version. *(My call.)*
 - **Checkpoints.** One is sent when each floor ends, and one every endless floor. Each carries the input log since the last checkpoint, so every run can be replayed up to its last checkpoint.
   - An abandoned run ranks at its last checkpoint's depth and time, and its replay is checked up to that point.
@@ -158,7 +158,7 @@ The audit tests both headless and closes whichever one holds. The board needs it
 - Worker routes and the D1 schema details, the compression format, and the nightly job (Cron Trigger or Queue).
 - How a request is signed with the device secret.
 - The board page's layout. It reuses the lab UI (`src/ui/lab.js`).
-- **Cost:** replays need more than the free plan's 10 ms of CPU per request. The Workers Paid plan ($5/month) allows up to 5 minutes ([limits](https://developers.cloudflare.com/workers/platform/limits/), [pricing](https://developers.cloudflare.com/workers/platform/pricing/)). D1's free tier is enough at launch. *(My call: Paid plan for the replay job. The alternative is Mathew running the replays locally with a Node tool.)*
+- **Cost:** replays need more than the free plan's 10 ms of CPU per request. The Workers Paid plan ($5/month) allows up to 5 minutes ([limits](https://developers.cloudflare.com/workers/platform/limits/), [pricing](https://developers.cloudflare.com/workers/platform/pricing/)). D1's free tier is enough at launch. *Plan (2026-11-05): the nightly replay runs in a GitHub Action in Node instead. It checks out each day's sim commit (tag `sim-<version>`), so it has no CPU cap, and the Worker never keeps old sim builds. Free plans cover launch.*
 
 ## 11. Gate
 - `node --test` passes, and `node tools/verify_build.mjs` prints "ALL GATES PASSED".
