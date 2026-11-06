@@ -35,7 +35,7 @@
 import { ELEMENTS } from "./elements.js";
 import { rngFor } from "./rng.js";
 import { buildStats } from "./augments.js";
-import { onDash, onDashThrough, onDashTrailStep, resolveHit, applyDamage, tickEffects } from "./combat.js";
+import { onDash, onDashThrough, onDashTrailStep, dashesThrough, resolveHit, applyDamage, tickEffects } from "./combat.js";
 import { BASE_SHOT, WEAPONS, composeShotSpec, splitShotSpec, rangeMult } from "./shots.js";
 import { PROP_DEFS, propSchedule } from "./props.js";
 import { podOffers, rewardOffers } from "./offers.js";
@@ -60,7 +60,11 @@ export const SPAWN_HALF = { w: VIEW.w / 2 + SPAWN_MARGIN, h: VIEW_MAX.h / 2 + SP
 const EVENT_CAP = 300, EVENT_CAP_SMALL = 64, KILL_LOG_CAP = 64;
 const PLAYER_HURT = 9, PLAYER_PUSH = 8, ENEMY_SHOT_SPEED = 180;
 const SHOT_MARGIN = 32, MAX_COLLISIONS_PER_STEP = 32, MAX_PLAYER_SHOTS = 512;
-const DASH_TIME = 0.18, DASH_SPEED = 3.2, IFRAMES = 0.3;
+const DASH_TIME = 0.18, DASH_SPEED = 3.2;
+// A dash is invulnerable for DASH_IFRAMES. A build with a dash-through item (combat.js dashesThrough) gets DASH_THROUGH_IFRAMES, so it can
+// ram a crowd and swim clear (Mathew 2026-11-05: the items asked for it, the short window punished it). Keep it under the dash cooldown
+// (1.07 s at best), or chained dashes never end and endless has no floor.
+export const DASH_IFRAMES = 0.3, DASH_THROUGH_IFRAMES = 0.5;
 export const BITE_SPEED = 5, BITE_REST = 0.15; // swarmer snap bite (Gemini 2026-11-03): x walking speed for its 0.16 s strike; rest before the next windup (was 0.65, then 0.25; see SLASH_REACH)
 export const SLASH_REACH = 6, SLASH_SPEED = 3; // runner slash (Gemini 2026-11-04): starts and lands this far past touch, so the claws hit where they flash, and lunges at SLASH_SPEED x walking speed for its 0.16 s strike. With BITE_REST 0.15 these hold the synergy bound after the slash merge (32% without, 28% with)
 export const MELEE_WINDUP = 0.20; // swarmer bite tell, in seconds (the draw reads it for the windup ring)
@@ -339,7 +343,7 @@ function movePlayer(world, dt, input) {
   world.dashT = Math.max(0, world.dashT - dt);
   world.iframes = Math.max(0, world.iframes - dt);
   if (input.dash && !world.prevDash && world.dashT <= 0) {
-    world.dashT = stats.dashCd; world.dashLeft = DASH_TIME; world.iframes = Math.max(world.iframes, IFRAMES);
+    world.dashT = stats.dashCd; world.dashLeft = DASH_TIME; world.iframes = Math.max(world.iframes, dashesThrough(world.owned) ? DASH_THROUGH_IFRAMES : DASH_IFRAMES);
     world.dashCount++;
     world.events.dash.push({ x: p.x, y: p.y, dx: world.moveFacing[0], dy: world.moveFacing[1] });
     world.dashHits = new Set();

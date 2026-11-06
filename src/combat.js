@@ -363,6 +363,8 @@ export function onDashTrailStep(world, x, y) {
 // fits the balance bounds (median items 6-10, synergy clear <= 30%); tune this one number, not the per-item multipliers.
 export const DASH_THROUGH_SCALE = 0.25;
 export const TRAIL_BURN = 0.15; // a fire-trail zone also burns what it touches, at this share of the zone dps
+// True when the build owns an item that rewards dashing through foes (the effects onDashThrough handles): world.js lengthens its i-frames.
+export const dashesThrough = (owned) => hooksOf(owned, "onDash").some(({ h }) => h.effect === "dashRupture" || h.effect === "shockwave" || h.effect === "trail");
 // The dash passed through `e` (world.js calls this once per foe per dash).
 export function onDashThrough(world, e) {
   const { owned, stats } = world;
