@@ -3459,6 +3459,66 @@
         90,
         360
       ]
+    },
+    "mutants/eel_idle.png": {
+      "file": "mutants/eel_idle.png",
+      "name": "Eel Mutant Idle Hover",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "anchor": [
+        24,
+        24
+      ],
+      "fps": 8
+    },
+    "mutants/eel_move.png": {
+      "file": "mutants/eel_move.png",
+      "name": "Eel Mutant Serpentine Swim",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "anchor": [
+        24,
+        24
+      ],
+      "fps": 8
+    },
+    "mutants/eel_windup.png": {
+      "file": "mutants/eel_windup.png",
+      "name": "Eel Mutant Coil Beam Windup",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "anchor": [
+        24,
+        24
+      ],
+      "fps": 8
+    },
+    "mutants/eel_lunge.png": {
+      "file": "mutants/eel_lunge.png",
+      "name": "Eel Mutant Strike Discharge",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "anchor": [
+        24,
+        24
+      ],
+      "fps": 8
+    },
+    "mutants/eel_flinch.png": {
+      "file": "mutants/eel_flinch.png",
+      "name": "Eel Mutant Impact Flinch",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 2,
+      "anchor": [
+        24,
+        24
+      ],
+      "fps": 10
     }
   }
 }
