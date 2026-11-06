@@ -1,7 +1,8 @@
 // Run log: every call the client made on a game, so a server can replay the run to the same result (the leaderboard's anti-cheat).
 //   recordGame(game, { simVersion, rngSeed? }) -> { log(): RunLog }   wraps the game's methods in place; each call is logged before it runs,
 //     a no-op in the current state included. Pass the same rngSeed the game was created with (the harness does; the live game has none).
-//     A step's dt is rounded to the nearest 1/4096 s and mx, my to the nearest 1/64 (exact in float64, -0 kept), and the rounded values are
+//     A step's dt is rounded to the nearest 1/4096 s (carrying the remainder into the next step, so world time keeps to wall time) and mx, my
+//     to the nearest 1/64 (exact in float64, -0 kept), and the rounded values are
 //     what the real step gets, so the live sim and a replay see the same inputs and the log stays small.
 //   RunLog = { v: 1, key, simVersion, firstMeet, rngSeed?, entries }   Entry = ["s", dt, mx, my, dash] | ["s", dt, null] (a dying step) | ["a", method, arg]
 //   replayLog(log, { untilEntry? }) -> { game, result, hashes }   plays entries [0, untilEntry) on a fresh in-memory storage (never the
@@ -26,8 +27,10 @@ export function recordGame(game, { simVersion, rngSeed } = {}) {
     game[m] = (arg) => { log.entries.push(["a", m, arg ?? null]); return call(arg); };
   }
   const step = game.step;
+  let carry = 0; // true dt total minus quantized total: rounding dt + carry keeps the sum within 1/8192 s of the real one
   game.step = (dt, input) => {
-    const q = snap(dt, DT_STEP);
+    const q = snap(dt + carry, DT_STEP);
+    carry += dt - q;
     if (!input) { log.entries.push(["s", q, null]); return step(q, null); }
     const mx = snap(input.mx, STICK_STEP), my = snap(input.my, STICK_STEP), dash = !!input.dash;
     log.entries.push(["s", q, mx, my, dash]);

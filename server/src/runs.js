@@ -1,10 +1,11 @@
 // Runs: POST /runs/start hands out the one daily ticket (UNIQUE(account_id, day) settles races).
 // POST /runs/:id/checkpoint {seq, tier, killed, timeAlive, clearTime, build, chunk} and POST /runs/:id/finish {seq, result, chunk}:
-// owner only; chunk = base64 of encodeLog for the entries since the previous seq. A checkpoint with a seen seq changes nothing;
-// a finish stores its chunk once and closes the run as passed or rejected (checks.js). The run keeps its ticket's day.
+// owner only; chunk = base64 of encodeLog for the entries since the previous seq. A seen seq with the same bytes changes nothing,
+// with other bytes it is a 409 conflict. A checkpoint that fails the time checks rejects the run; a finish stores its chunk once and
+// closes the run as passed or rejected (checks.js), and a retried finish gets the stored verdict. The run keeps its ticket's day.
 import { route, json } from './router.js';
 import { authed } from './accounts.js';
-import { checkRun } from './checks.js';
+import { checkRun, timeCheck } from './checks.js';
 import { boardDayKey } from '../../src/clock.js';
 import { decodeLog } from '../../src/runlog.js';
 import { rankOf, rankOfResult } from '../../src/rank.js';
@@ -65,8 +66,11 @@ function resultOk(r) {
     && (r.clearTime == null || num(r.clearTime)) && (r.endless == null || tierOk(r.endless.tier));
 }
 
+const verdictOf = (status, reason) => (reason ? { status, reason } : { status });
+
 // Shared by both routes: auth, the body, the owner's open run, and the decoded chunk. Returns { error: Response } or { run, body, bytes }.
-async function openRun({ request, env, params }) {
+// For a finish (retry = true), a run already passed or rejected answers with its stored verdict.
+async function openRun({ request, env, params }, retry = false) {
   const acc = await authed(request, env);
   if (!acc) return { error: json({ error: 'unauthorized' }, 401) };
   let body;
@@ -75,41 +79,50 @@ async function openRun({ request, env, params }) {
     .bind(params.id).first();
   if (!run) return { error: json({ error: 'not_found' }, 404) };
   if (run.account_id !== acc.id) return { error: json({ error: 'forbidden' }, 403) };
+  if (retry && (run.status === 'passed' || run.status === 'rejected')) return { error: json(verdictOf(run.status, run.reason)) };
   if (run.status !== 'started') return { error: json({ error: 'closed' }, 409) };
   const bytes = body && Number.isInteger(body.seq) && body.seq >= 0 ? chunkBytes(body.chunk) : null;
   if (!bytes) return { error: json({ error: 'invalid' }, 400) };
   return { run, body, bytes };
 }
 
-const storeChunk = (env, runId, seq, bytes) =>
-  env.DB.prepare('INSERT OR IGNORE INTO run_chunks (run_id, seq, data) VALUES (?, ?, ?)').bind(runId, seq, bytes).run();
+// Stores the chunk unless its seq is taken: 'new', 'same' (the stored bytes match) or 'conflict'.
+async function storeChunk(env, runId, seq, bytes) {
+  const put = await env.DB.prepare('INSERT OR IGNORE INTO run_chunks (run_id, seq, data) VALUES (?, ?, ?)').bind(runId, seq, bytes).run();
+  if (put.meta.changes) return 'new';
+  const had = new Uint8Array(await env.DB.prepare('SELECT data FROM run_chunks WHERE run_id = ? AND seq = ?').bind(runId, seq).first('data'));
+  return had.length === bytes.length && had.every((b, i) => b === bytes[i]) ? 'same' : 'conflict';
+}
+const conflict = () => json({ error: 'conflict' }, 409);
 
 route('POST', '/runs/:id/checkpoint', async (ctx) => {
   const o = await openRun(ctx);
   if (o.error) return o.error;
-  const { run, body, bytes } = o, { env } = ctx;
+  const { run, body, bytes } = o, { env, now } = ctx;
   const { tier, killed, timeAlive, clearTime, build } = body;
   if (!tierOk(tier) || typeof killed !== 'boolean' || !num(timeAlive) || !(clearTime == null || num(clearTime))
-    || build == null || typeof build !== 'object') return json({ error: 'invalid' }, 400);
+    || build == null || typeof build !== 'object' || (killed && tier === 6 && clearTime == null)) return json({ error: 'invalid' }, 400);
   const put = await storeChunk(env, run.id, body.seq, bytes);
-  if (put.meta.changes === 0) return { ok: true };  // a repeated seq: already stored
+  if (put === 'conflict') return conflict();
+  if (put === 'same') return { ok: true };  // a repeated seq: already stored
   const [t, k, tb] = rankOf({ tier, killed, timeAlive, clearTime });
-  await env.DB.prepare("UPDATE runs SET tier = ?, killed = ?, tiebreak = ?, time_alive = ?, clear_time = ?, build = ? WHERE id = ? AND status = 'started'")
-    .bind(t, k, tb, timeAlive, clearTime ?? null, JSON.stringify(build), run.id).run();
-  return { ok: true };
+  const reason = timeCheck(run, tier, timeAlive, now);
+  await env.DB.prepare("UPDATE runs SET tier = ?, killed = ?, tiebreak = ?, time_alive = ?, clear_time = ?, build = ?, status = ?, reason = ? WHERE id = ? AND status = 'started'")
+    .bind(t, k, tb, timeAlive, clearTime ?? null, JSON.stringify(build), reason ? 'rejected' : 'started', reason, run.id).run();
+  return reason ? { status: 'rejected', reason } : { ok: true };
 });
 
 route('POST', '/runs/:id/finish', async (ctx) => {
-  const o = await openRun(ctx);
+  const o = await openRun(ctx, true);
   if (o.error) return o.error;
   const { run, body, bytes } = o, { env, now } = ctx, result = body.result;
-  if (!resultOk(result)) return json({ error: 'invalid' }, 400);
-  await storeChunk(env, run.id, body.seq, bytes);  // a repeated seq keeps the first chunk; the finish still closes the run
+  if (!resultOk(result) || (result.cleared === true && result.clearTime == null)) return json({ error: 'invalid' }, 400);
+  if (await storeChunk(env, run.id, body.seq, bytes) === 'conflict') return conflict();  // the same bytes again: the finish still closes the run
   const verdict = checkRun({ ...run, result }, now);
   const status = verdict.ok ? 'passed' : 'rejected';
   const [t, k, tb] = rankOfResult(result);
   const done = await env.DB.prepare("UPDATE runs SET status = ?, reason = ?, finished_at = ?, tier = ?, killed = ?, tiebreak = ?, time_alive = ?, clear_time = ?, kills = ?, build = ? WHERE id = ? AND status = 'started'")
     .bind(status, verdict.reason ?? null, now.getTime(), t, k, tb, result.stats.time, result.clearTime ?? null, result.stats.kills, JSON.stringify(result.stats.levels), run.id).run();
   if (done.meta.changes === 0) return json({ error: 'closed' }, 409);  // a concurrent finish won
-  return verdict.ok ? { status } : { status, reason: verdict.reason };
+  return verdictOf(status, verdict.reason);
 });

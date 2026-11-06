@@ -64,6 +64,14 @@ test('the floor time counts main floors and endless floors', () => {
   assert.equal(at(6, 125), true); assert.equal(at(6, 124.9), false);
   assert.equal(at(7, 125), true);
   assert.equal(at(9, 175), true); assert.equal(at(9, 174.9), false);
+  // boss floors (6, 11, 16) credit nothing: floors 1-5 and 7-10, 12-15, 17 are 14 x 25 s
+  assert.equal(at(18, 350), true); assert.equal(at(18, 349.9), false);
+});
+
+test('a run with fast endless bosses passes', () => {
+  const r = simulateRun('2026-10-17', 'firstCard', 1);
+  assert.ok(r.endlessTier > 16, `reached ${r.endlessTier}`);
+  assert.deepEqual(checkRun(runOf(resultOf(r), r.session + r.endlessT + 60), NOW), { ok: true });
 });
 
 test('an unknown id is rejected', () => {

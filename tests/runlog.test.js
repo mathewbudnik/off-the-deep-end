@@ -112,8 +112,19 @@ test("a recorded step passes the quantized dt and stick to the real step", () =>
   const rec = recordGame(game, { simVersion: "test" });
   game.step(0.016666, { mx: 0.3333, my: -0.001, dash: 1 });
   game.step(0.016666, null);
-  assert.deepEqual(got, [[68 / 4096, { mx: 21 / 64, my: -0, dash: true }], [68 / 4096, null]]);
-  assert.deepEqual(rec.log().entries, [["s", 68 / 4096, 21 / 64, -0, true], ["s", 68 / 4096, null]]);
+  // 0.016666 s is 68.26/4096: the first step rounds down, and the carried remainder makes the second 69/4096.
+  assert.deepEqual(got, [[68 / 4096, { mx: 21 / 64, my: -0, dash: true }], [69 / 4096, null]]);
+  assert.deepEqual(rec.log().entries, [["s", 68 / 4096, 21 / 64, -0, true], ["s", 69 / 4096, null]]);
+});
+
+test("quantized dts carry their rounding, so world time keeps to wall time", () => {
+  const game = { key: "k", day: { firstMeet: false }, step: () => {} };
+  const rec = recordGame(game, { simVersion: "test" });
+  for (let i = 0; i < 10000; i++) game.step(1 / 165, null);
+  const dts = rec.log().entries.map((e) => e[1]);
+  assert.ok(dts.every((dt) => Number.isInteger(dt * 4096)));
+  const total = dts.reduce((a, b) => a + b, 0);
+  assert.ok(Math.abs(total - 10000 / 165) <= 1 / 4096, `${total} vs ${10000 / 165}`);
 });
 
 test("encodeLog throws on a non-finite number", () => {
