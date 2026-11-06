@@ -11,6 +11,7 @@
 import { buildDay, diveNumber } from "./daily.js";
 import { ALL_BOSS_LAYERS, bossForDay } from "./bosses.js";
 import { weaponForDay } from "./shots.js";
+import { FINAL_TIER } from "./waves.js";
 import { reelOffers, rewardOffers } from "./offers.js";
 import { hash, mulberry } from "./rng.js";
 import { REACTIONS } from "./reactions.js";
@@ -23,8 +24,10 @@ export const DEATH_SECONDS = 2; // the death plays out (flash, sink, then the TE
 
 export function createGame(key, storage, { rngSeed } = {}) {
   const attempt = storage.getAttempt(key);
+  // firstMeet: no earlier dive on this boss's days reached its floor, so its entrance band holds longer (world.js FIRST_MEET_HOLD).
+  const firstMeet = !(storage.history?.() ?? []).some((r) => r.key !== key && bossForDay(r.key) === bossForDay(key) && r.tierReached >= FINAL_TIER);
   const game = {
-    key, day: { ...buildDay(key), weapon: weaponForDay(key), props: true }, owned: null, world: null, result: null, // day.weapon: the Gun of the Day, the same for everyone
+    key, day: { ...buildDay(key), weapon: weaponForDay(key), props: true, firstMeet }, owned: null, world: null, result: null, // day.weapon: the Gun of the Day, the same for everyone
     state: attempt ? "locked" : "briefing", reelOffers: [], rerolls: REROLLS, reelRoll: 0,
   };
   if (attempt) {

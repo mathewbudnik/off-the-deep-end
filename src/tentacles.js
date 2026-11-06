@@ -38,6 +38,8 @@ export const AMALGAM = Object.freeze({
   bloomAt: 0.25, bloomTell: 1.5, bloomInset: 50, bloomHearts: 1,
 });
 const DIVER_R = 8;
+// AMALGAM with the day's mutation over it (bosses.js MUTATIONS), kept on the boss: slamExtra adds tentacles to every slam.
+export const amalgamTune = (e) => (e.tune ??= Object.freeze({ ...AMALGAM, slamExtra: 0, ...e.boss?.mutation?.set }));
 export const amalgamMoves = (layer) => (layer === 0 ? ["slam", "sacs", "gulp"] : layer === 1 ? ["slam", "sweep", "burrow", "sacs", "gulp"] : ["cage", "sweep", "burrow", "sacs", "gulp"]);
 export const tentaclesPerCycle = (layer) => Math.min(2, layer + 1);
 export const tentaclePhase = (t) => t < 0 ? "wait" : t < TENTACLE.warn ? "warn" : t < TENTACLE.warn + TENTACLE.aim ? "aim"
@@ -66,6 +68,7 @@ export function tickTentacles(world, dt, { hurt, spawn }) {
   const boss = world.enemies.find((e) => e.type === "boss" && e.boss && !e.boss.dead);
   if (!boss || boss.boss.strainId !== "hive_mother") { if (world.tentacles?.length) world.tentacles = []; return; }
   world.tentacles ??= [];
+  const K = amalgamTune(boss);
   world.bossRng ??= rngFor(world.day.seedKey, "tentacles");
   const p = world.player, layer = boss.boss.phaseIndex, rng = world.bossRng;
   const a = (boss.amalgam ??= { phase: "idle", t: TENTACLE.firstAt, sacN: 0 });
@@ -77,51 +80,51 @@ export function tickTentacles(world, dt, { hurt, spawn }) {
       a.t -= dt;
       if (a.t > 0) break;
       boss.busy = true;
-      if (layer === 2 && !world.bloom && boss.hp <= boss.maxHp * AMALGAM.bloomAt) { world.bloom = { t: 0, up: false, hit: false }; toIdle(boss, a, layer); break; } // the desperation move, once
-      startAmalgamMove(world, boss, pickMove(a, amalgamMoves(layer), dist, rng, { close: AMALGAM.close, far: AMALGAM.far, closeMove: "gulp", farMove: "sacs" }));
+      if (layer === 2 && !world.bloom && boss.hp <= boss.maxHp * K.bloomAt) { world.bloom = { t: 0, up: false, hit: false }; toIdle(boss, a, layer); break; } // the desperation move, once
+      startAmalgamMove(world, boss, pickMove(a, amalgamMoves(layer), dist, rng, { close: K.close, far: K.far, closeMove: "gulp", farMove: "sacs" }));
       break;
     }
     case "tentacles": if (!world.tentacles.length) toIdle(boss, a, layer); break;
     case "sacs": {
       a.t += dt;
-      if (a.t < AMALGAM.sacFlight) break;
-      if (a.spots.some((s) => Math.hypot(p.x - s.x, p.y - s.y) <= AMALGAM.sacLanding + DIVER_R)) hurt(world, AMALGAM.sacHearts, { x: boss.x, y: boss.y });
-      for (const s of a.spots) world.props.push({ type: "sac", x: s.x, y: s.y, id: `sac${a.sacN++}`, hp: PROP_DEFS.sac.hp, r: PROP_DEFS.sac.r, hitT: -Infinity, hatchAt: world.t + AMALGAM.sacTime });
+      if (a.t < K.sacFlight) break;
+      if (a.spots.some((s) => Math.hypot(p.x - s.x, p.y - s.y) <= K.sacLanding + DIVER_R)) hurt(world, K.sacHearts, { x: boss.x, y: boss.y });
+      for (const s of a.spots) world.props.push({ type: "sac", x: s.x, y: s.y, id: `sac${a.sacN++}`, hp: PROP_DEFS.sac.hp, r: PROP_DEFS.sac.r, hitT: -Infinity, hatchAt: world.t + K.sacTime });
       toIdle(boss, a, layer);
       break;
     }
     case "gulp": {
       a.t += dt;
-      if (a.t < AMALGAM.gulpPull) { // the inhale: a steady pull towards the maw, never closer than its lip
-        const d = dist || 1, step = Math.min(AMALGAM.gulpSpeed * dt, Math.max(0, d - boss.radius - DIVER_R - 6)); // stops short of touching it
+      if (a.t < K.gulpPull) { // the inhale: a steady pull towards the maw, never closer than its lip
+        const d = dist || 1, step = Math.min(K.gulpSpeed * dt, Math.max(0, d - boss.radius - DIVER_R - 6)); // stops short of touching it
         p.x -= ((p.x - boss.x) / d) * step; p.y -= ((p.y - boss.y) / d) * step;
         break;
       }
-      if (!a.hit) { a.hit = true; boss.contactHearts = 0; if (dist <= boss.radius + AMALGAM.gulpReach + DIVER_R) hurt(world, AMALGAM.gulpHearts, { x: boss.x, y: boss.y }); }
-      if (a.t >= AMALGAM.gulpPull + AMALGAM.gulpRecover) toIdle(boss, a, layer);
+      if (!a.hit) { a.hit = true; boss.contactHearts = 0; if (dist <= boss.radius + K.gulpReach + DIVER_R) hurt(world, K.gulpHearts, { x: boss.x, y: boss.y }); }
+      if (a.t >= K.gulpPull + K.gulpRecover) toIdle(boss, a, layer);
       break;
     }
     case "sweep": {
       a.t += dt;
-      const k = (a.t - AMALGAM.sweepTell) / AMALGAM.sweepTime;
+      const k = (a.t - K.sweepTell) / K.sweepTime;
       if (k >= 0 && k <= 1 && !a.hit) { // the arm turns from one edge of the half-disc to the other
         const arm = a.facing - Math.PI / 2 + k * Math.PI, rx = p.x - boss.x, ry = p.y - boss.y;
         const along = rx * Math.cos(arm) + ry * Math.sin(arm), across = Math.abs(-rx * Math.sin(arm) + ry * Math.cos(arm));
-        if (along >= 0 && along <= AMALGAM.sweepLen && across <= AMALGAM.sweepWidth / 2 + DIVER_R) { a.hit = true; hurt(world, AMALGAM.sweepHearts, { x: boss.x, y: boss.y }); }
+        if (along >= 0 && along <= K.sweepLen && across <= K.sweepWidth / 2 + DIVER_R) { a.hit = true; hurt(world, K.sweepHearts, { x: boss.x, y: boss.y }); }
       }
       if (k > 1) toIdle(boss, a, layer);
       break;
     }
     case "burrow": {
       a.t += dt;
-      const trailEnd = AMALGAM.burrowSink + AMALGAM.burrowTrail, lockEnd = trailEnd + AMALGAM.burrowLock;
-      if (a.t >= AMALGAM.burrowSink && a.t < trailEnd) { // under the floor: the ripple (the boss) closes on the diver
-        const d = Math.hypot(p.x - boss.x, p.y - boss.y) || 1, step = Math.min(d, AMALGAM.burrowSpeed * dt);
+      const trailEnd = K.burrowSink + K.burrowTrail, lockEnd = trailEnd + K.burrowLock;
+      if (a.t >= K.burrowSink && a.t < trailEnd) { // under the floor: the ripple (the boss) closes on the diver
+        const d = Math.hypot(p.x - boss.x, p.y - boss.y) || 1, step = Math.min(d, K.burrowSpeed * dt);
         boss.x += ((p.x - boss.x) / d) * step; boss.y += ((p.y - boss.y) / d) * step;
       }
-      a.under = a.t >= AMALGAM.burrowSink * 0.5 && a.t < lockEnd;
-      if (a.t >= lockEnd && !a.hit) { a.hit = true; if (dist <= AMALGAM.burrowR + DIVER_R) hurt(world, AMALGAM.burrowHearts, { x: boss.x, y: boss.y }); }
-      if (a.t >= lockEnd + AMALGAM.burrowStuck) toIdle(boss, a, layer);
+      a.under = a.t >= K.burrowSink * 0.5 && a.t < lockEnd;
+      if (a.t >= lockEnd && !a.hit) { a.hit = true; if (dist <= K.burrowR + DIVER_R) hurt(world, K.burrowHearts, { x: boss.x, y: boss.y }); }
+      if (a.t >= lockEnd + K.burrowStuck) toIdle(boss, a, layer);
       break;
     }
   }
@@ -131,23 +134,23 @@ export function tickTentacles(world, dt, { hurt, spawn }) {
 
 // Starts one of the Amalgam's moves (pickMove's choice; tests call it directly).
 export function startAmalgamMove(world, boss, next) {
-  const p = world.player, layer = boss.boss.phaseIndex, rng = world.bossRng, a = boss.amalgam;
+  const p = world.player, layer = boss.boss.phaseIndex, rng = world.bossRng, a = boss.amalgam, K = amalgamTune(boss);
   boss.busy = true;
   if (next === "slam") {
-    for (let i = 0; i < tentaclesPerCycle(layer); i++) { const ang = rng() * Math.PI * 2; world.tentacles.push(tentacle(p.x + Math.cos(ang) * TENTACLE.near, p.y + Math.sin(ang) * TENTACLE.near, -i * TENTACLE.stagger)); }
+    for (let i = 0; i < tentaclesPerCycle(layer) + K.slamExtra; i++) { const ang = rng() * Math.PI * 2; world.tentacles.push(tentacle(p.x + Math.cos(ang) * TENTACLE.near, p.y + Math.sin(ang) * TENTACLE.near, -i * TENTACLE.stagger)); }
     a.phase = "tentacles";
   } else if (next === "cage") { // a ring around the diver with one gap, every tentacle aimed at the centre: get out through the gap
-    const base = rng() * Math.PI * 2, gapAt = Math.floor(rng() * AMALGAM.cageRing), cx = p.x, cy = p.y;
-    for (let i = 0, n = 0; i < AMALGAM.cageRing; i++) {
+    const base = rng() * Math.PI * 2, gapAt = Math.floor(rng() * K.cageRing), cx = p.x, cy = p.y;
+    for (let i = 0, n = 0; i < K.cageRing; i++) {
       if (i === gapAt) continue;
-      const ang = base + (i * Math.PI * 2) / AMALGAM.cageRing, x = cx + Math.cos(ang) * TENTACLE.ringR, y = cy + Math.sin(ang) * TENTACLE.ringR;
+      const ang = base + (i * Math.PI * 2) / K.cageRing, x = cx + Math.cos(ang) * TENTACLE.ringR, y = cy + Math.sin(ang) * TENTACLE.ringR;
       const d = Math.hypot(cx - x, cy - y) || 1;
-      world.tentacles.push(tentacle(x, y, -(n++) * AMALGAM.cageStagger, { fixed: true, locked: true, dx: (cx - x) / d, dy: (cy - y) / d }));
+      world.tentacles.push(tentacle(x, y, -(n++) * K.cageStagger, { fixed: true, locked: true, dx: (cx - x) / d, dy: (cy - y) / d }));
     }
-    Object.assign(a, { phase: "tentacles", gapAngle: base + (gapAt * Math.PI * 2) / AMALGAM.cageRing });
+    Object.assign(a, { phase: "tentacles", gapAngle: base + (gapAt * Math.PI * 2) / K.cageRing });
   } else if (next === "sacs") {
     const spots = [{ x: p.x, y: p.y }], a0 = rng() * Math.PI * 2;
-    for (let i = 1; i < AMALGAM.sacs; i++) { const ang = a0 + (i * Math.PI * 2) / (AMALGAM.sacs - 1); spots.push({ x: inside(p.x + Math.cos(ang) * AMALGAM.sacSpread, 20, ARENA.w), y: inside(p.y + Math.sin(ang) * AMALGAM.sacSpread, 20, ARENA.h) }); }
+    for (let i = 1; i < K.sacs; i++) { const ang = a0 + (i * Math.PI * 2) / (K.sacs - 1); spots.push({ x: inside(p.x + Math.cos(ang) * K.sacSpread, 20, ARENA.w), y: inside(p.y + Math.sin(ang) * K.sacSpread, 20, ARENA.h) }); }
     Object.assign(a, { phase: "sacs", t: 0, spots });
   } else if (next === "gulp") Object.assign(a, { phase: "gulp", t: 0, hit: false });
   else if (next === "sweep") Object.assign(a, { phase: "sweep", t: 0, hit: false, facing: Math.atan2(p.y - boss.y, p.x - boss.x) });

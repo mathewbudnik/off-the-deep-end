@@ -237,3 +237,24 @@ Synergy bot clears, 4 days × 10 seeds per boss; "before" is `2164e0e`, M1 witho
 
 - The desperation moves keep their full cost (lockdown, bloom, overload), and so do the original attacks: the charge, pound, slam and sweep beam.
 - The tuning scripts lived in the session's scratch folder. To repeat a check, compare `simulateRun(day, "synergy", seed)` across those 8 days of the strain.
+
+**As built: M6, daily mutations and epithets (2026-11-05, waiting on a phone playtest):**
+- **Mutations** (`bosses.js MUTATIONS`, `mutationForDay(key)`). Each daily boss has four; the day's one is seeded from `rngFor(key, "mutation")`, so it is the same for everyone. Endless bosses have none.
+  - The Warden: **Twin Charge** (every charge and ricochet runs twice before the stun), **Iron Rain** (5 plates a toss), **Aftershock** (every pound rings twice, the gap turning), **Long Shield** (bash reach 55 → 85).
+  - The Amalgam: **Teeming Brood** (5 sacs), **Deep Burrow** (the ripple trails 1.8 s, not 1.2), **Many Arms** (one more tentacle per slam), **Long Arm** (sweep 240 → 320).
+  - The Lens: **Third Crystal**, **Starburst** (6 spiral arms), **Wide Sweep** (120° sweeps), **Quick Beam** (a sweep in 1.5 s, not 2).
+  - *Acid Brood* from §5.1 became Teeming Brood: a puddle is a new hazard type; more sacs reuse what is there. Provisional, like the rest.
+  - A mutation is a set of constant overrides. Each boss module reads its constants through `wardenTune(e)` / `amalgamTune(e)` / `lensTune(e)`, and the renderer does too, so the drawn shapes match.
+- **The band** now reads SPECIMEN / name / epithet / layers / the mutation in danger yellow. Long names shrink to fit (THE PRISM CORE was clipped before).
+- **Epithets** (`bosses.js EPITHETS`) for all seven strains. Words only.
+- **First meeting:** the entrance cue is 0.5 s longer (`FIRST_MEET_HOLD`) when no earlier dive on that boss's days reached its floor (`game.js`, from the run history).
+- **Floor-card portrait:** it showed the Amalgam on every day; it now shows the day's boss (`world.js bossStrain`), every boss drawn 96 units wide with its frame's bottom on the line.
+- **Balance:** layers broken per boss attempt with each mutation forced, 8 days × 10 synergy seeds from 2026-10-27 (about 60 attempts each, standard error about 0.14):
+
+| Boss | None | Mutations |
+|---|---|---|
+| Warden | 2.02 | Twin Charge 1.92, Iron Rain 1.97, Aftershock 1.81, Long Shield 1.92 |
+| Amalgam | 1.70 | Teeming Brood 1.74, Deep Burrow 1.74, Many Arms 1.64, Long Arm 1.68 |
+| Lens | 2.42 | Third Crystal 2.44, Starburst 2.42, Wide Sweep 2.44, Quick Beam 2.41 |
+
+  - All within noise of no mutation. Aftershock is the hardest, but softening its rings to 1 heart gave exactly the same 1.81: the bots never stand in a pound, so they can't say how hard it is for a person.
