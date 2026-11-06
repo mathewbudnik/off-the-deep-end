@@ -5,6 +5,8 @@ import { d1 } from './d1-shim.js';
 import { handle } from '../../server/src/index.js';
 import { encodeLog } from '../../src/runlog.js';
 import { AUGMENTS } from '../../src/augments.js';
+import { gunzip } from '../../server/src/chunks.js';
+import { toBase64 } from '../../src/board.js';
 
 const SECRET = 'ab'.repeat(32);
 const T0 = new Date('2026-11-05T15:00:00Z');
@@ -20,14 +22,14 @@ async function account(e, username = 'Mat') {
 }
 async function started(e) {
   const auth = await account(e);
-  const { runId } = await (await post(e, '/runs/start', auth, { simVersion: 'abc123def456' }, T0)).json();
+  const { runId } = await (await post(e, '/runs/start', auth, { simVersion: 'abc123def456', day: '2026-11-05' }, T0)).json();
   return { auth, runId };
 }
 
-const b64 = (bytes) => btoa(String.fromCharCode(...bytes));
+const b64 = toBase64; // chunked, so the 300 KB chunk below fits the call stack
 const chunk = (entries) => b64(encodeLog({ v: 1, key: '2026-11-05', simVersion: 'abc123def456', firstMeet: false, entries }));
 const steps = (n) => Array.from({ length: n }, () => ['s', 1 / 16, 0.5, -0.25, false]);
-const cp = (seq, extra = {}) => ({ seq, tier: 2, killed: false, timeAlive: 30, clearTime: null, build: { a: 1 }, chunk: chunk(steps(3)), ...extra });
+const cp = (seq, extra = {}) => ({ seq, tier: 2, killed: false, timeAlive: 30, clearTime: null, build: { [ids[0]]: 1 }, chunk: chunk(steps(3)), ...extra });
 
 const ids = AUGMENTS.map((a) => a.id);
 const result = (over = {}) => ({
@@ -49,7 +51,8 @@ test('a checkpoint stores its chunk and updates the rank columns, status stays s
   assert.deepEqual([run.tier, run.killed, run.tiebreak, run.time_alive], [2, 0, 30, 30]);
   const [c] = await chunks(e, runId);
   assert.equal(c.seq, 0);
-  assert.equal(new TextDecoder().decode(new Uint8Array(c.data)).includes('"S"'), true);
+  assert.equal(new TextDecoder().decode(await gunzip(c.data)).includes('"S"'), true, 'stored gzipped');
+  assert.notEqual(new Uint8Array(c.data)[0], '{'.charCodeAt(0));
 });
 
 test('a repeated checkpoint seq does not duplicate a chunk', async () => {
@@ -176,4 +179,56 @@ test('a chunk that does not decode, or unquantized inputs, or a bad body is 400'
   assert.equal((await chunks(e, runId)).length, 0);
   assert.equal((await runRow(e, runId)).status, 'started');
   assert.equal((await post(e, `/runs/${runId}/checkpoint`, auth, cp(0, { chunk: chunk([['s', 1 / 16, null], ['a', 'reroll', null]]) }))).status, 200);
+});
+
+// One action entry holding a random string: about 300 KB once gzipped (the stick steps above compress to almost nothing).
+const huge = () => {
+  const bytes = new Uint8Array(300_000);
+  for (let i = 0; i < bytes.length; i += 65536) crypto.getRandomValues(bytes.subarray(i, i + 65536));
+  return chunk([['a', 'reroll', b64(bytes)]]);
+};
+
+test('a chunk over 256 KB gzipped, or a seq past 400, is 413 too_large and stores nothing', async () => {
+  const e = env(); const { auth, runId } = await started(e);
+  for (const [path, body] of [['checkpoint', cp(0, { chunk: huge() })], ['finish', { seq: 0, result: result(), chunk: huge() }],
+    ['checkpoint', cp(400)], ['finish', { seq: 400, result: result(), chunk: chunk([]) }]]) {
+    const r = await post(e, `/runs/${runId}/${path}`, auth, body);
+    assert.equal(r.status, 413, path);
+    assert.deepEqual(await r.json(), { error: 'too_large' });
+  }
+  assert.equal((await chunks(e, runId)).length, 0);
+  assert.equal((await runRow(e, runId)).status, 'started');
+  assert.equal((await post(e, `/runs/${runId}/checkpoint`, auth, cp(399))).status, 200, 'seq 399 is the last one taken');
+});
+
+test("a checkpoint's build must be real augment ids at level 1-3, at most 64 of them", async () => {
+  const e = env(); const { auth, runId } = await started(e);
+  const many = Object.fromEntries(Array.from({ length: 65 }, (_, i) => [ids[i % ids.length] + (i < ids.length ? '' : i), 1]));
+  for (const build of [null, [ids[0]], { nope: 1 }, { [ids[0]]: 0 }, { [ids[0]]: 4 }, { [ids[0]]: 1.5 }, { [ids[0]]: '1' }, many]) {
+    const r = await post(e, `/runs/${runId}/checkpoint`, auth, cp(0, { build }));
+    assert.equal(r.status, 400, JSON.stringify(build).slice(0, 60));
+    assert.deepEqual(await r.json(), { error: 'invalid' });
+  }
+  assert.equal((await chunks(e, runId)).length, 0);
+  assert.equal((await post(e, `/runs/${runId}/checkpoint`, auth, cp(0, { build: {} }))).status, 200);
+  assert.equal((await post(e, `/runs/${runId}/checkpoint`, auth, cp(1, { build: { [ids[0]]: 3, [ids[1]]: 1 } }))).status, 200);
+});
+
+test('the chunk insert and the run update commit together: a failing update leaves no chunk', async () => {
+  for (const path of ['checkpoint', 'finish']) {
+    const e = env(); const { auth, runId } = await started(e);
+    const real = e.DB;
+    e.DB = { ...real, prepare: (sql) => real.prepare(/^UPDATE runs SET/.test(sql) ? sql.replace('UPDATE runs', 'UPDATE no_such_table') : sql) };
+    const body = path === 'checkpoint' ? cp(0) : { seq: 0, result: result(), chunk: chunk(steps(2)) };
+    const errors = [], err = console.error;
+    console.error = (m) => errors.push(m);
+    let r;
+    try { r = await post(e, `/runs/${runId}/${path}`, auth, body); } finally { console.error = err; }
+    assert.equal(r.status, 500, path);
+    assert.equal((await chunks(e, runId)).length, 0, `${path}: the chunk rolled back`);
+    e.DB = real;
+    const again = await post(e, `/runs/${runId}/${path}`, auth, body);
+    assert.equal(again.status, 200, `${path}: the retry stores it`);
+    assert.equal((await chunks(e, runId)).length, 1);
+  }
 });

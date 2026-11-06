@@ -2,7 +2,7 @@
 //   simulateRun(key, strategy, seed, opts?) -> { tierReached, cleared, clearTime, endlessTier, bosses, endlessT, kills,
 //                                                augments, challengesWon, build, session, picks, path }
 // strategy: "synergy" | "firstCard" | "random" (only synergy spends reel rerolls). seed varies the random strategy and the world rng.
-// opts: { dt = 1/20, owned = Map (forces a build, skips the opening draft) }.
+// opts: { dt = 1/20, owned = Map (forces a build, skips the opening draft), onGame(game) (called before the dive, e.g. to record the run) }.
 // Strategies are { draft(day) -> id, reel(offers, owned) -> id | null, pod(offers, owned, tier) -> id | null } (pods are free picks taken instantly in the pick state; null falls back to the first offer). The autopilot kites, and also steers to a holdZone
 // circle, the nearest collector canister, or a drop pod whose offer the strategy wants; it never dashes during noDash.
 // The finalChoice is always Continue and the endless reward is the first offer.
@@ -193,6 +193,7 @@ export function simulateRun(key, strategy, seed = 0, opts = {}) {
   const strat = strategy === "random" ? randomStrategy(key, seed) : strategy === "synergy" ? synergyStrategy(key) : STRATEGIES[strategy];
   if (!strat) throw new Error("unknown strategy " + strategy);
   const game = createGame(key, createStorage(), { rngSeed: seed * 7919 + 1 });
+  opts.onGame?.(game);
   game.dive();
   game.release(opts.owned ? null : strat.draft(game.day));
   if (opts.owned) for (const [id, lvl] of opts.owned) game.owned.set(id, lvl); // forced build: the opening draft is skipped

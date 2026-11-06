@@ -1,25 +1,30 @@
 // Ranked daily runs (not a sim file; game.js must not import it). main.js asks for a ticket at DIVE and, with one, tracks the run:
-//   askTicket(client, { wait }) -> the startRun answer, or null after `wait` ms (3 s): play is never held up by the network.
+//   askTicket(client, { day, wait, onLate }) -> client.startRun(day)'s answer, or null after `wait` ms (3 s): play is never held up by
+//     the network. An answer that arrives after the wait goes to onLate(answer) instead (main.js attaches it if the run has barely begun).
 //   trackRankedRun({ game, rec, client, runId })   wraps the game's step and actions (over recordGame's wrappers, so each call is
-//     logged first) and checks after every one: each time world.tier rises (the release onto floor 1, a reel pick, an endless floor)
-//     it sends checkpoint seq 0, 1, 2, ... with that moment's values and the log entries since the previous post; when the game
-//     reaches "result" it sends the finish with the remaining entries, once, and stops.
+//     logged first) and checks after every one: each time world.tier rises (the release onto floor 1, a reel pick, an endless floor),
+//     the first time world.clearTime is set (the boss kill, so a run abandoned at the choice ranks as killed), and whenever
+//     CHECKPOINT_SECONDS of world time have passed since the last one (bounds a chunk), it sends checkpoint seq 0, 1, 2, ... with that
+//     moment's values and the log entries since the previous post; when the game reaches "result" it sends the finish with the
+//     remaining entries, once, and stops.
 import { toBase64 } from "./board.js";
 import { encodeLog } from "./runlog.js";
 
 export const TICKET_WAIT_MS = 3000;
+export const CHECKPOINT_SECONDS = 30;
 const WRAPPED = ["step", "dive", "release", "takePick", "reroll", "takeReel", "chooseEndless", "takeReward"]; // runlog.js's ACTIONS and step
 
-export function askTicket(client, { wait = TICKET_WAIT_MS } = {}) {
-  let timer;
-  const late = new Promise((resolve) => { timer = setTimeout(() => resolve(null), wait); });
-  const answer = Promise.resolve().then(() => client.startRun()).catch(() => null);
+export function askTicket(client, { day, wait = TICKET_WAIT_MS, onLate } = {}) {
+  let timer, waited = false;
+  const late = new Promise((resolve) => { timer = setTimeout(() => { waited = true; resolve(null); }, wait); });
+  const answer = Promise.resolve().then(() => client.startRun(day)).catch(() => null);
+  if (onLate) answer.then((t) => { if (waited && t) onLate(t); });
   return Promise.race([answer, late]).finally(() => clearTimeout(timer));
 }
 
 export function trackRankedRun({ game, rec, client, runId }) {
   const log = rec.log();
-  let seq = 0, from = 0, tier = 0, done = false;
+  let seq = 0, from = 0, tier = 0, cleared = false, lastAt = 0, done = false;
   // The entries since the previous post, up to `to` (the length at the moment the values were read).
   const chunk = (to) => { const c = toBase64(encodeLog({ ...log, entries: log.entries.slice(from, to) })); from = to; return c; };
   function check() {
@@ -31,8 +36,10 @@ export function trackRankedRun({ game, rec, client, runId }) {
       return;
     }
     const w = game.world;
-    if (!w || !(w.tier > tier)) return;
-    tier = w.tier;
+    if (!w) return;
+    const kill = !cleared && w.clearTime != null;
+    if (!(w.tier > tier) && !kill && !(w.runTime - lastAt >= CHECKPOINT_SECONDS)) return;
+    tier = w.tier; cleared = w.clearTime != null; lastAt = w.runTime;
     const cp = { seq: seq++, tier: w.tier, killed: w.clearTime != null, timeAlive: w.runTime, clearTime: w.clearTime ?? null, build: Object.fromEntries(game.owned) };
     client.checkpoint(runId, cp, chunk(to));
   }

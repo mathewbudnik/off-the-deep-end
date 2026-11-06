@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // Nightly board verifier: node tools/verify-board.mjs [day]   (day defaults to the ET day before today; env BOARD_URL, ADMIN_TOKEN).
 // Closes the day, fetches its top 50 runs and replays each with the sim it was played on (the git tag sim-<version>, checked out as a
-// worktree), then posts a verdict per run. Run by .github/workflows/verify-board.yml.
-//   verifyDay(day, { api, checkoutSim }) -> { verified, mismatched, skipped }
+// worktree), then posts a verdict per run. A rejected run leaves the top and lets a lower one in, so it loops: fetch the top 50, replay
+// the runs it has not judged yet (skipping those already verified or in review), refetch, until a pass judges nothing new (at most
+// MAX_PASSES). Run by .github/workflows/verify-board.yml.
+//   verifyDay(day, { api, checkoutSim }) -> { verified, mismatched, skipped, passes }   (counts over all passes, each run once)
 //     api = { close(day), top(day, n), verdict(runId, verdict, detail) }; top rows carry chunks as [{ seq, data: base64 }] in seq order.
-//     checkoutSim(version) -> a root holding that sim's src/runlog.js, src/rank.js. A version whose checkout fails is logged and its runs
-//     are skipped (no verdict posted; counted in skipped), and the CLI then exits non-zero.
+//     checkoutSim(version) -> a root holding that sim's src/runlog.js, src/rank.js. A version whose checkout fails is logged once and its
+//     runs are skipped (no verdict posted; counted in skipped), and the CLI then exits non-zero.
 // Match rules: the chunk seqs must run 0, 1, 2, ... ("chunk gap" otherwise); their entries concatenate under the first chunk's header,
 // whose key must be the day and simVersion the run's. A finished run matches when rankOfResult(the replayed result) equals the stored
 // (tier, killed, tiebreak); an abandoned run (no finish) when rankOf of the replayed world (tier, killed = a clearTime is set, runTime,
@@ -17,7 +19,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const TOP = 50, EPS = 1e-9;
+const TOP = 50, EPS = 1e-9, MAX_PASSES = 10;
 const close = (a, b) => typeof a === "number" && typeof b === "number" && Math.abs(a - b) <= EPS;
 
 async function simModules(root) {
@@ -53,24 +55,33 @@ function mismatch(day, run, sim) {
 
 export async function verifyDay(day, { api, checkoutSim }) {
   await api.close(day);
-  const runs = await api.top(day, TOP);
-  const byVersion = new Map();
-  for (const r of runs) byVersion.set(r.simVersion, [...(byVersion.get(r.simVersion) ?? []), r]);
-  let verified = 0, mismatched = 0, skipped = 0;
-  for (const [version, group] of byVersion) {
-    let sim;
-    try { sim = await simModules(await checkoutSim(version)); } catch (e) {
-      console.error(`verify-board: no sim for version ${version} (${String(e && e.message).slice(0, 120)}); skipping its ${group.length} run(s)`);
-      skipped += group.length;
-      continue;
+  const sims = new Map(), judged = new Set(), skippedIds = new Set();  // sims: version -> modules, or null when its checkout failed
+  const simFor = async (version) => {
+    if (!sims.has(version)) {
+      try { sims.set(version, await simModules(await checkoutSim(version))); } catch (e) {
+        console.error(`verify-board: no sim for version ${version} (${String(e && e.message).slice(0, 120)}); skipping its runs`);
+        sims.set(version, null);
+      }
     }
-    for (const run of group) {
+    return sims.get(version);
+  };
+  let verified = 0, mismatched = 0, passes = 0;
+  while (passes < MAX_PASSES) {
+    passes++;
+    let fresh = 0;
+    for (const run of await api.top(day, TOP)) {
+      if (judged.has(run.runId) || skippedIds.has(run.runId) || run.status === "verified" || run.status === "review") continue;
+      const sim = await simFor(run.simVersion);
+      if (!sim) { skippedIds.add(run.runId); continue; }
       const detail = mismatch(day, run, sim);
       await api.verdict(run.runId, detail ? "mismatch" : "verified", detail ?? "");
+      judged.add(run.runId);
+      fresh++;
       if (detail) mismatched++; else verified++;
     }
+    if (!fresh) break;
   }
-  return { verified, mismatched, skipped };
+  return { verified, mismatched, skipped: skippedIds.size, passes };
 }
 
 // The fetch-backed api against BOARD_URL with ADMIN_TOKEN.
@@ -113,8 +124,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     return trees.get(version);
   };
   try {
-    const { verified, mismatched, skipped } = await verifyDay(day, { api: boardApi(BOARD_URL, ADMIN_TOKEN), checkoutSim });
-    console.log(`verify-board ${day}: ${verified} verified, ${mismatched} mismatched, ${skipped} skipped`);
+    const { verified, mismatched, skipped, passes } = await verifyDay(day, { api: boardApi(BOARD_URL, ADMIN_TOKEN), checkoutSim });
+    console.log(`verify-board ${day}: ${verified} verified, ${mismatched} mismatched, ${skipped} skipped (${passes} pass${passes === 1 ? "" : "es"})`);
     if (skipped) process.exitCode = 1;
   } finally {
     for (const dir of trees.values()) {

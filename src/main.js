@@ -50,7 +50,8 @@ const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 const sim = local && params.has("sim"); // dev hooks (day override, __game) only on a local server
 const dev = local && params.has("dev");
-// Playtest build: the dev kit and a "Reset run" button are available everywhere (the published link too). Set false for release.
+// Playtest build: the dev kit and a "Reset run" button are available everywhere (the published link too), except that the dev kit (god
+// mode) never loads once the board is on (a client exists), so it cannot reach a ranked run. Set false for release.
 const PLAYTEST = true;
 const practice = isPracticeKey(params.get("practice")) ? params.get("practice") : null;
 const tutorial = !practice && params.has("tutorial"); // the orientation tank (src/tutorial.js): its own key and storage, never the daily
@@ -72,7 +73,7 @@ if (sim) window.addEventListener("keydown", (e) => {
   a.href = URL.createObjectURL(new Blob([encodeLog(rec.log())], { type: "application/octet-stream" }));
   a.download = `daily-lab-${key}-${++logs}.runlog`;
   a.click();
-  URL.revokeObjectURL(a.href);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000); // Safari starts the download after click() returns: revoking at once cancels it
 });
 const toTutorial = () => { location.href = `${location.pathname}?${sim ? "sim&" : ""}tutorial`; };
 const needsTutorial = () => !practice && !tutorial && lab.getProfile().onboarded && !lab.getProfile().coached && game.state === "briefing";
@@ -294,17 +295,28 @@ function showLabHome() {
 
 // DIVE with a claimed account asks for today's ticket (src/ranked.js; at most 3 s, then the run plays unranked). A ticket ranks the run;
 // "practice" (today's ranked run is already spent on the board) plays today's seed unranked on in-memory storage, so the local attempt is untouched.
+// A ticket already handed out today (stored, and the run never started: still briefing, say after a reload) is resumed, not asked again.
+// A ticket that answers after the wait still ranks the run if it has barely begun (lateTicket); otherwise it is ignored.
 let boardPractice = false, asking = false, rankedRunId = client?.account() ? loadRunId(backend, key) : null; // kept across a reload for the result's rank line
 async function diveAsked(go) {
   if (!client?.account() || game.state !== "briefing") return go();
   if (asking) return;
+  if (rankedRunId) { trackRankedRun({ game, rec, client, runId: rankedRunId }); return go(); }
   asking = true;
-  const t = await askTicket(client);
+  const t = await askTicket(client, { day: key, onLate: lateTicket });
   asking = false;
   if ((t?.reload || (t?.runId && t.day !== key)) && reloadOnce(sessionStorageOrNull(), `${SIM_VERSION}|${key}`)) { location.reload(); return; } // a new sim or a new day: this page is stale
   if (t?.practice) { game = createGame(key, createStorage(), { firstMeet: game.day.firstMeet }); boardPractice = true; practiceTag(); }
   else if (t?.runId) { rankedRunId = t.runId; saveRunId(backend, key, t.runId); trackRankedRun({ game, rec, client, runId: t.runId }); }
   go();
+}
+// Attached while the run is still in the lab or on floor 1 within its first 10 s of world time; any other late answer is dropped.
+const LATE_TICKET_SECONDS = 10;
+function lateTicket(t) {
+  const w = game.world;
+  if (!t?.runId || t.day !== key || rankedRunId || boardPractice || game.state === "result") return;
+  if (w ? !(w.tier === 1 && w.runTime < LATE_TICKET_SECONDS) : game.state !== "lab") return;
+  rankedRunId = t.runId; saveRunId(backend, key, t.runId); trackRankedRun({ game, rec, client, runId: t.runId });
 }
 function sessionStorageOrNull() { try { return sessionStorage; } catch { return null; } } // blocked: reloadOnce is false, play unranked
 
@@ -512,6 +524,6 @@ if (tutorial) {
 }
 resize();
 sync();
-if (dev || PLAYTEST) import("./dev.js").then((m) => m.showDevKit(document.body, { game: liveGame, sync, startLoop, onReset, toggleMeter: () => { meter = !meter; return meter; } }));
+if (dev || (PLAYTEST && !client)) import("./dev.js").then((m) => m.showDevKit(document.body, { game: liveGame, sync, startLoop, onReset, toggleMeter: () => { meter = !meter; return meter; } }));
 if (sim) { window.__game = game; window.__start = startLoop; window.__frame = frame; window.__challenges = import("./challenges.js"); import("./harness.js").then((m) => { window.__simulateRun = m.simulateRun; }); }
 else if (game.world) startLoop();

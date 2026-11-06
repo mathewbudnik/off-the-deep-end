@@ -46,9 +46,9 @@ test("claim stores the secret and later calls send Bearer id.secret", async () =
   assert.equal(saved.id, "acc1");
   assert.match(saved.secret, /^[0-9a-f]{64}$/);
   assert.deepEqual(client.account(), { id: "acc1", username: "Mat" });
-  assert.deepEqual(await client.startRun(), { runId: "r1", day: "2026-11-05" });
+  assert.deepEqual(await client.startRun("2026-11-05"), { runId: "r1", day: "2026-11-05" });
   assert.equal(fetch.calls[0].headers.authorization, `Bearer acc1.${saved.secret}`);
-  assert.deepEqual(fetch.calls[0].body, { simVersion: SIM_VERSION });
+  assert.deepEqual(fetch.calls[0].body, { simVersion: SIM_VERSION, day: "2026-11-05" }, "the client's board day goes with the ticket ask");
 });
 
 test("claim sends the secret it keeps, and reports taken / invalid / offline", async () => {

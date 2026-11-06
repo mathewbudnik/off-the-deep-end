@@ -127,7 +127,7 @@ const steps = (k) => Array.from({ length: k }, () => ['s', 1 / 16, 0.5, -0.25, f
 test('a run ticketed before midnight ET and finished after still ranks on its ticket day', async () => {
   const e = env(); const { auth } = await account(e, 'Mat');
   const t0 = new Date('2026-11-06T04:59:30Z');
-  const { runId, day } = await (await post(e, '/runs/start', auth, { simVersion: 'abc123def456' }, t0)).json();
+  const { runId, day } = await (await post(e, '/runs/start', auth, { simVersion: 'abc123def456', day: DAY }, t0)).json();
   assert.equal(day, DAY);
   const id0 = AUGMENTS[0].id;
   const result = { tierReached: 3, cleared: false, build: [id0], path: [{ source: 'draft', offers: [id0], pick: id0 }],

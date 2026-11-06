@@ -58,7 +58,7 @@ function entry({ x, y }) {
 export function podPos(pod) {
   if (pod.state === "breaching") return { x: pod.from.x, y: pod.from.y };
   if (pod.state !== "flying") return { x: pod.x, y: pod.y };
-  const u = Math.min(1, pod.arriveT / ARRIVE_SECONDS), e = 1 - (1 - u) ** 3;
+  const u = Math.min(1, pod.arriveT / ARRIVE_SECONDS), v = 1 - u, e = 1 - v * v * v;
   return { x: pod.from.x + (pod.x - pod.from.x) * e, y: pod.from.y + (pod.y - pod.from.y) * e };
 }
 

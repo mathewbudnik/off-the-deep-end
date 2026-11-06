@@ -5,6 +5,7 @@ import { d1 } from './d1-shim.js';
 import { handle } from '../../server/src/index.js';
 import { decodeLog, encodeLog } from '../../src/runlog.js';
 import { AUGMENTS } from '../../src/augments.js';
+import { gzip } from '../../server/src/chunks.js';
 
 const SECRET = 'ab'.repeat(32);
 const TOKEN = 'admin-token-' + 'x'.repeat(20);
@@ -30,11 +31,11 @@ const result = (tierReached = 3) => ({ tierReached, cleared: false, build: [ids[
 async function started(e, username) {
   const { id } = await (await post(e, '/accounts', null, { username, secret: SECRET })).json();
   const auth = `Bearer ${id}.${SECRET}`;
-  const { runId } = await (await post(e, '/runs/start', auth, { simVersion: 'abc123def456' }, T0)).json();
+  const { runId } = await (await post(e, '/runs/start', auth, { simVersion: 'abc123def456', day: DAY }, T0)).json();
   return { auth, runId };
 }
 const checkpoint = (e, { auth, runId }, seq, tier, timeAlive, k = 3) =>
-  post(e, `/runs/${runId}/checkpoint`, auth, { seq, tier, killed: false, timeAlive, clearTime: null, build: { a: 1 }, chunk: chunk(k) });
+  post(e, `/runs/${runId}/checkpoint`, auth, { seq, tier, killed: false, timeAlive, clearTime: null, build: { [ids[0]]: 1 }, chunk: chunk(k) });
 async function finished(e, username) {
   const r = await started(e, username);
   await checkpoint(e, r, 0, 2, 30);
@@ -123,7 +124,7 @@ test('close deletes the chunks of every run outside the top 200, keeping the top
   const e = env();
   const seed = (id, tier, status = 'passed') => e.DB.prepare('INSERT INTO runs (id, account_id, day, status, tier, killed, tiebreak, time_alive) VALUES (?, ?, ?, ?, ?, 0, ?, ?)')
     .bind(id, 'acc-' + id, DAY, status, tier, 10, 10).run();
-  const put = (id) => e.DB.prepare('INSERT INTO run_chunks (run_id, seq, data) VALUES (?, 0, ?)').bind(id, new Uint8Array([1, 2])).run();
+  const put = async (id) => e.DB.prepare('INSERT INTO run_chunks (run_id, seq, data) VALUES (?, 0, ?)').bind(id, await gzip(new Uint8Array([1, 2]))).run();
   for (let i = 0; i < 205; i++) { await seed('r' + String(i).padStart(3, '0'), 300 - i); await put('r' + String(i).padStart(3, '0')); }
   await seed('cheat', 999, 'rejected'); await put('cheat');
   await e.DB.prepare("INSERT INTO runs (id, account_id, day, status, tier) VALUES ('other', 'x', '2026-11-04', 'passed', 1)").run();
@@ -136,4 +137,32 @@ test('close deletes the chunks of every run outside the top 200, keeping the top
   assert.equal(await chunkCount(e, 'cheat'), 0, 'rejected runs are outside the top');
   assert.equal(await chunkCount(e, 'other'), 1, 'another day is untouched');
   assert.equal((await (await get(e, `/admin/days/${DAY}/top?n=500`, ADMIN)).json()).length, 200, 'n caps at 200');
+});
+
+test('verify and reject are manual rulings on a review run: verified or rejected, detail kept as the reason', async () => {
+  for (const [ruling, status] of [['verify', 'verified'], ['reject', 'rejected']]) {
+    const e = env(); const { runId } = await finished(e, 'Mat');
+    await post(e, `/admin/runs/${runId}/verdict`, ADMIN, { verdict: 'mismatch', detail: 'tier 3 != 5' });
+    assert.equal((await runRow(e, runId)).status, 'review');
+    const r = await post(e, `/admin/runs/${runId}/verdict`, ADMIN, { verdict: ruling, detail: 'watched the replay: ' + ruling });
+    assert.deepEqual(await r.json(), { status });
+    const row = await runRow(e, runId);
+    assert.deepEqual([row.status, row.reason], [status, 'watched the replay: ' + ruling]);
+  }
+  const e = env(); const { runId } = await finished(e, 'Mat');
+  await post(e, `/admin/runs/${runId}/verdict`, ADMIN, { verdict: 'reject', detail: 'x' });
+  assert.deepEqual(await (await post(e, `/admin/runs/${runId}/verdict`, ADMIN, { verdict: 'verify', detail: 'y' })).json(), { status: 'rejected' }, 'rejected stays rejected');
+});
+
+test('a verdict that marks a run verified or rejected deletes its chunks; review keeps them', async () => {
+  const cases = [[{ verdict: 'verified' }, {}, 0], [{ verdict: 'mismatch', detail: 'd' }, {}, 2], [{ verdict: 'mismatch', detail: 'd' }, { REPLAY_PROVEN: 'true' }, 0],
+    [{ verdict: 'verify', detail: 'd' }, {}, 0], [{ verdict: 'reject', detail: 'd' }, {}, 0]];
+  for (const [body, over, left] of cases) {
+    const e = env(over); const { runId } = await finished(e, 'Mat');
+    const other = await finished(e, 'Other');
+    assert.equal(await chunkCount(e, runId), 2);
+    assert.equal((await post(e, `/admin/runs/${runId}/verdict`, ADMIN, body)).status, 200);
+    assert.equal(await chunkCount(e, runId), left, JSON.stringify([body, over]));
+    assert.equal(await chunkCount(e, other.runId), 2, 'other runs keep theirs');
+  }
 });

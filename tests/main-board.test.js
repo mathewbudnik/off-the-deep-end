@@ -29,11 +29,11 @@ class Element extends EventTarget {
 const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); };
 
 let instance = 0;
-async function boot(t, { boardUrl = "https://board.test", client = stubClient(), session = new Map(), blockSession = false } = {}) {
+async function boot(t, { boardUrl = "https://board.test", client = stubClient(), session = new Map(), blockSession = false, stored = {} } = {}) {
   const state = { client, made: 0, music: { muted: false, setState() {}, update() {} } };
   const cv = new Element(), ui = new Element(), win = new EventTarget();
   Object.assign(win, { innerWidth: 360, innerHeight: 640, devicePixelRatio: 1 });
-  const saved = new Map([["dailylab:profile", JSON.stringify({ subject: "0427", signature: null, onboarded: true, coached: true })]]);
+  const saved = new Map([["dailylab:profile", JSON.stringify({ subject: "0427", signature: null, onboarded: true, coached: true })], ...Object.entries(stored)]);
   win.localStorage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v), removeItem: (k) => saved.delete(k) };
   const reloads = [];
   const globals = {
@@ -90,9 +90,10 @@ async function boot(t, { boardUrl = "https://board.test", client = stubClient(),
   const key = boardDayKey(new Date());
   return {
     state, saved, reloads, key, first: state.game, body: globalThis.document.body,
-    // Home's DIVE (which asks for the ticket), then the briefing's button and the lab release.
-    async dive() {
+    // Home's DIVE (which asks for the ticket), then the briefing's button and the lab release. `wait` ms pass after DIVE (the ticket wait).
+    async dive({ wait = 0 } = {}) {
       ui.children.at(-1).children.find((c) => c.className === "lab-stage").children.find((c) => c.textContent === "DIVE").dispatchEvent(new Event("click"));
+      if (wait) await new Promise((r) => setTimeout(r, wait));
       await settle();
       if (reloads.length) return;
       ui.children.at(-1).children.at(-1).dispatchEvent(new Event("click"));
@@ -120,7 +121,7 @@ test("main: a practice answer plays today's seed on in-memory storage, so the lo
   assert.equal(app.state.game.state, "fight");
   assert.equal(app.saved.has("dailylab:" + app.key), false, "the local attempt is untouched");
   assert.equal(client.calls.checkpoint.length + client.calls.finish.length, 0, "no uploads");
-  assert.equal(app.state.devKit.game.world, app.state.game.world, "the dev kit drives the practice game");
+  assert.equal(app.state.devKit, undefined, "no dev kit while the board is on");
   const tags = app.body.children.filter((c) => c.textContent === "PRACTICE · UNRANKED");
   assert.equal(tags.length, 1, "the run shows the practice tag");
 });
@@ -181,4 +182,65 @@ test("main: an empty BOARD_URL creates no client at all", async (t) => {
   assert.equal(app.state.made, 0);
   assert.equal(client.calls.startRun, 0);
   assert.equal(app.state.game.state, "fight");
+});
+
+test("main: with a board client the PLAYTEST dev kit is never created; without one it is", async (t) => {
+  const on = await boot(t, { client: stubClient({ ticket: { runId: "r1", day: boardDayKey(new Date()) } }) });
+  await settle();
+  assert.equal(on.state.made, 1);
+  assert.equal(on.state.devKit, undefined, "god mode cannot reach a ranked run");
+  const off = await boot(t, { boardUrl: "" });
+  await settle();
+  assert.equal(off.state.made, 0);
+  assert.ok(off.state.devKit, "playtesters keep the dev kit while the board is off");
+});
+
+test("main: a ticket already stored for today, with the run not started, is resumed instead of asked again", async (t) => {
+  const key = boardDayKey(new Date());
+  const client = stubClient({ ticket: { runId: "fresh", day: key } });
+  const app = await boot(t, { client, stored: { [`dailylab:board-run:${key}`]: "kept" } });
+  await app.dive();
+  assert.equal(client.calls.startRun, 0, "no second ticket");
+  assert.deepEqual(client.calls.checkpoint.map((c) => [c.runId, c.cp.seq, c.cp.tier]), [["kept", 0, 1]]);
+});
+
+// A client whose ticket answers only when the test says so (after askTicket's 3 s wait).
+function lateClient(ticket) {
+  const client = stubClient({ ticket });
+  let answer;
+  client.startRun = (day) => { client.calls.startRun++; client.calls.day = day; return new Promise((r) => { answer = () => r(ticket); }); };
+  client.answer = () => answer();
+  return client;
+}
+const still = { mx: 0, my: 0, dash: false };
+
+test("main: a ticket that answers after the wait still ranks a run on floor 1 within its first 10 s", async (t) => {
+  const key = boardDayKey(new Date());
+  const client = lateClient({ runId: "late", day: key });
+  const app = await boot(t, { client });
+  await app.dive({ wait: 3100 });
+  assert.equal(client.calls.day, key, "the ask carries the board day");
+  assert.equal(app.state.game.state, "fight", "the run started unranked");
+  assert.equal(client.calls.checkpoint.length, 0);
+  app.state.game.step(1 / 20, still);
+  client.answer();
+  await settle();
+  app.state.game.step(1 / 20, still);
+  assert.deepEqual(client.calls.checkpoint.map((c) => [c.runId, c.cp.seq, c.cp.tier]), [["late", 0, 1]]);
+  assert.equal(app.saved.get(`dailylab:board-run:${key}`), "late");
+});
+
+test("main: a ticket that answers after 10 s of the run is ignored", async (t) => {
+  const key = boardDayKey(new Date());
+  const client = lateClient({ runId: "late", day: key });
+  const app = await boot(t, { client });
+  await app.dive({ wait: 3100 });
+  const { autopilot } = await import("../src/harness.js"); // after boot, so main.js's game.js stub is already in place
+  for (let g = app.state.game; g.world.runTime < 10.5 && g.state === "fight";) g.step(1 / 20, autopilot(g.world));
+  assert.ok(app.state.game.world.runTime >= 10, `ten seconds of world time (${app.state.game.state} at ${app.state.game.world.runTime})`);
+  client.answer();
+  await settle();
+  app.state.game.step(1 / 20, still);
+  assert.equal(client.calls.checkpoint.length + client.calls.finish.length, 0);
+  assert.equal(app.saved.has(`dailylab:board-run:${key}`), false);
 });

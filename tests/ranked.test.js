@@ -92,3 +92,44 @@ test("reloadOnce: true the first time per mark, false after, and false when sess
   assert.equal(reloadOnce(blocked, "a|d1"), false);
   assert.equal(reloadOnce(undefined, "a|d1"), false);
 });
+
+test("ranked run: a checkpoint the first time clearTime is set (the boss kill), once", () => {
+  const { game, client } = ranked();
+  game.release("spark");
+  game.world.tier = 6;
+  game.step(1, null); // tier 6 seen: checkpoint 1
+  game.onStep = () => { game.world.clearTime ??= game.world.runTime; };
+  game.step(1, null); // the kill
+  game.step(1, null);
+  const cps = client.calls.checkpoint.map((c) => c.cp);
+  assert.deepEqual(cps.map((c) => [c.seq, c.tier, c.killed, c.clearTime]), [[0, 1, false, null], [1, 6, false, null], [2, 6, true, 2]]);
+});
+
+test("ranked run: a checkpoint every 30 s of world time on a long floor, each with only its own entries", () => {
+  const { game, client } = ranked();
+  game.release("spark");
+  for (let i = 0; i < 70; i++) game.step(1, null);
+  const cps = client.calls.checkpoint;
+  assert.deepEqual(cps.map((c) => [c.cp.seq, c.cp.tier, c.cp.timeAlive]), [[0, 1, 0], [1, 1, 30], [2, 1, 60]]);
+  assert.deepEqual(cps.map((c) => unchunk(c.chunk).entries.length), [1, 30, 30]);
+  game.takeReel("bolt"); // a new floor resets the 30 s count
+  for (let i = 0; i < 29; i++) game.step(1, null);
+  assert.equal(client.calls.checkpoint.length, 4);
+  game.step(1, null);
+  assert.deepEqual(client.calls.checkpoint.slice(3).map((c) => [c.cp.seq, c.cp.tier, c.cp.timeAlive]), [[3, 2, 70], [4, 2, 100]]);
+});
+
+test("askTicket passes the day, and hands an answer that comes after the wait to onLate", async () => {
+  let day, answer;
+  const late = [];
+  const client = { startRun: (d) => { day = d; return new Promise((r) => { answer = r; }); } };
+  assert.equal(await askTicket(client, { day: "2026-11-06", wait: 5, onLate: (t) => late.push(t) }), null);
+  assert.equal(day, "2026-11-06");
+  answer({ runId: "r", day: "2026-11-06" });
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(late, [{ runId: "r", day: "2026-11-06" }]);
+  const quick = [];
+  assert.deepEqual(await askTicket({ startRun: async () => ({ runId: "q" }) }, { onLate: (t) => quick.push(t) }), { runId: "q" });
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(quick, [], "an answer in time is not late");
+});

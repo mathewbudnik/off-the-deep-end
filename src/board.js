@@ -115,9 +115,9 @@ export function createBoardClient({ base, fetch, store }) {
       return { error: r.data?.error ?? "failed" };
     },
 
-    async startRun() {
+    async startRun(day) {
       if (!acct) return null;
-      const r = await call("POST", "/runs/start", { simVersion: SIM_VERSION }, true);
+      const r = await call("POST", "/runs/start", { simVersion: SIM_VERSION, day }, true);
       if (!r) return null;
       if (r.status === 201 && r.data?.runId) return { runId: r.data.runId, day: r.data.day };
       if (r.status === 409 && r.data?.practice) return { practice: true };

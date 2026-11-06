@@ -16,8 +16,8 @@ async function account(e, username = 'Mat') {
   const { id } = await r.json();
   return `Bearer ${id}.${SECRET}`;
 }
-const start = (e, auth, body = { simVersion: 'abc123def456' }, now = NOW) => handle(new Request('https://w.test/runs/start', {
-  method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body),
+const start = (e, auth, body, now = NOW) => handle(new Request('https://w.test/runs/start', {
+  method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body ?? { simVersion: 'abc123def456', day: boardDayKey(now) }),
   headers: auth ? { authorization: auth } : {} }), e, now);
 
 test('a good ticket returns 201 with the board day and stores a started run', async () => {
@@ -66,12 +66,12 @@ test('a stale simVersion gets reload', async () => {
 test('a day pinned to an older sim follows the Worker: a new client gets a ticket, an old one reload', async () => {
   const e = env(); e.SIM_VERSION = 'new';
   await e.DB.prepare('INSERT INTO days (day, sim_version) VALUES (?, ?)').bind(boardDayKey(NOW), 'old').run(); // a ticket before the rollover deploy
-  const r = await start(e, await account(e), { simVersion: 'new' });
+  const r = await start(e, await account(e), { simVersion: 'new', day: boardDayKey(NOW) });
   assert.equal(r.status, 201);
   const { runId } = await r.json();
   assert.equal((await e.DB.prepare('SELECT sim_version FROM days WHERE day = ?').bind(boardDayKey(NOW)).first()).sim_version, 'new');
   assert.equal((await e.DB.prepare('SELECT sim_version FROM runs WHERE id = ?').bind(runId).first()).sim_version, 'new');
-  const old = await start(e, await account(e, 'Other'), { simVersion: 'old' });
+  const old = await start(e, await account(e, 'Other'), { simVersion: 'old', day: boardDayKey(NOW) });
   assert.equal(old.status, 409);
   assert.deepEqual(await old.json(), { reload: true });
 });
@@ -112,4 +112,16 @@ test('a non-UNIQUE failure on the runs insert is a 500, not practice', async () 
     : real.prepare(sql) };
   const r = await start(e, auth);
   assert.equal(r.status, 500);
+});
+
+test("a client whose day is not the server's gets reload before anything is written", async () => {
+  const e = env(); const auth = await account(e);
+  for (const day of ['2026-11-04', '2026-11-06', undefined]) {
+    const r = await start(e, auth, { simVersion: 'abc123def456', day });
+    assert.equal(r.status, 409, String(day));
+    assert.deepEqual(await r.json(), { reload: true });
+  }
+  assert.equal((await e.DB.prepare('SELECT COUNT(*) AS n FROM days').first()).n, 0);
+  assert.equal((await e.DB.prepare('SELECT COUNT(*) AS n FROM runs').first()).n, 0);
+  assert.equal((await start(e, auth)).status, 201, 'the day is still unspent');
 });
