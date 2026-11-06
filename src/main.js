@@ -5,6 +5,8 @@
 // ?practice=YYYY-MM-DD (a pre-launch key, practice.js) is an unranked practice dive on in-memory storage: no history, streak, discoveries or share.
 import { dayKey } from "./rng.js";
 import { createGame } from "./game.js";
+import { SIM_VERSION } from "./sim-version.js";
+import { encodeLog, recordGame } from "./runlog.js";
 import { createStorage } from "./storage.js";
 import { createHintQueue, fightHints, reelNote, REEL_NOTES } from "./ui/hints.js";
 import { FINAL_TIER } from "./waves.js";
@@ -54,6 +56,16 @@ const storage = createStorage(practice || tutorial ? undefined : backend);
 const lab = practice || tutorial ? createStorage(backend) : storage; // the subject's profile; a practice dive never writes the journey
 if (sim && params.has("fresh") && !params.has("intake")) lab.saveProfile({ ...lab.getProfile(), onboarded: true, coached: true }); // agent playtests start at the lab
 const game = createGame(key, storage);
+const rec = sim ? recordGame(game, { simVersion: SIM_VERSION }) : null; // ?sim records the run; L downloads the log (tools/replay.mjs, tools/replay-proof.html)
+let logs = 0;
+if (rec) window.addEventListener("keydown", (e) => {
+  if (e.key !== "l" && e.key !== "L") return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([encodeLog(rec.log())], { type: "application/octet-stream" }));
+  a.download = `daily-lab-${key}-${++logs}.runlog`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
 const toTutorial = () => { location.href = `${location.pathname}?${sim ? "sim&" : ""}tutorial`; };
 const needsTutorial = () => !practice && !tutorial && lab.getProfile().onboarded && !lab.getProfile().coached && game.state === "briefing";
 if (needsTutorial()) toTutorial();

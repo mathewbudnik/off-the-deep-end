@@ -108,6 +108,13 @@ browser (game)                         Cloudflare Worker (API)                  
 - **The build's first task:** move the sim onto a small math module of our own, built from exact operations only (for example, a port of fdlibm's sin, cos and atan2, plus our own hypot). Then prove a recorded run replays identically in Node and in Safari or Chrome. Rendering code keeps using `Math`.
 - **Until that proof passes:** a replay that disagrees only marks the run "needs review". It never rejects it.
 
+**Replay proof (2026-11-06):** the tools are in place (`tools/replay.mjs`, `tools/replay-proof.html`, `L` in `?sim`, `src/sim-version.js`). Node 24 vs Chromium was checked on 2026-11-06 with a 4m15s headless bot run (15,286 steps, floor 6): `node tools/replay.mjs` and `replay-proof.html` in Chromium printed byte-identical JSON. Safari is pending, so `REPLAY_PROVEN` stays false until Mathew records a Safari run. How to run it:
+1. `node tools/serve.mjs`, then open `http://localhost:8790/?sim` in Safari.
+2. Play 4+ minutes, then press `L` to download `daily-lab-<key>-1.runlog`.
+3. `node tools/replay.mjs <file>` prints the replay JSON.
+4. Open `http://localhost:8790/tools/replay-proof.html` in Chrome, choose the same file.
+5. Compare the two JSON lines; if identical, write "Safari 1x / Chrome / Node 24" here and set `REPLAY_PROVEN`.
+
 **A rejected run** drops off the board. The account sees "this run couldn't be verified". *(My call: no bans in this build. Repeat rejections are for Mathew to review by hand.)*
 
 ## 7. The rollover change (the game, not just the server)
