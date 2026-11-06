@@ -1,0 +1,117 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createGame } from "../src/game.js";
+import { createStorage } from "../src/storage.js";
+import { autopilot } from "../src/harness.js";
+import { getAugment } from "../src/augments.js";
+import { REACTIONS } from "../src/reactions.js";
+import { counterIds, linkedIds } from "../src/offers.js";
+import { decodeLog, encodeLog, recordGame, replayLog, stateHash } from "../src/runlog.js";
+
+// The synergy bot from src/harness.js (its strategy is private there), driven through a recorder.
+const TIER_RANK = { common: 0, rare: 1, prismatic: 2, mythic: 3 };
+const available = (offers, owned) => offers.filter((i) => getAugment(i) && (owned.get(i) || 0) < 3);
+const synergyPick = (offers, owned) => {
+  const pool = available(offers, owned), linked = linkedIds(owned), link = pool.filter((i) => linked.has(i));
+  return (link.length ? link : pool).sort((a, b) => TIER_RANK[getAugment(b).tier] - TIER_RANK[getAugment(a).tier] || (a < b ? -1 : 1))[0] ?? null;
+};
+const survives = (id) => { const a = getAugment(id); return !!a && (a.kind === "shield" || a.stats?.maxHp > 0 || !!a.hooks?.some((h) => h.effect === "heal")); };
+function synergy(key) {
+  const counters = [0, 1].map((i) => counterIds(key, i));
+  const pick = (offers, owned) => {
+    for (const c of counters) {
+      if ([...owned.keys()].some((id) => c.has(id))) continue;
+      const hit = available(offers, owned).filter((i) => c.has(i));
+      if (hit.length) return synergyPick(hit, owned);
+    }
+    if (owned.size >= 3 && ![...owned.keys()].some(survives)) {
+      const safe = available(offers, owned).filter(survives);
+      if (safe.length) return synergyPick(safe, owned);
+    }
+    return synergyPick(offers, owned);
+  };
+  const reroll = (offers, owned) => {
+    const pool = available(offers, owned), partners = new Set();
+    for (const r of REACTIONS) if (r.needs.some((id) => owned.has(id))) for (const id of r.needs) if (!owned.has(id)) partners.add(id);
+    const needed = counters.filter((c) => ![...owned.keys()].some((id) => c.has(id)));
+    return !pool.some((i) => partners.has(i) || needed.some((c) => c.has(i)));
+  };
+  return { pick, reroll };
+}
+
+// Plays a whole run with the recorder on. dtAt(i) is the i-th step's dt. floors[n] = the entry count after the n-th floor change.
+function botRun(key, { rngSeed, dtAt = () => 1 / 20 } = {}) {
+  const game = createGame(key, createStorage(), rngSeed == null ? {} : { rngSeed });
+  const rec = recordGame(game, { simVersion: "test", rngSeed });
+  const strat = synergy(key), floors = [];
+  const podWant = (pod) => strat.pick(pod.offers, game.owned);
+  let i = 0, tier = null;
+  game.dive();
+  game.release(strat.pick(game.day.draft, new Map()));
+  while (game.state !== "result" && i < 1e6) {
+    if (game.world.tier !== tier) { tier = game.world.tier; floors.push(rec.log().entries.length); }
+    if (game.state === "dying") game.step(dtAt(i++), null);
+    else if (game.state === "fight" || game.state === "endless") game.step(dtAt(i++), autopilot(game.world, podWant));
+    else if (game.state === "pick") { const { offers } = game.world.pendingPick; game.takePick(strat.pick(offers, game.owned) ?? offers[0] ?? null); }
+    else if (game.state === "reel") {
+      if (strat.reroll(game.reelOffers, game.owned) && game.reroll()) continue;
+      game.takeReel(strat.pick(game.reelOffers, game.owned));
+    } else if (game.state === "finalChoice") game.chooseEndless(true);
+    else if (game.state === "reward") game.takeReward(game.rewardOffers[0] ?? null);
+  }
+  return { game, log: rec.log(), floors };
+}
+
+const live = botRun("2026-10-05"); // the live path: no rngSeed, the run rng comes from the key
+const endless = botRun("2026-10-18", { rngSeed: 3 * 7919 + 1, dtAt: (i) => 1 / 60 + (i % 7) * 1e-4 }); // harness seed 3: a ~10-minute run deep into endless
+
+test("a recorded bot run replays to the same result", () => {
+  assert.equal(live.log.rngSeed, undefined);
+  const r = replayLog(live.log);
+  assert.deepEqual(r.result, live.game.result);
+});
+
+test("picks, reels, rerolls, rewards and dying steps are all replayed", () => {
+  const has = (f) => endless.log.entries.some(f);
+  for (const m of ["takePick", "takeReel", "reroll", "chooseEndless", "takeReward"]) assert.ok(has((e) => e[0] === "a" && e[1] === m), m);
+  assert.ok(has((e) => e[0] === "s" && e.length === 3 && e[2] === null), "dying step");
+  assert.ok(endless.game.result.endless, "the run reached endless");
+  assert.equal(endless.log.rngSeed, 23758);
+});
+
+test("encode/decode round-trips exactly", () => {
+  for (const { log } of [live, endless]) assert.deepEqual(decodeLog(encodeLog(log)), log);
+  const odd = { v: 1, key: "k", simVersion: "x", firstMeet: true, entries: [["s", -0, -0, 0.1 + 0.2, true], ["s", 1 / 3, -0, 0.1 + 0.2, true], ["s", 1e-300, null], ["a", "takeReel", null]] };
+  assert.deepEqual(decodeLog(encodeLog(odd)), odd);
+});
+
+test("a varying dt replays exactly", () => {
+  const r = replayLog(decodeLog(encodeLog(endless.log)));
+  assert.deepEqual(r.result, endless.game.result);
+  assert.equal(stateHash(r.game.world), stateHash(endless.game.world));
+  assert.equal(r.hashes.length, endless.floors.length);
+});
+
+test("untilEntry stops at a checkpoint", () => {
+  const r = replayLog(endless.log, { untilEntry: endless.floors[2] });
+  assert.equal(r.game.world.tier, 3);
+  assert.equal(r.result, null);
+  assert.equal(r.hashes.length, 3);
+});
+
+test("a replay uses its own storage and the logged firstMeet", () => {
+  const storage = createStorage(), game = createGame("2026-10-05", storage, { firstMeet: false });
+  assert.equal(game.day.firstMeet, false);
+  assert.equal(createGame("2026-10-05", createStorage(), { firstMeet: true }).day.firstMeet, true);
+  const r = replayLog({ ...live.log, firstMeet: false });
+  assert.equal(r.game.day.firstMeet, false);
+});
+
+// Size regression ceiling: the ~10-minute endless run at ~60 fps (617 s, 38630 entries) measured 2687695 bytes (gzip ~750 KB); +50%.
+// The bot's stick is a continuous float, so its step tails rarely repeat; a keyboard player's do, and run-length shrinks those.
+const MEASURED = 2687695, CEILING = Math.ceil(MEASURED * 1.5);
+test("an endless run's encoded log stays under its size ceiling", () => {
+  const bytes = encodeLog(endless.log).length;
+  console.log(`encoded endless log: ${bytes} bytes, ${endless.log.entries.length} entries, ${(endless.game.world.runTime).toFixed(0)} s`);
+  assert.ok(bytes < CEILING, `${bytes} >= ${CEILING}`);
+});
