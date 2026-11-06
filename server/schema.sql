@@ -1,5 +1,5 @@
 -- Daily board schema (Cloudflare D1 / SQLite). Applied by `wrangler d1 execute --file schema.sql` and by the test shim.
--- runs.status: started | passed | verified | review | rejected | abandoned.
+-- runs.status: started | passed | verified | review | rejected | abandoned. runs.reason: why a check rejected the run.
 CREATE TABLE IF NOT EXISTS accounts (
   id TEXT PRIMARY KEY,
   username TEXT,
@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS runs (
   clear_time REAL,
   kills INT,
   build TEXT,
+  reason TEXT,
   UNIQUE(account_id, day)
 );
 
