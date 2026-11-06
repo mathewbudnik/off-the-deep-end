@@ -30,3 +30,28 @@ deploy and a `sim-<version>` tag) when it changed. Before it can run:
    from `server/`) and tag that commit `sim-<version>`.
 5. Set `ORIGIN` in `wrangler.toml` to the Pages origin, and `BOARD_URL` in `src/board-config.js` to the Worker URL. While
    `BOARD_URL` is empty the game makes no board calls.
+6. Set `PLAYTEST = false` in `src/main.js` (no Reset run button on the published link; the dev kit already stays off whenever the
+   board client exists).
+7. Set the repo variable `BOARD_LIVE` to `true` (Settings, Secrets and variables, Actions, Variables). Until then neither
+   `promote-live.yml` nor `verify-board.yml` runs anything.
+
+## Sim commits hold later pushes
+
+`live` only ever fast-forwards to `main`. Once a commit that changes the sim (`node tools/sim-version.mjs` prints a new version) lands
+on `main`, every later push waits with it for the next rollover (ET 00-02), UI and art changes included. To keep visual changes
+flowing during the day, land sim commits on their own, close to midnight ET.
+
+A server-only fix (anything under `server/`) can still go out the same day: run `promote-live` by hand (Actions, Run workflow) with
+`worker_only` ticked. It deploys `main`'s `server/` on `live`'s sim, with `live`'s `SIM_VERSION`, and leaves `live` where it is.
+
+## Resolving review runs
+
+While `REPLAY_PROVEN` is unset, a run whose replay does not match is marked `review` (kept on the board, with the mismatch as
+its reason) instead of `rejected`. List them with D1 (`wrangler d1 execute daily-lab-board --remote --command "SELECT id, day,
+reason FROM runs WHERE status = 'review'"`), look at the run (its chunks are kept until it is resolved), then rule:
+
+    curl -X POST "$BOARD_URL/admin/runs/<id>/verdict" -H "authorization: Bearer $ADMIN_TOKEN" \
+      -H "content-type: application/json" -d '{"verdict": "reject", "detail": "why"}'     # or "verify"
+
+`reject` takes the run off the board, `verify` keeps it; either way `detail` is stored as the reason and the run's chunks are
+deleted. The nightly verifier never replays a run that is already `verified` or in `review`.

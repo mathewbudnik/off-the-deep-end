@@ -131,6 +131,7 @@ browser (game)                         Cloudflare Worker (API)                  
 - **The rule binds every agent and person who pushes to `main`.** Visual and UI changes deploy on push as now. Anything that changes the sim waits for midnight ET.
 - **Each sim version is stamped** (a version id from the sim files). The Worker keeps every day's sim build so the nightly job can replay that day's runs.
 - **The builder chooses the mechanism.** For example, a scheduled deploy at midnight ET for sim changes, or a CI check that holds a push touching sim files until rollover. Which files count as "the sim" has to be listed explicitly (`src/` minus `src/render` and `src/ui`, to check).
+- **A sim commit holds the pushes after it** (accepted in the final review, 2026-11-06). `live` only fast-forwards to `main`, so once a sim commit lands on `main`, every later push (UI and art included) waits with it for the next rollover. To keep visual changes flowing, land sim commits on their own, close to midnight ET. Mathew decides whether to keep sim and visual commits apart. A server-only fix can still ship the same day: a manual `promote-live` run with `worker_only` redeploys the Worker at `live`'s SIM_VERSION (server/README.md).
 
 ## 8. Rank on the result screen
 

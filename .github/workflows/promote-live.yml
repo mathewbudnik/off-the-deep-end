@@ -4,6 +4,10 @@
 # rollover window (ET hours 0-2), so a delayed cron run still lands. The first such run tags sim-<version> (the nightly verifier replays from that tag), deploys the Worker with the
 # new SIM_VERSION, then fast-forwards live so Pages ships the matching game. Later runs that night find live on main's sim and only
 # fast-forward ("now"), so the rollover is done once; a run that failed after the tag simply repeats it (the tag step is idempotent).
+# Every run first runs the tests, and the decide step fails if src/sim-version.js is stale (nothing promotes on a wrong stamp).
+# While main's sim differs from live's, every later push (UI and art included) waits for the rollover too: live can only fast-forward.
+# A manual run with worker_only redeploys just the Worker (main's server/ on live's sim, SIM_VERSION = live's) for a server-only fix.
+# Nothing runs until the repo variable BOARD_LIVE is 'true' (server/README.md, "Going live").
 name: promote-live
 
 on:
@@ -12,6 +16,11 @@ on:
   schedule:
     - cron: "0 4,5,6 * * *"
   workflow_dispatch:
+    inputs:
+      worker_only:
+        description: "Only redeploy the Worker (main's server/ with live's sim and SIM_VERSION); live is not moved"
+        type: boolean
+        default: false
 
 env:
   # The wrangler used to deploy the Worker, pinned. Mathew: bump it here (one place) when you update wrangler locally.
@@ -26,6 +35,7 @@ concurrency:
 
 jobs:
   promote:
+    if: vars.BOARD_LIVE == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -36,10 +46,26 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Tests
+        run: node --test
+      - name: Redeploy the Worker only, at live's SIM_VERSION
+        if: inputs.worker_only
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          # live's tree (its sim, which the Worker imports) with main's server/, so the Worker's shared modules match live's game.
+          dir="$(mktemp -d)"
+          git worktree add --detach "$dir" origin/live
+          rm -rf "$dir/server" && cp -R server "$dir/server"
+          SIM="$(node "$dir/tools/sim-version.mjs")"
+          (cd "$dir/server" && npx --yes "wrangler@$WRANGLER_VERSION" deploy --var "SIM_VERSION:$SIM")
+          git worktree remove --force "$dir"
       - name: Compare main's sim with live's
         id: decide
+        if: ${{ !inputs.worker_only }}
         run: |
-          node tools/sim-version.mjs
+          node tools/sim-version.mjs --check
           node tools/promote.mjs origin/live
       - name: Fast-forward live (sim unchanged)
         if: steps.decide.outputs.decision == 'now'
