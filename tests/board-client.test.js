@@ -76,8 +76,8 @@ test("startRun maps the practice and reload answers, and null when offline", asy
 test("a checkpoint during an outage is queued and sent first, in seq order, once fetch recovers", async () => {
   let up = false;
   const { fetch, store, client } = await claimed(() => { if (!up) throw new Error("offline"); return reply(200, { ok: true }); });
-  assert.equal(await client.checkpoint("r1", cp(1), "AA"), null);
   assert.equal(await client.checkpoint("r1", cp(0), "BB"), null);
+  assert.equal(await client.checkpoint("r1", cp(1), "AA"), null);
   assert.equal(JSON.parse(store.getItem("dailylab:board-queue")).length, 2);
   up = true;
   fetch.calls.length = 0;
@@ -100,7 +100,7 @@ test("the queue survives a reload", async () => {
   assert.deepEqual(fetch.calls.map((c) => [c.url, c.body.seq]), [["/runs/r1/finish", 3], ["/runs/r1/finish", 4]]);
 });
 
-test("queue order is (runId, seq); a stuck post blocks the later ones", async () => {
+test("queue order is enqueue order, not lexical runId; a stuck post blocks the later ones", async () => {
   let up = false;
   const { fetch, client } = await claimed(() => { if (!up) throw new Error("x"); return reply(200, { ok: true }); });
   await client.checkpoint("r2", cp(0), "a");
@@ -109,11 +109,11 @@ test("queue order is (runId, seq); a stuck post blocks the later ones", async ()
   up = true;
   fetch.calls.length = 0;
   await client.checkpoint("r2", cp(1), "d");
-  assert.deepEqual(fetch.calls.map((c) => [c.url, c.body.seq]), [["/runs/r1/checkpoint", 0], ["/runs/r1/checkpoint", 1], ["/runs/r2/checkpoint", 0], ["/runs/r2/checkpoint", 1]]);
+  assert.deepEqual(fetch.calls.map((c) => [c.url, c.body.seq]), [["/runs/r2/checkpoint", 0], ["/runs/r1/checkpoint", 1], ["/runs/r1/checkpoint", 0], ["/runs/r2/checkpoint", 1]]);
 });
 
 test("5xx, 408 and 429 stay queued; other answers (409 closed, 400) leave it", async () => {
-  for (const [status, stays] of [[500, true], [503, true], [408, true], [429, true], [409, false], [400, false], [401, false], [200, false]]) {
+  for (const [status, stays] of [[500, true], [503, true], [408, true], [429, true], [404, false], [409, false], [400, false], [401, false], [200, false]]) {
     const { store, client } = await claimed(() => reply(status, { error: "closed" }));
     await client.checkpoint("r1", cp(0), "a");
     assert.equal(JSON.parse(store.getItem("dailylab:board-queue")).length, stays ? 1 : 0, String(status));
@@ -170,4 +170,46 @@ test("a throwing store never throws out of the client", async () => {
 test("toBase64 matches Buffer for bytes", () => {
   const bytes = Uint8Array.from({ length: 70000 }, (_, i) => (i * 31) & 255);
   assert.equal(toBase64(bytes), Buffer.from(bytes).toString("base64"));
+});
+
+test("finish resolves to the verdict or null; a verdict delivered later is kept for verdict(runId)", async () => {
+  let up = false;
+  const { client } = await claimed((c) => { if (!up) throw new Error("x"); return c.url.endsWith("/finish") ? reply(200, { status: "rejected", reason: "time" }) : reply(200, { ok: true }); });
+  assert.equal(await client.finish("r1", { seq: 1, result: {} }, "a"), null);
+  assert.equal(client.verdict("r1"), null);
+  up = true;
+  assert.deepEqual(await client.checkpoint("r2", cp(0), "b"), { ok: true });
+  assert.deepEqual(client.verdict("r1"), { status: "rejected", reason: "time" });
+});
+
+test("finish answered with an error body resolves null and stores no verdict; verdicts keep the last 20", async () => {
+  let body = { error: "closed" }, status = 409;
+  const { store, client } = await claimed(() => reply(status, body));
+  assert.equal(await client.finish("r0", { seq: 0, result: {} }, "a"), null);
+  assert.equal(client.verdict("r0"), null);
+  status = 200; body = { status: "passed", extra: 1 };
+  for (let i = 0; i < 25; i++) assert.deepEqual(await client.finish("x" + i, { seq: 0, result: {} }, "a"), { status: "passed" });
+  assert.equal(client.verdict("x0"), null);
+  assert.deepEqual(client.verdict("x24"), { status: "passed" });
+  assert.equal(Object.keys(JSON.parse(store.getItem("dailylab:board-verdicts"))).length, 20);
+});
+
+test("overlapping checkpoint calls during a slow fetch are sent once each, in order", async () => {
+  const { fetch, client } = await claimed(() => new Promise((res) => setTimeout(() => res(reply(200, { ok: true })), 10)));
+  const all = await Promise.all([client.checkpoint("r1", cp(0), "a"), client.checkpoint("r1", cp(1), "b"), client.checkpoint("r1", cp(2), "c")]);
+  assert.deepEqual(all, [{ ok: true }, { ok: true }, { ok: true }]);
+  assert.deepEqual(fetch.calls.map((c) => c.body.seq), [0, 1, 2]);
+});
+
+test("claim resolves failed when crypto throws; rank resolves null for a bad key", async () => {
+  const client = createBoardClient({ base: BASE, fetch: fakeFetch(() => reply(200, {})), store: memStore() });
+  const real = globalThis.crypto.getRandomValues;
+  try {
+    Object.defineProperty(globalThis.crypto, "getRandomValues", { value() { throw new Error("no"); }, configurable: true });
+    assert.deepEqual(await client.claim("Mat"), { error: "failed" });
+  } finally {
+    Object.defineProperty(globalThis.crypto, "getRandomValues", { value: real, configurable: true });
+  }
+  assert.equal(await client.rank("d", null), null);
+  assert.equal(await client.rank("d", undefined), null);
 });

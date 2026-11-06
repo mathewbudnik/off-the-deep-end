@@ -8,12 +8,17 @@ import { SIM_VERSION } from "./sim-version.js";
 // increase by 1. checkpoint(runId, { seq, tier, killed, timeAlive, clearTime, build }, chunk) and
 // finish(runId, { seq, result }, chunk) both carry their seq in the second argument.
 //
-// Queue: every post is added to "dailylab:board-queue" and the queue is sent in (runId, seq) order, oldest first, before the new
-// post goes out. A definitive answer (2xx, or 4xx other than 408/429, so a 409 closed/conflict too) removes the post; a network
+// Queue: every post is added to "dailylab:board-queue" and the queue is sent in enqueue order (a counter stored with each entry;
+// the caller's seqs already increase within a run), oldest first, before the new post goes out. Re-posting the same
+// (kind, runId, seq) replaces the entry and keeps its place. A definitive answer (2xx, or 4xx other than 408/429, so a 409 closed/conflict too) removes the post; a network
 // error, 5xx, 408 or 429 keeps it and stops the flush so later posts never overtake it.
+// finish resolves to { status: "passed" } | { status: "rejected", reason } | null. Every verdict that arrives, now or in a later
+// flush, is kept under "dailylab:board-verdicts" (last 20 runs); read it with verdict(runId).
 
 const ACCOUNT_KEY = "dailylab:account";
 const QUEUE_KEY = "dailylab:board-queue";
+const VERDICT_KEY = "dailylab:board-verdicts";
+const VERDICTS_KEPT = 20;
 
 // Base64 of bytes without Buffer (browsers and Node); chunked so large logs do not overflow the call stack.
 export function toBase64(bytes) {
@@ -31,6 +36,9 @@ export function createBoardClient({ base, fetch, store }) {
 
   let acct = load(ACCOUNT_KEY);
   let queue = Array.isArray(load(QUEUE_KEY)) ? load(QUEUE_KEY) : [];
+  let verdicts = load(VERDICT_KEY);
+  if (!verdicts || typeof verdicts !== "object" || Array.isArray(verdicts)) verdicts = {};
+  let counter = queue.reduce((m, q) => Math.max(m, Number.isFinite(q?.n) ? q.n : 0), 0);
   let busy = Promise.resolve();
 
   const bearer = () => (acct ? { authorization: `Bearer ${acct.id}.${acct.secret}` } : {});
@@ -50,14 +58,22 @@ export function createBoardClient({ base, fetch, store }) {
     }
   }
 
-  const order = (a, b) => (a.runId < b.runId ? -1 : a.runId > b.runId ? 1 : a.seq - b.seq);
+  const verdictOf = (d) => (d && d.status === "passed" ? { status: "passed" } : d && d.status === "rejected" ? { status: "rejected", reason: d.reason } : null);
+  function keep(runId, v) {
+    delete verdicts[runId];
+    verdicts[runId] = v;
+    const ids = Object.keys(verdicts);
+    for (const id of ids.slice(0, Math.max(0, ids.length - VERDICTS_KEPT))) delete verdicts[id];
+    save(VERDICT_KEY, verdicts);
+  }
 
   // Serialised so two overlapping calls never send the same post twice or reorder it.
   function post(item) {
     const run = async () => {
-      queue = queue.filter((q) => !(q.kind === item.kind && q.runId === item.runId && q.seq === item.seq));
-      queue.push(item);
-      queue.sort(order);
+      const at = queue.findIndex((q) => q.kind === item.kind && q.runId === item.runId && q.seq === item.seq);
+      if (at >= 0) queue[at] = { ...item, n: queue[at].n };
+      else queue.push({ ...item, n: ++counter });
+      item = queue.find((q) => q.kind === item.kind && q.runId === item.runId && q.seq === item.seq);
       save(QUEUE_KEY, queue);
       let mine = null;
       while (queue.length) {
@@ -66,7 +82,11 @@ export function createBoardClient({ base, fetch, store }) {
         if (!r || stays(r.status)) break;
         queue.shift();
         save(QUEUE_KEY, queue);
-        if (q === item) mine = r.data ?? null;
+        if (q.kind === "finish") {
+          const v = r.status >= 200 && r.status < 300 ? verdictOf(r.data) : null;
+          if (v) keep(q.runId, v);
+          if (q === item) mine = v;
+        } else if (q === item) mine = r.data ?? null;
       }
       return mine;
     };
@@ -79,9 +99,12 @@ export function createBoardClient({ base, fetch, store }) {
     account: () => (acct ? { id: acct.id, username: acct.username } : null),
 
     async claim(username) {
-      const bytes = new Uint8Array(32);
-      crypto.getRandomValues(bytes);
-      const secret = hex(bytes);
+      let secret;
+      try {
+        const bytes = new Uint8Array(32);
+        crypto.getRandomValues(bytes);
+        secret = hex(bytes);
+      } catch { return { error: "failed" }; }
       const r = await call("POST", "/accounts", { username, secret }, false);
       if (!r) return { error: "offline" };
       if (r.status === 201 && r.data?.id) {
@@ -112,7 +135,11 @@ export function createBoardClient({ base, fetch, store }) {
       return post({ kind: "finish", runId, seq, body: { seq, result, chunk } });
     },
 
-    async rank(day, [tier, killed, tiebreak]) {
+    verdict: (runId) => verdicts[runId] ?? null,
+
+    async rank(day, key) {
+      if (!Array.isArray(key)) return null;
+      const [tier, killed, tiebreak] = key;
       const q = new URLSearchParams({ tier: String(tier), killed: String(killed), tiebreak: String(tiebreak) });
       const r = await call("GET", `/days/${encodeURIComponent(day)}/rank?${q}`, null, false);
       return r && r.status === 200 ? r.data : null;
