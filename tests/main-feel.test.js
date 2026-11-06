@@ -23,7 +23,7 @@ async function boot(t, sim = false) {
   const pending = [], musicUpdates = [], renders = [], sounds = [];
   const input = Object.assign(() => { input.reads++; return input.controls; }, { reads: 0, controls: { mx: 1, my: 0, dash: false } });
   const motion = { matches: false };
-  const state = { input, renders, sounds, music: { muted: false, setState() {}, update: (dt) => musicUpdates.push(dt) } };
+  const state = { input, renders, sounds, music: { muted: false, setState() {}, setTrack() {}, update: (dt) => musicUpdates.push(dt) } };
   const cv = new Element(), ui = new Element(), win = new EventTarget();
   Object.assign(win, { innerWidth: 360, innerHeight: 640, devicePixelRatio: 1 });
   // An onboarded, coached subject: these tests start at the lab home, not the first-run intake and coaching.
@@ -51,6 +51,7 @@ async function boot(t, sim = false) {
       export function createGame(...args) { return globalThis.__mainFeel.game = real(...args); }`],
     [url("input.js"), "export function createInput() { return globalThis.__mainFeel.input; }"],
     [url("audio.js"), `export function createMusic() { return globalThis.__mainFeel.music; }
+      export const musicTrack = () => "audio/theme.m4a";
       export const playHit = () => globalThis.__mainFeel.sounds.push("hit");
       export const playKill = () => globalThis.__mainFeel.sounds.push("kill");
       export const playCrit = () => globalThis.__mainFeel.sounds.push("crit");

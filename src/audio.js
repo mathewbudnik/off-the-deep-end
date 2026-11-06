@@ -27,6 +27,29 @@ export function duckedLevel(base, duckT, depth = 0.5, seconds = 0.25) {
   return base * mult;
 }
 
+// Suno tracks (Mathew 2026-11-04): each boss strain has its own fight track, its last layer switches to Final Assault,
+// and endless bosses share Devour of Gods. Endless between bosses plays the abyss track; dying and the autopsy after a death
+// play Underwater Aftermath; beating the depth-6 boss (the Continue choice, and the result if you surface) plays Sunlit Breakbeat.
+// Everything else plays the theme.
+export const MUSIC_THEME = "audio/theme.m4a", MUSIC_ENDLESS = "audio/endless.m4a", MUSIC_DEATH = "audio/death.m4a", MUSIC_VICTORY = "audio/victory.m4a";
+export const BOSS_TRACKS = { sentinel: "audio/boss-sentinel.m4a", hive_mother: "audio/boss-hive-mother.m4a", prism_core: "audio/boss-prism-core.m4a" };
+export const BOSS_FINAL_TRACK = "audio/boss-final.m4a", BOSS_ENDLESS_TRACK = "audio/boss-endless.m4a";
+const BOSS_MUSIC_STATES = new Set(["fight", "endless", "pick"]);
+export function musicTrack(gameState, world) {
+  if (gameState === "dying" || (gameState === "result" && world?.state === "dead")) return MUSIC_DEATH;
+  if (world?.state === "finalClear" && (gameState === "finalChoice" || gameState === "result")) return MUSIC_VICTORY;
+  const boss = BOSS_MUSIC_STATES.has(gameState) ? world?.enemies.find((e) => e.boss && e.hp > 0) : null;
+  if (!boss) return world?.endless && gameState !== "result" ? MUSIC_ENDLESS : MUSIC_THEME;
+  if (world.endless) return BOSS_ENDLESS_TRACK;
+  if (boss.boss.phaseIndex === 2) return BOSS_FINAL_TRACK;
+  return BOSS_TRACKS[boss.boss.strainId] ?? BOSS_ENDLESS_TRACK;
+}
+
+// Reward stings: short cuts of Mathew's Suno "Victory Jingle" (tools/cut_stings.py). A cue with a loaded sting plays it on the
+// effects bus and ducks the music under it; until it loads (or if it fails) the cue falls back to its synth phrase.
+export const STINGS = { clear: "audio/sting-clear.m4a", pick: "audio/sting-pick.m4a", level: "audio/sting-level.m4a" };
+export const STING_GAIN = 0.12; // x SFX_GAIN: a full-scale clip, so well under the blips' peaks
+
 let activeMusicInstance = null;
 
 export function duck(depth = 0.5, seconds = 0.25) {
@@ -129,6 +152,8 @@ export function createMusic(src = "audio/theme.m4a") {
   let duckDepth = 0;
   let duckSeconds = 0.25;
   let duckT = Infinity;
+  const stingBufs = {}; // name -> decoded AudioBuffer
+  let track = src, pendingTrack = null; // setTrack fades the music out, swaps the source at silence, and fades back in
 
   // Web Audio and the element are created lazily on the first gesture.
   let audioCtx = null, musicBus = null, sfxBus = null, audio = null, lastBlipAt = -Infinity, lastShotBlipAt = -Infinity;
@@ -181,6 +206,7 @@ export function createMusic(src = "audio/theme.m4a") {
           musicBus.connect(audioCtx.destination);
           sfxBus.connect(audioCtx.destination);
           resumeCtx();
+          loadStings();
         }
       } catch {
         audioCtx = musicBus = sfxBus = null;
@@ -189,7 +215,7 @@ export function createMusic(src = "audio/theme.m4a") {
         audio = new Audio();
         audio.loop = true;
         audio.preload = "auto";
-        audio.src = src;
+        audio.src = track;
         if (audioCtx && musicBus) {
           try {
             audioCtx.createMediaElementSource(audio).connect(musicBus);
@@ -210,6 +236,16 @@ export function createMusic(src = "audio/theme.m4a") {
         if (unlocked()) removeListeners();
       }).catch(() => {});
     } catch {}
+  }
+
+  function loadStings() {
+    if (typeof fetch !== "function") return;
+    for (const [name, url] of Object.entries(STINGS)) {
+      try {
+        fetch(url).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => b && audioCtx.decodeAudioData(b))
+          .then((buf) => { if (buf) stingBufs[name] = buf; }, () => {});
+      } catch {}
+    }
   }
 
   function onGesture() {
@@ -235,8 +271,22 @@ export function createMusic(src = "audio/theme.m4a") {
       state = newState;
     },
 
+    setTrack(next) {
+      pendingTrack = next === track ? null : next;
+    },
+
+    get track() {
+      return track;
+    },
+
     update(dt) {
-      currentVol = rampVolume(currentVol, muted ? 0 : musicLevel(state), dt, 0.6);
+      currentVol = rampVolume(currentVol, muted || pendingTrack ? 0 : musicLevel(state), dt, 0.6);
+      if (pendingTrack && currentVol === 0) {
+        track = pendingTrack; pendingTrack = null;
+        if (audio) {
+          try { audio.src = track; if (playing) audio.play()?.catch?.(() => {}); } catch {}
+        }
+      }
       duckT += dt;
       applyGain();
     },
@@ -318,8 +368,24 @@ export function createMusic(src = "audio/theme.m4a") {
         this.blip({ type: "triangle", from: 420, to: 220, peak: 0.05, duration: 0.05, force: true });
       }
     },
-    // Moment cues (soundCues): short phrases of blips, each note at its own offset.
+    // A reward sting (STINGS); false when it is not loaded yet, muted or locked.
+    playSting(name) {
+      const buf = stingBufs[name];
+      if (!buf || !audioCtx || !sfxBus || muted || !unlocked()) return false;
+      try {
+        const s = audioCtx.createBufferSource(), g = audioCtx.createGain();
+        s.buffer = buf;
+        g.gain.setValueAtTime(STING_GAIN, audioCtx.currentTime);
+        s.connect(g); g.connect(sfxBus);
+        s.onended = () => { s.disconnect(); g.disconnect(); };
+        s.start(0);
+      } catch { return false; }
+      this.duck(0.6, buf.duration);
+      return true;
+    },
+    // Moment cues (soundCues, and "pick" from main.js): the cue's sting when loaded, else its short phrase of blips.
     playCue(name) {
+      if (STINGS[name] && this.playSting(name)) return;
       const phrase = CUE_PHRASES[name];
       if (phrase) for (const v of phrase) this.blip({ ...v, force: true });
       if (name === "kill") this.duck(0.95, 2.5); // silence under the kill beat, the music back by the choice

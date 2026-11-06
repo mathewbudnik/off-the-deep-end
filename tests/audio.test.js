@@ -128,6 +128,7 @@ function withBrowser(opts, fn) {
     createGain() { const g = new FakeNode(); g.gain = new FakeParam(); this.gains.push(g); return g; }
     createOscillator() { const s = new FakeSource(); this.oscillators.push(s); return s; }
     createBufferSource() { const s = new FakeSource(); this.buffers.push(s); return s; }
+    decodeAudioData() { return opts.decode ? Promise.resolve({ duration: 1 }) : Promise.reject(new Error("cannot decode")); }
     createMediaElementSource() { return { connect() {} }; }
     resume() { this.resumes++; return Promise.resolve(); }
   }
@@ -470,4 +471,88 @@ test("soundThrottle is false within 50 ms and true after it; hit, kill and crit 
   assert.equal(audioModule.soundThrottle(1, 1.05), true);
   assert.equal(audioModule.soundThrottle(-Infinity, 0), true);
   for (const fn of [audioModule.playHit, audioModule.playKill, audioModule.playCrit, audioModule.playHurt]) assert.doesNotThrow(() => fn());
+});
+
+test("music: each boss strain has its track, its last layer plays Final Assault, endless has its own, death its own, everything else the theme", () => {
+  const { musicTrack, MUSIC_THEME, MUSIC_ENDLESS, MUSIC_DEATH, MUSIC_VICTORY, BOSS_TRACKS, BOSS_FINAL_TRACK, BOSS_ENDLESS_TRACK } = audioModule;
+  const boss = (strainId, phaseIndex = 0, hp = 100) => ({ type: "boss", hp, boss: { strainId, phaseIndex } });
+  const world = (enemies, endless = false) => ({ endless, enemies: [{ type: "swarmer", hp: 5 }, ...enemies] });
+  assert.equal(musicTrack("fight", world([])), MUSIC_THEME, "no boss: the theme");
+  for (const s of ["sentinel", "hive_mother", "prism_core"]) assert.equal(musicTrack("fight", world([boss(s)])), BOSS_TRACKS[s]);
+  assert.equal(musicTrack("fight", world([boss("hive_mother", 1)])), BOSS_TRACKS.hive_mother, "layer 2 keeps the strain's track");
+  assert.equal(musicTrack("fight", world([boss("hive_mother", 2)])), BOSS_FINAL_TRACK, "the last layer");
+  assert.equal(musicTrack("endless", world([boss("dread_maw", 2)], true)), BOSS_ENDLESS_TRACK, "endless bosses share one track");
+  assert.equal(musicTrack("pick", world([boss("sentinel")])), BOSS_TRACKS.sentinel, "a pick mid-boss keeps the boss music");
+  assert.equal(musicTrack("fight", world([boss("sentinel", 2, 0)])), MUSIC_THEME, "a dead boss: back to the theme");
+  assert.equal(musicTrack("result", world([boss("sentinel")])), MUSIC_THEME, "the result screen never plays boss music");
+  assert.equal(musicTrack("briefing", null), MUSIC_THEME);
+  assert.equal(musicTrack("endless", world([], true)), MUSIC_ENDLESS, "endless between bosses");
+  assert.equal(musicTrack("reward", world([], true)), MUSIC_ENDLESS, "the endless reward pick stays in the abyss");
+  assert.equal(musicTrack("dying", world([boss("sentinel")])), MUSIC_DEATH, "death wins over the boss");
+  assert.equal(musicTrack("result", { ...world([], true), state: "dead" }), MUSIC_DEATH, "the autopsy after a death");
+  assert.equal(musicTrack("finalChoice", { ...world([]), state: "finalClear" }), MUSIC_VICTORY, "the depth-6 boss falls: the Continue choice");
+  assert.equal(musicTrack("result", { ...world([]), state: "finalClear" }), MUSIC_VICTORY, "surfacing after the clear");
+  assert.equal(musicTrack("finalChoice", { ...world([], true), state: "bossClear" }), MUSIC_ENDLESS, "an endless boss down stays in the abyss");
+  assert.equal(musicTrack("locked", { ...world([]), state: "finalClear" }), MUSIC_THEME, "coming back to a spent day plays the theme");
+});
+
+test("setTrack fades the music out, swaps the source at silence and fades back in", async () => {
+  await withBrowser({ ctxState: "running" }, async ({ audios, fire }) => {
+    const music = createMusic("audio/theme.m4a");
+    fire("pointerdown");
+    await tick();
+    music.setState("fight");
+    for (let i = 0; i < 60; i++) music.update(1 / 60);
+    const plays = audios[0].plays;
+    music.setTrack("audio/boss-sentinel.m4a");
+    music.update(0.02);
+    assert.equal(audios[0].src, "audio/theme.m4a", "the old track keeps playing while it fades");
+    for (let i = 0; i < 30; i++) music.update(1 / 60);
+    assert.equal(audios[0].src, "audio/boss-sentinel.m4a");
+    assert.equal(music.track, "audio/boss-sentinel.m4a");
+    assert.equal(audios[0].plays, plays + 1, "the new track starts playing");
+    music.setTrack("audio/boss-sentinel.m4a");
+    for (let i = 0; i < 30; i++) music.update(1 / 60);
+    assert.equal(audios[0].plays, plays + 1, "asking for the current track changes nothing");
+  });
+});
+
+test("a track chosen before the first gesture is the one that starts", async () => {
+  await withBrowser({ ctxState: "running" }, async ({ audios, fire }) => {
+    const music = createMusic("audio/theme.m4a");
+    music.setTrack("audio/boss-final.m4a");
+    music.update(1);
+    fire("pointerdown");
+    await tick();
+    assert.equal(audios[0].src, "audio/boss-final.m4a");
+  });
+});
+
+test("a cue plays its loaded sting (ducking the music) and falls back to its synth phrase until then", async () => {
+  const { STINGS } = audioModule;
+  const realFetch = globalThis.fetch, asked = [];
+  globalThis.fetch = async (url) => { asked.push(url); return { ok: true, arrayBuffer: async () => new ArrayBuffer(8) }; };
+  try {
+    await withBrowser({ ctxState: "running", decode: true }, async ({ ctxs, fire }) => {
+      const music = createMusic("audio/theme.m4a");
+      music.playCue("level");
+      fire("pointerdown");
+      await tick(); await tick();
+      assert.deepEqual(asked.sort(), Object.values(STINGS).sort(), "every sting is fetched once the context exists");
+      const oscs = ctxs[0].oscillators.length;
+      music.playCue("level");
+      assert.equal(ctxs[0].buffers.length, 1, "the sting plays as a buffer");
+      assert.equal(ctxs[0].oscillators.length, oscs, "and not as blips");
+      music.playCue("tell");
+      assert.ok(ctxs[0].oscillators.length > oscs, "a cue with no sting still plays its phrase");
+    });
+    await withBrowser({ ctxState: "running" }, async ({ ctxs, fire }) => {
+      const music = createMusic("audio/theme.m4a");
+      fire("pointerdown");
+      await tick(); await tick();
+      music.playCue("clear");
+      assert.equal(ctxs[0].buffers.length, 0, "an undecodable sting is skipped");
+      assert.equal(ctxs[0].oscillators.length, 4, "the clear phrase's four notes play instead");
+    });
+  } finally { globalThis.fetch = realFetch; }
 });

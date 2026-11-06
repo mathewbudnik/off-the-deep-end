@@ -37,7 +37,7 @@ import { canvasRatio, createCamera, updateCamera, worldToScreen } from "./render
 import { podPos } from "./pods.js";
 import { hash, mulberry } from "./rng.js";
 import { freezeForFrame, shakeFor, critShakeFor, shakeOffset, podFeel } from "./render/feel.js";
-import { createMusic, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playLayerBreak, playPodWarn, playPodLand, playShoot, soundCues, playCue } from "./audio.js";
+import { createMusic, musicTrack, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playLayerBreak, playPodWarn, playPodLand, playShoot, soundCues, playCue } from "./audio.js";
 
 const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -181,6 +181,7 @@ let archiveTab = "reactions";
 let labView = practice || tutorial ? null : !lab.getProfile().onboarded && game.state === "briefing" ? "intake" : game.state === "briefing" || game.state === "locked" ? "home" : null;
 function sync() {
   music.setState(game.state);
+  music.setTrack(musicTrack(game.state, game.world));
   const want = labView ?? game.state;
   if (want === shown) return;
   if ((want === "home" || game.state === "briefing" || game.state === "lab") && !assetsReady) return;
@@ -215,9 +216,9 @@ function sync() {
     screen = showLab(ui, game.day, (id) => { game.release(id); flashHero(); sync(); startLoop(); }, { layers: metBoss() });
   } else if (shown === "reel") {
     const reroll = { left: game.rerolls, onReroll: () => { game.reroll(); shown = null; sync(); } }; // shown = null: redraw the reel screen
-    screen = showReel(ui, { offers: game.reelOffers, owned: game.owned, title: `TIER ${game.world.tier} CLEAR`, reroll, ...reelOpts(game.reelOffers, game.rerolls) },(id) => { game.takeReel(id); flashHero(); sync(); });
+    screen = showReel(ui, { offers: game.reelOffers, owned: game.owned, title: `TIER ${game.world.tier} CLEAR`, reroll, ...reelOpts(game.reelOffers, game.rerolls) },(id) => { game.takeReel(id); flashHero(); playCue("pick"); sync(); });
   } else if (shown === "pick") {
-    screen = showReel(ui, { offers: game.world.pendingPick.offers, owned: game.owned, title: game.world.pendingPick.source === "event" ? "BONUS PICK" : "SUPPLY POD", ...reelOpts(game.world.pendingPick.offers) },(id) => { game.takePick(id); flashHero(); sync(); });
+    screen = showReel(ui, { offers: game.world.pendingPick.offers, owned: game.owned, title: game.world.pendingPick.source === "event" ? "BONUS PICK" : "SUPPLY POD", ...reelOpts(game.world.pendingPick.offers) },(id) => { game.takePick(id); flashHero(); playCue("pick"); sync(); });
   } else if (shown === "reward") {
     screen = showReel(ui, { offers: game.rewardOffers, owned: game.owned, title: "BOSS DOWN", ...reelOpts(game.rewardOffers) },(id) => { game.takeReward(id); flashHero(); sync(); });
   } else if (shown === "finalChoice") {
@@ -321,6 +322,7 @@ function frame(dt) {
   music.update(dt);
   const w = game.world;
   if (!w) return;
+  music.setTrack(musicTrack(game.state, w)); // a boss arriving or reaching its last layer changes the track mid-fight
   if (fxFor !== w) {
     freeze = { until: 0, lastAt: -1 };
     shake = null; lastHurtT = w.lastHurtT; lastCritShakeAt = -Infinity; lastShotN = w.shotN;
