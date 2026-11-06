@@ -3567,6 +3567,54 @@
         24
       ],
       "fps": 10
+    },
+    "vfx/shield_plating.png": {
+      "file": "vfx/shield_plating.png",
+      "name": "VFX: Plating Layer Corrosive Armor Carapace Shield",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "anchor": [
+        32,
+        32
+      ],
+      "fps": 8
+    },
+    "vfx/shield_barrier.png": {
+      "file": "vfx/shield_barrier.png",
+      "name": "VFX: Barrier Layer Hard-Light Nanite Forcefield Shield",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "anchor": [
+        32,
+        32
+      ],
+      "fps": 8
+    },
+    "vfx/shield_flesh.png": {
+      "file": "vfx/shield_flesh.png",
+      "name": "VFX: Flesh Layer Writhing Biomass Tendon Shield",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "anchor": [
+        32,
+        32
+      ],
+      "fps": 8
+    },
+    "vfx/shield_swarm.png": {
+      "file": "vfx/shield_swarm.png",
+      "name": "VFX: Swarm Layer Glacial Cryo Ward Shield",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "anchor": [
+        32,
+        32
+      ],
+      "fps": 8
     }
   }
 }

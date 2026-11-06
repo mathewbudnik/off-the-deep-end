@@ -713,9 +713,12 @@ export function drawEnemy(ctx, world, e) {
   const def = ENEMY_TYPES[e.type];
   const special = !!(def.beam || def.ranged || def.burst);
   if (special) drawSpecialTell(ctx, world, e, def);
-  if (e.specimen) { // a specimen wears a boss layer (specimens.js): a ring in the layer's colour, placeholder until Gemini's art
-    ctx.save(); ctx.globalAlpha = 0.9; ctx.strokeStyle = LAYER_COLOURS[e.specimen] ?? PALETTE.mutant[5]; ctx.lineWidth = 2;
-    circle(ctx, e.x, e.y, e.radius + SPECIMEN_RING); ctx.stroke(); ctx.restore();
+  if (e.specimen) { // a specimen wears a boss layer (specimens.js): fallback ring when shield sheet is not loaded
+    const shieldSheet = getSheet(`vfx/shield_${e.specimen}`);
+    if (!shieldSheet) {
+      ctx.save(); ctx.globalAlpha = 0.9; ctx.strokeStyle = LAYER_COLOURS[e.specimen] ?? PALETTE.mutant[5]; ctx.lineWidth = 2;
+      circle(ctx, e.x, e.y, e.radius + SPECIMEN_RING); ctx.stroke(); ctx.restore();
+    }
   }
   if (e.mode === "lunge") {
     // 2-stage motion trail behind lunger
@@ -797,6 +800,14 @@ export function drawEnemy(ctx, world, e) {
     drawTinted(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, { flip: a.flip, scale, colour: def.colour, alpha: BORROWED_TINT });
   }
   ctx.restore();
+  if (e.specimen) {
+    const shieldSheet = getSheet(`vfx/shield_${e.specimen}`);
+    if (shieldSheet) {
+      const scale = (e.radius + SPECIMEN_RING) / 14;
+      const curFrame = frameAt(shieldSheet, world.t + (e.id ?? 0) * 0.25);
+      drawSprite(ctx, `vfx/shield_${e.specimen}`, curFrame, e.x + jitterX, e.y + bobY, { scale, alpha: 0.95 });
+    }
+  }
   if (showsMeter(world, e)) drawMeters(ctx, e);
   if (def.ranged) {
     // Underfoot tactical target reticle: 4 rotating corner brackets
