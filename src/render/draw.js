@@ -205,47 +205,55 @@ function drawEffects(ctx, world) {
         // High-impact live moving fire trail (Skid Marks / Afterburner)
         const maxLife = fx.reactionId === "afterburner" ? 3 : 2;
         const lifeFrac = Math.min(1, Math.max(0.08, (fx.life ?? maxLife) / maxLife));
-        const scale = 1.35 * (0.75 + 0.25 * lifeFrac);
+        const flicker = 1 + 0.08 * Math.sin(world.t * 16 + Math.abs(fx.x * 0.4));
+        const scale = 1.35 * (0.75 + 0.25 * lifeFrac) * flicker;
 
-        // 1. Ground charred tyre scorch mark on metal deck
+        // 1. Ground charred metal burn and scorch track (jagged tyre burn, NO flat orange circle)
         ctx.save();
         ctx.fillStyle = PALETTE.world.ink;
-        ctx.globalAlpha = 0.65 * lifeFrac;
-        ctx.fillRect(fx.x - 14 * scale, fx.y + 1, 28 * scale, 3 * scale);
-        ctx.fillRect(fx.x - 9 * scale, fx.y, 18 * scale, 5 * scale);
+        ctx.globalAlpha = 0.7 * lifeFrac;
+        ctx.fillRect(fx.x - 12 * scale, fx.y, 24 * scale, 3 * scale);
+        ctx.fillRect(fx.x - 7 * scale, fx.y - 1, 14 * scale, 5 * scale);
+        ctx.fillStyle = PALETTE.element.plasma;
+        ctx.globalAlpha = 0.35 * lifeFrac;
+        ctx.fillRect(fx.x - 8 * scale, fx.y + 1, 16 * scale, 1.5 * scale);
         ctx.restore();
 
-        // 2. Initial high-heat ignition flash during first 0.2s of deposition
+        // 2. Initial white-hot thermite ignition flare during first 0.18s
         if (lifeFrac > 0.88) {
           ctx.save();
-          ctx.globalAlpha = (lifeFrac - 0.88) * 3.5;
+          ctx.globalAlpha = (lifeFrac - 0.88) * 4.0;
           ctx.fillStyle = PALETTE.flash;
-          circle(ctx, fx.x, fx.y + 1, 7 * scale);
-          ctx.fill();
+          ctx.fillRect(fx.x - 5 * scale, fx.y - 3, 10 * scale, 4 * scale);
           ctx.restore();
         }
 
-        // 3. Ground thermal heat radiance (soft warm ambient glow under fire)
+        // 3. Dense, turbulent volumetric fire: primary roaring flame + offset secondary flame
+        const frameOffset = Math.floor((Math.abs(fx.x) * 0.23 + Math.abs(fx.y) * 0.37) % shSkid.frames);
+        const curFrame1 = (frameAt(shSkid, world.t) + frameOffset) % shSkid.frames;
+        const curFrame2 = (curFrame1 + 3) % shSkid.frames;
+        const alpha = Math.min(1, lifeFrac * 1.4);
+
+        // Secondary flame tongue (depth offset)
+        drawSprite(ctx, "vfx/fx_skid_marks", curFrame2, fx.x - 4 * scale, fx.y + 1, { scale: scale * 0.88, alpha: alpha * 0.75 });
+        // Primary blazing flame body
+        drawSprite(ctx, "vfx/fx_skid_marks", curFrame1, fx.x, fx.y, { scale, alpha });
+
+        // 4. White-hot thermite combustion core at base of flames
         ctx.save();
-        ctx.globalAlpha = 0.2 * lifeFrac;
-        ctx.fillStyle = fx.colour || PALETTE.element.plasma;
-        circle(ctx, fx.x, fx.y + 1, 14 * scale);
-        ctx.fill();
+        ctx.globalAlpha = 0.5 * lifeFrac;
+        ctx.fillStyle = PALETTE.flash;
+        ctx.fillRect(fx.x - 3 * scale, fx.y - 1, 6 * scale, 2 * scale);
         ctx.restore();
 
-        // 4. Live moving fire: 8-frame turbulent roaring flame sprite
-        const frameOffset = Math.floor((Math.abs(fx.x) * 0.23 + Math.abs(fx.y) * 0.37) % shSkid.frames);
-        const curFrame = (frameAt(shSkid, world.t) + frameOffset) % shSkid.frames;
-        drawSprite(ctx, "vfx/fx_skid_marks", curFrame, fx.x, fx.y, { scale, alpha: Math.min(1, lifeFrac * 1.35) });
-
-        // 5. Rising turbulent embers & plasma sparks floating upward
+        // 5. Rising turbulent embers & plasma sparks floating upward into the water
         ctx.save();
-        for (let i = 0; i < 4; i++) {
-          const sparkT = (world.t * 2.8 + i * 0.29 + (Math.abs(fx.x) % 7) * 0.15) % 1;
-          const driftX = Math.sin(world.t * 6 + i * 2.3) * (8 * scale);
+        for (let i = 0; i < 5; i++) {
+          const sparkT = (world.t * 3.2 + i * 0.24 + (Math.abs(fx.x) % 7) * 0.15) % 1;
+          const driftX = Math.sin(world.t * 7 + i * 2.1) * (10 * scale);
           const sx = fx.x + driftX;
-          const sy = fx.y - sparkT * (26 * scale);
-          ctx.globalAlpha = (1 - sparkT) * 0.9 * lifeFrac;
+          const sy = fx.y - sparkT * (30 * scale);
+          ctx.globalAlpha = (1 - sparkT) * 0.95 * lifeFrac;
           ctx.fillStyle = i === 0 ? PALETTE.flash : (i === 1 ? PALETTE.crit : (fx.colour || PALETTE.element.plasma));
           ctx.fillRect(sx - 0.75, sy - 0.75, 1.5, 1.5);
         }
