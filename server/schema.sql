@@ -1,0 +1,42 @@
+-- Daily board schema (Cloudflare D1 / SQLite). Applied by `wrangler d1 execute --file schema.sql` and by the test shim.
+-- runs.status: started | passed | verified | review | rejected | abandoned.
+CREATE TABLE IF NOT EXISTS accounts (
+  id TEXT PRIMARY KEY,
+  username TEXT,
+  username_lc TEXT UNIQUE,
+  key_hash TEXT,
+  created_at INT
+);
+
+CREATE TABLE IF NOT EXISTS days (
+  day TEXT PRIMARY KEY,
+  sim_version TEXT,
+  closed INT DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS runs (
+  id TEXT PRIMARY KEY,
+  account_id TEXT,
+  day TEXT,
+  sim_version TEXT,
+  ticket_at INT,
+  finished_at INT,
+  status TEXT,
+  tier INT,
+  killed INT,
+  tiebreak REAL,
+  time_alive REAL,
+  clear_time REAL,
+  kills INT,
+  build TEXT,
+  UNIQUE(account_id, day)
+);
+
+CREATE TABLE IF NOT EXISTS run_chunks (
+  run_id TEXT,
+  seq INT,
+  data BLOB,
+  PRIMARY KEY(run_id, seq)
+);
+
+CREATE INDEX IF NOT EXISTS runs_rank ON runs(day, status, tier DESC, killed DESC, tiebreak DESC);
