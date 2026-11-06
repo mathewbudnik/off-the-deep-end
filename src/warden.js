@@ -17,6 +17,7 @@ import { rngFor } from "./rng.js";
 import { ARENA, hitProp } from "./world.js"; // read at call time: world.js imports this module too
 import { pickMove } from "./boss_moves.js";
 import { PROP_DEFS } from "./props.js";
+import * as M from "./dmath.js";
 
 export const WARDEN = Object.freeze({
   gap: [1.8, 1.4, 1.0], firstAt: 1.2, afterBreak: 0.9,
@@ -55,7 +56,7 @@ function tossSpots(p, rng, plates) {
   const out = [{ x: p.x, y: p.y }], a0 = rng() * Math.PI * 2;
   for (let i = 1; i < plates; i++) {
     const a = a0 + (i * Math.PI * 2) / (plates - 1);
-    out.push({ x: inside(p.x + Math.cos(a) * WARDEN.plateSpread, 20, ARENA.w), y: inside(p.y + Math.sin(a) * WARDEN.plateSpread, 20, ARENA.h) });
+    out.push({ x: inside(p.x + M.cos(a) * WARDEN.plateSpread, 20, ARENA.w), y: inside(p.y + M.sin(a) * WARDEN.plateSpread, 20, ARENA.h) });
   }
   return out;
 }
@@ -76,7 +77,7 @@ export function tickWarden(world, dt, { hurt }) {
   e.chaseMult = K.chase;
   world.wardenRng ??= rngFor(world.day.seedKey, "warden");
   if (world.props.some((q) => q.type === "plate" && q.until <= world.t)) world.props = world.props.filter((q) => q.type !== "plate" || q.until > world.t);
-  const p = world.player, layer = e.boss.phaseIndex, dist = Math.hypot(p.x - e.x, p.y - e.y);
+  const p = world.player, layer = e.boss.phaseIndex, dist = M.hypot(p.x - e.x, p.y - e.y);
   const aim = () => { const d = dist || 1; w.dx = (p.x - e.x) / d; w.dy = (p.y - e.y) / d; };
   switch (w.phase) {
     case "idle": {
@@ -107,8 +108,8 @@ export function tickWarden(world, dt, { hurt }) {
       return;
     }
     case "charge": {
-      const left = Math.hypot(w.ex - e.x, w.ey - e.y), step = K.chargeSpeed * dt;
-      const plate = world.props.find((q) => q.type === "plate" && Math.hypot(q.x - e.x, q.y - e.y) <= e.radius + q.r);
+      const left = M.hypot(w.ex - e.x, w.ey - e.y), step = K.chargeSpeed * dt;
+      const plate = world.props.find((q) => q.type === "plate" && M.hypot(q.x - e.x, q.y - e.y) <= e.radius + q.r);
       if (plate) { hitProp(world, plate, 99); toStunned(e, w, K.plateStun); return; } // it ran into cover: the long opening
       if (left > step) { e.x += ((w.ex - e.x) / left) * step; e.y += ((w.ey - e.y) / left) * step; return; }
       e.x = w.ex; e.y = w.ey;
@@ -127,7 +128,7 @@ export function tickWarden(world, dt, { hurt }) {
       if (w.t < K.bashLock) aim();
       if (w.t >= K.bashWindup && !w.hit) {
         w.hit = true;
-        const inArc = angleGap(Math.atan2(p.y - e.y, p.x - e.x), Math.atan2(w.dy, w.dx)) <= K.bashArc / 2;
+        const inArc = angleGap(M.atan2(p.y - e.y, p.x - e.x), M.atan2(w.dy, w.dx)) <= K.bashArc / 2;
         if (inArc && dist <= e.radius + K.bashReach + DIVER_R) hurt(world, K.bashHearts, { x: e.x, y: e.y });
       }
       if (w.t >= K.bashWindup + K.bashRecover) toIdle(e, w, layer);
@@ -137,7 +138,7 @@ export function tickWarden(world, dt, { hurt }) {
       w.t += dt;
       if (w.landed || w.t < K.tossWindup + K.tossFlight) return;
       w.landed = true;
-      if (w.spots.some((s) => Math.hypot(p.x - s.x, p.y - s.y) <= K.plateLanding + DIVER_R)) hurt(world, K.plateHearts, { x: e.x, y: e.y });
+      if (w.spots.some((s) => M.hypot(p.x - s.x, p.y - s.y) <= K.plateLanding + DIVER_R)) hurt(world, K.plateHearts, { x: e.x, y: e.y });
       for (const s of w.spots) world.props.push({ type: "plate", x: s.x, y: s.y, id: `plate${w.plateN++}`, hp: PROP_DEFS.plate.hp, r: PROP_DEFS.plate.r, hitT: -Infinity, until: world.t + K.plateLife });
       toIdle(e, w, layer);
       return;
@@ -146,8 +147,8 @@ export function tickWarden(world, dt, { hurt }) {
       w.t += dt;
       const ring = w.t - K.poundWindup;
       if (ring >= 0 && !w.hit) {
-        const r = (ring / K.ringTime) * K.ringMax, d = Math.hypot(p.x - e.x, p.y - e.y);
-        const inGap = angleGap(Math.atan2(p.y - e.y, p.x - e.x), w.gapAngle) <= K.gapArc / 2;
+        const r = (ring / K.ringTime) * K.ringMax, d = M.hypot(p.x - e.x, p.y - e.y);
+        const inGap = angleGap(M.atan2(p.y - e.y, p.x - e.x), w.gapAngle) <= K.gapArc / 2;
         if (!inGap && Math.abs(d - r) <= K.ringBand / 2 + DIVER_R) { w.hit = true; hurt(world, K.poundHearts, { x: e.x, y: e.y }); }
       }
       if (ring < K.ringTime) return;

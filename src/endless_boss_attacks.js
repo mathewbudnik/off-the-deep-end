@@ -32,6 +32,7 @@
 import { rngFor } from "./rng.js";
 import { ARENA } from "./world.js"; // read at call time: world.js imports this module too
 import { pickMove } from "./boss_moves.js";
+import * as M from "./dmath.js";
 
 const DIVER_R = 8;
 const clamp = (v, max, min = 0) => Math.min(max, Math.max(min, v));
@@ -84,14 +85,14 @@ function toIdle(e, st, K, layer) {
 function spotsAround(x, y, n, lo, hi, rng) {
   return Array.from({ length: n }, (_, i) => {
     const a = (i * Math.PI * 2) / n + rng() * 0.5, d = lo + rng() * (hi - lo);
-    return { x: clamp(x + Math.cos(a) * d, ARENA.w - 20, 20), y: clamp(y + Math.sin(a) * d, ARENA.h - 20, 20), hit: false };
+    return { x: clamp(x + M.cos(a) * d, ARENA.w - 20, 20), y: clamp(y + M.sin(a) * d, ARENA.h - 20, 20), hit: false };
   });
 }
 
 // Starts one of the boss's moves (pickMove's choice; tests call it directly).
 export function startEndlessMove(world, e, move) {
   const strain = e.boss.strainId, st = e[strain], K = endlessTune(e), p = world.player, rng = world.endlessBossRng, layer = e.boss.phaseIndex || 0;
-  const d = Math.hypot(p.x - e.x, p.y - e.y) || 1, aimX = (p.x - e.x) / d, aimY = (p.y - e.y) / d, aim = Math.atan2(aimY, aimX);
+  const d = M.hypot(p.x - e.x, p.y - e.y) || 1, aimX = (p.x - e.x) / d, aimY = (p.y - e.y) / d, aim = M.atan2(aimY, aimX);
   e.busy = true;
   if (BODY_MOVES.has(move)) e.contactHearts = 0; // the move's own hit stands in for touching it, as the Warden's charge does
   Object.assign(st, { move, hit: false, aimX, aimY });
@@ -110,7 +111,7 @@ export function startEndlessMove(world, e, move) {
       const count = K.globs + layer, speed = K.globSpeed + layer * K.globSpeedLayer;
       for (let i = 0; i < count; i++) {
         const a = aim + (i - (count - 1) / 2) * K.globSpread;
-        world.enemyShots.push({ x: e.x, y: e.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, dmg: 1, colour: "#C06BFF", life: 3.5, acid: true });
+        world.enemyShots.push({ x: e.x, y: e.y, vx: M.cos(a) * speed, vy: M.sin(a) * speed, dmg: 1, colour: "#C06BFF", life: 3.5, acid: true });
       }
     } else if (move === "grid") {
       st.wires = [-1, 1].map((s) => ({ x1: e.x - K.wireHalf, y1: e.y + s * K.wireGap, x2: e.x + K.wireHalf, y2: e.y + s * K.wireGap, hit: false }));
@@ -131,7 +132,7 @@ export function tickEndlessBosses(world, dt, { hurt }) {
   world.endlessBossRng ??= rngFor(world.day.seedKey, "endless_bosses");
   const st = (e[strain] ??= { phase: "idle", t: K.firstAt });
   e.chaseMult = K.chase;
-  const dist = Math.hypot(p.x - e.x, p.y - e.y);
+  const dist = M.hypot(p.x - e.x, p.y - e.y);
   if (strain === "pyroclast") tickPools(world, st, K, p, hurt);
   if (st.phase === "idle") {
     st.t -= dt * (e.enrage ?? 1);
@@ -144,14 +145,14 @@ export function tickEndlessBosses(world, dt, { hurt }) {
   const open = (phase, t) => { Object.assign(st, { phase, t }); e.contactHearts = 0; }; // the punish window: still and harmless
   const near = (reach) => dist <= e.radius + DIVER_R + reach;
   const hitOnce = (hearts, from = e) => { if (!st.hit) { st.hit = true; hurt(world, hearts, { x: from.x, y: from.y }); } };
-  const step = (len, angle) => { e.x = clamp(e.x + Math.cos(angle) * len, ARENA.w - e.radius, e.radius); e.y = clamp(e.y + Math.sin(angle) * len, ARENA.h - e.radius, e.radius); };
-  const inCone = (angle, arc, reach) => near(reach) && angleGap(Math.atan2(p.y - e.y, p.x - e.x), angle) <= arc / 2;
+  const step = (len, angle) => { e.x = clamp(e.x + M.cos(angle) * len, ARENA.w - e.radius, e.radius); e.y = clamp(e.y + M.sin(angle) * len, ARENA.h - e.radius, e.radius); };
+  const inCone = (angle, arc, reach) => near(reach) && angleGap(M.atan2(p.y - e.y, p.x - e.x), angle) <= arc / 2;
   switch (strain + ":" + st.phase) {
     // The Dread Maw
     case "dread_maw:tell": { // the lure: pulled towards the jaws
       const pull = (K.lurePull + layer * K.lurePullLayer) * dt;
       p.x = clamp(p.x - st.aimX * pull, ARENA.w - 10, 10); p.y = clamp(p.y - st.aimY * pull, ARENA.h - 10, 10);
-      if (st.t <= 0) { Object.assign(st, { phase: "snap", t: K.snapTime }); step(K.snapStep, Math.atan2(st.aimY, st.aimX)); }
+      if (st.t <= 0) { Object.assign(st, { phase: "snap", t: K.snapTime }); step(K.snapStep, M.atan2(st.aimY, st.aimX)); }
       return;
     }
     case "dread_maw:snap":
@@ -178,7 +179,7 @@ export function tickEndlessBosses(world, dt, { hurt }) {
       return;
     case "dread_maw:gnash": { // a bite each time the clock runs out: step in, snap the cone in front
       if (st.t > 0) return;
-      const a = Math.atan2(p.y - e.y, p.x - e.x);
+      const a = M.atan2(p.y - e.y, p.x - e.x);
       st.biteAngle = a; step(K.biteStep, a);
       if (inCone(a, K.biteArc, K.biteReach)) hurt(world, K.gnashHearts, { x: e.x, y: e.y });
       st.bitesLeft--;
@@ -190,7 +191,7 @@ export function tickEndlessBosses(world, dt, { hurt }) {
       if (st.t <= 0) Object.assign(st, { phase: "vent", t: K.ventTime });
       return;
     case "pyroclast:vent": {
-      const rear = angleGap(Math.atan2(p.y - e.y, p.x - e.x), st.blastAngle + Math.PI) < K.safeArc / 2; // the escape: behind it
+      const rear = angleGap(M.atan2(p.y - e.y, p.x - e.x), st.blastAngle + Math.PI) < K.safeArc / 2; // the escape: behind it
       if (!rear && near(K.ventReach)) hitOnce(K.ventHearts);
       if (st.t <= 0) open("overheated", K.overheat);
       return;
@@ -202,7 +203,7 @@ export function tickEndlessBosses(world, dt, { hurt }) {
       if (st.t <= 0) Object.assign(st, { phase: "geyser_erupt", t: K.geyserTime });
       return;
     case "pyroclast:geyser_erupt":
-      for (const g of st.geysers) if (!g.hit && Math.hypot(p.x - g.x, p.y - g.y) <= K.geyserR + DIVER_R) { g.hit = true; hurt(world, K.geyserHearts, { x: g.x, y: g.y }); }
+      for (const g of st.geysers) if (!g.hit && M.hypot(p.x - g.x, p.y - g.y) <= K.geyserR + DIVER_R) { g.hit = true; hurt(world, K.geyserHearts, { x: g.x, y: g.y }); }
       if (st.t <= 0) { st.geysers = []; toIdle(e, st, K, layer); }
       return;
     case "pyroclast:magma_tell": // the globs land: each mark becomes a pool
@@ -221,7 +222,7 @@ export function tickEndlessBosses(world, dt, { hurt }) {
     case "vector:grid_active":
       for (const w of st.wires) {
         if (w.hit) continue;
-        const dx = w.x2 - w.x1, dy = w.y2 - w.y1, len = Math.hypot(dx, dy) || 1, nx = dx / len, ny = dy / len;
+        const dx = w.x2 - w.x1, dy = w.y2 - w.y1, len = M.hypot(dx, dy) || 1, nx = dx / len, ny = dy / len;
         const rx = p.x - w.x1, ry = p.y - w.y1, along = rx * nx + ry * ny;
         if (along >= 0 && along <= len && Math.abs(rx * -ny + ry * nx) <= DIVER_R + 4) { w.hit = true; hurt(world, K.gridHearts, { x: p.x, y: p.y }); }
       }
@@ -249,13 +250,13 @@ export function tickEndlessBosses(world, dt, { hurt }) {
       if (st.t <= 0) Object.assign(st, { phase: "spikes_erupt", t: K.spikesTime });
       return;
     case "rime_stalker:spikes_erupt":
-      for (const s of st.spikes) if (!s.hit && Math.hypot(p.x - s.x, p.y - s.y) <= K.spikeR + DIVER_R) { s.hit = true; hurt(world, K.spikeHearts, { x: s.x, y: s.y }); }
+      for (const s of st.spikes) if (!s.hit && M.hypot(p.x - s.x, p.y - s.y) <= K.spikeR + DIVER_R) { s.hit = true; hurt(world, K.spikeHearts, { x: s.x, y: s.y }); }
       if (st.t <= 0) { st.spikes = []; toIdle(e, st, K, layer); }
       return;
     case "rime_stalker:blink_tell": // faded: harmless and still while the mark shows where it will be
       if (st.t > 0) return;
       e.x = st.bx; e.y = st.by;
-      st.slashAngle = Math.atan2(p.y - e.y, p.x - e.x);
+      st.slashAngle = M.atan2(p.y - e.y, p.x - e.x);
       Object.assign(st, { phase: "blink_slash", t: K.blinkTime });
       return;
     case "rime_stalker:blink_slash":
@@ -271,7 +272,7 @@ export function tickEndlessBosses(world, dt, { hurt }) {
 function tickPools(world, st, K, p, hurt) {
   if (!st.pools?.length) return;
   st.pools = st.pools.filter((q) => q.until > world.t);
-  for (const q of st.pools) if (!q.hit && Math.hypot(p.x - q.x, p.y - q.y) <= K.poolR + DIVER_R) { q.hit = true; hurt(world, K.poolHearts, { x: q.x, y: q.y }); }
+  for (const q of st.pools) if (!q.hit && M.hypot(p.x - q.x, p.y - q.y) <= K.poolR + DIVER_R) { q.hit = true; hurt(world, K.poolHearts, { x: q.x, y: q.y }); }
 }
 
 // A layer break: the boss stops what it was doing and waits 1 s. Lava pools stay.

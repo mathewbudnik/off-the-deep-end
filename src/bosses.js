@@ -1,5 +1,6 @@
 import { LAYERS, calculateDamage } from "./elements.js";
 import { rngFor } from "./rng.js";
+import * as M from "./dmath.js";
 
 export const BOSS_BASE_HP = 900;
 export const PHASE_HP_SHARE = Object.freeze([300, 300, 300]);
@@ -93,7 +94,7 @@ export function mutationForDay(key) {
 
 export function getBossPhaseHp(phaseIndex, tier = 1) {
   const base = PHASE_HP_SHARE[phaseIndex] || 300;
-  return Math.round(base * Math.pow(1.42, Math.max(0, tier - 1)));
+  return Math.round(base * M.pow(1.42, Math.max(0, tier - 1)));
 }
 
 // hp/maxHp describe the current layer; phaseIndex is zero-based.

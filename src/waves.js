@@ -76,6 +76,8 @@
 //   Daily mutations (M6) and the enraged boss ignoring slows (3f9d7a8): median clear 207.8 / 211.0 / 214.1 s on the same three
 //       seed sets. BOSS_HP_MULT 5.2 -> 5.0: synergy 29.1 / 28.1 / 26.9%, random 10.9 / 9.3 / 8.5%, median clear 208.5 / 208.0 /
 //       207.0 s, augments 10. 4.9 held but put synergy at 29.8%; 4.8 broke synergy and clear time on seeds 13-18.
+//   dmath swap (sim on exact-op sin/cos/atan2/pow, last-bit differences only, max pow error 1e-15): median clear 208.5 -> 210.75 s (bound 210), reshuffled runs.
+//       BOSS_HP_MULT 5.0 -> 4.9: median 208.1 s, all bounds hold; benchmark kills 9286 -> 10037 (10/10 tier 3+).
 // Waves: tier plans, boss waves and endless pressure. Pure data plus rate functions.
 //
 // Shapes (documented decision):
@@ -92,6 +94,7 @@
 // Tier plans use seed rngFor(key, "waves"+tier), which only decides the mix (day-to-day variety);
 // rates and multipliers are fixed per tier.
 import { rngFor } from "./rng.js";
+import * as M from "./dmath.js";
 
 export const TIER_SECONDS = 25;
 export const SURGE_SECONDS = 6; // the last seconds of a regular floor: the spawn rate surges
@@ -171,8 +174,8 @@ export function tierPlan(key, tier) {
     specialMix: Object.fromEntries(SPECIALS.filter((s) => tier >= s.from).map((s) => [s.type, s.weight])),
     specialRate: () => (tier >= SPECIALS[0].from ? SPECIAL_SHARE * base : 0),
     specialCap: tier >= SPECIALS[0].from ? (isBossTier(tier) ? 2 : 2 + Math.floor(tier / 2)) : 0, // middle floors carry the dodging; the boss floor keeps 2 so the boss stays the threat
-    hpMult: Math.pow(HP_GROWTH, Math.min(tier, FINAL_TIER) - 1),
-    dmgMult: Math.pow(1.12, Math.min(tier, FINAL_TIER) - 1),
+    hpMult: M.pow(HP_GROWTH, Math.min(tier, FINAL_TIER) - 1),
+    dmgMult: M.pow(1.12, Math.min(tier, FINAL_TIER) - 1),
     cap: tier < FINAL_TIER ? Math.min(24, 13 + 2.5 * (tier - 1)) : 20,
     burst: 5,
   };
@@ -201,12 +204,12 @@ export function phaseAt(tier, t) {
 // doubling, so a stalled boss fight always ends. Returns 1 before then.
 export function finalEscalation(tierT) {
   const over = tierT - (TIER_SECONDS + FINAL_GRACE_SECONDS);
-  return over > 0 ? Math.pow(2, over / 16) : 1;
+  return over > 0 ? M.pow(2, over / 16) : 1;
 }
 
 // t = seconds of endless. Applies to every endless spawn's hp and damage; capBonus raises the enemy cap; speedMult scales its movement.
 export function endlessPressure(t) {
   const over = t - ENDLESS_HARD_AFTER;
   if (over <= 0) return { mult: 1, capBonus: 0, speedMult: 1 };
-  return { mult: Math.pow(2, over / 45), capBonus: Math.min(20, Math.floor(over / 20)), speedMult: Math.min(1.6, 1 + 0.15 * over / 45) };
+  return { mult: M.pow(2, over / 45), capBonus: Math.min(20, Math.floor(over / 20)), speedMult: Math.min(1.6, 1 + 0.15 * over / 45) };
 }

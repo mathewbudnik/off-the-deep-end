@@ -244,7 +244,7 @@ export function drawHero(ctx, world) {
           const tint2 = hasFireDash ? PALETTE.loot.rare : (hasClones ? PALETTE.element.nanites : PALETTE.element.cryo);
           drawTinted(ctx, baseName, frame, fx - mx * 14, fy - my * 14, { flip, colour: tint1, alpha: 0.42 });
           drawTinted(ctx, baseName, frame, fx - mx * 28, fy - my * 28, { flip, colour: tint2, alpha: 0.22 });
-          // Hydrodynamic cavitation thrust jet plume
+          // Hydrodynamic cavitation thrust jet plume (light translucent background layer)
           const shDash = getSheet("vfx/fx_dash_burst");
           if (shDash) {
             const ang = Math.atan2(my, mx) + Math.PI;
@@ -252,7 +252,7 @@ export function drawHero(ctx, world) {
             ctx.translate(fx, fy - 10);
             ctx.rotate(ang);
             const dFr = Math.floor((world.t * 12) % shDash.frames);
-            drawSprite(ctx, "vfx/fx_dash_burst", dFr, 0, 0, { scale: 1.2 });
+            drawSprite(ctx, "vfx/fx_dash_burst", dFr, 0, 0, { scale: 1.1, alpha: 0.32 });
             ctx.restore();
           }
         }

@@ -147,3 +147,14 @@ test("Enemies are attracted to nearby hologram decoys during fight update", () =
   
   assert.ok(newDist < initialDist, "Enemy should move towards the decoy clone");
 });
+
+test("a dash-through item lengthens the dash's i-frames so ramming a crowd is safe; other builds keep the short ones", async () => {
+  const { DASH_IFRAMES, DASH_THROUGH_IFRAMES } = await import("../src/world.js");
+  for (const [owned, want] of [[[], DASH_IFRAMES], [[["shadow-legion", 3]], DASH_IFRAMES], [[["barnacle-boots", 1]], DASH_THROUGH_IFRAMES], [[["quake-boots", 1]], DASH_THROUGH_IFRAMES], [[["phase-stomp", 1]], DASH_THROUGH_IFRAMES], [[["skid-marks", 1]], DASH_THROUGH_IFRAMES]]) {
+    const w = makeWorld(owned);
+    w.enemies.length = 0;
+    update(w, 1 / 60, { mx: 1, my: 0, dash: true });
+    assert.ok(Math.abs(w.iframes - want) < 0.02, `${owned.map(([id]) => id).join() || "no items"}: iframes ${w.iframes}, want ${want}`);
+  }
+  assert.ok(DASH_THROUGH_IFRAMES > DASH_IFRAMES);
+});

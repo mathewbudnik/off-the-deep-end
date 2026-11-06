@@ -6,6 +6,7 @@
 // A dash through any prop breaks it at once. Props block mutants, the player and enemy shots (cover); player darts chip each prop they cross and fly on.
 // propSchedule(seedKey, tier, arena) -> [{ type, x, y }]: seeded, clear of the arena centre (where floors start) and the walls.
 import { rngFor } from "./rng.js";
+import * as M from "./dmath.js";
 
 export const PROP_DEFS = {
   crate: { hp: 2, r: 8, scale: 1.25, weight: 4, sprite: "world/prop_sunken_wood_crate", brk: "world/prop_wood_crate_break", colour: "#8A5A32" },
@@ -32,8 +33,8 @@ export function propSchedule(seedKey, tier, arena) {
     const x = WALL_CLEAR + rng() * (arena.w - 2 * WALL_CLEAR), y = WALL_CLEAR + rng() * (arena.h - 2 * WALL_CLEAR);
     let r = rng() * total, type = PROP_TYPES[0];
     for (const t of PROP_TYPES) { r -= PROP_DEFS[t].weight; if (r < 0) { type = t; break; } }
-    if (Math.hypot(x - arena.w / 2, y - arena.h / 2) < CENTRE_CLEAR) continue;
-    if (out.some((p) => Math.hypot(p.x - x, p.y - y) < GAP)) continue;
+    if (M.hypot(x - arena.w / 2, y - arena.h / 2) < CENTRE_CLEAR) continue;
+    if (out.some((p) => M.hypot(p.x - x, p.y - y) < GAP)) continue;
     out.push({ type, x: Math.round(x), y: Math.round(y) });
   }
   return out;

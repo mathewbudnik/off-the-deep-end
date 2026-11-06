@@ -18,6 +18,7 @@
 import { rngFor } from "./rng.js";
 import { BUILD_END, FINAL_TIER, OPEN_SECONDS, isBossTier } from "./waves.js";
 import { ARENA, VIEW, healPlayer, spawnEnemy, takePick } from "./world.js";
+import * as M from "./dmath.js";
 
 export const CHALLENGE_TYPES = ["holdZone", "noDash", "untouched", "hunt", "frenzy", "collector", "closeCall", "keepAway", "elite", "vent"];
 // Labels are caps of at most 3 words; goal is the event card's and tracker's line (caps, 5 words or fewer).
@@ -100,7 +101,7 @@ function makeRoom(world) {
   }
 }
 
-const farFrom = (p, q, d) => Math.hypot(p.x - q.x, p.y - q.y) >= d;
+const farFrom = (p, q, d) => M.hypot(p.x - q.x, p.y - q.y) >= d;
 
 // The vent zone: seeded in the VIEW-sized box around the player, never on the player (resampled a few times, then taken as is).
 function placeVent(world, tier) {
@@ -173,7 +174,7 @@ export function tickChallenge(world, dt) {
   const def = CHALLENGE_DEFS[c.type], p = world.player;
   const mine = world.killLog.filter((k) => k.t >= c.startT);
   if (c.type === "holdZone") {
-    if (Math.hypot(p.x - c.zone.x, p.y - c.zone.y) <= c.zone.r) c.progress += dt;
+    if (M.hypot(p.x - c.zone.x, p.y - c.zone.y) <= c.zone.r) c.progress += dt;
     if (c.progress >= def.hold) finish(world, "won");
   } else if (c.type === "noDash") {
     if (world.dashCount > c.dashes0) finish(world, "failed");
@@ -193,18 +194,18 @@ export function tickChallenge(world, dt) {
     if (mine.some((k) => k.id === c.markedId)) finish(world, "won");
     else if (c.t >= HUNT_ESCAPE) finish(world, "failed");
   } else if (c.type === "collector") {
-    for (const q of c.canisters) if (!q.taken && Math.hypot(p.x - q.x, p.y - q.y) <= CANISTER_REACH) q.taken = true;
+    for (const q of c.canisters) if (!q.taken && M.hypot(p.x - q.x, p.y - q.y) <= CANISTER_REACH) q.taken = true;
     c.progress = c.canisters.filter((q) => q.taken).length;
     c.fadeT -= dt;
     if (c.progress >= c.canisters.length) finish(world, "won");
     else if (c.fadeT <= 0) finish(world, "failed");
   } else if (c.type === "keepAway") {
-    const v = world.vip, d = Math.hypot(p.x - v.x, p.y - v.y), step = Math.min(VIP_SPEED * dt, Math.max(0, d - VIP_FOLLOW));
+    const v = world.vip, d = M.hypot(p.x - v.x, p.y - v.y), step = Math.min(VIP_SPEED * dt, Math.max(0, d - VIP_FOLLOW));
     if (d > 0) { v.x += ((p.x - v.x) / d) * step; v.y += ((p.y - v.y) / d) * step; }
     v.safeT = Math.max(0, v.safeT - dt);
     for (const e of world.enemies) {
       if (e.dead || e.hp <= 0 || e.boss) continue;
-      const ed = Math.hypot(e.x - v.x, e.y - v.y);
+      const ed = M.hypot(e.x - v.x, e.y - v.y);
       if (ed > e.radius + v.r) continue;
       const ux = ed ? (e.x - v.x) / ed : 1, uy = ed ? (e.y - v.y) / ed : 0, out = e.radius + v.r + VIP_KNOCK;
       e.x = v.x + ux * out; e.y = v.y + uy * out; // shoved clear, so one enemy costs one hit
