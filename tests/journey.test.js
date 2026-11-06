@@ -18,8 +18,8 @@ test("nextKey crosses month and year ends", () => {
   assert.equal(nextKey("2028-02-28"), "2028-02-29");
 });
 
-test("msUntilNextDay counts to local midnight", () => {
-  const now = new Date(2026, 9, 28, 23, 59, 0);
+test("msUntilNextDay counts to midnight US Eastern", () => {
+  const now = new Date("2026-11-05T04:59:00Z"); // 23:59 EST
   assert.equal(msUntilNextDay(now), 60_000);
 });
 

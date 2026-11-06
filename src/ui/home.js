@@ -5,7 +5,7 @@
 import { BOSS_LAYERS, bossForDay } from "../bosses.js";
 import { diveNumber } from "../daily.js";
 import { msUntilNextDay, nextKey, streak } from "../journey.js";
-import { dayKey } from "../rng.js";
+import { boardDayKey } from "../clock.js";
 import { bindTransmit } from "./transmit.js";
 import { getSheet } from "../render/assets.js";
 import { createScene } from "./scene.js";
@@ -22,9 +22,9 @@ export function countdownLabel(ms) {
   return `${pad2(Math.floor(mins / 60))}:${pad2(mins % 60)}`;
 }
 
-// True once the local calendar day differs from the one the lab was drawn for. A key comparison, so a tick that
+// True once the Eastern board day differs from the one the lab was drawn for. A key comparison, so a tick that
 // lands seconds (or hours, on a sleeping phone) after midnight still sees it.
-export const dayRolledOver = (todayKey, now) => dayKey(now) !== todayKey;
+export const dayRolledOver = (todayKey, now) => boardDayKey(now) !== todayKey;
 
 export function outcomeLine(result) {
   if (!result) return "ABANDONED";
