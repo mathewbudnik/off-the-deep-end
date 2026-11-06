@@ -75,7 +75,10 @@ export const BOSS_TOUCH_HEARTS = 2, ELITE_TOUCH_HEARTS = 2, LUNGE_HEARTS = 2, BE
 // Beefcake Gland's bubble (design 2026-11-01 §12.4): absorbs one hit of any size, regrows this many seconds after it pops (by level).
 export const SHIELD_REGROW = [8, 6, 4], SHIELD_ID = "beefcake-gland";
 export const bubbleUp = (world) => (world.owned.get(SHIELD_ID) || 0) > 0 && !(world.bubbleT > 0);
-export const BOSS_ENRAGE_MAX = 4; // a stalled boss speeds up by finalEscalation, at most 4x (180 u/s: faster than the diver)
+export const BOSS_ENRAGE_MAX = 4; // a stalled boss speeds up by finalEscalation, at most 4x
+// At full enrage the boss shrugs off slows and flinches and chases at least this x the diver's speed, so no build kites it forever
+// (2026-11-05: Frostbite slows, dart flinches and heals let a kiting bot hold a stalled endless boss floor past 1800 s).
+export const ENRAGE_OUTRUN = 1.5;
 export const FLINCH_SECONDS = 0.08, KNOCKBACK = 10;
 const HELPER_ORBIT = 40, FLEE_MARGIN = 12;
 
@@ -382,8 +385,9 @@ function moveEnemies(world, dt) {
   for (const e of world.enemies) {
     const def = ENEMY_TYPES[e.type];
     if (e.busy) continue; // a boss mid-attack moves itself (warden.js)
-    if (e.stunT > 0) { e.stunT = Math.max(0, e.stunT - dt); continue; }
-    const slow = e.status.slow ? 1 - e.status.slow.pct : 1;
+    const enraged = e.type === "boss" && e.enrage >= BOSS_ENRAGE_MAX;
+    if (e.stunT > 0) { e.stunT = Math.max(0, e.stunT - dt); if (!enraged) continue; }
+    const slow = e.status.slow && !enraged ? 1 - e.status.slow.pct : 1;
     const d = dist(e, p) || 1;
     if (def.flees) {
       const step = def.speed * slow * dt;
@@ -457,7 +461,7 @@ function moveEnemies(world, dt) {
         e.modeT = 0.16;
       }
     }
-    const step = def.speed * (e.speedMult ?? 1) * (e.enrage ?? 1) * (e.chaseMult ?? 1) * slow * dt; // chaseMult: a boss pressing between attacks
+    const step = Math.max(def.speed * (e.speedMult ?? 1) * (e.enrage ?? 1) * (e.chaseMult ?? 1) * slow, enraged ? world.stats.speed * ENRAGE_OUTRUN : 0) * dt; // chaseMult: a boss pressing between attacks
     const v = world.vip, toVip = v && dist(e, v) < d; // an enemy nearer the drone than the player goes for the drone
     // Hologram decoy distraction: basic enemies are drawn toward nearby shadow clones
     const activeClone = e.type !== "boss" && world.effects?.find((fx) => fx.kind === "clone" && dist(e, fx) < Math.min(d, 160));
