@@ -8,6 +8,7 @@ import { createGame } from '../src/game.js';
 import { createStorage } from '../src/storage.js';
 import { autopilot } from '../src/harness.js';
 import { encodeLog, recordGame } from '../src/runlog.js';
+import { rankOf } from '../src/rank.js';
 import { verifyDay } from '../tools/verify-board.mjs';
 
 const DAY = '2026-11-05', SIM = 'abc123def456', TOKEN = 'admin-' + 'y'.repeat(24), SECRET = 'cd'.repeat(32);
@@ -15,10 +16,11 @@ const T0 = new Date('2026-11-05T15:00:00Z');
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const checkoutSim = () => ROOT;
 
-// A truthful run on DAY (the live path, no rngSeed): first-offer picks, the harness autopilot. cuts[i] = the log after the i-th floor change.
-function botRun() {
-  const game = createGame(DAY, createStorage());
-  const rec = recordGame(game, { simVersion: SIM });
+// A truthful run (the live path on DAY, no rngSeed, by default): first-offer picks, the harness autopilot. cuts[i] = the log after the
+// i-th floor change. With stopAt, the run is cut off on entering that tier.
+function botRun(key = DAY, { rngSeed, stopAt } = {}) {
+  const game = createGame(key, createStorage(), rngSeed == null ? {} : { rngSeed });
+  const rec = recordGame(game, { simVersion: SIM, rngSeed });
   const cuts = [];
   let tier = null, i = 0;
   game.dive();
@@ -26,6 +28,7 @@ function botRun() {
   while (game.state !== 'result' && i++ < 1e6) {
     const w = game.world;
     if (w.tier !== tier) { tier = w.tier; cuts.push({ at: rec.log().entries.length, tier, timeAlive: w.runTime, clearTime: w.clearTime ?? null }); }
+    if (tier === stopAt) break;
     if (game.state === 'dying') game.step(1 / 20, null);
     else if (game.state === 'fight' || game.state === 'endless') game.step(1 / 20, autopilot(w));
     else if (game.state === 'pick') game.takePick(w.pendingPick.offers[0] ?? null);
@@ -44,18 +47,21 @@ const post = (e, path, auth, body, now) => handle(new Request('https://w.test' +
   method: 'POST', body: JSON.stringify(body), headers: { authorization: auth } }), e, now);
 
 // Uploads the bot run: one checkpoint per floor change (the first `upTo` of them), then the finish unless `finish` is false.
-async function upload(e, username, { upTo = bot.cuts.length, finish = true } = {}) {
+// skipSeq leaves that seq number unused (the later chunks shift up one), as a client that lost a checkpoint would.
+async function upload(e, username, { upTo = bot.cuts.length, finish = true, skipSeq = null } = {}) {
   const { id } = await (await handle(new Request('https://w.test/accounts', { method: 'POST', body: JSON.stringify({ username, secret: SECRET }) }), e, T0)).json();
   const auth = `Bearer ${id}.${SECRET}`;
   const { runId } = await (await post(e, '/runs/start', auth, { simVersion: SIM }, T0)).json();
   let from = 0;
-  for (const [seq, c] of bot.cuts.slice(0, upTo).entries()) {
+  const seqOf = (i) => (skipSeq != null && i >= skipSeq ? i + 1 : i);
+  for (const [i, c] of bot.cuts.slice(0, upTo).entries()) {
+    const seq = seqOf(i);
     const r = await post(e, `/runs/${runId}/checkpoint`, auth, { seq, tier: c.tier, killed: c.clearTime != null, timeAlive: c.timeAlive, clearTime: c.clearTime, build: {}, chunk: part(from, c.at) }, at(c.timeAlive));
     assert.deepEqual(await r.json(), { ok: true });
     from = c.at;
   }
   if (finish) {
-    const r = await post(e, `/runs/${runId}/finish`, auth, { seq: upTo, result: bot.result, chunk: part(from) }, at(bot.result.stats.time));
+    const r = await post(e, `/runs/${runId}/finish`, auth, { seq: seqOf(upTo), result: bot.result, chunk: part(from) }, at(bot.result.stats.time));
     assert.deepEqual(await r.json(), { status: 'passed' });
   }
   return runId;
@@ -84,7 +90,7 @@ test('the bot run is a real multi-floor run', () => {
 
 test('a truthful recorded bot run gets verified', async () => {
   const e = env(); const id = await upload(e, 'Honest');
-  assert.deepEqual(await verifyDay(DAY, { api: routesApi(e), checkoutSim }), { verified: 1, mismatched: 0 });
+  assert.deepEqual(await verifyDay(DAY, { api: routesApi(e), checkoutSim }), { verified: 1, mismatched: 0, skipped: 0 });
   assert.equal((await status(e, id)).status, 'verified');
 });
 
@@ -92,7 +98,7 @@ test('the same log with a finish claiming 2 more tiers gets mismatch', async () 
   const e = env(); const id = await upload(e, 'Liar');
   const api = routesApi(e);
   const claims = { ...api, top: async (day, n) => (await api.top(day, n)).map((r) => ({ ...r, tier: r.tier + 2 })) };
-  assert.deepEqual(await verifyDay(DAY, { api: claims, checkoutSim }), { verified: 0, mismatched: 1 });
+  assert.deepEqual(await verifyDay(DAY, { api: claims, checkoutSim }), { verified: 0, mismatched: 1, skipped: 0 });
   const row = await status(e, id);
   assert.equal(row.status, 'review');
   assert.match(row.reason, /rank/);
@@ -100,7 +106,7 @@ test('the same log with a finish claiming 2 more tiers gets mismatch', async () 
 
 test('an abandoned run replayed to its last chunk gets verified', async () => {
   const e = env(); const id = await upload(e, 'Quitter', { upTo: 3, finish: false });
-  assert.deepEqual(await verifyDay(DAY, { api: routesApi(e), checkoutSim }), { verified: 1, mismatched: 0 });
+  assert.deepEqual(await verifyDay(DAY, { api: routesApi(e), checkoutSim }), { verified: 1, mismatched: 0, skipped: 0 });
   assert.equal((await status(e, id)).status, 'verified');
 });
 
@@ -108,7 +114,7 @@ test('an abandoned run whose last checkpoint claims more time alive gets mismatc
   const e = env(); await upload(e, 'Padded', { upTo: 3, finish: false });
   const api = routesApi(e);
   const claims = { ...api, top: async (day, n) => (await api.top(day, n)).map((r) => ({ ...r, timeAlive: r.timeAlive + 1 })) };
-  assert.deepEqual(await verifyDay(DAY, { api: claims, checkoutSim }), { verified: 0, mismatched: 1 });
+  assert.deepEqual(await verifyDay(DAY, { api: claims, checkoutSim }), { verified: 0, mismatched: 1, skipped: 0 });
 });
 
 test('a log for another day or sim version, or chunks that do not decode, get mismatch', async () => {
@@ -116,12 +122,51 @@ test('a log for another day or sim version, or chunks that do not decode, get mi
   const verdicts = [];
   const api = (rows) => ({ close: async () => ({}), top: async () => rows, verdict: async (...v) => { verdicts.push(v); return {}; } });
   const rows = [
-    { ...good, runId: 'day', chunks: [b64(encodeLog({ ...bot.log, key: '2026-11-04' }))] },
-    { ...good, runId: 'ver', chunks: [b64(encodeLog({ ...bot.log, simVersion: 'other' }))] },
-    { ...good, runId: 'junk', chunks: ['!!!'] },
+    { ...good, runId: 'day', chunks: [{ seq: 0, data: b64(encodeLog({ ...bot.log, key: '2026-11-04' })) }] },
+    { ...good, runId: 'ver', chunks: [{ seq: 0, data: b64(encodeLog({ ...bot.log, simVersion: 'other' })) }] },
+    { ...good, runId: 'junk', chunks: [{ seq: 0, data: '!!!' }] },
     { ...good, runId: 'none', chunks: [] },
   ];
-  assert.deepEqual(await verifyDay(DAY, { api: api(rows), checkoutSim }), { verified: 0, mismatched: 4 });
+  assert.deepEqual(await verifyDay(DAY, { api: api(rows), checkoutSim }), { verified: 0, mismatched: 4, skipped: 0 });
   assert.deepEqual(verdicts.map((v) => [v[0], v[1]]), [['day', 'mismatch'], ['ver', 'mismatch'], ['junk', 'mismatch'], ['none', 'mismatch']]);
   assert.ok(verdicts.every((v) => typeof v[2] === 'string' && v[2].length > 0));
+});
+
+test('a run whose chunk seqs skip one gets mismatch "chunk gap"', async () => {
+  const e = env(); const id = await upload(e, 'Gappy', { skipSeq: 1 });
+  assert.deepEqual(await verifyDay(DAY, { api: routesApi(e), checkoutSim }), { verified: 0, mismatched: 1, skipped: 0 });
+  assert.deepEqual(await status(e, id), { status: 'review', reason: 'chunk gap' });
+});
+
+// A run on 2026-10-18 (harness seed 10: rngSeed 79191) that the first-offer bot plays onto the boss floor, cut off as it enters tier 6.
+const SIX = '2026-10-18', deep = botRun(SIX, { rngSeed: 10 * 7919 + 1, stopAt: 6 });
+test('an abandoned run cut at the entry to tier 6 verifies honestly, and is a mismatch when stored as killed with a fake clearTime', async () => {
+  const c = deep.cuts.at(-1);
+  assert.equal(c.tier, 6);
+  const chunks = deep.cuts.map((x, i) => ({ seq: i, data: b64(encodeLog({ ...deep.log, entries: deep.log.entries.slice(i ? deep.cuts[i - 1].at : 0, x.at) })) }));
+  const row = (runId, rank) => ({ runId, simVersion: SIM, status: 'abandoned', finished: false, tier: rank[0], killed: rank[1], tiebreak: rank[2], timeAlive: c.timeAlive, chunks });
+  const rows = [
+    row('honest', rankOf({ tier: 6, killed: false, timeAlive: c.timeAlive, clearTime: null })),
+    row('forged', rankOf({ tier: 6, killed: true, timeAlive: c.timeAlive, clearTime: c.timeAlive + 1 })),
+  ];
+  const verdicts = [];
+  const api = { close: async () => ({}), top: async () => rows, verdict: async (...v) => { verdicts.push(v); return {}; } };
+  assert.deepEqual(await verifyDay(SIX, { api, checkoutSim }), { verified: 1, mismatched: 1, skipped: 0 });
+  assert.deepEqual(verdicts.map((v) => [v[0], v[1]]), [['honest', 'verified'], ['forged', 'mismatch']]);
+  assert.match(verdicts[1][2], /^rank /);
+});
+
+test('a version whose checkout fails is skipped with no verdict, and the other versions still verify', async () => {
+  const e = env(); const id = await upload(e, 'Honest');
+  const api = routesApi(e), verdicts = [];
+  const other = { runId: 'old', simVersion: 'gone', status: 'passed', finished: true, tier: 1, killed: 0, tiebreak: 0, timeAlive: 0, chunks: [] };
+  const mixed = { ...api, top: async (day, n) => [other, ...await api.top(day, n)], verdict: (...v) => { verdicts.push(v); return api.verdict(...v); } };
+  const flaky = (version) => { if (version === 'gone') throw new Error('no tag sim-gone'); return ROOT; };
+  const errors = [], err = console.error;
+  console.error = (m) => errors.push(m);
+  try {
+    assert.deepEqual(await verifyDay(DAY, { api: mixed, checkoutSim: flaky }), { verified: 1, mismatched: 0, skipped: 1 });
+  } finally { console.error = err; }
+  assert.deepEqual(verdicts.map((v) => [v[0], v[1]]), [[id, 'verified']]);
+  assert.match(errors.join('\n'), /gone/);
 });

@@ -1,10 +1,11 @@
 # Nightly board verifier: replays the top runs of the ET day before today with the sim they were played on (tools/verify-board.mjs).
-# 05:30 UTC is 00:30 EST / 01:30 EDT, always after midnight ET. Run it by hand with a day to re-verify that day.
+# 06:30 UTC is 01:30 EST / 02:30 EDT: at least 90 minutes after midnight ET, so a run ticketed just before midnight has finished
+# before close marks unfinished runs abandoned. Run it by hand with a day to re-verify that day.
 name: verify-board
 
 on:
   schedule:
-    - cron: "30 5 * * *"
+    - cron: "30 6 * * *"
   workflow_dispatch:
     inputs:
       day:

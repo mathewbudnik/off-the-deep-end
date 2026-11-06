@@ -110,7 +110,7 @@ test('top lists counted runs in board order with their chunks as base64 in seq o
   const rows = await (await get(e, `/admin/days/${DAY}/top?n=50`, ADMIN)).json();
   assert.deepEqual(rows.map((r) => r.runId), [b.runId, a.runId]);
   assert.deepEqual(rows[0], { ...rows[0], simVersion: 'abc123def456', status: 'started', finished: false, tier: 4, killed: 0, tiebreak: 80, timeAlive: 80 });
-  assert.deepEqual(rows[0].chunks.map((c) => decodeLog(fromB64(c)).entries.length), [4, 5]);
+  assert.deepEqual(rows[0].chunks.map((c) => [c.seq, decodeLog(fromB64(c.data)).entries.length]), [[0, 4], [1, 5]]);
   assert.equal(rows[1].finished, true);
   assert.equal(rows[1].chunks.length, 2);
   assert.equal((await (await get(e, `/admin/days/${DAY}/top?n=1`, ADMIN)).json()).length, 1);

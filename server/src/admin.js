@@ -1,6 +1,6 @@
 // Admin routes for the nightly verifier (tools/verify-board.mjs), all behind `Authorization: Bearer ${env.ADMIN_TOKEN}` (unset: always 401).
 //   GET  /admin/days/:day/top?n=50   the day's counted runs in board order, at most n (cap 200), each with its chunks as base64 in seq order:
-//        [{ runId, simVersion, status, finished, tier, killed, tiebreak, timeAlive, chunks }]   finished = the run has a finish (else it is
+//        [{ runId, simVersion, status, finished, tier, killed, tiebreak, timeAlive, chunks: [{ seq, data: base64 }] }]   finished = the run has a finish (else it is
 //        ranked at its last checkpoint).
 //   POST /admin/runs/:id/verdict {verdict: "verified" | "mismatch", detail}   verified sets verified; a mismatch sets rejected once
 //        env.REPLAY_PROVEN is "true", else review, keeping detail as the reason. Rejected runs keep their status.
@@ -42,10 +42,10 @@ route('GET', '/admin/days/:day/top', admin(async ({ env, params, url }) => {
      WHERE r.day = ? AND ${COUNTED} ORDER BY ${BOARD_ORDER} LIMIT ?`).bind(params.day, Math.min(n, TOP_CAP)).all();
   const out = [];
   for (const r of results) {
-    const chunks = (await env.DB.prepare('SELECT data FROM run_chunks WHERE run_id = ? ORDER BY seq').bind(r.id).all()).results;
+    const chunks = (await env.DB.prepare('SELECT seq, data FROM run_chunks WHERE run_id = ? ORDER BY seq').bind(r.id).all()).results;
     out.push({
       runId: r.id, simVersion: r.sim_version, status: r.status, finished: r.finished_at != null,
-      tier: r.tier, killed: r.killed, tiebreak: r.tiebreak, timeAlive: r.time_alive, chunks: chunks.map((c) => base64(c.data)),
+      tier: r.tier, killed: r.killed, tiebreak: r.tiebreak, timeAlive: r.time_alive, chunks: chunks.map((c) => ({ seq: c.seq, data: base64(c.data) })),
     });
   }
   return out;
