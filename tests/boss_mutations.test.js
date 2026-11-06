@@ -1,5 +1,5 @@
-// The daily mutation and the epithets (movesets design 2026-11-04 §5.1, §5.3, slice M6): each day's boss has one twist from
-// its own four, the same for everyone that day, named on the entrance band under its epithet. Endless bosses have none.
+// The daily mutation and the epithets (movesets design 2026-11-04 §5.1, §5.3, slices M6 and M7): each day's boss has one twist
+// from its own four, the same for everyone that day, named on the entrance band under its epithet. Endless bosses have none.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createWorld, startTier, update, bossStrain, ENTRANCE_SECONDS, FIRST_MEET_HOLD } from "../src/world.js";
@@ -10,11 +10,12 @@ import { FINAL_TIER } from "../src/waves.js";
 import { WARDEN, wardenTune } from "../src/warden.js";
 import { AMALGAM, amalgamTune, startAmalgamMove } from "../src/tentacles.js";
 import { LENS, lensTune, startLensMove } from "../src/lens.js";
+import { endlessTune } from "../src/endless_boss_attacks.js";
 import { bossCard } from "../src/render/draw.js";
 import { STRAIN_NAMES } from "../src/ui/result.js";
 import { skipCue } from "./skip-cue.js";
 
-const SENTINEL = "2026-10-22", HIVE = "2026-10-23", PRISM = "2026-10-24", DT = 1 / 60;
+const SENTINEL = "2026-10-26", HIVE = "2026-10-27", PRISM = "2026-10-28", DT = 1 / 60;
 const idle = { mx: 0, my: 0, dash: false };
 const days = (n) => Array.from({ length: n }, (_, i) => dayKey(new Date(2026, 6, 1 + i)));
 
@@ -52,7 +53,9 @@ test("the test days are what they claim", () => {
 });
 
 test("each daily boss has four mutations, each changing only constants its own moves read", () => {
-  const base = { sentinel: wardenTune({ boss: {} }), hive_mother: amalgamTune({ boss: {} }), prism_core: lensTune({ boss: {} }) };
+  const base = { sentinel: wardenTune({ boss: {} }), hive_mother: amalgamTune({ boss: {} }), prism_core: lensTune({ boss: {} }),
+    ...Object.fromEntries(["dread_maw", "pyroclast", "vector", "rime_stalker"].map((id) => [id, endlessTune({ boss: { strainId: id } })])) };
+  assert.deepEqual(Object.keys(MUTATIONS).sort(), Object.keys(STRAIN_NAMES).sort(), "every boss has its mutations");
   for (const [strain, list] of Object.entries(MUTATIONS)) {
     assert.equal(list.length, 4, strain);
     assert.equal(new Set(list.map((m) => m.id)).size, 4, `${strain}: ids are unique`);

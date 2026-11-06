@@ -1,122 +1,170 @@
+// The Thursday-to-Sunday bosses (movesets design 2026-11-04 §3, slice M7): each picks its moves by range (its close move near,
+// its far move far, else a shuffle bag), has one new move, and one move that leaves it open (still and harmless to touch).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tickEndlessBosses, cancelEndlessBosses } from "../src/endless_boss_attacks.js";
-import { createBoss } from "../src/bosses.js";
+import { tickEndlessBosses, cancelEndlessBosses, startEndlessMove, endlessTune, ENDLESS_MOVES, DREAD_MAW, PYROCLAST, VECTOR, RIME_STALKER } from "../src/endless_boss_attacks.js";
+import { createBoss, bossForDay } from "../src/bosses.js";
 
-const dummyWorld = (strainId) => {
-  const boss = createBoss(strainId, 1);
-  return {
-    day: { seedKey: "test-seed" },
-    player: { x: 200, y: 300, hp: 6, maxHp: 6 },
-    enemies: [{ type: "boss", boss, x: 200, y: 350, radius: 34 }],
-    enemyShots: []
-  };
-};
+const DT = 1 / 60;
+// The boss 50 units below the diver, both well inside the arena.
+const dummyWorld = (strainId, gap = 50) => ({
+  t: 0, day: { seedKey: "test-seed" },
+  player: { x: 200, y: 300, hp: 6, maxHp: 6 },
+  enemies: [{ type: "boss", boss: createBoss(strainId, 1), x: 200, y: 300 + gap, radius: 40 }],
+  enemyShots: [],
+});
+const bossOf = (w) => w.enemies[0];
+// Runs the boss for `seconds`, counting hearts lost; the diver stays where `hold` puts it (or where it is).
+function run(w, seconds, hold) {
+  let hearts = 0;
+  const hurt = (_, n) => { hearts += n; };
+  for (let i = 0; i < seconds / DT; i++) { if (hold) hold(w.player); w.t += DT; tickEndlessBosses(w, DT, { hurt }); }
+  return hearts;
+}
+// Puts the boss in its idle state with its rng, then starts `move` by hand.
+function start(w, move) {
+  const e = bossOf(w);
+  run(w, DT);
+  Object.assign(e[e.boss.strainId], { phase: "idle", t: 99 });
+  startEndlessMove(w, e, move);
+  return e;
+}
+const phaseOf = (w) => { const e = bossOf(w); return e[e.boss.strainId].phase; };
 
-test("dread_maw transitions through idle -> tell -> snap and hurts player in range", () => {
-  const w = dummyWorld("dread_maw");
-  const e = w.enemies[0];
-  let hurtCount = 0;
-  const hurt = () => { hurtCount++; };
-
-  // Idle countdown
-  tickEndlessBosses(w, 1.6, { hurt });
-  assert.equal(e.dread_maw.phase, "tell");
-
-  // Tell pull
-  tickEndlessBosses(w, 0.9, { hurt });
-  assert.equal(e.dread_maw.phase, "snap");
-
-  // Snap impact
-  tickEndlessBosses(w, 0.1, { hurt });
-  assert.equal(hurtCount, 1);
+test("the new daily days are what they claim", () => {
+  assert.deepEqual(["2026-10-29", "2026-10-30", "2026-10-31", "2026-11-01"].map(bossForDay), ["dread_maw", "pyroclast", "vector", "rime_stalker"]);
 });
 
-test("dread_maw alternates to prowl_rush attack on step 1", () => {
-  const w = dummyWorld("dread_maw");
-  const e = w.enemies[0];
-  e.dread_maw = { phase: "idle", t: 0.1, step: 1, aimX: 0, aimY: 1, hit: false };
-  tickEndlessBosses(w, 0.2, { hurt: () => {} });
-  assert.equal(e.dread_maw.phase, "prowl_tell");
-  tickEndlessBosses(w, 0.8, { hurt: () => {} });
-  assert.equal(e.dread_maw.phase, "prowl_rush");
+test("each boss has three moves: a close one, a far one and one from the bag; the range rules pick them", () => {
+  for (const [strain, m] of Object.entries(ENDLESS_MOVES)) {
+    assert.equal(m.moves.length, 3, strain);
+    assert.ok(m.moves.includes(m.closeMove) && m.moves.includes(m.farMove), strain);
+    const near = dummyWorld(strain, 50), far = dummyWorld(strain, 300);
+    run(near, 1.6, (p) => { p.x = 200; p.y = 300; });
+    run(far, 1.6, (p) => { p.x = 200; p.y = 300; });
+    assert.equal(bossOf(near)[strain].move, m.closeMove, `${strain} near`);
+    assert.equal(bossOf(far)[strain].move, m.farMove, `${strain} far`);
+  }
 });
 
-test("pyroclast transitions through tell -> vent", () => {
-  const w = dummyWorld("pyroclast");
-  const e = w.enemies[0];
-  let hurtCount = 0;
-  const hurt = () => { hurtCount++; };
-
-  tickEndlessBosses(w, 1.6, { hurt });
-  assert.equal(e.pyroclast.phase, "tell");
-
-  tickEndlessBosses(w, 0.9, { hurt });
-  assert.equal(e.pyroclast.phase, "vent");
-
-  tickEndlessBosses(w, 0.1, { hurt });
-  assert.equal(hurtCount, 1);
+test("Dread Maw: the lure draws the diver in, then the snap costs 2 hearts", () => {
+  const w = dummyWorld("dread_maw", 120);
+  start(w, "lure");
+  const y0 = w.player.y;
+  run(w, DREAD_MAW.lureTell * 0.5);
+  assert.ok(w.player.y > y0, "pulled towards the jaws");
+  assert.equal(run(w, DREAD_MAW.lureTell + DREAD_MAW.snapTime), DREAD_MAW.snapHearts, "a diver who lets it pull is in reach");
 });
 
-test("pyroclast alternates to geyser eruption attack on step 1", () => {
-  const w = dummyWorld("pyroclast");
-  const e = w.enemies[0];
-  e.pyroclast = { phase: "idle", t: 0.1, step: 1, hit: false, blastAngle: 0, geysers: [] };
-  tickEndlessBosses(w, 0.2, { hurt: () => {} });
-  assert.equal(e.pyroclast.phase, "geyser_tell");
-  assert.ok(e.pyroclast.geysers.length >= 2);
-  tickEndlessBosses(w, 0.8, { hurt: () => {} });
-  assert.equal(e.pyroclast.phase, "geyser_erupt");
+test("Dread Maw: the prowl rushes along its line, then it lies beached and harmless (the opening)", () => {
+  const w = dummyWorld("dread_maw", 100), e = start(w, "prowl");
+  const hearts = run(w, DREAD_MAW.prowlTell + DREAD_MAW.prowlTime + 0.05, (p) => { p.x = 200; p.y = 300; });
+  assert.equal(hearts, DREAD_MAW.prowlHearts);
+  assert.equal(phaseOf(w), "beached");
+  assert.equal(e.contactHearts, 0);
+  assert.equal(e.busy, true, "it does not chase while beached");
+  run(w, DREAD_MAW.beached);
+  assert.equal(phaseOf(w), "idle");
+  assert.equal(e.contactHearts, undefined);
 });
 
-test("vector fires nanite cluster when transitioning to cast", () => {
-  const w = dummyWorld("vector");
-  const e = w.enemies[0];
-  tickEndlessBosses(w, 1.5, { hurt: () => {} });
-  assert.equal(e.vector.phase, "cast");
-  assert.ok(w.enemyShots.length >= 3);
+test("Dread Maw: gnash bites `bites` times, each stepping in and costing hearts only in its cone", () => {
+  const w = dummyWorld("dread_maw", 60), e = start(w, "gnash");
+  const y0 = e.y;
+  const hearts = run(w, DREAD_MAW.gnashTell + DREAD_MAW.biteTell * (DREAD_MAW.bites - 1) + 0.05, (p) => { p.x = 200; p.y = 300; });
+  assert.equal(phaseOf(w), "idle");
+  assert.ok(e.y < y0, "stepped towards the diver");
+  assert.equal(hearts, DREAD_MAW.bites * DREAD_MAW.gnashHearts, "every bite landed on a diver standing in front");
+  const behind = dummyWorld("dread_maw", 60);
+  start(behind, "gnash");
+  assert.equal(run(behind, 2, (p) => { p.x = 200; p.y = 600; bossOf(behind).y = 300; }), 0, "nothing reaches a diver far away");
 });
 
-test("vector alternates to tripwire grid on step 1", () => {
-  const w = dummyWorld("vector");
-  const e = w.enemies[0];
-  e.vector = { phase: "idle", t: 0.1, step: 1, wires: [] };
-  tickEndlessBosses(w, 0.2, { hurt: () => {} });
-  assert.equal(e.vector.phase, "grid_tell");
-  assert.ok(e.vector.wires.length >= 2);
+test("Pyroclast: the vent spares the 90° behind it, then it overheats (the opening)", () => {
+  const front = dummyWorld("pyroclast", 50), e = start(front, "vent");
+  assert.equal(run(front, PYROCLAST.ventTell + PYROCLAST.ventTime * 0.5, (p) => { p.x = 200; p.y = 300; }), PYROCLAST.ventHearts);
+  const back = dummyWorld("pyroclast", 50);
+  start(back, "vent"); // aimed up at the diver; then the diver slips round behind it
+  assert.equal(run(back, PYROCLAST.ventTell + PYROCLAST.ventTime * 0.5, (p) => { p.x = 200; p.y = 400; }), 0);
+  run(front, PYROCLAST.ventTime);
+  assert.equal(phaseOf(front), "overheated");
+  assert.equal(e.contactHearts, 0);
 });
 
-test("rime_stalker transitions through tell -> slash", () => {
-  const w = dummyWorld("rime_stalker");
-  const e = w.enemies[0];
-  let hurtCount = 0;
-  const hurt = () => { hurtCount++; };
-
-  tickEndlessBosses(w, 1.6, { hurt });
-  assert.equal(e.rime_stalker.phase, "tell");
-
-  tickEndlessBosses(w, 0.8, { hurt });
-  assert.equal(e.rime_stalker.phase, "slash");
-
-  tickEndlessBosses(w, 0.1, { hurt });
-  assert.equal(hurtCount, 1);
+test("Pyroclast: magma leaves lava pools that cost a heart once to step in, then cool", () => {
+  const w = dummyWorld("pyroclast", 150), e = start(w, "magma");
+  const st = e.pyroclast, at = { ...st.globs[0] };
+  assert.equal(st.globs.length, PYROCLAST.globs);
+  run(w, PYROCLAST.magmaTell + 0.05, (p) => { p.x = 30; p.y = 30; });
+  assert.equal(st.pools.length, PYROCLAST.globs);
+  assert.equal(run(w, 0.5, (p) => { p.x = at.x; p.y = at.y; }), PYROCLAST.poolHearts, "once, not every frame");
+  run(w, PYROCLAST.poolLife, (p) => { p.x = 30; p.y = 30; });
+  assert.equal(st.pools.length, 0, "cooled");
 });
 
-test("rime_stalker alternates to glacial spikes on step 1", () => {
-  const w = dummyWorld("rime_stalker");
-  const e = w.enemies[0];
-  e.rime_stalker = { phase: "idle", t: 0.1, step: 1, hit: false, slashAngle: 0, spikes: [] };
-  tickEndlessBosses(w, 0.2, { hurt: () => {} });
-  assert.equal(e.rime_stalker.phase, "spikes_tell");
-  assert.ok(e.rime_stalker.spikes.length >= 2);
-  tickEndlessBosses(w, 0.75, { hurt: () => {} });
-  assert.equal(e.rime_stalker.phase, "spikes_erupt");
+test("Pyroclast: geysers erupt on their marks", () => {
+  const w = dummyWorld("pyroclast", 150), e = start(w, "geysers");
+  const g = { ...e.pyroclast.geysers[0] };
+  assert.ok(e.pyroclast.geysers.length >= PYROCLAST.geysers);
+  assert.equal(run(w, PYROCLAST.geyserTell + 0.1, (p) => { p.x = g.x; p.y = g.y; }), PYROCLAST.geyserHearts);
 });
 
-test("cancelEndlessBosses resets active boss phase to idle", () => {
-  const w = dummyWorld("dread_maw");
-  const e = w.enemies[0];
-  e.dread_maw = { phase: "snap", t: 0.5 };
+test("Vector: artillery fires a fan of globs; the grid's wires hurt to cross, then it reboots (the opening)", () => {
+  const a = dummyWorld("vector", 200);
+  start(a, "artillery");
+  assert.equal(a.enemyShots.length, VECTOR.globs);
+  const w = dummyWorld("vector", 100), e = start(w, "grid");
+  const wire = e.vector.wires[0];
+  assert.equal(run(w, VECTOR.gridTell + 0.2, (p) => { p.x = wire.x1 + 10; p.y = wire.y1; }), VECTOR.gridHearts);
+  run(w, VECTOR.gridTime, (p) => { p.x = 30; p.y = 30; });
+  assert.equal(phaseOf(w), "reboot");
+  assert.equal(e.contactHearts, 0);
+});
+
+test("Vector: the nova hurts inside novaR and nothing outside it", () => {
+  const inside = dummyWorld("vector", VECTOR.novaR - 10);
+  start(inside, "nova");
+  assert.equal(run(inside, VECTOR.novaTell + VECTOR.novaTime), VECTOR.novaHearts);
+  const outside = dummyWorld("vector", VECTOR.novaR + 30);
+  start(outside, "nova");
+  assert.equal(run(outside, VECTOR.novaTell + VECTOR.novaTime), 0);
+});
+
+test("Rime Stalker: the blink reappears past the diver and cleaves back, then it is frozen (the opening)", () => {
+  const w = dummyWorld("rime_stalker", 100), e = start(w, "blink");
+  const mark = { x: e.rime_stalker.bx, y: e.rime_stalker.by };
+  assert.ok(mark.y < w.player.y, "the mark is beyond the diver, on the far side from the boss");
+  assert.equal(e.contactHearts, 0, "faded: harmless while it blinks");
+  const hearts = run(w, RIME_STALKER.blinkTell + RIME_STALKER.blinkTime * 0.5, (p) => { p.x = 200; p.y = 300; });
+  assert.deepEqual({ x: e.x, y: e.y }, mark);
+  assert.equal(hearts, RIME_STALKER.blinkHearts);
+  run(w, RIME_STALKER.blinkTime);
+  assert.equal(phaseOf(w), "frozen");
+  assert.equal(e.contactHearts, 0);
+});
+
+test("Rime Stalker: the scythe steps in and cleaves; the spikes erupt on their marks", () => {
+  const w = dummyWorld("rime_stalker", 60);
+  start(w, "scythe");
+  assert.equal(run(w, RIME_STALKER.scytheTell + 0.1, (p) => { p.x = 200; p.y = 300; }), RIME_STALKER.scytheHearts);
+  const s = dummyWorld("rime_stalker", 150), e = start(s, "spikes");
+  const at = { ...e.rime_stalker.spikes[0] };
+  assert.equal(run(s, RIME_STALKER.spikesTell + 0.1, (p) => { p.x = at.x; p.y = at.y; }), RIME_STALKER.spikeHearts);
+});
+
+test("a mutation changes the boss's own constants for that fight only", () => {
+  const w = dummyWorld("dread_maw"), e = bossOf(w);
+  e.boss.mutation = { id: "feeding_frenzy", set: { bites: 4 } };
+  assert.equal(endlessTune(e).bites, 4);
+  assert.equal(endlessTune(bossOf(dummyWorld("dread_maw"))).bites, DREAD_MAW.bites);
+});
+
+test("cancelEndlessBosses resets the boss to idle and lifts an opening", () => {
+  const w = dummyWorld("vector", 100), e = start(w, "grid");
+  run(w, VECTOR.gridTell + VECTOR.gridTime + 0.05, (p) => { p.x = 30; p.y = 30; });
+  assert.equal(phaseOf(w), "reboot");
   cancelEndlessBosses(w);
-  assert.equal(e.dread_maw.phase, "idle");
+  assert.equal(phaseOf(w), "idle");
+  assert.deepEqual(e.vector.wires, []);
+  assert.equal(e.contactHearts, undefined);
 });

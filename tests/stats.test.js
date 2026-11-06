@@ -6,7 +6,7 @@ test("an empty history still fills the terminal (Review Focus 1)", () => {
   const m = statsModel([], "2026-10-28", "0427");
   assert.deepEqual(m.big, { dives: "0", clearedPct: "0%", streak: "0", best: "--" });
   assert.equal(m.days.length, 28);
-  assert.equal(m.specimens.length, 3);
+  assert.equal(m.specimens.length, 7); // every strain is a daily boss since M7
   assert.ok(m.specimens.every((s) => s.met === 0));
   assert.deepEqual(m.highlights, { peakAnomaly: "--", bestGun: "--", rarestFind: "--" });
   assert.equal(m.header, "SUBJECT 0427 · 0 DIVES ON FILE");

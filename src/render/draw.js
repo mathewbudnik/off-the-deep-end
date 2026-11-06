@@ -7,6 +7,7 @@ import { lowHeartActive, baseStats, getAugment } from "../augments.js";
 import { TENTACLE, AMALGAM, amalgamTune, bloomRect } from "../tentacles.js";
 import { WARDEN, wardenTune } from "../warden.js";
 import { LENS, lensTune } from "../lens.js";
+import { ENDLESS_MOVES, endlessTune } from "../endless_boss_attacks.js";
 import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER, BUILD_END, BOSS_AT, phaseAt } from "../waves.js";
 import { formatTime } from "../ui/lab.js";
 import { CHALLENGE_DEFS, EVENT_MAX } from "../challenges.js";
@@ -763,6 +764,7 @@ export function drawEnemy(ctx, world, e) {
   const attackScaleY = hasDedicatedSheet ? 1 : (isWindup ? 0.88 : isAttack ? 0.90 : 1);
   ctx.save();
   if (e.amalgam?.under) ctx.globalAlpha *= 0.22; // burrowed: a shape under the floor (its ripple is drawn by drawAmalgam)
+  if (e.rime_stalker?.phase === "blink_tell") ctx.globalAlpha *= 0.22; // blinking: a fading shape (its mark is drawn by drawEndlessBosses)
   ctx.translate(e.x + jitterX, e.y + bobY);
   ctx.rotate(leanAngle);
   ctx.scale(sx * attackScaleX, sy * attackScaleY);
@@ -1507,16 +1509,38 @@ export function drawWarden(ctx, world, layer) {
   ctx.restore();
 }
 
+// The four endless-cycle bosses (endless_boss_attacks.js): each hit shape on the floor in danger yellow (the Rime Stalker's
+// in frost), drawn from the boss's own tuned constants so the day's mutation shows too. Placeholders until Gemini's art
+// (ART-HOOKS: boss/fx_* and the M7 rows). An opening (beached, overheated, reboot, frozen) shows three circles over its head.
+const OPENINGS = new Set(["beached", "overheated", "reboot", "frozen"]);
 export function drawEndlessBosses(ctx, world, layer) {
   const e = world.enemies.find((q) => q.type === "boss" && q.boss && !q.dead);
   if (!e) return;
-  const strain = e.boss.strainId;
-  const r = e.radius;
+  const strain = e.boss.strainId, st = e[strain];
+  if (!st || !ENDLESS_MOVES[strain]) return;
+  const r = e.radius, K = endlessTune(e), p = world.player;
+  const cone = (x, y, angle, arc, reach, alpha, dashed) => {
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, reach, angle - arc / 2, angle + arc / 2); ctx.closePath();
+    ctx.globalAlpha = alpha * 0.4; ctx.fill();
+    ctx.setLineDash(dashed ? [6, 5] : []); ctx.globalAlpha = alpha; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+  };
+  const spots = (list, rad, col, tell) => {
+    for (const g of list ?? []) {
+      ctx.fillStyle = col; ctx.globalAlpha = tell ? 0.3 + 0.2 * Math.sin(world.t * 20) : 0.6;
+      circle(ctx, g.x, g.y, rad); ctx.fill();
+      ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 1.5; circle(ctx, g.x, g.y, rad); ctx.stroke();
+    }
+  };
   ctx.save();
+  ctx.strokeStyle = PALETTE.danger; ctx.fillStyle = PALETTE.danger;
+  if (layer === "body" && OPENINGS.has(st.phase)) { // the punish window, like the stunned Warden
+    ctx.fillStyle = PALETTE.flash; ctx.globalAlpha = 0.9;
+    for (let i = 0; i < 3; i++) { const a = world.t * 4 + (i * Math.PI * 2) / 3; circle(ctx, e.x + Math.cos(a) * r * 0.7, e.y - r - 6 + Math.sin(a) * 4, 4); ctx.fill(); }
+  }
 
   // 1. DREAD MAW
-  if (strain === "dread_maw" && e.dread_maw) {
-    const d = e.dread_maw;
+  if (strain === "dread_maw") {
+    const d = st;
     if (layer === "floor") {
       if (d.phase === "tell") {
         const lx = e.x + d.aimX * 28, ly = e.y + d.aimY * 28;
@@ -1526,15 +1550,18 @@ export function drawEndlessBosses(ctx, world, layer) {
           drawSprite(ctx, "boss/fx_lure_vortex", frameAt(vs, world.t), lx, ly, { scale: 1.2 });
         }
         const a = Math.atan2(d.aimY, d.aimX);
-        ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 1.8;
+        ctx.lineWidth = 1.8;
         ctx.setLineDash([5, 4]); ctx.globalAlpha = 0.55;
         ctx.beginPath(); ctx.arc(e.x, e.y, r + 45, a - 0.7, a + 0.7); ctx.stroke();
         ctx.setLineDash([]);
       } else if (d.phase === "prowl_tell") {
-        ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2;
+        ctx.lineWidth = 2;
         ctx.setLineDash([6, 5]); ctx.globalAlpha = 0.65;
-        ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + d.aimX * 120, e.y + d.aimY * 120); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + d.aimX * K.prowlLen, e.y + d.aimY * K.prowlLen); ctx.stroke();
         ctx.setLineDash([]);
+      } else if (d.phase === "gnash") { // the next bite's cone, filling as it comes (placeholder: art hook boss/dread_maw_gnash)
+        const tell = d.bitesLeft === K.bites ? K.gnashTell : K.biteTell;
+        cone(e.x, e.y, Math.atan2(p.y - e.y, p.x - e.x), K.biteArc, r + K.biteReach, 0.4 + 0.5 * (1 - Math.max(0, d.t) / tell), true);
       }
     } else if (layer === "body") {
       if (d.phase === "snap") {
@@ -1548,20 +1575,26 @@ export function drawEndlessBosses(ctx, world, layer) {
   }
 
   // 2. PYROCLAST
-  else if (strain === "pyroclast" && e.pyroclast) {
-    const py = e.pyroclast;
+  else if (strain === "pyroclast") {
+    const py = st;
     if (layer === "floor") {
+      for (const q of py.pools ?? []) { // lava pools (placeholder: art hook boss/pyroclast_lava_pool)
+        ctx.fillStyle = PALETTE.siren; ctx.globalAlpha = 0.45 + 0.1 * Math.sin(world.t * 6 + q.x);
+        circle(ctx, q.x, q.y, K.poolR); ctx.fill();
+        ctx.strokeStyle = PALETTE.danger; ctx.globalAlpha = 0.8; ctx.lineWidth = 1.5; circle(ctx, q.x, q.y, K.poolR); ctx.stroke();
+      }
+      ctx.strokeStyle = PALETTE.danger; ctx.fillStyle = PALETTE.danger;
       if (py.phase === "tell" || py.phase === "vent") {
         const rear = py.blastAngle + Math.PI;
-        const from = rear + Math.PI * 0.25, to = rear - Math.PI * 0.25 + Math.PI * 2;
-        const blastR = r + 36;
+        const from = rear + K.safeArc / 2, to = rear - K.safeArc / 2 + Math.PI * 2;
+        const blastR = r + K.ventReach + 8; // as the hit: the boss, the reach and the diver's radius
         if (py.phase === "tell") {
-          ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2;
+          ctx.lineWidth = 2;
           ctx.setLineDash([6, 4]); ctx.globalAlpha = 0.75;
           ctx.beginPath(); ctx.arc(e.x, e.y, blastR, from, to); ctx.stroke();
           ctx.setLineDash([]);
           ctx.strokeStyle = PALETTE.hero.main; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.45;
-          ctx.beginPath(); ctx.arc(e.x, e.y, blastR * 0.7, rear - Math.PI * 0.25, rear + Math.PI * 0.25); ctx.stroke();
+          ctx.beginPath(); ctx.arc(e.x, e.y, blastR * 0.7, rear - K.safeArc / 2, rear + K.safeArc / 2); ctx.stroke();
         } else if (py.phase === "vent") {
           const bs = getSheet("boss/fx_steam_blast");
           if (bs) {
@@ -1570,12 +1603,12 @@ export function drawEndlessBosses(ctx, world, layer) {
           }
         }
       } else if (py.phase === "geyser_tell" || py.phase === "geyser_erupt") {
-        for (const g of (py.geysers || [])) {
-          ctx.fillStyle = PALETTE.danger; ctx.globalAlpha = py.phase === "geyser_tell" ? 0.35 + 0.2 * Math.sin(world.t * 20) : 0.6;
-          circle(ctx, g.x, g.y, 16); ctx.fill();
-          ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 1.5;
-          circle(ctx, g.x, g.y, 16); ctx.stroke();
-        }
+        spots(py.geysers, K.geyserR, PALETTE.danger, py.phase === "geyser_tell");
+      } else if (py.phase === "magma_tell") { // where each glob lands: a ring closing in (placeholder: art hook boss/pyroclast_magma_glob)
+        const k = 1 - Math.max(0, py.t) / K.magmaTell;
+        ctx.setLineDash([4, 4]); ctx.lineWidth = 2; ctx.globalAlpha = 0.4 + 0.5 * k;
+        for (const g of py.globs ?? []) { circle(ctx, g.x, g.y, K.poolR + 12 * (1 - k)); ctx.stroke(); }
+        ctx.setLineDash([]);
       }
     } else if (layer === "body") {
       if (py.phase === "geyser_erupt") {
@@ -1591,8 +1624,8 @@ export function drawEndlessBosses(ctx, world, layer) {
   }
 
   // 3. VECTOR
-  else if (strain === "vector" && e.vector) {
-    const v = e.vector;
+  else if (strain === "vector") {
+    const v = st;
     if (layer === "floor") {
       if (v.phase === "grid_tell" || v.phase === "grid_active") {
         const active = v.phase === "grid_active";
@@ -1611,26 +1644,32 @@ export function drawEndlessBosses(ctx, world, layer) {
             drawSprite(ctx, "boss/fx_filament_grid", frameAt(ms, world.t), (w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2, { scale: 1.0 });
           }
         }
+      } else if (v.phase === "nova_tell" || v.phase === "nova") { // the burst's reach: dashed and filling, then a flash (art hook boss/vector_nova)
+        const k = v.phase === "nova" ? 1 : 1 - Math.max(0, v.t) / K.novaTell;
+        ctx.globalAlpha = v.phase === "nova" ? 0.5 : 0.08 + 0.2 * k; circle(ctx, e.x, e.y, K.novaR); ctx.fill();
+        ctx.setLineDash(v.phase === "nova" ? [] : [6, 5]); ctx.globalAlpha = 0.8; ctx.lineWidth = 2; circle(ctx, e.x, e.y, K.novaR); ctx.stroke(); ctx.setLineDash([]);
       }
     }
   }
 
   // 4. RIME STALKER
-  else if (strain === "rime_stalker" && e.rime_stalker) {
-    const rk = e.rime_stalker;
+  else if (strain === "rime_stalker") {
+    const rk = st;
+    ctx.strokeStyle = PALETTE.loot.rare; ctx.fillStyle = PALETTE.loot.rare;
     if (layer === "floor") {
       if (rk.phase === "tell") {
-        ctx.strokeStyle = PALETTE.loot.rare; ctx.lineWidth = 2;
+        ctx.lineWidth = 2;
         ctx.setLineDash([5, 4]); ctx.globalAlpha = 0.7;
-        ctx.beginPath(); ctx.arc(e.x, e.y, r + 30, rk.slashAngle - Math.PI * 0.4, rk.slashAngle + Math.PI * 0.4); ctx.stroke();
+        circle(ctx, e.x + Math.cos(rk.slashAngle) * K.scytheStep, e.y + Math.sin(rk.slashAngle) * K.scytheStep, r + K.scytheReach); ctx.stroke(); // where it will cleave, after its step
         ctx.setLineDash([]);
       } else if (rk.phase === "spikes_tell" || rk.phase === "spikes_erupt") {
-        for (const s of (rk.spikes || [])) {
-          ctx.fillStyle = PALETTE.loot.rare; ctx.globalAlpha = rk.phase === "spikes_tell" ? 0.3 + 0.2 * Math.sin(world.t * 20) : 0.55;
-          circle(ctx, s.x, s.y, 14); ctx.fill();
-          ctx.strokeStyle = PALETTE.pureWhite; ctx.lineWidth = 1.5;
-          circle(ctx, s.x, s.y, 14); ctx.stroke();
-        }
+        spots(rk.spikes, K.spikeR, PALETTE.loot.rare, rk.phase === "spikes_tell");
+      } else if (rk.phase === "blink_tell") { // the mark where it will appear, and the cone it will cleave from there (art hook boss/rime_blink_mark)
+        const k = 1 - Math.max(0, rk.t) / K.blinkTell;
+        ctx.setLineDash([4, 4]); ctx.lineWidth = 2; ctx.globalAlpha = 0.5 + 0.4 * k; circle(ctx, rk.bx, rk.by, r * (1.4 - 0.4 * k)); ctx.stroke(); ctx.setLineDash([]);
+        cone(rk.bx, rk.by, Math.atan2(p.y - rk.by, p.x - rk.bx), K.blinkArc, r + K.blinkReach, 0.3 + 0.4 * k, true);
+      } else if (rk.phase === "blink_slash") {
+        cone(e.x, e.y, rk.slashAngle, K.blinkArc, r + K.blinkReach, 0.9, false);
       }
     } else if (layer === "body") {
       if (rk.phase === "slash") {

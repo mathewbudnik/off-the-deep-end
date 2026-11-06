@@ -39,7 +39,7 @@ test("specimenRecord counts met and down per strain", () => {
   const rec = specimenRecord([{ key: "2026-10-28", cleared: true }, { key: "2026-10-28", cleared: false }]);
   const strain = Object.keys(rec).find((k) => rec[k].met);
   assert.deepEqual(rec[strain], { met: 2, down: 1 });
-  assert.equal(Object.keys(rec).length, 3);
+  assert.equal(Object.keys(rec).length, 7); // every strain is a daily boss since M7
 });
 
 test("totals with no dives", () => assert.deepEqual(totals([]), { dives: 0, clearedPct: 0, best: null }));

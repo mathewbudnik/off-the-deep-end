@@ -1,377 +1,283 @@
 // src/endless_boss_attacks.js
-// Signature attack state machines for the 4 endless rotation bosses:
-// 1. The Dread Maw (Abyssal Angler): Lure vortex pull -> Cavitation snap / Trench prowl lunge
-// 2. The Pyroclast (Geothermal Furnace): 270° steam pressure blast / Hydrothermal magma geysers
-// 3. The Vector (Nanite Queen Matriarch): Corrosive nanite artillery / Filament tripwire grid
-// 4. The Rime Stalker (Cryo Phantom): Phantom scythe cleave / Glacial permafrost spires
-//
-// Rules (§12.2):
-// - Arrival (1.5 s): no attack.
-// - Every attack has clear tell (>=0.6s), locked commitment, and recovery.
-// - Escape lanes of >= 32 units stay open.
-// - Layer breaks reset state machines to idle.
-
+// The four Thursday-to-Sunday bosses (movesets design 2026-11-04 §3, slice M7). Each picks its moves with boss_moves.js
+// (range rules: its close move within `close`, its far move beyond `far`, else a shuffle bag), and each has one move that
+// leaves it open (the punish window: still, and harmless to touch).
+// 1. The Dread Maw (Abyssal Angler), Thursday
+//    lure  -> (far) its lure draws the diver towards the jaws for `lureTell` s, then it lunges a step and snaps (snapHearts)
+//    prowl -> tracks the diver for `prowlTell` s, rushes `prowlLen` along the line (prowlHearts), then lies BEACHED for
+//             `beached` s: the opening (Hollow Knight's Hornet skids after her lunge)
+//    gnash -> (close, new) `bites` bites in a row, each stepping forward and snapping a cone in front (gnashHearts each);
+//             Monster Hunter's Deviljho chains bites the same way
+// 2. The Pyroclast (Geothermal Furnace), Friday
+//    vent    -> (close) a 270° steam blast around it, the 90° behind it safe (ventHearts); then it is OVERHEATED for
+//               `overheat` s, its plates open: the opening
+//    geysers -> (far) geysers erupt at marked spots around the diver (geyserHearts)
+//    magma   -> (new) lobs `globs` magma globs at marked spots; each leaves a lava pool for `poolLife` s that costs
+//               poolHearts to step into (once per pool). Hades' Lernie leaves its floor burning the same way
+// 3. The Vector (Nanite Queen Matriarch), Saturday
+//    artillery -> (far) a fan of acid globs at the diver
+//    grid      -> two filament wires either side of it for `gridTime` s (gridHearts to cross); then it REBOOTS for
+//                 `reboot` s: the opening
+//    nova      -> (close, new) charges for `novaTell` s, then bursts: everything within novaR costs novaHearts.
+//                 Monster Hunter's Teostra charges its supernova the same way: get out, or dash through at the end
+// 4. The Rime Stalker (Cryo Phantom), Sunday
+//    scythe -> (close) steps in and cleaves around it (scytheHearts)
+//    spikes -> (far) glacial spikes erupt at marked spots around the diver (spikeHearts)
+//    blink  -> (new) fades, marks a spot `blinkPast` beyond the diver, reappears there and cleaves a cone back towards
+//              the diver (blinkHearts); then it is FROZEN for `frozen` s: the opening (Hollow Knight's Soul Master
+//              teleports before it strikes)
+// Rules (§12.2): no attack for the first 1.5 s; every attack has a tell of at least 0.6 s, then commits; escape lanes stay
+// open. A layer break resets the boss to idle. Each boss's constants can be changed by the day's mutation (bosses.js
+// MUTATIONS) through tune(e). Random choices come from rngFor(seedKey, "endless_bosses") only.
 import { rngFor } from "./rng.js";
-import { ARENA } from "./world.js";
+import { ARENA } from "./world.js"; // read at call time: world.js imports this module too
+import { pickMove } from "./boss_moves.js";
 
 const DIVER_R = 8;
 const clamp = (v, max, min = 0) => Math.min(max, Math.max(min, v));
+const angleGap = (a, b) => Math.abs(((a - b + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+const gapFor = (layer, top, step, min) => Math.max(min, top - layer * step); // the idle gap after a move, shorter each layer
 
-export function tickEndlessBosses(world, dt, { hurt, spawn }) {
-  const e = world.enemies.find((q) => q.type === "boss" && q.boss && !q.boss.dead);
-  if (!e) return;
-  const strain = e.boss.strainId;
-  const layer = e.boss.phaseIndex || 0;
-  const p = world.player;
-  const enrage = e.enrage ?? 1;
-  world.endlessBossRng ??= rngFor(world.day.seedKey, "endless_bosses");
-  const rng = world.endlessBossRng;
+export const DREAD_MAW = Object.freeze({
+  chase: 1.2, close: 90, far: 220, firstAt: 1.5, gap: [2.0, 0.3, 1.3], // gap: [top, per layer, min]
+  lureTell: 0.8, lurePull: 55, lurePullLayer: 15, snapStep: 45, snapTime: 0.5, snapReach: 20, snapHearts: 1,
+  prowlTell: 0.7, prowlTime: 0.45, prowlLen: 120, prowlReach: 12, prowlHearts: 1, prowlRepeat: 1, beached: 1.0,
+  gnashTell: 0.6, biteTell: 0.45, bites: 3, biteStep: 18, biteReach: 40, biteArc: (Math.PI * 5) / 9, gnashHearts: 1,
+});
+export const PYROCLAST = Object.freeze({
+  chase: 1.6, close: 90, far: 220, firstAt: 1.5, gap: [2.2, 0.35, 1.4],
+  ventTell: 0.85, ventTime: 0.65, ventReach: 32, safeArc: Math.PI / 2, ventHearts: 2, overheat: 1.0,
+  geyserTell: 0.75, geyserTime: 0.65, geysers: 2, geyserR: 22, geyserHearts: 1,
+  magmaTell: 0.8, globs: 3, globSpread: 70, poolR: 20, poolLife: 3.0, poolHearts: 1,
+});
+export const VECTOR = Object.freeze({
+  chase: 2.0, close: 90, far: 220, firstAt: 1.4, gap: [2.2, 0.35, 1.4],
+  castTime: 0.75, globs: 3, globSpread: 0.26, globSpeed: 165, globSpeedLayer: 20,
+  gridTell: 0.65, gridTime: 1.8, wireHalf: 70, wireGap: 20, gridHearts: 1, reboot: 1.0,
+  novaTell: 0.9, novaTime: 0.25, novaR: 80, novaHearts: 2,
+});
+export const RIME_STALKER = Object.freeze({
+  chase: 1.2, close: 90, far: 220, firstAt: 1.5, gap: [2.0, 0.3, 1.3],
+  scytheTell: 0.75, scytheStep: 38, scytheTime: 0.6, scytheReach: 26, scytheHearts: 2,
+  spikesTell: 0.7, spikesTime: 0.65, spikes: 2, spikeR: 18, spikeHearts: 1,
+  blinkTell: 0.75, blinkPast: 50, blinkTime: 0.4, blinkReach: 35, blinkArc: (Math.PI * 2) / 3, blinkHearts: 1, frozen: 1.0,
+});
+const BASE = { dread_maw: DREAD_MAW, pyroclast: PYROCLAST, vector: VECTOR, rime_stalker: RIME_STALKER };
+export const ENDLESS_MOVES = Object.freeze({
+  dread_maw: { moves: ["lure", "prowl", "gnash"], closeMove: "gnash", farMove: "lure" },
+  pyroclast: { moves: ["vent", "geysers", "magma"], closeMove: "vent", farMove: "geysers" },
+  vector: { moves: ["artillery", "grid", "nova"], closeMove: "nova", farMove: "artillery" },
+  rime_stalker: { moves: ["scythe", "spikes", "blink"], closeMove: "scythe", farMove: "spikes" },
+});
 
-  // 1. THE DREAD MAW (Abyssal Angler)
+// Moves where the body is the weapon: while one runs, touching the boss costs nothing extra.
+const BODY_MOVES = new Set(["lure", "prowl", "gnash", "vent", "nova", "scythe", "blink"]);
+
+// The boss's constants with the day's mutation over it (bosses.js MUTATIONS), kept on the boss.
+export const endlessTune = (e) => (e.tune ??= Object.freeze({ ...BASE[e.boss.strainId], ...e.boss?.mutation?.set }));
+
+function toIdle(e, st, K, layer) {
+  Object.assign(st, { phase: "idle", t: gapFor(layer, ...K.gap) });
+  e.busy = false; e.contactHearts = undefined;
+}
+// Spots around (x, y): n of them, `spread` at most from it, seeded, inside the arena.
+function spotsAround(x, y, n, lo, hi, rng) {
+  return Array.from({ length: n }, (_, i) => {
+    const a = (i * Math.PI * 2) / n + rng() * 0.5, d = lo + rng() * (hi - lo);
+    return { x: clamp(x + Math.cos(a) * d, ARENA.w - 20, 20), y: clamp(y + Math.sin(a) * d, ARENA.h - 20, 20), hit: false };
+  });
+}
+
+// Starts one of the boss's moves (pickMove's choice; tests call it directly).
+export function startEndlessMove(world, e, move) {
+  const strain = e.boss.strainId, st = e[strain], K = endlessTune(e), p = world.player, rng = world.endlessBossRng, layer = e.boss.phaseIndex || 0;
+  const d = Math.hypot(p.x - e.x, p.y - e.y) || 1, aimX = (p.x - e.x) / d, aimY = (p.y - e.y) / d, aim = Math.atan2(aimY, aimX);
+  e.busy = true;
+  if (BODY_MOVES.has(move)) e.contactHearts = 0; // the move's own hit stands in for touching it, as the Warden's charge does
+  Object.assign(st, { move, hit: false, aimX, aimY });
   if (strain === "dread_maw") {
-    const d = (e.dread_maw ??= { phase: "idle", t: 1.5, step: 0, aimX: 0, aimY: 1, hit: false });
-    e.chaseMult = 1.8;
-    switch (d.phase) {
-      case "idle": {
-        d.t -= dt * enrage;
-        if (d.t <= 0) {
-          const aimDist = Math.hypot(p.x - e.x, p.y - e.y) || 1;
-          d.aimX = (p.x - e.x) / aimDist;
-          d.aimY = (p.y - e.y) / aimDist;
-          d.hit = false;
-          // Step 0 & even: Lure Vortex Snap; odd: Prowl Lunge
-          if (d.step % 2 === 0) {
-            Object.assign(d, { phase: "tell", t: 0.8 });
-          } else {
-            Object.assign(d, { phase: "prowl_tell", t: 0.7 });
-          }
-          e.busy = true;
-        }
-        return;
+    if (move === "lure") Object.assign(st, { phase: "tell", t: K.lureTell });
+    else if (move === "prowl") Object.assign(st, { phase: "prowl_tell", t: K.prowlTell, left: K.prowlRepeat });
+    else Object.assign(st, { phase: "gnash", t: K.gnashTell, bitesLeft: K.bites });
+  } else if (strain === "pyroclast") {
+    st.blastAngle = aim;
+    if (move === "vent") Object.assign(st, { phase: "tell", t: K.ventTell });
+    else if (move === "geysers") Object.assign(st, { phase: "geyser_tell", t: K.geyserTell, geysers: spotsAround(p.x, p.y, K.geysers, 30, 85, rng) });
+    else Object.assign(st, { phase: "magma_tell", t: K.magmaTell, globs: spotsAround(p.x, p.y, K.globs, 40, K.globSpread, rng) });
+  } else if (strain === "vector") {
+    if (move === "artillery") {
+      Object.assign(st, { phase: "cast", t: K.castTime });
+      const count = K.globs + layer, speed = K.globSpeed + layer * K.globSpeedLayer;
+      for (let i = 0; i < count; i++) {
+        const a = aim + (i - (count - 1) / 2) * K.globSpread;
+        world.enemyShots.push({ x: e.x, y: e.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, dmg: 1, colour: "#C06BFF", life: 3.5, acid: true });
       }
-      case "tell": {
-        // Gravitational lure pull towards jaws
-        d.t -= dt;
-        const pull = (55 + layer * 15) * dt;
-        p.x = clamp(p.x - d.aimX * pull, ARENA.w - 10, 10);
-        p.y = clamp(p.y - d.aimY * pull, ARENA.h - 10, 10);
-        if (d.t <= 0) {
-          Object.assign(d, { phase: "snap", t: 0.5 });
-          // Lunge forward 45 units
-          e.x = clamp(e.x + d.aimX * 45, ARENA.w - e.radius, e.radius);
-          e.y = clamp(e.y + d.aimY * 45, ARENA.h - e.radius, e.radius);
-        }
-        return;
-      }
-      case "snap": {
-        d.t -= dt;
-        if (!d.hit) {
-          const distToPlayer = Math.hypot(p.x - e.x, p.y - e.y);
-          if (distToPlayer <= e.radius + DIVER_R + 20) {
-            d.hit = true;
-            hurt(world, 2, { x: e.x, y: e.y });
-          }
-        }
-        if (d.t <= 0) {
-          d.step++;
-          Object.assign(d, { phase: "idle", t: Math.max(1.3, 2.0 - layer * 0.3) });
-          e.busy = false;
-        }
-        return;
-      }
-      case "prowl_tell": {
-        // High-speed tracking lock
-        d.t -= dt;
-        const aimDist = Math.hypot(p.x - e.x, p.y - e.y) || 1;
-        d.aimX = (p.x - e.x) / aimDist;
-        d.aimY = (p.y - e.y) / aimDist;
-        if (d.t <= 0) {
-          Object.assign(d, { phase: "prowl_rush", t: 0.45 });
-          d.rushStartX = e.x;
-          d.rushStartY = e.y;
-          d.rushEndX = clamp(e.x + d.aimX * 120, ARENA.w - e.radius, e.radius);
-          d.rushEndY = clamp(e.y + d.aimY * 120, ARENA.h - e.radius, e.radius);
-        }
-        return;
-      }
-      case "prowl_rush": {
-        d.t -= dt;
-        const k = 1 - Math.max(0, d.t / 0.45);
-        e.x = d.rushStartX + (d.rushEndX - d.rushStartX) * k;
-        e.y = d.rushStartY + (d.rushEndY - d.rushStartY) * k;
-        if (!d.hit) {
-          const distToPlayer = Math.hypot(p.x - e.x, p.y - e.y);
-          if (distToPlayer <= e.radius + DIVER_R + 12) {
-            d.hit = true;
-            hurt(world, 2, { x: e.x, y: e.y });
-          }
-        }
-        if (d.t <= 0) {
-          d.step++;
-          Object.assign(d, { phase: "idle", t: Math.max(1.3, 2.0 - layer * 0.3) });
-          e.busy = false;
-        }
-        return;
-      }
-    }
-  }
-
-  // 2. THE PYROCLAST (Geothermal Furnace)
-  else if (strain === "pyroclast") {
-    const py = (e.pyroclast ??= { phase: "idle", t: 1.5, step: 0, hit: false, blastAngle: 0, geysers: [] });
-    e.chaseMult = 1.6;
-    switch (py.phase) {
-      case "idle": {
-        py.t -= dt * enrage;
-        if (py.t <= 0) {
-          py.hit = false;
-          py.blastAngle = Math.atan2(p.y - e.y, p.x - e.x);
-          // Step 0 & even: Steam Blast; odd: Magma Geysers
-          if (py.step % 2 === 0) {
-            Object.assign(py, { phase: "tell", t: 0.85 });
-          } else {
-            // Pick 2-3 geyser spots near player with safe separation
-            const numG = Math.min(3, 2 + layer);
-            py.geysers = [];
-            for (let i = 0; i < numG; i++) {
-              const ang = rng() * Math.PI * 2;
-              const dist = 30 + rng() * 55;
-              py.geysers.push({
-                x: clamp(p.x + Math.cos(ang) * dist, ARENA.w - 20, 20),
-                y: clamp(p.y + Math.sin(ang) * dist, ARENA.h - 20, 20),
-                hit: false
-              });
-            }
-            Object.assign(py, { phase: "geyser_tell", t: 0.75 });
-          }
-          e.busy = true;
-        }
-        return;
-      }
-      case "tell": {
-        py.t -= dt;
-        if (py.t <= 0) {
-          Object.assign(py, { phase: "vent", t: 0.65 });
-        }
-        return;
-      }
-      case "vent": {
-        py.t -= dt;
-        if (!py.hit) {
-          const distToPlayer = Math.hypot(p.x - e.x, p.y - e.y);
-          // 270° steam blast has a 90° safe escape cone behind the furnace
-          const playerAngle = Math.atan2(p.y - e.y, p.x - e.x);
-          const rearDiff = Math.abs(((playerAngle - py.blastAngle - Math.PI + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-          const inSafeShadow = rearDiff < (Math.PI * 0.25);
-          if (!inSafeShadow && distToPlayer <= e.radius + DIVER_R + 32) {
-            py.hit = true;
-            hurt(world, 2, { x: e.x, y: e.y });
-          }
-        }
-        if (py.t <= 0) {
-          py.step++;
-          Object.assign(py, { phase: "idle", t: Math.max(1.4, 2.2 - layer * 0.35) });
-          e.busy = false;
-        }
-        return;
-      }
-      case "geyser_tell": {
-        py.t -= dt;
-        if (py.t <= 0) {
-          Object.assign(py, { phase: "geyser_erupt", t: 0.65 });
-        }
-        return;
-      }
-      case "geyser_erupt": {
-        py.t -= dt;
-        for (const g of py.geysers) {
-          if (!g.hit && Math.hypot(p.x - g.x, p.y - g.y) <= 22 + DIVER_R) {
-            g.hit = true;
-            hurt(world, 2, { x: g.x, y: g.y });
-          }
-        }
-        if (py.t <= 0) {
-          py.step++;
-          py.geysers = [];
-          Object.assign(py, { phase: "idle", t: Math.max(1.4, 2.2 - layer * 0.35) });
-          e.busy = false;
-        }
-        return;
-      }
-    }
-  }
-
-  // 3. THE VECTOR (Nanite Queen Matriarch)
-  else if (strain === "vector") {
-    const v = (e.vector ??= { phase: "idle", t: 1.4, step: 0, wires: [] });
-    e.chaseMult = 2.0;
-    switch (v.phase) {
-      case "idle": {
-        v.t -= dt * enrage;
-        if (v.t <= 0) {
-          if (v.step % 2 === 0) {
-            Object.assign(v, { phase: "cast", t: 0.75 });
-            e.busy = true;
-            // Launch nanite artillery cluster (3 to 5 acid globs)
-            const aimAngle = Math.atan2(p.y - e.y, p.x - e.x);
-            const count = 3 + layer;
-            for (let i = 0; i < count; i++) {
-              const spread = (i - (count - 1) / 2) * 0.26;
-              const ang = aimAngle + spread;
-              world.enemyShots.push({
-                x: e.x, y: e.y,
-                vx: Math.cos(ang) * (165 + layer * 20), vy: Math.sin(ang) * (165 + layer * 20),
-                dmg: 1, colour: "#C06BFF", life: 3.5, acid: true
-              });
-            }
-          } else {
-            // Deploy 2 filament tripwire grids
-            v.wires = [
-              { x1: e.x - 70, y1: e.y - 20, x2: e.x + 70, y2: e.y - 20, hit: false },
-              { x1: e.x - 70, y1: e.y + 20, x2: e.x + 70, y2: e.y + 20, hit: false }
-            ];
-            Object.assign(v, { phase: "grid_tell", t: 0.65 });
-            e.busy = true;
-          }
-        }
-        return;
-      }
-      case "cast": {
-        v.t -= dt;
-        if (v.t <= 0) {
-          v.step++;
-          Object.assign(v, { phase: "idle", t: Math.max(1.4, 2.2 - layer * 0.35) });
-          e.busy = false;
-        }
-        return;
-      }
-      case "grid_tell": {
-        v.t -= dt;
-        if (v.t <= 0) {
-          Object.assign(v, { phase: "grid_active", t: 1.8 });
-        }
-        return;
-      }
-      case "grid_active": {
-        v.t -= dt;
-        for (const w of v.wires) {
-          if (!w.hit) {
-            // Check segment distance to player
-            const dx = w.x2 - w.x1, dy = w.y2 - w.y1, len = Math.hypot(dx, dy) || 1;
-            const nx = dx / len, ny = dy / len;
-            const px = p.x - w.x1, py = p.y - w.y1;
-            const proj = px * nx + py * ny;
-            if (proj >= 0 && proj <= len) {
-              const perp = Math.abs(px * -ny + py * nx);
-              if (perp <= DIVER_R + 4) {
-                w.hit = true;
-                hurt(world, 1, { x: p.x, y: p.y });
-              }
-            }
-          }
-        }
-        if (v.t <= 0) {
-          v.step++;
-          v.wires = [];
-          Object.assign(v, { phase: "idle", t: Math.max(1.4, 2.2 - layer * 0.35) });
-          e.busy = false;
-        }
-        return;
-      }
-    }
-  }
-
-  // 4. THE RIME STALKER (Cryo Phantom)
-  else if (strain === "rime_stalker") {
-    const r = (e.rime_stalker ??= { phase: "idle", t: 1.5, step: 0, hit: false, slashAngle: 0, spikes: [] });
-    e.chaseMult = 2.1;
-    switch (r.phase) {
-      case "idle": {
-        r.t -= dt * enrage;
-        if (r.t <= 0) {
-          r.hit = false;
-          r.slashAngle = Math.atan2(p.y - e.y, p.x - e.x);
-          if (r.step % 2 === 0) {
-            Object.assign(r, { phase: "tell", t: 0.75 });
-          } else {
-            // Glacial spikes around player location
-            const numS = 2 + layer;
-            r.spikes = [];
-            for (let i = 0; i < numS; i++) {
-              const a = (i * Math.PI * 2 / numS) + rng() * 0.5;
-              const dist = 28 + rng() * 32;
-              r.spikes.push({
-                x: clamp(p.x + Math.cos(a) * dist, ARENA.w - 20, 20),
-                y: clamp(p.y + Math.sin(a) * dist, ARENA.h - 20, 20),
-                hit: false
-              });
-            }
-            Object.assign(r, { phase: "spikes_tell", t: 0.7 });
-          }
-          e.busy = true;
-        }
-        return;
-      }
-      case "tell": {
-        r.t -= dt;
-        if (r.t <= 0) {
-          Object.assign(r, { phase: "slash", t: 0.6 });
-          // Dash into scythe sweep
-          const step = 38;
-          e.x = clamp(e.x + Math.cos(r.slashAngle) * step, ARENA.w - e.radius, e.radius);
-          e.y = clamp(e.y + Math.sin(r.slashAngle) * step, ARENA.h - e.radius, e.radius);
-        }
-        return;
-      }
-      case "slash": {
-        r.t -= dt;
-        if (!r.hit) {
-          const distToPlayer = Math.hypot(p.x - e.x, p.y - e.y);
-          if (distToPlayer <= e.radius + DIVER_R + 26) {
-            r.hit = true;
-            hurt(world, 2, { x: e.x, y: e.y });
-          }
-        }
-        if (r.t <= 0) {
-          r.step++;
-          Object.assign(r, { phase: "idle", t: Math.max(1.3, 2.0 - layer * 0.3) });
-          e.busy = false;
-        }
-        return;
-      }
-      case "spikes_tell": {
-        r.t -= dt;
-        if (r.t <= 0) {
-          Object.assign(r, { phase: "spikes_erupt", t: 0.65 });
-        }
-        return;
-      }
-      case "spikes_erupt": {
-        r.t -= dt;
-        for (const s of r.spikes) {
-          if (!s.hit && Math.hypot(p.x - s.x, p.y - s.y) <= 18 + DIVER_R) {
-            s.hit = true;
-            hurt(world, 2, { x: s.x, y: s.y });
-          }
-        }
-        if (r.t <= 0) {
-          r.step++;
-          r.spikes = [];
-          Object.assign(r, { phase: "idle", t: Math.max(1.3, 2.0 - layer * 0.3) });
-          e.busy = false;
-        }
-        return;
-      }
-    }
+    } else if (move === "grid") {
+      st.wires = [-1, 1].map((s) => ({ x1: e.x - K.wireHalf, y1: e.y + s * K.wireGap, x2: e.x + K.wireHalf, y2: e.y + s * K.wireGap, hit: false }));
+      Object.assign(st, { phase: "grid_tell", t: K.gridTell });
+    } else Object.assign(st, { phase: "nova_tell", t: K.novaTell });
+  } else {
+    st.slashAngle = aim;
+    if (move === "scythe") Object.assign(st, { phase: "tell", t: K.scytheTell });
+    else if (move === "spikes") Object.assign(st, { phase: "spikes_tell", t: K.spikesTell, spikes: spotsAround(p.x, p.y, K.spikes, 28, 60, rng) });
+    else { Object.assign(st, { phase: "blink_tell", t: K.blinkTell, bx: clamp(p.x + aimX * K.blinkPast, ARENA.w - e.radius, e.radius), by: clamp(p.y + aimY * K.blinkPast, ARENA.h - e.radius, e.radius) }); } // faded: harmless while it blinks
   }
 }
 
+export function tickEndlessBosses(world, dt, { hurt }) {
+  const e = world.enemies.find((q) => q.type === "boss" && q.boss && !q.boss.dead);
+  if (!e || !BASE[e.boss.strainId]) return;
+  const strain = e.boss.strainId, K = endlessTune(e), layer = e.boss.phaseIndex || 0, p = world.player;
+  world.endlessBossRng ??= rngFor(world.day.seedKey, "endless_bosses");
+  const st = (e[strain] ??= { phase: "idle", t: K.firstAt });
+  e.chaseMult = K.chase;
+  const dist = Math.hypot(p.x - e.x, p.y - e.y);
+  if (strain === "pyroclast") tickPools(world, st, K, p, hurt);
+  if (st.phase === "idle") {
+    st.t -= dt * (e.enrage ?? 1);
+    if (st.t > 0) return;
+    const m = ENDLESS_MOVES[strain];
+    startEndlessMove(world, e, pickMove(st, m.moves, dist, world.endlessBossRng, { close: K.close, far: K.far, closeMove: m.closeMove, farMove: m.farMove }));
+    return;
+  }
+  st.t -= dt;
+  const open = (phase, t) => { Object.assign(st, { phase, t }); e.contactHearts = 0; }; // the punish window: still and harmless
+  const near = (reach) => dist <= e.radius + DIVER_R + reach;
+  const hitOnce = (hearts, from = e) => { if (!st.hit) { st.hit = true; hurt(world, hearts, { x: from.x, y: from.y }); } };
+  const step = (len, angle) => { e.x = clamp(e.x + Math.cos(angle) * len, ARENA.w - e.radius, e.radius); e.y = clamp(e.y + Math.sin(angle) * len, ARENA.h - e.radius, e.radius); };
+  const inCone = (angle, arc, reach) => near(reach) && angleGap(Math.atan2(p.y - e.y, p.x - e.x), angle) <= arc / 2;
+  switch (strain + ":" + st.phase) {
+    // The Dread Maw
+    case "dread_maw:tell": { // the lure: pulled towards the jaws
+      const pull = (K.lurePull + layer * K.lurePullLayer) * dt;
+      p.x = clamp(p.x - st.aimX * pull, ARENA.w - 10, 10); p.y = clamp(p.y - st.aimY * pull, ARENA.h - 10, 10);
+      if (st.t <= 0) { Object.assign(st, { phase: "snap", t: K.snapTime }); step(K.snapStep, Math.atan2(st.aimY, st.aimX)); }
+      return;
+    }
+    case "dread_maw:snap":
+      if (near(K.snapReach)) hitOnce(K.snapHearts);
+      if (st.t <= 0) toIdle(e, st, K, layer);
+      return;
+    case "dread_maw:prowl_tell": {
+      const d = dist || 1; st.aimX = (p.x - e.x) / d; st.aimY = (p.y - e.y) / d; // tracks until it goes
+      if (st.t <= 0) Object.assign(st, { phase: "prowl_rush", t: K.prowlTime, hit: false, rushStartX: e.x, rushStartY: e.y,
+        rushEndX: clamp(e.x + st.aimX * K.prowlLen, ARENA.w - e.radius, e.radius), rushEndY: clamp(e.y + st.aimY * K.prowlLen, ARENA.h - e.radius, e.radius) });
+      return;
+    }
+    case "dread_maw:prowl_rush": {
+      const k = 1 - Math.max(0, st.t / K.prowlTime);
+      e.x = st.rushStartX + (st.rushEndX - st.rushStartX) * k; e.y = st.rushStartY + (st.rushEndY - st.rushStartY) * k;
+      if (near(K.prowlReach)) hitOnce(K.prowlHearts);
+      if (st.t > 0) return;
+      if (st.left > 1) Object.assign(st, { phase: "prowl_tell", t: K.prowlTell, left: st.left - 1 });
+      else open("beached", K.beached);
+      return;
+    }
+    case "dread_maw:beached":
+      if (st.t <= 0) toIdle(e, st, K, layer);
+      return;
+    case "dread_maw:gnash": { // a bite each time the clock runs out: step in, snap the cone in front
+      if (st.t > 0) return;
+      const a = Math.atan2(p.y - e.y, p.x - e.x);
+      st.biteAngle = a; step(K.biteStep, a);
+      if (inCone(a, K.biteArc, K.biteReach)) hurt(world, K.gnashHearts, { x: e.x, y: e.y });
+      st.bitesLeft--;
+      if (st.bitesLeft > 0) st.t = K.biteTell; else toIdle(e, st, K, layer);
+      return;
+    }
+    // The Pyroclast
+    case "pyroclast:tell":
+      if (st.t <= 0) Object.assign(st, { phase: "vent", t: K.ventTime });
+      return;
+    case "pyroclast:vent": {
+      const rear = angleGap(Math.atan2(p.y - e.y, p.x - e.x), st.blastAngle + Math.PI) < K.safeArc / 2; // the escape: behind it
+      if (!rear && near(K.ventReach)) hitOnce(K.ventHearts);
+      if (st.t <= 0) open("overheated", K.overheat);
+      return;
+    }
+    case "pyroclast:overheated":
+      if (st.t <= 0) toIdle(e, st, K, layer);
+      return;
+    case "pyroclast:geyser_tell":
+      if (st.t <= 0) Object.assign(st, { phase: "geyser_erupt", t: K.geyserTime });
+      return;
+    case "pyroclast:geyser_erupt":
+      for (const g of st.geysers) if (!g.hit && Math.hypot(p.x - g.x, p.y - g.y) <= K.geyserR + DIVER_R) { g.hit = true; hurt(world, K.geyserHearts, { x: g.x, y: g.y }); }
+      if (st.t <= 0) { st.geysers = []; toIdle(e, st, K, layer); }
+      return;
+    case "pyroclast:magma_tell": // the globs land: each mark becomes a pool
+      if (st.t > 0) return;
+      st.pools = [...(st.pools ?? []), ...st.globs.map((g) => ({ x: g.x, y: g.y, until: world.t + K.poolLife, hit: false }))];
+      st.globs = [];
+      toIdle(e, st, K, layer);
+      return;
+    // The Vector
+    case "vector:cast":
+      if (st.t <= 0) toIdle(e, st, K, layer);
+      return;
+    case "vector:grid_tell":
+      if (st.t <= 0) Object.assign(st, { phase: "grid_active", t: K.gridTime });
+      return;
+    case "vector:grid_active":
+      for (const w of st.wires) {
+        if (w.hit) continue;
+        const dx = w.x2 - w.x1, dy = w.y2 - w.y1, len = Math.hypot(dx, dy) || 1, nx = dx / len, ny = dy / len;
+        const rx = p.x - w.x1, ry = p.y - w.y1, along = rx * nx + ry * ny;
+        if (along >= 0 && along <= len && Math.abs(rx * -ny + ry * nx) <= DIVER_R + 4) { w.hit = true; hurt(world, K.gridHearts, { x: p.x, y: p.y }); }
+      }
+      if (st.t <= 0) { st.wires = []; open("reboot", K.reboot); }
+      return;
+    case "vector:reboot":
+      if (st.t <= 0) toIdle(e, st, K, layer);
+      return;
+    case "vector:nova_tell":
+      if (st.t <= 0) Object.assign(st, { phase: "nova", t: K.novaTime });
+      return;
+    case "vector:nova":
+      if (dist <= K.novaR + DIVER_R) hitOnce(K.novaHearts);
+      if (st.t <= 0) toIdle(e, st, K, layer);
+      return;
+    // The Rime Stalker
+    case "rime_stalker:tell":
+      if (st.t <= 0) { Object.assign(st, { phase: "slash", t: K.scytheTime }); step(K.scytheStep, st.slashAngle); }
+      return;
+    case "rime_stalker:slash":
+      if (near(K.scytheReach)) hitOnce(K.scytheHearts);
+      if (st.t <= 0) toIdle(e, st, K, layer);
+      return;
+    case "rime_stalker:spikes_tell":
+      if (st.t <= 0) Object.assign(st, { phase: "spikes_erupt", t: K.spikesTime });
+      return;
+    case "rime_stalker:spikes_erupt":
+      for (const s of st.spikes) if (!s.hit && Math.hypot(p.x - s.x, p.y - s.y) <= K.spikeR + DIVER_R) { s.hit = true; hurt(world, K.spikeHearts, { x: s.x, y: s.y }); }
+      if (st.t <= 0) { st.spikes = []; toIdle(e, st, K, layer); }
+      return;
+    case "rime_stalker:blink_tell": // faded: harmless and still while the mark shows where it will be
+      if (st.t > 0) return;
+      e.x = st.bx; e.y = st.by;
+      st.slashAngle = Math.atan2(p.y - e.y, p.x - e.x);
+      Object.assign(st, { phase: "blink_slash", t: K.blinkTime });
+      return;
+    case "rime_stalker:blink_slash":
+      if (inCone(st.slashAngle, K.blinkArc, K.blinkReach)) hitOnce(K.blinkHearts);
+      if (st.t <= 0) open("frozen", K.frozen);
+      return;
+    case "rime_stalker:frozen":
+      if (st.t <= 0) toIdle(e, st, K, layer);
+  }
+}
+
+// The Pyroclast's lava pools: each costs poolHearts once to step into, and goes after poolLife s.
+function tickPools(world, st, K, p, hurt) {
+  if (!st.pools?.length) return;
+  st.pools = st.pools.filter((q) => q.until > world.t);
+  for (const q of st.pools) if (!q.hit && Math.hypot(p.x - q.x, p.y - q.y) <= K.poolR + DIVER_R) { q.hit = true; hurt(world, K.poolHearts, { x: q.x, y: q.y }); }
+}
+
+// A layer break: the boss stops what it was doing and waits 1 s. Lava pools stay.
 export function cancelEndlessBosses(world) {
   const e = world.enemies.find((q) => q.type === "boss");
   if (!e) return;
-  if (e.dread_maw) Object.assign(e.dread_maw, { phase: "idle", t: 1.0 });
-  if (e.pyroclast) Object.assign(e.pyroclast, { phase: "idle", t: 1.0, geysers: [] });
-  if (e.vector) Object.assign(e.vector, { phase: "idle", t: 1.0, wires: [] });
-  if (e.rime_stalker) Object.assign(e.rime_stalker, { phase: "idle", t: 1.0, spikes: [] });
-  e.busy = false;
+  for (const strain of Object.keys(BASE)) if (e[strain]) Object.assign(e[strain], { phase: "idle", t: 1.0, geysers: [], wires: [], spikes: [], globs: [] });
+  e.busy = false; e.contactHearts = undefined;
 }

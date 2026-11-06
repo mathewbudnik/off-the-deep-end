@@ -5,15 +5,15 @@ import { AUGMENT_ELEMENT_MAP } from "../src/elements.js";
 
 const { autopsy, autopsyText, shareText, reportModel, nextLine } = await import("../src/ui/result.js");
 
-// 2026-01-01 is rotation day 0 -> sentinel, then hive_mother, prism_core.
+// 2026-01-05 is a Monday -> sentinel, then hive_mother (Tuesday) and prism_core (Wednesday).
 test("autopsy reveals the day's strain, its layers and the intended counter", () => {
-  assert.equal(bossForDay("2026-01-01"), "sentinel");
-  const a = autopsy({ key: "2026-01-01", build: [], tierReached: 3, cleared: false });
+  assert.equal(bossForDay("2026-01-05"), "sentinel");
+  const a = autopsy({ key: "2026-01-05", build: [], tierReached: 3, cleared: false });
   assert.equal(a.strain, "THE SENTINEL");
   assert.deepEqual(a.layers, ["Plating", "Barrier", "Flesh"]);
   assert.deepEqual(a.counter, ["Radiation", "Nanites"]);
-  assert.deepEqual(autopsy({ key: "2026-01-02", build: [], cleared: false }).counter, ["Gravity", "Plasma"]);
-  assert.deepEqual(autopsy({ key: "2026-01-03", build: [], cleared: false }).counter, ["Nanites", "Radiation"]);
+  assert.deepEqual(autopsy({ key: "2026-01-06", build: [], cleared: false }).counter, ["Gravity", "Plasma"]);
+  assert.deepEqual(autopsy({ key: "2026-01-07", build: [], cleared: false }).counter, ["Nanites", "Radiation"]);
 });
 
 test("autopsy names drafted elements, most-drafted first, ignoring kinetic", () => {
@@ -21,18 +21,18 @@ test("autopsy names drafted elements, most-drafted first, ignoring kinetic", () 
   const nanites = ["daisy-zapper"];
   for (const id of [...plasma, ...nanites]) assert.ok(AUGMENT_ELEMENT_MAP[id], id);
   const kinetic = Object.keys(AUGMENT_ELEMENT_MAP).find((id) => AUGMENT_ELEMENT_MAP[id] === "kinetic");
-  const a = autopsy({ key: "2026-01-01", build: [...nanites, ...plasma, kinetic], cleared: false });
+  const a = autopsy({ key: "2026-01-05", build: [...nanites, ...plasma, kinetic], cleared: false });
   assert.deepEqual(a.drafted, ["Plasma", "Nanites"]);
 });
 
 test("autopsyText follows the classified briefing wording", () => {
-  const t = autopsyText({ key: "2026-01-01", build: ["smoldering-spit"], tierReached: 3, cleared: false });
+  const t = autopsyText({ key: "2026-01-05", build: ["smoldering-spit"], tierReached: 3, cleared: false });
   assert.equal(
     t,
     "EXPERIMENT TERMINATED.\nToday's Boss was THE SENTINEL: Plating → Barrier → Flesh.\nIntended Counter: Radiation + Nanites.\nYou drafted pure Plasma."
   );
-  assert.ok(autopsyText({ key: "2026-01-01", build: [], cleared: false }).endsWith("You drafted no elements."));
-  assert.ok(autopsyText({ key: "2026-01-01", build: ["smoldering-spit", "daisy-zapper"], cleared: false }).endsWith("You drafted Plasma + Nanites."));
+  assert.ok(autopsyText({ key: "2026-01-05", build: [], cleared: false }).endsWith("You drafted no elements."));
+  assert.ok(autopsyText({ key: "2026-01-05", build: ["smoldering-spit", "daisy-zapper"], cleared: false }).endsWith("You drafted Plasma + Nanites."));
 });
 
 test("victory share card leads with Lab depth 6/6 and is spoiler-free", () => {
@@ -149,8 +149,8 @@ test("report for an old saved result without new fields (Review Focus 2)", () =>
 });
 
 test("the autopsy never blames a layer the subject never met, nor asks for an element it already had", () => {
-  // 2026-11-02 Prism Core: Barrier > Plating > Flesh; Daisy Zapper is nanites, strong against Barrier.
-  const base = { key: "2026-11-02", dive: 7, cleared: false, build: ["daisy-zapper"] };
+  // 2026-11-04 (a Wednesday) Prism Core: Barrier > Plating > Flesh; Daisy Zapper is nanites, strong against Barrier.
+  const base = { key: "2026-11-04", dive: 7, cleared: false, build: ["daisy-zapper"] };
   const early = reportModel({ ...base, tierReached: 1, layersBroken: 0 }, { subject: "1", discoveries: [] });
   assert.ok(early.layers.every((l) => l.state === "not reached"));
   assert.equal(early.margin, "the barrier falls to nanites");

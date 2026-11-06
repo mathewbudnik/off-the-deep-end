@@ -12,7 +12,7 @@ import { TENTACLE, AMALGAM, tentaclesPerCycle, amalgamMoves, startAmalgamMove, b
 import { ARENA } from "../src/world.js";
 import { skipCue } from "./skip-cue.js";
 
-const HIVE = "2026-10-23", PRISM = "2026-10-24", DT = 1 / 60;
+const HIVE = "2026-10-27", PRISM = "2026-10-28", DT = 1 / 60;
 const idle = { mx: 0, my: 0, dash: false };
 
 function bossFloor(key = HIVE) {

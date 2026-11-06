@@ -73,7 +73,7 @@ test("linkedIds: reaction partners and shared non-kinetic elements, never owned 
 });
 
 test("counterIds are exactly the ids strong against the boss layer", () => {
-  const c = counterIds("2026-01-01", 0); // day index 0 -> sentinel, layer 0 = plating -> radiation
+  const c = counterIds("2026-01-05", 0); // a Monday -> sentinel, layer 0 = plating -> radiation
   assert.ok(c.has("bloodlust-meter"));
   assert.ok(!c.has("smoldering-spit"));
   assert.ok(!c.has("rage-juice"));
