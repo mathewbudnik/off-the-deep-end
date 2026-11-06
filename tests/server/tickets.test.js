@@ -58,6 +58,9 @@ test('a stale simVersion gets reload', async () => {
   const r = await start(e, other, { simVersion: 'old000000000' });
   assert.equal(r.status, 409);
   assert.deepEqual(await r.json(), { reload: true });
+  const n = await e.DB.prepare('SELECT COUNT(*) AS n FROM runs WHERE account_id = ? AND day = ?')
+    .bind(other.slice(7).split('.')[0], boardDayKey(NOW)).first();
+  assert.equal(n.n, 0);
 });
 
 test('no auth is 401; bad JSON or a non-string simVersion is 400', async () => {
@@ -75,4 +78,26 @@ test('a ticket just before midnight ET belongs to the day that is ending', async
   const r = await start(e, auth, undefined, new Date('2026-11-06T04:59:30Z'));
   assert.equal((await r.json()).day, '2026-11-05');
   // TODO(Task 11): finish this run at 05:03Z and assert it still ranks on 2026-11-05.
+});
+
+test('an unset or empty SIM_VERSION is 503 and writes nothing', async () => {
+  for (const v of ['', undefined]) {
+    const e = env(); const auth = await account(e);
+    e.SIM_VERSION = v;
+    const r = await start(e, auth, { simVersion: '' });
+    assert.equal(r.status, 503);
+    assert.deepEqual(await r.json(), { error: 'unavailable' });
+    assert.equal((await e.DB.prepare('SELECT COUNT(*) AS n FROM days').first()).n, 0);
+    assert.equal((await e.DB.prepare('SELECT COUNT(*) AS n FROM runs').first()).n, 0);
+  }
+});
+
+test('a non-UNIQUE failure on the runs insert is a 500, not practice', async () => {
+  const e = env(); const auth = await account(e);
+  const real = e.DB;
+  e.DB = { prepare: (sql) => /INSERT INTO runs/.test(sql)
+    ? { bind: () => ({ run: async () => { throw new Error('D1_ERROR: disk on fire'); } }) }
+    : real.prepare(sql) };
+  const r = await start(e, auth);
+  assert.equal(r.status, 500);
 });

@@ -4,6 +4,7 @@ import { authed } from './accounts.js';
 import { boardDayKey } from '../../src/clock.js';
 
 route('POST', '/runs/start', async ({ request, env, now }) => {
+  if (!env.SIM_VERSION) return json({ error: 'unavailable' }, 503);  // unset until the promote workflow runs
   const acc = await authed(request, env);
   if (!acc) return json({ error: 'unauthorized' }, 401);
   let body;
@@ -21,7 +22,7 @@ route('POST', '/runs/start', async ({ request, env, now }) => {
     await env.DB.prepare("INSERT INTO runs (id, account_id, day, sim_version, ticket_at, status) VALUES (?, ?, ?, ?, ?, 'started')")
       .bind(runId, acc.id, day, row.sim_version, now.getTime()).run();
   } catch (e) {
-    if (String(e && e.message).includes('UNIQUE constraint failed')) return json({ practice: true }, 409);
+    if (String(e && e.message).includes('UNIQUE constraint failed: runs.account_id')) return json({ practice: true }, 409);
     throw e;
   }
   return json({ runId, day }, 201);
