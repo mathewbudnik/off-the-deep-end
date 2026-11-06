@@ -18,6 +18,7 @@ export const PALETTE = {
   crit: "#FFE03A",
   done: "#5BE38A", missed: "#9A98B0", // event end stamps: green DONE, grey MISSED
   term: { text: "#C9B8FF", panel: "#0E0C26", dim: "#8A86A8" },
+  diorama: { steel: "#9A96BE", cage: "#16143A", base: "#464B78", scan: "#0000001F" }, // descent card capsule: rivets and cable, cage, base plate, CCTV scanlines (12% black)
 };
 
 // Element colours for reel pips and damage numbers. Kinetic is white.

@@ -82,6 +82,8 @@ export function tickPod(world, dt) {
     if (pod.warnT < BREACH_WARN) return;
     pod.state = "flying";
     world.events.pod.push({ kind: "breach", x: pod.from.x, y: pod.from.y, side: pod.side });
+    world.breaches = world.breaches || [];
+    world.breaches.push({ from: pod.from, side: pod.side, t: world.t });
     return;
   }
   if (pod.state === "flying") {

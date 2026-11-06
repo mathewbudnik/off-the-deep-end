@@ -15,11 +15,24 @@ export function generateFloorPlan(seedKey, tier = 1, cols = COLS, rows = ROWS) {
   const r = (a, b) => a + (b - a) * rng();
   const grid = new Array(cols * rows);
   
-  // 1. Base Plate Distribution: Deeper tiers are progressively more worn
+  // 1. Base Plate Distribution: Sector-specific recipes per depth (C-05)
+  const depth = Math.min(6, Math.max(1, tier || 1));
+  const sectorFloorMap = {
+    1: { clean: "world/floor_d1_clean", line: "world/floor_d1_bayline", plate: "world/floor_d1_plate", landmark: "world/landmark_d1_airlock" },
+    2: { clean: "world/floor_d2_worn", line: "world/floor_d2_puddle", plate: "world/floor_d2_plate", landmark: "world/landmark_d2_lockers" },
+    3: { clean: "world/floor_d3_plate", line: "world/floor_d3_drain", plate: "world/floor_d3_stain", landmark: "world/landmark_d3_bay04" },
+    4: { clean: "world/floor_d4_plate", line: "world/floor_d4_slime", plate: "world/floor_d4_chitin", landmark: "world/landmark_d4_burst_tank" },
+    5: { clean: "world/floor_d5_corroded", line: "world/floor_d5_cables", plate: "world/floor_d5_grate", landmark: "world/landmark_d5_reactor" },
+    6: { clean: "world/floor_d6_shattered", line: "world/floor_d6_fracture", plate: "world/floor_d6_rock", landmark: "world/landmark_d6_breach" }
+  };
+  const sec = sectorFloorMap[depth] || sectorFloorMap[1];
+  const cleanPlate = getSheet(sec.clean) ? sec.clean : "world/floor_plate_clean";
+  const wornPlate = getSheet(sec.plate) ? sec.plate : "world/floor_plate_worn";
+
   const cleanRatio = Math.max(0.12, 0.85 - (tier - 1) * 0.12);
   for (let y = 0; y < rows; y++) {
     for (let x = 0; x < cols; x++) {
-      grid[y * cols + x] = rng() < cleanRatio ? "world/floor_plate_clean" : "world/floor_plate_worn";
+      grid[y * cols + x] = rng() < cleanRatio ? cleanPlate : wornPlate;
     }
   }
 
@@ -109,8 +122,21 @@ export function generateFloorPlan(seedKey, tier = 1, cols = COLS, rows = ROWS) {
     }
   }
 
-  // 7. Sparse Narrative Decals (Placed on solid plates, away from trenches)
+  // 7. Sparse Narrative Decals & Sector Landmark (Placed on solid plates, away from trenches)
   const decals = [];
+
+  // Place depth-specific landmark at a corner/wall away from middle third
+  if (getSheet(sec.landmark)) {
+    const corners = [
+      { x: 56, y: 56 },
+      { x: W - 56, y: 56 },
+      { x: 56, y: H - 56 },
+      { x: W - 56, y: H - 56 }
+    ];
+    const c = corners[Math.floor(rng() * corners.length)];
+    decals.push({ name: sec.landmark, x: c.x, y: c.y });
+  }
+
   const decalPool = [
     "world/decal_sector4",
     "world/decal_scorch",

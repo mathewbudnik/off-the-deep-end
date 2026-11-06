@@ -2,7 +2,7 @@
 export const INK = { red: "#D8263C", green: "#2F7A4E", purple: "#8B3FD9", blue: "#1F3FA8" };
 export const PAPER = { report: "#F4F1E8", form: "#F6E7A1", tag: "#E6CF9A" };
 export const CRT = "#5BE38A";
-export const WALL = "#07060F";
+export const WALL = "#232055";
 
 const FACES = [
   ["Allerta Stencil", "allerta-stencil", 400, "stencil"], // painted signs, stamps, titles

@@ -25,6 +25,7 @@ import { getSheet, drawSprite, drawTinted, SPRITE_K } from "./assets.js";
 import { frameAt, enemyAnim, bossPhase } from "./anim.js";
 import { fxDraw } from "./fx.js";
 import { depthFor, drawDepth } from "./depth.js";
+import { drawPerimeter } from "./perimeter.js";
 import { viewScale, createCamera, worldToScreen } from "./camera.js";
 import { borrowsSheet, sheetBase } from "./enemy-sheets.js";
 export const BORROWED_TINT = 0.5, SLOW_TINT = 0.4;
@@ -200,15 +201,56 @@ function drawEffects(ctx, world) {
       // Ground AoE ability zone (Skid Marks burning trail or hazard zone)
       const shSkid = getSheet("vfx/fx_skid_marks");
       const r = fx.radius || 40;
-      if (shSkid) {
-        // Floor thermal scorch glow
+      if (fx.isTrail && shSkid) {
+        // High-impact live moving fire trail (Skid Marks / Afterburner)
+        const maxLife = fx.reactionId === "afterburner" ? 3 : 2;
+        const lifeFrac = Math.min(1, Math.max(0.08, (fx.life ?? maxLife) / maxLife));
+        const scale = 1.35 * (0.75 + 0.25 * lifeFrac);
+
+        // 1. Ground charred tyre scorch mark on metal deck
         ctx.save();
-        ctx.globalAlpha = 0.4;
+        ctx.fillStyle = PALETTE.world.ink;
+        ctx.globalAlpha = 0.65 * lifeFrac;
+        ctx.fillRect(fx.x - 14 * scale, fx.y + 1, 28 * scale, 3 * scale);
+        ctx.fillRect(fx.x - 9 * scale, fx.y, 18 * scale, 5 * scale);
+        ctx.restore();
+
+        // 2. Initial high-heat ignition flash during first 0.2s of deposition
+        if (lifeFrac > 0.88) {
+          ctx.save();
+          ctx.globalAlpha = (lifeFrac - 0.88) * 3.5;
+          ctx.fillStyle = PALETTE.flash;
+          circle(ctx, fx.x, fx.y + 1, 7 * scale);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 3. Ground thermal heat radiance (soft warm ambient glow under fire)
+        ctx.save();
+        ctx.globalAlpha = 0.2 * lifeFrac;
         ctx.fillStyle = fx.colour || PALETTE.element.plasma;
-        ctx.beginPath();
-        ctx.ellipse(fx.x, fx.y + 4, r * 0.8, r * 0.4, 0, 0, Math.PI * 2);
+        circle(ctx, fx.x, fx.y + 1, 14 * scale);
         ctx.fill();
         ctx.restore();
+
+        // 4. Live moving fire: 8-frame turbulent roaring flame sprite
+        const frameOffset = Math.floor((Math.abs(fx.x) * 0.23 + Math.abs(fx.y) * 0.37) % shSkid.frames);
+        const curFrame = (frameAt(shSkid, world.t) + frameOffset) % shSkid.frames;
+        drawSprite(ctx, "vfx/fx_skid_marks", curFrame, fx.x, fx.y, { scale, alpha: Math.min(1, lifeFrac * 1.35) });
+
+        // 5. Rising turbulent embers & plasma sparks floating upward
+        ctx.save();
+        for (let i = 0; i < 4; i++) {
+          const sparkT = (world.t * 2.8 + i * 0.29 + (Math.abs(fx.x) % 7) * 0.15) % 1;
+          const driftX = Math.sin(world.t * 6 + i * 2.3) * (8 * scale);
+          const sx = fx.x + driftX;
+          const sy = fx.y - sparkT * (26 * scale);
+          ctx.globalAlpha = (1 - sparkT) * 0.9 * lifeFrac;
+          ctx.fillStyle = i === 0 ? PALETTE.flash : (i === 1 ? PALETTE.crit : (fx.colour || PALETTE.element.plasma));
+          ctx.fillRect(sx - 0.75, sy - 0.75, 1.5, 1.5);
+        }
+        ctx.restore();
+      } else if (shSkid) {
         drawSprite(ctx, "vfx/fx_skid_marks", frameAt(shSkid, world.t), fx.x, fx.y, { scale: Math.min(1.4, Math.max(0.6, (r * 1.8) / (shSkid.frameW || 32))) });
       } else {
         const col = fx.colour || PALETTE.hero.hi;
@@ -253,16 +295,63 @@ function drawEffects(ctx, world) {
   ctx.globalAlpha = 1;
 }
 
-// The vent: a sheen-blue disc with bubbles drifting along its push direction.
+// The vent: an atmospheric underwater hydrothermal vent surge with subtle, non-distracting cavitation currents
 function drawVent(ctx, v, t) {
-  ctx.globalAlpha = 0.28; ctx.fillStyle = PALETTE.world.sheen; circle(ctx, v.x, v.y, v.r); ctx.fill();
-  ctx.globalAlpha = 0.8; ctx.strokeStyle = PALETTE.world.sheen; ctx.lineWidth = 2; ctx.setLineDash([4, 5]); ctx.stroke(); ctx.setLineDash([]);
+  const shVent = getSheet("world/fx_vent_surge");
   const cx = Math.cos(v.dir), cy = Math.sin(v.dir);
-  for (let i = 0; i < 9; i++) {
-    const u = (t * 0.5 + i / 9) % 1, side = ((i * 37) % 9 - 4) / 4 * v.r * 0.7;
-    ctx.globalAlpha = Math.sin(u * Math.PI) * 0.8;
-    circle(ctx, v.x + cx * (u - 0.5) * v.r * 1.6 - cy * side, v.y + cy * (u - 0.5) * v.r * 1.6 + cx * side, 2 + (i % 3)); ctx.stroke();
+
+  // 1. Subtle, gentle cavitation water wake streaks along push vector (faint background atmospheric read)
+  ctx.save();
+  ctx.lineCap = "round";
+  for (let s = 0; s < 4; s++) {
+    const lane = (s - 1.5) * (v.r * 0.28);
+    const streamT = (t * 1.1 + s * 0.27) % 1;
+    const sx = v.x - cy * lane + cx * (streamT * v.r * 1.6 - v.r * 0.3);
+    const sy = v.y + cx * lane + cy * (streamT * v.r * 1.6 - v.r * 0.3);
+    const len = 12 + (s % 2) * 6;
+    ctx.globalAlpha = Math.sin(streamT * Math.PI) * 0.18;
+    ctx.strokeStyle = PALETTE.world.sheen;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + cx * len, sy + cy * len);
+    ctx.stroke();
   }
+  ctx.restore();
+
+  // 2. Grounded vent aperture & swirling cavitation vortex sprite (light, subdued background opacity)
+  if (shVent) {
+    const scale = (v.r * 1.35) / (shVent.frameW || 64);
+    drawSprite(ctx, "world/fx_vent_surge", frameAt(shVent, t), v.x, v.y, { scale, alpha: 0.32 });
+  } else {
+    ctx.globalAlpha = 0.12; ctx.fillStyle = PALETTE.world.sheen; circle(ctx, v.x, v.y, v.r); ctx.fill();
+  }
+
+  // 3. Faint aeration bubbles drifting along current (subtle, non-distracting)
+  ctx.save();
+  for (let i = 0; i < 6; i++) {
+    const u = (t * 0.6 + i / 6) % 1;
+    const side = ((i * 37) % 7 - 3) / 3 * v.r * 0.45;
+    const bx = v.x + cx * (u * v.r * 1.5 - v.r * 0.2) - cy * side;
+    const by = v.y + cy * (u * v.r * 1.5 - v.r * 0.2) + cx * side;
+    const rad = 1.0 + (i % 2) * 0.6;
+    ctx.globalAlpha = Math.sin(u * Math.PI) * 0.22;
+    ctx.fillStyle = PALETTE.world.sheen;
+    ctx.beginPath();
+    ctx.arc(bx, by, rad, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 4. Very faint current perimeter indicator
+  ctx.globalAlpha = 0.16;
+  ctx.strokeStyle = PALETTE.world.sheen;
+  ctx.lineWidth = 1.0;
+  ctx.setLineDash([4, 8]);
+  circle(ctx, v.x, v.y, v.r);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
   ctx.globalAlpha = 1;
 }
 
@@ -293,6 +382,14 @@ function drawMarkers(ctx, world) {
     for (let i = 0; i < 3; i++) { // its three hits, as pips above it
       ctx.fillStyle = i < (v.hp ?? 3) ? PALETTE.hope.pink : PALETTE.world.edge;
       circle(ctx, v.x - 7 + i * 7, v.y - v.r - 6, 2.2); ctx.fill();
+    }
+  }
+  // Persistent breach holes & waterfalls that remain for the rest of the floor (C-03)
+  if (world.breaches) {
+    for (const b of world.breaches) {
+      if (!world.pod || world.pod.from.x !== b.from.x || world.pod.from.y !== b.from.y) {
+        drawBreach(ctx, { from: b.from, side: b.side, state: "landed", arriveT: ARRIVE_SECONDS }, world.t);
+      }
     }
   }
   const pod = world.pod;
@@ -409,15 +506,35 @@ export function breachFrame(sheet, pod) {
 // The hole the pod came through, with a waterfall pouring in while the pod exists. Sprites, else a jagged dark hole and 3 falling sheen strips.
 function drawBreach(ctx, pod, t) {
   const sheet = getSheet("hope/breach_" + pod.side);
-  if (pod.state === "breaching") return drawBreachWarning(ctx, pod, t, sheet);
+  const baseSheet = getSheet("hope/breach_top");
+  if (pod.state === "breaching") return drawBreachWarning(ctx, pod, t, sheet || baseSheet);
   const { x, y } = pod.from, fall = getSheet("hope/waterfall");
   ctx.globalAlpha = 1;
-  if (!(sheet && drawSprite(ctx, "hope/breach_" + pod.side, breachFrame(sheet, pod), x, y))) {
+  if (sheet) {
+    drawSprite(ctx, "hope/breach_" + pod.side, breachFrame(sheet, pod), x, y);
+  } else if (baseSheet) {
+    // Rotate breach_top for left and right walls (C-02)
+    ctx.save();
+    ctx.translate(x, y);
+    if (pod.side === "left") ctx.rotate(Math.PI / 2);
+    else if (pod.side === "right") ctx.rotate(-Math.PI / 2);
+    else if (pod.side === "bottom") ctx.rotate(Math.PI);
+    drawSprite(ctx, "hope/breach_top", breachFrame(baseSheet, pod), 0, 0);
+    ctx.restore();
+  } else {
     ctx.fillStyle = PALETTE.world.abyss; ctx.strokeStyle = PALETTE.world.edge; ctx.lineWidth = 2;
     ctx.beginPath(); breachPoints(pod.side, pod.from).forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.closePath();
     ctx.fill(); ctx.stroke();
   }
-  if (!(fall && drawSprite(ctx, "hope/waterfall", frameAt(fall, t), x, y))) {
+  if (fall) {
+    ctx.save();
+    ctx.translate(x, y);
+    if (pod.side === "left") ctx.rotate(-Math.PI / 2);
+    else if (pod.side === "right") ctx.rotate(Math.PI / 2);
+    else if (pod.side === "bottom") ctx.rotate(Math.PI);
+    drawSprite(ctx, "hope/waterfall", frameAt(fall, t), 0, 0);
+    ctx.restore();
+  } else {
     ctx.fillStyle = PALETTE.world.sheen; ctx.globalAlpha = 0.35;
     const wall = pod.side === "top" ? 0 : pod.side === "left" ? 8 : -8;
     for (let i = 0; i < 3; i++) ctx.fillRect(x + wall + (pod.side === "top" ? (i - 1) * 9 : 0) - 1.5, y + (pod.side === "top" ? 0 : (i - 1) * 9) + ((t * 1.5 + i / 3) % 1) * 30, 3, 8);
@@ -926,11 +1043,176 @@ function drawEventCard(ctx, world, view) {
 
 const CUE_PORTRAIT_Y = 0.23; // fraction of HUD_H: the sprite stands on this line, between the HP row and the FLOOR title
 
+const DESCENT_SECTORS = [
+  null,
+  { name: "HABITATION RING", depth: "-420m", status: "STATUS: EVACUATED · HULL SEALED", col: PALETTE.hero.main },
+  { name: "SPECIMEN NURSERY A", depth: "-890m", status: "RESTRICTED ACCESS · CONTAINMENT ACTIVE", col: PALETTE.hero.main },
+  { name: "SPECIMEN NURSERY B", depth: "-1,450m", status: "WARNING: BIOHAZARD CONTAINMENT BREACH", col: PALETTE.hope.orange },
+  { name: "REACTOR SUMP", depth: "-2,100m", status: "CRITICAL: REACTOR LEAK · RADIATION SPIKE", col: PALETTE.crit },
+  { name: "THE TRENCH BREACH", depth: "-3,200m", status: "DANGER: HULL LOST · ENTERING ABYSS", col: PALETTE.siren },
+];
+
 function drawCueCard(ctx, world, view) {
   if (world.state === "cue" && world.cue && world.cue.kind === "event") { drawEventCard(ctx, world, view); return; }
   const cue = world.cue, text = cueText(world);
   if (!text) return;
-  if (cue.kind === "clear") { stamp(ctx, text.big, HUD_H * 0.35, 40, cue.total - cue.left, cue.total); return; }
+  if (cue.kind === "clear") {
+    const age = cue.total - cue.left;
+    const k = Math.min(1, Math.max(0, age / cue.total));
+    const shDescent = getSheet("world/descent_section");
+    const sec = DESCENT_SECTORS[world.tier] || DESCENT_SECTORS[1];
+    if (shDescent) {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 0.6; ctx.fillStyle = PALETTE.ink; ctx.fillRect(0, 0, view.cw, view.ch);
+      ctx.restore();
+      
+      ctx.save();
+      const cardW = 168, cardH = 216;
+      const cardX = (HUD_W - cardW) / 2, cardY = Math.round(HUD_H * 0.35);
+      
+      // Depth vibration & station pressure shudder on deeper tiers
+      const rumble = world.tier >= 3 ? Math.sin(world.t * 38) * ((world.tier - 2) * 0.75) : 0;
+      
+      // 1. Destination Sector Header Bar
+      ctx.save();
+      ctx.font = font(13);
+      ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      outlined(ctx, `DESCENDING: ${sec.name}`, cardX, cardY - 24, PALETTE.loot.rare, 13);
+      ctx.textAlign = "right";
+      outlined(ctx, sec.depth, cardX + cardW, cardY - 24, sec.col, 13);
+      ctx.restore();
+
+      // 2. Heavy Industrial Monitor Frame
+      ctx.fillStyle = PALETTE.world.abyss;
+      ctx.fillRect(cardX - 4 + rumble, cardY - 4, cardW + 8, cardH + 8);
+      ctx.strokeStyle = PALETTE.world.edge;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(cardX - 4 + rumble, cardY - 4, cardW + 8, cardH + 8);
+
+      // Corner rivets
+      ctx.fillStyle = PALETTE.diorama.steel;
+      ctx.fillRect(cardX - 3 + rumble, cardY - 3, 3, 3);
+      ctx.fillRect(cardX + cardW + rumble, cardY - 3, 3, 3);
+      ctx.fillRect(cardX - 3 + rumble, cardY + cardH, 3, 3);
+      ctx.fillRect(cardX + cardW + rumble, cardY + cardH, 3, 3);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(cardX + rumble, cardY, cardW, cardH);
+      ctx.clip();
+      
+      // 3. Scroll diorama strip smoothly from depth tier to tier + 1
+      const fromY = (world.tier - 1) * 120 + 60;
+      const toY = Math.min(660, world.tier * 120 + 60);
+      const smoothK = k * k * (3 - 2 * k);
+      const scrollY = fromY + (toY - fromY) * smoothK;
+      drawSprite(ctx, "world/descent_section", 0, cardX + cardW / 2 + rumble, cardY + cardH / 2 + (360 - scrollY));
+
+      // 4. Industrial Diving Capsule / Rig descending in central shaft
+      const cx = cardX + cardW / 2 + rumble, cy = cardY + cardH / 2;
+      
+      // Steel suspension cable leading up
+      ctx.strokeStyle = PALETTE.diorama.steel;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, cardY);
+      ctx.lineTo(cx, cy - 14);
+      ctx.stroke();
+
+      // Downward conical floodlight beam
+      const flicker = (world.tier >= 4 && Math.sin(world.t * 22) > 0.82) ? 0.2 : 1;
+      const beamA = 0.22 * flicker;
+      const beamGrad = ctx.createLinearGradient(cx, cy + 14, cx, cy + 70);
+      beamGrad.addColorStop(0, PALETTE.hero.main + Math.round(beamA * 255).toString(16).padStart(2, "0"));
+      beamGrad.addColorStop(1, PALETTE.hero.main + "00");
+      ctx.fillStyle = beamGrad;
+      ctx.beginPath();
+      ctx.moveTo(cx - 4, cy + 14);
+      ctx.lineTo(cx + 4, cy + 14);
+      ctx.lineTo(cx + 26, cy + 68);
+      ctx.lineTo(cx - 26, cy + 68);
+      ctx.closePath();
+      ctx.fill();
+
+      // Welded cage frame & interior diver
+      ctx.fillStyle = PALETTE.diorama.cage;
+      ctx.fillRect(cx - 10, cy - 12, 20, 24);
+      ctx.strokeStyle = PALETTE.world.edge;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(cx - 10, cy - 12, 20, 24);
+      
+      // Glowing diver visor
+      ctx.fillStyle = PALETTE.hero.main;
+      ctx.fillRect(cx - 5, cy - 4, 10, 5);
+      ctx.fillStyle = PALETTE.flash;
+      ctx.fillRect(cx - 2, cy - 3, 2, 2);
+
+      // Capsule base plate & floodlight
+      ctx.fillStyle = PALETTE.diorama.base;
+      ctx.fillRect(cx - 11, cy + 12, 22, 3);
+      ctx.fillStyle = flicker < 0.5 ? PALETTE.done : PALETTE.flash;
+      ctx.fillRect(cx - 4, cy + 13, 8, 2);
+
+      // Faint aeration bubbles around capsule
+      for (let b = 0; b < 3; b++) {
+        const bt = (world.t * 2.5 + b * 0.33) % 1;
+        const bx = cx - 8 + b * 8 + Math.sin(world.t * 4 + b) * 2;
+        const by = cy + 10 - bt * 36;
+        ctx.fillStyle = PALETTE.water + "73";
+        ctx.fillRect(bx, by, 1.5, 1.5);
+      }
+
+      // 5. Vertical Depth Gauge Track on right side of card
+      const gaugeX = cardX + cardW - 7 + rumble;
+      ctx.strokeStyle = PALETTE.world.plate;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(gaugeX, cardY + 10);
+      ctx.lineTo(gaugeX, cardY + cardH - 10);
+      ctx.stroke();
+
+      for (let pi = 1; pi <= 6; pi++) {
+        const py = cardY + 14 + Math.round((pi - 1) * (cardH - 28) / 5);
+        ctx.fillStyle = (pi <= world.tier + 1) ? PALETTE.hero.main : PALETTE.world.edge;
+        ctx.fillRect(gaugeX - 3, py - 2, 6, 4);
+      }
+      const curPipY = cardY + 14 + Math.round(((world.tier - 1) + smoothK) * (cardH - 28) / 5);
+      ctx.fillStyle = PALETTE.hope.orange;
+      ctx.beginPath();
+      ctx.moveTo(gaugeX - 6, curPipY);
+      ctx.lineTo(gaugeX - 1, curPipY - 3);
+      ctx.lineTo(gaugeX - 1, curPipY + 3);
+      ctx.closePath();
+      ctx.fill();
+
+      // 6. Subtle CCTV scanline pass
+      ctx.fillStyle = PALETTE.diorama.scan;
+      for (let sy = cardY; sy < cardY + cardH; sy += 3) {
+        ctx.fillRect(cardX + rumble, sy, cardW, 1);
+      }
+
+      ctx.restore(); // end clip
+
+      // 7. Status Telemetry Footer Bar below card
+      ctx.fillStyle = PALETTE.world.abyss;
+      ctx.fillRect(cardX - 4 + rumble, cardY + cardH + 8, cardW + 8, 22);
+      ctx.strokeStyle = PALETTE.world.base;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(cardX - 4 + rumble, cardY + cardH + 8, cardW + 8, 22);
+
+      const statusA = (world.tier >= 3 && Math.sin(world.t * 8) > 0) ? 0.6 : 1.0;
+      ctx.save();
+      ctx.font = font(11);
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.globalAlpha = statusA;
+      outlined(ctx, sec.status, cardX + cardW / 2 + rumble, cardY + cardH + 19, sec.col, 11);
+      ctx.restore();
+
+      ctx.restore(); // end card
+    }
+    stamp(ctx, text.big, HUD_H * 0.17, 34, age, cue.total);
+    return;
+  }
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 0.6; ctx.fillStyle = PALETTE.ink; ctx.fillRect(0, 0, view.cw, view.ch);
   ctx.restore();
@@ -2079,6 +2361,7 @@ export function draw(ctx, world, view, pool, fx, shake, cam) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = PALETTE.world.abyss; ctx.fillRect(0, 0, view.cw, view.ch);
   cam = cam || createCamera(world);
+  drawPerimeter(ctx, world, view, cam);
   drawWorld(ctx, world, view, pool, fx, shake, cam);
   drawIris(ctx, world, view, cam); // under the HUD, so the TIER card reads over the dark
   drawScreen(ctx, world, view, cam, fx);
