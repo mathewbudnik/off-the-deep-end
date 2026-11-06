@@ -1,4 +1,6 @@
-// Runs: POST /runs/start hands out the one daily ticket (UNIQUE(account_id, day) settles races).
+// Runs: POST /runs/start hands out the one daily ticket (UNIQUE(account_id, day) settles races). env.SIM_VERSION is authoritative: a client on
+// another version gets reload, and the day row follows the Worker (a ticket between ET midnight and the rollover deploy pinned the day to
+// yesterday's sim; the deploy moves it on). Each run records its own sim_version, which the verifier replays it on.
 // POST /runs/:id/checkpoint {seq, tier, killed, timeAlive, clearTime, build, chunk} and POST /runs/:id/finish {seq, result, chunk}:
 // owner only; chunk = base64 of encodeLog for the entries since the previous seq. A seen seq with the same bytes changes nothing,
 // with other bytes it is a 409 conflict. A checkpoint that fails the time checks rejects the run; a finish stores its chunk once and
@@ -20,14 +22,14 @@ route('POST', '/runs/start', async ({ request, env, now }) => {
   if (typeof simVersion !== 'string') return json({ error: 'invalid' }, 400);
 
   const day = boardDayKey(now);
+  if (simVersion !== env.SIM_VERSION) return json({ reload: true }, 409);
   await env.DB.prepare('INSERT OR IGNORE INTO days (day, sim_version) VALUES (?, ?)').bind(day, env.SIM_VERSION).run();
-  const row = await env.DB.prepare('SELECT sim_version FROM days WHERE day = ?').bind(day).first();
-  if (row.sim_version !== simVersion) return json({ reload: true }, 409);
+  await env.DB.prepare('UPDATE days SET sim_version = ? WHERE day = ? AND sim_version != ?').bind(env.SIM_VERSION, day, env.SIM_VERSION).run();
 
   const runId = crypto.randomUUID();
   try {
     await env.DB.prepare("INSERT INTO runs (id, account_id, day, sim_version, ticket_at, status) VALUES (?, ?, ?, ?, ?, 'started')")
-      .bind(runId, acc.id, day, row.sim_version, now.getTime()).run();
+      .bind(runId, acc.id, day, env.SIM_VERSION, now.getTime()).run();
   } catch (e) {
     if (String(e && e.message).includes('UNIQUE constraint failed: runs.account_id')) return json({ practice: true }, 409);
     throw e;
@@ -75,7 +77,7 @@ async function openRun({ request, env, params }, retry = false) {
   if (!acc) return { error: json({ error: 'unauthorized' }, 401) };
   let body;
   try { body = await request.json(); } catch { return { error: json({ error: 'invalid' }, 400) }; }
-  const run = await env.DB.prepare('SELECT r.*, d.sim_version AS day_version FROM runs r LEFT JOIN days d ON d.day = r.day WHERE r.id = ?')
+  const run = await env.DB.prepare('SELECT * FROM runs WHERE id = ?')
     .bind(params.id).first();
   if (!run) return { error: json({ error: 'not_found' }, 404) };
   if (run.account_id !== acc.id) return { error: json({ error: 'forbidden' }, 403) };

@@ -68,6 +68,14 @@ test('a repeated checkpoint seq does not duplicate a chunk', async () => {
   assert.equal((await runRow(e, runId)).tier, 3);
 });
 
+test('a run ticketed before the day moved to a new sim still finishes as passed', async () => {
+  const e = env(); const { auth, runId } = await started(e);
+  await e.DB.prepare("UPDATE days SET sim_version = 'newer0000000'").run(); // the rollover deploy, mid-run
+  const r = await post(e, `/runs/${runId}/finish`, auth, { seq: 0, result: result(), chunk: chunk(steps(2)) }, LATER);
+  assert.deepEqual(await r.json(), { status: 'passed' });
+  assert.equal((await runRow(e, runId)).sim_version, 'abc123def456');
+});
+
 test('an honest finish passes; the run closes', async () => {
   const e = env(); const { auth, runId } = await started(e);
   await post(e, `/runs/${runId}/checkpoint`, auth, cp(0));

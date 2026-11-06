@@ -95,7 +95,7 @@ test('15 augments at level 3 with 6 picks is rejected', () => {
   assert.deepEqual(checkRun(runOf(r, 120), NOW), { ok: false, reason: 'too_many_levels' });
 });
 
-test('a run stamped with another sim version is rejected', () => {
+test('a run on another sim version than the day row passes the cheap checks (the verifier replays it on its own version)', () => {
   const run = { ...runOf(honest(), 120), sim_version: 'old000000000' };
-  assert.deepEqual(checkRun(run, NOW), { ok: false, reason: 'sim_version' });
+  assert.deepEqual(checkRun(run, NOW), { ok: true });
 });

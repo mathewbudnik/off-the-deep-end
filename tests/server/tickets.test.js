@@ -1,4 +1,4 @@
-// Tickets: one run per account per day, pinned to the day's sim version.
+// Tickets: one run per account per day, on the Worker's sim version (env.SIM_VERSION is authoritative; the day row follows it).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { d1 } from './d1-shim.js';
@@ -61,6 +61,19 @@ test('a stale simVersion gets reload', async () => {
   const n = await e.DB.prepare('SELECT COUNT(*) AS n FROM runs WHERE account_id = ? AND day = ?')
     .bind(other.slice(7).split('.')[0], boardDayKey(NOW)).first();
   assert.equal(n.n, 0);
+});
+
+test('a day pinned to an older sim follows the Worker: a new client gets a ticket, an old one reload', async () => {
+  const e = env(); e.SIM_VERSION = 'new';
+  await e.DB.prepare('INSERT INTO days (day, sim_version) VALUES (?, ?)').bind(boardDayKey(NOW), 'old').run(); // a ticket before the rollover deploy
+  const r = await start(e, await account(e), { simVersion: 'new' });
+  assert.equal(r.status, 201);
+  const { runId } = await r.json();
+  assert.equal((await e.DB.prepare('SELECT sim_version FROM days WHERE day = ?').bind(boardDayKey(NOW)).first()).sim_version, 'new');
+  assert.equal((await e.DB.prepare('SELECT sim_version FROM runs WHERE id = ?').bind(runId).first()).sim_version, 'new');
+  const old = await start(e, await account(e, 'Other'), { simVersion: 'old' });
+  assert.equal(old.status, 409);
+  assert.deepEqual(await old.json(), { reload: true });
 });
 
 test('no auth is 401; bad JSON or a non-string simVersion is 400', async () => {

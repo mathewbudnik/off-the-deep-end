@@ -29,7 +29,7 @@ class Element extends EventTarget {
 const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); };
 
 let instance = 0;
-async function boot(t, { boardUrl = "https://board.test", client = stubClient() } = {}) {
+async function boot(t, { boardUrl = "https://board.test", client = stubClient(), session = new Map() } = {}) {
   const state = { client, made: 0, music: { muted: false, setState() {}, update() {} } };
   const cv = new Element(), ui = new Element(), win = new EventTarget();
   Object.assign(win, { innerWidth: 360, innerHeight: 640, devicePixelRatio: 1 });
@@ -40,6 +40,7 @@ async function boot(t, { boardUrl = "https://board.test", client = stubClient() 
     __mainBoard: state,
     document: { head: new Element(), body: new Element(), createElement: () => new Element(), getElementById: (id) => id === "cv" ? cv : id === "ui" ? ui : null },
     window: win,
+    sessionStorage: { getItem: (k) => session.get(k) ?? null, setItem: (k, v) => session.set(k, String(v)) },
     location: { hostname: "example.com", search: "", pathname: "/", reload: () => reloads.push(1) },
     performance: { now: () => 10_000 },
     matchMedia: () => ({ matches: false }),
@@ -67,6 +68,7 @@ async function boot(t, { boardUrl = "https://board.test", client = stubClient() 
     [url("render/draw.js"), `export * from ${JSON.stringify(url("render/draw.js?real"))};
       export function draw() {}
       export function drawStick() {}`],
+    [url("dev.js"), "export function showDevKit(root, opts) { globalThis.__mainBoard.devKit = opts; }"],
     [url("ui/lab.js"), `export * from ${JSON.stringify(url("ui/lab.js?real"))};
       export function ensureStyle() {}
       export function applyUiArt() {}
@@ -87,7 +89,7 @@ async function boot(t, { boardUrl = "https://board.test", client = stubClient() 
   } finally { hooks.deregister(); }
   const key = boardDayKey(new Date());
   return {
-    state, saved, reloads, key, first: state.game,
+    state, saved, reloads, key, first: state.game, body: globalThis.document.body,
     // Home's DIVE (which asks for the ticket), then the briefing's button and the lab release.
     async dive() {
       ui.children.at(-1).children.find((c) => c.className === "lab-stage").children.find((c) => c.textContent === "DIVE").dispatchEvent(new Event("click"));
@@ -118,6 +120,9 @@ test("main: a practice answer plays today's seed on in-memory storage, so the lo
   assert.equal(app.state.game.state, "fight");
   assert.equal(app.saved.has("dailylab:" + app.key), false, "the local attempt is untouched");
   assert.equal(client.calls.checkpoint.length + client.calls.finish.length, 0, "no uploads");
+  assert.equal(app.state.devKit.game.world, app.state.game.world, "the dev kit drives the practice game");
+  const tags = app.body.children.filter((c) => c.textContent === "PRACTICE · UNRANKED");
+  assert.equal(tags.length, 1, "the run shows the practice tag");
 });
 
 test("main: a reload answer reloads before the dive starts", async (t) => {
@@ -125,6 +130,20 @@ test("main: a reload answer reloads before the dive starts", async (t) => {
   await app.dive();
   assert.equal(app.reloads.length, 1);
   assert.equal(app.first.state, "briefing");
+});
+
+test("main: a second reload answer for the same sim and day plays unranked instead of reloading again", async (t) => {
+  const session = new Map(), ticket = { reload: true };
+  const first = await boot(t, { client: stubClient({ ticket }), session });
+  await first.dive();
+  assert.equal(first.reloads.length, 1);
+  const client = stubClient({ ticket });
+  const again = await boot(t, { client, session }); // the reloaded page, still answered reload
+  await again.dive();
+  assert.equal(again.reloads.length, 0);
+  assert.equal(client.calls.startRun, 1);
+  assert.equal(again.state.game.state, "fight");
+  assert.equal(client.calls.checkpoint.length, 0, "unranked");
 });
 
 test("main: a guest makes no ticket request and plays unranked", async (t) => {

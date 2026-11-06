@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Promote main to live (.github/workflows/promote-live.yml). Pages serves the `live` branch and the Worker runs one SIM_VERSION, so a
 // change to the sim may only go live at the ET rollover, when the board day (and the day's sim) turns over.
-//   promoteDecision({ simOnMain, simOnLive, etHour }) -> "now" (same sim: fast-forward live at once) | "rollover" (sim changed and it
-//     is the ET midnight hour: tag, deploy the Worker, fast-forward live) | "wait" (sim changed: leave live alone until the rollover)
+//   promoteDecision({ simOnMain, simOnLive, etHour }) -> "now" (same sim: fast-forward live at once) | "rollover" (sim changed and the
+//     ET hour is 0-2, so a cron run GitHub delays still lands: tag, deploy the Worker, fast-forward live) | "wait" (sim changed: leave live alone until the rollover)
 //   etHour(date) -> 0-23, the US Eastern hour.
 //   node tools/promote.mjs [liveRef]   (liveRef defaults to origin/live) prints the decision; with GITHUB_OUTPUT set it also writes
 //     decision=<...> and sim=<main's sim version> there. Main's sim is the working tree's; live's is computed in a temporary worktree.
@@ -14,9 +14,11 @@ import { fileURLToPath } from "node:url";
 import { BOARD_TZ } from "../src/clock.js";
 import { computeSimVersion } from "./sim-version.mjs";
 
+const ROLLOVER_LAST_HOUR = 2;
+
 export function promoteDecision({ simOnMain, simOnLive, etHour }) {
   if (simOnMain === simOnLive) return "now";
-  return etHour === 0 ? "rollover" : "wait";
+  return etHour <= ROLLOVER_LAST_HOUR ? "rollover" : "wait";
 }
 
 const hourFmt = new Intl.DateTimeFormat("en-US", { timeZone: BOARD_TZ, hour: "numeric", hourCycle: "h23" });

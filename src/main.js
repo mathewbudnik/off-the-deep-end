@@ -59,6 +59,7 @@ const storage = createStorage(practice || tutorial ? undefined : backend);
 const lab = practice || tutorial ? createStorage(backend) : storage; // the subject's profile; a practice dive never writes the journey
 if (sim && params.has("fresh") && !params.has("intake")) lab.saveProfile({ ...lab.getProfile(), onboarded: true, coached: true }); // agent playtests start at the lab
 let game = createGame(key, storage); // a board practice answer (diveAsked) swaps in a fresh game on in-memory storage
+const liveGame = new Proxy({}, { get: (_, k) => game[k], set: (_, k, v) => { game[k] = v; return true; } }); // the dev kit follows that swap
 // The daily board: only a real daily run on the player's own storage, and only once BOARD_URL is set (empty: no board calls at all).
 const client = BOARD_URL && !sim && !dev && !practice && !tutorial ? createBoardClient({ base: BOARD_URL, fetch: (...a) => fetch(...a), store: backend }) : null;
 const rec = sim || client ? recordGame(game, { simVersion: SIM_VERSION }) : null; // ?sim records the run; L downloads the log (tools/replay.mjs, tools/replay-proof.html)
@@ -296,10 +297,19 @@ async function diveAsked(go) {
   asking = true;
   const t = await askTicket(client);
   asking = false;
-  if (t?.reload || (t?.runId && t.day !== key)) { location.reload(); return; } // a new sim or a new day: this page is stale
-  if (t?.practice) { game = createGame(key, createStorage(), { firstMeet: game.day.firstMeet }); boardPractice = true; }
+  if ((t?.reload || (t?.runId && t.day !== key)) && reloadOnce()) { location.reload(); return; } // a new sim or a new day: this page is stale
+  if (t?.practice) { game = createGame(key, createStorage(), { firstMeet: game.day.firstMeet }); boardPractice = true; practiceTag(); }
   else if (t?.runId) trackRankedRun({ game, rec, client, runId: t.runId });
   go();
+}
+// True the first time per (sim, day) in this tab: a reload that lands on the same build again (the Worker not yet on it) plays unranked.
+function reloadOnce() {
+  const mark = `${SIM_VERSION}|${key}`;
+  try {
+    if (sessionStorage.getItem("dailylab:board-reload") === mark) return false;
+    sessionStorage.setItem("dailylab:board-reload", mark);
+  } catch { /* no session storage: still reload once */ }
+  return true;
 }
 
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -450,13 +460,14 @@ function startLoop() {
   requestAnimationFrame(tick);
 }
 
-if (practice) {
+function practiceTag() { // also on a board "practice" answer (diveAsked)
   ensureLabType();
   const tag = document.createElement("div");
   tag.textContent = "PRACTICE · UNRANKED";
   tag.style.cssText = "position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:998;pointer-events:none;padding:2px 8px;border:2px solid #F4E04D;color:#F4E04D;font:13px 'Allerta Stencil',monospace;letter-spacing:.08em;background:#07060FB3";
   document.body.appendChild(tag);
 }
+if (practice) practiceTag();
 // ---- the orientation tank ----
 let tut = null, notes = null;
 function finishTutorial() { lab.saveProfile({ ...lab.getProfile(), coached: true }); location.href = `${location.pathname}${sim ? "?sim" : ""}`; }
@@ -486,6 +497,6 @@ if (tutorial) {
 }
 resize();
 sync();
-if (dev || PLAYTEST) import("./dev.js").then((m) => m.showDevKit(document.body, { game, sync, startLoop, onReset, toggleMeter: () => { meter = !meter; return meter; } }));
+if (dev || PLAYTEST) import("./dev.js").then((m) => m.showDevKit(document.body, { game: liveGame, sync, startLoop, onReset, toggleMeter: () => { meter = !meter; return meter; } }));
 if (sim) { window.__game = game; window.__start = startLoop; window.__frame = frame; window.__challenges = import("./challenges.js"); import("./harness.js").then((m) => { window.__simulateRun = m.simulateRun; }); }
 else if (game.world) startLoop();
