@@ -34,7 +34,8 @@ test('invalid usernames, secrets and bodies get 400', async () => {
   assert.equal((await handle(mk({ username: 'okname', secret: 'short' }), e)).status, 400);
   assert.equal((await handle(mk({ username: 'okname', secret: 'AB'.repeat(32) }), e)).status, 400);
   assert.equal((await handle(mk('{nope'), e)).status, 400);
-  assert.equal(validUsername('Mat_1-x'), true);
+  assert.equal(validUsername('Mat_1-x'), false);
+  assert.equal(validUsername('Mat_1x'), true);
 });
 
 test('authed returns the account for the right secret, null otherwise', async () => {
@@ -43,6 +44,7 @@ test('authed returns the account for the right secret, null otherwise', async ()
   const req = (auth) => new Request('https://w.test/x', { headers: auth ? { authorization: auth } : {} });
   const acc = await authed(req(`Bearer ${id}.${secret}`), e);
   assert.equal(acc.id, id);
+  assert.equal('key_hash' in acc, false);
   assert.equal(await authed(req(`Bearer ${id}.${'cd'.repeat(32)}`), e), null);
   assert.equal(await authed(req(`Bearer nope.${secret}`), e), null);
   assert.equal(await authed(req('Bearer garbage'), e), null);

@@ -5,7 +5,7 @@ import { blocklist } from './blocklist.js';
 const SECRET_RE = /^[0-9a-f]{64}$/;
 
 export function validUsername(name) {
-  if (typeof name !== 'string' || !/^[A-Za-z0-9_-]{3,16}$/.test(name)) return false;
+  if (typeof name !== 'string' || !/^[A-Za-z0-9_]{3,16}$/.test(name)) return false;
   const lc = name.toLowerCase();
   return !blocklist.some((w) => lc.includes(w));
 }
@@ -25,9 +25,9 @@ function safeEqual(a, b) {
 export async function authed(request, env) {
   const m = /^Bearer ([^.\s]+)\.([0-9a-f]{64})$/.exec(request.headers.get('authorization') || '');
   if (!m) return null;
-  const acc = await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(m[1]).first();
+  const acc = await env.DB.prepare('SELECT id, username, created_at, key_hash FROM accounts WHERE id = ?').bind(m[1]).first();
   if (!acc || !safeEqual(acc.key_hash, await sha256Hex(m[2]))) return null;
-  return acc;
+  return { id: acc.id, username: acc.username, created_at: acc.created_at };
 }
 
 route('POST', '/accounts', async ({ request, env, now }) => {
