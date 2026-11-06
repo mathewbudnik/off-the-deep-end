@@ -3,7 +3,6 @@
 // with ?sim, ?key=YYYY-MM-DD overrides the day and ?fresh uses in-memory storage (as a returning, onboarded subject; add &intake for the first run).
 // ?dev (local only) opens the dev kit (dev.js) on in-memory storage, so the real attempt is never touched; ?key= also applies.
 // ?practice=YYYY-MM-DD (a pre-launch key, practice.js) is an unranked practice dive on in-memory storage: no history, streak, discoveries or share.
-import { dayKey } from "./rng.js";
 import { boardDayKey } from "./clock.js";
 import { createGame } from "./game.js";
 import { SIM_VERSION } from "./sim-version.js";
