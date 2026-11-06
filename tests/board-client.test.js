@@ -1,0 +1,173 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createBoardClient, toBase64 } from "../src/board.js";
+import { SIM_VERSION } from "../src/sim-version.js";
+
+const BASE = "https://board.test";
+const memStore = () => {
+  const m = new Map();
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m };
+};
+const reply = (status, body) => ({ status, ok: status >= 200 && status < 300, json: async () => body });
+
+// A fake fetch: `calls` records every request; `handler(url, init)` returns a reply, or throws to simulate an outage.
+function fakeFetch(handler) {
+  const calls = [];
+  const f = async (url, init = {}) => {
+    const call = { url: url.replace(BASE, ""), method: init.method ?? "GET", headers: init.headers ?? {}, body: init.body ? JSON.parse(init.body) : null };
+    calls.push(call);
+    return handler(call);
+  };
+  f.calls = calls;
+  return f;
+}
+const cp = (seq) => ({ seq, tier: 2, killed: false, timeAlive: 30 + seq, clearTime: null, build: {} });
+
+async function claimed(handler) {
+  const fetch = fakeFetch((c) => (c.url === "/accounts" ? reply(201, { id: "acc1", username: "Mat" }) : handler(c)));
+  const store = memStore();
+  const client = createBoardClient({ base: BASE, fetch, store });
+  assert.deepEqual(await client.claim("Mat"), { ok: true });
+  fetch.calls.length = 0;
+  return { fetch, store, client };
+}
+
+test("a guest's startRun returns null with no request sent", async () => {
+  const fetch = fakeFetch(() => reply(500, {}));
+  const client = createBoardClient({ base: BASE, fetch, store: memStore() });
+  assert.equal(client.account(), null);
+  assert.equal(await client.startRun(), null);
+  assert.equal(fetch.calls.length, 0);
+});
+
+test("claim stores the secret and later calls send Bearer id.secret", async () => {
+  const { fetch, store, client } = await claimed(() => reply(201, { runId: "r1", day: "2026-11-05" }));
+  const saved = JSON.parse(store.getItem("dailylab:account"));
+  assert.equal(saved.id, "acc1");
+  assert.match(saved.secret, /^[0-9a-f]{64}$/);
+  assert.deepEqual(client.account(), { id: "acc1", username: "Mat" });
+  assert.deepEqual(await client.startRun(), { runId: "r1", day: "2026-11-05" });
+  assert.equal(fetch.calls[0].headers.authorization, `Bearer acc1.${saved.secret}`);
+  assert.deepEqual(fetch.calls[0].body, { simVersion: SIM_VERSION });
+});
+
+test("claim sends the secret it keeps, and reports taken / invalid / offline", async () => {
+  const fetch = fakeFetch(() => reply(409, { error: "taken" }));
+  const store = memStore();
+  const client = createBoardClient({ base: BASE, fetch, store });
+  assert.deepEqual(await client.claim("Mat"), { error: "taken" });
+  assert.match(fetch.calls[0].body.secret, /^[0-9a-f]{64}$/);
+  assert.equal(client.account(), null);
+  assert.equal(store.getItem("dailylab:account"), null);
+  const down = createBoardClient({ base: BASE, fetch: async () => { throw new Error("offline"); }, store: memStore() });
+  assert.deepEqual(await down.claim("Mat"), { error: "offline" });
+});
+
+test("startRun maps the practice and reload answers, and null when offline", async () => {
+  let answer = reply(409, { practice: true });
+  const { client } = await claimed(() => answer);
+  assert.deepEqual(await client.startRun(), { practice: true });
+  answer = reply(409, { reload: true });
+  assert.deepEqual(await client.startRun(), { reload: true });
+  answer = reply(503, { error: "unavailable" });
+  assert.equal(await client.startRun(), null);
+});
+
+test("a checkpoint during an outage is queued and sent first, in seq order, once fetch recovers", async () => {
+  let up = false;
+  const { fetch, store, client } = await claimed(() => { if (!up) throw new Error("offline"); return reply(200, { ok: true }); });
+  assert.equal(await client.checkpoint("r1", cp(1), "AA"), null);
+  assert.equal(await client.checkpoint("r1", cp(0), "BB"), null);
+  assert.equal(JSON.parse(store.getItem("dailylab:board-queue")).length, 2);
+  up = true;
+  fetch.calls.length = 0;
+  assert.deepEqual(await client.checkpoint("r1", cp(2), "CC"), { ok: true });
+  assert.deepEqual(fetch.calls.map((c) => c.body.seq), [0, 1, 2]);
+  assert.equal(fetch.calls[0].url, "/runs/r1/checkpoint");
+  assert.deepEqual(fetch.calls[0].body.chunk, "BB");
+  assert.equal(JSON.parse(store.getItem("dailylab:board-queue")).length, 0);
+});
+
+test("the queue survives a reload", async () => {
+  const store = memStore();
+  const down = createBoardClient({ base: BASE, fetch: fakeFetch((c) => { if (c.url === "/accounts") return reply(201, { id: "a", username: "Mat" }); throw new Error("x"); }), store });
+  await down.claim("Mat");
+  await down.finish("r1", { seq: 3, result: { tierReached: 2 } }, "ZZ");
+  const fetch = fakeFetch(() => reply(200, { status: "passed" }));
+  const again = createBoardClient({ base: BASE, fetch, store });
+  assert.deepEqual(again.account(), { id: "a", username: "Mat" });
+  assert.deepEqual(await again.finish("r1", { seq: 4, result: {} }, "YY"), { status: "passed" });
+  assert.deepEqual(fetch.calls.map((c) => [c.url, c.body.seq]), [["/runs/r1/finish", 3], ["/runs/r1/finish", 4]]);
+});
+
+test("queue order is (runId, seq); a stuck post blocks the later ones", async () => {
+  let up = false;
+  const { fetch, client } = await claimed(() => { if (!up) throw new Error("x"); return reply(200, { ok: true }); });
+  await client.checkpoint("r2", cp(0), "a");
+  await client.checkpoint("r1", cp(1), "b");
+  await client.checkpoint("r1", cp(0), "c");
+  up = true;
+  fetch.calls.length = 0;
+  await client.checkpoint("r2", cp(1), "d");
+  assert.deepEqual(fetch.calls.map((c) => [c.url, c.body.seq]), [["/runs/r1/checkpoint", 0], ["/runs/r1/checkpoint", 1], ["/runs/r2/checkpoint", 0], ["/runs/r2/checkpoint", 1]]);
+});
+
+test("5xx, 408 and 429 stay queued; other answers (409 closed, 400) leave it", async () => {
+  for (const [status, stays] of [[500, true], [503, true], [408, true], [429, true], [409, false], [400, false], [401, false], [200, false]]) {
+    const { store, client } = await claimed(() => reply(status, { error: "closed" }));
+    await client.checkpoint("r1", cp(0), "a");
+    assert.equal(JSON.parse(store.getItem("dailylab:board-queue")).length, stays ? 1 : 0, String(status));
+  }
+});
+
+test("a queued post answered 409 closed is dropped and does not block the next", async () => {
+  let n = 0;
+  const { fetch, client } = await claimed(() => { n++; if (n === 1) throw new Error("x"); return n === 2 ? reply(409, { error: "closed" }) : reply(200, { ok: true }); });
+  await client.checkpoint("r1", cp(0), "a");
+  fetch.calls.length = 0;
+  assert.deepEqual(await client.checkpoint("r1", cp(1), "b"), { ok: true });
+  assert.deepEqual(fetch.calls.map((c) => c.body.seq), [0, 1]);
+});
+
+test("finish returns the verdict, including a retried one", async () => {
+  const { fetch, client } = await claimed(() => reply(200, { status: "rejected", reason: "time" }));
+  assert.deepEqual(await client.finish("r1", { seq: 2, result: { a: 1 } }, "QQ"), { status: "rejected", reason: "time" });
+  assert.deepEqual(fetch.calls[0].body, { seq: 2, result: { a: 1 }, chunk: "QQ" });
+});
+
+test("rank sends the exact tiebreak double, and returns null when fetch rejects", async () => {
+  const tb = 0.1 + 0.2;
+  const { fetch, client } = await claimed(() => reply(200, { percentile: 10, position: 1, total: 10, top: null }));
+  assert.equal((await client.rank("2026-11-05", [6, 1, -tb])).percentile, 10);
+  const u = new URL(BASE + fetch.calls[0].url);
+  assert.equal(u.pathname, "/days/2026-11-05/rank");
+  assert.equal(Number(u.searchParams.get("tiebreak")), -tb);
+  assert.equal(u.searchParams.get("tier"), "6");
+  const down = createBoardClient({ base: BASE, fetch: async () => { throw new Error("x"); }, store: memStore() });
+  assert.equal(await down.rank("2026-11-05", [1, 0, 5]), null);
+});
+
+test("board and search read, and return null on failure", async () => {
+  const f = fakeFetch((c) => (c.url.startsWith("/players") ? reply(200, ["Mat"]) : reply(200, [{ username: "Mat" }])));
+  const client = createBoardClient({ base: BASE, fetch: f, store: memStore() });
+  assert.deepEqual(await client.board("2026-11-05", 10), [{ username: "Mat" }]);
+  assert.equal(f.calls[0].url, "/days/2026-11-05/board?limit=10");
+  assert.deepEqual(await client.search("ma t"), ["Mat"]);
+  assert.equal(f.calls[1].url, "/players?q=ma%20t");
+  const bad = createBoardClient({ base: BASE, fetch: async () => reply(500, {}), store: memStore() });
+  assert.equal(await bad.board("d"), null);
+  assert.equal(await bad.search("m"), null);
+});
+
+test("a throwing store never throws out of the client", async () => {
+  const store = { getItem() { throw new Error("no"); }, setItem() { throw new Error("no"); }, removeItem() { throw new Error("no"); } };
+  const fetch = fakeFetch((c) => (c.url === "/accounts" ? reply(201, { id: "a", username: "M" }) : reply(500, {})));
+  const client = createBoardClient({ base: BASE, fetch, store });
+  assert.deepEqual(await client.claim("M"), { ok: true });
+  assert.equal(await client.checkpoint("r", cp(0), "x"), null);
+});
+
+test("toBase64 matches Buffer for bytes", () => {
+  const bytes = Uint8Array.from({ length: 70000 }, (_, i) => (i * 31) & 255);
+  assert.equal(toBase64(bytes), Buffer.from(bytes).toString("base64"));
+});
