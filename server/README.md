@@ -6,7 +6,7 @@ sim code (`../../src/clock.js`, `rank.js`, ...) by relative path and wrangler bu
 ## Tests
 
 `node --test` from the repo root. `tests/server/d1-shim.js` wraps `node:sqlite` in D1's API (`prepare().bind().first/all/run`,
-`batch`, `exec`) and applies `schema.sql`, so handlers run unchanged on Cloudflare. Routes: `routes` / `route()` in `src/index.js`.
+`batch`, `exec`) and applies `schema.sql`, so handlers run unchanged on Cloudflare. Route modules import `route`, `json` from `src/router.js` (never from `index.js`, which would create an import cycle) and are side-effect imported by `index.js`.
 
 ## One-time setup (Mathew runs these from `server/`)
 
