@@ -2,7 +2,8 @@
 // add their side-effect imports below (before use), never import from this file.
 import { handle } from './router.js';
 import './accounts.js';
-import './runs.js';  // later tasks: checks, board, admin
+import './runs.js';
+import './board.js';  // later tasks: checks, admin
 
 export { handle };
 export default { fetch: (request, env) => handle(request, env) };

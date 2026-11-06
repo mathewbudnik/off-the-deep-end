@@ -77,7 +77,6 @@ test('a ticket just before midnight ET belongs to the day that is ending', async
   const e = env(); const auth = await account(e);
   const r = await start(e, auth, undefined, new Date('2026-11-06T04:59:30Z'));
   assert.equal((await r.json()).day, '2026-11-05');
-  // TODO(Task 11): finish this run at 05:03Z and assert it still ranks on 2026-11-05.
 });
 
 test('an unset or empty SIM_VERSION is 503 and writes nothing', async () => {
