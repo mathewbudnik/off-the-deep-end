@@ -3519,6 +3519,54 @@
         24
       ],
       "fps": 10
+    },
+    "mutants/puffer_idle.png": {
+      "file": "mutants/puffer_idle.png",
+      "name": "Puffer Mutant Idle Float",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "anchor": [
+        24,
+        24
+      ],
+      "fps": 8
+    },
+    "mutants/puffer_move.png": {
+      "file": "mutants/puffer_move.png",
+      "name": "Puffer Mutant Drift Swim",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "anchor": [
+        24,
+        24
+      ],
+      "fps": 8
+    },
+    "mutants/puffer_windup.png": {
+      "file": "mutants/puffer_windup.png",
+      "name": "Puffer Mutant Burst Swell Windup",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "anchor": [
+        24,
+        24
+      ],
+      "fps": 8
+    },
+    "mutants/puffer_flinch.png": {
+      "file": "mutants/puffer_flinch.png",
+      "name": "Puffer Mutant Impact Flinch",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 2,
+      "anchor": [
+        24,
+        24
+      ],
+      "fps": 10
     }
   }
 }

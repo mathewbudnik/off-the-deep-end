@@ -735,6 +735,10 @@ export function drawEnemy(ctx, world, e) {
     a.t = SPIT_TELL - e.fireT;
     a.flip = world.player.x < e.x;
   }
+  if (def.burst && e.burstT != null && e.burstT < def.burst.windup) {
+    a.name = "windup";
+    a.t = def.burst.windup - e.burstT;
+  }
   const attack = bossPhase(e);
   if (e.warden && attack) { // brace, charge, stunned, pound; a charge without its own sheet runs on the brace sheet
     a.name = attack.name; a.t = attack.t;
