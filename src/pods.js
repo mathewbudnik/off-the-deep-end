@@ -9,6 +9,7 @@
 import { rngFor } from "./rng.js";
 import { BUILD_END, OPEN_SECONDS, TIER_SECONDS } from "./waves.js";
 import { ARENA } from "./world.js";
+import * as M from "./dmath.js";
 
 export const POD = { radius: 26, life: 8, clearance: 80 }; // 8 s landed (was 6): time to swim to it; the edge arrow pulses while it is off-screen
 export const ARRIVE_SECONDS = 0.5, BREACH_WARN = 0.5; // world art plan C-01: the warning at the wall, before the pod breaks through
@@ -45,7 +46,7 @@ export const endlessPod = (seedKey, tier) => {
   return { tier, index: 0, at, candidates: candidatesFor(rng) };
 };
 
-const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const dist = (a, b) => M.hypot(a.x - b.x, a.y - b.y);
 
 // The breach: the nearest of the top, left and right edges (never the bottom). Geometry only, no rng.
 function entry({ x, y }) {
@@ -104,7 +105,7 @@ export function tickPod(world, dt) {
 function scatterFrom(world, pod) {
   for (const e of world.enemies) {
     if (e.dead || e.hp <= 0 || e.boss || e.type === "boss") continue;
-    const dx = e.x - pod.x, dy = e.y - pod.y, d = Math.hypot(dx, dy);
+    const dx = e.x - pod.x, dy = e.y - pod.y, d = M.hypot(dx, dy);
     if (d >= SCATTER.radius) continue;
     const n = d || 1, k = SCATTER.push * (1 - 0.5 * (d / SCATTER.radius)), ux = d ? dx / n : 1, uy = d ? dy / n : 0;
     e.x = Math.min(ARENA.w, Math.max(0, e.x + ux * k));

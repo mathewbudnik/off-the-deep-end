@@ -24,6 +24,7 @@ import { AUGMENT_ELEMENT_MAP, ELEMENTS, calculateDamage } from "./elements.js";
 import { damageBoss } from "./bosses.js";
 import { healPlayer } from "./world.js";
 import { STATUS, buildUp, decayMeters } from "./status.js";
+import * as M from "./dmath.js";
 
 export const CHAIN_RANGE = 120;
 const LIGHTNING_RANGE = 250, BURST_RANGE = 200;
@@ -57,7 +58,7 @@ const alive = (e) => !e.dead && e.hp > 0;
 const HERO_FX = "#7CF5D0";
 const blastFx = (world, kind, x, y, r, colour = HERO_FX) => world.events.blasts?.push({ kind, x, y, r, colour });
 const arcFx = (world, x, y, t, colour = HERO_FX) => world.events.blasts?.push({ kind: "arc", x, y, x2: t.x, y2: t.y, colour });
-const dist = (e, x, y) => Math.hypot(e.x - x, e.y - y);
+const dist = (e, x, y) => M.hypot(e.x - x, e.y - y);
 const roll = (rng, chance) => chance === undefined || rng() < chance;
 // Burns, streaks and black holes are written at base damage and scale with the build's damage (design 2026-11-02 V2b):
 // flat damage per second fell to nothing against later floors' health.
@@ -267,7 +268,7 @@ export function resolveHit(attacker, target, base, world) {
   if (!direct) return world.events.damage.slice(start);
   for (const hook of hooksOf(owned, "onHit")) onHitHook(world, attacker, target, base, hook);
   const px = world.player.x, py = world.player.y;
-  const len = Math.hypot(target.x - px, target.y - py);
+  const len = M.hypot(target.x - px, target.y - py);
   fireReactions(world, owned, stats, rng, "onHit", target.x, target.y, len ? [(target.x - px) / len, (target.y - py) / len] : [1, 0]);
   return world.events.damage.slice(start);
 }
@@ -282,7 +283,7 @@ export function onKill(world, enemy, source = "hit") {
   player.level = levelFromXp(player.xp);
   world.kills++;
   world.events.kills?.push({ x: enemy.x, y: enemy.y, type: enemy.type, elite: !!enemy.elite || enemy.type === "boss" });
-  world.killLog?.push({ t: world.t, id: enemy.id, near: Math.hypot(enemy.x - player.x, enemy.y - player.y) });
+  world.killLog?.push({ t: world.t, id: enemy.id, near: M.hypot(enemy.x - player.x, enemy.y - player.y) });
 
   const fuel = source === "hit" || source === "status" || source === "rupture" || rng() < CHAIN_PROC; // a status kill is the status build's dart kill
   for (const { h, f, id } of hooks) {

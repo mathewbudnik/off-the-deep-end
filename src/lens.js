@@ -18,6 +18,7 @@ import { rngFor } from "./rng.js";
 import { ARENA } from "./world.js"; // read at call time: world.js imports this module too
 import { pickMove } from "./boss_moves.js";
 import { PROP_DEFS } from "./props.js";
+import * as M from "./dmath.js";
 
 export const LENS = Object.freeze({
   gap: [1.6, 1.3, 1.0], firstAt: 1.2, afterBreak: 0.9,
@@ -45,7 +46,7 @@ function toIdle(e, l, layer) {
 
 // Distance from point (px, py) to the segment s, or Infinity past either end.
 function segDist(s, px, py) {
-  const dx = s.x2 - s.x1, dy = s.y2 - s.y1, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+  const dx = s.x2 - s.x1, dy = s.y2 - s.y1, len = M.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
   const along = (px - s.x1) * ux + (py - s.y1) * uy;
   if (along < 0 || along > len) return Infinity;
   return Math.abs((px - s.x1) * -uy + (py - s.y1) * ux);
@@ -57,7 +58,7 @@ export function beamPath(x, y, a, crystals) {
   const out = [], used = new Set();
   let left = LENS.length;
   for (let n = 0; n <= crystals.length && left > 0; n++) {
-    const dx = Math.cos(a), dy = Math.sin(a);
+    const dx = M.cos(a), dy = M.sin(a);
     let hit = null, hitAt = left;
     for (const c of crystals) {
       if (used.has(c)) continue;
@@ -73,7 +74,7 @@ export function beamPath(x, y, a, crystals) {
 
 // True when a crystal sits on the line from the Lens to the diver, nearer the Lens: the diver is in its shadow.
 export function inShadow(e, p, crystals) {
-  const d = Math.hypot(p.x - e.x, p.y - e.y) || 1, ux = (p.x - e.x) / d, uy = (p.y - e.y) / d;
+  const d = M.hypot(p.x - e.x, p.y - e.y) || 1, ux = (p.x - e.x) / d, uy = (p.y - e.y) / d;
   return crystals.some((c) => { const along = (c.x - e.x) * ux + (c.y - e.y) * uy; return along > 0 && along < d && Math.abs((c.x - e.x) * -uy + (c.y - e.y) * ux) <= c.r; });
 }
 
@@ -88,31 +89,31 @@ const clearCrystals = (world) => { world.props = world.props.filter((q) => q.typ
 export function startLensMove(world, e, next) {
   const l = e.lens, p = world.player, rng = world.lensRng, layer = e.boss.phaseIndex, K = lensTune(e);
   if (next === "sweep" || next === "twin") {
-    const mid = Math.atan2(p.y - e.y, p.x - e.x), dir = rng() < 0.5 ? -1 : 1, from = mid - (dir * K.sweepArc) / 2;
+    const mid = M.atan2(p.y - e.y, p.x - e.x), dir = rng() < 0.5 ? -1 : 1, from = mid - (dir * K.sweepArc) / 2;
     Object.assign(l, { phase: "tell", t: 0, from, to: from + dir * K.sweepArc, hit: false, twin: next === "twin" });
     l.beams = l.twin ? [from, from + Math.PI] : [from];
     e.busy = true;
   } else if (next === "fan") Object.assign(l, { phase: "fan", t: 0 });
   else if (next === "refract") {
     clearCrystals(world);
-    const a0 = Math.atan2(p.y - e.y, p.x - e.x);
+    const a0 = M.atan2(p.y - e.y, p.x - e.x);
     for (let i = 0; i < K.crystals; i++) { // either side of the line to the diver, facets turned towards where the diver is
       const a = a0 + (i % 2 ? 1 : -1) * (0.5 + rng() * 0.6), r = K.crystalR[0] + rng() * (K.crystalR[1] - K.crystalR[0]);
-      const x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r;
-      setCrystal(world, x, y, Math.atan2(p.y - y, p.x - x) + (rng() - 0.5) * K.crystalAimJitter);
+      const x = e.x + M.cos(a) * r, y = e.y + M.sin(a) * r;
+      setCrystal(world, x, y, M.atan2(p.y - y, p.x - x) + (rng() - 0.5) * K.crystalAimJitter);
     }
     toIdle(e, l, layer);
   } else if (next === "spiral") { Object.assign(l, { phase: "spiral", t: 0, spin: rng() * Math.PI * 2, fired: 0 }); e.busy = true; }
   else if (next === "cage") {
     clearCrystals(world);
     const a0 = rng() * Math.PI * 2;
-    for (let i = 0; i < K.cageRing; i++) { const a = a0 + (i * Math.PI * 2) / K.cageRing; setCrystal(world, e.x + Math.cos(a) * K.cageR, e.y + Math.sin(a) * K.cageR, 0); }
+    for (let i = 0; i < K.cageRing; i++) { const a = a0 + (i * Math.PI * 2) / K.cageRing; setCrystal(world, e.x + M.cos(a) * K.cageR, e.y + M.sin(a) * K.cageR, 0); }
     Object.assign(l, { phase: "cage", t: 0, hit: false, cx: e.x, cy: e.y, spin: rng() < 0.5 ? -1 : 1 });
     e.busy = true;
   } else { // overload: crystals either side of the diver, square to the line from the Lens
     clearCrystals(world);
-    const a = Math.atan2(p.y - e.y, p.x - e.x);
-    for (const s of [-1, 1]) setCrystal(world, p.x + Math.cos(a + (s * Math.PI) / 2) * K.overloadSide, p.y + Math.sin(a + (s * Math.PI) / 2) * K.overloadSide, a);
+    const a = M.atan2(p.y - e.y, p.x - e.x);
+    for (const s of [-1, 1]) setCrystal(world, p.x + M.cos(a + (s * Math.PI) / 2) * K.overloadSide, p.y + M.sin(a + (s * Math.PI) / 2) * K.overloadSide, a);
     Object.assign(l, { phase: "overload", t: 0, hit: false });
     e.busy = true;
   }
@@ -138,7 +139,7 @@ export function tickLens(world, dt, { hurt }) {
       l.t -= dt;
       if (l.t > 0) return;
       if (layer === 2 && !l.overloadDone && e.hp <= e.maxHp * K.overloadAt) { l.overloadDone = true; startLensMove(world, e, "overload"); return; } // once
-      startLensMove(world, e, pickMove(l, lensMoves(layer), Math.hypot(p.x - e.x, p.y - e.y), world.lensRng, { far: K.far, farMove: "fan" }));
+      startLensMove(world, e, pickMove(l, lensMoves(layer), M.hypot(p.x - e.x, p.y - e.y), world.lensRng, { far: K.far, farMove: "fan" }));
       return;
     }
     case "tell": {
@@ -164,11 +165,11 @@ export function tickLens(world, dt, { hurt }) {
     case "fan": {
       l.t += dt;
       if (l.t < K.fanTell) return;
-      const n = lensFan(layer), aim = Math.atan2(p.y - e.y, p.x - e.x);
+      const n = lensFan(layer), aim = M.atan2(p.y - e.y, p.x - e.x);
       const room = K.maxBullets - world.enemyShots.filter((s) => s.crystal && !s.spiral).length;
       for (let i = 0; i < Math.min(n, room); i++) {
         const a = aim + K.fanSpread * (i / (n - 1) - 0.5);
-        world.enemyShots.push({ x: e.x, y: e.y, vx: Math.cos(a) * K.shardSpeed, vy: Math.sin(a) * K.shardSpeed, life: 4, crystal: true });
+        world.enemyShots.push({ x: e.x, y: e.y, vx: M.cos(a) * K.shardSpeed, vy: M.sin(a) * K.shardSpeed, life: 4, crystal: true });
       }
       toIdle(e, l, layer);
       return;
@@ -182,7 +183,7 @@ export function tickLens(world, dt, { hurt }) {
           const base = l.spin + l.fired * K.spiralEvery * K.spiralTurn, live = world.enemyShots.filter((s) => s.spiral).length;
           for (let i = 0; i < K.spiralArms && live + i < K.spiralCap; i++) {
             const a = base + (i * Math.PI * 2) / K.spiralArms;
-            world.enemyShots.push({ x: e.x, y: e.y, vx: Math.cos(a) * K.shardSpeed, vy: Math.sin(a) * K.shardSpeed, life: K.spiralLife, crystal: true, spiral: true });
+            world.enemyShots.push({ x: e.x, y: e.y, vx: M.cos(a) * K.shardSpeed, vy: M.sin(a) * K.shardSpeed, life: K.spiralLife, crystal: true, spiral: true });
           }
           l.fired++;
         }
@@ -199,8 +200,8 @@ export function tickLens(world, dt, { hurt }) {
     case "cage": {
       l.t += dt;
       if (l.t > K.cageTell) for (const c of crystals) { // once the beams are live, each crystal turns about the cage's centre
-        const a = Math.atan2(c.y - l.cy, c.x - l.cx) + K.cageTurn * l.spin * dt, r = Math.hypot(c.x - l.cx, c.y - l.cy);
-        c.x = l.cx + Math.cos(a) * r; c.y = l.cy + Math.sin(a) * r;
+        const a = M.atan2(c.y - l.cy, c.x - l.cx) + K.cageTurn * l.spin * dt, r = M.hypot(c.x - l.cx, c.y - l.cy);
+        c.x = l.cx + M.cos(a) * r; c.y = l.cy + M.sin(a) * r;
       }
       l.paths = [cageBeams(l, crystals)];
       if (l.t > K.cageTell && !l.hit && touches(l.paths[0])) { l.hit = true; hurt(world, K.cageHearts, { x: e.x, y: e.y }); }

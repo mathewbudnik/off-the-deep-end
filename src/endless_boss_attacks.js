@@ -13,6 +13,7 @@
 
 import { rngFor } from "./rng.js";
 import { ARENA } from "./world.js";
+import * as M from "./dmath.js";
 
 const DIVER_R = 8;
 const clamp = (v, max, min = 0) => Math.min(max, Math.max(min, v));
@@ -35,7 +36,7 @@ export function tickEndlessBosses(world, dt, { hurt, spawn }) {
       case "idle": {
         d.t -= dt * enrage;
         if (d.t <= 0) {
-          const aimDist = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+          const aimDist = M.hypot(p.x - e.x, p.y - e.y) || 1;
           d.aimX = (p.x - e.x) / aimDist;
           d.aimY = (p.y - e.y) / aimDist;
           d.hit = false;
@@ -66,7 +67,7 @@ export function tickEndlessBosses(world, dt, { hurt, spawn }) {
       case "snap": {
         d.t -= dt;
         if (!d.hit) {
-          const distToPlayer = Math.hypot(p.x - e.x, p.y - e.y);
+          const distToPlayer = M.hypot(p.x - e.x, p.y - e.y);
           if (distToPlayer <= e.radius + DIVER_R + 20) {
             d.hit = true;
             hurt(world, 2, { x: e.x, y: e.y });
@@ -82,7 +83,7 @@ export function tickEndlessBosses(world, dt, { hurt, spawn }) {
       case "prowl_tell": {
         // High-speed tracking lock
         d.t -= dt;
-        const aimDist = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+        const aimDist = M.hypot(p.x - e.x, p.y - e.y) || 1;
         d.aimX = (p.x - e.x) / aimDist;
         d.aimY = (p.y - e.y) / aimDist;
         if (d.t <= 0) {
@@ -100,7 +101,7 @@ export function tickEndlessBosses(world, dt, { hurt, spawn }) {
         e.x = d.rushStartX + (d.rushEndX - d.rushStartX) * k;
         e.y = d.rushStartY + (d.rushEndY - d.rushStartY) * k;
         if (!d.hit) {
-          const distToPlayer = Math.hypot(p.x - e.x, p.y - e.y);
+          const distToPlayer = M.hypot(p.x - e.x, p.y - e.y);
           if (distToPlayer <= e.radius + DIVER_R + 12) {
             d.hit = true;
             hurt(world, 2, { x: e.x, y: e.y });
@@ -125,7 +126,7 @@ export function tickEndlessBosses(world, dt, { hurt, spawn }) {
         py.t -= dt * enrage;
         if (py.t <= 0) {
           py.hit = false;
-          py.blastAngle = Math.atan2(p.y - e.y, p.x - e.x);
+          py.blastAngle = M.atan2(p.y - e.y, p.x - e.x);
           // Step 0 & even: Steam Blast; odd: Magma Geysers
           if (py.step % 2 === 0) {
             Object.assign(py, { phase: "tell", t: 0.85 });
@@ -137,8 +138,8 @@ export function tickEndlessBosses(world, dt, { hurt, spawn }) {
               const ang = rng() * Math.PI * 2;
               const dist = 30 + rng() * 55;
               py.geysers.push({
-                x: clamp(p.x + Math.cos(ang) * dist, ARENA.w - 20, 20),
-                y: clamp(p.y + Math.sin(ang) * dist, ARENA.h - 20, 20),
+                x: clamp(p.x + M.cos(ang) * dist, ARENA.w - 20, 20),
+                y: clamp(p.y + M.sin(ang) * dist, ARENA.h - 20, 20),
                 hit: false
               });
             }
@@ -158,9 +159,9 @@ export function tickEndlessBosses(world, dt, { hurt, spawn }) {
       case "vent": {
         py.t -= dt;
         if (!py.hit) {
-          const distToPlayer = Math.hypot(p.x - e.x, p.y - e.y);
+          const distToPlayer = M.hypot(p.x - e.x, p.y - e.y);
           // 270° steam blast has a 90° safe escape cone behind the furnace
-          const playerAngle = Math.atan2(p.y - e.y, p.x - e.x);
+          const playerAngle = M.atan2(p.y - e.y, p.x - e.x);
           const rearDiff = Math.abs(((playerAngle - py.blastAngle - Math.PI + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
           const inSafeShadow = rearDiff < (Math.PI * 0.25);
           if (!inSafeShadow && distToPlayer <= e.radius + DIVER_R + 32) {
@@ -185,7 +186,7 @@ export function tickEndlessBosses(world, dt, { hurt, spawn }) {
       case "geyser_erupt": {
         py.t -= dt;
         for (const g of py.geysers) {
-          if (!g.hit && Math.hypot(p.x - g.x, p.y - g.y) <= 22 + DIVER_R) {
+          if (!g.hit && M.hypot(p.x - g.x, p.y - g.y) <= 22 + DIVER_R) {
             g.hit = true;
             hurt(world, 2, { x: g.x, y: g.y });
           }
@@ -213,14 +214,14 @@ export function tickEndlessBosses(world, dt, { hurt, spawn }) {
             Object.assign(v, { phase: "cast", t: 0.75 });
             e.busy = true;
             // Launch nanite artillery cluster (3 to 5 acid globs)
-            const aimAngle = Math.atan2(p.y - e.y, p.x - e.x);
+            const aimAngle = M.atan2(p.y - e.y, p.x - e.x);
             const count = 3 + layer;
             for (let i = 0; i < count; i++) {
               const spread = (i - (count - 1) / 2) * 0.26;
               const ang = aimAngle + spread;
               world.enemyShots.push({
                 x: e.x, y: e.y,
-                vx: Math.cos(ang) * (165 + layer * 20), vy: Math.sin(ang) * (165 + layer * 20),
+                vx: M.cos(ang) * (165 + layer * 20), vy: M.sin(ang) * (165 + layer * 20),
                 dmg: 1, colour: "#C06BFF", life: 3.5, acid: true
               });
             }
@@ -257,7 +258,7 @@ export function tickEndlessBosses(world, dt, { hurt, spawn }) {
         for (const w of v.wires) {
           if (!w.hit) {
             // Check segment distance to player
-            const dx = w.x2 - w.x1, dy = w.y2 - w.y1, len = Math.hypot(dx, dy) || 1;
+            const dx = w.x2 - w.x1, dy = w.y2 - w.y1, len = M.hypot(dx, dy) || 1;
             const nx = dx / len, ny = dy / len;
             const px = p.x - w.x1, py = p.y - w.y1;
             const proj = px * nx + py * ny;
@@ -290,7 +291,7 @@ export function tickEndlessBosses(world, dt, { hurt, spawn }) {
         r.t -= dt * enrage;
         if (r.t <= 0) {
           r.hit = false;
-          r.slashAngle = Math.atan2(p.y - e.y, p.x - e.x);
+          r.slashAngle = M.atan2(p.y - e.y, p.x - e.x);
           if (r.step % 2 === 0) {
             Object.assign(r, { phase: "tell", t: 0.75 });
           } else {
@@ -301,8 +302,8 @@ export function tickEndlessBosses(world, dt, { hurt, spawn }) {
               const a = (i * Math.PI * 2 / numS) + rng() * 0.5;
               const dist = 28 + rng() * 32;
               r.spikes.push({
-                x: clamp(p.x + Math.cos(a) * dist, ARENA.w - 20, 20),
-                y: clamp(p.y + Math.sin(a) * dist, ARENA.h - 20, 20),
+                x: clamp(p.x + M.cos(a) * dist, ARENA.w - 20, 20),
+                y: clamp(p.y + M.sin(a) * dist, ARENA.h - 20, 20),
                 hit: false
               });
             }
@@ -318,15 +319,15 @@ export function tickEndlessBosses(world, dt, { hurt, spawn }) {
           Object.assign(r, { phase: "slash", t: 0.6 });
           // Dash into scythe sweep
           const step = 38;
-          e.x = clamp(e.x + Math.cos(r.slashAngle) * step, ARENA.w - e.radius, e.radius);
-          e.y = clamp(e.y + Math.sin(r.slashAngle) * step, ARENA.h - e.radius, e.radius);
+          e.x = clamp(e.x + M.cos(r.slashAngle) * step, ARENA.w - e.radius, e.radius);
+          e.y = clamp(e.y + M.sin(r.slashAngle) * step, ARENA.h - e.radius, e.radius);
         }
         return;
       }
       case "slash": {
         r.t -= dt;
         if (!r.hit) {
-          const distToPlayer = Math.hypot(p.x - e.x, p.y - e.y);
+          const distToPlayer = M.hypot(p.x - e.x, p.y - e.y);
           if (distToPlayer <= e.radius + DIVER_R + 26) {
             r.hit = true;
             hurt(world, 2, { x: e.x, y: e.y });
@@ -349,7 +350,7 @@ export function tickEndlessBosses(world, dt, { hurt, spawn }) {
       case "spikes_erupt": {
         r.t -= dt;
         for (const s of r.spikes) {
-          if (!s.hit && Math.hypot(p.x - s.x, p.y - s.y) <= 18 + DIVER_R) {
+          if (!s.hit && M.hypot(p.x - s.x, p.y - s.y) <= 18 + DIVER_R) {
             s.hit = true;
             hurt(world, 2, { x: s.x, y: s.y });
           }
