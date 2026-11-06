@@ -25,8 +25,9 @@ export async function resultRankLine(client, result, runId) {
     const guest = !client.account();
     if (!guest && !runId) return null;
     const rank = await client.rank(result.key, rankOfResult(result));
-    const text = rankLine({ ranked: !guest, rank, verdict: guest || !runId ? null : client.verdict(runId) });
-    return { text, top: rank?.top && rank.total > 0 ? topLine(rank.top) : "", guest };
+    const say = () => rankLine({ ranked: !guest, rank, verdict: guest || !runId ? null : client.verdict(runId) });
+    // recheck() re-reads the verdict: the finish's answer can land after the rank does (the result screen calls it again later).
+    return { text: say(), top: rank?.top && rank.total > 0 ? topLine(rank.top) : "", guest, recheck: say };
   } catch { return null; }
 }
 

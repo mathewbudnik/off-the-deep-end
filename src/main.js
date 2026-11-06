@@ -6,7 +6,7 @@
 import { boardDayKey } from "./clock.js";
 import { BOARD_URL } from "./board-config.js";
 import { createBoardClient } from "./board.js";
-import { askTicket, reloadOnce, trackRankedRun } from "./ranked.js";
+import { askTicket, loadRunId, reloadOnce, saveRunId, trackRankedRun } from "./ranked.js";
 import { createGame } from "./game.js";
 import { SIM_VERSION } from "./sim-version.js";
 import { encodeLog, recordGame } from "./runlog.js";
@@ -294,7 +294,7 @@ function showLabHome() {
 
 // DIVE with a claimed account asks for today's ticket (src/ranked.js; at most 3 s, then the run plays unranked). A ticket ranks the run;
 // "practice" (today's ranked run is already spent on the board) plays today's seed unranked on in-memory storage, so the local attempt is untouched.
-let boardPractice = false, asking = false, rankedRunId = null;
+let boardPractice = false, asking = false, rankedRunId = client?.account() ? loadRunId(backend, key) : null; // kept across a reload for the result's rank line
 async function diveAsked(go) {
   if (!client?.account() || game.state !== "briefing") return go();
   if (asking) return;
@@ -303,7 +303,7 @@ async function diveAsked(go) {
   asking = false;
   if ((t?.reload || (t?.runId && t.day !== key)) && reloadOnce(sessionStorageOrNull(), `${SIM_VERSION}|${key}`)) { location.reload(); return; } // a new sim or a new day: this page is stale
   if (t?.practice) { game = createGame(key, createStorage(), { firstMeet: game.day.firstMeet }); boardPractice = true; practiceTag(); }
-  else if (t?.runId) { rankedRunId = t.runId; trackRankedRun({ game, rec, client, runId: t.runId }); }
+  else if (t?.runId) { rankedRunId = t.runId; saveRunId(backend, key, t.runId); trackRankedRun({ game, rec, client, runId: t.runId }); }
   go();
 }
 function sessionStorageOrNull() { try { return sessionStorage; } catch { return null; } } // blocked: reloadOnce is false, play unranked
@@ -323,7 +323,7 @@ function openBoard() {
   client.board(key, 50).then(async (rows) => {
     const mine = me ? rows?.find((r) => r.username === me) ?? await client.player(me, key) : null;
     view.set({ rows, mine, failed: !rows });
-  });
+  }).catch(() => view.set({ rows: null, failed: true }));
   return view;
 }
 

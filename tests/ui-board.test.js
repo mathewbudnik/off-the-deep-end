@@ -154,3 +154,42 @@ test("the claim sheet validates as you type and shows 'taken' when the name is t
   assert.equal(closed, 1, "closes with true on success");
   v.destroy();
 });
+
+test("a verdict that lands after the rank is picked up by the recheck, in place on the result", async (t) => {
+  withDom(t);
+  const { showResult } = await import("../src/ui/result.js");
+  let verdict = null;
+  const client = { account: () => ({ id: "a", username: "Z" }), rank: async () => ({ percentile: 18, position: 412, total: 2290, top: null }), verdict: () => verdict };
+  const line = await resultRankLine(client, result, "run1");
+  assert.equal(line.text, "Top 18% today · #412 of 2,290 so far");
+  verdict = { status: "rejected", reason: "x" };
+  assert.equal(line.recheck(), "this run couldn't be verified");
+  verdict = null;
+  const root = new El("main");
+  const v = showResult(root, result, { reveal: false, recheckMs: 5, rankLine: resultRankLine(client, result, "run1") });
+  const close = all(root).find((e) => e.step === "close");
+  await tick();
+  assert.match(close.textContent, /Top 18% today/);
+  verdict = { status: "rejected", reason: "x" };
+  await new Promise((r) => setTimeout(r, 20));
+  assert.match(close.textContent, /this run couldn't be verified/);
+  assert.ok(!/Top 18%/.test(close.textContent));
+  v.destroy();
+});
+
+test("a result reopened after a reload still gets the ranked line (the runId is kept per day)", async () => {
+  const { saveRunId, loadRunId } = await import("../src/ranked.js");
+  const m = new Map();
+  const store = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
+  assert.equal(loadRunId(store, "2026-11-05"), null);
+  saveRunId(store, "2026-11-05", "run9");
+  const afterReload = loadRunId(store, "2026-11-05"); // a new page, same storage
+  assert.equal(afterReload, "run9");
+  assert.equal(loadRunId(store, "2026-11-06"), null);
+  const client = { account: () => ({ id: "a", username: "Z" }), rank: async () => ({ percentile: 18, position: 412, total: 2290 }), verdict: () => null };
+  assert.equal((await resultRankLine(client, result, afterReload)).text, "Top 18% today · #412 of 2,290 so far");
+  const blocked = { getItem() { throw new Error("x"); }, setItem() { throw new Error("x"); } };
+  saveRunId(blocked, "d", "r");
+  assert.equal(loadRunId(blocked, "d"), null);
+  assert.equal(loadRunId(undefined, "d"), null);
+});

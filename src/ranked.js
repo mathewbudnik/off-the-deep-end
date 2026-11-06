@@ -51,3 +51,7 @@ export function reloadOnce(store, mark) {
     return true;
   } catch { return false; }
 }
+
+// The day's ranked runId, kept so a result reopened after a reload still gets its ranked line. Storage may be missing or throw.
+export function saveRunId(store, key, runId) { try { store.setItem(`dailylab:board-run:${key}`, runId); } catch { /* the line just won't survive a reload */ } }
+export function loadRunId(store, key) { try { return store.getItem(`dailylab:board-run:${key}`) || null; } catch { return null; } }
