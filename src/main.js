@@ -4,6 +4,9 @@
 // ?dev (local only) opens the dev kit (dev.js) on in-memory storage, so the real attempt is never touched; ?key= also applies.
 // ?practice=YYYY-MM-DD (a pre-launch key, practice.js) is an unranked practice dive on in-memory storage: no history, streak, discoveries or share.
 import { boardDayKey } from "./clock.js";
+import { BOARD_URL } from "./board-config.js";
+import { createBoardClient } from "./board.js";
+import { askTicket, trackRankedRun } from "./ranked.js";
 import { createGame } from "./game.js";
 import { SIM_VERSION } from "./sim-version.js";
 import { encodeLog, recordGame } from "./runlog.js";
@@ -55,10 +58,12 @@ try { backend = dev || (sim && params.has("fresh")) ? undefined : window.localSt
 const storage = createStorage(practice || tutorial ? undefined : backend);
 const lab = practice || tutorial ? createStorage(backend) : storage; // the subject's profile; a practice dive never writes the journey
 if (sim && params.has("fresh") && !params.has("intake")) lab.saveProfile({ ...lab.getProfile(), onboarded: true, coached: true }); // agent playtests start at the lab
-const game = createGame(key, storage);
-const rec = sim ? recordGame(game, { simVersion: SIM_VERSION }) : null; // ?sim records the run; L downloads the log (tools/replay.mjs, tools/replay-proof.html)
+let game = createGame(key, storage); // a board practice answer (diveAsked) swaps in a fresh game on in-memory storage
+// The daily board: only a real daily run on the player's own storage, and only once BOARD_URL is set (empty: no board calls at all).
+const client = BOARD_URL && !sim && !dev && !practice && !tutorial ? createBoardClient({ base: BOARD_URL, fetch: (...a) => fetch(...a), store: backend }) : null;
+const rec = sim || client ? recordGame(game, { simVersion: SIM_VERSION }) : null; // ?sim records the run; L downloads the log (tools/replay.mjs, tools/replay-proof.html)
 let logs = 0;
-if (rec) window.addEventListener("keydown", (e) => {
+if (sim) window.addEventListener("keydown", (e) => {
   if (e.key !== "l" && e.key !== "L") return;
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([encodeLog(rec.log())], { type: "application/octet-stream" }));
@@ -247,7 +252,7 @@ let filed = false;
 function fileResult(result) {
   if (filed || !result) return;
   filed = true;
-  if (practice) { result.practice = true; return; }
+  if (practice || boardPractice) { result.practice = true; return; }
   const a = anomalyFor(result, rarity);
   if (a) { result.anomaly = a; storage.saveResult(key, result); }
   storage.recordDive(result);
@@ -259,7 +264,7 @@ const toLab = () => { location.href = location.pathname + (sim ? "?sim" : ""); }
 
 function showReport() {
   const p = lab.getProfile();
-  if (practice) return showResult(ui, game.result, { subject: p.subject, signature: p.signature, transmit: false, onBack: toLab });
+  if (practice || boardPractice) return showResult(ui, game.result, { subject: p.subject, signature: p.signature, transmit: false, onBack: toLab });
   return showResult(ui, game.result, { subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, share: transmit, onReset, onBack: () => { labView = "home"; sync(); },
     streakDays: streak(storage.history(), key) });
 }
@@ -271,7 +276,7 @@ function showLabHome() {
   if (model.after && model.file) storage.markHint("file:" + key);
   return showHome(ui, model, {
     weapon: game.day.weapon, printFile: printed,
-    onDive: () => { labView = null; sync(); },
+    onDive: () => diveAsked(() => { labView = null; sync(); }),
     onOpenFile: () => { labView = "report"; sync(); },
     onStats: () => { labView = "stats"; sync(); },
     onNotebook: () => { labView = "archive"; sync(); },
@@ -280,6 +285,21 @@ function showLabHome() {
     onTransmit: transmit,
     todayKey: key, onDayRollover: () => location.reload(),
   });
+}
+
+// DIVE with a claimed account asks for today's ticket (src/ranked.js; at most 3 s, then the run plays unranked). A ticket ranks the run;
+// "practice" (today's ranked run is already spent on the board) plays today's seed unranked on in-memory storage, so the local attempt is untouched.
+let boardPractice = false, asking = false;
+async function diveAsked(go) {
+  if (!client?.account() || game.state !== "briefing") return go();
+  if (asking) return;
+  asking = true;
+  const t = await askTicket(client);
+  asking = false;
+  if (t?.reload || (t?.runId && t.day !== key)) { location.reload(); return; } // a new sim or a new day: this page is stale
+  if (t?.practice) { game = createGame(key, createStorage(), { firstMeet: game.day.firstMeet }); boardPractice = true; }
+  else if (t?.runId) trackRankedRun({ game, rec, client, runId: t.runId });
+  go();
 }
 
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

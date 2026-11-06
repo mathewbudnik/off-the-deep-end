@@ -16,3 +16,17 @@ sim code (`../../src/clock.js`, `rank.js`, ...) by relative path and wrangler bu
     # edit wrangler.toml: set ORIGIN to the Pages origin; SIM_VERSION is filled per deploy by the promote workflow
 
 Nothing here deploys; deploying is a separate step.
+
+## Going live (Mathew, once)
+
+`.github/workflows/promote-live.yml` moves `main` to `live`: at once when the sim is unchanged, at the ET rollover (with a Worker
+deploy and a `sim-<version>` tag) when it changed. Before it can run:
+
+1. Create the `live` branch from `main` and push it: `git push origin main:live`.
+2. In Cloudflare Pages, set the production branch to `live`.
+3. Add the repo secrets `CLOUDFLARE_API_TOKEN` (Workers deploy permission) and `CLOUDFLARE_ACCOUNT_ID`, plus `BOARD_URL` and
+   `ADMIN_TOKEN` for the nightly verifier (`verify-board.yml`).
+4. Finish the one-time setup above, deploy the Worker once by hand (`npx wrangler deploy --var SIM_VERSION:$(node ../tools/sim-version.mjs)`
+   from `server/`) and tag that commit `sim-<version>`.
+5. Set `ORIGIN` in `wrangler.toml` to the Pages origin, and `BOARD_URL` in `src/board-config.js` to the Worker URL. While
+   `BOARD_URL` is empty the game makes no board calls.
