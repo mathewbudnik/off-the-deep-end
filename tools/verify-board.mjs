@@ -1,0 +1,111 @@
+#!/usr/bin/env node
+// Nightly board verifier: node tools/verify-board.mjs [day]   (day defaults to the ET day before today; env BOARD_URL, ADMIN_TOKEN).
+// Closes the day, fetches its top 50 runs and replays each with the sim it was played on (the git tag sim-<version>, checked out as a
+// worktree), then posts a verdict per run. Run by .github/workflows/verify-board.yml.
+//   verifyDay(day, { api, checkoutSim }) -> { verified, mismatched }
+//     api = { close(day), top(day, n), verdict(runId, verdict, detail) }; checkoutSim(version) -> a root holding that sim's src/runlog.js, src/rank.js.
+// Match rules: the chunks' entries concatenate in seq order under the first chunk's header, whose key must be the day and simVersion the run's.
+// A finished run matches when rankOfResult(the replayed result) equals the stored (tier, killed, tiebreak); an abandoned run (no finish)
+// when the replayed world's tier equals the stored tier and its runTime the stored time alive. Floats match within 1e-9. Anything else,
+// a chunk that does not decode or a replay that throws included, is a mismatch with a short detail.
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const TOP = 50, EPS = 1e-9;
+const close = (a, b) => typeof a === "number" && typeof b === "number" && Math.abs(a - b) <= EPS;
+
+async function simModules(root) {
+  const load = (f) => import(pathToFileURL(resolve(root, "src", f)).href);
+  const [runlog, rank] = await Promise.all([load("runlog.js"), load("rank.js")]);
+  return { decodeLog: runlog.decodeLog, replayLog: runlog.replayLog, rankOfResult: rank.rankOfResult };
+}
+
+// null when the run's log replays to its stored rank, else a short reason.
+function mismatch(day, run, sim) {
+  if (!run.chunks || run.chunks.length === 0) return "no chunks";
+  let logs;
+  try { logs = run.chunks.map((c) => sim.decodeLog(Uint8Array.from(atob(c), (ch) => ch.charCodeAt(0)))); } catch { return "chunk does not decode"; }
+  const log = { ...logs[0], entries: logs.flatMap((l) => l.entries) };
+  if (log.key !== day) return `log key ${log.key} != ${day}`;
+  if (log.simVersion !== run.simVersion) return `log simVersion ${log.simVersion} != ${run.simVersion}`;
+  let out;
+  try { out = sim.replayLog(log); } catch (e) { return `replay threw: ${String(e && e.message).slice(0, 80)}`; }
+  if (run.finished) {
+    if (!out.result) return "replay did not finish";
+    const got = sim.rankOfResult(out.result), want = [run.tier, run.killed, run.tiebreak];
+    return got[0] === want[0] && got[1] === want[1] && close(got[2], want[2]) ? null : `rank ${got.join(",")} != ${want.join(",")}`;
+  }
+  const w = out.game.world;
+  if (!w) return "replay never released";
+  return w.tier === run.tier && close(w.runTime, run.timeAlive) ? null : `tier/time ${w.tier},${w.runTime} != ${run.tier},${run.timeAlive}`;
+}
+
+export async function verifyDay(day, { api, checkoutSim }) {
+  await api.close(day);
+  const runs = await api.top(day, TOP);
+  const byVersion = new Map();
+  for (const r of runs) byVersion.set(r.simVersion, [...(byVersion.get(r.simVersion) ?? []), r]);
+  let verified = 0, mismatched = 0;
+  for (const [version, group] of byVersion) {
+    const sim = await simModules(await checkoutSim(version));
+    for (const run of group) {
+      const detail = mismatch(day, run, sim);
+      await api.verdict(run.runId, detail ? "mismatch" : "verified", detail ?? "");
+      if (detail) mismatched++; else verified++;
+    }
+  }
+  return { verified, mismatched };
+}
+
+// The fetch-backed api against BOARD_URL with ADMIN_TOKEN.
+function boardApi(base, token) {
+  const call = async (method, path, body) => {
+    const r = await fetch(new URL(path, base), {
+      method, body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    });
+    if (!r.ok) throw new Error(`${method} ${path}: ${r.status}`);
+    return r.json();
+  };
+  return {
+    close: (day) => call("POST", `/admin/days/${day}/close`, {}),
+    top: (day, n) => call("GET", `/admin/days/${day}/top?n=${n}`),
+    verdict: (runId, verdict, detail) => call("POST", `/admin/runs/${encodeURIComponent(runId)}/verdict`, { verdict, detail }),
+  };
+}
+
+// The ET calendar day before the one containing `now`.
+async function previousDay(now) {
+  const { boardDayKey } = await import("../src/clock.js");
+  const [y, m, d] = boardDayKey(now).split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const { BOARD_URL, ADMIN_TOKEN } = process.env;
+  if (!BOARD_URL || !ADMIN_TOKEN) { console.error("BOARD_URL and ADMIN_TOKEN must be set"); process.exit(2); }
+  const day = process.argv[2] || await previousDay(new Date());
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) { console.error(`bad day ${day}`); process.exit(2); }
+  const trees = new Map();
+  const checkoutSim = (version) => {
+    if (!/^[A-Za-z0-9._-]+$/.test(version)) throw new Error(`bad sim version ${version}`);
+    if (!trees.has(version)) {
+      const dir = mkdtempSync(join(tmpdir(), `sim-${version}-`));
+      execFileSync("git", ["worktree", "add", "--detach", dir, `sim-${version}`], { stdio: "inherit" });
+      trees.set(version, dir);
+    }
+    return trees.get(version);
+  };
+  try {
+    const { verified, mismatched } = await verifyDay(day, { api: boardApi(BOARD_URL, ADMIN_TOKEN), checkoutSim });
+    console.log(`verify-board ${day}: ${verified} verified, ${mismatched} mismatched`);
+  } finally {
+    for (const dir of trees.values()) {
+      try { execFileSync("git", ["worktree", "remove", "--force", dir]); } catch { rmSync(dir, { recursive: true, force: true }); }
+    }
+    if (trees.size) execFileSync("git", ["worktree", "prune"]);
+  }
+}

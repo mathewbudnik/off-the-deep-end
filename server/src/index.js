@@ -3,7 +3,8 @@
 import { handle } from './router.js';
 import './accounts.js';
 import './runs.js';
-import './board.js';  // later tasks: checks, admin
+import './board.js';
+import './admin.js';
 
 export { handle };
 export default { fetch: (request, env) => handle(request, env) };
