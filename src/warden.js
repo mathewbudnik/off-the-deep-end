@@ -31,6 +31,9 @@ export const WARDEN = Object.freeze({
   lockdownAt: 0.25, lockdownPounds: 3, lockdownTurn: (Math.PI * 2) / 3,
 });
 const DIVER_R = 8;
+// WARDEN with the day's mutation over it (bosses.js MUTATIONS), kept on the boss: chargeRepeat runs every charge and ricochet
+// that many times, pounds rings every pound that many times.
+export const wardenTune = (e) => (e.tune ??= Object.freeze({ ...WARDEN, chargeRepeat: 1, pounds: 1, ...e.boss?.mutation?.set }));
 export const wardenMoves = (layer) => (layer === 0 ? ["charge", "bash", "toss"] : layer === 1 ? ["ricochet", "pound", "bash", "toss"] : ["triple", "pound", "bash", "toss"]);
 
 const angleGap = (a, b) => Math.abs(((a - b + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
@@ -48,10 +51,10 @@ export function wardenLanes(e, w) {
 }
 
 // Where a toss lands: the diver's spot and plates - 1 more around it, plateSpread away at seeded angles, inside the arena.
-function tossSpots(p, rng) {
+function tossSpots(p, rng, plates) {
   const out = [{ x: p.x, y: p.y }], a0 = rng() * Math.PI * 2;
-  for (let i = 1; i < WARDEN.plates; i++) {
-    const a = a0 + (i * Math.PI * 2) / (WARDEN.plates - 1);
+  for (let i = 1; i < plates; i++) {
+    const a = a0 + (i * Math.PI * 2) / (plates - 1);
     out.push({ x: inside(p.x + Math.cos(a) * WARDEN.plateSpread, 20, ARENA.w), y: inside(p.y + Math.sin(a) * WARDEN.plateSpread, 20, ARENA.h) });
   }
   return out;
@@ -68,8 +71,9 @@ function toStunned(e, w, t = WARDEN.stun) { Object.assign(w, { phase: "stunned",
 export function tickWarden(world, dt, { hurt }) {
   const e = world.enemies.find((q) => q.type === "boss" && q.boss && !q.boss.dead);
   if (!e || e.boss.strainId !== "sentinel") return;
-  const w = (e.warden ??= { phase: "idle", t: WARDEN.firstAt, dx: 0, dy: 1, locked: false, plateN: 0 });
-  e.chaseMult = WARDEN.chase;
+  const K = wardenTune(e);
+  const w = (e.warden ??= { phase: "idle", t: K.firstAt, dx: 0, dy: 1, locked: false, plateN: 0 });
+  e.chaseMult = K.chase;
   world.wardenRng ??= rngFor(world.day.seedKey, "warden");
   if (world.props.some((q) => q.type === "plate" && q.until <= world.t)) world.props = world.props.filter((q) => q.type !== "plate" || q.until > world.t);
   const p = world.player, layer = e.boss.phaseIndex, dist = Math.hypot(p.x - e.x, p.y - e.y);
@@ -79,75 +83,75 @@ export function tickWarden(world, dt, { hurt }) {
       w.t -= dt;
       if (w.t > 0) return;
       e.busy = true;
-      if (layer === 2 && !w.lockdownDone && e.hp <= e.maxHp * WARDEN.lockdownAt) { // the desperation move, once
+      if (layer === 2 && !w.lockdownDone && e.hp <= e.maxHp * K.lockdownAt) { // the desperation move, once
         w.lockdownDone = true;
-        Object.assign(w, { phase: "pound", t: 0, hit: false, pounds: WARDEN.lockdownPounds, gapAngle: world.wardenRng() * Math.PI * 2 });
+        Object.assign(w, { phase: "pound", t: 0, hit: false, pounds: K.lockdownPounds, gapAngle: world.wardenRng() * Math.PI * 2 });
         return;
       }
-      const next = pickMove(w, wardenMoves(layer), dist, world.wardenRng, { close: WARDEN.close, far: WARDEN.far, closeMove: "bash", farMove: "toss" });
-      if (next === "charge" || next === "ricochet") { toBrace(w, next); aim(); }
-      else if (next === "triple") { toBrace(w, "triple", WARDEN.comboCharges); aim(); }
-      else if (next === "pound") Object.assign(w, { phase: "pound", t: 0, hit: false, pounds: 1, gapAngle: world.wardenRng() * Math.PI * 2 });
+      const next = pickMove(w, wardenMoves(layer), dist, world.wardenRng, { close: K.close, far: K.far, closeMove: "bash", farMove: "toss" });
+      if (next === "charge" || next === "ricochet") { toBrace(w, next, K.chargeRepeat); aim(); }
+      else if (next === "triple") { toBrace(w, "triple", K.comboCharges); aim(); }
+      else if (next === "pound") Object.assign(w, { phase: "pound", t: 0, hit: false, pounds: K.pounds, gapAngle: world.wardenRng() * Math.PI * 2 });
       else if (next === "bash") { Object.assign(w, { phase: "bash", t: 0, hit: false }); aim(); }
-      else Object.assign(w, { phase: "toss", t: 0, spots: tossSpots(p, world.wardenRng), landed: false });
+      else Object.assign(w, { phase: "toss", t: 0, spots: tossSpots(p, world.wardenRng, K.plates), landed: false });
       return;
     }
     case "brace": {
       w.t += dt;
-      const combo = w.kind === "triple", track = combo ? WARDEN.comboTrack : WARDEN.track, brace = combo ? WARDEN.comboBrace : WARDEN.brace;
+      const combo = w.kind === "triple", track = combo ? K.comboTrack : K.track, brace = combo ? K.comboBrace : K.brace;
       if (w.t < track) aim(); else w.locked = true;
       Object.assign(w, wardenLanes(e, w));
       if (w.t < brace) return;
       Object.assign(w, { phase: "charge", t: 0 });
-      e.contactHearts = WARDEN.chargeHearts;
+      e.contactHearts = K.chargeHearts;
       return;
     }
     case "charge": {
-      const left = Math.hypot(w.ex - e.x, w.ey - e.y), step = WARDEN.chargeSpeed * dt;
+      const left = Math.hypot(w.ex - e.x, w.ey - e.y), step = K.chargeSpeed * dt;
       const plate = world.props.find((q) => q.type === "plate" && Math.hypot(q.x - e.x, q.y - e.y) <= e.radius + q.r);
-      if (plate) { hitProp(world, plate, 99); toStunned(e, w, WARDEN.plateStun); return; } // it ran into cover: the long opening
+      if (plate) { hitProp(world, plate, 99); toStunned(e, w, K.plateStun); return; } // it ran into cover: the long opening
       if (left > step) { e.x += ((w.ex - e.x) / left) * step; e.y += ((w.ey - e.y) / left) * step; return; }
       e.x = w.ex; e.y = w.ey;
       if (w.kind === "ricochet" && !w.bounced) { Object.assign(w, { bounced: true, ex: w.bx, ey: w.by }); return; }
-      if (w.kind === "triple" && w.left > 1) { toBrace(w, "triple", w.left - 1); aim(); e.contactHearts = undefined; return; }
+      if (w.left > 1) { toBrace(w, w.kind, w.left - 1); aim(); e.contactHearts = undefined; return; }
       toStunned(e, w);
       return;
     }
     case "stunned": {
       w.t += dt;
-      if (w.t >= (w.stunFor ?? WARDEN.stun)) toIdle(e, w, layer);
+      if (w.t >= (w.stunFor ?? K.stun)) toIdle(e, w, layer);
       return;
     }
     case "bash": {
       w.t += dt;
-      if (w.t < WARDEN.bashLock) aim();
-      if (w.t >= WARDEN.bashWindup && !w.hit) {
+      if (w.t < K.bashLock) aim();
+      if (w.t >= K.bashWindup && !w.hit) {
         w.hit = true;
-        const inArc = angleGap(Math.atan2(p.y - e.y, p.x - e.x), Math.atan2(w.dy, w.dx)) <= WARDEN.bashArc / 2;
-        if (inArc && dist <= e.radius + WARDEN.bashReach + DIVER_R) hurt(world, WARDEN.bashHearts, { x: e.x, y: e.y });
+        const inArc = angleGap(Math.atan2(p.y - e.y, p.x - e.x), Math.atan2(w.dy, w.dx)) <= K.bashArc / 2;
+        if (inArc && dist <= e.radius + K.bashReach + DIVER_R) hurt(world, K.bashHearts, { x: e.x, y: e.y });
       }
-      if (w.t >= WARDEN.bashWindup + WARDEN.bashRecover) toIdle(e, w, layer);
+      if (w.t >= K.bashWindup + K.bashRecover) toIdle(e, w, layer);
       return;
     }
     case "toss": {
       w.t += dt;
-      if (w.landed || w.t < WARDEN.tossWindup + WARDEN.tossFlight) return;
+      if (w.landed || w.t < K.tossWindup + K.tossFlight) return;
       w.landed = true;
-      if (w.spots.some((s) => Math.hypot(p.x - s.x, p.y - s.y) <= WARDEN.plateLanding + DIVER_R)) hurt(world, WARDEN.plateHearts, { x: e.x, y: e.y });
-      for (const s of w.spots) world.props.push({ type: "plate", x: s.x, y: s.y, id: `plate${w.plateN++}`, hp: PROP_DEFS.plate.hp, r: PROP_DEFS.plate.r, hitT: -Infinity, until: world.t + WARDEN.plateLife });
+      if (w.spots.some((s) => Math.hypot(p.x - s.x, p.y - s.y) <= K.plateLanding + DIVER_R)) hurt(world, K.plateHearts, { x: e.x, y: e.y });
+      for (const s of w.spots) world.props.push({ type: "plate", x: s.x, y: s.y, id: `plate${w.plateN++}`, hp: PROP_DEFS.plate.hp, r: PROP_DEFS.plate.r, hitT: -Infinity, until: world.t + K.plateLife });
       toIdle(e, w, layer);
       return;
     }
     case "pound": {
       w.t += dt;
-      const ring = w.t - WARDEN.poundWindup;
+      const ring = w.t - K.poundWindup;
       if (ring >= 0 && !w.hit) {
-        const r = (ring / WARDEN.ringTime) * WARDEN.ringMax, d = Math.hypot(p.x - e.x, p.y - e.y);
-        const inGap = angleGap(Math.atan2(p.y - e.y, p.x - e.x), w.gapAngle) <= WARDEN.gapArc / 2;
-        if (!inGap && Math.abs(d - r) <= WARDEN.ringBand / 2 + DIVER_R) { w.hit = true; hurt(world, WARDEN.poundHearts, { x: e.x, y: e.y }); }
+        const r = (ring / K.ringTime) * K.ringMax, d = Math.hypot(p.x - e.x, p.y - e.y);
+        const inGap = angleGap(Math.atan2(p.y - e.y, p.x - e.x), w.gapAngle) <= K.gapArc / 2;
+        if (!inGap && Math.abs(d - r) <= K.ringBand / 2 + DIVER_R) { w.hit = true; hurt(world, K.poundHearts, { x: e.x, y: e.y }); }
       }
-      if (ring < WARDEN.ringTime) return;
-      if ((w.pounds ?? 1) > 1) Object.assign(w, { t: 0, hit: false, pounds: w.pounds - 1, gapAngle: w.gapAngle + WARDEN.lockdownTurn });
+      if (ring < K.ringTime) return;
+      if ((w.pounds ?? 1) > 1) Object.assign(w, { t: 0, hit: false, pounds: w.pounds - 1, gapAngle: w.gapAngle + K.lockdownTurn });
       else toIdle(e, w, layer);
     }
   }

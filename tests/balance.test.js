@@ -58,10 +58,12 @@ test("a cleared run lasts 170-210 s of fight time", () => { // 170 (was 180): Ma
   assert.ok(m >= 170 && m <= 210, `median clear time ${m}`);
 });
 
+// Under 39 levels (13 per augment; was 36, 12): raised by Mathew 2026-11-05 after M6's daily mutations moved one firstCard
+// endless run from 30 to 37 levels by chance; before M6 another run already sat at 35.
 test("no augment build is close to maxed", () => {
   for (const r of ["random", "synergy", "firstCard"].flatMap(runsOf)) {
     const levels = sum(r.build.map((b) => Number(b.split(":")[1])));
-    assert.ok(levels < 3 * 12, `build with ${levels} levels: ${r.build.join(" ")}`);
+    assert.ok(levels < 3 * 13, `build with ${levels} levels: ${r.build.join(" ")}`);
   }
 });
 

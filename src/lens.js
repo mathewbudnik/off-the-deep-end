@@ -31,6 +31,8 @@ export const LENS = Object.freeze({
   overloadAt: 0.25, overloadTell: 1.5, overloadSide: 90, overloadHearts: 3, overloadFlash: 0.4,
 });
 const DIVER_R = 8;
+// LENS with the day's mutation over it (bosses.js MUTATIONS), kept on the boss.
+export const lensTune = (e) => (e.tune ??= Object.freeze({ ...LENS, ...e.boss?.mutation?.set }));
 export const lensMoves = (layer) => (layer === 0 ? ["sweep", "fan", "refract"] : layer === 1 ? ["sweep", "twin", "spiral", "fan", "refract"] : ["cage", "twin", "spiral", "fan", "refract"]);
 export const lensBeams = (layer) => (layer >= 2 ? 2 : 1); // kept for the twin: two beams 180° apart
 export const lensFan = (layer) => (layer === 0 ? 3 : 5);
@@ -84,33 +86,33 @@ const clearCrystals = (world) => { world.props = world.props.filter((q) => q.typ
 
 // Starts one of the Lens's moves (pickMove's choice; tests call it directly).
 export function startLensMove(world, e, next) {
-  const l = e.lens, p = world.player, rng = world.lensRng, layer = e.boss.phaseIndex;
+  const l = e.lens, p = world.player, rng = world.lensRng, layer = e.boss.phaseIndex, K = lensTune(e);
   if (next === "sweep" || next === "twin") {
-    const mid = Math.atan2(p.y - e.y, p.x - e.x), dir = rng() < 0.5 ? -1 : 1, from = mid - (dir * LENS.sweepArc) / 2;
-    Object.assign(l, { phase: "tell", t: 0, from, to: from + dir * LENS.sweepArc, hit: false, twin: next === "twin" });
+    const mid = Math.atan2(p.y - e.y, p.x - e.x), dir = rng() < 0.5 ? -1 : 1, from = mid - (dir * K.sweepArc) / 2;
+    Object.assign(l, { phase: "tell", t: 0, from, to: from + dir * K.sweepArc, hit: false, twin: next === "twin" });
     l.beams = l.twin ? [from, from + Math.PI] : [from];
     e.busy = true;
   } else if (next === "fan") Object.assign(l, { phase: "fan", t: 0 });
   else if (next === "refract") {
     clearCrystals(world);
     const a0 = Math.atan2(p.y - e.y, p.x - e.x);
-    for (let i = 0; i < LENS.crystals; i++) { // either side of the line to the diver, facets turned towards where the diver is
-      const a = a0 + (i % 2 ? 1 : -1) * (0.5 + rng() * 0.6), r = LENS.crystalR[0] + rng() * (LENS.crystalR[1] - LENS.crystalR[0]);
+    for (let i = 0; i < K.crystals; i++) { // either side of the line to the diver, facets turned towards where the diver is
+      const a = a0 + (i % 2 ? 1 : -1) * (0.5 + rng() * 0.6), r = K.crystalR[0] + rng() * (K.crystalR[1] - K.crystalR[0]);
       const x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r;
-      setCrystal(world, x, y, Math.atan2(p.y - y, p.x - x) + (rng() - 0.5) * LENS.crystalAimJitter);
+      setCrystal(world, x, y, Math.atan2(p.y - y, p.x - x) + (rng() - 0.5) * K.crystalAimJitter);
     }
     toIdle(e, l, layer);
   } else if (next === "spiral") { Object.assign(l, { phase: "spiral", t: 0, spin: rng() * Math.PI * 2, fired: 0 }); e.busy = true; }
   else if (next === "cage") {
     clearCrystals(world);
     const a0 = rng() * Math.PI * 2;
-    for (let i = 0; i < LENS.cageRing; i++) { const a = a0 + (i * Math.PI * 2) / LENS.cageRing; setCrystal(world, e.x + Math.cos(a) * LENS.cageR, e.y + Math.sin(a) * LENS.cageR, 0); }
+    for (let i = 0; i < K.cageRing; i++) { const a = a0 + (i * Math.PI * 2) / K.cageRing; setCrystal(world, e.x + Math.cos(a) * K.cageR, e.y + Math.sin(a) * K.cageR, 0); }
     Object.assign(l, { phase: "cage", t: 0, hit: false, cx: e.x, cy: e.y, spin: rng() < 0.5 ? -1 : 1 });
     e.busy = true;
   } else { // overload: crystals either side of the diver, square to the line from the Lens
     clearCrystals(world);
     const a = Math.atan2(p.y - e.y, p.x - e.x);
-    for (const s of [-1, 1]) setCrystal(world, p.x + Math.cos(a + (s * Math.PI) / 2) * LENS.overloadSide, p.y + Math.sin(a + (s * Math.PI) / 2) * LENS.overloadSide, a);
+    for (const s of [-1, 1]) setCrystal(world, p.x + Math.cos(a + (s * Math.PI) / 2) * K.overloadSide, p.y + Math.sin(a + (s * Math.PI) / 2) * K.overloadSide, a);
     Object.assign(l, { phase: "overload", t: 0, hit: false });
     e.busy = true;
   }
@@ -125,61 +127,62 @@ export function cageBeams(l, crystals) {
 export function tickLens(world, dt, { hurt }) {
   const e = world.enemies.find((q) => q.type === "boss" && q.boss && !q.boss.dead);
   if (!e || e.boss.strainId !== "prism_core") return;
-  const l = (e.lens ??= { phase: "idle", t: LENS.firstAt });
-  e.chaseMult = LENS.chase;
+  const K = lensTune(e);
+  const l = (e.lens ??= { phase: "idle", t: K.firstAt });
+  e.chaseMult = K.chase;
   world.lensRng ??= rngFor(world.day.seedKey, "lens");
   const p = world.player, layer = e.boss.phaseIndex, crystals = crystalsOf(world);
-  const touches = (segs) => segs.some((s) => segDist(s, p.x, p.y) <= LENS.width / 2 + DIVER_R);
+  const touches = (segs) => segs.some((s) => segDist(s, p.x, p.y) <= K.width / 2 + DIVER_R);
   switch (l.phase) {
     case "idle": {
       l.t -= dt;
       if (l.t > 0) return;
-      if (layer === 2 && !l.overloadDone && e.hp <= e.maxHp * LENS.overloadAt) { l.overloadDone = true; startLensMove(world, e, "overload"); return; } // once
-      startLensMove(world, e, pickMove(l, lensMoves(layer), Math.hypot(p.x - e.x, p.y - e.y), world.lensRng, { far: LENS.far, farMove: "fan" }));
+      if (layer === 2 && !l.overloadDone && e.hp <= e.maxHp * K.overloadAt) { l.overloadDone = true; startLensMove(world, e, "overload"); return; } // once
+      startLensMove(world, e, pickMove(l, lensMoves(layer), Math.hypot(p.x - e.x, p.y - e.y), world.lensRng, { far: K.far, farMove: "fan" }));
       return;
     }
     case "tell": {
       l.t += dt;
       l.paths = l.beams.map((a) => beamPath(e.x, e.y, a, crystals));
-      if (l.t >= LENS.tell) Object.assign(l, { phase: "sweep", t: 0 });
+      if (l.t >= K.tell) Object.assign(l, { phase: "sweep", t: 0 });
       return;
     }
     case "sweep": {
       l.t += dt;
-      const k = Math.min(1, l.t / LENS.sweep), at = l.from + (l.to - l.from) * k;
+      const k = Math.min(1, l.t / K.sweep), at = l.from + (l.to - l.from) * k;
       l.beams = l.twin ? [at, at + Math.PI] : [at];
       l.paths = l.beams.map((a) => beamPath(e.x, e.y, a, crystals));
-      if (!l.hit && touches(l.paths.flat())) { l.hit = true; hurt(world, LENS.beamHearts, { x: e.x, y: e.y }); }
+      if (!l.hit && touches(l.paths.flat())) { l.hit = true; hurt(world, K.beamHearts, { x: e.x, y: e.y }); }
       if (k >= 1) { Object.assign(l, { phase: "recover", t: 0 }); e.busy = false; } // the sweep is done: it drifts after the diver again
       return;
     }
     case "recover": {
       l.t += dt;
-      if (l.t >= LENS.recover) toIdle(e, l, layer);
+      if (l.t >= K.recover) toIdle(e, l, layer);
       return;
     }
     case "fan": {
       l.t += dt;
-      if (l.t < LENS.fanTell) return;
+      if (l.t < K.fanTell) return;
       const n = lensFan(layer), aim = Math.atan2(p.y - e.y, p.x - e.x);
-      const room = LENS.maxBullets - world.enemyShots.filter((s) => s.crystal && !s.spiral).length;
+      const room = K.maxBullets - world.enemyShots.filter((s) => s.crystal && !s.spiral).length;
       for (let i = 0; i < Math.min(n, room); i++) {
-        const a = aim + LENS.fanSpread * (i / (n - 1) - 0.5);
-        world.enemyShots.push({ x: e.x, y: e.y, vx: Math.cos(a) * LENS.shardSpeed, vy: Math.sin(a) * LENS.shardSpeed, life: 4, crystal: true });
+        const a = aim + K.fanSpread * (i / (n - 1) - 0.5);
+        world.enemyShots.push({ x: e.x, y: e.y, vx: Math.cos(a) * K.shardSpeed, vy: Math.sin(a) * K.shardSpeed, life: 4, crystal: true });
       }
       toIdle(e, l, layer);
       return;
     }
     case "spiral": {
       l.t += dt;
-      const spin = l.t - LENS.spiralTell;
+      const spin = l.t - K.spiralTell;
       if (spin < 0) return;
-      if (spin < LENS.spiralTime) { // a volley of spiralArms shards each spiralEvery s, the arms turning as it spins
-        while (l.fired * LENS.spiralEvery <= spin) {
-          const base = l.spin + l.fired * LENS.spiralEvery * LENS.spiralTurn, live = world.enemyShots.filter((s) => s.spiral).length;
-          for (let i = 0; i < LENS.spiralArms && live + i < LENS.spiralCap; i++) {
-            const a = base + (i * Math.PI * 2) / LENS.spiralArms;
-            world.enemyShots.push({ x: e.x, y: e.y, vx: Math.cos(a) * LENS.shardSpeed, vy: Math.sin(a) * LENS.shardSpeed, life: LENS.spiralLife, crystal: true, spiral: true });
+      if (spin < K.spiralTime) { // a volley of spiralArms shards each spiralEvery s, the arms turning as it spins
+        while (l.fired * K.spiralEvery <= spin) {
+          const base = l.spin + l.fired * K.spiralEvery * K.spiralTurn, live = world.enemyShots.filter((s) => s.spiral).length;
+          for (let i = 0; i < K.spiralArms && live + i < K.spiralCap; i++) {
+            const a = base + (i * Math.PI * 2) / K.spiralArms;
+            world.enemyShots.push({ x: e.x, y: e.y, vx: Math.cos(a) * K.shardSpeed, vy: Math.sin(a) * K.shardSpeed, life: K.spiralLife, crystal: true, spiral: true });
           }
           l.fired++;
         }
@@ -190,24 +193,24 @@ export function tickLens(world, dt, { hurt }) {
     }
     case "dizzy": {
       l.t += dt;
-      if (l.t >= LENS.dizzy) toIdle(e, l, layer);
+      if (l.t >= K.dizzy) toIdle(e, l, layer);
       return;
     }
     case "cage": {
       l.t += dt;
-      if (l.t > LENS.cageTell) for (const c of crystals) { // once the beams are live, each crystal turns about the cage's centre
-        const a = Math.atan2(c.y - l.cy, c.x - l.cx) + LENS.cageTurn * l.spin * dt, r = Math.hypot(c.x - l.cx, c.y - l.cy);
+      if (l.t > K.cageTell) for (const c of crystals) { // once the beams are live, each crystal turns about the cage's centre
+        const a = Math.atan2(c.y - l.cy, c.x - l.cx) + K.cageTurn * l.spin * dt, r = Math.hypot(c.x - l.cx, c.y - l.cy);
         c.x = l.cx + Math.cos(a) * r; c.y = l.cy + Math.sin(a) * r;
       }
       l.paths = [cageBeams(l, crystals)];
-      if (l.t > LENS.cageTell && !l.hit && touches(l.paths[0])) { l.hit = true; hurt(world, LENS.cageHearts, { x: e.x, y: e.y }); }
-      if (l.t >= LENS.cageTell + LENS.cageTime) { l.paths = null; toIdle(e, l, layer); }
+      if (l.t > K.cageTell && !l.hit && touches(l.paths[0])) { l.hit = true; hurt(world, K.cageHearts, { x: e.x, y: e.y }); }
+      if (l.t >= K.cageTell + K.cageTime) { l.paths = null; toIdle(e, l, layer); }
       return;
     }
     case "overload": {
       l.t += dt;
-      if (l.t >= LENS.overloadTell && !l.hit) { l.hit = true; if (!inShadow(e, p, crystals)) hurt(world, LENS.overloadHearts, { x: e.x, y: e.y }); }
-      if (l.t >= LENS.overloadTell + LENS.overloadFlash) toIdle(e, l, layer);
+      if (l.t >= K.overloadTell && !l.hit) { l.hit = true; if (!inShadow(e, p, crystals)) hurt(world, K.overloadHearts, { x: e.x, y: e.y }); }
+      if (l.t >= K.overloadTell + K.overloadFlash) toIdle(e, l, layer);
     }
   }
 }

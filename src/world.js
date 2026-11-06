@@ -45,7 +45,7 @@ import { cancelTentacles, tickTentacles } from "./tentacles.js";
 import { cancelWarden, tickWarden } from "./warden.js";
 import { cancelLens, tickLens } from "./lens.js";
 import { cancelEndlessBosses, tickEndlessBosses } from "./endless_boss_attacks.js";
-import { bossForDay, createBoss, tickBoss } from "./bosses.js";
+import { bossForDay, createBoss, mutationForDay, tickBoss } from "./bosses.js";
 import { SPECIMEN_HP, specimenLayer, specimenOrdinals } from "./specimens.js";
 import { ENEMY_TYPES, FINAL_TIER, OPENING_PACK, SPECIALS, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
 
@@ -66,7 +66,7 @@ export const MELEE_WINDUP = 0.20; // swarmer bite tell, in seconds (the draw rea
 export const FLOOR_CARD_SECONDS = 2.0, EVENT_CARD_SECONDS = 0.5, CLEAR_SECONDS = 1.5; // cue lengths (not fight time)
 export const KILL_SECONDS = 2.5, KILL_STAMP_AT = 0.7; // the boss-kill beat before the final choice (boss-to-ending design §3 beat 4); cue time, not fight time
 export const BREAK_SECONDS = 0.8; // a layer break's beat (design §3 beat 3): cue time; the break's grunts arrive as it ends
-export const ENTRANCE_SECONDS = 1.5, SHOCK_RADIUS = 120; // the boss's entrance (design §3 beat 2): a cue as it spawns, and grunts this close are pushed out to this distance
+export const ENTRANCE_SECONDS = 1.5, FIRST_MEET_HOLD = 0.5, SHOCK_RADIUS = 120; // the boss's entrance (design §3 beat 2): a cue as it spawns (FIRST_MEET_HOLD longer on day.firstMeet), and grunts this close are pushed out to this distance
 export const HURT_IFRAMES = 1.0, HURT_PUSH = 14;
 const BUBBLE_COLOUR = "#9FE8FF";
 // Damage tiers (design 2026-11-01 §12.1): heavy hits only for heavy tells. Grunt touches and enemy shots cost 1.
@@ -228,6 +228,10 @@ export function spawnPoint(world, edge, along, margin) {
 
 const BOSS_HP_MULT = 5.4; // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 170-210 s
 
+// The strain of the next boss: the day's (bossForDay) on a daily run, the endless cycle of all seven after it.
+const ENDLESS_STRAINS = ["sentinel", "hive_mother", "prism_core", "dread_maw", "pyroclast", "vector", "rime_stalker"];
+export const bossStrain = (world) => (world.endless ? ENDLESS_STRAINS[world.bossesBeaten % ENDLESS_STRAINS.length] : bossForDay(world.day.key));
+
 export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) {
   const def = ENEMY_TYPES[type], rng = world.spawnRng;
   const edge = forceEdge ?? Math.floor(rng() * 4), along = forceAlong ?? rng();
@@ -235,9 +239,8 @@ export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) 
   const hp = def.hp * hpMult;
   const e = { id: world.nextId++, type, x, y, hp, maxHp: hp, radius: def.radius, xp: def.xp, status: {}, dmg: def.damage * dmgMult, dmgMult, speedMult: world.endless ? endlessPressure(world.endlessT).speedMult : 1, fireT: def.fireEvery || 0 };
   if (type === "boss") { // 3 layers of today's strain, each hpMult x its share; hp/maxHp mirror the current layer (see applyDamage)
-    const strains = ["sentinel", "hive_mother", "prism_core", "dread_maw", "pyroclast", "vector", "rime_stalker"];
-    const strainId = world.endless ? strains[(world.bossesBeaten) % strains.length] : bossForDay(world.day.key);
-    e.boss = createBoss(strainId, 1, hpMult * BOSS_HP_MULT);
+    e.boss = createBoss(bossStrain(world), 1, hpMult * BOSS_HP_MULT);
+    if (!world.endless) e.boss.mutation = mutationForDay(world.day.key); // the day's twist; endless bosses have none
     e.hp = e.boss.hp; e.maxHp = e.boss.maxHp;
   }
   if (def.lunge) Object.assign(e, { mode: "chase", modeT: 0, lx: 0, ly: 0, hitThisLunge: false });
@@ -283,7 +286,7 @@ function spawnWave(world, dt) {
     if (!world.bossSpawned && world.tierT >= s.at) {
       world.bossSpawned = true;
       const boss = spawnEnemy(world, s.type, plan.hpMult * press.mult, plan.dmgMult * press.mult);
-      if (s.type === "boss") { shockwave(world, boss); startCue(world, "entrance", ENTRANCE_SECONDS); }
+      if (s.type === "boss") { shockwave(world, boss); startCue(world, "entrance", ENTRANCE_SECONDS + (world.day.firstMeet ? FIRST_MEET_HOLD : 0)); }
     }
   }
 }

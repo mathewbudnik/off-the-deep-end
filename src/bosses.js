@@ -1,4 +1,5 @@
 import { LAYERS, calculateDamage } from "./elements.js";
+import { rngFor } from "./rng.js";
 
 export const BOSS_BASE_HP = 900;
 export const PHASE_HP_SHARE = Object.freeze([300, 300, 300]);
@@ -25,6 +26,47 @@ export function bossForDay(key) {
   const firstDay = new Date(`${key.slice(0, 4)}-01-01T00:00:00Z`);
   const index = Math.round((date - firstDay) / 86400000);
   return ["sentinel", "hive_mother", "prism_core"][index % 3];
+}
+
+// Epithets for the entrance band (movesets design §5.3, after Enter the Gungeon's intro subtitles): words only, never a hint.
+export const EPITHETS = Object.freeze({
+  sentinel: "keeper of the sealed wing",
+  hive_mother: "the floor that feeds",
+  prism_core: "the light that bends",
+  dread_maw: "the hunger below",
+  pyroclast: "the vent that walks",
+  vector: "the line that never turns",
+  rime_stalker: "the cold that follows",
+});
+
+// The daily mutation (movesets design §5.1, after Hades' Extreme Measures and Monster Hunter's variants): one twist per day,
+// the same for everyone. `set` overrides the boss's own constants (WARDEN, AMALGAM, LENS) for that fight only; see each
+// module's tune(e). Provisional until a playtest: each one makes its fight a little harder.
+export const MUTATIONS = Object.freeze({
+  sentinel: Object.freeze([
+    { id: "twin_charge", name: "TWIN CHARGE", set: { chargeRepeat: 2 } }, // every charge and ricochet runs twice
+    { id: "iron_rain", name: "IRON RAIN", set: { plates: 5 } },
+    { id: "aftershock", name: "AFTERSHOCK", set: { pounds: 2 } }, // every pound rings twice, the gap turning
+    { id: "long_shield", name: "LONG SHIELD", set: { bashReach: 85 } },
+  ]),
+  hive_mother: Object.freeze([
+    { id: "teeming_brood", name: "TEEMING BROOD", set: { sacs: 5 } },
+    { id: "deep_burrow", name: "DEEP BURROW", set: { burrowTrail: 1.8 } },
+    { id: "many_arms", name: "MANY ARMS", set: { slamExtra: 1 } }, // one more tentacle per slam
+    { id: "long_arm", name: "LONG ARM", set: { sweepLen: 320 } },
+  ]),
+  prism_core: Object.freeze([
+    { id: "third_crystal", name: "THIRD CRYSTAL", set: { crystals: 3 } },
+    { id: "starburst", name: "STARBURST", set: { spiralArms: 6 } },
+    { id: "wide_sweep", name: "WIDE SWEEP", set: { sweepArc: (Math.PI * 2) / 3 } },
+    { id: "quick_beam", name: "QUICK BEAM", set: { sweep: 1.5 } },
+  ]),
+});
+
+// The day's mutation: one of its boss's four, seeded from the day.
+export function mutationForDay(key) {
+  const list = MUTATIONS[bossForDay(key)];
+  return list[Math.floor(rngFor(key, "mutation")() * list.length)];
 }
 
 export function getBossPhaseHp(phaseIndex, tier = 1) {

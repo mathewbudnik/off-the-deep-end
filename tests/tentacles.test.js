@@ -31,9 +31,10 @@ function untilBoss(w) {
   assert.ok(bossOf(w)?.amalgam, "the Amalgam is up");
   return bossOf(w);
 }
-// Starts a move by hand (the picker's choice depends on where the diver stands).
+// Starts a move by hand (the picker's choice depends on where the diver stands), on the base Amalgam: the day's mutation is off.
 function start(w, move, layer = 0) {
   const b = untilBoss(w);
+  b.boss.mutation = null; b.tune = undefined;
   b.boss.phaseIndex = layer;
   w.tentacles = [];
   startAmalgamMove(w, b, move);
