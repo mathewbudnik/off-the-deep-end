@@ -232,7 +232,7 @@ export function spawnPoint(world, edge, along, margin) {
   return { x, y };
 }
 
-const BOSS_HP_MULT = 5.2; // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 170-210 s
+const BOSS_HP_MULT = 5.0; // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 170-210 s
 
 // The strain of the next boss: the day's (bossForDay) on a daily run, the endless cycle of all seven after it.
 const ENDLESS_STRAINS = ["sentinel", "hive_mother", "prism_core", "dread_maw", "pyroclast", "vector", "rime_stalker"];

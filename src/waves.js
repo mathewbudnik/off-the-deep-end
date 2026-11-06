@@ -73,6 +73,9 @@
 //   Breach spawns (C-04) + boss movesets (M2-M5), measured together on 540 runs per seed set (seeds 1-6, 7-12, 13-18): the
 //       merge sat at 210.8 / 210.9 / 212.9 s median clear (each alone was under 210). BOSS_HP_MULT 5.4 -> 5.2: synergy 29.3 /
 //       28.3 / 27.6%, random 7.8 / 10.2 / 8.0%, median clear 208.7 / 206.7 / 209.0 s, augments 10. 5.3 and 5.0 each broke a bound on one set.
+//   Daily mutations (M6) and the enraged boss ignoring slows (3f9d7a8): median clear 207.8 / 211.0 / 214.1 s on the same three
+//       seed sets. BOSS_HP_MULT 5.2 -> 5.0: synergy 29.1 / 28.1 / 26.9%, random 10.9 / 9.3 / 8.5%, median clear 208.5 / 208.0 /
+//       207.0 s, augments 10. 4.9 held but put synergy at 29.8%; 4.8 broke synergy and clear time on seeds 13-18.
 // Waves: tier plans, boss waves and endless pressure. Pure data plus rate functions.
 //
 // Shapes (documented decision):
