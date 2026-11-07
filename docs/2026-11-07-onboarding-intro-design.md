@@ -90,7 +90,7 @@ The tank's current "reel" beat (the 3-card reel after a floor) is dropped from t
 
 **The horde: a scripted death you can't survive.** [M] Like the opening siege of Resident Evil Village:
 - The door opens and enemies pour out. The player can fight, dash and run for real.
-- Spawns escalate every few seconds, using endless mode's existing pressure curve (`endlessPressure`).
+- Waves come through the door every few seconds, each larger and faster than the last, then a closing ring.
 - The tutorial's "hearts never drop below 2" floor is lifted for this beat only.
 - **It always ends in death.** Escalation guarantees it within about 30 s. [C] If a player somehow lasts past the cap, a final wave that can't be outrun ends it.
 - No text during the horde except Vey's last line.

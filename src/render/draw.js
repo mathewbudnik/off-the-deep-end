@@ -22,6 +22,7 @@ import { STRAIN_NAMES } from "../ui/result.js";
 import { INK } from "../ui/lab-type.css.js";
 import { font, outlined } from "./type.js";
 import { deathPose, drawHero, DEATH_STAMP_AT } from "./hero.js";
+import { DEATH_SECONDS } from "../game.js";
 import { getSheet, drawSprite, drawTinted, SPRITE_K } from "./assets.js";
 import { frameAt, enemyAnim, bossPhase } from "./anim.js";
 import { fxDraw, deckTier } from "./fx.js";
@@ -2310,6 +2311,8 @@ function drawScreen(ctx, world, view, cam, fx) {
   drawKillStamp(ctx, world, view);
   drawDeathStamp(ctx, world);
   ctx.restore();
+  const black = introDeathFade(world);
+  if (black != null) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = "#000"; ctx.globalAlpha = black; ctx.fillRect(0, 0, view.cw, view.ch); ctx.globalAlpha = 1; }
 }
 
 // The boss-kill beat (boss-to-ending design §3 beat 4; Hades' slow last hit, Cuphead's KNOCKOUT): phases on the kill cue's own clock.
@@ -2397,7 +2400,9 @@ function inkStamp(ctx, word, colour, stamp) {
 }
 
 // The death's stamp, the kill's mirror: TERMINATED in red ink from DEATH_STAMP_AT, landing over 0.2 s, held into the report.
-export const deathStamp = (world) => (world.deathT != null && world.deathT >= DEATH_STAMP_AT ? Math.min(1, (world.deathT - DEATH_STAMP_AT) / 0.2) : null);
+// The intro (the only world with artTier set) ends on Vey's line and black instead: no stamp, and introDeathFade runs 0..1 over DEATH_SECONDS.
+export const deathStamp = (world) => (world.artTier == null && world.deathT != null && world.deathT >= DEATH_STAMP_AT ? Math.min(1, (world.deathT - DEATH_STAMP_AT) / 0.2) : null);
+export const introDeathFade = (world) => (world.artTier != null && world.deathT != null ? Math.min(1, Math.max(0, world.deathT / DEATH_SECONDS)) : null);
 function drawDeathStamp(ctx, world) {
   const k = deathStamp(world);
   if (k != null) inkStamp(ctx, "TERMINATED", INK.red, k);

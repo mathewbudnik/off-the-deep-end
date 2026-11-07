@@ -243,6 +243,7 @@ function sync() {
     screen = showReel(ui, { offers: game.reelOffers, owned: game.owned, title: `TIER ${game.world.tier} CLEAR`, reroll, ...reelOpts(game.reelOffers, game.rerolls) },(id) => { game.takeReel(id); flashHero(); sync(); });
   } else if (shown === "pick") {
     screen = showReel(ui, { offers: game.world.pendingPick.offers, owned: game.owned, title: game.world.pendingPick.source === "event" ? "BONUS PICK" : "SUPPLY POD", ...reelOpts(game.world.pendingPick.offers) },(id) => { game.takePick(id); flashHero(); sync(); });
+    if (tutorial) ui.querySelector(".dl-draft").style.paddingBottom = "230px"; // Vey's strip sits over the lower cards here: leave room to scroll the last one clear of it
   } else if (shown === "reward") {
     screen = showReel(ui, { offers: game.rewardOffers, owned: game.owned, title: "BOSS DOWN", ...reelOpts(game.rewardOffers) },(id) => { game.takeReward(id); flashHero(); sync(); });
   } else if (shown === "finalChoice") {
@@ -369,7 +370,7 @@ function showLocked() {
 let deathFx = null;
 function deathBeat(w) {
   if (deathFx?.w !== w) { deathFx = { w, stamped: false }; playBoom(); playHurt(); duck(0.95, 2.5); }
-  if (!deathFx.stamped && w.deathT >= DEATH_STAMP_AT) { deathFx.stamped = true; playStamp(); }
+  if (!deathFx.stamped && w.deathT >= DEATH_STAMP_AT && w.artTier == null) { deathFx.stamped = true; playStamp(); }
 }
 
 function showBanner(id) {
@@ -404,7 +405,7 @@ function frame(dt) {
     cueMemo = {};
   }
   const now = performance.now() / 1000;
-  if (tut && dt > 0) { // the script runs before the step, in every state (it watches pick and reel too)
+  if (tut && dt > 0) { // the script runs before the step, in every state (it watches the pick screen too)
     const was = tut.beat;
     tut = tutorialTick(tut, game, dt);
     if (tut.beat !== was) { // the script moved on: the descent overlay follows its beat, and the pod hint is taught for good

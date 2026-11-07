@@ -1,4 +1,4 @@
-// The orientation tank's notes (src/tutorial.js): Vey's line shows on a fixed radio strip under the HUD (hidden when a beat has no line).
+// The intro's notes (src/tutorial.js): Vey's line shows on a fixed radio strip, high by default and low on the pick, door and end beats (hidden when a beat has no line).
 // A note on something in the arena also puts a pulsing ring on it, which follows it; the descent beat shows the drop down the station.
 //   showTutorialNotes(root, { onSkip }) -> { update(note, pos), descent(on), destroy }   pos: {x, y} in CSS px, or null for a screen note
 import { DESCENT_S } from "../tutorial.js";
@@ -20,7 +20,7 @@ const CSS = `
 .tn-descent img{position:absolute;left:50%;top:0;margin-left:-180px;width:360px;height:${DESCENT_H}px;image-rendering:pixelated;
   animation:tn-drop ${DESCENT_S}s steps(24,end) forwards}
 @keyframes tn-drop{from{transform:translateY(0)}to{transform:translateY(calc(100vh - ${DESCENT_H}px))}}
-@media (prefers-reduced-motion: reduce){.tn-ring,.tn-zone{animation:none}}`;
+@media (prefers-reduced-motion: reduce){.tn-ring,.tn-zone{animation:none}.tn-descent img{animation:none;transform:translateY(calc(100vh - ${DESCENT_H}px))}}`;
 
 // Where a pinned note sits (2026-11-01 playtest: on the first enemy it jumped as darts knocked the enemy about, and near the
 // top it flipped above/below every frame). A new note snaps to its anchor and picks its side once; while the same note

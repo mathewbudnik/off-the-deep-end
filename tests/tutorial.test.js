@@ -170,7 +170,16 @@ test("nobody survives the horde, even dashing every chance", () => {
   frame(s);
   assert.ok(["dying", "result"].includes(s.game.state), s.game.state);
   assert.equal(s.tut.beat, "end");
-  console.log("dash-bot death s:", (n * DT).toFixed(1));
+});
+
+test("the backstop kills a diver who is kept at full health until the cap", () => {
+  const s = toHorde(toDescent()), w = s.game.world;
+  for (let i = 0; i < (HORDE_MAX_S + 1) / DT && s.tut.beat !== "end"; i++) {
+    if (s.tut.hordeT < HORDE_MAX_S - 2 * DT) w.player.hp = w.player.maxHp;
+    frame(s);
+  }
+  assert.ok(["dying", "result"].includes(s.game.state), s.game.state);
+  assert.equal(s.tut.beat, "end");
 });
 
 test("an idle diver dies in the horde too", () => {
@@ -178,7 +187,6 @@ test("an idle diver dies in the horde too", () => {
   let n = 0;
   for (let i = 0; i < (HORDE_MAX_S + 1) / DT && s.game.state === "fight"; i++, n++) frame(s);
   assert.notEqual(s.game.state, "fight");
-  console.log("idle death s:", (n * DT).toFixed(1));
 });
 
 test("the hearts floor holds while learning, and lifts at the door", () => {
@@ -214,7 +222,7 @@ test("the script is deterministic, through the horde", () => {
   const trace = () => {
     const s = toHorde(toDescent()), out = [];
     let n = 0;
-    for (; n < 40 / DT && s.game.state === "fight"; n++) { frame(s, { mx: 0, my: 0, dash: n === 200 }); out.push(s.game.world.enemies.length); }
+    for (; n < 40 / DT && s.game.state === "fight"; n++) { frame(s, { mx: 0, my: 0, dash: n === 60 }); out.push(s.game.world.enemies.length); }
     return out.join(",") + "|" + n + "|" + s.tut.hordeSpawned;
   };
   assert.equal(trace(), trace());
