@@ -4344,6 +4344,71 @@
         32,
         53
       ]
+    },
+    "hero/piece_black-hole-burps.png": {
+      "file": "hero/piece_black-hole-burps.png",
+      "name": "Black Hole Burps Singularity Flask",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        26,
+        28
+      ]
+    },
+    "hero/piece_immortal-meat-pact.png": {
+      "file": "hero/piece_immortal-meat-pact.png",
+      "name": "Immortal Meat Pact Mutant Arm",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "anchor": [
+        23,
+        33
+      ]
+    },
+    "hero/piece_echo-of-violence.png": {
+      "file": "hero/piece_echo-of-violence.png",
+      "name": "Echo of Violence Phantom Launcher",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        23,
+        33
+      ]
+    },
+    "hero/piece_midas-apocalypse.png": {
+      "file": "hero/piece_midas-apocalypse.png",
+      "name": "Midas Apocalypse Gilded Trim",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "anchor": [
+        32,
+        33
+      ]
+    },
+    "hero/piece_shadow-legion.png": {
+      "file": "hero/piece_shadow-legion.png",
+      "name": "Shadow Legion Void Tendrils",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "anchor": [
+        32,
+        33
+      ]
     }
   }
 }
