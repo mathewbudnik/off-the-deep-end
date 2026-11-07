@@ -18,7 +18,7 @@ export const isSigned = (strokes) => inkLength(strokes) >= SIGNED_MIN_INK;
 export const WAIVER = {
   header: "ABYSSAL RECOVERY CO. · FORM 7 · REV. 31",
   title: "DIVER RELEASE",
-  job: "Recover Dr. A. Vey and compound HV-1 from Station 4.",
+  job: "Recover Dr. Vey and compound HV-1 from Station 4.",
   ticks: ["I am not infected.", "I will take what the station's dispensary gives me.", "I understand Station 4 has been sealed since March."],
   tickLabel: "TICK EACH",
   payLabel: "PAYMENT",
@@ -62,9 +62,10 @@ export function showIntake(root, { date, count = null, signature = null, readOnl
   const scene = createScene(root, { art: "ui/scenes/intake_desk.png", label: "Diver release" });
   const form = el("div", "in-form");
   scene.place(form, { x: 30, y: 60, w: 290, h: 744, rot: -0.8 });
-  // Break only at the separators: each part stays whole, so no "·" dangles at a line end.
+  // Two set lines, the company then the form number, so no "·" ever starts or ends a line.
   const header = el("div", "in-lbl");
-  WAIVER.header.split(" · ").forEach((part, i) => header.append(i ? " " : "", el("span", "", (i ? "· " : "") + part, "white-space:nowrap")));
+  const [company, ...form7] = WAIVER.header.split(" · ");
+  header.append(el("div", "", company, "white-space:nowrap"), el("div", "", form7.join(" · "), "white-space:nowrap"));
   form.append(header, el("div", "", WAIVER.title, "margin-top:4px;font-family:'Allerta Stencil',monospace;font-size:20px;letter-spacing:.02em;white-space:nowrap;color:#2A4A9A"));
   form.appendChild(el("div", "", WAIVER.job, "margin-top:10px"));
 

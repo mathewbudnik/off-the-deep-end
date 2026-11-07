@@ -55,7 +55,7 @@ Replaces the intake form (`src/ui/intake.js`). Same desk, clipboard and paper ar
 **Content, top to bottom:**
 - `ABYSSAL RECOVERY CO. · FORM 7 · REV. 31` (small print). The company name is a placeholder. [C]
 - `DIVER RELEASE` (stencil title).
-- "Recover Dr. A. Vey and compound HV-1 from Station 4." ("HV-1" is a placeholder for the cure's name.) [C]
+- "Recover Dr. Vey and compound HV-1 from Station 4." ("HV-1" is a placeholder for the cure's name.) [C]
 - **Three boxes the player ticks**, one tap each. Each is a quiet clue:
   1. "I am not infected."
   2. "I will take what the station's dispensary gives me."

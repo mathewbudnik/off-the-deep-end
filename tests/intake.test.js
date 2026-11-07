@@ -19,7 +19,7 @@ test("a dot cluster is not a signature; one long scribble is", () => {
 test("the waiver says exactly what the design fixed", () => {
   assert.equal(WAIVER.header, "ABYSSAL RECOVERY CO. · FORM 7 · REV. 31");
   assert.equal(WAIVER.title, "DIVER RELEASE");
-  assert.equal(WAIVER.job, "Recover Dr. A. Vey and compound HV-1 from Station 4.");
+  assert.equal(WAIVER.job, "Recover Dr. Vey and compound HV-1 from Station 4.");
   assert.deepEqual(WAIVER.ticks, ["I am not infected.", "I will take what the station's dispensary gives me.", "I understand Station 4 has been sealed since March."]);
   assert.equal(WAIVER.tickLabel, "TICK EACH");
   assert.equal(WAIVER.pay, "Fee, plus the first dose of HV-1.");
