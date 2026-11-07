@@ -15,6 +15,26 @@ export function inkLength(strokes) {
 }
 export const isSigned = (strokes) => inkLength(strokes) >= SIGNED_MIN_INK;
 
+export const WAIVER = {
+  header: "ABYSSAL RECOVERY CO. · FORM 7 · REV. 31",
+  title: "DIVER RELEASE",
+  job: "Recover Dr. A. Vey and compound HV-1 from Station 4.",
+  ticks: ["I am not infected.", "I will take what the station's dispensary gives me.", "I understand Station 4 has been sealed since March."],
+  tickLabel: "TICK EACH",
+  payLabel: "PAYMENT",
+  pay: "Fee, plus the first dose of HV-1.",
+  countLabel: "DIVERS ON THIS FORM TODAY",
+  sigLabel: "SIGNATURE OF DIVER",
+  footer: "Previous revisions of this form are void. Do not ask about revisions 1 to 30.",
+};
+// Boxes gate the pad; the button needs a signature too. Read-only shows the signed form, always allowed back.
+export function waiverState({ ticks, strokes, readOnly = false }) {
+  if (readOnly) return { padEnabled: false, canEnter: true, ticked: ticks.map(() => true) };
+  const padEnabled = ticks.every(Boolean);
+  return { padEnabled, canEnter: padEnabled && isSigned(strokes), ticked: ticks.slice() };
+}
+export const countLine = (count) => (count == null || !Number.isFinite(count) ? null : count.toLocaleString("en-US"));
+
 const CSS = `
 .in-form{background-color:${PAPER.form};background-image:radial-gradient(#7A6A2010 1px,transparent 1px);background-size:4px 4px;box-shadow:2px 4px 0 #07060F80;
   box-sizing:border-box;padding:22px 18px 16px;font-family:'Special Elite',monospace;color:#1A1626;font-size:12.5px;line-height:1.45}
