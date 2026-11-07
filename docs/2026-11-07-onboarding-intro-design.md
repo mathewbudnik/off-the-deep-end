@@ -75,16 +75,16 @@ A scripted, unranked dive on the tutorial's own key (`TUTORIAL_KEY`), built on t
 
 | Beat | Trigger (as the tank does today) | Vey says [C] |
 |---|---|---|
-| swim | the dive starts | "drag the left side to swim. i'll talk you down." |
-| enemy | the player swims 40 px | "your rifle fires on its own. you just keep moving." |
-| dash | the first enemy dies; a pack spawns | "tap the right side to dash. nothing touches you mid-dash." |
-| hearts | the player dashes | "five hearts. that's all the suit has." |
-| pod | 4 s later a pod lands | "grab that pod." |
-| pick | the pod opens the pick screen | "the dispensary will give you something. take it." |
+| swim | the dive starts | "left side to swim. take it slow. nothing down here is in a hurry." |
+| enemy | the player swims 40 px | "your gun aims itself. don't stop moving." |
+| dash | the first enemy dies; a pack spawns | "tap the right side to dash. nothing can touch you mid-dash." |
+| hearts | the player dashes | "the suit takes five hits. those are the hearts, top left." |
+| pod | 4 s later a pod lands | "supply pod. swim into it." |
+| pick | the pod opens the pick screen | "the dispensary stocked these for you. take one." |
 | descent | the pick is taken | A 2 to 3 s camera drop down the station cutaway (`assets/world/descent_section.png`, rendition A's pan) past decks 2 to 5, then deck 6. [C] |
-| door | deck 6, quiet | "deck 6. i'm right behind this door." |
+| door | deck 6, quiet | "deck 6. the cold lab. i'm behind this door." |
 | horde | the door opens | see below |
-| end | the diver dies | "there you are." Cut to black. [C] |
+| end | the diver dies | "hold still." Cut to black. [C] |
 
 The tank's current "reel" beat (the 3-card reel after a floor) is dropped from the intro. The reel gets its one-line first-time note in the real dive instead. [C]
 

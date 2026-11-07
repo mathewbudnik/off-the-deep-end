@@ -18,16 +18,17 @@
 - The daily run is untouched: nothing here may change a run on any key other than `TUTORIAL_KEY`. `world.artTier` and `world.introDoor` are unset outside the intro.
 - No emojis. No new Python-drawn art. Only existing sprites: `world/wall_d6_door`, `world/descent_section`, `world/fx_breach_debris` (via the existing pod `breach` event).
 - Vey's lines, exact, lowercase (`VEY_LINES` in `src/tutorial.js`):
-  - swim: `drag the left side to swim. i'll talk you down.`
-  - enemy: `your gun fires on its own. you just keep moving.` (the tutorial's gun is the pistol, so "gun", not "rifle")
-  - dash: `tap the right side to dash. nothing touches you mid-dash.`
-  - hearts: `five hearts. that's all the suit has.`
-  - pod: `grab that pod.`
-  - pick: `the dispensary will give you something. take it.`
+  - swim: `left side to swim. take it slow. nothing down here is in a hurry.`
+  - enemy: `your gun aims itself. don't stop moving.`
+  - dash: `tap the right side to dash. nothing can touch you mid-dash.`
+  - hearts: `the suit takes five hits. those are the hearts, top left.`
+  - pod: `supply pod. swim into it.`
+  - pick: `the dispensary stocked these for you. take one.`
   - descent: no line
-  - door: `deck 6. i'm right behind this door.`
+  - door: `deck 6. the cold lab. i'm behind this door.`
   - horde: no line
-  - end: `there you are.`
+  - end: `hold still.`
+- **No invented player-facing text.** Every word a player sees or a screen reader announces comes from this list. If a task needs text that isn't here (a label, an aria string), stop and ask the controller — Mathew reviews all copy for voice.
 - Radio strip label: `VEY · CH 16`. Skip button label: `skip`.
 - Lab report copy (`REPORT` in `src/ui/intro-report.js`): `STATION 4 · INTAKE LOG`; `DIVER {subject} · JOB {dive as 4 digits}`; `Reached: deck {n}`; `Signal: lost`; `Dose taken: {n}`; stamp `RECEIVED`; `FORM 7 · REV. 32 ISSUED`; `Today's job is still open.`; button `TAKE TODAY'S DIVE`.
 - Fonts and inks from `src/ui/lab-type.css.js` and the faces already self-hosted. Radio text: VT323 `#5BE38A` on `#07060F`, label `#2F9E5C`, 2px `#1D4A31` border, 4px `#0B0A1F` hard shadow (the approved storyboard).
@@ -166,5 +167,5 @@
   - Call `notes.descent(true)` on entering the `descent` beat and `notes.descent(false)` on leaving it.
   - When the script enters the `pod` beat, call `lab.markHint("pod")` (the tutorial's own `storage` is in memory; `lab` is the real profile store), so the daily run never repeats the pod hint.
 - [ ] **Step 2: Run** `node --test` — only the baseline failure. Run the benchmark — `10/10`.
-- [ ] **Step 3: Phone check** on fresh storage at 390 × 844 (`PORT=8859 node tools/serve.mjs`; headless Chrome + `cdp.mjs`, as in O1): sign the waiver, then play the intro: each Vey line appears at its beat in the radio strip; the pod pick shows "the dispensary…"; the descent pans the station; deck 6 shows the d6 floor and the door; the horde comes through the door and kills the diver; "there you are." shows; the report shows `Reached: deck 6`, `Dose taken: 1`; TAKE TODAY'S DIVE goes home. Separately: skip on the swim beat shows the report with `Reached: deck 1` and `Dose taken: 0`. Screenshot each.
+- [ ] **Step 3: Phone check** on fresh storage at 390 × 844 (`PORT=8859 node tools/serve.mjs`; headless Chrome + `cdp.mjs`, as in O1): sign the waiver, then play the intro: each Vey line appears at its beat in the radio strip; the pod pick shows "the dispensary…"; the descent pans the station; deck 6 shows the d6 floor and the door; the horde comes through the door and kills the diver; "hold still." shows; the report shows `Reached: deck 6`, `Dose taken: 1`; TAKE TODAY'S DIVE goes home. Separately: skip on the swim beat shows the report with `Reached: deck 1` and `Dose taken: 0`. Screenshot each.
 - [ ] **Step 4: Commit** `git commit -m "feat(onboarding): the intro dive ends in the lab's report, then today's dive (O2, O3)"`
