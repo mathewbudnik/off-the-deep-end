@@ -42,7 +42,7 @@ const TILES = `???${TILES_NOTE}`;
 test("briefing shows DIVE #n, subject vs ? specimen, the strain, three hidden layer tiles, the reel pips, the Gun of the Day, one button", (t) => {
   const { root } = setup(t, "2026-11-03");
   const strain = bossForDay("2026-11-03");
-  assert.equal(root.textContent, `DIVE #8SUBJECTVS?SPECIMEN${STRAIN_NAMES[strain]}${TILES}REELSGUN OF THE DAYDART GUNSteady dartsDIVE`);
+  assert.equal(root.textContent, `DIVE #8DIVERVS?STRAIN${STRAIN_NAMES[strain]}${TILES}REELSGUN OF THE DAYDART GUNSteady dartsDIVE`);
   assert.equal(root.all((e) => e.tagName === "button").length, 1);
   assert.equal(root.all((e) => e.tagName === "canvas" || e.tagName === "img").length, 0, "no boss picture");
 });
@@ -57,10 +57,10 @@ test("the briefing never gives the answer: no layer name, no element, no WEAK TO
 test("the first dive's briefing shows the name and the gun; SPECIMEN FILE opens the hidden tiles and reels", (t) => {
   const { root, taps } = setup(t, "2026-11-03", { firstDive: true });
   const strain = bossForDay("2026-11-03");
-  assert.equal(root.textContent, `DIVE #8SUBJECTVS?SPECIMEN${STRAIN_NAMES[strain]}SPECIMEN FILEGUN OF THE DAYDART GUNSteady dartsDIVE`);
+  assert.equal(root.textContent, `DIVE #8DIVERVS?STRAIN${STRAIN_NAMES[strain]}SPECIMEN FILEGUN OF THE DAYDART GUNSteady dartsDIVE`);
   const file = root.all((e) => e.tagName === "button" && e.textContent === "SPECIMEN FILE")[0];
   file.dispatchEvent(new Event("click"));
-  assert.equal(root.textContent, `DIVE #8SUBJECTVS?SPECIMEN${STRAIN_NAMES[strain]}${TILES}REELSGUN OF THE DAYDART GUNSteady dartsDIVE`);
+  assert.equal(root.textContent, `DIVE #8DIVERVS?STRAIN${STRAIN_NAMES[strain]}${TILES}REELSGUN OF THE DAYDART GUNSteady dartsDIVE`);
   assert.equal(root.all((e) => e.tagName === "button").length, 1, "only DIVE is left");
   assert.equal(taps.length, 0, "opening the file never starts the dive");
 });

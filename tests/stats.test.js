@@ -9,7 +9,7 @@ test("an empty history still fills the terminal (Review Focus 1)", () => {
   assert.equal(m.specimens.length, 7); // every strain is a daily boss since M7
   assert.ok(m.specimens.every((s) => s.met === 0));
   assert.deepEqual(m.highlights, { peakAnomaly: "--", bestGun: "--", rarestFind: "--" });
-  assert.equal(m.header, "SUBJECT 0427 · 0 DIVES ON FILE");
+  assert.equal(m.header, "DIVER 0427 · 0 DIVES ON FILE");
 });
 
 test("today's floor-4 death marks its depth row", () => {

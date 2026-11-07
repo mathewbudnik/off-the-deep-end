@@ -118,13 +118,13 @@ export function showHome(root, model, h = {}) {
 
   place(tally(m.tally), { x: 152, y: 222 });
   place(el("div", "", m.streakDays === 1 ? "1 day" : `${m.streakDays} days`, `${hand};font-size:17px;color:#F4F1E8;opacity:.75`), { x: 238, y: 216, rot: -6 });
-  place(el("div", "", m.after ? `${m.subject} · FILED` : `SUBJECT ${m.subject}`, `${crt};text-align:center;font-size:17px;line-height:16px;color:#7CF5D0`), { x: 148, y: 535, w: 92 });
+  place(el("div", "", m.after ? `${m.subject} · FILED` : `DIVER ${m.subject}`, `${crt};text-align:center;font-size:17px;line-height:16px;color:#7CF5D0`), { x: 148, y: 535, w: 92 });
 
   place(hit("Lab notebook", h.onNotebook), { x: 18, y: 286, w: 74, h: 110 });
   place(el("div", "", "notebook", `${type};padding:2px 8px;background:#F4F1E8E6;color:#07060F;font-size:13px`), { x: 18, y: 402, rot: -4 });
 
-  place(hit(m.after ? "Stats: how today's subjects did" : "Stats", h.onStats), { x: 294, y: 290, w: 84, h: 92 });
-  place(el("div", "", m.after ? "TODAY'S SUBJECTS" : "STATS", `${stencil};text-align:center;font-size:${m.after ? 10 : 14}px;letter-spacing:.06em;color:#F4F1E8;opacity:.8`), { x: 290, y: m.after ? 272 : 270, w: 96 });
+  place(hit(m.after ? "Stats: how today's divers did" : "Stats", h.onStats), { x: 294, y: 290, w: 84, h: 92 });
+  place(el("div", "", m.after ? "TODAY'S DIVERS" : "STATS", `${stencil};text-align:center;font-size:${m.after ? 10 : 14}px;letter-spacing:.06em;color:#F4F1E8;opacity:.8`), { x: 290, y: m.after ? 272 : 270, w: 96 });
   if (m.after) place(el("div", "", "▲YOU", `${crt};font-size:15px;line-height:14px;color:#7CF5D0`), { x: 322, y: 348 });
 
   place(hit(m.after ? "Practice tank" : "Practice tank, opens after today's dive", h.onPractice, { disabled: !m.after }), { x: 318, y: 426, w: 68, h: 168 });
@@ -155,11 +155,11 @@ export function showHome(root, model, h = {}) {
     }
     place(diver(h.weapon ?? "dart"), { x: 143, y: 416, w: 104, h: 104 });
     const con = el("div", "hm-crt", null, `${crt};font-size:18px;line-height:19px;color:${CRT}`);
-    con.append(`> DIVE ${pad3(m.dive)} · ${m.dateLabel}`, el("br"), "> SPECIMEN: CONTAINED", el("br"), "> ATTEMPTS LEFT: 1 ", el("span", "hm-cursor"));
+    con.append(`> DIVE ${pad3(m.dive)} · ${m.dateLabel}`, el("br"), "> STRAIN: ACTIVE", el("br"), "> ATTEMPTS LEFT: 1 ", el("span", "hm-cursor"));
     place(con, { x: 22, y: 730, w: 190 });
-    place(el("div", "", "RELEASE SUBJECT", `${stencil};text-align:center;font-size:13px;letter-spacing:.1em;color:#F4E04D`), { x: 226, y: 676, w: 156 });
+    place(el("div", "", "TODAY'S DIVE", `${stencil};text-align:center;font-size:13px;letter-spacing:.1em;color:#F4E04D`), { x: 226, y: 676, w: 156 });
     const dive = el("button", "hm-dive", "DIVE", stencil);
-    dive.setAttribute("aria-label", "Release the subject and begin today's dive");
+    dive.setAttribute("aria-label", "Begin today's dive");
     dive.addEventListener("click", () => h.onDive?.());
     place(dive, { x: 266, y: 726, w: 76, h: 76 });
     place(hit("How to play", h.onHowTo), { x: 202, y: 798, w: 64, h: 46 });
@@ -180,7 +180,7 @@ export function showHome(root, model, h = {}) {
       const paper = el("button", "hm-paper" + (h.printFile ? " hm-print" : ""), null, type);
       paper.setAttribute("aria-label", "Open today's specimen file");
       paper.addEventListener("click", () => h.onOpenFile?.());
-      paper.append(el("span", "", `SPECIMEN FILE ${pad3(f.dive)}`, "font-size:11px;white-space:nowrap"), el("span", "", `Subject ${m.subject}`, "margin-top:2px;color:#6B6480"));
+      paper.append(el("span", "", `SPECIMEN FILE ${pad3(f.dive)}`, "font-size:11px;white-space:nowrap"), el("span", "", `Diver ${m.subject}`, "margin-top:2px;color:#6B6480"));
       paper.append(el("span", "", f.stamp, `width:fit-content;margin:8px 0 6px;padding:1px 6px;border:2px solid ${f.cls ? INK.purple : INK.red};color:${f.cls ? INK.purple : INK.red};${stencil};font-size:14px;letter-spacing:.06em;transform:rotate(-5deg)`));
       if (f.cls) paper.append(el("span", "", `Anomaly class ${f.cls}`), el("span", "", `1 in ${f.oneIn} subjects`));
       paper.append(el("span", "", f.fact ?? m.outcomeLine, "margin-top:4px;color:#6B6480"));

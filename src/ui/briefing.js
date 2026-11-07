@@ -98,7 +98,7 @@ export function showBriefing(root, day, onDive, { firstDive = false } = {}) {
   let done = false;
   btn.addEventListener("click", () => { if (done) return; done = true; onDive(); });
   const vs = h("div", "dl-brief-vs"), who = (el, label) => { const w = h("div", "dl-brief-who"); w.append(el, h("div", "", label)); return w; };
-  vs.append(who(heroFrame(day.weapon), "SUBJECT"), h("div", "dl-brief-x", "VS"), who(unknownBox(), "SPECIMEN"));
+  vs.append(who(heroFrame(day.weapon), "DIVER"), h("div", "dl-brief-x", "VS"), who(unknownBox(), "STRAIN"));
   // Today's reel rarities, one pip per between-floor reel (League Arena shows the round's rarity up front). Rarity only, never items.
   const reels = h("div", "dl-brief-reels");
   reels.appendChild(h("span", "", "REELS"));
