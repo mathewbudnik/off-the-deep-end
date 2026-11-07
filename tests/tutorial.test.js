@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createGame } from "../src/game.js";
 import { createStorage } from "../src/storage.js";
 import { VIEW } from "../src/world.js";
-import { BEATS, TUTORIAL_KEY, noteFor, startTutorial, tutorialTick } from "../src/tutorial.js";
+import { BEATS, VEY_LINES, DESCENT_S, DOOR_S, DOOR_AT, HORDE_MAX_S, TUTORIAL_KEY, noteFor, startTutorial, tutorialTick } from "../src/tutorial.js";
 
 const DT = 1 / 30;
 const idle = { mx: 0, my: 0, dash: false };
@@ -26,8 +26,25 @@ const until = (s, beat, input, max = 30) => {
 };
 const inView = (w, e) => Math.abs(e.x - w.player.x) <= VIEW.w / 2 && Math.abs(e.y - w.player.y) <= VIEW.h / 2;
 
-test("the tutorial teaches one thing at a time, in order", () => {
-  assert.deepEqual(BEATS, ["swim", "enemy", "dash", "hearts", "pod", "pick", "reel", "done"]);
+test("the intro teaches one thing at a time, in order", () => {
+  assert.deepEqual(BEATS, ["swim", "enemy", "dash", "hearts", "pod", "pick", "descent", "door", "horde", "end"]);
+});
+
+test("vey's lines are exact", () => {
+  const lines = {
+    swim: "left side to swim. take it slow. nothing down here is in a hurry.",
+    enemy: "your gun aims itself. don't stop moving.",
+    dash: "tap the right side to dash. nothing can touch you mid-dash.",
+    hearts: "the suit takes five hits. those are the hearts, top left.",
+    pod: "supply pod. swim into it.",
+    pick: "the dispensary stocked these for you. take one.",
+    descent: "",
+    door: "deck 6. the cold lab. i'm behind this door.",
+    horde: "",
+    end: "hold still.",
+  };
+  assert.deepEqual(VEY_LINES, lines);
+  for (const b of BEATS) assert.equal(noteFor({ beat: b, enemyId: null }).text, lines[b]);
 });
 
 test("start: a released run on its own key, no starter floor card, nothing on the field, the swim note on the diver", () => {
@@ -88,16 +105,87 @@ test("the full script: every beat shows only what it names, and the diver can't 
   assert.deepEqual(noteFor(s.tut).anchor, { kind: "screen" });
   s.game.takePick(s.game.world.pendingPick.offers[0]);
   frame(s);
-  assert.equal(s.tut.beat, "reel");
-  for (let i = 0; i < 10 / DT && s.game.state !== "reel"; i++) frame(s); // the floor ends into its reel
-  assert.equal(s.game.state, "reel");
-  assert.equal(noteFor(s.tut).anchor.kind, "screen");
-  s.game.takeReel(s.game.reelOffers[0]);
+  assert.equal(s.tut.beat, "descent", "the pick leads to the drop, not a reel");
+  assert.notEqual(s.game.state, "reel");
+  assert.ok(minHp >= 2, `hearts held through the pick (min ${minHp})`);
+});
+
+// Plays to the descent beat (after the pod pick).
+function toDescent() {
+  const s = begin(), w = s.game.world;
+  until(s, "enemy", { mx: 1, my: 0, dash: false });
+  until(s, "dash", idle);
+  frame(s, { mx: 0, my: 0, dash: true });
+  until(s, "pod", idle);
+  for (let i = 0; i < 10 / DT && s.tut.beat === "pod"; i++) {
+    const p = w.player, d = w.pod ? Math.hypot(w.pod.x - p.x, w.pod.y - p.y) || 1 : 1;
+    frame(s, w.pod ? { mx: (w.pod.x - p.x) / d, my: (w.pod.y - p.y) / d, dash: false } : idle);
+  }
+  s.game.takePick(w.pendingPick.offers[0]);
   frame(s);
-  assert.equal(s.tut.beat, "done");
-  assert.equal(w.cue, null, "no floor-2 countdown behind the last note");
-  assert.equal(w.hold, true, "floor 2 waits");
-  assert.ok(minHp >= 1, `hearts never ran out (min ${minHp})`);
+  assert.equal(s.tut.beat, "descent");
+  return s;
+}
+const toHorde = (s) => { until(s, "door", idle); until(s, "horde", idle); return s; };
+
+test("the descent clears the field and lands on deck 6", () => {
+  const s = toDescent(), w = s.game.world, tier = w.tier;
+  assert.equal(s.tut.reachedDeck, 1);
+  run(s, DESCENT_S + 0.2);
+  assert.equal(s.tut.beat, "door");
+  assert.equal(w.enemies.length, 0);
+  assert.equal(w.artTier, 6);
+  assert.deepEqual(w.introDoor, DOOR_AT);
+  assert.equal(s.tut.reachedDeck, 6);
+  assert.equal(w.tier, tier);
+});
+
+test("the door is quiet, then opens", () => {
+  const s = toDescent(), w = s.game.world;
+  until(s, "door", idle);
+  for (let i = 0; i < (DOOR_S - 0.2) / DT; i++) { frame(s); assert.equal(w.enemies.length, 0); }
+  assert.equal(s.tut.beat, "door");
+  run(s, 0.4);
+  assert.equal(s.tut.beat, "horde");
+  assert.equal(w.introDoor, null);
+  const breaches = w.events.pod.filter((e) => e.kind === "breach" && e.x === DOOR_AT.x && e.y === DOOR_AT.y);
+  assert.equal(breaches.length, 1);
+});
+
+test("the horde escalates", () => {
+  const spawned = (secs) => {
+    const s = toHorde(toDescent()), w = s.game.world;
+    for (let i = 0; i < secs / DT; i++) { w.player.hp = w.player.maxHp; frame(s); }
+    return s.tut.hordeSpawned;
+  };
+  assert.ok(spawned(5) < spawned(15));
+});
+
+test("nobody survives the horde, even dashing every chance", () => {
+  const s = toHorde(toDescent());
+  let n = 0;
+  for (let i = 0; i < (HORDE_MAX_S + 1) / DT && s.tut.beat !== "end"; i++, n++) { const a = n * DT; frame(s, { mx: Math.cos(a), my: Math.sin(a), dash: true }); }
+  frame(s);
+  assert.ok(["dying", "result"].includes(s.game.state), s.game.state);
+  assert.equal(s.tut.beat, "end");
+  console.log("dash-bot death s:", (n * DT).toFixed(1));
+});
+
+test("an idle diver dies in the horde too", () => {
+  const s = toHorde(toDescent());
+  let n = 0;
+  for (let i = 0; i < (HORDE_MAX_S + 1) / DT && s.game.state === "fight"; i++, n++) frame(s);
+  assert.notEqual(s.game.state, "fight");
+  console.log("idle death s:", (n * DT).toFixed(1));
+});
+
+test("the hearts floor holds while learning, and lifts at the door", () => {
+  const s = begin(), w = s.game.world;
+  w.player.hp = 0.5; frame(s);
+  assert.ok(w.player.hp >= 2);
+  const d = toHorde(toDescent());
+  d.game.world.player.hp = 1; frame(d);
+  assert.equal(d.game.world.player.hp, 1, "no floor in the horde");
 });
 
 test("the pod comes back if it expires before the diver reaches it", () => {
@@ -120,11 +208,12 @@ test("a dash before the dash beat does not count for it", () => {
   assert.equal(s.tut.beat, "dash");
 });
 
-test("the script is deterministic", () => {
+test("the script is deterministic, through the horde", () => {
   const trace = () => {
-    const s = begin(), out = [];
-    for (let i = 0; i < 400; i++) { frame(s, i < 30 ? { mx: 1, my: 0, dash: false } : { mx: 0, my: 0, dash: i === 200 }); out.push(s.tut.beat + ":" + s.game.world.enemies.length); }
-    return out.join(",");
+    const s = toHorde(toDescent()), out = [];
+    let n = 0;
+    for (; n < 40 / DT && s.game.state === "fight"; n++) { frame(s, { mx: 0, my: 0, dash: n === 200 }); out.push(s.game.world.enemies.length); }
+    return out.join(",") + "|" + n + "|" + s.tut.hordeSpawned;
   };
   assert.equal(trace(), trace());
 });
