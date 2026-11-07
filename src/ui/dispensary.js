@@ -210,8 +210,10 @@ export function showDispensary(root, opts, onPick) {
   const inBox = (p, x, y, w, h) => p.x >= x && p.x < x + w && p.y >= y && p.y < y + h;
   const headAt = () => ({ x: HEAD.x + headPose.dx, y: HEAD.y + headPose.dy });
   const itemAt = (p) => {
-    if (selected >= 0 && Math.abs(p.x - INSPECT.x) < 22 && Math.abs(p.y - INSPECT.y) < 22) return selected;
-    if (p.y < RISE_Y - 26 || p.y > FLOOR_Y + 8) return -1;
+    const hasFront = !!getSheet("dose/front");
+    const inspectY = hasFront ? 248 : INSPECT.y;
+    if (selected >= 0 && Math.abs(p.x - INSPECT.x) < 24 && Math.abs(p.y - inspectY) < 24) return selected;
+    if (p.y < (hasFront ? 228 : RISE_Y - 26) || p.y > FLOOR_Y + 8) return -1;
     const xs = pod ? CRADLES : carriers; let best = -1; xs.forEach((x, i) => { if (Math.abs(p.x - x) < 30) best = i; });
     return best < offers.length ? best : -1;
   };
@@ -513,14 +515,15 @@ export function showDispensary(root, opts, onPick) {
 
   // DOSE (DX-01, DX-02): a capsule-pill head with a CRT face, a doctor's head mirror and a band-aid, on an accordion neck.
   function drawDose(now) {
-    const hx = HEAD.x + headPose.dx, hy = HEAD.y + headPose.dy;
-    if (!getSheet("dose/front")) {
+    const hasFront = !!getSheet("dose/front");
+    const hx = HEAD.x + headPose.dx, hy = (hasFront ? 194 : HEAD.y) + headPose.dy;
+    if (!hasFront) {
       R(HEAD.x - 15, 114, 30, 6, STEEL); R(HEAD.x - 15, 114, 30, 1, STEEL_LT);
       const segs = Math.max(4, Math.round((114 - (hy + 18)) / 4));
       for (let i = 0; i < segs; i++) { const k = i / segs, y = 114 - (i + 1) * ((114 - (hy + 18)) / segs); R(lerp(HEAD.x, hx, k) - 6, y, 12, 3, i % 2 ? STEEL_LT : STEEL_HI); }
     }
     g.save(); g.translate(hx, hy); g.rotate(reducedMotion ? 0 : headPose.tilt);
-    const hasHead = art("head", 0, 0, 20);
+    const hasHead = art("head", 0, 0, hasFront ? 0 : 20);
     if (!hasHead) {
       R(-1, -30, 2, 10, STEEL_LT); // the head-mirror stalk
       const vault = tier === "mythic" && phase === "release" && passed("vault_alarm", now - t0) && !passed("rise", now - t0);
@@ -552,10 +555,17 @@ export function showDispensary(root, opts, onPick) {
     let f = face;
     if (now < blinkUntil && ["neutral", "happy", "worried", "suspicious"].includes(f)) f = "blink";
     const faceIdx = f === "blink" ? 9 : Math.max(0, FACES.indexOf(f));
-    if (art("faces", faceIdx, 0, -18)) return;
+    const hasFront = !!getSheet("dose/front");
     let lx = 0, ly = 0;
+    if (now < glanceUntil) { lx = 1; ly = 0; }
+    else if (finger) {
+      lx = Math.round(Math.max(-2, Math.min(2, (finger.x - hx) / 50)));
+      ly = Math.round(Math.max(-1, Math.min(1, (finger.y - (hy - 57)) / 80)));
+    }
+    if (art("faces", faceIdx, lx, (hasFront ? -57 : -18) + ly)) return;
     if (now < glanceUntil) { lx = 2; ly = -1; }
     else if (finger) { lx = Math.round(Math.max(-1, Math.min(1, (finger.x - hx) / 50)) * 2); ly = Math.round(Math.max(-1, Math.min(1, (finger.y - hy) / 80))); }
+    else { lx = 0; ly = 0; }
     const slip = now < glitchUntil ? 2 : 0;
     g.save(); g.beginPath(); g.roundRect(-29, -16, 58, 15, 7); g.clip();
     for (let y = -15; y < -1; y += 2) R(-29, y, 58, 1, WALL); // scanlines
@@ -761,23 +771,32 @@ export function showDispensary(root, opts, onPick) {
   // An item: risen on its light column, lifted to the glass by the tongs when inspected, into the glove when taken.
   function drawItem(i, now, t) {
     const o = offers[i], col = CLASS_COLOR[o.tier];
+    const hasFront = !!getSheet("dose/front");
+    const riseY = hasFront ? 252 : RISE_Y;
+    const inspectY = hasFront ? 246 : INSPECT.y;
+    const sinkY = hasFront ? 254 : SINK_Y;
     const rise = phase === "release" ? easeOut(progress("rise", t)) : 1;
     let x = pod ? CRADLES[i] : carriers[i];
-    const from = pod ? FLOOR_Y - 20 : FLOOR_Y - 30;
-    let y = from + (RISE_Y - from) * rise + (phase === "choose" && !reducedMotion ? Math.round(Math.sin(now / 400 + i) * 1.5) : 0);
+    const from = hasFront ? FLOOR_Y - 12 : (pod ? FLOOR_Y - 20 : FLOOR_Y - 30);
+    let y = from + (riseY - from) * rise + (phase === "choose" && !reducedMotion ? Math.round(Math.sin(now / 400 + i) * 1.5) : 0);
     if (selected >= 0) {
       const k = easeOut(clamp01((now - selectedAt) / 240));
-      if (i === selected) { x = lerp(x, INSPECT.x, k); y = lerp(y, INSPECT.y, k); } else y = lerp(y, SINK_Y, k);
+      if (i === selected) { x = lerp(x, INSPECT.x, k); y = lerp(y, inspectY, k); } else y = lerp(y, sinkY, k);
     }
     if (leaving) {
       const k = clamp01((now - leaving.at) / 450);
-      if (i === leaving.i) { x = lerp(INSPECT.x, glove.x, easeOut(k)); y = lerp(INSPECT.y, glove.y - 18, easeOut(k)); } // held up in the fist
+      if (i === leaving.i) { x = lerp(INSPECT.x, glove.x, easeOut(k)); y = lerp(inspectY, glove.y - 18, easeOut(k)); } // held up in the fist
       else { y = lerp(y, PORT_Y - 10, easeOut(k)); if (k >= 1) return; }
     }
     if (flushing) { const k = clamp01((now - flushing.at) / 360); y = lerp(y, PORT_Y - 12, easeOut(k)); if (k >= 1) return; }
     if (!leaving || i !== leaving.i) {
-      alpha((i === selected ? 0.5 : 0.25) * rise, () => R(x - 8, y, 16, Math.max(0, FLOOR_Y - y - 6), col));
-      alpha(0.5 * rise, () => R(x - 3, y, 6, Math.max(0, FLOOR_Y - y - 6), col));
+      alpha((i === selected ? 0.6 : 0.28) * rise, () => {
+        R(x - 8, y + 6, 16, Math.max(0, FLOOR_Y - y - 10), col);
+        R(x - 3, y + 6, 6, Math.max(0, FLOOR_Y - y - 10), CREAM);
+      });
+      alpha((i === selected ? 0.35 : 0.18) * rise, () => {
+        R(x - 14, y - 14, 28, 28, col);
+      });
     }
     const sh = getSheet(`icons/icon_${o.id}`);
     if (sh?.img) g.drawImage(sh.img, 0, 0, sh.frameW, sh.frameH, Math.round(x - 16), Math.round(y - 16), 32, 32);
@@ -822,19 +841,24 @@ export function showDispensary(root, opts, onPick) {
       R(x + 4, y + 18, w - 8, 22, VOID); // the recess under the cover
     }
     if (cover > 0.3 || cord > 0) { // the red T-handle on its cord
-      const cy = y + 22 + cord * 30;
-      R(x + w / 2 - 0.5, y + 18, 1, cy - y - 18, CREAM_SH);
-      RR(x + w / 2 - 12, cy, 24, 6, 2, RED); R(x + w / 2 - 12, cy, 24, 1, PINK);
+      if (!hasFront) {
+        const cy = y + 22 + cord * 30;
+        R(x + w / 2 - 0.5, y + 18, 1, cy - y - 18, CREAM_SH);
+        RR(x + w / 2 - 12, cy, 24, 6, 2, RED); R(x + w / 2 - 12, cy, 24, 1, PINK);
+      } else if (cord > 0) {
+        const beadY = 360 + cord * 18;
+        R(25, 360, 2, cord * 18, STEEL_LT);
+        RR(23, beadY, 6, 8, 2, RED);
+        R(24, beadY, 4, 2, PINK);
+      }
     }
     if (!hasFront) {
       R(x + 2, y + 2, w - 4, 12, PANEL); T("REFILLS", x + w / 2, y + 11, 8, CREAM_SH);
-    }
-    const open = Math.max(0, Math.min(1.1, cover)), shut = Math.round(22 * Math.max(0, 1 - open * 1.6)), up = Math.round(14 * Math.max(0, open * 1.6 - 0.6));
-    if (open > 0.1) {
-      if (shut > 0) { R(x + 2, y + 18, w - 4, shut, RED); R(x + 2, y + 18, w - 4, 1, PINK); if (shut > 14) T("FLUSH", x + w / 2, y + 18 + shut / 2 + 3, 10, CREAM); } // the cover flips up on its hinge
-      if (up > 0) { R(x + 2, y + 18 - up, w - 4, up, RED); R(x + 2, y + 18 - up, w - 4, 1, PINK); }
-    }
-    if (!hasFront) {
+      const open = Math.max(0, Math.min(1.1, cover)), shut = Math.round(22 * Math.max(0, 1 - open * 1.6)), up = Math.round(14 * Math.max(0, open * 1.6 - 0.6));
+      if (open > 0.1) {
+        if (shut > 0) { R(x + 2, y + 18, w - 4, shut, RED); R(x + 2, y + 18, w - 4, 1, PINK); if (shut > 14) T("FLUSH", x + w / 2, y + 18 + shut / 2 + 3, 10, CREAM); } // the cover flips up on its hinge
+        if (up > 0) { R(x + 2, y + 18 - up, w - 4, up, RED); R(x + 2, y + 18 - up, w - 4, 1, PINK); }
+      }
       for (let i = 0; i < refillsMax; i++) RR(x + 8 + i * 17, y + 44, 12, 6, 3, i < refills ? PEACH : STEEL_HI);
     }
     // the release handle in its slot
@@ -889,6 +913,9 @@ export function showDispensary(root, opts, onPick) {
   return {
     remove: destroy, pace, memory: mem,
     get plan() { return plan; },
+    pull: () => { if (phase === "await") autoPull = true; },
+    inspect: (i) => { if (phase === "choose") inspect(i); },
+    take: (i) => { if (phase === "choose") take(i); },
     state: () => ({ phase, pressure, holding, cracked, selected, handle, locked, refills, cover: coverOpen, face, line }),
   };
 }

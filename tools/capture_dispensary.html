@@ -2,11 +2,11 @@
 <html>
 <head>
   <meta charset="utf-8">
-  <title>Dispensary Full Cycle Capture</title>
+  <title>Dispensary Review Capture</title>
   <style>
     @font-face { font-family: "VT323"; src: url(../assets/fonts/vt323.woff2) format("woff2"); }
-    body { margin: 0; background: #0B0A1F; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
-    #stage { width: 450px; height: 800px; }
+    body { margin: 0; background: #0B0A1F; }
+    #stage { width: 225px; height: 400px; }
   </style>
 </head>
 <body>
@@ -19,7 +19,7 @@
     import { createDoseMemory } from "../src/dose-brain.js";
 
     async function send(name, canvas) {
-      await fetch(`/__capture?run=dose_cycle&name=${name}`, {
+      await fetch(`/__capture?run=dose_review&name=${name}`, {
         method: "POST",
         body: canvas.toDataURL("image/png")
       });
@@ -49,7 +49,7 @@
       const screen = showDispensary(stage, {
         offers,
         kind: "reel",
-        depth: 3, // standard flick pace
+        depth: 3, // standard pace: tap-to-flick, fast unbox
         rng,
         plan: { startTier: "common", upgrade: false },
         views: 3,
@@ -71,57 +71,38 @@
         await send(name, canvas);
       }
 
-      // 1. Wait until approach phase finishes into await:
-      while (screen.state().phase !== "await") {
-        await new Promise(r => setTimeout(r, 40));
+      // 1. Initial frames (0 - 1300ms) covering approach, carrier thunk arrival, and idle await
+      for (let i = 0; i < 18; i++) {
+        await new Promise(r => setTimeout(r, 70));
+        await grab();
       }
 
-      // Idle frames:
-      for (let i = 0; i < 6; i++) {
-        await grab();
+      // 2. Trigger dispense handle pull
+      screen.pull();
+
+      // 3. Wait for release and burst until choose phase
+      while (screen.state().phase !== "choose") {
         await new Promise(r => setTimeout(r, 50));
+        await grab();
       }
 
-      const rect = canvas.getBoundingClientRect();
-      const scaleX = rect.width / 225;
-      const scaleY = rect.height / 400;
-
-      const hx = rect.left + 184 * scaleX;
-      const hy = rect.top + 280 * scaleY;
-
-      // 2. Tap the handle to trigger autoPull:
-      dispatchPointer(canvas, "pointerdown", hx, hy);
-      await new Promise(r => setTimeout(r, 40));
-      dispatchPointer(window, "pointerup", hx, hy);
-
-      // 3. Capture autoPull and release cycle:
-      let safety = 0;
-      while (screen.state().phase !== "choose" && safety++ < 80) {
+      // Idle in choose phase to let augments float in windows
+      for (let i = 0; i < 10; i++) {
+        await new Promise(r => setTimeout(r, 60));
         await grab();
-        await new Promise(r => setTimeout(r, 45));
       }
 
-      // 4. In choose phase: grab frames of augments in window berths:
-      for (let i = 0; i < 8; i++) {
-        await grab();
-        await new Promise(r => setTimeout(r, 50));
-      }
+      // 4. Inspect middle offer
+      screen.inspect(1);
 
-      // 5. Click middle offer to inspect (x = 112.5, y = 250):
-      const ix = rect.left + 112.5 * scaleX;
-      const iy = rect.top + 250 * scaleY;
-      dispatchPointer(canvas, "pointerdown", ix, iy);
-      await new Promise(r => setTimeout(r, 40));
-      dispatchPointer(window, "pointerup", ix, iy);
-
-      // 6. Watch prescription label slide down:
-      for (let i = 0; i < 12; i++) {
+      // 5. Capture prescription slip sliding out and DOSE inspect pose (~1200ms)
+      for (let i = 0; i < 18; i++) {
+        await new Promise(r => setTimeout(r, 70));
         await grab();
-        await new Promise(r => setTimeout(r, 50));
       }
 
       await send("DONE", canvas);
-      console.log("CAPTURE_ALL_DONE");
+      console.log("CAPTURE_FINISHED_FRAMES:", frameNum);
     }
 
     run();

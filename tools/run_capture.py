@@ -12,6 +12,7 @@ chrome_cmd = [
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     "--headless",
     "--disable-gpu",
+    "--virtual-time-budget=10000",
     "http://127.0.0.1:8790/.claude/worktrees/splice-bench/tools/capture_dispensary.html"
 ]
 
@@ -19,7 +20,7 @@ proc = subprocess.Popen(chrome_cmd, stdout=subprocess.DEVNULL, stderr=subprocess
 print("Launched Chrome, waiting for capture...")
 
 start_t = time.time()
-while time.time() - start_t < 15:
+while time.time() - start_t < 30:
     if os.path.exists(DONE_FILE):
         print("Done file detected!")
         time.sleep(0.5)
