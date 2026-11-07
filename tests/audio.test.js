@@ -485,7 +485,7 @@ test("music: each boss strain has its track, its last layer plays Final Assault,
   assert.equal(musicTrack("pick", world([boss("sentinel")])), BOSS_TRACKS.sentinel, "a pick mid-boss keeps the boss music");
   assert.equal(musicTrack("fight", world([boss("sentinel", 2, 0)])), MUSIC_THEME, "a dead boss: back to the theme");
   assert.equal(musicTrack("result", world([boss("sentinel")])), MUSIC_THEME, "the result screen never plays boss music");
-  assert.equal(musicTrack("briefing", null), MUSIC_THEME);
+  assert.equal(musicTrack("briefing", null), audioModule.MUSIC_LAB, "home plays the lab theme");
   assert.equal(musicTrack("endless", world([], true)), MUSIC_ENDLESS, "endless between bosses");
   assert.equal(musicTrack("reward", world([], true)), MUSIC_ENDLESS, "the endless reward pick stays in the abyss");
   assert.equal(musicTrack("dying", world([boss("sentinel")])), MUSIC_DEATH, "death wins over the boss");
@@ -493,7 +493,7 @@ test("music: each boss strain has its track, its last layer plays Final Assault,
   assert.equal(musicTrack("finalChoice", { ...world([]), state: "finalClear" }), MUSIC_VICTORY, "the depth-6 boss falls: the Continue choice");
   assert.equal(musicTrack("result", { ...world([]), state: "finalClear" }), MUSIC_VICTORY, "surfacing after the clear");
   assert.equal(musicTrack("finalChoice", { ...world([], true), state: "bossClear" }), MUSIC_ENDLESS, "an endless boss down stays in the abyss");
-  assert.equal(musicTrack("locked", { ...world([]), state: "finalClear" }), MUSIC_THEME, "coming back to a spent day plays the theme");
+  assert.equal(musicTrack("locked", { ...world([]), state: "finalClear" }), audioModule.MUSIC_LAB, "coming back to a spent day plays the lab theme");
 });
 
 test("music: depths with a track play it through their fight, picks and the reel after; the rest keep the theme", () => {
@@ -589,4 +589,13 @@ test("the code drum stands in for boss music only until a boss track plays (SND-
       assert.ok(oscs() > n, "other cues still play over a boss track");
     }
   });
+});
+
+test("music: home, the lab and a spent day play Deep Sonar; a run's depths without a track keep the theme", () => {
+  const { musicTrack, MUSIC_LAB, MUSIC_THEME } = audioModule;
+  assert.equal(MUSIC_LAB, "audio/lab.m4a");
+  for (const s of ["briefing", "lab", "locked"]) assert.equal(musicTrack(s, null), MUSIC_LAB, s);
+  assert.equal(musicTrack("lab", { tier: 1, endless: false, enemies: [] }), MUSIC_LAB, "a world left over from yesterday changes nothing");
+  assert.equal(musicTrack("fight", { tier: 1, endless: false, enemies: [] }), MUSIC_THEME, "depth 1 until it has its own track");
+  assert.equal(musicTrack("result", { tier: 2, endless: false, enemies: [] }), MUSIC_THEME, "surfacing early");
 });

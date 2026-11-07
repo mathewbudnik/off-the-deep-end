@@ -31,7 +31,9 @@ export function duckedLevel(base, duckT, depth = 0.5, seconds = 0.25) {
 // and endless bosses share Devour of Gods. Endless between bosses plays the abyss track; dying and the autopsy after a death
 // play Underwater Aftermath; beating the depth-6 boss (the Continue choice, and the result if you surface) plays Sunlit Breakbeat.
 // Depths get their own tracks as Mathew makes them (4 Sonar Warning, 5 The Edge of the Abyss), from the floor's fight through
-// the reel after it. Everything else plays the theme.
+// the reel after it. Home, the lab and a spent day play Deep Sonar (Mathew 2026-11-07). Everything else plays the theme.
+export const MUSIC_LAB = "audio/lab.m4a";
+const MENU_STATES = new Set(["briefing", "lab", "locked"]);
 export const MUSIC_THEME = "audio/theme.m4a", MUSIC_ENDLESS = "audio/endless.m4a", MUSIC_DEATH = "audio/death.m4a", MUSIC_VICTORY = "audio/victory.m4a";
 export const BOSS_TRACKS = { sentinel: "audio/boss-sentinel.m4a", hive_mother: "audio/boss-hive-mother.m4a", prism_core: "audio/boss-prism-core.m4a" };
 export const BOSS_FINAL_TRACK = "audio/boss-final.m4a", BOSS_ENDLESS_TRACK = "audio/boss-endless.m4a";
@@ -41,6 +43,7 @@ const BOSS_MUSIC_STATES = new Set(["fight", "endless", "pick"]), DEPTH_STATES = 
 export function musicTrack(gameState, world) {
   if (gameState === "dying" || (gameState === "result" && world?.state === "dead")) return MUSIC_DEATH;
   if (world?.state === "finalClear" && (gameState === "finalChoice" || gameState === "result")) return MUSIC_VICTORY;
+  if (MENU_STATES.has(gameState)) return MUSIC_LAB;
   const boss = BOSS_MUSIC_STATES.has(gameState) ? world?.enemies.find((e) => e.boss && e.hp > 0) : null;
   if (!boss && world?.endless) return gameState !== "result" ? MUSIC_ENDLESS : MUSIC_THEME;
   if (!boss) return (DEPTH_STATES.has(gameState) && DEPTH_TRACKS[world?.tier]) || MUSIC_THEME;
