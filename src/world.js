@@ -335,6 +335,33 @@ export function handleLayerBreaks(world) {
   }
 }
 
+// Rewind Rift (Tracer's Recall): the recall replays the path swum since the rift opened, backwards, over RECALL_TIME with an ease in and
+// out (never a snap), cutting foes within RIFT_REACH of the diver's line. world.recall {path (latest first), lens, total, t}.
+export const RECALL_TIME = 0.35, RIFT_REACH = 14, RIFT_PATH_STEP = 6, RIFT_PATH_MAX = 200;
+function startRecall(world, rift) {
+  const path = [...rift.path, { x: world.player.x, y: world.player.y }].reverse(), lens = [0];
+  for (let i = 1; i < path.length; i++) lens.push(lens[i - 1] + M.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y));
+  world.recall = { path, lens, total: lens.at(-1), t: 0, from: { x: rift.x, y: rift.y } };
+  world.rift = null;
+}
+function stepRecall(world, dt) {
+  const r = world.recall, p = world.player;
+  r.t = Math.min(RECALL_TIME, r.t + dt);
+  const u = r.t / RECALL_TIME, eased = u * u * (3 - 2 * u), at = eased * r.total;
+  let i = 1;
+  while (i < r.path.length - 1 && r.lens[i] < at) i++;
+  const seg = r.lens[i] - r.lens[i - 1], k = seg > 0 ? (at - r.lens[i - 1]) / seg : 1;
+  p.x = r.path[i - 1].x + (r.path[i].x - r.path[i - 1].x) * k;
+  p.y = r.path[i - 1].y + (r.path[i].y - r.path[i - 1].y) * k;
+}
+function recordRift(world) {
+  const rift = world.rift, p = world.player;
+  if (!rift) return;
+  if (world.t >= rift.until) { world.rift = null; return; }
+  const last = rift.path.at(-1);
+  if (rift.path.length < RIFT_PATH_MAX && M.hypot(p.x - last.x, p.y - last.y) >= RIFT_PATH_STEP) rift.path.push({ x: p.x, y: p.y });
+}
+
 function movePlayer(world, dt, input) {
   const p = world.player, { stats } = world;
   const len = M.hypot(input.mx, input.my);
@@ -345,9 +372,15 @@ function movePlayer(world, dt, input) {
   world.dashT = Math.max(0, world.dashT - dt);
   world.iframes = Math.max(0, world.iframes - dt);
   if (input.dash && !world.prevDash && world.dashT <= 0) {
-    world.dashT = stats.dashCd; world.dashLeft = DASH_TIME; world.iframes = Math.max(world.iframes, dashesThrough(world.owned) ? DASH_THROUGH_IFRAMES : DASH_IFRAMES);
+    const rushed = world.rushReady && world.t <= world.rushUntil; // Bloodrush: a refreshed dash keeps the chain going, with only its own i-frames
+    world.rushReady = false;
+    if (!rushed) world.rushChain = 0;
+    const rift = world.rift && world.t < world.rift.until && world.rift.path.length > 1 ? world.rift : null; // Rewind Rift: this dash is the recall
+    world.dashT = stats.dashCd; world.dashLeft = rift ? RECALL_TIME : DASH_TIME;
+    world.iframes = Math.max(world.iframes, rushed ? DASH_TIME : rift ? RECALL_TIME + 0.1 : dashesThrough(world.owned) ? DASH_THROUGH_IFRAMES : DASH_IFRAMES);
+    if (rift) startRecall(world, rift);
     world.dashCount++;
-    world.events.dash.push({ x: p.x, y: p.y, dx: world.moveFacing[0], dy: world.moveFacing[1] });
+    world.events.dash.push({ x: p.x, y: p.y, dx: world.moveFacing[0], dy: world.moveFacing[1], ...(rift ? { recall: true } : {}) });
     world.dashHits = new Set();
     world.dashLastTrailX = p.x;
     world.dashLastTrailY = p.y;
@@ -359,14 +392,17 @@ function movePlayer(world, dt, input) {
   const c = world.challenge, vent = c && c.type === "vent" && c.status === "active" && dist(p, c.vent) <= c.vent.r ? c.vent : null; // water vent: slows and pushes, never hurts
   const speed = stats.speed * (bursting ? DASH_SPEED : 1) * (vent ? CHALLENGE_DEFS.vent.slow : 1);
   const ox = p.x, oy = p.y;
-  if (bursting || len > 0) {
+  if (world.recall) stepRecall(world, dt);
+  else if (bursting || len > 0) {
     p.x = Math.min(ARENA.w, Math.max(0, p.x + dx * speed * dt));
     p.y = Math.min(ARENA.h, Math.max(0, p.y + dy * speed * dt));
   }
+  recordRift(world);
   if (bursting) {
     if (world.dashHits) { // each foe the dash passes through, once per dash (swept: a dash covers ~22 units per bot step)
+      const reach = PLAYER_HURT + (world.recall ? RIFT_REACH : 0);
       for (const e of world.enemies) {
-        if (!alive(e) || world.dashHits.has(e.id) || segDist(e, ox, oy, p.x, p.y) > PLAYER_HURT + (e.radius || 0)) continue;
+        if (!alive(e) || world.dashHits.has(e.id) || segDist(e, ox, oy, p.x, p.y) > reach + (e.radius || 0)) continue;
         world.dashHits.add(e.id);
         onDashThrough(world, e);
       }
@@ -384,6 +420,7 @@ function movePlayer(world, dt, input) {
     p.y = Math.min(ARENA.h, Math.max(0, p.y + M.sin(vent.dir) * CHALLENGE_DEFS.vent.push * dt));
   }
   world.dashLeft = Math.max(0, world.dashLeft - dt);
+  if (world.recall && world.recall.t >= RECALL_TIME) { world.recall = null; world.dashLeft = 0; } // after the sweep above, so the last stretch still cuts; no stray dash frame
 }
 
 function moveEnemies(world, dt) {

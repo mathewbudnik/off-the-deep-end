@@ -321,3 +321,48 @@ So each mythic below:
   - Only every 3rd dash.
   - The crater uses `AOE_HOOK`.
   - A boss gets the damage but no knockback.
+
+---
+
+# Round 3 (Mathew, 2026-11-07): built
+
+**Mathew's calls:**
+- Bloodrush is the mythic, because refreshing the dash is very strong.
+- Rewind Rift is also wanted, as long as the trip back is a clean, animated rewind like Tracer's Recall and not a disorienting snap. It damages everything in the way.
+- Comet Dash: no.
+- The damage bank (Grudge Ledger) has not been decided yet.
+
+### Bloodrush (mythic, `bloodrush`)
+
+- **The cut.** A dash cuts every foe it passes through for 3x your damage.
+- **The refresh.**
+  - A cut that kills refreshes the dash (`dashT = 0`), up to 5 in a row.
+  - The refreshed dash must be used within 1 s.
+  - A refreshed dash has i-frames only for its own 0.18 s. A chain therefore never adds to the dash-through i-frames, which are kept under the cooldown so that chained dashes can't run forever.
+- **The bend.** A dash aimed within about 34° of a foe within 90 bends toward it.
+- **Bosses.** Cutting a boss ends the chain. Boss cuts take `DASH_THROUGH_SCALE`, like every other dash-through hit.
+- **On screen:**
+  - a red ring pulses round the diver while a refreshed dash is waiting;
+  - one pip shows per refresh used in this chain;
+  - a red ring pops on each foe whose kill refreshed the dash.
+
+### Rewind Rift (prismatic, `rewind-rift`)
+
+- **The rift.** A plain dash opens a rift where it began, and records the path you swim from there, a point every 6 units.
+- **The recall.** A dash within 3 s is the recall instead.
+  - The diver retraces that path backwards over 0.35 s.
+  - The movement eases in and out (smoothstep), so it starts and ends slowly.
+  - The diver can't be hurt during the recall.
+- **The damage.** Every foe within 14 of the diver's line takes 4x your damage. A boss takes `DASH_THROUGH_SCALE` of that.
+- **On screen:**
+  - the rift is a turning ring whose rim counts down the window;
+  - a faint dashed line shows the path that the recall will retrace;
+  - during the recall, a bright line marks the path still to rewind, and fading ghosts trail behind the diver.
+- **The cost:** a second dash within 3 s always rewinds. You trade a double-dash escape for a guaranteed return.
+
+**Art hooks:** `fx/rift_portal`, `fx/recall_ghost`, `fx/rush_ready`, `hero/piece_rewind-rift` (legs) and `hero/piece_bloodrush` (aura).
+
+**Checks:**
+- **Tests:** `tests/dash-mythics.test.js`.
+- **Kiting sim, 600 s mode:** 0/8 survivors for auto, kite and orbit.
+- **Kiting sim, uncapped orbit:** 1/8, the same as baseline `feat/bosses` (day 2026-10-01; see round 2's note).

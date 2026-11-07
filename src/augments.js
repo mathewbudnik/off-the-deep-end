@@ -15,6 +15,7 @@
 //   onHit : chain{n,dmgMult} pierce{n} bounce{n} split{n,dmgMult} burn{dps,dur} slow{pct,dur} doubleHit{dmgMult}
 //   onKill: explode{radius,dmgMult} heal{every} (+1 heart every N kills) helper{n,dur} blackHole{radius,dur,dps,r0?,coreMult?,pull?} (r0: grows to radius; coreMult: holds the core)
 //   onDash: shockwave{radius,dmgMult} clones{n,dur} trail{dps,dur} dashRupture{amount} (each foe the dash passes through)
+//           rift{window,dmgMult} (the next dash rewinds along your path) bloodrush{dmgMult,chain,snap} (dash kills refresh the dash)
 //   burn, trail and blackHole dps are written at base damage (10); combat.js scales them with the build's damage
 //   onHit : build{status,amount} (status buildup)   onKill: spread{share}   onStatus: spray{radius,amount} expose{mult,dur}
 // requires: [ids]: only offered once one of them is owned (offers.js offerable; Hades-style prerequisites).
@@ -90,6 +91,10 @@ export const AUGMENTS = [
   scale("kill-spree-fever", "Kill Spree Fever", "prismatic", "🌪️", "+0.5% fire rate per kill", "kill", { fireRatePct: 0.005 }, 200),
   cond("last-gasp-glory", "Last Gasp Glory", "prismatic", "☠️", "Huge damage, crit and speed on last heart", "heartsAtMost", 1, { damagePct: 1.5, crit: 0.3, speedPct: 0.3 }),
 
+  // Tracer's Recall (Mathew 2026-11-07): a dash leaves a rift; a second dash within window s rewinds the diver back along the path it swam,
+  // over RECALL_TIME (world.js), cutting each foe it passes for dmgMult x your damage.
+  dash("rewind-rift", "Rewind Rift", "prismatic", "RR", "Dash again to rewind along your path", { effect: "rift", window: 3, dmgMult: 4 }),
+
   { ...onStatus("meltdown-core", "Meltdown Core", "prismatic", "MC", "Status triggers leave foes exposed", { effect: "expose", mult: 0.3, dur: 3 }), requires: ["rusty-hook", "toxic-drool"] },
 
   // ---- mythic ----
@@ -99,6 +104,9 @@ export const AUGMENTS = [
   kill("black-hole-burps", "Black Hole Burps", "mythic", "🕳️", "Kills open growing black holes that hold foes", { effect: "blackHole", radius: 110, r0: 35, dur: 3.5, dps: 6, coreMult: 5, pull: 170, chance: 0.5 }),
   kill("midas-apocalypse", "Midas Apocalypse", "mythic", "👑", "Every kill bursts, +15% damage", { effect: "explode", radius: 70, dmgMult: 1.5 }, { damagePct: 0.15 }),
   dash("shadow-legion", "Shadow Legion", "mythic", "🌑", "Dashing summons three shadow clones", { effect: "clones", n: 3, dur: 6 }),
+  // Katana Zero / Hyper Light Drifter chain dash (Mathew 2026-11-07): the dash cuts each foe it passes for dmgMult x damage; a dash kill
+  // refreshes the dash (chain in a row, then the normal cooldown); a dash aimed near a foe within snap bends toward it. A boss ends the chain.
+  dash("bloodrush", "Bloodrush", "mythic", "BR", "Dash kills refresh your dash", { effect: "bloodrush", dmgMult: 3, chain: 5, snap: 90 }),
   // Fight For Your Life (Borderlands; Mathew 2026-11-07): a save card. world.js turns a killing blow into frenzy.dur s at 1 heart, unhurt,
   // with frenzy.mods and +1 heart every frenzy.regenEvery s. One save per run per level.
   A("immortal-meat-pact", "Immortal Meat Pact", "mythic", "🧬", "A killing blow starts Fight For Your Life", "lastStand",

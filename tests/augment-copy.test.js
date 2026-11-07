@@ -5,7 +5,7 @@ import { REACTIONS } from "../src/reactions.js";
 import { AUGMENT_COPY } from "../src/ui/augment-copy.js";
 
 test("presentation copy covers exactly the 45 existing augment ids", () => {
-  assert.equal(AUGMENTS.length, 45);
+  assert.equal(AUGMENTS.length, 47);
   assert.equal(Object.getPrototypeOf(AUGMENT_COPY), Object.prototype);
   assert.deepEqual(Object.keys(AUGMENT_COPY).sort(), AUGMENTS.map((a) => a.id).sort());
 });

@@ -2,7 +2,7 @@
 // 360x640 virtual strip, centred horizontally and anchored to the top, in screen space.
 // The hero is drawn by hero.js (layered suit, or a mint circle without art);
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
-import { ARENA, SHIELD_ID, SHIELD_REGROW, FRENZY_COLOUR, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS, bossStrain } from "../world.js";
+import { ARENA, SHIELD_ID, SHIELD_REGROW, FRENZY_COLOUR, RECALL_TIME, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS, bossStrain } from "../world.js";
 import { lowHeartActive, baseStats, getAugment } from "../augments.js";
 import { TENTACLE, AMALGAM, amalgamTune, bloomRect } from "../tentacles.js";
 import { WARDEN, wardenTune } from "../warden.js";
@@ -15,7 +15,7 @@ import { POD, podPos, BREACH_WARN, ARRIVE_SECONDS } from "../pods.js";
 import { GRATE } from "../grates.js";
 import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
 import { STATUS_KINDS, meterFrac } from "../status.js";
-import { buildElements, HOLE_CORE } from "../combat.js";
+import { buildElements, HOLE_CORE, RIFT_COLOUR, RUSH_COLOUR } from "../combat.js";
 import { PROP_DEFS } from "../props.js";
 import { BOSS_LAYERS, ALL_BOSS_LAYERS, EPITHETS, bossForDay } from "../bosses.js";
 import { STRAIN_NAMES } from "../ui/result.js";
@@ -1756,6 +1756,44 @@ export function drawFrenzy(ctx, world) {
   ctx.restore();
 }
 
+// Rewind Rift and Bloodrush (art hooks fx/rift_portal, fx/recall_ghost, fx/rush_ready). Placeholder shapes:
+// - the rift: a turning ring where the dash began, its rim counting down the window, and a faint dashed line along the path the recall will retrace;
+// - the recall: a bright line along the path still to rewind and fading ghost circles behind the diver (Tracer's Recall, not a snap);
+// - Bloodrush ready: a red ring round the diver for the refreshed dash, with one pip per refresh used in this chain.
+export function drawDashMythics(ctx, world) {
+  const p = world.player, rift = world.rift, rec = world.recall;
+  ctx.save();
+  if (rift) {
+    const left = Math.max(0, (rift.until - world.t) / getAugment("rewind-rift").hooks[0].window);
+    ctx.globalAlpha = 0.35; ctx.strokeStyle = RIFT_COLOUR; ctx.lineWidth = 1.5; ctx.setLineDash([3, 5]);
+    ctx.beginPath(); rift.path.forEach((q, i) => ctx[i ? "lineTo" : "moveTo"](q.x, q.y)); ctx.lineTo(p.x, p.y); ctx.stroke();
+    ctx.setLineDash([6, 4]); ctx.lineDashOffset = -world.t * 40;
+    ctx.globalAlpha = 0.9; ctx.lineWidth = 2.5; circle(ctx, rift.x, rift.y, 12); ctx.stroke();
+    ctx.setLineDash([]); ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(rift.x, rift.y, 17, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); ctx.stroke();
+  }
+  if (rec) {
+    const u = rec.t / RECALL_TIME;
+    ctx.globalAlpha = 0.8; ctx.strokeStyle = RIFT_COLOUR; ctx.lineWidth = 4; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(p.x, p.y);
+    for (let i = rec.path.length - 1; i >= 0 && rec.lens[i] > u * rec.total; i--) ctx.lineTo(rec.path[i].x, rec.path[i].y);
+    ctx.stroke();
+    for (let k = 1; k <= 5; k++) { // ghosts trail back along the stretch already rewound
+      const at = Math.max(0, u * rec.total - k * 14);
+      let i = 1; while (i < rec.path.length - 1 && rec.lens[i] < at) i++;
+      const q = rec.path[i - 1];
+      ctx.globalAlpha = 0.5 - k * 0.08; ctx.fillStyle = RIFT_COLOUR; circle(ctx, q.x, q.y - 4, 9); ctx.fill();
+    }
+  }
+  if (world.rushReady && world.t <= world.rushUntil) {
+    const beat = 1 + 0.15 * Math.sin(world.t * 20);
+    ctx.globalAlpha = 0.9; ctx.strokeStyle = RUSH_COLOUR; ctx.lineWidth = 2.5; circle(ctx, p.x, p.y - 4, 22 * beat); ctx.stroke();
+    ctx.fillStyle = RUSH_COLOUR;
+    for (let i = 0; i < (world.rushChain ?? 0); i++) { ctx.fillRect(p.x - 14 + i * 6, p.y - 34, 4, 4); }
+  }
+  ctx.restore();
+}
+
 // Beefcake Gland's bubble (design 2026-11-01 §12.4): a soft ring around the diver while it is up; while it regrows, a thin
 // arc fills back toward a full ring, so the player can see it coming back.
 const BUBBLE_SHEET = "vfx/bubble"; // art hook (docs/ART-HOOKS.md)
@@ -2268,6 +2306,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   drawBubble(ctx, world);
   drawFury(ctx, world);
   drawFrenzy(ctx, world);
+  drawDashMythics(ctx, world);
   if (fx) fxDraw(ctx, fx, world, "over");
   if (pool) pool.draw(ctx);
   ctx.restore();

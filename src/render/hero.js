@@ -33,6 +33,8 @@ export const AUGMENT_SLOTS = {
   "meltdown-core": "aura",
   "beefcake-gland": "back",
   "fizzy-legs": "legs",
+  "rewind-rift": "legs", // art hook hero/piece_rewind-rift: a cracked clock dial strapped to a boot
+  "bloodrush": "aura", // art hook hero/piece_bloodrush: red streaks off the shoulders
   "daisy-zapper": "armR",
   "needle-nose": "helmet",
   "boing-bullets": "armR",

@@ -1,6 +1,6 @@
 import { getAugment, levelFactor, baseStats } from "../augments.js";
-import { healGap, CHAIN_RANGE, TRAIL_RADIUS, SPREAD_RANGE, AOE_HOOK, CHAIN_PROC, BLACK_HOLE_CAP, LAYER_STRONG } from "../combat.js";
-import { SHIELD_REGROW } from "../world.js";
+import { healGap, CHAIN_RANGE, TRAIL_RADIUS, SPREAD_RANGE, AOE_HOOK, CHAIN_PROC, BLACK_HOLE_CAP, LAYER_STRONG, RUSH_WINDOW } from "../combat.js";
+import { SHIELD_REGROW, RECALL_TIME, RIFT_REACH } from "../world.js";
 import { STATUS, BASE_THRESHOLD } from "../status.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENTS, LAYERS, calculateDamage } from "../elements.js";
 
@@ -182,6 +182,14 @@ export const AUGMENT_COPY = {
     headline: "Dash To Leave Three Clones",
     flavor: "Three additional signatures appeared on the attendance sheet.",
   },
+  "rewind-rift": {
+    headline: "Dash Again To Rewind",
+    flavor: "The subject was logged leaving the room twice and entering it once.",
+  },
+  "bloodrush": {
+    headline: "Dash Kills Refresh Your Dash",
+    flavor: "Corridor cleaning has been rescheduled indefinitely.",
+  },
   "immortal-meat-pact": {
     headline: "Fight For Your Life",
     flavor: "The tissue sample requires its own shipping pallet.",
@@ -223,6 +231,8 @@ const HOOK_FORMAT = {
   blackHole: (h) => [`${Math.round(h.chance * 100)}% of kills open a black hole for `, pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
   shockwave: (h) => ["Dashing sends a shockwave for ", pctOf((f) => h.dmgMult * f), " damage"],
   clones: (h) => ["Dashing leaves ", num(() => h.n, plural("clone", "clones")), ...power],
+  rift: (h) => [`Dash again within ${h.window}s to rewind along your path, cutting foes for `, pctOf((f) => h.dmgMult * f), " damage"],
+  bloodrush: (h) => ["Dashing cuts foes for ", pctOf((f) => h.dmgMult * f), ` damage; a dash kill refreshes your dash, ${h.chain} in a row`],
   trail: (h) => ["Dashing leaves a burning streak for ", pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
   dashRupture: (h) => ["Dashing through foes builds ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), " rupture"), " on each one"],
   build: (h) => ["Hits build ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), ` ${h.status}`)], // what a full meter does: statLines
@@ -294,6 +304,8 @@ const HOOK_STATS = {
   spray: (h) => [`Radius ${h.radius}`, "One splash per rupture"],
   expose: (h) => [`Lasts ${h.dur}s`, "Every source of damage"],
   dashRupture: () => ["Once per foe per dash", `Every dash (cooldown ${DASH_CD}s)`],
+  rift: () => [`The rewind takes ${RECALL_TIME}s and can't be hurt`, `Cuts ${RIFT_REACH} past the diver either side`, "A new rift opens with every plain dash"],
+  bloodrush: (h) => [`Use a refreshed dash within ${RUSH_WINDOW}s`, `Aimed near a foe within ${h.snap}, the dash bends to it`, "Cutting a boss ends the chain"],
 };
 const strongLayer = (el) => Object.values(LAYERS).find((layer) => calculateDamage(el, layer, 1).isStrong);
 
