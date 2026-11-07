@@ -2,7 +2,7 @@
 // enemy jumped around as darts knocked it about, and near the top it flipped between above and below every frame.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { placeNote, NOTE_EASE } from "../src/ui/tutorial-notes.js";
+import { placeNote, NOTE_EASE, stripSlot } from "../src/ui/tutorial-notes.js";
 
 const VW = 375, H = 50;
 
@@ -39,4 +39,11 @@ test("the radio is labelled and the skip button is plain", async () => {
   assert.ok(src.includes("VEY · CH 16"));
   assert.ok(src.includes('"skip"'));
   for (const gone of ["skip orientation", "START TODAY'S DIVE", "Gochi Hand"]) assert.ok(!src.includes(gone), gone);
+});
+
+test("the radio strip: top on the arena, low on the pick screen, above skip for the door and the end", () => {
+  for (const id of ["swim", "enemy", "dash", "hearts", "pod"]) assert.equal(stripSlot({ id }), "top");
+  assert.equal(stripSlot({ id: "pick" }), "pick");
+  assert.equal(stripSlot({ id: "door" }), "low");
+  assert.equal(stripSlot({ id: "end" }), "low");
 });

@@ -248,7 +248,7 @@ function sync() {
   } else if (shown === "finalChoice") {
     screen = showFinalChoice(ui, (cont) => { game.chooseEndless(cont); sync(); }, { time: game.world.clearTime });
   } else if (shown === "intro") {
-    introDone = true; notes?.destroy(); notes = null;
+    notes?.destroy(); notes = null;
     const picks = game.world.pickLog.filter((e) => e.source === "pod" && e.pick).length;
     screen = showIntroReport(ui, introReportModel({ subject: lab.getProfile().subject, dive: diveNumber(boardDayKey(new Date())), reachedDeck: tut.reachedDeck, picks }), { onDive: finishTutorial });
   } else if (shown === "result") {
@@ -395,7 +395,7 @@ requestAnimationFrame(musicTick);
 function frame(dt) {
   music.update(dt);
   const w = game.world;
-  if (!w || introDone) return;
+  if (!w || shown === "intro") return;
   if (fxFor !== w) {
     freeze = { until: 0, lastAt: -1 };
     shake = null; lastHurtT = w.lastHurtT; lastCritShakeAt = -Infinity; lastShotN = w.shotN;
@@ -404,7 +404,7 @@ function frame(dt) {
     cueMemo = {};
   }
   const now = performance.now() / 1000;
-  if (tut && dt > 0) {
+  if (tut && dt > 0) { // the script runs before the step, in every state (it watches pick and reel too)
     const was = tut.beat;
     tut = tutorialTick(tut, game, dt);
     if (tut.beat !== was) { // the script moved on: the descent overlay follows its beat, and the pod hint is taught for good
@@ -412,7 +412,6 @@ function frame(dt) {
       if (tut.beat === "pod") lab.markHint("pod");
     }
   }
-  // the script runs before the step, in every state (it watches pick and reel too)
   if (dt > 0 && (sim || now >= freeze.until) && (game.state === "fight" || game.state === "endless")) game.step(dt, readInput());
   else if (dt > 0 && game.state === "dying") game.step(dt, null);
   if (game.state === "dying") deathBeat(w);

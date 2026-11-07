@@ -7,6 +7,8 @@ const CSS = `
 .tn{position:fixed;inset:0;pointer-events:none;z-index:50}
 .tn-radio{position:absolute;left:16px;right:16px;top:calc(64px + env(safe-area-inset-top,0px));box-sizing:border-box;padding:8px 10px;
   background:#07060F;border:2px solid #1D4A31;box-shadow:4px 4px 0 #0B0A1F}
+.tn-radio.pick{top:auto;bottom:calc(190px + env(safe-area-inset-bottom,0px))}
+.tn-radio.low{top:auto;bottom:calc(64px + env(safe-area-inset-bottom,0px))}
 .tn-label{font:16px VT323,monospace;color:#2F9E5C;letter-spacing:1px}
 .tn-text{font:22px/1.1 VT323,monospace;color:#5BE38A}
 .tn-ring{position:absolute;width:52px;height:52px;margin:-26px 0 0 -26px;border:3px solid #F4E04D;border-radius:50%;box-sizing:border-box;animation:tn-pulse 1.2s ease-in-out infinite}
@@ -28,6 +30,9 @@ export function placeNote(prev, n, pos, h, vw) {
   if (!prev || prev.id !== n.id) return { id: n.id, x: pos.x, y: pos.y, below: !!n.below || pos.y - 46 - h < 12 };
   return { id: n.id, x: prev.x + (pos.x - prev.x) * NOTE_EASE, y: prev.y + (pos.y - prev.y) * NOTE_EASE, below: prev.below };
 }
+
+// Where the radio strip sits: the top for notes on the arena, low on the pick screen (clear of the cards and the build strip) and above skip for the door and the end.
+export const stripSlot = (n) => n.id === "pick" ? "pick" : n.id === "door" || n.id === "end" ? "low" : "top";
 
 let styled = false;
 function ensureCss() {
@@ -51,6 +56,7 @@ export function showTutorialNotes(root, { onSkip }) {
     update(n, pos) {
       if (n.id !== shownId) { shownId = n.id; text.textContent = n.text; }
       radio.style.display = n.text ? "" : "none";
+      radio.className = `tn-radio ${stripSlot(n)}`;
       zone.style.display = n.dashZone ? "" : "none";
       ring.style.display = pos ? "" : "none";
       if (!pos) { placed = null; return; }

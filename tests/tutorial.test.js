@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createGame } from "../src/game.js";
 import { createStorage } from "../src/storage.js";
-import { VIEW } from "../src/world.js";
+import { ARENA, VIEW } from "../src/world.js";
 import { BEATS, VEY_LINES, DESCENT_S, DOOR_S, DOOR_AT, HORDE_MAX_S, TUTORIAL_KEY, noteFor, startTutorial, tutorialTick } from "../src/tutorial.js";
 
 const DT = 1 / 30;
@@ -136,6 +136,8 @@ test("the descent clears the field and lands on deck 6", () => {
   assert.equal(w.enemies.length, 0);
   assert.equal(w.artTier, 6);
   assert.deepEqual(w.introDoor, DOOR_AT);
+  assert.deepEqual([w.player.x, w.player.y], [ARENA.w / 2, 420], "lands framing the door below the HUD");
+  assert.equal(w.hold, true);
   assert.equal(s.tut.reachedDeck, 6);
   assert.equal(w.tier, tier);
 });

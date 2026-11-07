@@ -11,7 +11,7 @@ import { podOffers } from "./offers.js";
 export const TUTORIAL_KEY = "2000-06-01"; // before every daily dive and outside the practice range (2001-2019)
 export const BEATS = ["swim", "enemy", "dash", "hearts", "pod", "pick", "descent", "door", "horde", "end"];
 export const DESCENT_S = 2.5, DOOR_S = 3, HORDE_WAVE_S = 2.5, HORDE_RING_S = 24, HORDE_MAX_S = 30;
-export const DOOR_AT = { x: ARENA.w / 2, y: 120 };
+export const DOOR_AT = { x: ARENA.w / 2, y: 300 };
 const SWIM_PX = 40, HEARTS_S = 4, MIN_HEARTS = 2, RING_N = 16, RING_R = 120;
 
 export const VEY_LINES = {
@@ -96,7 +96,7 @@ export function tutorialTick(tut, game, dt) {
     case "descent":
       if (tut.t < DESCENT_S) return tut;
       w.artTier = 6; w.introDoor = { ...DOOR_AT };
-      p.x = ARENA.w / 2; p.y = ARENA.h - 200;
+      p.x = ARENA.w / 2; p.y = 420;
       return enter(tut, "door", { reachedDeck: 6 });
     case "door":
       if (tut.t < DOOR_S) return tut;
