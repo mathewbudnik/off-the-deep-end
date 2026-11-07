@@ -62,3 +62,34 @@ Every visual the code draws as a **placeholder** (simple circles, rings and line
 | `vfx/fx_skid_marks` | Skid Marks thermite scorched floor tread | 32×32 | 16, 16 (centre) | 6 frames at 8 fps | ground zone | active trail | undulating code puddle |
 | `icons/icon_rusty-hook` (+ `toxic-drool`, `plague-pustule`, `popped-rivets`, `meltdown-core`, `barnacle-boots`) | The status items (design 2026-11-02 V2, V2b): rupture starter, toxin starter, spreader, rivet splash, exposure payoff, dash rupture | 32×32 (item revamp: docs/2026-11-02-item-art-revamp.md) | centre | 1 | the card tile | static | two-letter initials on the rarity tile (RH, TD, PP, PR, MC, BB) |
 | (none: stays code-drawn) | Status meters, only under the auto-aim target and the boss (Elden Ring lock-on): blood red for rupture, Radiation green for toxin, filling as hits build up. Other poisoned enemies pulse green on their own sprite instead | n/a | n/a | n/a | under the enemy | per status with buildup | thin bars with an ink back. A trigger draws a jagged ring in the same colour. Code-drawn on purpose: the bar must match the real meter. |
+
+## Mythic hooks
+
+Specs and concepts are in `docs/2026-11-07-art-brief-mythics.md`.
+
+**How they work:**
+- **One-shot sheets** are pushed by the sim as `world.events.mythic` and played by `render/fx.js` through `render/mythic-fx.js`. A one-shot plays once and holds its last frame until it ends.
+  - Without a sprite, each lasts the time listed; with one, frames ÷ fps.
+- **Looping sheets** are drawn by `render/draw.js`.
+- **At 2×** means the sheet is authored at 1 art px per world unit and drawn at twice that size.
+
+| Sheet | What it is | Frame size | Anchor | Frames | Drawn at | States | Placeholder today |
+|---|---|---|---|---|---|---|---|
+| `fx/gut_vortex_s` (+ `_m`, `_l`) | Black Hole Burps' hole, by its live radius: s up to 60, m up to 90, l beyond | 96×96, 160×160, 224×224, all at 2× | centre | 8 at 12, 10 and 8 fps, looping | the hole's centre | growing | `world/fx_black_hole` scaled to the real radius, or the code swirl. The dashed core ring stays code-drawn. |
+| `fx/vortex_held` | A foe held in the core: streaks pulled toward the centre | 32×32 | centre | 4 at 12 fps, looping | the foe, turned toward the hole | while held | three violet streaks |
+| `fx/gut_vortex_open` (+ `_close`) | The hole opening on a kill; the collapse and burp at the end | 80×80 and 224×224, at 2× | centre | 5 at 15 fps; 6 at 12 fps, once | the hole's centre | open, close | a growing violet ring; a shrinking void, then a ring |
+| `vfx/meat_frenzy` | Meat Pact's Fight For Your Life aura: the heartbeat on frame 0 lands on each regen tick | 104×104 | 52, 52 | 12 at 12 fps, looping | 4 units above the diver's centre | the whole 5 s | a pulsing red disc. The countdown arc and the words stay code-drawn. |
+| `fx/frenzy_trigger` (+ `_heal`, `_end`) | Death denied; a heart regrown; the tendrils pulling back in | 160×160; 32×32; 104×104 | centre | 8 at 16 fps; 5 at 15 fps; 6 at 12 fps, once | the diver | trigger, each heal, end | red rings; two red dots rising |
+| `ui/pact_pip` | A Meat Pact save on the HUD, after the hearts | 12×12 | centre | 2 (0 a full seal, 1 a broken one) | the HUD | per save | red squares, grey once spent |
+| `fx/echo_hit` | Echo of Violence's second strike | 32×32 | centre | 5 at 20 fps, once (at most once per foe per 0.15 s) | the foe | each echo hit | two violet rings, offset |
+| `fx/echo_trail` | The ghost dart one length behind the real one | 16×8 | 12, 4 (the tip) | 3 at 20 fps, looping | along the dart | in flight | a faded copy of the dart |
+| `fx/midas_burst` (+ `fx/midas_coin`) | Midas Apocalypse's kill: gold flash and shatter; coins scattered from it | 112×112 at 2×; 8×8 | centre | 7 at 14 fps, once; 4 at 16 fps for 0.6 s | the kill | each kill | a gold disc and ring; spinning gold bars. The blast ring stays code-drawn. |
+| `hero/shadow_clone_idle` (+ `_fire`) | Shadow Legion's clone; the fire sheet plays after each shot | 64×64 | 32, 60 (feet) | 6 at 8 fps, looping; 3 at 18 fps, once | the clone | idle, firing | the cyan hologram diver. The laser tracer stays code-drawn. |
+| `fx/clone_rise` (+ `fx/clone_fade`) | The clone rising out of a black puddle; unravelling into smoke at the end of its 6 s | 64×64 | 32, 60 | 6 at 15 fps; 6 at 12 fps, once | the clone | rise, fade | a growing black ellipse; rising smoke puffs |
+| `vfx/rush_ready` | Bloodrush's refreshed dash waiting (up to 1 s) | 104×104 | 52, 52 | 6 at 12 fps, looping | 4 units above the diver's centre | ready | a pulsing red ring. The chain pips stay code-drawn. |
+| `fx/rush_trail` | Red afterimage behind the dashing diver | 48×48 | 24, 24 | 4 at 20 fps, looping | behind the diver, turned to the dash | dashing | three red streaks |
+| `fx/rush_slash` (+ `fx/rush_refresh`) | The cut on each foe passed; the dash coming back on a kill | 64×24; 64×64 | 32, 12; 32, 32 | 4 at 20 fps; 5 at 20 fps, once | the foe, turned to the dash; the diver | each cut, each refresh | a red crescent; a red ring with sparks |
+| `fx/rift_portal` (+ `fx/rift_open`) | Rewind Rift's rift; it tearing open | 48×48 | 24, 24 | 8 at 10 fps, looping; 5 at 15 fps, once | where the dash began | open, live | an amber dashed ring. The countdown arc and the path preview stay code-drawn. |
+| `fx/recall_ghost` | Ghosts of the diver along the rewound path | 64×64 | 32, 60 | 3 (fade steps, picked by age) | along the path behind the diver | mid recall | fading amber circles. The rewind line stays code-drawn. |
+| `fx/recall_arrive` (+ `fx/recall_cut`) | Landing back in the rift as it snaps shut; a foe cut on the path | 64×64; 32×32 | 32, 32; centre | 6 at 17 fps; 4 at 20 fps, once | the diver; the foe | end of the recall, each cut | a collapsing amber ring; an amber X |
+| `hero/piece_bloodrush`, `hero/piece_rewind-rift`, `icons/icon_bloodrush`, `icons/icon_rewind-rift` | The two new items' hero pieces (aura, legs) and icons | pieces per `art-spec.md` §4; icons 32×32 | per art-spec; centre | 1–2 | the hero slot; the card | static | no piece; the initials BR and RR on the card |

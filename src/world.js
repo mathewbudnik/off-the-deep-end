@@ -35,7 +35,7 @@
 import { ELEMENTS } from "./elements.js";
 import { rngFor } from "./rng.js";
 import { buildStats, getAugment } from "./augments.js";
-import { onDash, onDashThrough, onDashTrailStep, dashesThrough, resolveHit, applyDamage, tickEffects } from "./combat.js";
+import { onDash, onDashThrough, onDashTrailStep, dashesThrough, resolveHit, applyDamage, tickEffects, mythicFx } from "./combat.js";
 import { BASE_SHOT, WEAPONS, composeShotSpec, splitShotSpec, rangeMult } from "./shots.js";
 import { PROP_DEFS, propSchedule } from "./props.js";
 import { podOffers, rewardOffers } from "./offers.js";
@@ -144,7 +144,7 @@ export function createWorld(day, owned, rng) {
     cue: null, bossFall: null, breakFx: null, breakAdds: 0, tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0,
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
-    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [], grate: [] },
+    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [], grate: [], mythic: [] },
     vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, frenzyT: 0, frenzyRegen: 0, pactUsed: 0, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null,
     nextId: 1, spawnAcc: 0, lungerAcc: 0, specialAcc: 0, fireT: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
@@ -420,7 +420,7 @@ function movePlayer(world, dt, input) {
     p.y = Math.min(ARENA.h, Math.max(0, p.y + M.sin(vent.dir) * CHALLENGE_DEFS.vent.push * dt));
   }
   world.dashLeft = Math.max(0, world.dashLeft - dt);
-  if (world.recall && world.recall.t >= RECALL_TIME) { world.recall = null; world.dashLeft = 0; } // after the sweep above, so the last stretch still cuts; no stray dash frame
+  if (world.recall && world.recall.t >= RECALL_TIME) { world.recall = null; world.dashLeft = 0; mythicFx(world, "fx/recall_arrive", p.x, p.y); } // after the sweep above, so the last stretch still cuts; no stray dash frame
 }
 
 function moveEnemies(world, dt) {
@@ -581,15 +581,17 @@ function startFrenzy(world) {
   world.player.hp = 1;
   world.frenzyT = fr.dur; world.frenzyRegen = 0;
   world.iframes = Math.max(world.iframes, fr.dur);
-  world.events.blasts.push({ kind: "shock", x: world.player.x, y: world.player.y, r: 90, colour: FRENZY_COLOUR });
+  mythicFx(world, "fx/frenzy_trigger", world.player.x, world.player.y);
   world.events.hint.push("frenzy");
 }
 function tickFrenzy(world, dt) {
   if (!(world.frenzyT > 0)) return;
   const fr = getAugment(PACT_ID).frenzy;
+  const p = world.player;
   world.frenzyT = Math.max(0, world.frenzyT - dt);
   world.frenzyRegen += dt;
-  if (world.frenzyRegen >= fr.regenEvery - 1e-9) { world.frenzyRegen -= fr.regenEvery; healPlayer(world, 1); }
+  if (world.frenzyRegen >= fr.regenEvery - 1e-9) { world.frenzyRegen -= fr.regenEvery; if (healPlayer(world, 1) > 0) mythicFx(world, "fx/frenzy_heal", p.x, p.y); }
+  if (world.frenzyT === 0) mythicFx(world, "fx/frenzy_end", p.x, p.y);
 }
 
 // A hit costs whole hearts and starts HURT_IFRAMES, so at most one hit lands per window. `from` ({x,y} or null) is the attacker, for the push.
@@ -847,6 +849,7 @@ function stepAllies(world, dt) {
     if (!target) continue;
     a.fireT -= rateInterval;
     if (isClone) {
+      a.firedT = world.t; // drawing only: Shadow Legion's fire sheet (hero/shadow_clone_fire)
       // Visceral holographic laser tracer beam + muzzle flash
       world.events.blasts?.push({ kind: "arc", x: a.x, y: a.y - 12, x2: target.x, y2: target.y, colour: "#7FE6FF" });
       world.events.blasts?.push({ kind: "shock", x: a.x, y: a.y - 12, r: 8, colour: "#7FE6FF" });
@@ -1000,7 +1003,7 @@ function advance(world, dt, input) {
 
   const d = world.events.damage;
   if (d.length > EVENT_CAP) d.splice(0, d.length - EVENT_CAP);
-  for (const l of [world.events.kills, world.events.dash, world.events.layerBreak, world.events.heal, world.events.hurt, world.events.hint, world.events.blasts, world.events.props, world.events.pod, world.events.grate]) if (l.length > EVENT_CAP_SMALL) l.splice(0, l.length - EVENT_CAP_SMALL);
+  for (const l of [world.events.kills, world.events.dash, world.events.layerBreak, world.events.heal, world.events.hurt, world.events.hint, world.events.blasts, world.events.props, world.events.pod, world.events.grate, world.events.mythic]) if (l.length > EVENT_CAP_SMALL) l.splice(0, l.length - EVENT_CAP_SMALL);
   if (world.killLog.length > KILL_LOG_CAP) world.killLog.splice(0, world.killLog.length - KILL_LOG_CAP);
   if (world.player.hp <= 0) { world.player.hp = 0; world.cue = null; world.state = "dead"; return; } // dead always wins over a cue started this frame
   const bossDown = world.bossSpawned && !world.enemies.some((e) => e.type === "boss");

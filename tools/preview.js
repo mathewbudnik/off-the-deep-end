@@ -2,7 +2,9 @@
 // own code. A hook shows its placeholder until its sheet is in assets/manifest.json, then the sprite. Add a row per new hook.
 import { loadAssets, getSheet, drawSprite } from "../src/render/assets.js";
 import { frameAt } from "../src/render/anim.js";
-import { drawBubble, drawFury, drawTentacles, drawWarden, drawLens, drawEnemy } from "../src/render/draw.js";
+import { drawBubble, drawFury, drawTentacles, drawWarden, drawLens, drawEnemy, drawEffects, drawFrenzy, drawDashMythics, pactPipsAt } from "../src/render/draw.js";
+import { SHOTS, drawShot, shotLife, drawLoop } from "../src/render/mythic-fx.js";
+import { PALETTE } from "../src/render/palette.js";
 import { TENTACLE } from "../src/tentacles.js";
 import { WARDEN } from "../src/warden.js";
 import { LENS } from "../src/lens.js";
@@ -13,6 +15,7 @@ import { createWorld } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
 
+const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }; // the swarmer rows' shadow (was undefined, which stopped the board's frame loop)
 const ZOOM = 2, SIZE = 132; // world units drawn 2x on a 132 px tile: 66 world units across (the bubble is 50)
 
 // A quiet world around the diver for a state to tweak.
@@ -23,7 +26,65 @@ function world(owned) {
   return w;
 }
 
+// Mythic hooks (docs/2026-11-07-art-brief-mythics.md). A one-shot replays every life + 0.4 s.
+const replay = (ctx, sheet, w, extra = {}) => { const life = shotLife(sheet), age = w.t % (life + 0.4); if (age < life) drawShot(ctx, { sheet, x: w.player.x, y: w.player.y, age, life, ...extra }); };
+const shot = (sheet, title, spec, { zoom, extra, under } = {}) => ({
+  sheet, title, spec, zoom, owned: [],
+  states: [{ label: SHOTS[sheet].x2 ? "plays once (drawn 2x)" : "plays once" }],
+  draw: (ctx, w) => { under?.(ctx, w); replay(ctx, sheet, w, extra); },
+});
+const hole = (r) => (w) => { w.effects = [{ kind: "blackHole", x: w.player.x, y: w.player.y, radius: r, coreMult: 5, life: 1 }]; };
+const MYTHIC_HOOKS = [
+  { sheet: "fx/gut_vortex_s", title: "Black Hole Burps: vortex, small", spec: "96×96 at 2× · centre · 8 @ 12 loop · drawn for radius 45", zoom: 0.9, owned: [], states: [{ label: "radius 45", set: hole(45) }], draw: (ctx, w) => drawEffects(ctx, w) },
+  { sheet: "fx/gut_vortex_m", title: "Black Hole Burps: vortex, mid", spec: "160×160 at 2× · centre · 8 @ 10 loop · drawn for radius 75", zoom: 0.55, owned: [], states: [{ label: "radius 75", set: hole(75) }], draw: (ctx, w) => drawEffects(ctx, w) },
+  { sheet: "fx/gut_vortex_l", title: "Black Hole Burps: vortex, full", spec: "224×224 at 2× · centre · 8 @ 8 loop · drawn for radius 110", zoom: 0.38, owned: [], states: [{ label: "radius 110", set: hole(110) }], draw: (ctx, w) => drawEffects(ctx, w) },
+  { sheet: "fx/vortex_held", title: "Black Hole Burps: a held foe", spec: "32×32 · centre · 4 @ 12 loop · turned toward the hole", zoom: 1.6, owned: [],
+    states: [{ label: "held in the core", set: (w) => { hole(60)(w); w.enemies = [{ id: 1, type: "swarmer", x: w.player.x + 12, y: w.player.y, radius: 10, hp: 1, maxHp: 1, status: {} }]; } }],
+    draw: (ctx, w) => { drawEffects(ctx, w); for (const e of w.enemies) drawEnemy(ctx, w, e); } },
+  shot("fx/gut_vortex_open", "Black Hole Burps: opens", "80×80 at 2× · centre · 5 @ 15 once", { zoom: 1.6 }),
+  shot("fx/gut_vortex_close", "Black Hole Burps: collapses", "224×224 at 2× · centre · 6 @ 12 once", { zoom: 0.38, extra: { r: 110 } }),
+  { sheet: "vfx/meat_frenzy", title: "Meat Pact: Fight For Your Life aura", spec: "104×104 · 52,52 · 12 @ 12 loop · heartbeat on frame 0", owned: [["immortal-meat-pact", 1]],
+    states: [{ label: "5 s left", set: (w) => { w.frenzyT = 4.99; } }, { label: "1 s left", set: (w) => { w.frenzyT = 1; } }],
+    draw: (ctx, w) => { drawHero(ctx, w); drawFrenzy(ctx, w); } },
+  shot("fx/frenzy_trigger", "Meat Pact: death denied", "160×160 · centre · 8 @ 16 once", { zoom: 0.8 }),
+  shot("fx/frenzy_heal", "Meat Pact: a heart regrown", "32×32 · centre, 14 over the head · 5 @ 15 once", { under: (ctx, w) => drawHero(ctx, w) }),
+  shot("fx/frenzy_end", "Meat Pact: frenzy ends", "104×104 · 52,52 · 6 @ 12 once", { under: (ctx, w) => drawHero(ctx, w) }),
+  { sheet: "ui/pact_pip", title: "Meat Pact: saves on the HUD", spec: "12×12 · centre · frame 0 full, 1 spent", zoom: 3, owned: [["immortal-meat-pact", 3]],
+    states: [{ label: "3 saves", set: (w) => { w.pactUsed = 0; } }, { label: "1 spent", set: (w) => { w.pactUsed = 1; } }, { label: "all spent", set: (w) => { w.pactUsed = 3; } }],
+    draw: (ctx, w) => pactPipsAt(ctx, w, w.player.x - 12, w.player.y) },
+  shot("fx/echo_hit", "Echo of Violence: the echo strike", "32×32 · centre · 5 @ 20 once", { zoom: 3 }),
+  { sheet: "fx/echo_trail", title: "Echo of Violence: ghost dart", spec: "16×8 · 12,4 (tip) · 3 @ 20 loop · one dart length behind the real dart", zoom: 4, owned: [],
+    states: [{ label: "in flight" }],
+    draw: (ctx, w) => { if (!drawLoop(ctx, "fx/echo_trail", w.player.x, w.player.y, w.t)) { ctx.globalAlpha = 0.35; ctx.fillStyle = "#C06BFF"; ctx.beginPath(); ctx.arc(w.player.x, w.player.y, 3, 0, Math.PI * 2); ctx.fill(); } } },
+  shot("fx/midas_burst", "Midas Apocalypse: gold burst", "112×112 at 2× · centre · 7 @ 14 once", { zoom: 0.6, extra: { r: 52 } }),
+  shot("fx/midas_coin", "Midas Apocalypse: coin", "8×8 · centre · 4 @ 16 loop for 0.6 s", { zoom: 5 }),
+  { sheet: "hero/shadow_clone_idle", title: "Shadow Legion: clone", spec: "64×64 · 32,60 (feet) · 6 @ 8 loop (+ _fire 3 @ 18 once per shot)", owned: [],
+    states: [{ label: "idle", set: (w) => { w.effects = [{ kind: "clone", x: w.player.x, y: w.player.y + 14, life: 1, cloneId: 0 }]; } },
+      { label: "firing", set: (w) => { w.effects = [{ kind: "clone", x: w.player.x, y: w.player.y + 14, life: 1, cloneId: 0, firing: true }]; } }],
+    draw: (ctx, w) => { for (const fx of w.effects) if (fx.firing) fx.firedT = w.t - (w.t % 0.5); drawEffects(ctx, w); } },
+  shot("fx/clone_rise", "Shadow Legion: clone rises", "64×64 · 32,60 · 6 @ 15 once"),
+  shot("fx/clone_fade", "Shadow Legion: clone fades", "64×64 · 32,60 · 6 @ 12 once"),
+  { sheet: "vfx/rush_ready", title: "Bloodrush: refreshed dash waiting", spec: "104×104 · 52,52 · 6 @ 12 loop · up to 1 s; pips stay code-drawn", owned: [["bloodrush", 1]],
+    states: [{ label: "chain 1", set: (w) => { Object.assign(w, { rushReady: true, rushUntil: Infinity, rushChain: 1 }); } }, { label: "chain 4", set: (w) => { Object.assign(w, { rushReady: true, rushUntil: Infinity, rushChain: 4 }); } }],
+    draw: (ctx, w) => { drawHero(ctx, w); drawDashMythics(ctx, w); } },
+  { sheet: "fx/rush_trail", title: "Bloodrush: dash trail", spec: "48×48 · 24,24 · 4 @ 20 loop · behind the diver, turned to the dash", owned: [["bloodrush", 1]],
+    states: [{ label: "dashing right", set: (w) => { w.moveFacing = [1, 0]; } }, { label: "dashing up", set: (w) => { w.moveFacing = [0, -1]; } }],
+    draw: (ctx, w) => { w.dashLeft = 0.1; drawHero(ctx, w); drawDashMythics(ctx, w); } },
+  shot("fx/rush_slash", "Bloodrush: the cut", "64×24 · 32,12 · 4 @ 20 once · turned to the dash", { zoom: 2.5, extra: { angle: 0 } }),
+  shot("fx/rush_refresh", "Bloodrush: dash refreshed", "64×64 · 32,32 · 5 @ 20 once", { under: (ctx, w) => drawHero(ctx, w) }),
+  { sheet: "fx/rift_portal", title: "Rewind Rift: the rift", spec: "48×48 · 24,24 · 8 @ 10 loop · countdown arc and path stay code-drawn", zoom: 1.5, owned: [["rewind-rift", 1]],
+    states: [{ label: "just opened", set: (w) => { w.rift = { x: w.player.x - 20, y: w.player.y, until: 1e9, path: [{ x: w.player.x - 20, y: w.player.y }, { x: w.player.x, y: w.player.y }] }; } }],
+    draw: (ctx, w) => { drawDashMythics(ctx, w); drawHero(ctx, w); } },
+  { sheet: "fx/recall_ghost", title: "Rewind Rift: recall ghosts", spec: "64×64 · 32,60 · 3 fade steps (frame by age)", zoom: 1.2, owned: [["rewind-rift", 1]],
+    states: [{ label: "mid recall", set: (w) => { const p = w.player; w.recall = { path: [{ x: p.x + 40, y: p.y }, { x: p.x - 40, y: p.y }], lens: [0, 80], total: 80, t: 0.2 }; } }],
+    draw: (ctx, w) => { w.recall.t = (w.t % 0.35); drawDashMythics(ctx, w); } },
+  shot("fx/rift_open", "Rewind Rift: opens", "48×48 · 24,24 · 5 @ 15 once", { zoom: 3 }),
+  shot("fx/recall_arrive", "Rewind Rift: recall lands", "64×64 · 32,32 · 6 @ 17 once"),
+  shot("fx/recall_cut", "Rewind Rift: a foe cut", "32×32 · centre · 4 @ 20 once", { zoom: 3 }),
+];
+
 const HOOKS = [
+  ...MYTHIC_HOOKS,
   {
     sheet: "vfx/bubble", title: "Beefcake bubble", spec: "104×104 · anchor 52,52 · looping ~6 fps · 4 units above the diver's centre",
     owned: [["beefcake-gland", 1]],

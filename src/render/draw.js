@@ -16,6 +16,7 @@ import { GRATE } from "../grates.js";
 import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
 import { STATUS_KINDS, meterFrac } from "../status.js";
 import { buildElements, HOLE_CORE, RIFT_COLOUR, RUSH_COLOUR } from "../combat.js";
+import { drawLoop, vortexStage } from "./mythic-fx.js";
 import { PROP_DEFS } from "../props.js";
 import { BOSS_LAYERS, ALL_BOSS_LAYERS, EPITHETS, bossForDay } from "../bosses.js";
 import { STRAIN_NAMES } from "../ui/result.js";
@@ -107,10 +108,11 @@ export function challengeHudText(world) {
   return { title: def.label, goal: def.goal, progressText, reward: c.reward, ring: Math.min(1, Math.max(0, ring)), timeLeft: Math.max(0, timeLeft) };
 }
 
-function drawEffects(ctx, world) {
+export function drawEffects(ctx, world) {
   for (const fx of world.effects) {
     if (fx.kind === "clone") {
       const x = fx.x, y = fx.y;
+      if (drawShadowClone(ctx, world, fx)) continue; // Shadow Legion's own clone sheets (art brief §3.5); the hologram below is the placeholder
       
       // 1. Holographic Floor Projector Disc & Emitter Brackets
       ctx.save();
@@ -177,8 +179,9 @@ function drawEffects(ctx, world) {
     } else if (fx.kind === "blackHole") {
       const shHole = getSheet("world/fx_black_hole") ?? getSheet("vfx/fx_black_hole");
       const r = fx.radius || 40;
-      if (shHole) {
-        const scale = Math.min(fx.grow ? 4 : 1.5, Math.max(0.6, (r * 2.0) / (shHole.frameW || 64))); // a growing hole (Burps) grows on screen too
+      if (fx.coreMult && drawLoop(ctx, vortexStage(r), fx.x, fx.y, world.t, { scale: 2 })) { // Burps' gut vortex stages (art brief §3.1)
+      } else if (shHole) {
+        const scale = Math.max(0.6, (r * 2) / ((shHole.frameW || 64) * SPRITE_K)); // the swirl spans the hole's real radius (it was drawn at half)
         const name = getSheet("world/fx_black_hole") ? "world/fx_black_hole" : "vfx/fx_black_hole";
         drawSprite(ctx, name, frameAt(shHole, world.t), fx.x, fx.y, { scale });
       } else {
@@ -198,7 +201,8 @@ function drawEffects(ctx, world) {
         ctx.globalAlpha = 0.95; ctx.fillStyle = PALETTE.world.abyss; circle(ctx, fx.x, fx.y, r * 0.28); ctx.fill();
         ctx.globalAlpha = 0.8; ctx.strokeStyle = PALETTE.loot.rare; ctx.lineWidth = 1.5; ctx.stroke();
       }
-      if (fx.coreMult) { // the holding core (art hook fx/black_hole_core): a dashed ring that turns; foes inside are held
+      if (fx.coreMult) drawHeld(ctx, world, fx, r);
+      if (fx.coreMult) { // the holding core: a dashed ring that turns; foes inside are held (code-drawn: it must match the real reach)
         ctx.save(); ctx.setLineDash([5, 5]); ctx.lineDashOffset = -world.t * 30;
         ctx.globalAlpha = 0.85; ctx.strokeStyle = PALETTE.loot.prismatic; ctx.lineWidth = 2;
         circle(ctx, fx.x, fx.y, r * HOLE_CORE); ctx.stroke();
@@ -1740,6 +1744,27 @@ export function drawFury(ctx, world) {
   ctx.restore();
 }
 
+// Shadow Legion's clone (hero/shadow_clone_idle, _fire): the fire sheet plays once after each shot. False until the idle sheet exists.
+function drawShadowClone(ctx, world, fx) {
+  const fire = getSheet("hero/shadow_clone_fire"), since = world.t - (fx.firedT ?? -Infinity);
+  if (!getSheet("hero/shadow_clone_idle")) return false;
+  if (fire && since < fire.frames / (fire.fps || 18)) return drawLoop(ctx, "hero/shadow_clone_fire", fx.x, fx.y, 0, { frame: Math.floor(since * (fire.fps || 18)) });
+  return drawLoop(ctx, "hero/shadow_clone_idle", fx.x, fx.y, world.t + (fx.cloneId || 0) * 0.17);
+}
+
+// A foe held in a Burps hole's core (fx/vortex_held): a few streaks pulled toward the centre.
+function drawHeld(ctx, world, fx, r) {
+  for (const e of world.enemies) {
+    const d = Math.hypot(e.x - fx.x, e.y - fx.y);
+    if (e.dead || e.boss || d > r * HOLE_CORE + (e.radius || 0)) continue;
+    if (drawLoop(ctx, "fx/vortex_held", e.x, e.y, world.t + e.id * 0.13, { angle: Math.atan2(fx.y - e.y, fx.x - e.x) })) continue;
+    ctx.save(); ctx.globalAlpha = 0.7; ctx.strokeStyle = PALETTE.loot.prismatic; ctx.lineWidth = 1;
+    const ux = d > 1 ? (fx.x - e.x) / d : 0, uy = d > 1 ? (fx.y - e.y) / d : 0;
+    for (const off of [-4, 0, 4]) { ctx.beginPath(); ctx.moveTo(e.x - uy * off - ux * 8, e.y + ux * off - uy * 8); ctx.lineTo(e.x - uy * off + ux * 6, e.y + ux * off + uy * 6); ctx.stroke(); }
+    ctx.restore();
+  }
+}
+
 // Immortal Meat Pact's Fight For Your Life (art hook hero/meat_frenzy): a red heartbeat ring around the diver, a countdown arc
 // and the words over its head, for as long as the frenzy lasts.
 export function drawFrenzy(ctx, world) {
@@ -1747,7 +1772,9 @@ export function drawFrenzy(ctx, world) {
   const p = world.player, beat = 1 + 0.12 * Math.max(0, Math.sin(world.t * 12)), cy = p.y - 4;
   const dur = getAugment("immortal-meat-pact").frenzy.dur;
   ctx.save();
-  ctx.globalAlpha = 0.25; ctx.fillStyle = FRENZY_COLOUR; circle(ctx, p.x, cy, 30 * beat); ctx.fill();
+  const aura = getSheet("vfx/meat_frenzy"), elapsed = dur - world.frenzyT; // the heartbeat on frame 0 lands on each regen tick
+  if (aura) drawLoop(ctx, "vfx/meat_frenzy", p.x, cy, 0, { frame: Math.floor(elapsed * (aura.fps || 12)) % aura.frames });
+  else { ctx.globalAlpha = 0.25; ctx.fillStyle = FRENZY_COLOUR; circle(ctx, p.x, cy, 30 * beat); ctx.fill(); }
   ctx.globalAlpha = 0.9; ctx.strokeStyle = FRENZY_COLOUR; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.arc(p.x, cy, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (world.frenzyT / dur)); ctx.stroke();
   ctx.globalAlpha = 1;
@@ -1768,8 +1795,9 @@ export function drawDashMythics(ctx, world) {
     ctx.globalAlpha = 0.35; ctx.strokeStyle = RIFT_COLOUR; ctx.lineWidth = 1.5; ctx.setLineDash([3, 5]);
     ctx.beginPath(); rift.path.forEach((q, i) => ctx[i ? "lineTo" : "moveTo"](q.x, q.y)); ctx.lineTo(p.x, p.y); ctx.stroke();
     ctx.setLineDash([6, 4]); ctx.lineDashOffset = -world.t * 40;
-    ctx.globalAlpha = 0.9; ctx.lineWidth = 2.5; circle(ctx, rift.x, rift.y, 12); ctx.stroke();
-    ctx.setLineDash([]); ctx.lineWidth = 3;
+    ctx.globalAlpha = 0.9; ctx.lineWidth = 2.5;
+    if (!drawLoop(ctx, "fx/rift_portal", rift.x, rift.y, world.t)) { circle(ctx, rift.x, rift.y, 12); ctx.stroke(); }
+    ctx.setLineDash([]); ctx.lineWidth = 3; ctx.globalAlpha = 0.9;
     ctx.beginPath(); ctx.arc(rift.x, rift.y, 17, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); ctx.stroke();
   }
   if (rec) {
@@ -1782,12 +1810,21 @@ export function drawDashMythics(ctx, world) {
       const at = Math.max(0, u * rec.total - k * 14);
       let i = 1; while (i < rec.path.length - 1 && rec.lens[i] < at) i++;
       const q = rec.path[i - 1];
+      if (drawLoop(ctx, "fx/recall_ghost", q.x, q.y, 0, { frame: Math.min(2, Math.floor((k - 1) / 2)) })) continue; // fx/recall_ghost: 3 fade steps by age
       ctx.globalAlpha = 0.5 - k * 0.08; ctx.fillStyle = RIFT_COLOUR; circle(ctx, q.x, q.y - 4, 9); ctx.fill();
+    }
+  }
+  if (world.owned.has("bloodrush") && world.dashLeft > 0 && !rec) { // fx/rush_trail behind the dashing diver
+    const [fx, fy] = world.moveFacing || [0, -1];
+    if (!drawLoop(ctx, "fx/rush_trail", p.x - fx * 10, p.y - 4 - fy * 10, world.t, { angle: Math.atan2(fy, fx) })) {
+      ctx.globalAlpha = 0.6; ctx.strokeStyle = RUSH_COLOUR; ctx.lineWidth = 2;
+      for (const off of [-5, 0, 5]) { ctx.beginPath(); ctx.moveTo(p.x - fy * off - fx * 6, p.y - 4 + fx * off - fy * 6); ctx.lineTo(p.x - fy * off - fx * 26, p.y - 4 + fx * off - fy * 26); ctx.stroke(); }
     }
   }
   if (world.rushReady && world.t <= world.rushUntil) {
     const beat = 1 + 0.15 * Math.sin(world.t * 20);
-    ctx.globalAlpha = 0.9; ctx.strokeStyle = RUSH_COLOUR; ctx.lineWidth = 2.5; circle(ctx, p.x, p.y - 4, 22 * beat); ctx.stroke();
+    ctx.globalAlpha = 0.9; ctx.strokeStyle = RUSH_COLOUR; ctx.lineWidth = 2.5;
+    if (!drawLoop(ctx, "vfx/rush_ready", p.x, p.y - 4, world.t)) { circle(ctx, p.x, p.y - 4, 22 * beat); ctx.stroke(); }
     ctx.fillStyle = RUSH_COLOUR;
     for (let i = 0; i < (world.rushChain ?? 0); i++) { ctx.fillRect(p.x - 14 + i * 6, p.y - 34, 4, 4); }
   }
@@ -1905,6 +1942,21 @@ function drawHeart(ctx, x, y, cell, colour, shine, alpha = 1) {
   ctx.globalAlpha = 1;
 }
 
+// Immortal Meat Pact's saves after the hearts row (ui/pact_pip: frame 0 a full seal, 1 a broken one; placeholder squares).
+export const PACT_PIP = 6;
+const pactPipsWidth = (world) => { const lvl = world.owned.get("immortal-meat-pact") ?? 0; return lvl ? 3 + lvl * (PACT_PIP + 2) : 0; };
+const drawPactPips = (ctx, world, n) => pactPipsAt(ctx, world, heartsEnd(n) + 3, HEARTS_MID + 1);
+// The pips in a row starting at x, centred on y (the preview board draws them on their own).
+export function pactPipsAt(ctx, world, x0, y) {
+  const lvl = world.owned.get("immortal-meat-pact") ?? 0;
+  for (let i = 0; i < lvl; i++) {
+    const x = x0 + i * (PACT_PIP + 2) + PACT_PIP / 2, spent = i < (world.pactUsed ?? 0);
+    if (drawLoop(ctx, "ui/pact_pip", x, y, 0, { frame: spent ? 1 : 0 })) continue;
+    ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - PACT_PIP / 2 - 1, y - PACT_PIP / 2 - 1, PACT_PIP + 2, PACT_PIP + 2);
+    ctx.fillStyle = spent ? PALETTE.heart.empty : FRENZY_COLOUR; ctx.fillRect(x - PACT_PIP / 2, y - PACT_PIP / 2, PACT_PIP, PACT_PIP);
+  }
+}
+
 // The hearts row, the last one beating; then any cracked hearts still flying off their lost slots.
 function drawHearts(ctx, world, fx) {
   const p = world.player, slots = heartSlots(p.hp, p.maxHp), n = slots.length, cell = heartCell(n), step = heartStep(n);
@@ -1913,6 +1965,7 @@ function drawHearts(ctx, world, fx) {
     const size = 7 * cell * beat; // grows around the heart's centre
     drawHeart(ctx, HEARTS_X + i * step - (size - 7 * cell) / 2, heartsTop(n) - (size - 6 * cell) / 2, cell * beat, s === "full" ? PALETTE.heart.full : PALETTE.heart.empty, s === "full");
   });
+  drawPactPips(ctx, world, n);
   for (const h of fx?.hearts ?? []) {
     const k = h.age / h.life;
     const x = HEARTS_X + h.slot * step + h.dx * h.age, y = heartsTop(n) - 40 * h.age + 90 * h.age * h.age;
@@ -2093,7 +2146,7 @@ function drawHud(ctx, world, fx) {
   outlined(ctx, formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), HUD_W / 2, HUD_TEXT_Y, TEXT, 12);
   drawHearts(ctx, world, fx);
   ctx.textAlign = "left"; ctx.textBaseline = "middle"; // the level sits on the hearts' centre line
-  const lvX = heartsEnd(heartSlots(p.hp, p.maxHp).length) + 4, pop = levelPop(world, fx?.t ?? world.t);
+  const lvX = heartsEnd(heartSlots(p.hp, p.maxHp).length) + 4 + pactPipsWidth(world), pop = levelPop(world, fx?.t ?? world.t);
   outlined(ctx, `Lv ${p.level}`, lvX, HEARTS_MID, pop ? PALETTE.hero.hi : TEXT, 12);
   if (pop) { ctx.globalAlpha = 1 - pop.k; outlined(ctx, pop.text, lvX + 30, HEARTS_MID - 6 * pop.k, PALETTE.hero.hi, 12); ctx.globalAlpha = 1; }
   ctx.textBaseline = "top";
@@ -2251,7 +2304,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
       if (sheet) drawSprite(ctx, spriteName, frameAt(sheet, world.t), 0, 0, { scale: (spriteName === "hero/shot_player" ? visual.scale : 1) * power });
       else { ctx.fillStyle = visual.colour; circle(ctx, 0, 0, (q.spec?.width || 6) / 2 * power); ctx.fill(); }
     };
-    if (echo) { ctx.save(); ctx.globalAlpha = ECHO_ALPHA; ctx.translate(-ECHO_GAP * power, 0); body(); ctx.restore(); } // the ghost dart that strikes again
+    if (echo && !drawLoop(ctx, "fx/echo_trail", -ECHO_GAP * power, 0, world.t)) { ctx.save(); ctx.globalAlpha = ECHO_ALPHA; ctx.translate(-ECHO_GAP * power, 0); body(); ctx.restore(); } // the ghost dart that strikes again (art hook fx/echo_trail)
     body();
     ctx.restore();
   }
