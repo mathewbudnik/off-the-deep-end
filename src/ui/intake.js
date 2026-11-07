@@ -1,5 +1,5 @@
 // First-run waiver: a diver release on a desk. Tick three boxes, then sign with a finger to begin the dive.
-// Reopened read-only (all ticked, signature shown) from the lab's "how to?" note.
+// A read-only mode (all ticked, signature shown) exists but nothing opens it today.
 //   inkLength(strokes) / isSigned(strokes) / waiverState / countLine (pure, tested); WAIVER holds all the copy
 //   showIntake(root, { date, count?, signature?, readOnly? }, { onDone(strokes), onBack }) -> { destroy }
 import { createScene } from "./scene.js";
@@ -62,10 +62,13 @@ export function showIntake(root, { date, count = null, signature = null, readOnl
   const scene = createScene(root, { art: "ui/scenes/intake_desk.png", label: "Diver release" });
   const form = el("div", "in-form");
   scene.place(form, { x: 30, y: 60, w: 290, h: 744, rot: -0.8 });
-  form.append(el("div", "in-lbl", WAIVER.header), el("div", "", WAIVER.title, "margin-top:4px;font-family:'Allerta Stencil',monospace;font-size:20px;letter-spacing:.02em;white-space:nowrap;color:#2A4A9A"));
+  // Break only at the separators: each part stays whole, so no "·" dangles at a line end.
+  const header = el("div", "in-lbl");
+  WAIVER.header.split(" · ").forEach((part, i) => header.append(i ? " " : "", el("span", "", (i ? "· " : "") + part, "white-space:nowrap")));
+  form.append(header, el("div", "", WAIVER.title, "margin-top:4px;font-family:'Allerta Stencil',monospace;font-size:20px;letter-spacing:.02em;white-space:nowrap;color:#2A4A9A"));
   form.appendChild(el("div", "", WAIVER.job, "margin-top:10px"));
 
-  let ticks = WAIVER.ticks.map(() => false);
+  const ticks = WAIVER.ticks.map(() => false);
   form.appendChild(el("div", "in-lbl", WAIVER.tickLabel, "margin-top:14px"));
   const boxes = WAIVER.ticks.map((line, i) => {
     const b = el("button", "in-trow");
@@ -93,7 +96,8 @@ export function showIntake(root, { date, count = null, signature = null, readOnl
   const ink = document.createElementNS(SVG, "path");
   ink.setAttribute("fill", "none"); ink.setAttribute("stroke", INK.blue); ink.setAttribute("stroke-width", "3"); ink.setAttribute("stroke-linecap", "round"); ink.setAttribute("stroke-linejoin", "round");
   svg.appendChild(ink);
-  pad.append(svg, el("div", "", null, "position:absolute;left:8px;right:8px;bottom:22px;border-bottom:1px dashed #2A4A9A88;pointer-events:none"));
+  const cue = el("div", "", "tick each box first", `position:absolute;left:10px;top:8px;pointer-events:none;font-family:'Gochi Hand',cursive;font-size:18px;color:${INK.red}`);
+  pad.append(svg, cue, el("div", "", null, "position:absolute;left:8px;right:8px;bottom:22px;border-bottom:1px dashed #2A4A9A88;pointer-events:none"));
   const row = el("div", "", null, "margin-top:5px;display:flex;justify-content:flex-end;align-items:center;gap:12px");
   const clear = el("button", "in-clear", "CLEAR");
   clear.setAttribute("aria-label", "Clear the signature");
@@ -115,7 +119,14 @@ export function showIntake(root, { date, count = null, signature = null, readOnl
       b.setAttribute("aria-checked", String(st.ticked[i]));
       box.replaceChildren(...(st.ticked[i] ? [el("span", "in-check")] : []));
     });
-    svg.style.opacity = st.padEnabled || readOnly ? "1" : ".45";
+    const locked = !st.padEnabled && !readOnly;
+    pad.style.opacity = locked ? ".55" : "1";
+    pad.style.background = locked ? "#CFC9B4" : "#FBF1C4";
+    pad.style.borderColor = locked ? "#2A4A9A66" : "#2A4A9A";
+    svg.style.cursor = readOnly ? "" : locked ? "default" : "crosshair";
+    if (locked) pad.setAttribute("aria-disabled", "true"); else pad.removeAttribute("aria-disabled");
+    svg.setAttribute("aria-label", readOnly ? "Your signature" : locked ? "Signature area, locked until every box is ticked." : "Signature area. Draw your signature with your finger.");
+    cue.style.display = locked ? "block" : "none";
     enter.style.visibility = st.canEnter ? "visible" : "hidden";
   };
   if (!readOnly) {
