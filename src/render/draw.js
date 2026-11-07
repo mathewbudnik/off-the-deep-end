@@ -24,7 +24,7 @@ import { font, outlined } from "./type.js";
 import { deathPose, drawHero, DEATH_STAMP_AT } from "./hero.js";
 import { getSheet, drawSprite, drawTinted, SPRITE_K } from "./assets.js";
 import { frameAt, enemyAnim, bossPhase } from "./anim.js";
-import { fxDraw } from "./fx.js";
+import { fxDraw, deckTier } from "./fx.js";
 import { depthFor, drawDepth } from "./depth.js";
 import { drawPerimeter } from "./perimeter.js";
 import { viewScale, createCamera, worldToScreen } from "./camera.js";
@@ -2029,7 +2029,7 @@ function drawHud(ctx, world, fx) {
   // font(9) is 12 px of Jersey 10: the top line ends above the hearts (they start at y 23).
   ctx.textBaseline = "top"; ctx.font = font(9);
   ctx.textAlign = "left";
-  outlined(ctx, `LAB DEPTH ${depthOf(world.tier)}`, 8, HUD_TEXT_Y, TEXT, 12);
+  outlined(ctx, `LAB DEPTH ${depthOf(deckTier(world))}`, 8, HUD_TEXT_Y, TEXT, 12);
   ctx.textAlign = "center";
   const left = world.endless ? world.endlessT : TIER_SECONDS - world.tierT;
   outlined(ctx, formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), HUD_W / 2, HUD_TEXT_Y, TEXT, 12);
@@ -2145,6 +2145,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   }
   ctx.restore();
   drawProps(ctx, world);
+  if (world.introDoor) drawSprite(ctx, "world/wall_d6_door", 0, world.introDoor.x, world.introDoor.y, { scale: 2 });
   const stagger = breakBeat(world); // the boss staggers through its break: a shake that dies away
   for (const e of enemies) {
     if (!(stagger && e.type === "boss")) { drawEnemy(ctx, world, e); continue; }
