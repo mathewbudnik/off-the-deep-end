@@ -2,6 +2,8 @@
 
 Status: direction chosen by Mathew on 2026-11-06, revised the same day from the [loot-reveal research](research/2026-11-06-loot-reveal-research.md). It replaces the Splice Bench draft (2026-11-05).
 
+> **2026-11-07:** §3 (the screen), §8 (voices) and §12 (art briefs) are replaced by the [DOSE bible](2026-11-07-dose-bible.md). The rest still stands.
+
 - **Numbers are provisional.** Every timing and size here is a starting value until a phone playtest settles it. No source gave frame timings for a commercial reveal, so the millisecond figures are proposals.
 - **Who builds what.** Claude builds the mechanics, placeholders, synth sounds and wiring. Gemini makes the sprites, one brief at a time (the D- briefs in §12).
 - **Who decides.** Mathew decides by playtest.
@@ -95,7 +97,7 @@ The fight is dark behind it all. The counter sits in DOSE's screen-glow and a si
 | **9. Reveal** | Each item icon rises on a column of class light, the tags slide out, and the class sting plays (§9). |
 | **10. Choose** | Tap a tag or item to select it, then tap again to take it. It flies to the diver (`flashHero`), and the other two are sucked into the return intake. |
 
-**Paces:** one pure function, `dispensePace({ kind, depth, visit })`, returns the pace, and every timing reads from it.
+**Paces:** one pure function, `dispensePace({ kind, depth })`, returns the pace, and every timing reads from it.
 
 | Moment | Pace | Input |
 |---|---|---|
@@ -434,7 +436,7 @@ The pace speeds openings up by depth. Hurrying is the extra speed-up for players
 6. **Vey's vault notes:** one fixed story told in order across days, or a random pick from a set.
 
 ## 15. Code plan (Claude)
-- **`src/ui/dispensary.js`:** `showDispensary(root, opts, onPick)`, with `showReel`'s options plus `kind`, `depth`, `visit` and `tiers` (one per offer). It returns the same `{ remove }` handle and builds no DOM at import time, matching `lab.js`.
+- **`src/ui/dispensary.js`:** `showDispensary(root, opts, onPick)`, with `showReel`'s options plus `kind`, `depth` and a tier per offer. It returns the same `{ remove }` handle and builds no DOM at import time, matching `lab.js`.
 - **Pure and tested, in their own module:**
   - `dispensePace` (every row of §4);
   - `revealPlan` (§7);
