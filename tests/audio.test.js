@@ -496,6 +496,17 @@ test("music: each boss strain has its track, its last layer plays Final Assault,
   assert.equal(musicTrack("locked", { ...world([]), state: "finalClear" }), MUSIC_THEME, "coming back to a spent day plays the theme");
 });
 
+test("music: depths with a track play it through their fight, picks and the reel after; the rest keep the theme", () => {
+  const { musicTrack, MUSIC_THEME, MUSIC_ENDLESS, MUSIC_DEATH, DEPTH_TRACKS, BOSS_TRACKS } = audioModule;
+  const world = (tier, enemies = [], endless = false) => ({ tier, endless, enemies: [{ type: "swarmer", hp: 5 }, ...enemies] });
+  for (const t of [1, 2, 3, 6]) assert.equal(musicTrack("fight", world(t)), MUSIC_THEME, `depth ${t} has no track yet`);
+  for (const t of [4, 5]) for (const s of ["fight", "pick", "reel"]) assert.equal(musicTrack(s, world(t)), DEPTH_TRACKS[t], `depth ${t} ${s}`);
+  assert.equal(musicTrack("fight", world(5, [{ type: "boss", hp: 100, boss: { strainId: "sentinel", phaseIndex: 0 } }])), BOSS_TRACKS.sentinel, "a boss wins over the depth");
+  assert.equal(musicTrack("result", world(4)), MUSIC_THEME, "surfacing early: the theme");
+  assert.equal(musicTrack("dying", world(4)), MUSIC_DEATH);
+  assert.equal(musicTrack("endless", world(4, [], true)), MUSIC_ENDLESS, "endless tier numbers never pick a depth track");
+});
+
 test("setTrack fades the music out, swaps the source at silence and fades back in", async () => {
   await withBrowser({ ctxState: "running" }, async ({ audios, fire }) => {
     const music = createMusic("audio/theme.m4a");

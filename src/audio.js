@@ -30,16 +30,19 @@ export function duckedLevel(base, duckT, depth = 0.5, seconds = 0.25) {
 // Suno tracks (Mathew 2026-11-04): each boss strain has its own fight track, its last layer switches to Final Assault,
 // and endless bosses share Devour of Gods. Endless between bosses plays the abyss track; dying and the autopsy after a death
 // play Underwater Aftermath; beating the depth-6 boss (the Continue choice, and the result if you surface) plays Sunlit Breakbeat.
-// Everything else plays the theme.
+// Depths get their own tracks as Mathew makes them (4 Sonar Warning, 5 The Edge of the Abyss), from the floor's fight through
+// the reel after it. Everything else plays the theme.
 export const MUSIC_THEME = "audio/theme.m4a", MUSIC_ENDLESS = "audio/endless.m4a", MUSIC_DEATH = "audio/death.m4a", MUSIC_VICTORY = "audio/victory.m4a";
 export const BOSS_TRACKS = { sentinel: "audio/boss-sentinel.m4a", hive_mother: "audio/boss-hive-mother.m4a", prism_core: "audio/boss-prism-core.m4a" };
 export const BOSS_FINAL_TRACK = "audio/boss-final.m4a", BOSS_ENDLESS_TRACK = "audio/boss-endless.m4a";
-const BOSS_MUSIC_STATES = new Set(["fight", "endless", "pick"]);
+export const DEPTH_TRACKS = { 4: "audio/depth-4.m4a", 5: "audio/depth-5.m4a" };
+const BOSS_MUSIC_STATES = new Set(["fight", "endless", "pick"]), DEPTH_STATES = new Set(["fight", "pick", "reel"]);
 export function musicTrack(gameState, world) {
   if (gameState === "dying" || (gameState === "result" && world?.state === "dead")) return MUSIC_DEATH;
   if (world?.state === "finalClear" && (gameState === "finalChoice" || gameState === "result")) return MUSIC_VICTORY;
   const boss = BOSS_MUSIC_STATES.has(gameState) ? world?.enemies.find((e) => e.boss && e.hp > 0) : null;
-  if (!boss) return world?.endless && gameState !== "result" ? MUSIC_ENDLESS : MUSIC_THEME;
+  if (!boss && world?.endless) return gameState !== "result" ? MUSIC_ENDLESS : MUSIC_THEME;
+  if (!boss) return (DEPTH_STATES.has(gameState) && DEPTH_TRACKS[world?.tier]) || MUSIC_THEME;
   if (world.endless) return BOSS_ENDLESS_TRACK;
   if (boss.boss.phaseIndex === 2) return BOSS_FINAL_TRACK;
   return BOSS_TRACKS[boss.boss.strainId] ?? BOSS_ENDLESS_TRACK;
