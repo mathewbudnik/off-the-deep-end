@@ -123,6 +123,8 @@ export const AUGMENT_ELEMENT_MAP = Object.freeze({
   "barnacle-boots": ELEMENTS.KINETIC,
   "popped-rivets": ELEMENTS.KINETIC,
   "beefcake-gland": ELEMENTS.KINETIC,
+  "rewind-rift": ELEMENTS.KINETIC,
+  "bloodrush": ELEMENTS.KINETIC,
   "cheetah-glands": ELEMENTS.KINETIC,
   "lucky-tooth": ELEMENTS.KINETIC,
   "revenge-pinata": ELEMENTS.KINETIC,

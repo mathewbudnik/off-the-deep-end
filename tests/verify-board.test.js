@@ -138,8 +138,8 @@ test('a run whose chunk seqs skip one gets mismatch "chunk gap"', async () => {
   assert.deepEqual(await status(e, id), { status: 'review', reason: 'chunk gap' });
 });
 
-// A run on 2026-10-18 (harness seed 10: rngSeed 79191) that the first-offer bot plays onto the boss floor, cut off as it enters tier 6.
-const SIX = '2026-10-18', deep = botRun(SIX, { rngSeed: 10 * 7919 + 1, stopAt: 6 });
+// A run on 2026-10-02 (harness seed 7: rngSeed 55434; was 2026-10-18 seed 10 until Rewind Rift and Bloodrush joined the reels) that the first-offer bot plays onto the boss floor, cut off as it enters tier 6.
+const SIX = '2026-10-02', deep = botRun(SIX, { rngSeed: 7 * 7919 + 1, stopAt: 6 });
 test('an abandoned run cut at the entry to tier 6 verifies honestly, and is a mismatch when stored as killed with a fake clearTime', async () => {
   const c = deep.cuts.at(-1);
   assert.equal(c.tier, 6);
@@ -215,7 +215,7 @@ test('the loop stops after 10 passes, and a version with no sim is checked out o
   assert.equal(checkouts, 1);
 });
 
-const KILL = '2026-10-14'; // a Lens day: SIX's boss (the Rime Stalker since the 7-day rotation) beats this bot
+const KILL = '2026-10-14'; // a Lens day: 2026-10-18's boss (the Rime Stalker since the 7-day rotation) beats this bot
 // The synergy bot kills the 2026-10-14 boss (KILL) with harness seed 0 (rngSeed 1). The run is tracked by src/ranked.js as main.js would, its
 // checkpoints posted through the real routes up to the boss-kill one; the player then walks away at the choice (no finish).
 test('an abandoned run whose last checkpoint is the boss kill verifies and ranks [6, 1, -clearTime]', async () => {

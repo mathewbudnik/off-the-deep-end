@@ -7,6 +7,7 @@ import { PALETTE } from "./palette.js";
 import { drawSprite, drawTinted, getSheet, sheetNames, SPRITE_K } from "./assets.js";
 import { idleSheet } from "./enemy-sheets.js";
 import { frameAt } from "./anim.js";
+import { drawShot, shotLife } from "./mythic-fx.js";
 import { font, outlined } from "./type.js";
 export const WORD_LIFE = 1.2;
 import { ENEMY_TYPES } from "../waves.js";
@@ -14,7 +15,8 @@ import { PROP_DEFS } from "../props.js";
 import { paintProceduralDeck, drawCaustics } from "./procedural_floor.js";
 import { SCATTER } from "../pods.js";
 
-export const CAPS = { ripples: 40, bubbles: 60, leak: 30, sparks: 20, bursts: 24, parts: 96, stains: 40, goo: 40, hearts: 6, blasts: 24, arcs: 24 };
+export const CAPS = { ripples: 40, bubbles: 60, leak: 30, sparks: 20, bursts: 24, parts: 96, stains: 40, goo: 40, hearts: 6, blasts: 24, arcs: 24, shots: 48 };
+export const ECHO_FX_GAP = 0.15, MIDAS_COINS = 5; // an echo hit plays at most once per foe per ECHO_FX_GAP s (art brief §3.3); coins per Midas burst
 export const CRIT_SPARKS = 4;
 const BLAST_LIFE = 0.32, ARC_LIFE = 0.16, POP_LIFE = 0.18;
 const BREACH_SHARDS = 12; // torn-metal parts thrown in when a pod breaks through (A-03 adds its sprite burst on top)
@@ -33,7 +35,7 @@ const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); };
 
 export function createFx(seed) {
   const rng = mulberry(typeof seed === "string" ? hash(seed) : seed >>> 0), r = (a, b) => a + (b - a) * rng();
-  const fx = { seed, rng, t: 0, stepT: 0, bubbleT: 0, tankT: 0, sparkT: r(2, 4), sigT: 0, ripples: [], bubbles: [], bursts: [], goo: [], parts: [], sparks: [], leakParts: [], stains: [], hearts: [], blasts: [], arcs: [], breaks: [], words: [] };
+  const fx = { seed, rng, t: 0, stepT: 0, bubbleT: 0, tankT: 0, sparkT: r(2, 4), sigT: 0, ripples: [], bubbles: [], bursts: [], goo: [], parts: [], sparks: [], leakParts: [], stains: [], hearts: [], blasts: [], arcs: [], breaks: [], words: [], shots: [], echoT: new Map() };
   fx.tiles = Array.from({ length: Math.ceil(W / TILE) * Math.ceil(H / TILE) }, rng);
   fx.pools = Array.from({ length: 5 }, () => ({ x: r(40, W - 40), y: r(60, H - 60), rx: r(20, 40), ry: r(10, 22) }));
   fx.wall = [];
@@ -139,6 +141,16 @@ export function fxEvents(fx, world) {
     scatter(fx, e.x, e.y, 40, 110);
   }
   if (ev.grate) ev.grate.length = 0;
+  for (const m of ev.mythic ?? []) { // mythic art hooks (render/mythic-fx.js)
+    if (!okXY(m)) continue;
+    if (m.sheet === "fx/echo_hit") { if (fx.t - (fx.echoT.get(m.id) ?? -Infinity) < ECHO_FX_GAP) continue; fx.echoT.set(m.id, fx.t); if (fx.echoT.size > 200) fx.echoT.clear(); }
+    push(fx.shots, { ...m, age: 0, life: shotLife(m.sheet) }, CAPS.shots);
+    if (m.sheet === "fx/midas_burst" && !fx.low) for (let i = 0; i < MIDAS_COINS; i++) {
+      const a = fx.rng() * TAU, sp = (m.r ?? 50) * (1 + fx.rng());
+      push(fx.shots, { sheet: "fx/midas_coin", x: m.x, y: m.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life: 0.6 }, CAPS.shots);
+    }
+  }
+  if (ev.mythic) ev.mythic.length = 0;
   // A crit throws CRIT_SPARKS gold sparks off the target (item design §4.3 system 1: crit → gold flare; Lucky Tooth's row).
   // The damage events stay for main.js (numbers), so only read them here. None in reduced-effects mode: the CRIT! number is enough.
   if (!fx.low) for (const d of ev.damage ?? []) {
@@ -212,6 +224,8 @@ export function fxUpdate(fx, dt, world) {
   fx.words = fx.words.filter((w) => w.age < w.life);
   for (const b of fx.blasts) b.age += dt;
   fx.blasts = fx.blasts.filter((b) => b.age < b.life);
+  for (const q of fx.shots) { q.age += dt; if (q.vx) { q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 1 - 3 * dt; q.vy *= 1 - 3 * dt; } }
+  fx.shots = fx.shots.filter((q) => q.age < q.life);
   for (const a of fx.arcs) a.age += dt;
   fx.arcs = fx.arcs.filter((a) => a.age < a.life);
   for (const b of fx.bursts) b.age += dt;
@@ -424,6 +438,7 @@ export function fxDraw(ctx, fx, world, layer, rect) {
       if (sh) drawSprite(ctx, "world/fx_death_burst", frameAt(sh, b.age), b.x, b.y, { scale: 1.35 });
     }
     for (const b of fx.breaks) { const sh = b.name && getSheet(b.name); if (sh) drawSprite(ctx, b.name, Math.min(sh.frames - 1, frameAt(sh, b.age)), b.x, b.y, { scale: b.scale }); }
+    for (const q of fx.shots) drawShot(ctx, q); // mythic art hooks: sprite once delivered, else the placeholder
     for (const b of fx.blasts) {
       const progress = Math.min(1, Math.max(0, b.age / b.life));
       let drewSprite = false;

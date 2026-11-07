@@ -5,7 +5,7 @@ import { REACTIONS } from "../src/reactions.js";
 import { AUGMENT_COPY } from "../src/ui/augment-copy.js";
 
 test("presentation copy covers exactly the 45 existing augment ids", () => {
-  assert.equal(AUGMENTS.length, 45);
+  assert.equal(AUGMENTS.length, 47);
   assert.equal(Object.getPrototypeOf(AUGMENT_COPY), Object.prototype);
   assert.deepEqual(Object.keys(AUGMENT_COPY).sort(), AUGMENTS.map((a) => a.id).sort());
 });
@@ -71,7 +71,7 @@ test("copy avoids mechanics absent from combat, including wall bounces and clone
   for (const [id, copy] of Object.entries(AUGMENT_COPY)) {
     assert.doesNotMatch(`${copy.headline} ${copy.flavor}`, /\b(?:lifesteal|homing|invulnerab\w*|immortal\w*|taunt\w*|decoys?|walls?|unlimited|uncapped)\b/i, id);
   }
-  assert.match(AUGMENT_COPY["immortal-meat-pact"].headline, /hearts?/i);
+  assert.match(AUGMENT_COPY["immortal-meat-pact"].headline, /fight for your life/i, "a save card now (mythic abilities 2026-11-07)");
   assert.match(AUGMENT_COPY["beefcake-gland"].headline, /bubble.*hit/i, "Beefcake is a bubble now (design 2026-11-01 §12.4)");
   assert.match(AUGMENT_COPY["fizzy-legs"].headline, /dash.*recharge/i);
   assert.match(AUGMENT_COPY["echo-of-violence"].headline, /hit again/i);
@@ -87,7 +87,7 @@ test("cardLine: every item shows the numbers it really uses, current→next whil
   assert.equal(cardLine("rage-juice", 1), "Lv1→Lv2: +20→32% damage");
   assert.equal(cardLine("beefcake-gland", 0), "A bubble blocks one hit of any size, then regrows after 8s");
   assert.equal(cardLine("beefcake-gland", 1), "Lv1→Lv2: A bubble blocks one hit of any size, then regrows after 8→6s");
-  assert.equal(cardLine("immortal-meat-pact", 0), "+3 hearts, +30% damage");
+  assert.equal(cardLine("immortal-meat-pact", 0), "A killing blow starts 5s unhurt at +200% damage, +1 heart a second. 1 save per run, +1 heart");
   assert.equal(cardLine("overcharged-spleen", 0), "+30% damage, +10% fire rate");
   assert.equal(cardLine("fizzy-legs", 0), "-15% dash cooldown");
   // the condition stays visible, and its numbers level too

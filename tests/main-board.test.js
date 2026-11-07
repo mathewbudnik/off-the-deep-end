@@ -236,7 +236,10 @@ test("main: a ticket that answers after 10 s of the run is ignored", async (t) =
   const app = await boot(t, { client });
   await app.dive({ wait: 3100 });
   const { autopilot } = await import("../src/harness.js"); // after boot, so main.js's game.js stub is already in place
-  for (let g = app.state.game; g.world.runTime < 10.5 && g.state === "fight";) g.step(1 / 20, autopilot(g.world));
+  for (let g = app.state.game; g.world.runTime < 10.5 && (g.state === "fight" || g.state === "pick");) { // some days open a pod pick before 10 s
+    if (g.state === "pick") g.takePick(g.world.pendingPick.offers[0] ?? null);
+    else g.step(1 / 20, autopilot(g.world));
+  }
   assert.ok(app.state.game.world.runTime >= 10, `ten seconds of world time (${app.state.game.state} at ${app.state.game.world.runTime})`);
   client.answer();
   await settle();
