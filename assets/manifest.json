@@ -4145,6 +4145,71 @@
         24,
         44
       ]
+    },
+    "mutants/boss_lens_spiral.png": {
+      "file": "mutants/boss_lens_spiral.png",
+      "name": "The Lens Prismatic Core Spiral Shard Barrage",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 4,
+      "anchor": [
+        80,
+        80
+      ],
+      "fps": 12,
+      "loop": true
+    },
+    "mutants/boss_lens_dizzy.png": {
+      "file": "mutants/boss_lens_dizzy.png",
+      "name": "The Lens Prismatic Core Dizzy Punish Opening",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 4,
+      "anchor": [
+        80,
+        80
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "boss/lens_prism_crystal.png": {
+      "file": "boss/lens_prism_crystal.png",
+      "name": "The Lens Refraction Prism Crystal Prop",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "anchor": [
+        16,
+        28
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "boss/lens_prism_crystal_break.png": {
+      "file": "boss/lens_prism_crystal_break.png",
+      "name": "The Lens Refraction Prism Crystal Shatter",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 6,
+      "anchor": [
+        16,
+        28
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "boss/fx_lens_overload.png": {
+      "file": "boss/fx_lens_overload.png",
+      "name": "The Lens Overload Desperation Arena Nova Detonation",
+      "frameW": 128,
+      "frameH": 128,
+      "frames": 8,
+      "anchor": [
+        64,
+        64
+      ],
+      "fps": 8,
+      "loop": false
     }
   }
 }

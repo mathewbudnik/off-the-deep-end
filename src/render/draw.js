@@ -570,7 +570,7 @@ const BOSS_BASE = {
   pyroclast: "mutants/boss_pyroclast",
   vector: "mutants/boss_vector",
   rime_stalker: "mutants/boss_rime_stalker",
-}, WARDEN_ANIM = { charge: "brace", bash: "pound", toss: "brace" }; // a Warden move without its own sheet borrows one
+}, WARDEN_ANIM = { charge: "brace", bash: "pound", toss: "brace" }, LENS_ANIM = { tell: "sweep", twin: "sweep", cage: "sweep" }; // a Warden or Lens move without its own sheet borrows one
 const SPECIAL_SCALE = { puffer: 1.3 }, EEL_ANIM = { aim: "windup", beam: "lunge" }, SPIT_TELL = 0.35; // spitter glows this long before a shot
 
 const FLASH_SECONDS = 0.05, SQUASH_SECONDS = 0.1, SQUASH = 0.15;
@@ -757,8 +757,9 @@ export function drawEnemy(ctx, world, e) {
   if (e.warden && attack) { // brace, charge, stunned, pound; a charge without its own sheet runs on the brace sheet
     a.name = attack.name; a.t = attack.t;
     if (!getSheet(`${base}_${a.name}`) && WARDEN_ANIM[a.name]) a.name = WARDEN_ANIM[a.name];
-  } else if (e.lens && attack && getSheet(`${base}_${attack.name}`)) {
+  } else if (e.lens && attack) {
     a.name = attack.name; a.t = attack.t;
+    if (!getSheet(`${base}_${a.name}`) && LENS_ANIM[a.name]) a.name = LENS_ANIM[a.name];
   } else if (e.amalgam && attack) {
     if (attack.name === "burrow") {
       const lockAt = (e.tune?.burrowSink ?? 0.4) + (e.tune?.burrowTrail ?? 1.2);
@@ -1510,6 +1511,13 @@ export function drawLens(ctx, world, layer) {
     ctx.strokeStyle = PALETTE.danger; ctx.globalAlpha = 0.4 + 0.5 * k; ctx.lineWidth = 2;
     circle(ctx, e.x, e.y, e.radius + 14 * (1 - k) + 2); ctx.stroke();
     if (l.phase === "spiral") { ctx.setLineDash([4, 4]); for (let i = 0; i < K.spiralArms; i++) { const a = l.spin + (i * Math.PI * 2) / K.spiralArms; ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a) * e.radius, e.y + Math.sin(a) * e.radius); ctx.lineTo(e.x + Math.cos(a) * (e.radius + 50), e.y + Math.sin(a) * (e.radius + 50)); ctx.stroke(); } }
+  } else if (layer === "body" && l.phase === "overload") {
+    const os = getSheet("boss/fx_lens_overload");
+    if (os) {
+      const k = Math.min(1, l.t / (K.overloadTell + K.overloadFlash));
+      const frameIdx = Math.min(os.frames - 1, Math.floor(k * os.frames));
+      drawSprite(ctx, "boss/fx_lens_overload", frameIdx, e.x, e.y);
+    }
   } else if (layer === "body" && l.phase === "dizzy") { // spun out: three circles round its top, like the stunned Warden
     ctx.fillStyle = PALETTE.flash; ctx.globalAlpha = 0.9;
     for (let i = 0; i < 3; i++) { const a = world.t * 4 + (i * Math.PI * 2) / 3; circle(ctx, e.x + Math.cos(a) * e.radius * 0.7, e.y - e.radius - 6 + Math.sin(a) * 4, 4); ctx.fill(); }
