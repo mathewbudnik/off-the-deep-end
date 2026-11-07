@@ -4210,6 +4210,114 @@
       ],
       "fps": 8,
       "loop": false
+    },
+    "mutants/boss_dread_maw_gnash.png": {
+      "file": "mutants/boss_dread_maw_gnash.png",
+      "name": "Boss Dread Maw Gnash Bite",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "anchor": [
+        32,
+        36
+      ],
+      "fps": 12
+    },
+    "mutants/boss_dread_maw_beached.png": {
+      "file": "mutants/boss_dread_maw_beached.png",
+      "name": "Boss Dread Maw Beached Opening",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "anchor": [
+        32,
+        36
+      ],
+      "fps": 8
+    },
+    "mutants/boss_pyroclast_overheated.png": {
+      "file": "mutants/boss_pyroclast_overheated.png",
+      "name": "Boss Pyroclast Overheated Opening",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "anchor": [
+        32,
+        36
+      ],
+      "fps": 8
+    },
+    "boss/pyroclast_magma_glob.png": {
+      "file": "boss/pyroclast_magma_glob.png",
+      "name": "Boss Pyroclast Magma Glob",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 4,
+      "anchor": [
+        12,
+        12
+      ],
+      "fps": 10
+    },
+    "boss/pyroclast_lava_pool.png": {
+      "file": "boss/pyroclast_lava_pool.png",
+      "name": "Boss Pyroclast Lava Pool Hazard",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 6,
+      "anchor": [
+        24,
+        24
+      ],
+      "fps": 10
+    },
+    "mutants/boss_vector_reboot.png": {
+      "file": "mutants/boss_vector_reboot.png",
+      "name": "Boss Vector Reboot Opening",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "anchor": [
+        32,
+        32
+      ],
+      "fps": 8
+    },
+    "boss/vector_nova.png": {
+      "file": "boss/vector_nova.png",
+      "name": "Boss Vector Nanite Nova",
+      "frameW": 192,
+      "frameH": 192,
+      "frames": 6,
+      "anchor": [
+        96,
+        96
+      ],
+      "fps": 12
+    },
+    "mutants/boss_rime_stalker_frozen.png": {
+      "file": "mutants/boss_rime_stalker_frozen.png",
+      "name": "Boss Rime Stalker Frozen Opening",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "anchor": [
+        32,
+        32
+      ],
+      "fps": 8
+    },
+    "boss/rime_blink_mark.png": {
+      "file": "boss/rime_blink_mark.png",
+      "name": "Boss Rime Stalker Blink Frost Mark",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 6,
+      "anchor": [
+        32,
+        32
+      ],
+      "fps": 10
     }
   }
 }

@@ -769,14 +769,32 @@ export function drawEnemy(ctx, world, e) {
     } else if (getSheet(`${base}_${attack.name}`)) {
       a.name = attack.name; a.t = attack.t;
     }
-  } else if ((e.dread_maw?.phase === "snap" || e.dread_maw?.phase === "prowl_rush") && getSheet(`${base}_snap`)) {
-    a.name = "snap";
-  } else if ((e.pyroclast?.phase === "vent" || e.pyroclast?.phase === "geyser_erupt") && getSheet(`${base}_vent`)) {
-    a.name = "vent";
-  } else if ((e.vector?.phase === "cast" || e.vector?.phase === "grid_active") && getSheet(`${base}_cast`)) {
-    a.name = "cast";
-  } else if ((e.rime_stalker?.phase === "slash" || e.rime_stalker?.phase === "spikes_erupt") && getSheet(`${base}_slash`)) {
-    a.name = "slash";
+  } else if (e.dread_maw) {
+    if ((e.dread_maw.phase === "snap" || e.dread_maw.phase === "prowl_rush") && getSheet(`${base}_snap`)) {
+      a.name = "snap";
+    } else if (e.dread_maw.phase === "gnash" && getSheet(`${base}_gnash`)) {
+      a.name = "gnash";
+    } else if (e.dread_maw.phase === "beached" && getSheet(`${base}_beached`)) {
+      a.name = "beached";
+    }
+  } else if (e.pyroclast) {
+    if ((e.pyroclast.phase === "vent" || e.pyroclast.phase === "geyser_erupt") && getSheet(`${base}_vent`)) {
+      a.name = "vent";
+    } else if (e.pyroclast.phase === "overheated" && getSheet(`${base}_overheated`)) {
+      a.name = "overheated";
+    }
+  } else if (e.vector) {
+    if ((e.vector.phase === "cast" || e.vector.phase === "grid_active") && getSheet(`${base}_cast`)) {
+      a.name = "cast";
+    } else if (e.vector.phase === "reboot" && getSheet(`${base}_reboot`)) {
+      a.name = "reboot";
+    }
+  } else if (e.rime_stalker) {
+    if ((e.rime_stalker.phase === "slash" || e.rime_stalker.phase === "spikes_erupt") && getSheet(`${base}_slash`)) {
+      a.name = "slash";
+    } else if (e.rime_stalker.phase === "frozen" && getSheet(`${base}_frozen`)) {
+      a.name = "frozen";
+    }
   }
   const name = getSheet(`${base}_${a.name}`) ? `${base}_${a.name}` : `${base}_idle`, sheet = getSheet(name);
   const age = world.t - (e.hitT ?? -Infinity), flash = age < FLASH_SECONDS;
@@ -1654,10 +1672,18 @@ export function drawEndlessBosses(ctx, world, layer) {
   else if (strain === "pyroclast") {
     const py = st;
     if (layer === "floor") {
-      for (const q of py.pools ?? []) { // lava pools (placeholder: art hook boss/pyroclast_lava_pool)
-        ctx.fillStyle = PALETTE.siren; ctx.globalAlpha = 0.45 + 0.1 * Math.sin(world.t * 6 + q.x);
-        circle(ctx, q.x, q.y, K.poolR); ctx.fill();
-        ctx.strokeStyle = PALETTE.danger; ctx.globalAlpha = 0.8; ctx.lineWidth = 1.5; circle(ctx, q.x, q.y, K.poolR); ctx.stroke();
+      const lps = getSheet("boss/pyroclast_lava_pool");
+      if (lps) {
+        ctx.globalAlpha = 0.95;
+        for (const q of py.pools ?? []) {
+          drawSprite(ctx, "boss/pyroclast_lava_pool", frameAt(lps, world.t + q.x), q.x, q.y, { scale: 1.0 });
+        }
+      } else {
+        for (const q of py.pools ?? []) { // lava pools (placeholder: art hook boss/pyroclast_lava_pool)
+          ctx.fillStyle = PALETTE.siren; ctx.globalAlpha = 0.45 + 0.1 * Math.sin(world.t * 6 + q.x);
+          circle(ctx, q.x, q.y, K.poolR); ctx.fill();
+          ctx.strokeStyle = PALETTE.danger; ctx.globalAlpha = 0.8; ctx.lineWidth = 1.5; circle(ctx, q.x, q.y, K.poolR); ctx.stroke();
+        }
       }
       ctx.strokeStyle = PALETTE.danger; ctx.fillStyle = PALETTE.danger;
       if (py.phase === "tell" || py.phase === "vent") {
@@ -1682,6 +1708,13 @@ export function drawEndlessBosses(ctx, world, layer) {
         spots(py.geysers, K.geyserR, PALETTE.danger, py.phase === "geyser_tell");
       } else if (py.phase === "magma_tell") { // where each glob lands: a ring closing in (placeholder: art hook boss/pyroclast_magma_glob)
         const k = 1 - Math.max(0, py.t) / K.magmaTell;
+        const mgs = getSheet("boss/pyroclast_magma_glob");
+        if (mgs) {
+          const fIdx = Math.min(mgs.frames - 1, Math.floor(k * mgs.frames));
+          for (const g of py.globs ?? []) {
+            drawSprite(ctx, "boss/pyroclast_magma_glob", fIdx, g.x, g.y - (1 - k) * 36, { scale: 1.0 });
+          }
+        }
         ctx.setLineDash([4, 4]); ctx.lineWidth = 2; ctx.globalAlpha = 0.4 + 0.5 * k;
         for (const g of py.globs ?? []) { circle(ctx, g.x, g.y, K.poolR + 12 * (1 - k)); ctx.stroke(); }
         ctx.setLineDash([]);
@@ -1722,8 +1755,15 @@ export function drawEndlessBosses(ctx, world, layer) {
         }
       } else if (v.phase === "nova_tell" || v.phase === "nova") { // the burst's reach: dashed and filling, then a flash (art hook boss/vector_nova)
         const k = v.phase === "nova" ? 1 : 1 - Math.max(0, v.t) / K.novaTell;
-        ctx.globalAlpha = v.phase === "nova" ? 0.5 : 0.08 + 0.2 * k; circle(ctx, e.x, e.y, K.novaR); ctx.fill();
-        ctx.setLineDash(v.phase === "nova" ? [] : [6, 5]); ctx.globalAlpha = 0.8; ctx.lineWidth = 2; circle(ctx, e.x, e.y, K.novaR); ctx.stroke(); ctx.setLineDash([]);
+        const nvs = getSheet("boss/vector_nova");
+        if (nvs) {
+          const fIdx = Math.min(nvs.frames - 1, Math.floor(k * nvs.frames));
+          ctx.globalAlpha = 0.95;
+          drawSprite(ctx, "boss/vector_nova", fIdx, e.x, e.y, { scale: 1.0 });
+        } else {
+          ctx.globalAlpha = v.phase === "nova" ? 0.5 : 0.08 + 0.2 * k; circle(ctx, e.x, e.y, K.novaR); ctx.fill();
+          ctx.setLineDash(v.phase === "nova" ? [] : [6, 5]); ctx.globalAlpha = 0.8; ctx.lineWidth = 2; circle(ctx, e.x, e.y, K.novaR); ctx.stroke(); ctx.setLineDash([]);
+        }
       }
     }
   }
@@ -1742,6 +1782,12 @@ export function drawEndlessBosses(ctx, world, layer) {
         spots(rk.spikes, K.spikeR, PALETTE.loot.rare, rk.phase === "spikes_tell");
       } else if (rk.phase === "blink_tell") { // the mark where it will appear, and the cone it will cleave from there (art hook boss/rime_blink_mark)
         const k = 1 - Math.max(0, rk.t) / K.blinkTell;
+        const bms = getSheet("boss/rime_blink_mark");
+        if (bms) {
+          const fIdx = Math.min(bms.frames - 1, Math.floor(k * bms.frames));
+          ctx.globalAlpha = 0.95;
+          drawSprite(ctx, "boss/rime_blink_mark", fIdx, rk.bx, rk.by, { scale: 1.0 });
+        }
         ctx.setLineDash([4, 4]); ctx.lineWidth = 2; ctx.globalAlpha = 0.5 + 0.4 * k; circle(ctx, rk.bx, rk.by, r * (1.4 - 0.4 * k)); ctx.stroke(); ctx.setLineDash([]);
         cone(rk.bx, rk.by, Math.atan2(p.y - rk.by, p.x - rk.bx), K.blinkArc, r + K.blinkReach, 0.3 + 0.4 * k, true);
       } else if (rk.phase === "blink_slash") {
