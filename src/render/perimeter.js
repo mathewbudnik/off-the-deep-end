@@ -4,6 +4,7 @@
 // foreshadowing the boss in depths 2-5.
 
 import { ARENA } from "../world.js";
+import { deckTier } from "./fx.js";
 import { drawSprite, getSheet, SPRITE_K } from "./assets.js";
 
 export function drawPerimeter(ctx, world, view, cam) {
@@ -21,7 +22,7 @@ export function drawPerimeter(ctx, world, view, cam) {
   if (!hasLeftMargin && !hasRightMargin) return;
 
   const t = world ? world.t : 0;
-  const tier = world?.tier || 1;
+  const tier = (world && deckTier(world)) || 1;
 
   ctx.save();
   // 1. Draw Left Side Scene

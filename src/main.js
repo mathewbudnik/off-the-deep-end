@@ -4,6 +4,7 @@
 // ?dev (local only) opens the dev kit (dev.js) on in-memory storage, so the real attempt is never touched; ?key= also applies.
 // ?practice=YYYY-MM-DD (a pre-launch key, practice.js) is an unranked practice dive on in-memory storage: no history, streak, discoveries or share.
 import { boardDayKey } from "./clock.js";
+import { diveNumber } from "./daily.js";
 import { BOARD_URL } from "./board-config.js";
 import { createBoardClient } from "./board.js";
 import { askTicket, loadRunId, reloadOnce, saveRunId, trackRankedRun } from "./ranked.js";
@@ -31,6 +32,7 @@ import { archiveModel, showArchive } from "./ui/archive.js";
 import { showIntake } from "./ui/intake.js";
 import { TUTORIAL_KEY, noteFor, startTutorial, tutorialTick } from "./tutorial.js";
 import { showTutorialNotes } from "./ui/tutorial-notes.js";
+import { introReportModel, showIntroReport } from "./ui/intro-report.js";
 import { anomalyFor, loadRarity, RARITY_VIEWS } from "./rarity.js";
 import { isPracticeKey, practiceKey } from "./practice.js";
 import { ensureLabType } from "./ui/lab-type.css.js";
@@ -197,12 +199,12 @@ window.addEventListener("resize", resize);
 
 // ---- screens: shown whenever the game state (or the lab view in front of it) changes ----
 // labView: "intake" | "howto" | "home" | "report" | "stats" | "archive" | "board" | null. A first launch opens the intake form before home. Home sits in front of the briefing before the dive and of the locked state after it.
-let shown = null, screen = null;
+let shown = null, screen = null, introDone = false;
 let archiveTab = "reactions";
 let labView = practice || tutorial ? null : !lab.getProfile().onboarded && game.state === "briefing" ? "intake" : game.state === "briefing" || game.state === "locked" ? "home" : null;
 function sync() {
   music.setState(game.state);
-  const want = labView ?? game.state;
+  const want = tutorial && (introDone || game.state === "result") ? "intro" : labView ?? game.state; // the intro dive ends in the lab's report, never the autopsy
   if (want === shown) return;
   if ((want === "home" || game.state === "briefing" || game.state === "lab") && !assetsReady) return;
   const loader = document.getElementById("dl-loader");
@@ -245,6 +247,10 @@ function sync() {
     screen = showReel(ui, { offers: game.rewardOffers, owned: game.owned, title: "BOSS DOWN", ...reelOpts(game.rewardOffers) },(id) => { game.takeReward(id); flashHero(); sync(); });
   } else if (shown === "finalChoice") {
     screen = showFinalChoice(ui, (cont) => { game.chooseEndless(cont); sync(); }, { time: game.world.clearTime });
+  } else if (shown === "intro") {
+    introDone = true; notes?.destroy(); notes = null;
+    const picks = game.world.pickLog.filter((e) => e.source === "pod" && e.pick).length;
+    screen = showIntroReport(ui, introReportModel({ subject: lab.getProfile().subject, dive: diveNumber(boardDayKey(new Date())), reachedDeck: tut.reachedDeck, picks }), { onDive: finishTutorial });
   } else if (shown === "result") {
     fileResult(game.result);
     screen = showReport();
@@ -389,7 +395,7 @@ requestAnimationFrame(musicTick);
 function frame(dt) {
   music.update(dt);
   const w = game.world;
-  if (!w) return;
+  if (!w || introDone) return;
   if (fxFor !== w) {
     freeze = { until: 0, lastAt: -1 };
     shake = null; lastHurtT = w.lastHurtT; lastCritShakeAt = -Infinity; lastShotN = w.shotN;
@@ -398,7 +404,15 @@ function frame(dt) {
     cueMemo = {};
   }
   const now = performance.now() / 1000;
-  if (tut && dt > 0) tut = tutorialTick(tut, game, dt); // the script runs before the step, in every state (it watches pick and reel too)
+  if (tut && dt > 0) {
+    const was = tut.beat;
+    tut = tutorialTick(tut, game, dt);
+    if (tut.beat !== was) { // the script moved on: the descent overlay follows its beat, and the pod hint is taught for good
+      if (tut.beat === "descent") notes.descent(true); else if (was === "descent") notes.descent(false);
+      if (tut.beat === "pod") lab.markHint("pod");
+    }
+  }
+  // the script runs before the step, in every state (it watches pick and reel too)
   if (dt > 0 && (sim || now >= freeze.until) && (game.state === "fight" || game.state === "endless")) game.step(dt, readInput());
   else if (dt > 0 && game.state === "dying") game.step(dt, null);
   if (game.state === "dying") deathBeat(w);
@@ -514,12 +528,8 @@ function placeNote(w) {
 }
 if (tutorial) {
   ensureLabType();
-  const tag = document.createElement("div");
-  tag.textContent = "ORIENTATION · UNRANKED";
-  tag.style.cssText = "position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:998;pointer-events:none;padding:2px 8px;border:2px solid #F4E04D;color:#F4E04D;font:13px 'Allerta Stencil',monospace;letter-spacing:.08em;background:#07060FB3";
-  document.body.appendChild(tag);
   tut = startTutorial(game);
-  notes = showTutorialNotes(document.body, { onSkip: finishTutorial, onDone: finishTutorial });
+  notes = showTutorialNotes(document.body, { onSkip: () => { introDone = true; sync(); } }); // skip: the same report, now
   startLoop();
 }
 resize();

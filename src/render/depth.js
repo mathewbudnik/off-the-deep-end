@@ -2,6 +2,7 @@
 // darts, pods, numbers and the HUD, so none of those are ever darkened. Tiers 5+ cut a soft light circle around the hero.
 // Visual only: the flicker is seeded render noise keyed on the day and the time.
 import { hash, mulberry } from "../rng.js";
+import { deckTier } from "./fx.js";
 
 const ROWS = [ // tier 1..6
   { tint: "#123a44", dark: 0, light: null, flicker: 0 },
@@ -45,7 +46,7 @@ function drawLit(ctx, d, alpha, rect, lights) {
 // Called with the world transform already set. Fills the visible span; the light circle is the gradient's clear centre.
 // boss: { x, y } of the boss body's middle, lit too while it is up (on the tiers that have a light).
 export function drawDepth(ctx, world, cam, view, t, boss = null) {
-  const d = depthFor(world.tier, world.endless);
+  const d = depthFor(deckTier(world), world.endless);
   if (d.dark <= 0) return;
   const noise = d.flicker > 0 ? mulberry(hash(`${world.day.seedKey}|flicker|${Math.floor(t * FLICKER_HZ)}`))() : 0;
   const alpha = d.dark * (1 - d.flicker * FLICKER_SWING * noise);
