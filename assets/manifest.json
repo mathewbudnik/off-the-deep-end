@@ -3619,12 +3619,12 @@
     "dose/head.png": {
       "file": "dose/head.png",
       "name": "DOSE Mascot Head (DX-01)",
-      "frameW": 72,
-      "frameH": 56,
+      "frameW": 84,
+      "frameH": 76,
       "frames": 1,
       "anchor": [
-        36,
-        56
+        42,
+        76
       ]
     },
     "dose/faces.png": {
