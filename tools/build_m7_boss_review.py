@@ -9,7 +9,7 @@ Milestone M7: The Endless Bosses Movesets & Punish Windows.
 import os
 import base64
 import json
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 REPO_ROOT = "/Users/mathewbudnik/Library/Application Support/Claude/scratch-workspaces/0edefd68-116f-4f02-bef2-d9c366ddfdf5/a8dc5f46-e6d2-4022-9f2e-7da5ca701e3f/scratch-2026-10-21-223dc0/daily-lab"
 ASSETS_DIR = os.path.join(REPO_ROOT, "assets")
@@ -95,11 +95,22 @@ def generate_showcase_image():
     for x in range(0, W, 40):
         draw.line([(x, 0), (x, H)], fill=(21, 19, 58, 120), width=1)
 
+    # Fonts
+    try:
+        font_title = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 22)
+        font_sec = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 15)
+        font_sub = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 13)
+    except:
+        font_title = ImageFont.load_default()
+        font_sec = ImageFont.load_default()
+        font_sub = ImageFont.load_default()
+
     # Header
     draw.rectangle([0, 0, W, 70], fill=(7, 6, 15, 255))
     draw.line([(0, 70), (W, 70)], fill=(192, 107, 255, 255), width=2)
     draw.rectangle([30, 20, 42, 50], fill=(192, 107, 255, 255))
-    draw.rectangle([W - 270, 25, W - 30, 48], fill=(35, 32, 85, 255))
+    draw.text((55, 23), "MILESTONE M7 · ENDLESS BOSSES MOVESET & PUNISH GALLERY", fill=(255, 255, 255, 255), font=font_title)
+    draw.text((W - 250, 28), "AUTHENTIC ROSTER EXPANSION", fill=(192, 107, 255, 255), font=font_sec)
 
     # 4 Boss Sections (2x2 grid layout)
     sections = [
@@ -113,6 +124,23 @@ def generate_showcase_image():
     for title, sx, sy, sw, sh in sections:
         draw.rectangle([sx, sy, sx + sw, sy + sh], fill=(21, 19, 58, 255), outline=(47, 43, 107, 255), width=2)
         draw.rectangle([sx, sy, sx + sw, sy + 32], fill=(7, 6, 15, 255))
+        draw.text((sx + 15, sy + 7), title, fill=(255, 224, 58, 255), font=font_sec)
+
+    # Sub-labels
+    draw.text((70, 310), "Gnash Lunge (Agap Maw)", fill=(159, 232, 255, 255), font=font_sub)
+    draw.text((250, 310), "Clamp Impact (Cavitation)", fill=(159, 232, 255, 255), font=font_sub)
+    draw.text((410, 310), "Beached (Punish Window)", fill=(244, 224, 77, 255), font=font_sub)
+
+    draw.text((640, 310), "Overheated Core", fill=(244, 224, 77, 255), font=font_sub)
+    draw.text((820, 190), "Magma Globs", fill=(255, 138, 26, 255), font=font_sub)
+    draw.text((820, 330), "Volcanic Lava Fissure", fill=(255, 138, 26, 255), font=font_sub)
+
+    draw.text((70, 750), "Reboot Stun Window", fill=(244, 224, 77, 255), font=font_sub)
+    draw.text((310, 850), "Nanite EMP Shockwave", fill=(192, 107, 255, 255), font=font_sub)
+
+    draw.text((660, 750), "Frozen Ice Encasement", fill=(244, 224, 77, 255), font=font_sub)
+    draw.text((860, 740), "Glacial Blink Reticle", fill=(159, 232, 255, 255), font=font_sub)
+
 
     # 1. Dread Maw: Gnash (f1, f2 at 3x) + Beached (f0, f1 at 3x)
     gn_path = os.path.join(ASSETS_DIR, ASSET_SPECS[0]["path"])
