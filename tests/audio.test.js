@@ -567,3 +567,26 @@ test("a cue plays its loaded sting (ducking the music) and falls back to its syn
     });
   } finally { globalThis.fetch = realFetch; }
 });
+
+test("the code drum stands in for boss music only until a boss track plays (SND-3)", async () => {
+  const { BOSS_TRACKS, BOSS_FINAL_TRACK, BOSS_ENDLESS_TRACK, MUSIC_THEME } = audioModule;
+  await withBrowser({ ctxState: "running" }, async ({ ctxs, fire }) => {
+    const music = createMusic(MUSIC_THEME);
+    fire("pointerdown");
+    await tick();
+    const oscs = () => ctxs[0].oscillators.length;
+    let n = oscs();
+    music.playCue("drum");
+    assert.equal(oscs(), n + 2, "on the theme the drum's two hits play");
+    for (const t of [BOSS_TRACKS.sentinel, BOSS_FINAL_TRACK, BOSS_ENDLESS_TRACK]) {
+      music.setTrack(t);
+      for (let i = 0; i < 60; i++) music.update(1 / 60);
+      assert.equal(music.track, t);
+      n = oscs();
+      music.playCue("drum");
+      assert.equal(oscs(), n, `${t} carries the boss, so the drum is silent`);
+      music.playCue("tell");
+      assert.ok(oscs() > n, "other cues still play over a boss track");
+    }
+  });
+});

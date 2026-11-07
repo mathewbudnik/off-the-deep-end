@@ -35,6 +35,7 @@ export function duckedLevel(base, duckT, depth = 0.5, seconds = 0.25) {
 export const MUSIC_THEME = "audio/theme.m4a", MUSIC_ENDLESS = "audio/endless.m4a", MUSIC_DEATH = "audio/death.m4a", MUSIC_VICTORY = "audio/victory.m4a";
 export const BOSS_TRACKS = { sentinel: "audio/boss-sentinel.m4a", hive_mother: "audio/boss-hive-mother.m4a", prism_core: "audio/boss-prism-core.m4a" };
 export const BOSS_FINAL_TRACK = "audio/boss-final.m4a", BOSS_ENDLESS_TRACK = "audio/boss-endless.m4a";
+const BOSS_TRACK_SET = new Set([...Object.values(BOSS_TRACKS), BOSS_FINAL_TRACK, BOSS_ENDLESS_TRACK]);
 export const DEPTH_TRACKS = { 4: "audio/depth-4.m4a", 5: "audio/depth-5.m4a" };
 const BOSS_MUSIC_STATES = new Set(["fight", "endless", "pick"]), DEPTH_STATES = new Set(["fight", "pick", "reel"]);
 export function musicTrack(gameState, world) {
@@ -89,7 +90,7 @@ export function playShoot(weaponId = "dart") { activeMusicInstance?.playShoot?.(
 // it is the caller's, never the sim's. Names: "clear" (a tier-clear pause begins), "tell" (the boss begins an attack),
 // "level" (the diver levels up), "beat" (one heart left: every BEAT_SECONDS, in step with the red pulse), "kill" (the final boss's death beat begins),
 // "warning" (the quiet window before a boss spawns begins), "entrance" (the boss's entrance cue begins), "drum" (a boss is up: every drumSeconds(layers broken) of the fight;
-// the boss's music layer until there's a second stem, SND-3).
+// the boss's music layer before the boss tracks; playCue skips it while one plays).
 export const BEAT_SECONDS = 1 / 1.2; // one thump per beat of the red last-heart pulse (draw.js BEAT_HZ 1.2)
 export const DRUM_SECONDS = 1;
 export const drumSeconds = (phase = 0) => DRUM_SECONDS * [1, 0.75, 0.5][Math.min(2, phase)]; // the drum steps up with each layer broken (design §3 beat 3)
@@ -116,7 +117,7 @@ export function playCue(name) { activeMusicInstance?.playCue?.(name); }
 // beat: a soft double thump, the second quieter. kill (2.5 s, in step with draw.js killBeat): the impact, the burst as the body goes
 // (about 1.1 s in), then silence and the stamp's thud (about 1.75 s in); the music ducks out under all of it.
 // warning (2 s, in step with draw.js drawBossWarning): a low drone under a klaxon that sounds twice, the music dropping away under it.
-// entrance: the boss's impact and the shockwave's rush. drum: a low tom twice a second, the second quieter.
+// entrance: the boss's impact and the shockwave's rush. drum: a low tom twice a second, the second quieter (silent under a boss track).
 export const CUE_PHRASES = {
   clear: [{ type: "triangle", from: 523, to: 523, peak: 0.07, duration: 0.12 }, { type: "triangle", from: 659, to: 659, peak: 0.07, duration: 0.12, at: 0.09 },
     { type: "triangle", from: 784, to: 784, peak: 0.08, duration: 0.14, at: 0.18 }, { type: "sine", from: 1047, to: 1047, peak: 0.06, duration: 0.3, at: 0.27 }],
@@ -388,6 +389,7 @@ export function createMusic(src = "audio/theme.m4a") {
     },
     // Moment cues (soundCues, and "pick" from main.js): the cue's sting when loaded, else its short phrase of blips.
     playCue(name) {
+      if (name === "drum" && BOSS_TRACK_SET.has(track)) return; // the boss track is the boss's music now; the drum stood in for it (SND-3)
       if (STINGS[name] && this.playSting(name)) return;
       const phrase = CUE_PHRASES[name];
       if (phrase) for (const v of phrase) this.blip({ ...v, force: true });
