@@ -44,7 +44,7 @@ import { canvasRatio, createCamera, updateCamera, worldToScreen } from "./render
 import { podPos } from "./pods.js";
 import { hash, mulberry } from "./rng.js";
 import { freezeForFrame, shakeFor, critShakeFor, shakeOffset, podFeel } from "./render/feel.js";
-import { createMusic, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playLayerBreak, playPodWarn, playPodLand, playGrateThud, playGrateBurst, playShoot, soundCues, playCue } from "./audio.js";
+import { createMusic, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playLayerBreak, playPodWarn, playPodLand, playGrateThud, playGrateBurst, playShoot, playPropBreak, playWord, soundCues, playCue } from "./audio.js";
 
 const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -434,6 +434,8 @@ function frame(dt) {
   for (const c of soundCues(cueMemo, w, now)) playCue(c); // tier-clear sting, boss wind-up, level-up, last-heart heartbeat
   if (w.events.dash?.length) playDash();
   if (w.events.blasts?.some((b) => b.kind !== "arc")) playBoom(); // area hits boom (and duck the music) before the blips
+  if (w.events.props?.length) for (const p of w.events.props) playPropBreak(p.type);
+  if (w.events.words?.length) for (const wd of w.events.words) playWord(wd.tone);
   if (w.events.hurt.length) playHurt(); // first, so the shared blip throttle never silences it; read (like the freeze above) before fxEvents drains the hurt events
   if (w.events.damage.some((ev) => ev.crit)) playCrit(); // one combat sound per frame: crit over kill over hit
   else if (w.events.kills.length) playKill();

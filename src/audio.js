@@ -59,6 +59,8 @@ export function playPodLand() { activeMusicInstance?.playPodLand?.(); }
 export function playGrateThud() { activeMusicInstance?.playGrateThud?.(); }
 export function playGrateBurst() { activeMusicInstance?.playGrateBurst?.(); }
 export function playShoot(weaponId = "dart") { activeMusicInstance?.playShoot?.(weaponId); }
+export function playPropBreak(type = "crate") { activeMusicInstance?.playPropBreak?.(type); }
+export function playWord(tone = "strong") { activeMusicInstance?.playWord?.(tone); }
 
 // Moment cues (cycle 4, provisional; Hades scores a room clear, Vampire Survivors a level-up, and most action games
 // sound a boss wind-up before you see it): which ones this frame's world starts. memo carries the last frame's state;
@@ -306,6 +308,27 @@ export function createMusic(src = "audio/theme.m4a") {
     playGrateThud() { this.blip({ type: "square", from: 70, to: 38, peak: 0.1, duration: 0.22, force: true }); }, // something heavy hitting a floor grate from below (C-04)
     playGrateBurst() { this.blip({ type: "sawtooth", from: 230, to: 60, peak: 0.12, duration: 0.18, force: true }); }, // the cover tearing off
     playLayerBreak() { this.blip({ type: "sawtooth", from: 180, to: 42, peak: 0.22, duration: 0.35, force: true }); this.duck(0.7, 0.45); }, // boss layer shatter crunch
+    playPropBreak(type = "crate") {
+      if (type === "plate") {
+        this.blip({ type: "sawtooth", from: 280, to: 48, peak: 0.16, duration: 0.22, force: true });
+      } else if (type === "crystal") {
+        this.blip({ type: "triangle", from: 960, to: 340, peak: 0.12, duration: 0.2, force: true });
+      } else if (type === "sac") {
+        this.blip({ type: "triangle", from: 220, to: 70, peak: 0.14, duration: 0.16, force: true });
+      } else if (type === "box") {
+        this.blip({ type: "square", from: 180, to: 55, peak: 0.12, duration: 0.16, force: true });
+      } else {
+        this.blip({ type: "sawtooth", from: 240, to: 65, peak: 0.11, duration: 0.14, force: true });
+      }
+    },
+    playWord(tone = "strong") {
+      if (tone === "strong") {
+        this.blip({ type: "triangle", from: 660, to: 660, peak: 0.08, duration: 0.09, force: true });
+        this.blip({ type: "sine", from: 990, to: 990, peak: 0.09, duration: 0.16, at: 0.06, force: true });
+      } else {
+        this.blip({ type: "square", from: 160, to: 95, peak: 0.09, duration: 0.09, force: true });
+      }
+    },
     playShoot(weapon = "dart") {
       if (!audioCtx || !sfxBus || muted || !unlocked()) return;
       const now = audioCtx.currentTime;
