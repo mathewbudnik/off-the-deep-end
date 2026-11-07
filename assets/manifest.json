@@ -3615,6 +3615,394 @@
         32
       ],
       "fps": 8
+    },
+    "icons/icon_bloodrush.png": {
+      "file": "icons/icon_bloodrush.png",
+      "name": "Bloodrush Flensing Blade",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ],
+      "fps": 1
+    },
+    "icons/icon_rewind-rift.png": {
+      "file": "icons/icon_rewind-rift.png",
+      "name": "Rewind Rift Chrono Dial",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ],
+      "fps": 1
+    },
+    "fx/gut_vortex_s.png": {
+      "file": "fx/gut_vortex_s.png",
+      "name": "Black Hole Burps Gut Vortex Small",
+      "frameW": 96,
+      "frameH": 96,
+      "frames": 8,
+      "anchor": [
+        48,
+        48
+      ],
+      "fps": 12,
+      "loop": true
+    },
+    "fx/gut_vortex_m.png": {
+      "file": "fx/gut_vortex_m.png",
+      "name": "Black Hole Burps Gut Vortex Medium",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 8,
+      "anchor": [
+        80,
+        80
+      ],
+      "fps": 10,
+      "loop": true
+    },
+    "fx/gut_vortex_l.png": {
+      "file": "fx/gut_vortex_l.png",
+      "name": "Black Hole Burps Gut Vortex Large",
+      "frameW": 224,
+      "frameH": 224,
+      "frames": 8,
+      "anchor": [
+        112,
+        112
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "fx/gut_vortex_open.png": {
+      "file": "fx/gut_vortex_open.png",
+      "name": "Black Hole Burps Opening Burst",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 5,
+      "anchor": [
+        40,
+        40
+      ],
+      "fps": 15,
+      "loop": false
+    },
+    "fx/gut_vortex_close.png": {
+      "file": "fx/gut_vortex_close.png",
+      "name": "Black Hole Burps Collapse & Puff",
+      "frameW": 224,
+      "frameH": 224,
+      "frames": 6,
+      "anchor": [
+        112,
+        112
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "fx/vortex_held.png": {
+      "file": "fx/vortex_held.png",
+      "name": "Black Hole Burps Held Spaghettification Streaks",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "anchor": [
+        16,
+        16
+      ],
+      "fps": 12,
+      "loop": true
+    },
+    "vfx/meat_frenzy.png": {
+      "file": "vfx/meat_frenzy.png",
+      "name": "Immortal Meat Pact Fight For Your Life Aura",
+      "frameW": 104,
+      "frameH": 104,
+      "frames": 12,
+      "anchor": [
+        52,
+        52
+      ],
+      "fps": 12,
+      "loop": true
+    },
+    "fx/frenzy_trigger.png": {
+      "file": "fx/frenzy_trigger.png",
+      "name": "Immortal Meat Pact Shatter Trigger",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 8,
+      "anchor": [
+        80,
+        80
+      ],
+      "fps": 16,
+      "loop": false
+    },
+    "fx/frenzy_heal.png": {
+      "file": "fx/frenzy_heal.png",
+      "name": "Immortal Meat Pact Heart Restore Pearls",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 5,
+      "anchor": [
+        16,
+        16
+      ],
+      "fps": 15,
+      "loop": false
+    },
+    "fx/frenzy_end.png": {
+      "file": "fx/frenzy_end.png",
+      "name": "Immortal Meat Pact Tendril Snap End",
+      "frameW": 104,
+      "frameH": 104,
+      "frames": 6,
+      "anchor": [
+        52,
+        52
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "ui/pact_pip.png": {
+      "file": "ui/pact_pip.png",
+      "name": "Immortal Meat Pact HUD Save Seals",
+      "frameW": 12,
+      "frameH": 12,
+      "frames": 2,
+      "anchor": [
+        6,
+        6
+      ],
+      "fps": 4,
+      "loop": false
+    },
+    "fx/rush_slash.png": {
+      "file": "fx/rush_slash.png",
+      "name": "Bloodrush Predator Dash Crescent Slash",
+      "frameW": 64,
+      "frameH": 24,
+      "frames": 4,
+      "anchor": [
+        32,
+        12
+      ],
+      "fps": 20,
+      "loop": false
+    },
+    "fx/rush_refresh.png": {
+      "file": "fx/rush_refresh.png",
+      "name": "Bloodrush Kill Dash Refresh Burst",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 5,
+      "anchor": [
+        32,
+        32
+      ],
+      "fps": 20,
+      "loop": false
+    },
+    "vfx/rush_ready.png": {
+      "file": "vfx/rush_ready.png",
+      "name": "Bloodrush Tension Ready Aura",
+      "frameW": 104,
+      "frameH": 104,
+      "frames": 6,
+      "anchor": [
+        52,
+        52
+      ],
+      "fps": 12,
+      "loop": true
+    },
+    "fx/rush_trail.png": {
+      "file": "fx/rush_trail.png",
+      "name": "Bloodrush Dash Afterimage Streak",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "anchor": [
+        24,
+        24
+      ],
+      "fps": 20,
+      "loop": true
+    },
+    "hero/shadow_clone_idle.png": {
+      "file": "hero/shadow_clone_idle.png",
+      "name": "Shadow Legion Obsidian Diver Idle",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 6,
+      "anchor": [
+        32,
+        60
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "hero/shadow_clone_fire.png": {
+      "file": "hero/shadow_clone_fire.png",
+      "name": "Shadow Legion Obsidian Diver Fire",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "anchor": [
+        32,
+        60
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "fx/clone_rise.png": {
+      "file": "fx/clone_rise.png",
+      "name": "Shadow Legion Clone Deck Eruption",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 5,
+      "anchor": [
+        24,
+        24
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "fx/clone_fade.png": {
+      "file": "fx/clone_fade.png",
+      "name": "Shadow Legion Clone Dissolve Smoke",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 6,
+      "anchor": [
+        32,
+        60
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "fx/rift_open.png": {
+      "file": "fx/rift_open.png",
+      "name": "Rewind Rift Tear Open Burst",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 5,
+      "anchor": [
+        24,
+        24
+      ],
+      "fps": 15,
+      "loop": false
+    },
+    "fx/rift_portal.png": {
+      "file": "fx/rift_portal.png",
+      "name": "Rewind Rift Cyberpunk Tachymeter Portal",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 8,
+      "anchor": [
+        24,
+        24
+      ],
+      "fps": 10,
+      "loop": true
+    },
+    "fx/recall_ghost.png": {
+      "file": "fx/recall_ghost.png",
+      "name": "Rewind Rift Diver Path Hologram Ghost Steps",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 3,
+      "anchor": [
+        32,
+        60
+      ],
+      "fps": 6,
+      "loop": false
+    },
+    "fx/recall_arrive.png": {
+      "file": "fx/recall_arrive.png",
+      "name": "Rewind Rift Recall Diver Arrival Snap",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 6,
+      "anchor": [
+        32,
+        32
+      ],
+      "fps": 17,
+      "loop": false
+    },
+    "fx/recall_cut.png": {
+      "file": "fx/recall_cut.png",
+      "name": "Rewind Rift Recall Path Tick Slash",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "anchor": [
+        16,
+        16
+      ],
+      "fps": 20,
+      "loop": false
+    },
+    "fx/echo_hit.png": {
+      "file": "fx/echo_hit.png",
+      "name": "Echo of Violence Secondary Shockwave Hit",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 5,
+      "anchor": [
+        16,
+        16
+      ],
+      "fps": 20,
+      "loop": false
+    },
+    "fx/echo_trail.png": {
+      "file": "fx/echo_trail.png",
+      "name": "Echo of Violence Ghost Kinetic Dart",
+      "frameW": 16,
+      "frameH": 8,
+      "frames": 3,
+      "anchor": [
+        12,
+        4
+      ],
+      "fps": 20,
+      "loop": true
+    },
+    "fx/midas_burst.png": {
+      "file": "fx/midas_burst.png",
+      "name": "Midas Apocalypse Molten Gold Blast Wave",
+      "frameW": 104,
+      "frameH": 104,
+      "frames": 6,
+      "anchor": [
+        52,
+        52
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "fx/midas_coin.png": {
+      "file": "fx/midas_coin.png",
+      "name": "Midas Apocalypse Spinning 3D Gold Coin",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 6,
+      "anchor": [
+        8,
+        8
+      ],
+      "fps": 12,
+      "loop": false
     }
   }
 }
