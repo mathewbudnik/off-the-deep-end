@@ -17,7 +17,7 @@ export function heroAnim(world) {
 // A boss attack phase and seconds into it, or null between attacks. The Warden and Lens reset t to 0 as each phase starts,
 // so a once-played sheet (a brace, a pound) starts at frame 1 of every attack.
 export function bossPhase(e) {
-  const p = e.warden ?? e.lens;
+  const p = e.warden ?? e.lens ?? e.amalgam;
   return p && p.phase !== "idle" ? { name: p.phase, t: p.t } : null;
 }
 

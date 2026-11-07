@@ -4054,6 +4054,97 @@
       ],
       "fps": 12,
       "loop": false
+    },
+    "mutants/boss_amalgam_gulp.png": {
+      "file": "mutants/boss_amalgam_gulp.png",
+      "name": "The Amalgam Maw Gulp",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 4,
+      "fps": 8,
+      "loop": false,
+      "anchor": [
+        80,
+        150
+      ]
+    },
+    "mutants/boss_amalgam_burrow.png": {
+      "file": "mutants/boss_amalgam_burrow.png",
+      "name": "The Amalgam Subterranean Burrow Sink",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 4,
+      "fps": 8,
+      "loop": false,
+      "anchor": [
+        80,
+        150
+      ]
+    },
+    "mutants/boss_amalgam_surface.png": {
+      "file": "mutants/boss_amalgam_surface.png",
+      "name": "The Amalgam Deck Eruption & Stunned Punish Window",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 4,
+      "fps": 8,
+      "loop": false,
+      "anchor": [
+        80,
+        150
+      ]
+    },
+    "boss/amalgam_sweep_arm.png": {
+      "file": "boss/amalgam_sweep_arm.png",
+      "name": "The Amalgam Colossal Sweep Tentacle Arm",
+      "frameW": 32,
+      "frameH": 256,
+      "frames": 4,
+      "fps": 10,
+      "loop": true,
+      "anchor": [
+        16,
+        248
+      ]
+    },
+    "boss/amalgam_sac.png": {
+      "file": "boss/amalgam_sac.png",
+      "name": "The Amalgam Pulsing Egg Sac Prop",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "anchor": [
+        12,
+        22
+      ]
+    },
+    "boss/amalgam_sac_burst.png": {
+      "file": "boss/amalgam_sac_burst.png",
+      "name": "The Amalgam Egg Sac Rupture Burst",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 6,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        12,
+        22
+      ]
+    },
+    "boss/amalgam_bloom_wall.png": {
+      "file": "boss/amalgam_bloom_wall.png",
+      "name": "The Amalgam Perimeter Tentacle Bloom Wall Tile",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "anchor": [
+        24,
+        44
+      ]
     }
   }
 }

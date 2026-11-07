@@ -759,6 +759,15 @@ export function drawEnemy(ctx, world, e) {
     if (!getSheet(`${base}_${a.name}`) && WARDEN_ANIM[a.name]) a.name = WARDEN_ANIM[a.name];
   } else if (e.lens && attack && getSheet(`${base}_${attack.name}`)) {
     a.name = attack.name; a.t = attack.t;
+  } else if (e.amalgam && attack) {
+    if (attack.name === "burrow") {
+      const lockAt = (e.tune?.burrowSink ?? 0.4) + (e.tune?.burrowTrail ?? 1.2);
+      const isSurface = attack.t >= lockAt;
+      a.name = isSurface ? "surface" : "burrow";
+      a.t = isSurface ? attack.t - lockAt : attack.t;
+    } else if (getSheet(`${base}_${attack.name}`)) {
+      a.name = attack.name; a.t = attack.t;
+    }
   } else if ((e.dread_maw?.phase === "snap" || e.dread_maw?.phase === "prowl_rush") && getSheet(`${base}_snap`)) {
     a.name = "snap";
   } else if ((e.pyroclast?.phase === "vent" || e.pyroclast?.phase === "geyser_erupt") && getSheet(`${base}_vent`)) {
@@ -991,7 +1000,8 @@ function drawProps(ctx, world) {
     if (def.blast || def.puddle) {
       ctx.globalAlpha = 0.18 + 0.12 * Math.sin(world.t * 4 + q.id); ctx.fillStyle = def.colour; circle(ctx, q.x, q.y, q.r + 4); ctx.fill(); ctx.globalAlpha = 1;
     }
-    if (getSheet(def.sprite) && drawSprite(ctx, def.sprite, 0, q.x, fy, { scale: def.scale })) { if (flash) drawTinted(ctx, def.sprite, 0, q.x, fy, { colour: PALETTE.flash, scale: def.scale }); continue; }
+    const pSheet = getSheet(def.sprite);
+    if (pSheet && drawSprite(ctx, def.sprite, pSheet.frames > 1 ? frameAt(pSheet, world.t) : 0, q.x, fy, { scale: def.scale })) { if (flash) drawTinted(ctx, def.sprite, pSheet.frames > 1 ? frameAt(pSheet, world.t) : 0, q.x, fy, { colour: PALETTE.flash, scale: def.scale }); continue; }
     ctx.fillStyle = flash ? PALETTE.flash : def.colour; ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 1.5;
     ctx.fillRect(q.x - q.r, q.y - q.r, q.r * 2, q.r * 2); ctx.strokeRect(q.x - q.r, q.y - q.r, q.r * 2, q.r * 2);
   }
@@ -1323,9 +1333,23 @@ function drawAmalgam(ctx, world, layer) {
       const r = bloomRect(world);
       ctx.fillStyle = PALETTE.mutant[1]; ctx.globalAlpha = 0.85;
       ctx.fillRect(0, 0, ARENA.w, r.y0); ctx.fillRect(0, r.y1, ARENA.w, ARENA.h - r.y1); ctx.fillRect(0, r.y0, r.x0, r.y1 - r.y0); ctx.fillRect(r.x1, r.y0, ARENA.w - r.x1, r.y1 - r.y0);
-      ctx.strokeStyle = PALETTE.mutant[5]; ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.globalAlpha = 1;
-      for (let x = 12; x < ARENA.w; x += 24) for (const [y0, dir] of [[r.y0, -1], [r.y1, 1]]) { const sway = Math.sin(world.t * 3 + x) * 4; ctx.beginPath(); ctx.moveTo(x, y0 - dir * 2); ctx.lineTo(x + sway, y0 + dir * (r.y0 - 10)); ctx.stroke(); }
-      for (let y = r.y0 + 12; y < r.y1; y += 24) for (const [x0, dir] of [[r.x0, -1], [r.x1, 1]]) { const sway = Math.sin(world.t * 3 + y) * 4; ctx.beginPath(); ctx.moveTo(x0 - dir * 2, y); ctx.lineTo(x0 + dir * (r.x0 - 10), y + sway); ctx.stroke(); }
+      const wallSheet = getSheet("boss/amalgam_bloom_wall");
+      if (wallSheet) {
+        const frame = frameAt(wallSheet, world.t);
+        ctx.globalAlpha = 1;
+        for (let x = 0; x < ARENA.w; x += 48) {
+          drawSprite(ctx, "boss/amalgam_bloom_wall", frame, x + 24, r.y0);
+          ctx.save(); ctx.translate(x + 24, r.y1); ctx.scale(1, -1); drawSprite(ctx, "boss/amalgam_bloom_wall", frame, 0, 0); ctx.restore();
+        }
+        for (let y = r.y0; y < r.y1; y += 48) {
+          ctx.save(); ctx.translate(r.x0, y + 24); ctx.rotate(-Math.PI / 2); drawSprite(ctx, "boss/amalgam_bloom_wall", frame, 0, 0); ctx.restore();
+          ctx.save(); ctx.translate(r.x1, y + 24); ctx.rotate(Math.PI / 2); drawSprite(ctx, "boss/amalgam_bloom_wall", frame, 0, 0); ctx.restore();
+        }
+      } else {
+        ctx.strokeStyle = PALETTE.mutant[5]; ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.globalAlpha = 1;
+        for (let x = 12; x < ARENA.w; x += 24) for (const [y0, dir] of [[r.y0, -1], [r.y1, 1]]) { const sway = Math.sin(world.t * 3 + x) * 4; ctx.beginPath(); ctx.moveTo(x, y0 - dir * 2); ctx.lineTo(x + sway, y0 + dir * (r.y0 - 10)); ctx.stroke(); }
+        for (let y = r.y0 + 12; y < r.y1; y += 24) for (const [x0, dir] of [[r.x0, -1], [r.x1, 1]]) { const sway = Math.sin(world.t * 3 + y) * 4; ctx.beginPath(); ctx.moveTo(x0 - dir * 2, y); ctx.lineTo(x0 + dir * (r.x0 - 10), y + sway); ctx.stroke(); }
+      }
     }
   }
   const a = e?.amalgam, K = e ? amalgamTune(e) : AMALGAM; // the day's mutation reaches the drawn shapes too
@@ -1353,8 +1377,17 @@ function drawAmalgam(ctx, world, layer) {
       ctx.globalAlpha = k < 0 ? 0.08 + 0.15 * (a.t / K.sweepTell) : 0.12; ctx.fill();
       ctx.setLineDash(k < 0 ? [6, 5] : []); ctx.globalAlpha = 0.7; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
       const arm = from + Math.max(0, Math.min(1, k)) * Math.PI; // the arm: where it starts during the tell, then turning
-      ctx.strokeStyle = k < 0 ? PALETTE.danger : PALETTE.mutant[0]; ctx.globalAlpha = 1; ctx.lineWidth = k < 0 ? 3 : K.sweepWidth; ctx.lineCap = "round";
-      ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + Math.cos(arm) * K.sweepLen, e.y + Math.sin(arm) * K.sweepLen); ctx.stroke();
+      const sweepArmSheet = getSheet("boss/amalgam_sweep_arm");
+      if (sweepArmSheet && k >= 0) {
+        ctx.save();
+        ctx.translate(e.x, e.y);
+        ctx.rotate(arm + Math.PI / 2);
+        drawSprite(ctx, "boss/amalgam_sweep_arm", frameAt(sweepArmSheet, a.t), 0, 0);
+        ctx.restore();
+      } else {
+        ctx.strokeStyle = k < 0 ? PALETTE.danger : PALETTE.mutant[0]; ctx.globalAlpha = 1; ctx.lineWidth = k < 0 ? 3 : K.sweepWidth; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + Math.cos(arm) * K.sweepLen, e.y + Math.sin(arm) * K.sweepLen); ctx.stroke();
+      }
     } else if (a.phase === "burrow") { // the ripple trailing the diver, then the ring it will erupt in
       const lockAt = K.burrowSink + K.burrowTrail;
       ctx.strokeStyle = PALETTE.mutant[5]; ctx.lineWidth = 2;
