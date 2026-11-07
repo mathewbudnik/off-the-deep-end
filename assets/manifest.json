@@ -4318,6 +4318,32 @@
         32
       ],
       "fps": 10
+    },
+    "hero/piece_bloodrush.png": {
+      "file": "hero/piece_bloodrush.png",
+      "name": "Bloodrush Predatory Aura",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 2,
+      "fps": 6,
+      "loop": true,
+      "anchor": [
+        32,
+        33
+      ]
+    },
+    "hero/piece_rewind-rift.png": {
+      "file": "hero/piece_rewind-rift.png",
+      "name": "Rewind Rift Chrono-Anchor",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 2,
+      "fps": 4,
+      "loop": true,
+      "anchor": [
+        32,
+        53
+      ]
     }
   }
 }
