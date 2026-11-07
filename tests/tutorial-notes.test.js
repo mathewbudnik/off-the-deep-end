@@ -32,3 +32,11 @@ test("a note forced below (the pod, the hearts) stays below", () => {
   const p = placeNote(null, { id: "pod", below: true }, { x: 180, y: 500 }, H, VW);
   assert.equal(p.below, true);
 });
+
+test("the radio is labelled and the skip button is plain", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../src/ui/tutorial-notes.js", import.meta.url), "utf8");
+  assert.ok(src.includes("VEY · CH 16"));
+  assert.ok(src.includes('"skip"'));
+  for (const gone of ["skip orientation", "START TODAY'S DIVE", "Gochi Hand"]) assert.ok(!src.includes(gone), gone);
+});
