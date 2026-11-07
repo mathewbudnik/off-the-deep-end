@@ -1,0 +1,130 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Dispensary Full Cycle Capture</title>
+  <style>
+    @font-face { font-family: "VT323"; src: url(../assets/fonts/vt323.woff2) format("woff2"); }
+    body { margin: 0; background: #0B0A1F; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+    #stage { width: 450px; height: 800px; }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+  <script type="module">
+    import { loadAssets } from "../src/render/assets.js";
+    import { AUGMENTS } from "../src/augments.js";
+    import { mulberry } from "../src/rng.js";
+    import { showDispensary, sampleOffers } from "../src/ui/dispensary.js";
+    import { createDoseMemory } from "../src/dose-brain.js";
+
+    async function send(name, canvas) {
+      await fetch(`/__capture?run=dose_cycle&name=${name}`, {
+        method: "POST",
+        body: canvas.toDataURL("image/png")
+      });
+    }
+
+    function dispatchPointer(el, type, clientX, clientY) {
+      const ev = new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        clientX,
+        clientY,
+        pointerId: 1,
+        isPrimary: true
+      });
+      el.dispatchEvent(ev);
+    }
+
+    async function run() {
+      await loadAssets("../assets/");
+      try { await document.fonts.load("10px VT323"); } catch {}
+
+      const stage = document.getElementById("stage");
+      const rng = mulberry(42);
+      const memory = createDoseMemory();
+      const offers = sampleOffers("common", rng, { pool: AUGMENTS });
+
+      const screen = showDispensary(stage, {
+        offers,
+        kind: "reel",
+        depth: 3, // standard flick pace
+        rng,
+        plan: { startTier: "common", upgrade: false },
+        views: 3,
+        memory,
+        refills: 2,
+        reroll: () => offers,
+        reducedMotion: false,
+        reduceFx: false,
+        audio: null,
+        buzz: () => {},
+        reserve: 0
+      }, () => {});
+
+      const canvas = stage.querySelector("canvas");
+      let frameNum = 0;
+
+      async function grab() {
+        const name = `frame_${String(frameNum++).padStart(3, "0")}`;
+        await send(name, canvas);
+      }
+
+      // 1. Wait until approach phase finishes into await:
+      while (screen.state().phase !== "await") {
+        await new Promise(r => setTimeout(r, 40));
+      }
+
+      // Idle frames:
+      for (let i = 0; i < 6; i++) {
+        await grab();
+        await new Promise(r => setTimeout(r, 50));
+      }
+
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = rect.width / 225;
+      const scaleY = rect.height / 400;
+
+      const hx = rect.left + 184 * scaleX;
+      const hy = rect.top + 280 * scaleY;
+
+      // 2. Tap the handle to trigger autoPull:
+      dispatchPointer(canvas, "pointerdown", hx, hy);
+      await new Promise(r => setTimeout(r, 40));
+      dispatchPointer(window, "pointerup", hx, hy);
+
+      // 3. Capture autoPull and release cycle:
+      let safety = 0;
+      while (screen.state().phase !== "choose" && safety++ < 80) {
+        await grab();
+        await new Promise(r => setTimeout(r, 45));
+      }
+
+      // 4. In choose phase: grab frames of augments in window berths:
+      for (let i = 0; i < 8; i++) {
+        await grab();
+        await new Promise(r => setTimeout(r, 50));
+      }
+
+      // 5. Click middle offer to inspect (x = 112.5, y = 250):
+      const ix = rect.left + 112.5 * scaleX;
+      const iy = rect.top + 250 * scaleY;
+      dispatchPointer(canvas, "pointerdown", ix, iy);
+      await new Promise(r => setTimeout(r, 40));
+      dispatchPointer(window, "pointerup", ix, iy);
+
+      // 6. Watch prescription label slide down:
+      for (let i = 0; i < 12; i++) {
+        await grab();
+        await new Promise(r => setTimeout(r, 50));
+      }
+
+      await send("DONE", canvas);
+      console.log("CAPTURE_ALL_DONE");
+    }
+
+    run();
+  </script>
+</body>
+</html>

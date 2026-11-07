@@ -13,8 +13,8 @@ import { getSheet } from "../render/assets.js";
 
 export const ART_W = 225, ART_H = 400;
 const CRADLES = [85, 112.5, 139], FLOOR_Y = 274, PORT_Y = 234, RISE_Y = 205, SINK_Y = 230, MANIFOLD_Y = 160, TUBE_X = 210;
-const GLASS = { x: 72, y: 232, w: 81, h: 48 }, INSPECT = { x: 112.5, y: 190 }, HEAD = { x: 114, y: 140 }, PIVOT = { x: 168, y: 142 };
-const HANDLE = { x: 186, top: 300, travel: 36 }, FLUSH = { x: 12, y: 326, w: 54, h: 46 }, ARM = [36, 36];
+const GLASS = { x: 72, y: 232, w: 81, h: 48 }, INSPECT = { x: 112.5, y: 190 }, HEAD = { x: 112.5, y: 140 }, PIVOT = { x: 168, y: 142 };
+const HANDLE = { x: 184, top: 260, travel: 36 }, FLUSH = { x: 12, y: 326, w: 54, h: 46 }, ARM = [36, 36];
 const PULL_RATIO = 0.9, MS_PER_CHAR = 40, GLITCH_GAP = [0, 5000, 2200];
 // The bible's locked palette (§10.2)
 const INK = "#0B0A1F", VOID = "#07060F", WALL = "#15133A", PANEL = "#232055", STEEL = "#2F2B6B", STEEL_HI = "#3A4C8F", STEEL_LT = "#9A96BE";
@@ -225,7 +225,7 @@ export function showDispensary(root, opts, onPick) {
     if (Math.hypot(p.x - (h.x + 24), p.y - (h.y - 15)) < 7) { flapAt = now; play("detent", 0, 1); return; } // the band-aid
     if (Math.abs(p.x - h.x) < 38 && Math.abs(p.y - h.y) < 22) { boop(); return; }
     if (inBox(p, 84, 380, 56, 20)) { pill.v = (p.x < pill.x ? 1 : -1) * 0.12; play("tink", 0); return; }
-    if ((phase === "await" || phase === "build") && inBox(p, HANDLE.x - 30, 336, 60, 64)) { drag = { kind: "handle", y0: p.y - handle * HANDLE.travel / PULL_RATIO, t0: now, moved: false, vy: 0, py: p.y, pt: now }; return; }
+    if ((phase === "await" || phase === "build") && inBox(p, HANDLE.x - 30, HANDLE.top - 10, 60, HANDLE.travel + 70)) { drag = { kind: "handle", y0: p.y - handle * HANDLE.travel / PULL_RATIO, t0: now, moved: false, vy: 0, py: p.y, pt: now }; return; }
     if (inBox(p, FLUSH.x, FLUSH.y, FLUSH.w, FLUSH.h)) { if (coverOpen && phase === "choose") drag = { kind: "cord", y0: p.y, moved: false }; else toggleCover(); return; }
     if (phase === "choose") {
       const i = itemAt(p);
@@ -411,15 +411,15 @@ export function showDispensary(root, opts, onPick) {
       const n = Math.min(line.length, Math.floor((now - lineAt) / MS_PER_CHAR));
       let px = 10; g.font = FONT(px);
       while (px > 7 && g.measureText(line).width > 140) g.font = FONT(--px);
-      T(line.slice(0, n), 112.5, 59, px, PEACH);
+      T(line.slice(0, n), 112.5, 68, px, PEACH);
     } else {
       const hint = phase === "await" || (phase === "build" && !holding) ? (P.hold ? "PULL THE HANDLE AND HOLD" : "FLICK THE HANDLE")
         : phase === "choose" ? (selected < 0 ? "TAP AN ITEM TO INSPECT" : "SWIPE IT DOWN TO TAKE IT") : "";
       if (hint) {
-        T(hint, 112.5, 59, 9, PEACH_LO);
+        T(hint, 112.5, 68, 9, PEACH_LO);
       } else {
-        T("ASK DOSE", 112.5, 54, 10, BRASS_HI);
-        T("PHARMACIST, PRESSURIZED", 112.5, 66, 7, CREAM_SH);
+        T("ASK DOSE", 112.5, 64, 10, BRASS_HI);
+        T("PHARMACIST, PRESSURIZED", 112.5, 73, 7, CREAM_SH);
       }
     }
   }
@@ -635,7 +635,7 @@ export function showDispensary(root, opts, onPick) {
     if (burstDone && !pod && sucked < 1) carriers.forEach((x) => drawContainer(x, now, t, sucked));
     if (inRelease && (passed("rise", t) || phase !== "release")) offers.forEach((o, i) => { if (!leaving || i !== leaving.i) drawItem(i, now, t); });
     g.restore();
-    if (phase === "choose") offers.forEach((o, i) => { const x = pod ? CRADLES[i] : carriers[i]; T(getAugment(o.id).name.slice(0, 13).toUpperCase(), x, FLOOR_Y + 8, 7, i === selected ? CREAM : CREAM_SH); });
+    if (phase === "choose" && !hasFront) offers.forEach((o, i) => { const x = pod ? CRADLES[i] : carriers[i]; T(getAugment(o.id).name.slice(0, 13).toUpperCase(), x, FLOOR_Y + 8, 7, i === selected ? CREAM : CREAM_SH); });
     if (!hasFront) {
       alpha(0.5, () => { g.fillStyle = FROST; g.beginPath(); g.moveTo(GLASS.x + 10, GLASS.y + GLASS.h); g.lineTo(GLASS.x + 16, GLASS.y + GLASS.h); g.lineTo(GLASS.x + 74, GLASS.y); g.lineTo(GLASS.x + 68, GLASS.y); g.fill(); }); // the glass streak
       R(GLASS.x, GLASS.y, GLASS.w, 1, INK);
@@ -792,19 +792,24 @@ export function showDispensary(root, opts, onPick) {
 
   // The label rail (DX-10): a prescription label prints out for the item you inspect.
   function drawRail(now) {
-    R(26, 282, 173, 4, VOID); R(26, 286, 173, 1, STEEL_HI); T("Rx", 16, 288, 9, CREAM_SH);
+    const hasFront = !!getSheet("dose/front");
+    if (!hasFront) {
+      R(26, 282, 173, 4, VOID); R(26, 286, 173, 1, STEEL_HI); T("Rx", 16, 288, 9, CREAM_SH);
+    }
     if (selected < 0) return;
     const o = offers[selected], a = getAugment(o.id), col = CLASS_COLOR[o.tier];
     const h = Math.round(46 * easeOut(clamp01((now - selectedAt) / 250)));
-    g.save(); g.beginPath(); g.rect(30, 285, 165, h); g.clip();
-    R(30, 285, 165, 46, CREAM); for (let x = 30; x < 195; x += 4) R(x, 330, 2, 1, CREAM_SH);
-    T(a.name, 34, 294, 9, INK, "left");
-    g.strokeStyle = col; g.lineWidth = 1; g.strokeRect(160.5, 287.5, 31, 9); T(`BSL-${CLASS_OF[o.tier]}`, 176, 295, 8, INK);
-    wrap(cardLine(o.id, 0), 156, FONT(8)).slice(0, 2).forEach((l, k) => T(l, 34, 303 + k * 7, 8, CREAM_DK, "left"));
-    RR(34, 316, 86, 9, 2, PINK); T(SMALL_PRINT, 77, 323, 7, INK);
+    const rx = hasFront ? 24 : 30, rw = hasFront ? 142 : 165;
+    g.save(); g.beginPath(); g.rect(rx, 285, rw, h); g.clip();
+    R(rx, 285, rw, 46, CREAM); for (let x = rx; x < rx + rw; x += 4) R(x, 330, 2, 1, CREAM_SH);
+    T(a.name, rx + 4, 294, 9, INK, "left");
+    const badgeW = 28, badgeX = rx + rw - badgeW - 3;
+    g.strokeStyle = col; g.lineWidth = 1; g.strokeRect(badgeX + 0.5, 287.5, badgeW, 9); T(`BSL-${CLASS_OF[o.tier]}`, badgeX + badgeW / 2, 295, 8, INK);
+    wrap(cardLine(o.id, 0), rw - 10, FONT(8)).slice(0, 2).forEach((l, k) => T(l, rx + 4, 303 + k * 7, 8, CREAM_DK, "left"));
+    RR(rx + 4, 316, Math.min(86, rw - 50), 9, 2, PINK); T(SMALL_PRINT, rx + 4 + Math.min(86, rw - 50) / 2, 323, 7, INK);
     let vey = (AUGMENT_COPY[o.id]?.flavor ?? "").toLowerCase();
-    g.font = FONT(7); while (vey && g.measureText(vey).width > 68) vey = vey.slice(0, -2).trimEnd() + "…"; // Vey's scrawl, cut to the margin
-    if (vey) T(vey, 192, 323, 7, BRASS_DK, "right");
+    g.font = FONT(7); while (vey && g.measureText(vey).width > 48) vey = vey.slice(0, -2).trimEnd() + "…"; // Vey's scrawl, cut to the margin
+    if (vey) T(vey, rx + rw - 3, 323, 7, BRASS_DK, "right");
     g.restore();
   }
 
@@ -840,12 +845,13 @@ export function showDispensary(root, opts, onPick) {
     }
     const awaiting = phase === "await" || (phase === "build" && !holding);
     const lamp = awaiting && Math.floor(now / 450) % 2 ? PEACH : PEACH_LO;
-    T(P.hold ? "PULL" : "FLICK", HANDLE.x, HANDLE.top - 6, 8, lamp);
-    if (!hasFront || handle > 0.05) {
+    if (!hasFront) T(P.hold ? "PULL" : "FLICK", HANDLE.x, HANDLE.top - 6, 8, lamp);
+    const hasLever = art("lever_grip", 0, HANDLE.x, hy);
+    if (!hasLever && (!hasFront || handle > 0.05)) {
       R(HANDLE.x - 2, HANDLE.top - 2, 4, hy - HANDLE.top + 2, STEEL_LT);
       RR(HANDLE.x - 18, hy - 4, 36, 9, 3, BRASS); R(HANDLE.x - 17, hy - 4, 34, 2, BRASS_HI); R(HANDLE.x - 17, hy + 4, 34, 1, BRASS_DK);
     }
-    if (awaiting && handle < 0.05 && !reducedMotion) for (let i = 0; i < 2; i++) { const ay = hy + 10 + i * 6 + ((now / 120) % 6); alpha(0.6 - i * 0.25, () => { R(HANDLE.x - 3, ay, 2, 2, PEACH); R(HANDLE.x + 1, ay, 2, 2, PEACH); R(HANDLE.x - 1, ay + 2, 2, 2, PEACH); }); }
+    if (awaiting && handle < 0.05 && !reducedMotion && !hasFront) for (let i = 0; i < 2; i++) { const ay = hy + 10 + i * 6 + ((now / 120) % 6); alpha(0.6 - i * 0.25, () => { R(HANDLE.x - 3, ay, 2, 2, PEACH); R(HANDLE.x + 1, ay, 2, 2, PEACH); R(HANDLE.x - 1, ay + 2, 2, 2, PEACH); }); }
     // the pill tray
     if (!hasFront) {
       R(86, 384, 52, 12, VOID); R(86, 384, 52, 1, STEEL); RR(pill.x - 5, 389, 10, 5, 2, CREAM); R(pill.x, 389, 5, 5, PINK);
@@ -866,7 +872,7 @@ export function showDispensary(root, opts, onPick) {
   function drawGlove(now) {
     const { x, y } = glove;
     if (art("glove", leaving ? 2 : down ? 1 : 0, x, y + 30)) return;
-    if (getSheet("dose/front") && !leaving && !(down && finger && finger.y < 280)) return; // Candidate D3 already renders the glove gripping the lever!
+    if (getSheet("dose/front")) return; // Candidate D3 front & lever_grip already feature the Diver Glove!
     R(x - 13, y + 10, 26, 30, STEEL_HI); R(x - 13, y + 10, 26, 3, STEEL_LT); // the cuff
     RR(x - 13, y - 8, 26, 20, 6, INK); RR(x - 12, y - 7, 24, 18, 5, MINT); R(x + 6, y - 5, 5, 14, MINT_SH);
     if (leaving) { RR(x - 12, y - 12, 24, 10, 4, MINT); R(x - 9, y - 10, 18, 1, MINT_SH); }

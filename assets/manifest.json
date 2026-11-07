@@ -3721,6 +3721,17 @@
         20,
         48
       ]
+    },
+    "dose/lever_grip.png": {
+      "file": "dose/lever_grip.png",
+      "name": "DOSE Lever & Diver Glove (DX-08)",
+      "frameW": 65,
+      "frameH": 86,
+      "frames": 1,
+      "anchor": [
+        24,
+        6
+      ]
     }
   }
 }
