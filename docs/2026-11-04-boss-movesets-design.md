@@ -166,3 +166,115 @@ M1 goes first: it's the cheapest fix for "can't see it" and needs no balance cha
   - This replaces the "dim outside a spotlight" idea in §6, which would have stacked a second darkness on the first.
 - **Shell bar: not built.** The boss bar already has one segment per layer in that layer's colour. Putting the layer's *word* on it would give away the weakness that hit-word deduction asks the player to work out, so it stays as it is.
 - **Balance:** `node --test` (976 pass) and `verify_build.mjs` give ALL GATES PASSED, with the bounds in `tests/balance.test.js` held after the hurtbox change.
+
+**As built: M2 and M3, the Warden (2026-11-04, waiting on a phone playtest):**
+- **Move picker** (`src/boss_moves.js pickMove`):
+  - Range rules come first: within `close` (100) the close move, beyond `far` (210) the far move, unless it was the last move.
+  - Otherwise a seeded shuffle bag of the layer's other moves, never the same move twice in a row.
+  - The Amalgam and Lens will use the same picker.
+- **The Warden's moves** (`wardenMoves`) are as §4:
+  - layer 1: charge, bash, toss;
+  - layer 2: ricochet, pound, bash, toss;
+  - layer 3: triple, pound, bash, toss, plus lockdown once under 25%.
+- **Plates are props** (`PROP_DEFS.plate`, weight 0, so the floor schedule never places one). They're solid, they're cover against enemy shots, and darts and dashes break them, all through the existing prop code. They last 8 s.
+- **Not built:** the daily mutation, and a camera nudge for long lanes.
+- **Playtest risk:** a ricochet's bounce lane can be off-screen when the Warden charges from far away. Edge arrows or a camera pull may be needed.
+- **Balance:** 984 tests pass and verify_build gives ALL GATES PASSED, with every bound in `tests/balance.test.js` held. The 10-seed benchmark is unchanged (6620 kills), so its seeds don't decide much at the boss. Sentinel-day clear rates need a bot report of their own.
+
+**As built: M4, the Amalgam (2026-11-04, waiting on a phone playtest):**
+- **Moves** (`amalgamMoves`), in `tentacles.js`, kept under that name because the renderer and tests import it:
+  - layer 1: slam, sacs (far), gulp (close);
+  - layer 2: adds sweep and burrow;
+  - layer 3: the cage replaces the slam, plus bloom once under 25%.
+- **Slams** raise 1, 2 and 2 tentacles; the old three-tentacle ring became the **cage**: 5 of 6 places with one gap, all aimed at the ring's centre, rising in turn.
+- **Egg sacs replace the old once-per-layer brood.** Each is a prop that hatches 2 swarmers after 1.5 s. A dash through it, or darts crossing it, breaks it first. This gives dash builds a job at the boss (backlog BOSS-1).
+- **Burrow:** the boss *is* the ripple. It can be shot while under, touching it costs nothing, and it trails the diver at 260 units/s.
+- **Bloom:** a 1.5 s warning band, then a 50-unit wall on every side that stays. A diver caught in the band as it rises is pushed in and loses 1 heart.
+- **Playtest risks:** the gulp's pull is new for a daily boss; the bloom shrinks an already cramped late fight.
+
+**As built: M5, the Lens (2026-11-04, waiting on a phone playtest):**
+- **Moves** (`lensMoves`):
+  - layer 1: sweep, fan (far), refract;
+  - layer 2: adds twin and spiral;
+  - layer 3: the cage replaces the sweep, plus overload once under 25%.
+- The Lens has no close-range move: it is the boss you have to get close to.
+- **The twin moved from layer 3 to a layer 2 move**, as in §4.
+- **Crystals are props.** They're solid, they're cover, and 6 hits break one. Each has a facet; a beam that enters a crystal leaves along that facet, and its total length stays 220.
+  - Refract puts 2 crystals either side of the line to the diver, with their facets turned towards where the diver is.
+  - Crystals clear when a layer breaks.
+- **Spiral:** volleys of 4 arms every 0.15 s for 2 s, with at most 28 shards live. Then the Lens is dizzy for 1 s, which is the opening.
+- **Cage:** 3 crystals 120 units out from the Lens, with beams from the centre to each crystal and from each crystal to the next. The ring turns at 0.6 rad/s for 3 s. Touching a beam costs 2 hearts, once.
+- **Overload:** 2 crystals 90 units either side of the diver, square to the line from the Lens, so the diver has 1.5 s to reach a shadow. Outside the shadows the flash costs 3 hearts.
+
+**Balance finding (2026-11-04, after M5): the movesets made each boss's day about half as clearable.**
+
+Synergy bot clears, 4 days × 10 seeds per boss; "before" is `2164e0e`, M1 without the movesets:
+
+| Boss | Before | After |
+|---|---|---|
+| Warden | 4/40 | 1/40 |
+| Amalgam | 15/40 | 7/40 |
+| Lens | 26/40 | 18/40 |
+
+- The suite's bounds still hold, because they average over many days, but this breaks §3.5: harder should come from *kinds* of attack, not from damage per second.
+- **Why:** the new moves come more often (a gap after every move) and most cost 2 hearts.
+- **Ablation on the Lens:**
+  - with no overload, 22/40 clear;
+  - with the overload at 2 hearts and the spiral capped at 16 shards, 19/40;
+  - with sweep and fan only, 10 seeds on one day give about the old rate, within noise.
+- **Caveat:** the bots can't read shadows, gaps or plates, so for people the drop may be smaller.
+
+**Balance pass (2026-11-04):**
+- **The main cause wasn't the new moves' hearts.** Counting hearts lost by source showed it: the new moves are short, so a fight has more gaps between moves, and in those gaps the Warden (2.2×) and Lens (2×) chased the diver down. Contact hits on Lens days rose from 258 to 366 hearts.
+- Lowering only the new moves' hearts barely moved the clear rates.
+- **The measure:** the mean number of layers broken per boss attempt (a clear counts 3), over 8 days × 10 synergy seeds per boss. It is steadier than clears alone, which are 4 to 20 per boss and noisy.
+
+| Boss | Before movesets | Movesets, untuned | Shipped | Change |
+|---|---|---|---|---|
+| Warden | 1.96 (17 clears / 71) | 1.59 (6) | **2.06 (25)** | chase 2.2 → 1.8; bash 2 → 1 heart |
+| Amalgam | 2.03 (19 / 67) | 1.67 (9) | **1.93 (15)** | gaps 1.6/1.4/1.2 → 2.0/1.8/1.6 s; gulp, sweep and burrow 2 → 1 heart |
+| Lens | 2.55 (46 / 73) | 2.33 (35) | **2.51 (42)** | chase 2.0 → 1.5 |
+
+- The desperation moves keep their full cost (lockdown, bloom, overload), and so do the original attacks: the charge, pound, slam and sweep beam.
+- The tuning scripts lived in the session's scratch folder. To repeat a check, compare `simulateRun(day, "synergy", seed)` across those 8 days of the strain.
+
+**As built: M6, daily mutations and epithets (2026-11-05, waiting on a phone playtest):**
+- **Mutations** (`bosses.js MUTATIONS`, `mutationForDay(key)`). Each daily boss has four; the day's one is seeded from `rngFor(key, "mutation")`, so it is the same for everyone. Endless bosses have none.
+  - The Warden: **Twin Charge** (every charge and ricochet runs twice before the stun), **Iron Rain** (5 plates a toss), **Aftershock** (every pound rings twice, the gap turning), **Long Shield** (bash reach 55 → 85).
+  - The Amalgam: **Teeming Brood** (5 sacs), **Deep Burrow** (the ripple trails 1.8 s, not 1.2), **Many Arms** (one more tentacle per slam), **Long Arm** (sweep 240 → 320).
+  - The Lens: **Third Crystal**, **Starburst** (6 spiral arms), **Wide Sweep** (120° sweeps), **Quick Beam** (a sweep in 1.5 s, not 2).
+  - *Acid Brood* from §5.1 became Teeming Brood: a puddle is a new hazard type; more sacs reuse what is there. Provisional, like the rest.
+  - A mutation is a set of constant overrides. Each boss module reads its constants through `wardenTune(e)` / `amalgamTune(e)` / `lensTune(e)`, and the renderer does too, so the drawn shapes match.
+- **The band** now reads SPECIMEN / name / epithet / layers / the mutation in danger yellow. Long names shrink to fit (THE PRISM CORE was clipped before).
+- **Epithets** (`bosses.js EPITHETS`) for all seven strains. Words only.
+- **First meeting:** the entrance cue is 0.5 s longer (`FIRST_MEET_HOLD`) when no earlier dive on that boss's days reached its floor (`game.js`, from the run history).
+- **Floor-card portrait:** it showed the Amalgam on every day; it now shows the day's boss (`world.js bossStrain`), every boss drawn 96 units wide with its frame's bottom on the line.
+- **Balance:** layers broken per boss attempt with each mutation forced, 8 days × 10 synergy seeds from 2026-10-27 (about 60 attempts each, standard error about 0.14):
+
+| Boss | None | Mutations |
+|---|---|---|
+| Warden | 2.02 | Twin Charge 1.92, Iron Rain 1.97, Aftershock 1.81, Long Shield 1.92 |
+| Amalgam | 1.70 | Teeming Brood 1.74, Deep Burrow 1.74, Many Arms 1.64, Long Arm 1.68 |
+| Lens | 2.42 | Third Crystal 2.44, Starburst 2.42, Wide Sweep 2.44, Quick Beam 2.41 |
+
+  - All within noise of no mutation. Aftershock is the hardest, but softening its rings to 1 heart gave exactly the same 1.81: the bots never stand in a pound, so they can't say how hard it is for a person.
+
+**As built: M7, the endless bosses and the seven-day rotation (2026-11-05, waiting on a phone playtest):**
+- **Rotation** (`bossForDay`): one boss per weekday, in the order `ART-HOOKS.md` already named: Monday the Warden, Tuesday the Amalgam, Wednesday the Lens, Thursday the Dread Maw, Friday the Pyroclast, Saturday the Vector, Sunday the Rime Stalker. `BOSS_LAYERS` now holds all seven (`ALL_BOSS_LAYERS` is the same object), so the stats, archive and journey screens list seven specimens.
+  - Past results are re-read under the new rotation: a dive filed on an old Sentinel day that is now a Thursday counts as a Dread Maw dive.
+- **The four bosses** (`endless_boss_attacks.js`) now pick moves with `pickMove` (close 90, far 220) instead of alternating two. Each kept its two moves and gained one, plus a punish window:
+
+| Boss | Close | Far | New (bag) | Opening |
+|---|---|---|---|---|
+| Dread Maw | Gnash: 3 stepping bites, 100° cone (Monster Hunter's Deviljho) | Lure, then snap | (prowl stays in the bag) | Beached 1 s after a prowl (Hornet's skid) |
+| Pyroclast | Steam vent, 90° safe behind | Geysers | Magma Lob: 3 globs leave 3 s lava pools (Hades' Lernie) | Overheated 1 s after a vent |
+| Vector | Nanite Nova: 0.9 s charge, 80-unit burst (Teostra's supernova) | Artillery fan | (grid stays in the bag) | Reboot 1 s after the grid |
+| Rime Stalker | Scythe | Spikes | Blink: a mark past the diver, reappears and cleaves back (Soul Master) | Frozen 1 s after a blink |
+
+- While a body move runs (lure, prowl, gnash, vent, nova, scythe, blink), touching the boss costs nothing extra: the move's own hit stands in for it, as the Warden's charge does. Before this, a prowl or blink through the diver cost its own hit plus a 2-heart touch.
+- **Mutations:** four each, as M6: Twin Prowl, Deep Lure, Long Prowl, Feeding Frenzy; Wide Vent, Geyser Field, Slow Cooling, Magma Rain; Dense Fire, Long Wires, Wide Nova, Live Wires; Deep Frost, Long Scythe, Wide Cleave, Quick Blink.
+- **Balance.** These bosses were only ever tuned for endless, where the build is strong. On daily days, untuned, layers broken per boss attempt were Dread Maw 0.72, Pyroclast 1.31, Vector 2.18, Rime Stalker 0.48 (the daily three sit near 2.0).
+  - Counting hearts by source showed 2-heart spot attacks the bots walk into (geysers, spikes, the blink), double hits from body moves, and fast chasing.
+  - Shipped: Dread Maw chase 1.8 → 1.2, prowl and snap 2 → 1 heart; Pyroclast geysers and magma 1 heart, geysers 2 a time (not 2 + layer), no glob on the diver's own spot; Rime Stalker chase 2.1 → 1.2, spikes and blink 1 heart, spikes 2 a time, blink reach 60 → 35 past its body; the body-move rule above.
+  - After merging `feat/bosses` (boss hp ×5.0, 6-seed gate), 8 days × 10 synergy seeds each: Warden 1.99, Amalgam 2.21, Lens 2.04, Dread Maw 1.59, Pyroclast 1.93, Vector 2.03, Rime Stalker 1.59.
+  - The Dread Maw and the Rime Stalker stay the hardest for bots. Much of the Rime Stalker's damage is the blink: the bot kites away from the boss, which is straight into the mark. A person who reads the mark steps aside. Playtest question.

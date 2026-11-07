@@ -13,10 +13,12 @@ export const PALETTE = {
   element: { plasma: "#FF8A1A", radiation: "#A8FF3E", nanites: "#C06BFF", cryo: "#7FE6FF", gravity: "#4D7BFF" }, // Borderlands-bright element colours (pips, numbers)
   status: { rupture: "#C2183A", toxin: "#A8FF3E" }, // status buildup meters (status.js): rupture red; toxin is Radiation green
   ink: "#07060F", // near-black comic outline
+  water: "#9FE8FF", // pale water: bubbles and spray streaks only (the shield bubble, spawn grates)
   loot: { common: "#F4F1E8", rare: "#3EC1FF", prismatic: "#B05CFF", mythic: "#FF9F1A" }, // rarity colours
   crit: "#FFE03A",
   done: "#5BE38A", missed: "#9A98B0", // event end stamps: green DONE, grey MISSED
   term: { text: "#C9B8FF", panel: "#0E0C26", dim: "#8A86A8" },
+  diorama: { steel: "#9A96BE", cage: "#16143A", base: "#464B78", scan: "#0000001F" }, // descent card capsule: rivets and cable, cage, base plate, CCTV scanlines (12% black)
 };
 
 // Element colours for reel pips and damage numbers. Kinetic is white.

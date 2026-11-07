@@ -18,8 +18,8 @@ test("nextKey crosses month and year ends", () => {
   assert.equal(nextKey("2028-02-28"), "2028-02-29");
 });
 
-test("msUntilNextDay counts to local midnight", () => {
-  const now = new Date(2026, 9, 28, 23, 59, 0);
+test("msUntilNextDay counts to midnight US Eastern", () => {
+  const now = new Date("2026-11-05T04:59:00Z"); // 23:59 EST
   assert.equal(msUntilNextDay(now), 60_000);
 });
 
@@ -39,7 +39,7 @@ test("specimenRecord counts met and down per strain", () => {
   const rec = specimenRecord([{ key: "2026-10-28", cleared: true }, { key: "2026-10-28", cleared: false }]);
   const strain = Object.keys(rec).find((k) => rec[k].met);
   assert.deepEqual(rec[strain], { met: 2, down: 1 });
-  assert.equal(Object.keys(rec).length, 3);
+  assert.equal(Object.keys(rec).length, 7); // every strain is a daily boss since M7
 });
 
 test("totals with no dives", () => assert.deepEqual(totals([]), { dives: 0, clearedPct: 0, best: null }));

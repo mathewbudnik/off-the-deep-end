@@ -1,6 +1,6 @@
 // Run state machine (no DOM). States: "locked" | "briefing" | "lab" | "fight" | "reel" | "pick" | "finalChoice" | "reward" | "endless" | "dying" | "result".
 // A death holds "dying" for DEATH_SECONDS (world.deathT counts up; the world itself is frozen) before the result.
-//   createGame(key, storage, {rngSeed?}) -> game
+//   createGame(key, storage, {rngSeed?, firstMeet?}) -> game (firstMeet overrides the history-derived value; a replay passes the logged one)
 //   briefing --dive()--> lab --release(id)--> fight --step--> reel --takeReel(id|null)--> fight ... --> finalChoice
 //   fight|endless --step (landed pod entered)--> pick --takePick(id|null)--> back to fight|endless (game.resumeState). The world is frozen meanwhile; world.pendingPick = { source, offers }.
 //   finalChoice --chooseEndless(true)--> endless, --chooseEndless(false)--> result; death anywhere -> result.
@@ -11,6 +11,7 @@
 import { buildDay, diveNumber } from "./daily.js";
 import { ALL_BOSS_LAYERS, bossForDay } from "./bosses.js";
 import { weaponForDay } from "./shots.js";
+import { FINAL_TIER } from "./waves.js";
 import { reelOffers, rewardOffers } from "./offers.js";
 import { hash, mulberry } from "./rng.js";
 import { REACTIONS } from "./reactions.js";
@@ -21,10 +22,12 @@ export const REROLLS = 2; // reel rerolls per run (League Arena style: a reroll 
 export const PICK_GRACE = 1.5; // seconds of i-frames after a mid-fight pick, so the diver is not hit before reorienting
 export const DEATH_SECONDS = 2; // the death plays out (flash, sink, then the TERMINATED stamp at hero.js DEATH_STAMP_AT) before the autopsy
 
-export function createGame(key, storage, { rngSeed } = {}) {
+export function createGame(key, storage, { rngSeed, firstMeet: meet } = {}) {
   const attempt = storage.getAttempt(key);
+  // firstMeet: no earlier dive on this boss's days reached its floor, so its entrance band holds longer (world.js FIRST_MEET_HOLD).
+  const firstMeet = meet ?? !(storage.history?.() ?? []).some((r) => r.key !== key && bossForDay(r.key) === bossForDay(key) && r.tierReached >= FINAL_TIER);
   const game = {
-    key, day: { ...buildDay(key), weapon: weaponForDay(key), props: true }, owned: null, world: null, result: null, // day.weapon: the Gun of the Day, the same for everyone
+    key, day: { ...buildDay(key), weapon: weaponForDay(key), props: true, firstMeet }, owned: null, world: null, result: null, // day.weapon: the Gun of the Day, the same for everyone
     state: attempt ? "locked" : "briefing", reelOffers: [], rerolls: REROLLS, reelRoll: 0,
   };
   if (attempt) {

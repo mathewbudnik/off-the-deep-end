@@ -38,8 +38,16 @@ export function createFx(seed) {
   fx.pools = Array.from({ length: 5 }, () => ({ x: r(40, W - 40), y: r(60, H - 60), rx: r(20, 40), ry: r(10, 22) }));
   fx.wall = [];
   const cols = Math.ceil(W / TILE), rows = Math.ceil(H / TILE);
-  for (let i = 0; i < cols; i++) for (const y of [0, H - TILE]) fx.wall.push({ x: Math.min(i * TILE, W - TILE), y, win: i > 0 && i < cols - 1 && rng() < 0.14 });
-  for (let j = 1; j < rows - 1; j++) for (const x of [0, W - TILE]) fx.wall.push({ x, y: j * TILE, win: rng() < 0.14 });
+  for (let i = 0; i < cols; i++) for (const y of [0, H - TILE]) {
+    const isWin = i > 0 && i < cols - 1 && rng() < 0.14;
+    const isPipe = !isWin && i > 0 && i < cols - 1 && (i % 6 === 2);
+    fx.wall.push({ x: Math.min(i * TILE, W - TILE), y, win: isWin, pipe: isPipe });
+  }
+  for (let j = 1; j < rows - 1; j++) for (const x of [0, W - TILE]) {
+    const isWin = rng() < 0.14;
+    const isPipe = !isWin && (j % 6 === 2);
+    fx.wall.push({ x, y: j * TILE, win: isWin, pipe: isPipe });
+  }
   fx.blobs = Array.from({ length: 4 }, () => ({ x: r(60, W - 60), y: r(80, H - 80), r: r(90, 150), ph: r(0, TAU), sp: r(0.05, 0.12) }));
   fx.debris = Array.from({ length: 14 }, () => {
     const a = r(0, TAU), s = r(2, 6);
@@ -121,6 +129,16 @@ export function fxEvents(fx, world) {
     }
   }
   if (ev.pod) ev.pod.length = 0;
+  for (const e of ev.grate ?? []) { // C-04: the grate blows open; the sprite (A-05) is drawn from world.holes, this is the water and silt
+    if (e.kind !== "burst" || !okXY(e)) continue;
+    push(fx.blasts, { kind: "shock", x: e.x, y: e.y, r: 30, colour: PALETTE.world.sheen, age: 0, life: BLAST_LIFE }, CAPS.blasts);
+    for (let i = 0; i < (fx.low ? 3 : 8); i++) {
+      const a = (i / 8) * TAU + fx.rng() * 0.5, sp = 40 + fx.rng() * 50;
+      push(fx.parts, { x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 30, age: 0, life: 0.45, r: 1.5 + fx.rng() * 1.5, colour: i % 2 ? PALETTE.world.sheen : PALETTE.world.edge }, CAPS.parts);
+    }
+    scatter(fx, e.x, e.y, 40, 110);
+  }
+  if (ev.grate) ev.grate.length = 0;
   // A crit throws CRIT_SPARKS gold sparks off the target (item design §4.3 system 1: crit → gold flare; Lucky Tooth's row).
   // The damage events stay for main.js (numbers), so only read them here. None in reduced-effects mode: the CRIT! number is enough.
   if (!fx.low) for (const d of ev.damage ?? []) {
@@ -247,9 +265,20 @@ function paintStatic(g, fx) {
     for (const p of fx.pools) { g.beginPath(); g.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, TAU); g.fill(); }
     g.globalAlpha = 1;
   }
-  const win = walls.find((n) => n.includes("window")), bulk = walls.find((n) => !n.includes("window")) || win;
+  const depth = Math.min(6, Math.max(1, fx?.tier || 1));
+  const dBulk = `world/wall_d${depth}_bulkhead`;
+  const dPort = `world/wall_d${depth}_porthole`;
+  const dPipe = `world/wall_d${depth}_pipe`;
+  const win = getSheet(dPort) ? dPort : walls.find((n) => n.includes("window"));
+  const bulk = getSheet(dBulk) ? dBulk : (walls.find((n) => !n.includes("window")) || win);
+  const pipe = getSheet(dPipe) ? dPipe : bulk;
   if (walls.length) {
-    for (const t of fx.wall) drawSprite(g, t.win && win ? win : bulk, 0, t.x + TILE / 2, t.y + TILE / 2);
+    for (const t of fx.wall) {
+      let sheetToDraw = bulk;
+      if (t.win && win) sheetToDraw = win;
+      else if (t.pipe && pipe) sheetToDraw = pipe;
+      drawSprite(g, sheetToDraw, 0, t.x + TILE / 2, t.y + TILE / 2);
+    }
   } else {
     g.fillStyle = PALETTE.world.abyss;
     g.fillRect(0, 0, W, 10); g.fillRect(0, H - 10, W, 10); g.fillRect(0, 0, 10, H); g.fillRect(W - 10, 0, 10, H);

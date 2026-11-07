@@ -9,7 +9,7 @@ const { webModel } = await import("../src/ui/web.js");
 const R = REACTIONS[0];
 const [A, B] = R.needs;
 const other = Object.keys(AUGMENT_ELEMENT_MAP).find((id) => !R.needs.includes(id) && AUGMENT_ELEMENT_MAP[id] !== "kinetic");
-const base = { key: "2026-01-01", build: [], tierReached: 3, cleared: false, reactions: [] };
+const base = { key: "2026-01-05", build: [], tierReached: 3, cleared: false, reactions: [] };
 const entry = (offers, pick, source = "draft") => ({ source, offers, pick });
 
 test("webModel links picks in order", () => {

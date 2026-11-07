@@ -436,11 +436,11 @@ test("a hurt: the diver is hidden at a blink-off phase, drawn at an on phase, an
   } finally { if (doc === undefined) delete globalThis.document; else globalThis.document = doc; }
 });
 
-// Loads the boss sheet (160x160, anchor 80,150, as in the manifest) and, when asked, a fake document so drawTinted can stamp a silhouette.
+// Loads every boss's idle sheet (160x160, anchor 80,150, as the Amalgam's in the manifest: the floor card shows the day's boss) and, when asked, a fake document so drawTinted can stamp a silhouette.
 async function withBossSheet(fn, { dom = false } = {}) {
   const { loadAssets } = await import("../src/render/assets.js");
   globalThis.Image = class { set src(_) { setTimeout(() => this.onload()); } };
-  globalThis.fetch = async () => ({ ok: true, json: async () => [{ file: "mutants/boss_amalgam_idle.png", frameW: 160, frameH: 160, frames: 1, anchor: [80, 150] }] });
+  globalThis.fetch = async () => ({ ok: true, json: async () => ["amalgam", "warden", "lens", "dread_maw", "pyroclast", "vector", "rime_stalker"].map((b) => ({ file: `mutants/boss_${b}_idle.png`, frameW: 160, frameH: 160, frames: 1, anchor: [80, 150] })) });
   const doc = globalThis.document;
   if (dom) globalThis.document = { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }), width: 0, height: 0, isSilhouette: true }) };
   try { await loadAssets("x/"); } finally { delete globalThis.Image; delete globalThis.fetch; }

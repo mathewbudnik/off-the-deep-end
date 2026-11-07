@@ -2,7 +2,7 @@
 // fight ends by the boss enraging (it speeds up) instead of by stronger adds.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, startTier, update, handleLayerBreaks, BOSS_ENRAGE_MAX, BREAK_ADDS, BREAK_SECONDS } from "../src/world.js";
+import { createWorld, startTier, update, handleLayerBreaks, BOSS_ENRAGE_MAX, ENRAGE_OUTRUN, BREAK_ADDS, BREAK_SECONDS } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
 import { FINAL_TIER, TIER_SECONDS, FINAL_GRACE_SECONDS, BOSS_CAP } from "../src/waves.js";
@@ -78,6 +78,25 @@ test("a stalled boss enrages: it speeds up past the floor's time, up to BOSS_ENR
   w.tierT += 600;
   update(w, DT, kite(w));
   assert.equal(b.enrage, BOSS_ENRAGE_MAX);
+});
+
+test("a fully enraged boss outruns the fastest diver: slows and flinches no longer hold it", () => {
+  const day = buildDay("2026-10-24");
+  const w = createWorld(day, new Map([["cheetah-glands", 3], ["last-gasp-glory", 3]]), rngFor(day.seedKey, "run"));
+  startTier(w, FINAL_TIER); skipCue(w);
+  for (let i = 0; i < 5 / DT && !bossOf(w); i++) { w.player.hp = 1; update(skipEntrance(w), DT, idle); }
+  w.tierT = TIER_SECONDS + FINAL_GRACE_SECONDS + 600;
+  const b = bossOf(w);
+  for (let i = 0; i < 20; i++) {
+    for (const e of [...w.enemies]) if (e !== b) w.enemies.splice(w.enemies.indexOf(e), 1);
+    Object.assign(w.player, { hp: 1, x: 40, y: 40 }); Object.assign(b, { x: 400, y: 740, busy: false, stunT: 1 });
+    b.status.slow = { pct: 0.9, life: 10 };
+    update(skipEntrance(w), DT, idle);
+    assert.equal(b.enrage, BOSS_ENRAGE_MAX);
+    const moved = Math.hypot(b.x - 400, b.y - 740);
+    assert.ok(w.stats.speed > 290, `the diver runs at ${w.stats.speed}`);
+    assert.ok(moved >= ENRAGE_OUTRUN * w.stats.speed * DT * 0.99, `the boss moved ${moved.toFixed(1)} in a step, the diver runs ${w.stats.speed} u/s`);
+  }
 });
 
 test("a kiting diver against an unkillable boss still dies before the limit", () => {

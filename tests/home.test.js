@@ -6,7 +6,7 @@ const profile = { subject: "0427" };
 const EMOJI = /\p{Extended_Pictographic}/u;
 
 test("before-dive model", () => {
-  const m = homeModel({ todayKey: "2026-10-28", history: [{ key: "2026-10-27" }], profile, now: new Date(2026, 9, 28, 9, 38) });
+  const m = homeModel({ todayKey: "2026-10-28", history: [{ key: "2026-10-27" }], profile, now: new Date("2026-10-28T13:38:00Z") });
   assert.equal(m.after, false);
   assert.equal(m.streakDays, 1);
   assert.equal(m.tally, 1);
@@ -51,7 +51,7 @@ test("no emoji in any home copy", () => {
 
 test("rollover is detected from the day key, however late the tick lands (review: Critical 1)", async () => {
   const { dayRolledOver } = await import("../src/ui/home.js");
-  assert.equal(dayRolledOver("2026-10-28", new Date(2026, 9, 28, 23, 59, 59)), false);
-  assert.equal(dayRolledOver("2026-10-28", new Date(2026, 9, 29, 0, 0, 25)), true); // a tick 25 s after midnight
-  assert.equal(dayRolledOver("2026-10-28", new Date(2026, 9, 29, 7, 0, 0)), true); // a phone woken in the morning
+  assert.equal(dayRolledOver("2026-10-28", new Date("2026-10-29T03:59:59Z")), false); // EDT: Eastern midnight = 04:00Z
+  assert.equal(dayRolledOver("2026-10-28", new Date("2026-10-29T04:00:25Z")), true); // a tick 25 s after midnight
+  assert.equal(dayRolledOver("2026-10-28", new Date("2026-10-29T11:00:00Z")), true); // a phone woken in the morning
 });

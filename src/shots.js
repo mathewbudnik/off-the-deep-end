@@ -2,6 +2,7 @@
 // A fired shot keeps the returned record frozen; only its position, velocity and collision state mutate.
 import { getAugment, levelFactor } from "./augments.js";
 import { rngFor } from "./rng.js";
+import * as M from "./dmath.js";
 
 export const SHOT_CAPS = Object.freeze({ pierce: 8, bounce: 8, split: 8, generation: 1 });
 export const BOUNCE_RANGE = 150, SPLIT_RANGE = 100, SPLIT_FLIGHT_RANGE = 180;
@@ -24,7 +25,7 @@ export const BASE_SHOT = freeze({
   speed: 520,
   length: 18,
   width: 6,
-  range: Math.hypot(450, 800),
+  range: M.hypot(450, 800),
   pierce: 0,
   bounce: 0,
   bounceRange: BOUNCE_RANGE,

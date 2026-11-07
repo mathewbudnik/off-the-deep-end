@@ -35,19 +35,21 @@
 import { ELEMENTS } from "./elements.js";
 import { rngFor } from "./rng.js";
 import { buildStats } from "./augments.js";
-import { onDash, onDashThrough, onDashTrailStep, resolveHit, applyDamage, tickEffects } from "./combat.js";
+import { onDash, onDashThrough, onDashTrailStep, dashesThrough, resolveHit, applyDamage, tickEffects } from "./combat.js";
 import { BASE_SHOT, WEAPONS, composeShotSpec, splitShotSpec, rangeMult } from "./shots.js";
 import { PROP_DEFS, propSchedule } from "./props.js";
 import { podOffers, rewardOffers } from "./offers.js";
 import { endlessPod, landPod, podSchedule, tickPod } from "./pods.js";
+import { GRATE, gratesRng, tickGrates } from "./grates.js";
 import { CHALLENGE_DEFS, EVENT_END_LIMIT, EVENT_GAP, EVENT_MAX, applyHeal, challengeSchedule, endTierChallenge, endlessChallenges, startChallenge, tickChallenge } from "./challenges.js";
 import { cancelTentacles, tickTentacles } from "./tentacles.js";
 import { cancelWarden, tickWarden } from "./warden.js";
 import { cancelLens, tickLens } from "./lens.js";
 import { cancelEndlessBosses, tickEndlessBosses } from "./endless_boss_attacks.js";
-import { bossForDay, createBoss, tickBoss } from "./bosses.js";
+import { bossForDay, createBoss, mutationForDay, tickBoss } from "./bosses.js";
 import { SPECIMEN_HP, specimenLayer, specimenOrdinals } from "./specimens.js";
 import { ENEMY_TYPES, FINAL_TIER, OPENING_PACK, SPECIALS, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
+import * as M from "./dmath.js";
 
 export const ARENA = { w: 450, h: 800 };
 export const VIEW = { w: 225, h: 400 }; // nominal phone view in world units (was 180x320; playtesters 2026-11-03: too zoomed in to read)
@@ -59,14 +61,18 @@ export const SPAWN_HALF = { w: VIEW.w / 2 + SPAWN_MARGIN, h: VIEW_MAX.h / 2 + SP
 const EVENT_CAP = 300, EVENT_CAP_SMALL = 64, KILL_LOG_CAP = 64;
 const PLAYER_HURT = 9, PLAYER_PUSH = 8, ENEMY_SHOT_SPEED = 180;
 const SHOT_MARGIN = 32, MAX_COLLISIONS_PER_STEP = 32, MAX_PLAYER_SHOTS = 512;
-const DASH_TIME = 0.18, DASH_SPEED = 3.2, IFRAMES = 0.3;
+const DASH_TIME = 0.18, DASH_SPEED = 3.2;
+// A dash is invulnerable for DASH_IFRAMES. A build with a dash-through item (combat.js dashesThrough) gets DASH_THROUGH_IFRAMES, so it can
+// ram a crowd and swim clear (Mathew 2026-11-05: the items asked for it, the short window punished it). Keep it under the dash cooldown
+// (1.07 s at best), or chained dashes never end and endless has no floor.
+export const DASH_IFRAMES = 0.3, DASH_THROUGH_IFRAMES = 0.5;
 export const BITE_SPEED = 5, BITE_REST = 0.15; // swarmer snap bite (Gemini 2026-11-03): x walking speed for its 0.16 s strike; rest before the next windup (was 0.65, then 0.25; see SLASH_REACH)
 export const SLASH_REACH = 6, SLASH_SPEED = 3; // runner slash (Gemini 2026-11-04): starts and lands this far past touch, so the claws hit where they flash, and lunges at SLASH_SPEED x walking speed for its 0.16 s strike. With BITE_REST 0.15 these hold the synergy bound after the slash merge (32% without, 28% with)
 export const MELEE_WINDUP = 0.20; // swarmer bite tell, in seconds (the draw reads it for the windup ring)
 export const FLOOR_CARD_SECONDS = 2.0, EVENT_CARD_SECONDS = 0.5, CLEAR_SECONDS = 1.5; // cue lengths (not fight time)
 export const KILL_SECONDS = 2.5, KILL_STAMP_AT = 0.7; // the boss-kill beat before the final choice (boss-to-ending design §3 beat 4); cue time, not fight time
 export const BREAK_SECONDS = 0.8; // a layer break's beat (design §3 beat 3): cue time; the break's grunts arrive as it ends
-export const ENTRANCE_SECONDS = 1.5, SHOCK_RADIUS = 120; // the boss's entrance (design §3 beat 2): a cue as it spawns, and grunts this close are pushed out to this distance
+export const ENTRANCE_SECONDS = 1.5, FIRST_MEET_HOLD = 0.5, SHOCK_RADIUS = 120; // the boss's entrance (design §3 beat 2): a cue as it spawns (FIRST_MEET_HOLD longer on day.firstMeet), and grunts this close are pushed out to this distance
 export const HURT_IFRAMES = 1.0, HURT_PUSH = 14;
 const BUBBLE_COLOUR = "#9FE8FF";
 // Damage tiers (design 2026-11-01 §12.1): heavy hits only for heavy tells. Grunt touches and enemy shots cost 1.
@@ -74,18 +80,21 @@ export const BOSS_TOUCH_HEARTS = 2, ELITE_TOUCH_HEARTS = 2, LUNGE_HEARTS = 2, BE
 // Beefcake Gland's bubble (design 2026-11-01 §12.4): absorbs one hit of any size, regrows this many seconds after it pops (by level).
 export const SHIELD_REGROW = [8, 6, 4], SHIELD_ID = "beefcake-gland";
 export const bubbleUp = (world) => (world.owned.get(SHIELD_ID) || 0) > 0 && !(world.bubbleT > 0);
-export const BOSS_ENRAGE_MAX = 4; // a stalled boss speeds up by finalEscalation, at most 4x (180 u/s: faster than the diver)
+export const BOSS_ENRAGE_MAX = 4; // a stalled boss speeds up by finalEscalation, at most 4x
+// At full enrage the boss shrugs off slows and flinches and chases at least this x the diver's speed, so no build kites it forever
+// (2026-11-05: Frostbite slows, dart flinches and heals let a kiting bot hold a stalled endless boss floor past 1800 s).
+export const ENRAGE_OUTRUN = 1.5;
 export const FLINCH_SECONDS = 0.08, KNOCKBACK = 10;
 const HELPER_ORBIT = 40, FLEE_MARGIN = 12;
 
-const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const dist = (a, b) => M.hypot(a.x - b.x, a.y - b.y);
 const alive = (e) => !e.dead && e.hp > 0;
 
 // Distance from point e to the segment (x1,y1)-(x2,y2).
 function segDist(e, x1, y1, x2, y2) {
   const vx = x2 - x1, vy = y2 - y1, l2 = vx * vx + vy * vy;
   const k = l2 > 0 ? Math.max(0, Math.min(1, ((e.x - x1) * vx + (e.y - y1) * vy) / l2)) : 0;
-  return Math.hypot(e.x - (x1 + k * vx), e.y - (y1 + k * vy));
+  return M.hypot(e.x - (x1 + k * vx), e.y - (y1 + k * vy));
 }
 
 function nearestEnemy(world, from) {
@@ -130,11 +139,11 @@ export function takePick(world, source, offers, id) {
 
 export function createWorld(day, owned, rng) {
   const world = {
-    day, rng, spawnRng: rngFor(day.seedKey, "spawns"), owned, weapon: day.weapon ?? "dart", props: [], propsOn: !!day.props, t: 0, runTime: 0, tier: 1, tierT: 0, endless: false, endlessT: 0, bossesBeaten: 0, layersBroken: 0, state: "fight",
+    day, rng, spawnRng: rngFor(day.seedKey, "spawns"), grateRng: gratesRng(day.seedKey), grate: null, grateNext: 0, holes: [], owned, weapon: day.weapon ?? "dart", props: [], propsOn: !!day.props, t: 0, runTime: 0, tier: 1, tierT: 0, endless: false, endlessT: 0, bossesBeaten: 0, layersBroken: 0, state: "fight",
     cue: null, bossFall: null, breakFx: null, breakAdds: 0, tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0,
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
-    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [] },
+    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [], grate: [] },
     vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null,
     nextId: 1, spawnAcc: 0, lungerAcc: 0, specialAcc: 0, fireT: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
@@ -148,7 +157,7 @@ export function createWorld(day, owned, rng) {
 function clearField(world) {
   world.enemies = []; world.shots = []; world.enemyShots = []; world.effects = []; world.helpers = [];
   world.spawnAcc = 0; world.lungerAcc = 0; world.specialAcc = 0;
-  world.challenge = null; world.vip = null; world.pod = null; world.eventPickDue = null;
+  world.challenge = null; world.vip = null; world.pod = null; world.eventPickDue = null; world.grate = null; world.breaches = [];
 }
 
 export function startTier(world, tier) {
@@ -160,6 +169,7 @@ export function startTier(world, tier) {
   world.podNext = 0;
   world.eventNext = 0;
   world.podSpecs = world.pods[tier - 1] ?? [];
+  world.grateNext = GRATE.first; world.holes = [];
   world.gruntN = 0; world.specimenAt = specimenOrdinals(world.day.seedKey, tier); world.specimenLayer = specimenLayer(world.day.key, tier);
   world.plan = isBossTier(tier) ? bossWave(world.day.seedKey, tier) : tierPlan(world.day.seedKey, tier);
   clearField(world);
@@ -184,6 +194,7 @@ function rollEndlessTier(world, tier) {
   world.bossSpawned = false;
   world.podNext = 0;
   world.podSpecs = [endlessPod(key, tier)];
+  world.grateNext = GRATE.first;
   endTierChallenge(world); // a challenge still running when the tier rolls over fails, as on a regular floor
   world.challenges[tier - 1] = endlessChallenges(key, tier);
   world.eventNext = 0;
@@ -226,7 +237,11 @@ export function spawnPoint(world, edge, along, margin) {
   return { x, y };
 }
 
-const BOSS_HP_MULT = 5.4; // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 170-210 s
+const BOSS_HP_MULT = 4.9; // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 170-210 s
+
+// The strain of the next boss: the day's (bossForDay) on a daily run, the endless cycle of all seven after it.
+const ENDLESS_STRAINS = ["sentinel", "hive_mother", "prism_core", "dread_maw", "pyroclast", "vector", "rime_stalker"];
+export const bossStrain = (world) => (world.endless ? ENDLESS_STRAINS[world.bossesBeaten % ENDLESS_STRAINS.length] : bossForDay(world.day.key));
 
 export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) {
   const def = ENEMY_TYPES[type], rng = world.spawnRng;
@@ -235,9 +250,8 @@ export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) 
   const hp = def.hp * hpMult;
   const e = { id: world.nextId++, type, x, y, hp, maxHp: hp, radius: def.radius, xp: def.xp, status: {}, dmg: def.damage * dmgMult, dmgMult, speedMult: world.endless ? endlessPressure(world.endlessT).speedMult : 1, fireT: def.fireEvery || 0 };
   if (type === "boss") { // 3 layers of today's strain, each hpMult x its share; hp/maxHp mirror the current layer (see applyDamage)
-    const strains = ["sentinel", "hive_mother", "prism_core", "dread_maw", "pyroclast", "vector", "rime_stalker"];
-    const strainId = world.endless ? strains[(world.bossesBeaten) % strains.length] : bossForDay(world.day.key);
-    e.boss = createBoss(strainId, 1, hpMult * BOSS_HP_MULT);
+    e.boss = createBoss(bossStrain(world), 1, hpMult * BOSS_HP_MULT);
+    if (!world.endless) e.boss.mutation = mutationForDay(world.day.key); // the day's twist; endless bosses have none
     e.hp = e.boss.hp; e.maxHp = e.boss.maxHp;
   }
   if (def.lunge) Object.assign(e, { mode: "chase", modeT: 0, lx: 0, ly: 0, hitThisLunge: false });
@@ -279,11 +293,12 @@ function spawnWave(world, dt) {
     const specials = world.enemies.filter((e) => SPECIALS.some((s) => s.type === e.type)).length;
     if (specials < plan.specialCap && world.enemies.length + (world.vip ? 1 : 0) < world.cap) spawnEnemy(world, pickType(world.spawnRng, plan.specialMix), plan.hpMult * esc, plan.dmgMult * esc);
   }
+  tickGrates(world, dt, (type) => spawnEnemy(world, type, plan.hpMult * esc, plan.dmgMult * esc, 0, 0)); // forced edge: no spawnRng draw, the grate places it
   for (const s of plan.spawns || []) {
     if (!world.bossSpawned && world.tierT >= s.at) {
       world.bossSpawned = true;
       const boss = spawnEnemy(world, s.type, plan.hpMult * press.mult, plan.dmgMult * press.mult);
-      if (s.type === "boss") { shockwave(world, boss); startCue(world, "entrance", ENTRANCE_SECONDS); }
+      if (s.type === "boss") { shockwave(world, boss); startCue(world, "entrance", ENTRANCE_SECONDS + (world.day.firstMeet ? FIRST_MEET_HOLD : 0)); }
     }
   }
 }
@@ -292,7 +307,7 @@ function spawnWave(world, dt) {
 function shockwave(world, boss) {
   for (const e of world.enemies) {
     if (e === boss || !alive(e)) continue;
-    const dx = e.x - boss.x, dy = e.y - boss.y, d = Math.hypot(dx, dy);
+    const dx = e.x - boss.x, dy = e.y - boss.y, d = M.hypot(dx, dy);
     if (d >= SHOCK_RADIUS) continue;
     const ux = d > 0 ? dx / d : 0, uy = d > 0 ? dy / d : -1;
     e.x = Math.min(ARENA.w, Math.max(0, boss.x + ux * SHOCK_RADIUS)); e.y = Math.min(ARENA.h, Math.max(0, boss.y + uy * SHOCK_RADIUS));
@@ -321,7 +336,7 @@ export function handleLayerBreaks(world) {
 
 function movePlayer(world, dt, input) {
   const p = world.player, { stats } = world;
-  const len = Math.hypot(input.mx, input.my);
+  const len = M.hypot(input.mx, input.my);
   const dir = len > 0 ? [input.mx / Math.max(1, len), input.my / Math.max(1, len)] : [0, 0];
   if (len > 0) world.moveFacing = [input.mx / len, input.my / len];
   p.moving = len > 0;
@@ -329,7 +344,7 @@ function movePlayer(world, dt, input) {
   world.dashT = Math.max(0, world.dashT - dt);
   world.iframes = Math.max(0, world.iframes - dt);
   if (input.dash && !world.prevDash && world.dashT <= 0) {
-    world.dashT = stats.dashCd; world.dashLeft = DASH_TIME; world.iframes = Math.max(world.iframes, IFRAMES);
+    world.dashT = stats.dashCd; world.dashLeft = DASH_TIME; world.iframes = Math.max(world.iframes, dashesThrough(world.owned) ? DASH_THROUGH_IFRAMES : DASH_IFRAMES);
     world.dashCount++;
     world.events.dash.push({ x: p.x, y: p.y, dx: world.moveFacing[0], dy: world.moveFacing[1] });
     world.dashHits = new Set();
@@ -356,7 +371,7 @@ function movePlayer(world, dt, input) {
       }
     }
     // Continuous fire trail deposition along dash trajectory
-    const dTrail = Math.hypot(p.x - (world.dashLastTrailX ?? ox), p.y - (world.dashLastTrailY ?? oy));
+    const dTrail = M.hypot(p.x - (world.dashLastTrailX ?? ox), p.y - (world.dashLastTrailY ?? oy));
     if (dTrail >= 24) {
       world.dashLastTrailX = p.x;
       world.dashLastTrailY = p.y;
@@ -364,8 +379,8 @@ function movePlayer(world, dt, input) {
     }
   }
   if (vent) {
-    p.x = Math.min(ARENA.w, Math.max(0, p.x + Math.cos(vent.dir) * CHALLENGE_DEFS.vent.push * dt));
-    p.y = Math.min(ARENA.h, Math.max(0, p.y + Math.sin(vent.dir) * CHALLENGE_DEFS.vent.push * dt));
+    p.x = Math.min(ARENA.w, Math.max(0, p.x + M.cos(vent.dir) * CHALLENGE_DEFS.vent.push * dt));
+    p.y = Math.min(ARENA.h, Math.max(0, p.y + M.sin(vent.dir) * CHALLENGE_DEFS.vent.push * dt));
   }
   world.dashLeft = Math.max(0, world.dashLeft - dt);
 }
@@ -375,8 +390,9 @@ function moveEnemies(world, dt) {
   for (const e of world.enemies) {
     const def = ENEMY_TYPES[e.type];
     if (e.busy) continue; // a boss mid-attack moves itself (warden.js)
-    if (e.stunT > 0) { e.stunT = Math.max(0, e.stunT - dt); continue; }
-    const slow = e.status.slow ? 1 - e.status.slow.pct : 1;
+    const enraged = e.type === "boss" && e.enrage >= BOSS_ENRAGE_MAX;
+    if (e.stunT > 0) { e.stunT = Math.max(0, e.stunT - dt); if (!enraged) continue; }
+    const slow = e.status.slow && !enraged ? 1 - e.status.slow.pct : 1;
     const d = dist(e, p) || 1;
     if (def.flees) {
       const step = def.speed * slow * dt;
@@ -450,7 +466,7 @@ function moveEnemies(world, dt) {
         e.modeT = 0.16;
       }
     }
-    const step = def.speed * (e.speedMult ?? 1) * (e.enrage ?? 1) * (e.chaseMult ?? 1) * slow * dt; // chaseMult: a boss pressing between attacks
+    const step = Math.max(def.speed * (e.speedMult ?? 1) * (e.enrage ?? 1) * (e.chaseMult ?? 1) * slow, enraged ? world.stats.speed * ENRAGE_OUTRUN : 0) * dt; // chaseMult: a boss pressing between attacks
     const v = world.vip, toVip = v && dist(e, v) < d; // an enemy nearer the drone than the player goes for the drone
     // Hologram decoy distraction: basic enemies are drawn toward nearby shadow clones
     const activeClone = e.type !== "boss" && world.effects?.find((fx) => fx.kind === "clone" && dist(e, fx) < Math.min(d, 160));
@@ -486,7 +502,7 @@ function stepEel(world, e, B, d, dt) {
     return true;
   }
   e.modeT -= dt;
-  if (e.mode === "aim" && e.modeT > B.lock) { const dd = Math.hypot(p.x - e.x, p.y - e.y) || 1; e.bx = (p.x - e.x) / dd; e.by = (p.y - e.y) / dd; }
+  if (e.mode === "aim" && e.modeT > B.lock) { const dd = M.hypot(p.x - e.x, p.y - e.y) || 1; e.bx = (p.x - e.x) / dd; e.by = (p.y - e.y) / dd; }
   if (e.mode === "beam" && onBeam(e, B, p)) hurtPlayer(world, BEAM_HEARTS, e);
   if (e.modeT <= 0) {
     if (e.mode === "aim") Object.assign(e, { mode: "beam", modeT: B.fire });
@@ -505,7 +521,7 @@ function tickBurst(world, e, def, dt) {
   const a0 = ((e.id * 0.618) % 1) * (Math.PI * 2 / B.n);
   for (let i = 0; i < B.n; i++) {
     const a = a0 + (i / B.n) * Math.PI * 2;
-    world.enemyShots.push({ x: e.x, y: e.y, vx: Math.cos(a) * B.speed, vy: Math.sin(a) * B.speed, dmg: e.dmg, colour: def.colour, life: 4 });
+    world.enemyShots.push({ x: e.x, y: e.y, vx: M.cos(a) * B.speed, vy: M.sin(a) * B.speed, dmg: e.dmg, colour: def.colour, life: 4 });
   }
 }
 
@@ -531,7 +547,7 @@ function hurtPlayer(world, hearts, from) {
   world.iframes = HURT_IFRAMES;
   world.lastHurtT = world.t; p.hurtT = 0; p.lastHitHearts = hearts;
   if (from) {
-    const d = Math.hypot(p.x - from.x, p.y - from.y);
+    const d = M.hypot(p.x - from.x, p.y - from.y);
     const [ux, uy] = d > 0 ? [(p.x - from.x) / d, (p.y - from.y) / d] : [0, 1];
     p.x = Math.min(ARENA.w, Math.max(0, p.x + ux * HURT_PUSH));
     p.y = Math.min(ARENA.h, Math.max(0, p.y + uy * HURT_PUSH));
@@ -637,12 +653,12 @@ function queueSplitChildren(world, s, pending) {
   const targets = world.enemies
     .filter((e) => alive(e) && !s.hitIds.has(e.id) && dist(s, e) <= s.spec.splitRange + e.radius)
     .sort((a, b) => dist(s, a) - dist(s, b) || String(a.id).localeCompare(String(b.id)));
-  const baseAngle = Math.atan2(s.vy, s.vx);
+  const baseAngle = M.atan2(s.vy, s.vx);
   for (let i = 0; i < s.spec.split && world.shots.length + pending.length < MAX_PLAYER_SHOTS; i++) {
     const target = targets[i];
-    const angle = target ? Math.atan2(target.y - s.y, target.x - s.x) : baseAngle + (i - (s.spec.split - 1) / 2) * s.spec.splitSpread;
+    const angle = target ? M.atan2(target.y - s.y, target.x - s.x) : baseAngle + (i - (s.spec.split - 1) / 2) * s.spec.splitSpread;
     pending.push({
-      x: s.x, y: s.y, vx: Math.cos(angle) * childSpec.speed, vy: Math.sin(angle) * childSpec.speed,
+      x: s.x, y: s.y, vx: M.cos(angle) * childSpec.speed, vy: M.sin(angle) * childSpec.speed,
       life: childSpec.range / childSpec.speed, n: s.n, spec: childSpec, bornAt: world.t,
       hitIds: new Set(s.hitIds), seekId: target?.id,
     });
@@ -662,7 +678,7 @@ function stepShots(world, dt) {
   const attacker = { stats: world.stats, owned: world.owned, rng: world.rng }, pending = [];
   for (const s of world.shots) {
     initializeShot(s);
-    let speed = Math.hypot(s.vx, s.vy);
+    let speed = M.hypot(s.vx, s.vy);
     if (s.done || !(speed > 0) || !Number.isFinite(speed) || !Number.isFinite(s.x) || !Number.isFinite(s.y) || !(s.life > 0) || !Number.isFinite(s.life)) {
       s.done = true; continue;
     }
@@ -684,7 +700,7 @@ function stepShots(world, dt) {
       s.x += hit.dx * hit.entry; s.y += hit.dy * hit.entry;
       remaining *= 1 - hit.entry;
       const direct = s.hitCount === 0 && s.spec.proc.coefficient > 0;
-      const damageMult = s.hitCount === 0 ? s.spec.damageMult * rangeMult(s.spec, Math.hypot(s.x - (s.ox ?? s.x), s.y - (s.oy ?? s.y))) : s.spec.secondaryDamageMult;
+      const damageMult = s.hitCount === 0 ? s.spec.damageMult * rangeMult(s.spec, M.hypot(s.x - (s.ox ?? s.x), s.y - (s.oy ?? s.y))) : s.spec.secondaryDamageMult;
       resolveHit({ ...attacker, shotN: s.n, procCoefficient: direct ? s.spec.proc.coefficient : 0, generation: s.spec.proc.generation,
         gun: s.hitCount === 0 && s.spec.proc.generation === 0 }, hit.target, world.stats.damage * damageMult, world);
       s.hitIds.add(hit.target.id);
@@ -718,8 +734,8 @@ function stepShots(world, dt) {
   const p = world.player;
   for (const s of world.enemyShots) {
     s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
-    if (world.props.some((q) => Math.hypot(s.x - q.x, s.y - q.y) <= q.r + 3)) { s.life = 0; continue; } // props are cover
-    if (Math.hypot(s.x - p.x, s.y - p.y) <= PLAYER_HURT + 3) { hurtPlayer(world, 1, s); s.life = 0; }
+    if (world.props.some((q) => M.hypot(s.x - q.x, s.y - q.y) <= q.r + 3)) { s.life = 0; continue; } // props are cover
+    if (M.hypot(s.x - p.x, s.y - p.y) <= PLAYER_HURT + 3) { hurtPlayer(world, 1, s); s.life = 0; }
   }
   world.enemyShots = world.enemyShots.filter((s) => s.life > 0);
 }
@@ -736,11 +752,11 @@ function autoFire(world, dt) {
     if (!world.enemies.some(alive) || world.shots.length >= MAX_PLAYER_SHOTS) break;
     world.fireT -= interval;
     // One trigger: count projectiles in an even fan around the aim (plus the rifle's deterministic sway), all sharing this dart index.
-    const n = Math.max(1, spec.count | 0), aim = Math.atan2(world.facing[1], world.facing[0]) + (spec.sway ? Math.sin(world.shotN * 2.3) * spec.sway : 0);
+    const n = Math.max(1, spec.count | 0), aim = M.atan2(world.facing[1], world.facing[0]) + (spec.sway ? M.sin(world.shotN * 2.3) * spec.sway : 0);
     let fired = false;
     for (let i = 0; i < n && world.shots.length < MAX_PLAYER_SHOTS; i++) {
       const procs = i === 0 && world.shotN % (spec.procEvery || 1) === 0, a = aim + (n > 1 ? (i / (n - 1) - 0.5) * spec.spread : 0), s = procs ? spec : world.pelletSpec;
-      const [ux, uy] = n === 1 && !spec.sway ? world.facing : [Math.cos(a), Math.sin(a)]; // a lone straight dart flies exactly along the aim
+      const [ux, uy] = n === 1 && !spec.sway ? world.facing : [M.cos(a), M.sin(a)]; // a lone straight dart flies exactly along the aim
       const shot = { x: p.x, y: p.y, ox: p.x, oy: p.y, vx: ux * s.speed, vy: uy * s.speed, spec: s }; // ox, oy: where it left, for rangeMult
       shot.n = world.shotN; // dart index, so its element in resolveHit is exact
       initializeShot(shot);
@@ -757,7 +773,7 @@ function stepAllies(world, dt) {
   const shooters = [];
   world.helpers.forEach((h, i) => {
     h.a = (h.a ?? (i * 2.1)) + dt * 2;
-    h.x = p.x + Math.cos(h.a) * HELPER_ORBIT; h.y = p.y + Math.sin(h.a) * HELPER_ORBIT;
+    h.x = p.x + M.cos(h.a) * HELPER_ORBIT; h.y = p.y + M.sin(h.a) * HELPER_ORBIT;
     shooters.push(h);
   });
   for (const fx of world.effects) if (fx.kind === "clone") shooters.push(fx);
@@ -786,21 +802,21 @@ function separate(world) {
   for (let i = 0; i < es.length; i++) {
     const a = es[i];
     for (let j = i + 1; j < es.length; j++) {
-      const b = es[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), overlap = push(a) + push(b) - d;
+      const b = es[j], dx = b.x - a.x, dy = b.y - a.y, d = M.hypot(dx, dy), overlap = push(a) + push(b) - d;
       if (overlap <= 0 || !(d > 0)) continue;
       const k = overlap / (2 * d);
       a.x -= dx * k; a.y -= dy * k; b.x += dx * k; b.y += dy * k;
     }
     for (const q of world.props) { // props are solid to mutants
-      const dx = a.x - q.x, dy = a.y - q.y, d = Math.hypot(dx, dy), overlap = push(a) + q.r - d;
+      const dx = a.x - q.x, dy = a.y - q.y, d = M.hypot(dx, dy), overlap = push(a) + q.r - d;
       if (overlap > 0 && d > 0) { a.x += (dx / d) * overlap; a.y += (dy / d) * overlap; }
     }
     if (world.dashLeft > 0) continue;
-    const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy), overlap = push(a) + PLAYER_PUSH - d;
+    const dx = a.x - p.x, dy = a.y - p.y, d = M.hypot(dx, dy), overlap = push(a) + PLAYER_PUSH - d;
     if (overlap > 0 && d > 0) { a.x += (dx / d) * overlap; a.y += (dy / d) * overlap; }
   }
   for (const q of [...world.props]) { // the player: a dash smashes through, otherwise the prop pushes back
-    const dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy), overlap = PLAYER_PUSH + q.r - 2 - d;
+    const dx = p.x - q.x, dy = p.y - q.y, d = M.hypot(dx, dy), overlap = PLAYER_PUSH + q.r - 2 - d;
     if (overlap <= 0) continue;
     if (world.dashLeft > 0) { hitProp(world, q, 99); continue; }
     if (d > 0) { p.x = Math.min(ARENA.w, Math.max(0, p.x + (dx / d) * overlap)); p.y = Math.min(ARENA.h, Math.max(0, p.y + (dy / d) * overlap)); }
@@ -923,7 +939,7 @@ function advance(world, dt, input) {
 
   const d = world.events.damage;
   if (d.length > EVENT_CAP) d.splice(0, d.length - EVENT_CAP);
-  for (const l of [world.events.kills, world.events.dash, world.events.layerBreak, world.events.heal, world.events.hurt, world.events.hint, world.events.blasts, world.events.props, world.events.pod]) if (l.length > EVENT_CAP_SMALL) l.splice(0, l.length - EVENT_CAP_SMALL);
+  for (const l of [world.events.kills, world.events.dash, world.events.layerBreak, world.events.heal, world.events.hurt, world.events.hint, world.events.blasts, world.events.props, world.events.pod, world.events.grate]) if (l.length > EVENT_CAP_SMALL) l.splice(0, l.length - EVENT_CAP_SMALL);
   if (world.killLog.length > KILL_LOG_CAP) world.killLog.splice(0, world.killLog.length - KILL_LOG_CAP);
   if (world.player.hp <= 0) { world.player.hp = 0; world.cue = null; world.state = "dead"; return; } // dead always wins over a cue started this frame
   const bossDown = world.bossSpawned && !world.enemies.some((e) => e.type === "boss");
@@ -940,7 +956,7 @@ function advance(world, dt, input) {
     endTierChallenge(world);
     world.tiersSurvived++;
     world.events.cleared = world.enemies.map((e) => ({ x: e.x, y: e.y, type: e.type })); // the breather pops them: no kills, xp or heals
-    world.enemies = []; world.shots = []; world.enemyShots = []; world.pod = null;
+    world.enemies = []; world.shots = []; world.enemyShots = []; world.pod = null; world.grate = null;
     startCue(world, "clear", CLEAR_SECONDS);
   } else if (bossDown) {
     world.clearTime = world.runTime; world.bossesBeaten = 1;

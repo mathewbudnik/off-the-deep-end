@@ -29,11 +29,11 @@ const opened = () => {
   return w;
 };
 
-test("podSchedule is seeded: 1,1,1,2,2 pods for tiers 1-5, at within [5, 19], candidates in the arena", () => {
+test("podSchedule is seeded: 1,1,1,2,1 pods for tiers 1-5, at within [5, 19], candidates in the arena", () => {
   assert.deepEqual(podSchedule("2026-10-24"), podSchedule("2026-10-24"));
   for (const k of keys(100)) {
     const s = podSchedule(k);
-    assert.deepEqual(s.map((l) => l.length), [1, 1, 1, 2, 2]);
+    assert.deepEqual(s.map((l) => l.length), [1, 1, 1, 2, 1]);
     s.forEach((list, ti) => list.forEach((e, i) => {
       assert.equal(e.tier, ti + 1);
       assert.equal(e.index, i);
@@ -49,8 +49,8 @@ test("podSchedule is seeded: 1,1,1,2,2 pods for tiers 1-5, at within [5, 19], ca
 });
 
 test("tier 4 schedules 2 pods at least 8 s apart", () => {
-  for (const k of keys(100)) for (const t of [4, 5]) {
-    const [a, b] = podSchedule(k)[t - 1];
+  for (const k of keys(100)) {
+    const [a, b] = podSchedule(k)[3];
     assert.ok(b.at - a.at >= 8, k);
   }
 });

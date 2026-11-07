@@ -9,11 +9,14 @@
 import { rngFor } from "./rng.js";
 import { BUILD_END, OPEN_SECONDS, TIER_SECONDS } from "./waves.js";
 import { ARENA } from "./world.js";
+import * as M from "./dmath.js";
 
 export const POD = { radius: 26, life: 8, clearance: 80 }; // 8 s landed (was 6): time to swim to it; the edge arrow pulses while it is off-screen
 export const ARRIVE_SECONDS = 0.5, BREACH_WARN = 0.5; // world art plan C-01: the warning at the wall, before the pod breaks through
 export const SCATTER = { radius: 70, push: 24, stun: 0.3 }; // the landing throws non-boss enemies up to `push` units clear (half at the edge) and staggers them (Mathew 2026-11-04); push 36 broke the synergy bound (31%), 24 holds it (28%)
-const CANDIDATES = 6, AT_MIN = 3, GAP = 9, PODS_PER_TIER = [1, 1, 1, 2, 2]; // GAP >= BREACH_WARN + ARRIVE_SECONDS + life, so at most one pod is live; the warning is 0.5 s so GAP (and every day's pod times) stays 9
+const CANDIDATES = 6, AT_MIN = 3, GAP = 9, PODS_PER_TIER = [1, 1, 1, 2, 1]; // GAP >= BREACH_WARN + ARRIVE_SECONDS + life, so at most one pod is live; the warning is 0.5 s so GAP (and every day's pod times) stays 9.
+// Depth 5 dropped its second pod (was [1, 1, 1, 2, 2]; 2026-11-05, with breach spawns): measured on 540-run test and holdout samples the game cleared
+// 31-34% of synergy runs with a median of 11 items, over the 30% and 10 bounds; one pod fewer before the boss floor gives 26% and 10 on both.
 
 function candidatesFor(rng) {
   const out = [];
@@ -43,7 +46,7 @@ export const endlessPod = (seedKey, tier) => {
   return { tier, index: 0, at, candidates: candidatesFor(rng) };
 };
 
-const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const dist = (a, b) => M.hypot(a.x - b.x, a.y - b.y);
 
 // The breach: the nearest of the top, left and right edges (never the bottom). Geometry only, no rng.
 function entry({ x, y }) {
@@ -55,7 +58,7 @@ function entry({ x, y }) {
 export function podPos(pod) {
   if (pod.state === "breaching") return { x: pod.from.x, y: pod.from.y };
   if (pod.state !== "flying") return { x: pod.x, y: pod.y };
-  const u = Math.min(1, pod.arriveT / ARRIVE_SECONDS), e = 1 - (1 - u) ** 3;
+  const u = Math.min(1, pod.arriveT / ARRIVE_SECONDS), v = 1 - u, e = 1 - v * v * v;
   return { x: pod.from.x + (pod.x - pod.from.x) * e, y: pod.from.y + (pod.y - pod.from.y) * e };
 }
 
@@ -80,6 +83,8 @@ export function tickPod(world, dt) {
     if (pod.warnT < BREACH_WARN) return;
     pod.state = "flying";
     world.events.pod.push({ kind: "breach", x: pod.from.x, y: pod.from.y, side: pod.side });
+    world.breaches = world.breaches || [];
+    world.breaches.push({ from: pod.from, side: pod.side, t: world.t });
     return;
   }
   if (pod.state === "flying") {
@@ -100,7 +105,7 @@ export function tickPod(world, dt) {
 function scatterFrom(world, pod) {
   for (const e of world.enemies) {
     if (e.dead || e.hp <= 0 || e.boss || e.type === "boss") continue;
-    const dx = e.x - pod.x, dy = e.y - pod.y, d = Math.hypot(dx, dy);
+    const dx = e.x - pod.x, dy = e.y - pod.y, d = M.hypot(dx, dy);
     if (d >= SCATTER.radius) continue;
     const n = d || 1, k = SCATTER.push * (1 - 0.5 * (d / SCATTER.radius)), ux = d ? dx / n : 1, uy = d ? dy / n : 0;
     e.x = Math.min(ARENA.w, Math.max(0, e.x + ux * k));

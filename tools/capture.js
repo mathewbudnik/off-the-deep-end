@@ -29,6 +29,8 @@ export const SCENES = [
   { name: "specimen-word", tier: 2, owned: [], until: (st) => st.seen.words > 0, lead: 0.25, strip: true },
   { name: "level-up", tier: 2, owned: BUILD, until: (st) => st.w.player.level > st.level0, lead: 0.3 },
   { name: "boss-card", tier: FINAL_TIER, owned: BUILD, at: 2.4 },
+  { name: "boss-floor-card", tier: FINAL_TIER, owned: [], at: 0, keepCue: true }, // the boss floor's card: the day's boss portrait
+  { name: "boss-band", tier: FINAL_TIER, owned: BUILD, until: (st) => st.w.cue?.kind === "entrance" && st.w.cue.left <= st.w.cue.total / 2 }, // name, epithet, mutation
   { name: "boss-fight", tier: FINAL_TIER, owned: BUILD, at: 14, strip: true },
   { name: "layer-break", tier: FINAL_TIER, owned: BUILD, until: (st) => st.seen.layerBreak > 0, lead: 0.2, limit: 120, strip: true },
 ];
@@ -42,7 +44,7 @@ function makeScene(s) {
   const day = buildDay(KEY), w = createWorld(day, new Map(s.owned.map((id) => [id, 2])), rngFor(day.seedKey, "run"));
 
   startTier(w, s.tier);
-  if (w.cue) w.cue.left = 0.0001;
+  if (w.cue && !s.keepCue) w.cue.left = 0.0001;
   const fx = createFx(hash(day.seedKey + "|fx")), pool = new NumberPool(mulberry(hash(day.seedKey + "|numbers"))), cam = createCamera(w);
   return { w, fx, pool, cam, level0: w.player.level, seen: { words: 0, layerBreak: 0 } };
 }

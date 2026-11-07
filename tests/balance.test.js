@@ -6,8 +6,9 @@ import { FINAL_TIER } from "../src/waves.js";
 import { dayKey } from "../src/rng.js";
 
 const ENDLESS_CAP = 600; // a god build must die in endless before this many endless seconds
-// 90 days x 3 seeds = 270 runs per strategy (was 30 days, 90 runs: too few to tell one or two clears from noise).
-const DAYS = 90, SEEDS = [1, 2, 3], DT = 1 / 20;
+// 90 days x 6 seeds = 540 runs per strategy (was 3 seeds, 270 runs, and before that 90: 2026-11-05, main measured 28% synergy and 10 items
+// on seeds 1-3 but 32% and 11 on 900 other runs, so the bounds passed by luck. 540 halves the standard error of the 270-run sample).
+const DAYS = 90, SEEDS = [1, 2, 3, 4, 5, 6], DT = 1 / 20;
 const keyOf = (d) => `2026-10-${String(d).padStart(2, "0")}`;
 const sampleKey = (i) => dayKey(new Date(2026, 6, 1 + i)); // 2026-07-01 onwards
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
@@ -51,17 +52,19 @@ test("good runs end with 6-10 distinct augments", () => {
   assert.ok(m >= 6 && m <= 10, `median augments ${m}`);
 });
 
-test("a cleared run lasts 170-210 s of fight time", () => { // 170 (was 180): Mathew 2026-10-28, after the area-damage nerf
+test("a cleared run lasts 170-220 s of fight time", () => { // 170 (was 180): Mathew 2026-10-28, after the area-damage nerf; 220 (was 210): Mathew 2026-11-06, for the seven-boss rotation (M7)
   const cleared = runsOf("synergy").filter((r) => r.cleared);
   assert.ok(cleared.length >= 5, `only ${cleared.length} cleared runs`);
   const m = median(cleared.map((r) => r.clearTime));
-  assert.ok(m >= 170 && m <= 210, `median clear time ${m}`);
+  assert.ok(m >= 170 && m <= 220, `median clear time ${m}`);
 });
 
+// Under 39 levels (13 per augment; was 36, 12): raised by Mathew 2026-11-05 after M6's daily mutations moved one firstCard
+// endless run from 30 to 37 levels by chance; before M6 another run already sat at 35.
 test("no augment build is close to maxed", () => {
   for (const r of ["random", "synergy", "firstCard"].flatMap(runsOf)) {
     const levels = sum(r.build.map((b) => Number(b.split(":")[1])));
-    assert.ok(levels < 3 * 12, `build with ${levels} levels: ${r.build.join(" ")}`);
+    assert.ok(levels < 3 * 13, `build with ${levels} levels: ${r.build.join(" ")}`);
   }
 });
 

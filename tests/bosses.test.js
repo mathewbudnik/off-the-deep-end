@@ -94,16 +94,14 @@ test("separate bosses do not share health or transition state", () => {
   assert.equal(b.transitionRemaining, 0);
 });
 
-test("daily bosses rotate by calendar day and reset at the new year", () => {
-  assert.equal(bossForDay("2026-01-01"), "sentinel");
-  assert.equal(bossForDay("2026-01-02"), "hive_mother");
-  assert.equal(bossForDay("2026-01-03"), "prism_core");
-  assert.equal(bossForDay("2026-01-04"), "sentinel");
-  assert.equal(bossForDay("2026-02-01"), "hive_mother");
-  assert.equal(bossForDay("2026-12-31"), "hive_mother");
-  assert.equal(bossForDay("2027-01-01"), "sentinel");
-  assert.equal(bossForDay("2028-02-29"), "prism_core");
-  assert.equal(bossForDay("2028-03-01"), "sentinel");
+test("one daily boss per weekday, Monday to Sunday, across months, years and leap days", () => {
+  const week = ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-07", "2026-11-08"].map(bossForDay); // Mon-Sun
+  assert.deepEqual(week, ["sentinel", "hive_mother", "prism_core", "dread_maw", "pyroclast", "vector", "rime_stalker"]);
+  assert.equal(bossForDay("2026-11-09"), "sentinel", "the next Monday");
+  assert.equal(bossForDay("2026-12-31"), "dread_maw"); // a Thursday
+  assert.equal(bossForDay("2027-01-01"), "pyroclast"); // a Friday: no reset at the new year
+  assert.equal(bossForDay("2028-02-29"), "hive_mother"); // a Tuesday
+  assert.equal(bossForDay("2028-03-01"), "prism_core");
 });
 
 test("daily boss selection rejects malformed dates rather than silently rolling months", () => {
