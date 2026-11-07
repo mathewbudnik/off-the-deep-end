@@ -63,7 +63,7 @@ function botRun(key, { rngSeed, dtAt = () => 1 / 20 } = {}) {
 }
 
 const live = botRun("2026-10-05"); // the live path: no rngSeed, the run rng comes from the key
-const endless = botRun("2026-10-14", { rngSeed: 3 * 7919 + 1, dtAt: (i) => 1 / 60 + (i % 7) * 1e-4 }); // harness seed 3: a ~10-minute run deep into endless (a Lens day: 2026-10-18 was one before the 7-day rotation)
+const endless = botRun("2026-10-21", { rngSeed: 4 * 7919 + 1, dtAt: (i) => 1 / 60 + (i % 7) * 1e-4 }); // harness seed 4: a ~10-minute run deep into endless (a Lens day: 2026-10-18 was one before the 7-day rotation)
 
 test("a recorded bot run replays to the same result", () => {
   assert.equal(live.log.rngSeed, undefined);
@@ -76,7 +76,7 @@ test("picks, reels, rerolls, rewards and dying steps are all replayed", () => {
   for (const m of ["takePick", "takeReel", "reroll", "chooseEndless", "takeReward"]) assert.ok(has((e) => e[0] === "a" && e[1] === m), m);
   assert.ok(has((e) => e[0] === "s" && e.length === 3 && e[2] === null), "dying step");
   assert.ok(endless.game.result.endless, "the run reached endless");
-  assert.equal(endless.log.rngSeed, 23758);
+  assert.equal(endless.log.rngSeed, 31677);
 });
 
 test("encode/decode round-trips exactly", () => {
@@ -107,9 +107,36 @@ test("a replay uses its own storage and the logged firstMeet", () => {
   assert.equal(r.game.day.firstMeet, false);
 });
 
-// Size regression ceiling: the ~10-minute endless run at ~60 fps (617 s, 38630 entries) measured 2687695 bytes (gzip ~750 KB); +50%.
-// The bot's stick is a continuous float, so its step tails rarely repeat; a keyboard player's do, and run-length shrinks those.
-const MEASURED = 2687695, CEILING = Math.ceil(MEASURED * 1.5);
+test("a recorded step passes the quantized dt and stick to the real step", () => {
+  const got = [], game = { key: "k", day: { firstMeet: false }, step: (dt, input) => got.push([dt, input]) };
+  const rec = recordGame(game, { simVersion: "test" });
+  game.step(0.016666, { mx: 0.3333, my: -0.001, dash: 1 });
+  game.step(0.016666, null);
+  // 0.016666 s is 68.26/4096: the first step rounds down, and the carried remainder makes the second 69/4096.
+  assert.deepEqual(got, [[68 / 4096, { mx: 21 / 64, my: -0, dash: true }], [69 / 4096, null]]);
+  assert.deepEqual(rec.log().entries, [["s", 68 / 4096, 21 / 64, -0, true], ["s", 69 / 4096, null]]);
+});
+
+test("quantized dts carry their rounding, so world time keeps to wall time", () => {
+  const game = { key: "k", day: { firstMeet: false }, step: () => {} };
+  const rec = recordGame(game, { simVersion: "test" });
+  for (let i = 0; i < 10000; i++) game.step(1 / 165, null);
+  const dts = rec.log().entries.map((e) => e[1]);
+  assert.ok(dts.every((dt) => Number.isInteger(dt * 4096)));
+  const total = dts.reduce((a, b) => a + b, 0);
+  assert.ok(Math.abs(total - 10000 / 165) <= 1 / 4096, `${total} vs ${10000 / 165}`);
+});
+
+test("encodeLog throws on a non-finite number", () => {
+  const log = (e) => ({ v: 1, key: "k", simVersion: "x", firstMeet: false, entries: [e] });
+  assert.throws(() => encodeLog(log(["s", NaN, null])), RangeError);
+  assert.throws(() => encodeLog(log(["s", 1 / 60, NaN, 0, false])), RangeError);
+  assert.throws(() => encodeLog(log(["s", 1 / 60, 0, -Infinity, false])), RangeError);
+});
+
+// Size regression ceiling: the ~10-minute endless run at ~60 fps (592 s, 37255 entries), recorded with quantized inputs, measured
+// 1202631 bytes (gzip ~109 KB); +50%. The bot's stick still varies most frames, so run-length only helps where a keyboard player's would.
+const MEASURED = 1202631, CEILING = Math.ceil(MEASURED * 1.5);
 test("an endless run's encoded log stays under its size ceiling", () => {
   const bytes = encodeLog(endless.log).length;
   console.log(`encoded endless log: ${bytes} bytes, ${endless.log.entries.length} entries, ${(endless.game.world.runTime).toFixed(0)} s`);

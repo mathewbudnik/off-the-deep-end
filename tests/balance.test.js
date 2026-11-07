@@ -52,11 +52,11 @@ test("good runs end with 6-10 distinct augments", () => {
   assert.ok(m >= 6 && m <= 10, `median augments ${m}`);
 });
 
-test("a cleared run lasts 170-210 s of fight time", () => { // 170 (was 180): Mathew 2026-10-28, after the area-damage nerf
+test("a cleared run lasts 170-220 s of fight time", () => { // 170 (was 180): Mathew 2026-10-28, after the area-damage nerf; 220 (was 210): Mathew 2026-11-06, for the seven-boss rotation (M7)
   const cleared = runsOf("synergy").filter((r) => r.cleared);
   assert.ok(cleared.length >= 5, `only ${cleared.length} cleared runs`);
   const m = median(cleared.map((r) => r.clearTime));
-  assert.ok(m >= 170 && m <= 210, `median clear time ${m}`);
+  assert.ok(m >= 170 && m <= 220, `median clear time ${m}`);
 });
 
 // Under 39 levels (13 per augment; was 36, 12): raised by Mathew 2026-11-05 after M6's daily mutations moved one firstCard

@@ -3,8 +3,13 @@
 // with ?sim, ?key=YYYY-MM-DD overrides the day and ?fresh uses in-memory storage (as a returning, onboarded subject; add &intake for the first run).
 // ?dev (local only) opens the dev kit (dev.js) on in-memory storage, so the real attempt is never touched; ?key= also applies.
 // ?practice=YYYY-MM-DD (a pre-launch key, practice.js) is an unranked practice dive on in-memory storage: no history, streak, discoveries or share.
-import { dayKey } from "./rng.js";
+import { boardDayKey } from "./clock.js";
+import { BOARD_URL } from "./board-config.js";
+import { createBoardClient } from "./board.js";
+import { askTicket, loadRunId, reloadOnce, saveRunId, trackRankedRun } from "./ranked.js";
 import { createGame } from "./game.js";
+import { SIM_VERSION } from "./sim-version.js";
+import { encodeLog, recordGame } from "./runlog.js";
 import { createStorage } from "./storage.js";
 import { createHintQueue, fightHints, reelNote, REEL_NOTES } from "./ui/hints.js";
 import { FINAL_TIER } from "./waves.js";
@@ -15,6 +20,8 @@ import { createPerf, perfFrame, perfStats } from "./render/perf.js";
 import { REACTIONS } from "./reactions.js";
 import { showLab, showReel, ensureStyle, h, applyUiArt } from "./ui/lab.js";
 import { showResult } from "./ui/result.js";
+import { resultRankLine, showBoard } from "./ui/board.js";
+import { showClaim } from "./ui/claim.js";
 import { shareCard } from "./ui/sharecard.js";
 import { homeModel, showHome } from "./ui/home.js";
 import { streak } from "./journey.js";
@@ -43,17 +50,31 @@ const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 const sim = local && params.has("sim"); // dev hooks (day override, __game) only on a local server
 const dev = local && params.has("dev");
-// Playtest build: the dev kit and a "Reset run" button are available everywhere (the published link too). Set false for release.
+// Playtest build: the dev kit and a "Reset run" button are available everywhere (the published link too), except that the dev kit (god
+// mode) never loads once the board is on (a client exists), so it cannot reach a ranked run. Set false for release.
 const PLAYTEST = true;
 const practice = isPracticeKey(params.get("practice")) ? params.get("practice") : null;
 const tutorial = !practice && params.has("tutorial"); // the orientation tank (src/tutorial.js): its own key and storage, never the daily
-const key = tutorial ? TUTORIAL_KEY : practice ?? (((sim || dev) && /^\d{4}-\d{2}-\d{2}$/.test(params.get("key") || "") && params.get("key")) || dayKey(new Date()));
+const key = tutorial ? TUTORIAL_KEY : practice ?? (((sim || dev) && /^\d{4}-\d{2}-\d{2}$/.test(params.get("key") || "") && params.get("key")) || boardDayKey(new Date()));
 let backend;
 try { backend = dev || (sim && params.has("fresh")) ? undefined : window.localStorage; } catch { backend = undefined; }
 const storage = createStorage(practice || tutorial ? undefined : backend);
 const lab = practice || tutorial ? createStorage(backend) : storage; // the subject's profile; a practice dive never writes the journey
 if (sim && params.has("fresh") && !params.has("intake")) lab.saveProfile({ ...lab.getProfile(), onboarded: true, coached: true }); // agent playtests start at the lab
-const game = createGame(key, storage);
+let game = createGame(key, storage); // a board practice answer (diveAsked) swaps in a fresh game on in-memory storage
+const liveGame = new Proxy({}, { get: (_, k) => game[k], set: (_, k, v) => { game[k] = v; return true; } }); // the dev kit follows that swap
+// The daily board: only a real daily run on the player's own storage, and only once BOARD_URL is set (empty: no board calls at all).
+const client = BOARD_URL && !sim && !dev && !practice && !tutorial ? createBoardClient({ base: BOARD_URL, fetch: (...a) => fetch(...a), store: backend }) : null;
+const rec = sim || client ? recordGame(game, { simVersion: SIM_VERSION }) : null; // ?sim records the run; L downloads the log (tools/replay.mjs, tools/replay-proof.html)
+let logs = 0;
+if (sim) window.addEventListener("keydown", (e) => {
+  if (e.key !== "l" && e.key !== "L") return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([encodeLog(rec.log())], { type: "application/octet-stream" }));
+  a.download = `daily-lab-${key}-${++logs}.runlog`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000); // Safari starts the download after click() returns: revoking at once cancels it
+});
 const toTutorial = () => { location.href = `${location.pathname}?${sim ? "sim&" : ""}tutorial`; };
 const needsTutorial = () => !practice && !tutorial && lab.getProfile().onboarded && !lab.getProfile().coached && game.state === "briefing";
 if (needsTutorial()) toTutorial();
@@ -175,7 +196,7 @@ function resize() {
 window.addEventListener("resize", resize);
 
 // ---- screens: shown whenever the game state (or the lab view in front of it) changes ----
-// labView: "intake" | "howto" | "home" | "report" | "stats" | "archive" | null. A first launch opens the intake form before home. Home sits in front of the briefing before the dive and of the locked state after it.
+// labView: "intake" | "howto" | "home" | "report" | "stats" | "archive" | "board" | null. A first launch opens the intake form before home. Home sits in front of the briefing before the dive and of the locked state after it.
 let shown = null, screen = null;
 let archiveTab = "reactions";
 let labView = practice || tutorial ? null : !lab.getProfile().onboarded && game.state === "briefing" ? "intake" : game.state === "briefing" || game.state === "locked" ? "home" : null;
@@ -207,6 +228,8 @@ function sync() {
     screen = showStats(ui, statsModel(storage.history(), key, storage.getProfile().subject), { onLab: goHome, onShare: game.result ? transmit : null, onNotebook: () => { labView = "archive"; sync(); } });
   } else if (shown === "archive") {
     screen = showArchive(ui, archiveModel(storage.discoveries(), archiveTab, rarity), { onTab: (t) => { archiveTab = t; shown = null; sync(); }, onBack: () => { labView = "home"; sync(); } });
+  } else if (shown === "board") {
+    screen = openBoard();
   } else if (shown === "report") {
     screen = showReport();
   } else if (shown === "briefing") {
@@ -235,7 +258,7 @@ let filed = false;
 function fileResult(result) {
   if (filed || !result) return;
   filed = true;
-  if (practice) { result.practice = true; return; }
+  if (practice || boardPractice) { result.practice = true; return; }
   const a = anomalyFor(result, rarity);
   if (a) { result.anomaly = a; storage.saveResult(key, result); }
   storage.recordDive(result);
@@ -247,9 +270,9 @@ const toLab = () => { location.href = location.pathname + (sim ? "?sim" : ""); }
 
 function showReport() {
   const p = lab.getProfile();
-  if (practice) return showResult(ui, game.result, { subject: p.subject, signature: p.signature, transmit: false, onBack: toLab });
+  if (practice || boardPractice) return showResult(ui, game.result, { subject: p.subject, signature: p.signature, transmit: false, onBack: toLab });
   return showResult(ui, game.result, { subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, share: transmit, onReset, onBack: () => { labView = "home"; sync(); },
-    streakDays: streak(storage.history(), key) });
+    streakDays: streak(storage.history(), key), ...rankProps() });
 }
 
 function showLabHome() {
@@ -259,15 +282,61 @@ function showLabHome() {
   if (model.after && model.file) storage.markHint("file:" + key);
   return showHome(ui, model, {
     weapon: game.day.weapon, printFile: printed,
-    onDive: () => { labView = null; sync(); },
+    onDive: () => diveAsked(() => { labView = null; sync(); }),
     onOpenFile: () => { labView = "report"; sync(); },
     onStats: () => { labView = "stats"; sync(); },
     onNotebook: () => { labView = "archive"; sync(); },
     onHowTo: toTutorial, // replays the orientation tank
     onPractice: () => { location.href = `${location.pathname}?${sim ? "sim&" : ""}practice=${practiceKey(Math.random)}`; },
-    onTransmit: transmit,
+    onTransmit: transmit, onBoard: client ? () => { labView = "board"; sync(); } : undefined,
     todayKey: key, onDayRollover: () => location.reload(),
   });
+}
+
+// DIVE with a claimed account asks for today's ticket (src/ranked.js; at most 3 s, then the run plays unranked). A ticket ranks the run;
+// "practice" (today's ranked run is already spent on the board) plays today's seed unranked on in-memory storage, so the local attempt is untouched.
+// A ticket already handed out today (stored, and the run never started: still briefing, say after a reload) is resumed, not asked again.
+// A ticket that answers after the wait still ranks the run if it has barely begun (lateTicket); otherwise it is ignored.
+let boardPractice = false, asking = false, rankedRunId = client?.account() ? loadRunId(backend, key) : null; // kept across a reload for the result's rank line
+async function diveAsked(go) {
+  if (!client?.account() || game.state !== "briefing") return go();
+  if (asking) return;
+  if (rankedRunId) { trackRankedRun({ game, rec, client, runId: rankedRunId }); return go(); }
+  asking = true;
+  const t = await askTicket(client, { day: key, onLate: lateTicket });
+  asking = false;
+  if ((t?.reload || (t?.runId && t.day !== key)) && reloadOnce(sessionStorageOrNull(), `${SIM_VERSION}|${key}`)) { location.reload(); return; } // a new sim or a new day: this page is stale
+  if (t?.practice) { game = createGame(key, createStorage(), { firstMeet: game.day.firstMeet }); boardPractice = true; practiceTag(); }
+  else if (t?.runId) { rankedRunId = t.runId; saveRunId(backend, key, t.runId); trackRankedRun({ game, rec, client, runId: t.runId }); }
+  go();
+}
+// Attached while the run is still in the lab or on floor 1 within its first 10 s of world time; any other late answer is dropped.
+const LATE_TICKET_SECONDS = 10;
+function lateTicket(t) {
+  const w = game.world;
+  if (!t?.runId || t.day !== key || rankedRunId || boardPractice || game.state === "result") return;
+  if (w ? !(w.tier === 1 && w.runTime < LATE_TICKET_SECONDS) : game.state !== "lab") return;
+  rankedRunId = t.runId; saveRunId(backend, key, t.runId); trackRankedRun({ game, rec, client, runId: t.runId });
+}
+function sessionStorageOrNull() { try { return sessionStorage; } catch { return null; } } // blocked: reloadOnce is false, play unranked
+
+// The result's rank line (a guest sees what the run would have placed, with a Claim a name button) and the board page.
+function rankProps() {
+  if (!client || !game.result) return {};
+  return { rankLine: resultRankLine(client, game.result, rankedRunId), onClaim: client.account() ? null : (done) => openClaim(done) };
+}
+function openClaim(done) {
+  showClaim(ui, (name) => client.claim(name), (claimed) => { if (claimed) done?.(); });
+}
+function openBoard() {
+  const view = showBoard(ui, { rows: null, onBack: () => { labView = "home"; sync(); },
+    onSearch: (q) => client.search(q), onPlayer: (name) => client.player(name, key) });
+  const me = client.account()?.username;
+  client.board(key, 50).then(async (rows) => {
+    const mine = me ? rows?.find((r) => r.username === me) ?? await client.player(me, key) : null;
+    view.set({ rows, mine, failed: !rows });
+  }).catch(() => view.set({ rows: null, failed: true }));
+  return view;
 }
 
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -418,13 +487,14 @@ function startLoop() {
   requestAnimationFrame(tick);
 }
 
-if (practice) {
+function practiceTag() { // also on a board "practice" answer (diveAsked)
   ensureLabType();
   const tag = document.createElement("div");
   tag.textContent = "PRACTICE · UNRANKED";
   tag.style.cssText = "position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:998;pointer-events:none;padding:2px 8px;border:2px solid #F4E04D;color:#F4E04D;font:13px 'Allerta Stencil',monospace;letter-spacing:.08em;background:#07060FB3";
   document.body.appendChild(tag);
 }
+if (practice) practiceTag();
 // ---- the orientation tank ----
 let tut = null, notes = null;
 function finishTutorial() { lab.saveProfile({ ...lab.getProfile(), coached: true }); location.href = `${location.pathname}${sim ? "?sim" : ""}`; }
@@ -454,6 +524,6 @@ if (tutorial) {
 }
 resize();
 sync();
-if (dev || PLAYTEST) import("./dev.js").then((m) => m.showDevKit(document.body, { game, sync, startLoop, onReset, toggleMeter: () => { meter = !meter; return meter; } }));
+if (dev || (PLAYTEST && !client)) import("./dev.js").then((m) => m.showDevKit(document.body, { game: liveGame, sync, startLoop, onReset, toggleMeter: () => { meter = !meter; return meter; } }));
 if (sim) { window.__game = game; window.__start = startLoop; window.__frame = frame; window.__challenges = import("./challenges.js"); import("./harness.js").then((m) => { window.__simulateRun = m.simulateRun; }); }
 else if (game.world) startLoop();

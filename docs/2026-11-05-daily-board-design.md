@@ -108,6 +108,13 @@ browser (game)                         Cloudflare Worker (API)                  
 - **The build's first task:** move the sim onto a small math module of our own, built from exact operations only (for example, a port of fdlibm's sin, cos and atan2, plus our own hypot). Then prove a recorded run replays identically in Node and in Safari or Chrome. Rendering code keeps using `Math`.
 - **Until that proof passes:** a replay that disagrees only marks the run "needs review". It never rejects it.
 
+**Replay proof (2026-11-06):** the tools are in place (`tools/replay.mjs`, `tools/replay-proof.html`, `L` in `?sim`, `src/sim-version.js`). Node 24 vs Chromium was checked on 2026-11-06 with a 4m15s headless bot run (15,286 steps, floor 6): `node tools/replay.mjs` and `replay-proof.html` in Chromium printed byte-identical JSON. Safari is pending, so `REPLAY_PROVEN` stays false until Mathew records a Safari run. How to run it:
+1. `node tools/serve.mjs`, then open `http://localhost:8790/?sim` in Safari.
+2. Play 4+ minutes, then press `L` to download `daily-lab-<key>-1.runlog`.
+3. `node tools/replay.mjs <file>` prints the replay JSON.
+4. Open `http://localhost:8790/tools/replay-proof.html` in Chrome, choose the same file.
+5. Compare the two JSON lines; if identical, write "Safari 1x / Chrome / Node 24" here and set `REPLAY_PROVEN`.
+
 **A rejected run** drops off the board. The account sees "this run couldn't be verified". *(My call: no bans in this build. Repeat rejections are for Mathew to review by hand.)*
 
 ## 7. The rollover change (the game, not just the server)
@@ -124,6 +131,7 @@ browser (game)                         Cloudflare Worker (API)                  
 - **The rule binds every agent and person who pushes to `main`.** Visual and UI changes deploy on push as now. Anything that changes the sim waits for midnight ET.
 - **Each sim version is stamped** (a version id from the sim files). The Worker keeps every day's sim build so the nightly job can replay that day's runs.
 - **The builder chooses the mechanism.** For example, a scheduled deploy at midnight ET for sim changes, or a CI check that holds a push touching sim files until rollover. Which files count as "the sim" has to be listed explicitly (`src/` minus `src/render` and `src/ui`, to check).
+- **A sim commit holds the pushes after it** (accepted in the final review, 2026-11-06). `live` only fast-forwards to `main`, so once a sim commit lands on `main`, every later push (UI and art included) waits with it for the next rollover. To keep visual changes flowing, land sim commits on their own, close to midnight ET. Mathew decides whether to keep sim and visual commits apart. A server-only fix can still ship the same day: a manual `promote-live` run with `worker_only` redeploys the Worker at `live`'s SIM_VERSION (server/README.md).
 
 ## 8. Rank on the result screen
 

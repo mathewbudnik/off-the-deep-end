@@ -2,6 +2,7 @@
 // A record is { key: "YYYY-MM-DD", cleared?, tierReached?, clearTime?, ... } (storage.recordDive). Day keys are calendar keys: arithmetic is UTC on the key string.
 import { bossForDay, BOSS_LAYERS } from "./bosses.js";
 import { FINAL_TIER } from "./waves.js";
+import { msUntilRollover } from "./clock.js";
 
 const DAY = 86400000;
 const toMs = (key) => Date.parse(key + "T00:00:00Z");
@@ -10,10 +11,9 @@ const addDays = (key, n) => toKey(toMs(key) + n * DAY);
 
 export const nextKey = (key) => addDays(key, 1);
 
-// Milliseconds to the next local midnight (dayKey in rng.js is local time).
+// Milliseconds to the next midnight US Eastern (boardDayKey in clock.js is the Eastern day).
 export function msUntilNextDay(now) {
-  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  return next - now;
+  return msUntilRollover(now);
 }
 
 // Consecutive dived days ending today, or ending yesterday while today is still open; a missed day makes it 0.
