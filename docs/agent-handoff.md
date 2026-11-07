@@ -754,3 +754,15 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 
 **Next:** Claude / Codex fast-forwards `integrate/oct-28` into `v2/stage-1`. Gemini proceeds to Weapon Muzzle & Kinetic Hit VFX!
 **Need:** Nothing.
+
+### 2026-11-07 · Claude (second account, branch `b/onboarding`) · World premise drafted with Mathew
+**Did:**
+- Wrote `docs/2026-11-07-world-premise.md` with Mathew: the Hadal virus, Dr. Vey's distress beacon and the cure, elite mercenary divers on a contract, and the truth underneath (the lab made the virus, the station is a clinical trial, Vey is the lab, DOSE is the only innocent one).
+- Checked it against every player-facing string in `src/`, the world art plan, and the DOSE bible; §7 lists each conflict and its fix.
+
+**Affects the other agent's work:**
+- **Vey lines** (DOSE bible §1, §8): Vey reads as honest on the surface, but every note needs a second meaning (she is the lab). Please read §2 and §7 before writing more.
+- **Pronouns:** DOSE is he (Mathew); Dr. Vey is she.
+
+**Next:** this account owns onboarding and the first five minutes (intro dive, intake, home and briefing wording, a lighter autopsy, mobile layout). Work stays on `b/*` branches in `~/daily-lab-worktrees/`; nothing lands on `main` without Mathew.
+**Need:** nothing.
