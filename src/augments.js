@@ -9,10 +9,11 @@
 //   | conditional {when:"heartsAtMost"|"hpFull", value?, mods}   (heartsAtMost: ctx.hearts <= value; hpFull: every heart full)
 //   | scaling {per:"kill"|"tier"|"level", mods (per unit), cap (max units)}
 //   | shield (no stats: world.js gives the diver a bubble that absorbs one hit and regrows; Beefcake Gland)
+//   | lastStand {frenzy:{dur, regenEvery, mods}} (world.js: a killing blow starts Fight For Your Life instead; ctx.frenzy adds mods)
 //
 // Hook effect vocabulary (for combat.js):
 //   onHit : chain{n,dmgMult} pierce{n} bounce{n} split{n,dmgMult} burn{dps,dur} slow{pct,dur} doubleHit{dmgMult}
-//   onKill: explode{radius,dmgMult} heal{every} (+1 heart every N kills) helper{n,dur} blackHole{radius,dur,dps}
+//   onKill: explode{radius,dmgMult} heal{every} (+1 heart every N kills) helper{n,dur} blackHole{radius,dur,dps,r0?,coreMult?,pull?} (r0: grows to radius; coreMult: holds the core)
 //   onDash: shockwave{radius,dmgMult} clones{n,dur} trail{dps,dur} dashRupture{amount} (each foe the dash passes through)
 //   burn, trail and blackHole dps are written at base damage (10); combat.js scales them with the build's damage
 //   onHit : build{status,amount} (status buildup)   onKill: spread{share}   onStatus: spray{radius,amount} expose{mult,dur}
@@ -93,10 +94,15 @@ export const AUGMENTS = [
 
   // ---- mythic ----
   hit("echo-of-violence", "Echo of Violence", "mythic", "🔁", "Every hit lands twice", { effect: "doubleHit", dmgMult: 1 }),
-  kill("black-hole-burps", "Black Hole Burps", "mythic", "🕳️", "Kills may open swallowing black holes", { effect: "blackHole", radius: 70, dur: 2.5, dps: 18, chance: 0.3 }),
+  // A Clash Royale tornado (Mathew 2026-11-07): mostly movement control. It grows from r0 to radius, drags foes in at pull and holds the inner
+  // core share still (no move, bite or shot), grinding the core at coreMult x the rim. Bosses are never pulled or held.
+  kill("black-hole-burps", "Black Hole Burps", "mythic", "🕳️", "Kills open growing black holes that hold foes", { effect: "blackHole", radius: 110, r0: 35, dur: 3.5, dps: 6, coreMult: 5, pull: 170, chance: 0.5 }),
   kill("midas-apocalypse", "Midas Apocalypse", "mythic", "👑", "Every kill bursts, +15% damage", { effect: "explode", radius: 70, dmgMult: 1.5 }, { damagePct: 0.15 }),
   dash("shadow-legion", "Shadow Legion", "mythic", "🌑", "Dashing summons three shadow clones", { effect: "clones", n: 3, dur: 6 }),
-  stat("immortal-meat-pact", "Immortal Meat Pact", "mythic", "🧬", "+3 hearts, +30% damage", { maxHp: 3, damagePct: 0.3 }),
+  // Fight For Your Life (Borderlands; Mathew 2026-11-07): a save card. world.js turns a killing blow into frenzy.dur s at 1 heart, unhurt,
+  // with frenzy.mods and +1 heart every frenzy.regenEvery s. One save per run per level.
+  A("immortal-meat-pact", "Immortal Meat Pact", "mythic", "🧬", "A killing blow starts Fight For Your Life", "lastStand",
+    { stats: { maxHp: 1 }, frenzy: { dur: 5, regenEvery: 1, mods: { damagePct: 2, fireRatePct: 0.5 } } }),
 ];
 
 const BY_ID = new Map(AUGMENTS.map((a) => [a.id, a]));
@@ -124,6 +130,8 @@ export function buildStats(owned, playerLevel, ctx = {}) {
       if (a.when === "heartsAtMost" ? hearts <= a.value : hpFrac >= 1) add(a.mods, f);
     } else if (a.kind === "scaling") {
       add(a.mods, f * Math.min(units[a.per], a.cap));
+    } else if (a.kind === "lastStand" && ctx.frenzy) {
+      add(a.frenzy.mods);
     }
   }
   const b = baseStats();

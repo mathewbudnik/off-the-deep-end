@@ -183,7 +183,7 @@ export const AUGMENT_COPY = {
     flavor: "Three additional signatures appeared on the attendance sheet.",
   },
   "immortal-meat-pact": {
-    headline: "Add Three Hearts And Damage",
+    headline: "Fight For Your Life",
     flavor: "The tissue sample requires its own shipping pallet.",
   },
 };
@@ -239,6 +239,8 @@ function tokens(a) {
     return [...statTokens(a.mods), when];
   }
   if (a.kind === "shield") return ["A bubble blocks one hit of any size, then regrows after ", num((lvl) => SHIELD_REGROW[lvl - 1], "s")];
+  if (a.kind === "lastStand") return ["A killing blow starts ", num(() => a.frenzy.dur, "s"), " unhurt at +",
+    num(() => Math.round(a.frenzy.mods.damagePct * 100), "% damage"), ", +1 heart a second. ", num((lvl) => lvl, plural("save", "saves")), " per run, ", ...statTokens(a.stats)];
   if (a.kind === "scaling") return [...statTokens(a.mods), ` per ${PER_UNIT[a.per][0]} (up to ${a.cap} ${PER_UNIT[a.per][1]})`];
   const hooks = a.hooks.flatMap((h, i) => [i ? ", " : "", ...HOOK_FORMAT[h.effect](h)]);
   return a.stats ? [...hooks, ", ", ...statTokens(a.stats)] : hooks;
@@ -278,7 +280,8 @@ const HOOK_STATS = {
   explode: (h) => [`Radius ${Math.round(h.radius * AOE_HOOK)}`, DART_KILLS],
   heal: (h, lvl) => [`At most once per ${round1(healGap(lvl))}s`, "Counts every kill"],
   helper: (h) => [`${h.n} helper, lasts ${h.dur}s`, DART_KILLS],
-  blackHole: (h) => [`Radius ${h.radius}, lasts ${h.dur}s`, `At most ${BLACK_HOLE_CAP} at once`, "Pulls foes in", "Grows with your damage"],
+  blackHole: (h) => [h.r0 ? `Grows from radius ${h.r0} to ${h.radius} over ${h.dur}s` : `Radius ${h.radius}, lasts ${h.dur}s`, `At most ${BLACK_HOLE_CAP} at once`,
+    ...(h.coreMult ? [`Holds foes in its core, which grinds ${h.coreMult}x`, "Never pulls or holds a boss"] : ["Pulls foes in"]), "Grows with your damage"],
   shockwave: (h) => [`Radius ${Math.round(h.radius * AOE_HOOK)}`, `Every dash (cooldown ${DASH_CD}s)`],
   clones: (h) => [`Lasts ${h.dur}s`, `Every dash (cooldown ${DASH_CD}s)`],
   trail: (h) => [`Lasts ${h.dur}s, ${TRAIL_RADIUS * 2} wide`, `Every dash (cooldown ${DASH_CD}s)`, "Grows with your damage"],

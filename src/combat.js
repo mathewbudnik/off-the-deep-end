@@ -29,6 +29,8 @@ import * as M from "./dmath.js";
 export const CHAIN_RANGE = 120;
 const LIGHTNING_RANGE = 250, BURST_RANGE = 200;
 const BEAM_WIDTH = 8, PULL_SPEED = 60;
+// A growing hole (Black Hole Burps) holds foes within HOLE_CORE x its radius: they can't move, bite or shoot while there.
+export const HOLE_CORE = 0.35;
 export const TRAIL_RADIUS = 24, SPREAD_RANGE = 120; // shown on cards (ui/augment-copy.js statLines)
 
 // On-kill heals (lifeNova reaction, heal-on-kill augments) share one cooldown of fight time.
@@ -307,7 +309,8 @@ export function onKill(world, enemy, source = "hit") {
         if (roll(rng, h.chance)) for (let i = 0; i < h.n; i++) world.helpers.push({ x: player.x, y: player.y, life: h.dur, f });
         break;
       case "blackHole":
-        if (roll(rng, h.chance) && holeRoom(world)) world.effects.push({ kind: "blackHole", x: enemy.x, y: enemy.y, radius: h.radius, dps: perDamage(world, h.dps * f), life: h.dur, acc: 0, source: "augment", element: elementOf(id) });
+        if (roll(rng, h.chance) && holeRoom(world)) world.effects.push({ kind: "blackHole", x: enemy.x, y: enemy.y, radius: h.r0 ?? h.radius, dps: perDamage(world, h.dps * f), life: h.dur, acc: 0, source: "augment", element: elementOf(id),
+          ...(h.r0 ? { grow: { r0: h.r0, r1: h.radius, dur: h.dur } } : {}), ...(h.coreMult ? { coreMult: h.coreMult } : {}), ...(h.pull ? { pull: h.pull } : {}) });
         break;
     }
   }
@@ -420,17 +423,20 @@ export function tickEffects(world, dt) {
     if (fx.kind !== "clone") {
       const n = drain(fx, dt);
       for (const t of nearby(world, fx.x, fx.y, fx.radius)) {
-        if (n > 0) applyDamage(world, t, n, { source: fx.source, reactionId: fx.reactionId, colour: fx.colour, element: fx.element, tick: true });
+        const core = fx.coreMult && dist(t, fx.x, fx.y) <= fx.radius * HOLE_CORE;
+        if (n > 0) applyDamage(world, t, core ? n * fx.coreMult : n, { source: fx.source, reactionId: fx.reactionId, colour: fx.colour, element: fx.element, tick: true });
         if (fx.isTrail && alive(t)) {
           applyBurn(t, (fx.dps || 10) * TRAIL_BURN, 1.8, { source: fx.source, reactionId: fx.reactionId, colour: fx.colour, element: fx.element });
         }
-        if (fx.kind === "blackHole" && alive(t)) {
+        if (fx.kind === "blackHole" && alive(t) && !t.boss && t.type !== "boss") { // a boss is never pulled or held: an enraged boss can't be stopped
           const d = dist(t, fx.x, fx.y);
-          if (d > 1) { const s = Math.min(d, PULL_SPEED * dt) / d; t.x += (fx.x - t.x) * s; t.y += (fx.y - t.y) * s; }
+          if (d > 1) { const s = Math.min(d, (fx.pull ?? PULL_SPEED) * dt) / d; t.x += (fx.x - t.x) * s; t.y += (fx.y - t.y) * s; }
+          if (core) t.stunT = Math.max(t.stunT || 0, 0.1);
         }
       }
     }
     fx.life -= dt;
+    if (fx.grow) fx.radius = fx.grow.r0 + (fx.grow.r1 - fx.grow.r0) * Math.min(1, 1 - fx.life / fx.grow.dur);
   }
   world.effects = world.effects.filter((fx) => fx.life > 1e-9);
   for (const h of world.helpers) h.life -= dt;

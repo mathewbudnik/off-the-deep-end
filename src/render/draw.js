@@ -2,7 +2,7 @@
 // 360x640 virtual strip, centred horizontally and anchored to the top, in screen space.
 // The hero is drawn by hero.js (layered suit, or a mint circle without art);
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
-import { ARENA, SHIELD_ID, SHIELD_REGROW, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS, bossStrain } from "../world.js";
+import { ARENA, SHIELD_ID, SHIELD_REGROW, FRENZY_COLOUR, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS, bossStrain } from "../world.js";
 import { lowHeartActive, baseStats, getAugment } from "../augments.js";
 import { TENTACLE, AMALGAM, amalgamTune, bloomRect } from "../tentacles.js";
 import { WARDEN, wardenTune } from "../warden.js";
@@ -15,7 +15,7 @@ import { POD, podPos, BREACH_WARN, ARRIVE_SECONDS } from "../pods.js";
 import { GRATE } from "../grates.js";
 import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
 import { STATUS_KINDS, meterFrac } from "../status.js";
-import { buildElements } from "../combat.js";
+import { buildElements, HOLE_CORE } from "../combat.js";
 import { PROP_DEFS } from "../props.js";
 import { BOSS_LAYERS, ALL_BOSS_LAYERS, EPITHETS, bossForDay } from "../bosses.js";
 import { STRAIN_NAMES } from "../ui/result.js";
@@ -178,7 +178,7 @@ function drawEffects(ctx, world) {
       const shHole = getSheet("world/fx_black_hole") ?? getSheet("vfx/fx_black_hole");
       const r = fx.radius || 40;
       if (shHole) {
-        const scale = Math.min(1.5, Math.max(0.6, (r * 2.0) / (shHole.frameW || 64)));
+        const scale = Math.min(fx.grow ? 4 : 1.5, Math.max(0.6, (r * 2.0) / (shHole.frameW || 64))); // a growing hole (Burps) grows on screen too
         const name = getSheet("world/fx_black_hole") ? "world/fx_black_hole" : "vfx/fx_black_hole";
         drawSprite(ctx, name, frameAt(shHole, world.t), fx.x, fx.y, { scale });
       } else {
@@ -197,6 +197,12 @@ function drawEffects(ctx, world) {
         ctx.restore();
         ctx.globalAlpha = 0.95; ctx.fillStyle = PALETTE.world.abyss; circle(ctx, fx.x, fx.y, r * 0.28); ctx.fill();
         ctx.globalAlpha = 0.8; ctx.strokeStyle = PALETTE.loot.rare; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+      if (fx.coreMult) { // the holding core (art hook fx/black_hole_core): a dashed ring that turns; foes inside are held
+        ctx.save(); ctx.setLineDash([5, 5]); ctx.lineDashOffset = -world.t * 30;
+        ctx.globalAlpha = 0.85; ctx.strokeStyle = PALETTE.loot.prismatic; ctx.lineWidth = 2;
+        circle(ctx, fx.x, fx.y, r * HOLE_CORE); ctx.stroke();
+        ctx.restore();
       }
     } else {
       // Ground AoE ability zone (Skid Marks burning trail or hazard zone)
@@ -1734,6 +1740,22 @@ export function drawFury(ctx, world) {
   ctx.restore();
 }
 
+// Immortal Meat Pact's Fight For Your Life (art hook hero/meat_frenzy): a red heartbeat ring around the diver, a countdown arc
+// and the words over its head, for as long as the frenzy lasts.
+export function drawFrenzy(ctx, world) {
+  if (!(world.frenzyT > 0)) return;
+  const p = world.player, beat = 1 + 0.12 * Math.max(0, Math.sin(world.t * 12)), cy = p.y - 4;
+  const dur = getAugment("immortal-meat-pact").frenzy.dur;
+  ctx.save();
+  ctx.globalAlpha = 0.25; ctx.fillStyle = FRENZY_COLOUR; circle(ctx, p.x, cy, 30 * beat); ctx.fill();
+  ctx.globalAlpha = 0.9; ctx.strokeStyle = FRENZY_COLOUR; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(p.x, cy, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (world.frenzyT / dur)); ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.font = font(13, 700); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  outlined(ctx, "FIGHT FOR YOUR LIFE", p.x, p.y - 48, FRENZY_COLOUR, 13);
+  ctx.restore();
+}
+
 // Beefcake Gland's bubble (design 2026-11-01 §12.4): a soft ring around the diver while it is up; while it regrows, a thin
 // arc fills back toward a full ring, so the player can see it coming back.
 const BUBBLE_SHEET = "vfx/bubble"; // art hook (docs/ART-HOOKS.md)
@@ -2245,6 +2267,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   drawHero(ctx, world);
   drawBubble(ctx, world);
   drawFury(ctx, world);
+  drawFrenzy(ctx, world);
   if (fx) fxDraw(ctx, fx, world, "over");
   if (pool) pool.draw(ctx);
   ctx.restore();

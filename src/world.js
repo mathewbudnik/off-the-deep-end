@@ -34,7 +34,7 @@
 // world.bonusMaxHp (default 0) is added to stats.maxHp each frame: a test/harness hook for god builds.
 import { ELEMENTS } from "./elements.js";
 import { rngFor } from "./rng.js";
-import { buildStats } from "./augments.js";
+import { buildStats, getAugment } from "./augments.js";
 import { onDash, onDashThrough, onDashTrailStep, dashesThrough, resolveHit, applyDamage, tickEffects } from "./combat.js";
 import { BASE_SHOT, WEAPONS, composeShotSpec, splitShotSpec, rangeMult } from "./shots.js";
 import { PROP_DEFS, propSchedule } from "./props.js";
@@ -75,6 +75,7 @@ export const BREAK_SECONDS = 0.8; // a layer break's beat (design §3 beat 3): c
 export const ENTRANCE_SECONDS = 1.5, FIRST_MEET_HOLD = 0.5, SHOCK_RADIUS = 120; // the boss's entrance (design §3 beat 2): a cue as it spawns (FIRST_MEET_HOLD longer on day.firstMeet), and grunts this close are pushed out to this distance
 export const HURT_IFRAMES = 1.0, HURT_PUSH = 14;
 const BUBBLE_COLOUR = "#9FE8FF";
+export const FRENZY_COLOUR = "#FF3D6E"; // Fight For Your Life (Immortal Meat Pact): warm red, the Blood Opera family
 // Damage tiers (design 2026-11-01 §12.1): heavy hits only for heavy tells. Grunt touches and enemy shots cost 1.
 export const BOSS_TOUCH_HEARTS = 2, ELITE_TOUCH_HEARTS = 2, LUNGE_HEARTS = 2, BEAM_HEARTS = 2;
 // Beefcake Gland's bubble (design 2026-11-01 §12.4): absorbs one hit of any size, regrows this many seconds after it pops (by level).
@@ -109,7 +110,7 @@ function nearestEnemy(world, from) {
 
 export function refreshStats(world) {
   const { player } = world;
-  world.stats = buildStats(world.owned, player.level, { kills: world.kills, tiersSurvived: world.tiersSurvived, hpFrac: player.hp / player.maxHp, hearts: player.hp });
+  world.stats = buildStats(world.owned, player.level, { kills: world.kills, tiersSurvived: world.tiersSurvived, hpFrac: player.hp / player.maxHp, hearts: player.hp, frenzy: world.frenzyT > 0 });
   world.stats.maxHp += world.bonusMaxHp;
   player.maxHp = world.stats.maxHp;
   player.hp = Math.min(player.hp, player.maxHp);
@@ -144,7 +145,7 @@ export function createWorld(day, owned, rng) {
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [], grate: [] },
-    vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, challenge: null, challenges: challengeSchedule(day.seedKey),
+    vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, frenzyT: 0, frenzyRegen: 0, pactUsed: 0, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null,
     nextId: 1, spawnAcc: 0, lungerAcc: 0, specialAcc: 0, fireT: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
   };
@@ -533,6 +534,27 @@ export function healPlayer(world, hearts) {
   return n;
 }
 
+// Immortal Meat Pact: one save per level per run. A killing blow leaves 1 heart and starts Fight For Your Life (frenzy.dur s unhurt,
+// the frenzy mods in buildStats, +1 heart every regenEvery s). Saves never refill, so endless still ends.
+export const PACT_ID = "immortal-meat-pact";
+export const pactLeft = (world) => (world.owned.get(PACT_ID) ?? 0) - (world.pactUsed ?? 0);
+function startFrenzy(world) {
+  const fr = getAugment(PACT_ID).frenzy;
+  world.pactUsed = (world.pactUsed ?? 0) + 1;
+  world.player.hp = 1;
+  world.frenzyT = fr.dur; world.frenzyRegen = 0;
+  world.iframes = Math.max(world.iframes, fr.dur);
+  world.events.blasts.push({ kind: "shock", x: world.player.x, y: world.player.y, r: 90, colour: FRENZY_COLOUR });
+  world.events.hint.push("frenzy");
+}
+function tickFrenzy(world, dt) {
+  if (!(world.frenzyT > 0)) return;
+  const fr = getAugment(PACT_ID).frenzy;
+  world.frenzyT = Math.max(0, world.frenzyT - dt);
+  world.frenzyRegen += dt;
+  if (world.frenzyRegen >= fr.regenEvery - 1e-9) { world.frenzyRegen -= fr.regenEvery; healPlayer(world, 1); }
+}
+
 // A hit costs whole hearts and starts HURT_IFRAMES, so at most one hit lands per window. `from` ({x,y} or null) is the attacker, for the push.
 function hurtPlayer(world, hearts, from) {
   if (world.iframes > 0) return;
@@ -545,6 +567,7 @@ function hurtPlayer(world, hearts, from) {
   }
   p.hp -= hearts;
   world.iframes = HURT_IFRAMES;
+  if (p.hp <= 0 && pactLeft(world) > 0) startFrenzy(world);
   world.lastHurtT = world.t; p.hurtT = 0; p.lastHitHearts = hearts;
   if (from) {
     const d = M.hypot(p.x - from.x, p.y - from.y);
@@ -906,6 +929,7 @@ function advance(world, dt, input) {
   if (world.hold) { refreshStats(world); movePlayer(world, dt, input); return; } // held (the orientation tank's last note): only the diver moves
   world.t += dt; world.runTime = world.t;
   if (world.bubbleT > 0) world.bubbleT = Math.max(0, world.bubbleT - dt);
+  tickFrenzy(world, dt);
   world.tierT += dt;
   if (world.endless) world.endlessT += dt;
   refreshStats(world);

@@ -222,3 +222,102 @@ So each mythic below:
 
 - Pick any of 1–6, including "keep as is" for any of them.
 - The default if you just say go: 1, 2 and 3 (the ones you asked for), plus 4, plus one of 5 or 6.
+
+---
+
+# Round 2 (Mathew, 2026-11-07)
+
+**Mathew's calls:**
+- Gilded Statues: no. Midas Apocalypse stays as it is.
+- Echo of Violence stays as it is. He liked the damage bank idea, and it needs more thought, especially how it works on a boss and how it is animated.
+- Immortal Meat Pact keeps its name and becomes a Fight For Your Life save card: insane damage and regeneration.
+- Black Hole Burps keeps its name and becomes a Clash Royale Tornado.
+  - Holes spawn more often, deal less damage, and grow.
+  - They suck foes in and hold them, so they are mainly movement control.
+  - The core still kills most of what it holds.
+  - The damage scales with your damage.
+- Panic Gland and Mirror Mucus: no, they're not strong enough. He does want a mythic that changes how dashing works.
+
+## Building now
+
+### Black Hole Burps: the Tornado
+
+- **Spawning:** 50% of kills open a hole (up from 30%). `BLACK_HOLE_CAP` (2 at once) still applies.
+- **Growth:** each hole starts small, at radius 35, and grows to 110 over its 3.5 s life.
+- **The pull:** everything inside is dragged inward at 170/s. That is faster than any grunt walks (runners walk at 115), so foes can't walk out of it.
+- **The core:** foes in the inner third are **held**, so they can't move, bite or shoot.
+- **Damage:** the rim grinds lightly. The core grinds at 5x the rim, enough to kill most grunts it holds. Both scale with your damage.
+- **Bosses:** a hole is never able to pull or hold a boss. This now applies to every black hole, reaction holes included. A boss only takes the grind.
+
+**Prior art:**
+- Clash Royale's Tornado drags troops to its centre and deals light damage; its value is where it moves them.
+- Isaac's Black Hole and Gungeon's Black Hole Gun.
+
+### Immortal Meat Pact: Fight For Your Life
+
+- **The trigger.** A hit that would kill you starts **Fight For Your Life** instead, at 1 heart.
+- **For 5 s:**
+  - you can't be hurt;
+  - you deal +200% damage and fire 50% faster;
+  - you regenerate 1 heart every second.
+- **Hearts:** +1 heart, kept from the old card; the +30% damage is gone.
+- **Charges:** 1 save per run per level (L1 1, L2 2, L3 3).
+- **Endless:** charges never refill, so endless still ends.
+
+**Prior art:**
+- Borderlands' Fight For Your Life.
+- Hades' Death Defiance, with charges shown as pips.
+- Risk of Rain 2's Dio's Best Friend.
+
+## For Mathew to pick next
+
+### A. The damage bank: a new mythic, working name "Grudge Ledger" (Echo stays)
+
+- **The mark.** Your darts mark one foe at a time with a Grudge: the first foe you hit, or the boss whenever one is on the floor.
+- **The bank.** While a foe is marked, a copy of 50% of every bit of damage you deal **anywhere** goes into its ledger: darts, burns, blasts and clones.
+- **What you see:** a running number floats over the target and ticks up, and chains wrap tighter around it as the ledger fills.
+- **The cash-in.** Every 4 s the ledger cashes in. A huge stamp slams down on the target and deals the whole ledger as one number.
+  - On a grunt, damage past its health jumps to the nearest foe, which then takes the Grudge.
+  - On a boss, it is the big number you build up to during the fight.
+- **Why it changes play:** your whole build becomes one bomb that you aim. On a boss floor, killing the adds feeds the boss's ledger, so the adds become fuel instead of noise.
+- **Limits:**
+  - The ledger only copies damage you really dealt, so it is never percent-of-health damage.
+  - It pays out at most every 4 s.
+  - Overkill jumps only once.
+- **Prior art:**
+  - Hades' Doom, a delayed burst.
+  - Borderlands Zer0's Death Mark, a marked target that takes extra damage.
+  - Warframe's damage-banking abilities, such as Mesa's and Oberon's, which build up damage and release it.
+
+### B. A dash mythic that changes how dashing works (pick one)
+
+**B1. Bloodrush.**
+- A dash that kills a foe on the way through refunds itself at once, up to 5 in a chain.
+- The diver passes through foes, hitting each for 3x your damage.
+- A dash that starts within 140 of a foe and is aimed near it snaps toward it.
+- **The play:** you zig-zag through a crowd, one kill to the next.
+- **Prior art:** Katana Zero, Ghostrunner, the chain dash in Hyper Light Drifter, and Risk of Rain 2's Mercenary.
+- **Limits:**
+  - It only refunds on a kill.
+  - A boss ends the chain.
+  - The i-frames are the normal dash's.
+
+**B2. Rewind Rift.**
+- Each dash leaves a rift where it started.
+- Dashing again within 3 s snaps you back to the rift, and everything on the line between you and the rift is cut for 4x your damage.
+- **The play:** dash in, shoot, and snap out. Kiting becomes an attack.
+- **Prior art:** Zed's shadow and Ekko's Chronobreak in League of Legends, and Tracer's Recall in Overwatch.
+- **Limits:**
+  - One rift at a time.
+  - The second dash uses the normal cooldown.
+
+**B3. Comet Dash.**
+- Every 3rd dash launches you off the screen for a moment, and you land at the dash's end point as a meteor.
+  - The landing is a radius-120 crater for 5x your damage.
+  - It knocks foes back and leaves burning ground for 2 s.
+- **The play:** you count your dashes and aim the third one.
+- **Prior art:** Hades' Zeus/Poseidon dash boons, Isaac's Mars, and Brotato's dash weapons.
+- **Limits:**
+  - Only every 3rd dash.
+  - The crater uses `AOE_HOOK`.
+  - A boss gets the damage but no knockback.
