@@ -2312,7 +2312,7 @@ function drawScreen(ctx, world, view, cam, fx) {
   drawDeathStamp(ctx, world);
   ctx.restore();
   const black = introDeathFade(world);
-  if (black != null) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = "#000"; ctx.globalAlpha = black; ctx.fillRect(0, 0, view.cw, view.ch); ctx.globalAlpha = 1; }
+  if (black != null) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = PALETTE.ink; ctx.globalAlpha = black; ctx.fillRect(0, 0, view.cw, view.ch); ctx.globalAlpha = 1; }
 }
 
 // The boss-kill beat (boss-to-ending design §3 beat 4; Hades' slow last hit, Cuphead's KNOCKOUT): phases on the kill cue's own clock.
