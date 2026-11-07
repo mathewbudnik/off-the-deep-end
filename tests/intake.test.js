@@ -52,3 +52,9 @@ test("the count line is hidden without a count", () => {
   assert.equal(countLine(1204), "1,204");
   assert.equal(countLine(0), "0");
 });
+
+test("the old intake copy is gone", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../src/ui/intake.js", import.meta.url), "utf8");
+  for (const gone of ["NEW SUBJECT INTAKE", "Operating the subject", "consent to release", "ADMITTED", "Dr. V", "Assigned number"]) assert.ok(!src.includes(gone), gone);
+});

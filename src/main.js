@@ -217,7 +217,7 @@ function sync() {
   if (!readInput.enabled) hints.clear(); // a fight hint never lingers into a menu or the result
   if (shown === "intake" || shown === "howto") {
     const p = lab.getProfile();
-    screen = showIntake(ui, { subject: p.subject, date: intakeDate(), signature: shown === "howto" ? p.signature : null, readOnly: shown === "howto" }, {
+    screen = showIntake(ui, { date: intakeDate(), count: null, signature: shown === "howto" ? p.signature : null, readOnly: shown === "howto" }, {
       onDone: (strokes) => { lab.saveProfile({ ...lab.getProfile(), onboarded: true, signature: strokes }); if (needsTutorial()) toTutorial(); else { labView = "home"; sync(); } },
       onBack: () => { labView = "home"; sync(); },
     });
