@@ -49,7 +49,7 @@ STEEL_LT = h2rgb("#9A96BE")
 
 def is_magenta(r, g, b):
     # Magenta background detection
-    return (r > 160 and b > 160 and g < 110) or (r > 190 and b > 190 and g < 140) or (r > 120 and b > 120 and g < 60)
+    return (r > 130 and b > 100 and g < 90) or (r > 160 and b > 140 and g < 110) or (r > 120 and b > 120 and g < 60)
 
 def snap_color(r, g, b, allow_mint=True):
     # Perceptually weighted Euclidean RGB distance
@@ -67,7 +67,9 @@ def snap_color(r, g, b, allow_mint=True):
     return best
 
 def process():
-    raw_path = "/Users/mathewbudnik/.gemini/antigravity/brain/2f37bc37-e90f-46a7-9a67-951aa1e2a7e9/dx00_model_sheet_raw_1794072356663.jpg"
+    raw_path = "assets/dose_review/raw_model_sheet.png"
+    if not os.path.exists(raw_path):
+        raw_path = "/Users/mathewbudnik/.gemini/antigravity/brain/bf4574fb-efe4-46e7-bc0a-416eb8c04074/raw_generated_dose_v3.png"
     raw_img = Image.open(raw_path).convert("RGB")
     rw, rh = raw_img.size
     print(f"Loaded raw image: {rw}x{rh}")
