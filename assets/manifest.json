@@ -3615,6 +3615,41 @@
         32
       ],
       "fps": 8
+    },
+    "dose/head.png": {
+      "file": "dose/head.png",
+      "name": "DOSE Mascot Head (DX-01)",
+      "frameW": 72,
+      "frameH": 56,
+      "frames": 1,
+      "anchor": [
+        36,
+        56
+      ]
+    },
+    "dose/faces.png": {
+      "file": "dose/faces.png",
+      "name": "DOSE CRT Face Expressions (DX-01)",
+      "frameW": 48,
+      "frameH": 24,
+      "frames": 10,
+      "fps": 8,
+      "anchor": [
+        24,
+        12
+      ]
+    },
+    "dose/grille.png": {
+      "file": "dose/grille.png",
+      "name": "DOSE Speaker Grille (DX-01)",
+      "frameW": 30,
+      "frameH": 12,
+      "frames": 2,
+      "fps": 8,
+      "anchor": [
+        15,
+        6
+      ]
     }
   }
 }
