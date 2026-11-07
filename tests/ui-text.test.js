@@ -203,6 +203,24 @@ test("devStart: god survives heavy damage, tier start, endless start matches the
   assert.equal(w3.clearTime, w3.runTime);
 });
 
+test("devStart: a picked boss and gun replace the day's, then Day's boss puts the day's back", async () => {
+  const { devStart } = await import("../src/dev.js");
+  const { spawnEnemy, bossStrain } = await import("../src/world.js");
+  const { bossForDay, MUTATIONS } = await import("../src/bosses.js");
+  const day = bossForDay("2026-03-01");
+  const g = createGame("2026-03-01", createStorage()), w = devStart(g, { build: new Map(), boss: "vector", weapon: "shotgun" });
+  try {
+    assert.notEqual(day, "vector");
+    assert.equal(bossStrain(w), "vector");
+    assert.equal(w.weapon, "shotgun");
+    const id = spawnEnemy(w, "boss", 1, 1).id, e = w.enemies.find((x) => x.id === id);
+    assert.equal(e.boss.strainId, "vector");
+    assert.ok(MUTATIONS.vector.includes(e.boss.mutation), "the mutation is one of the picked boss's");
+    devStart(createGame("2026-03-01", createStorage()), { build: new Map() });
+    assert.equal(bossForDay("2026-03-01"), day);
+  } finally { devStart(createGame("2026-03-01", createStorage()), { build: new Map() }); }
+});
+
 test("DOM titles clear the mute button (44px side padding)", () => {
   assert.match(lab.TERMINAL_CSS, /\.dl-title\{[^}]*padding:0 44px/);
 });

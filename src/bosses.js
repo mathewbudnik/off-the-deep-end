@@ -22,8 +22,11 @@ export function bossForDay(key) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== key) {
     throw new RangeError(`Invalid daily key: ${key}`);
   }
-  return WEEKDAY_BOSSES[date.getUTCDay()];
+  return bossOverride ?? WEEKDAY_BOSSES[date.getUTCDay()];
 }
+// Dev kit only (dev.js): every day's boss is this one until cleared with null, so the briefing, fight, mutation and counters all follow it.
+let bossOverride = null;
+export const setBossOverride = (strain) => { bossOverride = strain; };
 // One boss per weekday (movesets design §5.2), Sunday first as getUTCDay counts: a daily player meets each once a week.
 const WEEKDAY_BOSSES = ["rime_stalker", "sentinel", "hive_mother", "prism_core", "dread_maw", "pyroclast", "vector"];
 
