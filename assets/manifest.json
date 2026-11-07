@@ -3661,6 +3661,66 @@
         112.5,
         400
       ]
+    },
+    "dose/carrier.png": {
+      "file": "dose/carrier.png",
+      "name": "Lamson Pneumatic Carrier (DX-05)",
+      "frameW": 24,
+      "frameH": 42,
+      "frames": 5,
+      "anchor": [
+        12,
+        40
+      ],
+      "fps": 8
+    },
+    "dose/bsl1.png": {
+      "file": "dose/bsl1.png",
+      "name": "BSL-1 Specimen Pouch (DX-06)",
+      "frameW": 32,
+      "frameH": 36,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        16,
+        34
+      ]
+    },
+    "dose/bsl2.png": {
+      "file": "dose/bsl2.png",
+      "name": "BSL-2 Twist-Lock Canister (DX-06)",
+      "frameW": 32,
+      "frameH": 42,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        16,
+        40
+      ]
+    },
+    "dose/bsl3.png": {
+      "file": "dose/bsl3.png",
+      "name": "BSL-3 Cryo Dewar (DX-06)",
+      "frameW": 32,
+      "frameH": 46,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        16,
+        44
+      ]
+    },
+    "dose/bsl4.png": {
+      "file": "dose/bsl4.png",
+      "name": "BSL-4 Quarantine Vault (DX-06)",
+      "frameW": 40,
+      "frameH": 50,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        20,
+        48
+      ]
     }
   }
 }

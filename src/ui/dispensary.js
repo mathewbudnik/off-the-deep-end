@@ -12,8 +12,8 @@ import { cardLine, AUGMENT_COPY } from "./augment-copy.js";
 import { getSheet } from "../render/assets.js";
 
 export const ART_W = 225, ART_H = 400;
-const CRADLES = [42, 112, 182], FLOOR_Y = 262, PORT_Y = 174, RISE_Y = 214, SINK_Y = 238, MANIFOLD_Y = 160, TUBE_X = 210;
-const GLASS = { x: 14, y: 200, w: 197, h: 72 }, INSPECT = { x: 112, y: 220 }, HEAD = { x: 114, y: 140 }, PIVOT = { x: 168, y: 142 };
+const CRADLES = [85, 112.5, 139], FLOOR_Y = 274, PORT_Y = 234, RISE_Y = 205, SINK_Y = 230, MANIFOLD_Y = 160, TUBE_X = 210;
+const GLASS = { x: 72, y: 232, w: 81, h: 48 }, INSPECT = { x: 112.5, y: 190 }, HEAD = { x: 114, y: 140 }, PIVOT = { x: 168, y: 142 };
 const HANDLE = { x: 186, top: 300, travel: 36 }, FLUSH = { x: 12, y: 326, w: 54, h: 46 }, ARM = [36, 36];
 const PULL_RATIO = 0.9, MS_PER_CHAR = 40, GLITCH_GAP = [0, 5000, 2200];
 // The bible's locked palette (§10.2)
@@ -384,7 +384,7 @@ export function showDispensary(root, opts, onPick) {
     drawDose(now);
     if (tier === "mythic" && inRelease && passed("vault_alarm", t) && !passed("rise", t)) alpha(0.45, () => R(-4, -4, ART_W + 8, ART_H + 8, INK)); // the room dims for the vault
     drawWindow(now, t, frozen, inRelease);
-    drawArm();
+    if (!hasFront) drawArm();
     drawRail(now);
     drawThumbZone(now);
     drawFx(now);
@@ -410,20 +410,18 @@ export function showDispensary(root, opts, onPick) {
     if (shownLine) {
       const n = Math.min(line.length, Math.floor((now - lineAt) / MS_PER_CHAR));
       let px = 10; g.font = FONT(px);
-      while (px > 7 && g.measureText(line).width > 150) g.font = FONT(--px);
-      T(line.slice(0, n), 112.5, 36, px, PEACH);
+      while (px > 7 && g.measureText(line).width > 140) g.font = FONT(--px);
+      T(line.slice(0, n), 112.5, 59, px, PEACH);
     } else {
       const hint = phase === "await" || (phase === "build" && !holding) ? (P.hold ? "PULL THE HANDLE AND HOLD" : "FLICK THE HANDLE")
         : phase === "choose" ? (selected < 0 ? "TAP AN ITEM TO INSPECT" : "SWIPE IT DOWN TO TAKE IT") : "";
       if (hint) {
-        T(hint, 112.5, 36, 9, PEACH_LO);
+        T(hint, 112.5, 59, 9, PEACH_LO);
       } else {
-        T("ASK DOSE", 112.5, 31, 10, BRASS_HI);
-        T("PHARMACIST, PRESSURIZED", 112.5, 41, 7, CREAM_SH);
+        T("ASK DOSE", 112.5, 54, 10, BRASS_HI);
+        T("PHARMACIST, PRESSURIZED", 112.5, 66, 7, CREAM_SH);
       }
     }
-    T("DR. VEY", 32, 203, 7, BRASS_HI);
-    T("FLUSH", 39, 355, 9, CREAM);
   }
 
   // The bulkhead and cabinet face (DX-03): sign, decal, Vey's sticky note, pictogram keys and the marquee DOSE talks on.
@@ -554,7 +552,7 @@ export function showDispensary(root, opts, onPick) {
     let f = face;
     if (now < blinkUntil && ["neutral", "happy", "worried", "suspicious"].includes(f)) f = "blink";
     const faceIdx = f === "blink" ? 9 : Math.max(0, FACES.indexOf(f));
-    if (art("faces", faceIdx, 0, -1)) return;
+    if (art("faces", faceIdx, 0, -18)) return;
     let lx = 0, ly = 0;
     if (now < glanceUntil) { lx = 2; ly = -1; }
     else if (finger) { lx = Math.round(Math.max(-1, Math.min(1, (finger.x - hx) / 50)) * 2); ly = Math.round(Math.max(-1, Math.min(1, (finger.y - hy) / 80))); }
@@ -618,15 +616,18 @@ export function showDispensary(root, opts, onPick) {
 
   // The counter window: carriers land and open behind thick glass that reflects the frozen fight.
   function drawWindow(now, t, frozen, inRelease) {
+    const hasFront = !!getSheet("dose/front");
     g.save(); g.beginPath(); g.rect(GLASS.x, GLASS.y, GLASS.w, GLASS.h); g.clip();
-    R(GLASS.x, GLASS.y, GLASS.w, GLASS.h, VOID);
-    alpha(0.12, () => { // the fight behind you, reflected (C4 draws the real arena buffer here)
-      for (let x = GLASS.x; x < 225; x += 16) R(x, GLASS.y, 1, GLASS.h, STEEL_HI);
-      [[52, 200], [88, 244], [170, 196]].forEach(([x, y]) => { g.fillStyle = "#5B3FD1"; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); });
-      RR(150, 236, 5, 8, 2, MINT);
-    });
-    if (!reduceFx) alpha(0.06, () => R(GLASS.x, GLASS.y + ((now / 60) % GLASS.h), GLASS.w, 6, FROST)); // caustic shimmer
-    for (const x of CRADLES) { R(x - 16, FLOOR_Y, 32, 4, STEEL); R(x - 14, FLOOR_Y, 28, 1, STEEL_HI); }
+    if (!hasFront) {
+      R(GLASS.x, GLASS.y, GLASS.w, GLASS.h, VOID);
+      alpha(0.12, () => { // the fight behind you, reflected (C4 draws the real arena buffer here)
+        for (let x = GLASS.x; x < 225; x += 16) R(x, GLASS.y, 1, GLASS.h, STEEL_HI);
+        [[52, 200], [88, 244], [170, 196]].forEach(([x, y]) => { g.fillStyle = "#5B3FD1"; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); });
+        RR(150, 236, 5, 8, 2, MINT);
+      });
+      if (!reduceFx) alpha(0.06, () => R(GLASS.x, GLASS.y + ((now / 60) % GLASS.h), GLASS.w, 6, FROST)); // caustic shimmer
+      for (const x of CRADLES) { R(x - 16, FLOOR_Y, 32, 4, STEEL); R(x - 14, FLOOR_Y, 28, 1, STEEL_HI); }
+    }
     if (lightTier) alpha(0.12, () => R(GLASS.x, GLASS.y, GLASS.w, GLASS.h, CLASS_COLOR[lightTier])); // container light fills the window
     const burstDone = inRelease && passed("burst", t);
     const sucked = flushing ? clamp01((now - flushing.at) / 260) : 0;
@@ -634,17 +635,20 @@ export function showDispensary(root, opts, onPick) {
     if (burstDone && !pod && sucked < 1) carriers.forEach((x) => drawContainer(x, now, t, sucked));
     if (inRelease && (passed("rise", t) || phase !== "release")) offers.forEach((o, i) => { if (!leaving || i !== leaving.i) drawItem(i, now, t); });
     g.restore();
-    if (phase === "choose") offers.forEach((o, i) => { const x = pod ? CRADLES[i] : carriers[i]; T(getAugment(o.id).name.slice(0, 13).toUpperCase(), x, 275, 7, i === selected ? CREAM : CREAM_SH); });
-    alpha(0.5, () => { g.fillStyle = FROST; g.beginPath(); g.moveTo(GLASS.x + 10, GLASS.y + GLASS.h); g.lineTo(GLASS.x + 16, GLASS.y + GLASS.h); g.lineTo(GLASS.x + 74, GLASS.y); g.lineTo(GLASS.x + 68, GLASS.y); g.fill(); }); // the glass streak
-    R(GLASS.x, GLASS.y, GLASS.w, 1, INK);
+    if (phase === "choose") offers.forEach((o, i) => { const x = pod ? CRADLES[i] : carriers[i]; T(getAugment(o.id).name.slice(0, 13).toUpperCase(), x, FLOOR_Y + 8, 7, i === selected ? CREAM : CREAM_SH); });
+    if (!hasFront) {
+      alpha(0.5, () => { g.fillStyle = FROST; g.beginPath(); g.moveTo(GLASS.x + 10, GLASS.y + GLASS.h); g.lineTo(GLASS.x + 16, GLASS.y + GLASS.h); g.lineTo(GLASS.x + 74, GLASS.y); g.lineTo(GLASS.x + 68, GLASS.y); g.fill(); }); // the glass streak
+      R(GLASS.x, GLASS.y, GLASS.w, 1, INK);
+    }
     if (boops > BOOP_LINES.length) { g.save(); g.translate(40, 190); g.rotate(0.05); RR(-22, -9, 44, 20, 1, CREAM); wrap(BOOP_NOTE, 40, FONT(7)).slice(0, 2).forEach((l, i) => T(l, 0, -1 + i * 7, 7, BRASS_DK)); g.restore(); }
   }
 
   // The Lamson carrier (DX-05): brass caps, felt rings, a latch band and a viewing slit that leaks the light.
   function drawCarrier(x, i, now, t, frozen) {
-    let y = FLOOR_Y, sq = 0;
+    let y = FLOOR_Y, sq = 0, b = null;
     if (phase === "arrival") {
-      const th = beats.filter((b) => b.name === "thunk"), b = th[Math.min(i, th.length - 1)];
+      const th = beats.filter((b) => b.name === "thunk");
+      b = th[Math.min(i, th.length - 1)];
       if (!b || t < b.at - 140) return;
       const fall = clamp01((t - (b.at - 140)) / 140);
       y = PORT_Y + (FLOOR_Y - PORT_Y) * fall * fall;
@@ -655,7 +659,17 @@ export function showDispensary(root, opts, onPick) {
     const w = 24 + Math.round(sq * 4), h = 40 - Math.round(sq * 4), left = x - w / 2 + rattle, top = y - h;
     const lc = lightTier ? CLASS_COLOR[lightTier] : PRESSURE_COLOR; // neutral pressure light while building; the class only from the final crack
     if (p > 0 || lightTier) drawRays(x + rattle, top + h / 2, lightTier ? 30 + (phase === "release" ? progress("tell", t) * 8 : 0) : 14 + p * 16, lc, lightTier ? 0.9 : 0.25 + p * 0.5, now);
-    if (art("carrier", 0, x + rattle, y)) return;
+    
+    // Choose authentic carrier frame:
+    let cFrame = 0;
+    if (phase === "arrival" && b) {
+      if (t < b.at) cFrame = 1; // descent blur
+      else if (sq > 0.3) cFrame = 3; // landing squash
+      else if (sq > 0) cFrame = 2; // air cushion
+    } else if (phase === "release" || cracked > 0 || lightTier) {
+      cFrame = 4; // glowing cracked seams
+    }
+    if (art("carrier", cFrame, x + rattle, y)) return;
     R(left, top + 4, w, h - 8, STEEL_HI); R(left + w - 6, top + 4, 6, h - 8, STEEL);
     R(left - 1, top, w + 2, 5, BRASS); R(left - 1, top, w + 2, 1, BRASS_HI); R(left - 1, top + h - 5, w + 2, 5, BRASS);
     R(left, top + 5, w, 2, PEACH_DIM); R(left, top + h - 7, w, 2, PEACH_DIM); // felt rings
@@ -692,7 +706,16 @@ export function showDispensary(root, opts, onPick) {
     if (beat("swap") && t >= beat("swap").at && land <= 0) return; // the lower container just shattered
     g.save(); g.translate(Math.round(x + jx), Math.round(y));
     if (stutter && Math.floor(now / 50) % 2) g.globalAlpha = 0.6;
-    if (art(`bsl${c}`, 0, 0, 0)) { g.restore(); return; }
+    
+    // Animate container unboxing:
+    let cFrame = 0;
+    if (c === 4) {
+      const door = progress("vault_door", t), bolts = progress("vault_bolts", t);
+      cFrame = door > 0.5 ? 3 : door > 0.05 ? 2 : bolts > 0.05 ? 1 : 0;
+    } else {
+      cFrame = Math.min(3, Math.floor(o * 3.99));
+    }
+    if (art(`bsl${c}`, cFrame, 0, 0)) { g.restore(); return; }
     if (c === 1) { // the heat-sealed pouch: rips along the notch
       RR(-16, -36 + (o > 0 ? 8 : 0), 32, 36 - (o > 0 ? 8 : 0), 4, CREAM_SH); RR(-12, -26, 24, 16, 3, GLASSC); R(-10, -24, 2, 12, FROST);
       R(-11, -9, 22, 7, CREAM); trefoil(-6, -5.5, INK); T("1", 5, -3, 8, INK);
