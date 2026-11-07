@@ -3619,12 +3619,12 @@
     "dose/head.png": {
       "file": "dose/head.png",
       "name": "DOSE Mascot Head (DX-01)",
-      "frameW": 72,
-      "frameH": 56,
+      "frameW": 128,
+      "frameH": 92,
       "frames": 1,
       "anchor": [
-        36,
-        56
+        64,
+        78
       ]
     },
     "dose/faces.png": {
@@ -3649,6 +3649,17 @@
       "anchor": [
         15,
         6
+      ]
+    },
+    "dose/front.png": {
+      "file": "dose/front.png",
+      "name": "DOSE Dispensary Machine Front (DX-03)",
+      "frameW": 225,
+      "frameH": 400,
+      "frames": 1,
+      "anchor": [
+        112.5,
+        400
       ]
     }
   }

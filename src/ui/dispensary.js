@@ -12,9 +12,9 @@ import { cardLine, AUGMENT_COPY } from "./augment-copy.js";
 import { getSheet } from "../render/assets.js";
 
 export const ART_W = 225, ART_H = 400;
-const CRADLES = [45, 112, 180], FLOOR_Y = 262, PORT_Y = 174, RISE_Y = 214, SINK_Y = 238, MANIFOLD_Y = 160, TUBE_X = 210;
-const GLASS = { x: 14, y: 174, w: 197, h: 96 }, INSPECT = { x: 112, y: 194 }, HEAD = { x: 66, y: 68 }, PIVOT = { x: 194, y: 150 };
-const HANDLE = { x: 172, top: 348, travel: 40 }, FLUSH = { x: 10, y: 340, w: 64, h: 58 }, ARM = [40, 40];
+const CRADLES = [42, 112, 182], FLOOR_Y = 262, PORT_Y = 174, RISE_Y = 214, SINK_Y = 238, MANIFOLD_Y = 160, TUBE_X = 210;
+const GLASS = { x: 14, y: 200, w: 197, h: 72 }, INSPECT = { x: 112, y: 220 }, HEAD = { x: 114, y: 140 }, PIVOT = { x: 168, y: 142 };
+const HANDLE = { x: 186, top: 300, travel: 36 }, FLUSH = { x: 12, y: 326, w: 54, h: 46 }, ARM = [36, 36];
 const PULL_RATIO = 0.9, MS_PER_CHAR = 40, GLITCH_GAP = [0, 5000, 2200];
 // The bible's locked palette (§10.2)
 const INK = "#0B0A1F", VOID = "#07060F", WALL = "#15133A", PANEL = "#232055", STEEL = "#2F2B6B", STEEL_HI = "#3A4C8F", STEEL_LT = "#9A96BE";
@@ -341,9 +341,10 @@ export function showDispensary(root, opts, onPick) {
     const target = { rest: [186, 84], alarm: [204, 120], wave: [186 + Math.sin(now / 110) * 12, 62], hold: [INSPECT.x + 6, INSPECT.y - 20], point: [150, 150], tap: [150, tapY] }[pose];
     const ka = Math.min(1, dt / (pose === "tap" ? 40 : 120));
     tong.x = lerp(tong.x, target[0], ka); tong.y = lerp(tong.y, target[1], ka);
-    const reach = leaving || drag?.kind === "item" || drag?.kind === "handle" || drag?.kind === "cord" || (down && finger && finger.y > 300);
-    const gx = reach && finger ? Math.max(28, Math.min(197, finger.x)) : 112, gy = reach && finger ? Math.max(332, finger.y + 12) : 388;
-    const kg = Math.min(1, dt / 70); glove.x = lerp(glove.x, leaving ? INSPECT.x : gx, kg); glove.y = lerp(glove.y, leaving ? 360 + Math.max(0, now - leaving.at - 300) * 0.15 : gy, kg);
+    const reach = leaving || drag?.kind === "item" || drag?.kind === "handle" || drag?.kind === "cord" || (down && finger && finger.y > 280);
+    const defaultGx = getSheet("dose/front") ? 186 : 112, defaultGy = getSheet("dose/front") ? 310 : 388;
+    const gx = reach && finger ? Math.max(28, Math.min(197, finger.x)) : defaultGx, gy = reach && finger ? Math.max(280, finger.y + 12) : defaultGy;
+    const kg = Math.min(1, dt / 70); glove.x = lerp(glove.x, leaving ? INSPECT.x : gx, kg); glove.y = lerp(glove.y, leaving ? 260 + Math.max(0, now - leaving.at - 300) * 0.15 : gy, kg);
   }
   raf = requestAnimationFrame(frame);
 
@@ -373,8 +374,13 @@ export function showDispensary(root, opts, onPick) {
     if (k < 1) { drawArena(now); const s = 0.12 + 0.88 * k; g.translate(112.5, lerp(352, 200, k)); g.scale(s, s); g.translate(-112.5, -200); }
     g.translate(shake[0], shake[1]);
     const inRelease = phase === "release" || phase === "choose" || phase === "leaving";
-    if (!art("front", 0, 112.5, 400)) drawFront(now);
-    drawTubes(now, t);
+    const hasFront = art("front", 0, 112.5, 400);
+    if (!hasFront) {
+      drawFront(now);
+      drawTubes(now, t);
+    } else {
+      drawFrontText(now);
+    }
     drawDose(now);
     if (tier === "mythic" && inRelease && passed("vault_alarm", t) && !passed("rise", t)) alpha(0.45, () => R(-4, -4, ART_W + 8, ART_H + 8, INK)); // the room dims for the vault
     drawWindow(now, t, frozen, inRelease);
@@ -396,6 +402,28 @@ export function showDispensary(root, opts, onPick) {
     R(0, 372, ART_W, 28, PANEL); R(92, 358, 41, 24, STEEL); RR(102, 362, 21, 10, 5, CREAM_SH);
     alpha(0.3 + 0.2 * Math.sin(now / 200), () => R(92, 382, 41, 4, PEACH));
     RR(140, 300, 6, 9, 2, MINT); [[50, 120], [160, 90], [90, 220]].forEach(([x, y]) => { g.fillStyle = "#5B3FD1"; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); });
+  }
+
+  // Dynamic text overlays onto the authentic front sheet (marquee speech, hints, plates).
+  function drawFrontText(now) {
+    const shownLine = line && now < lineAt + lineDur + 2400;
+    if (shownLine) {
+      const n = Math.min(line.length, Math.floor((now - lineAt) / MS_PER_CHAR));
+      let px = 10; g.font = FONT(px);
+      while (px > 7 && g.measureText(line).width > 150) g.font = FONT(--px);
+      T(line.slice(0, n), 112.5, 36, px, PEACH);
+    } else {
+      const hint = phase === "await" || (phase === "build" && !holding) ? (P.hold ? "PULL THE HANDLE AND HOLD" : "FLICK THE HANDLE")
+        : phase === "choose" ? (selected < 0 ? "TAP AN ITEM TO INSPECT" : "SWIPE IT DOWN TO TAKE IT") : "";
+      if (hint) {
+        T(hint, 112.5, 36, 9, PEACH_LO);
+      } else {
+        T("ASK DOSE", 112.5, 31, 10, BRASS_HI);
+        T("PHARMACIST, PRESSURIZED", 112.5, 41, 7, CREAM_SH);
+      }
+    }
+    T("DR. VEY", 32, 203, 7, BRASS_HI);
+    T("FLUSH", 39, 355, 9, CREAM);
   }
 
   // The bulkhead and cabinet face (DX-03): sign, decal, Vey's sticky note, pictogram keys and the marquee DOSE talks on.
@@ -488,11 +516,14 @@ export function showDispensary(root, opts, onPick) {
   // DOSE (DX-01, DX-02): a capsule-pill head with a CRT face, a doctor's head mirror and a band-aid, on an accordion neck.
   function drawDose(now) {
     const hx = HEAD.x + headPose.dx, hy = HEAD.y + headPose.dy;
-    R(HEAD.x - 15, 114, 30, 6, STEEL); R(HEAD.x - 15, 114, 30, 1, STEEL_LT);
-    const segs = Math.max(4, Math.round((114 - (hy + 18)) / 4));
-    for (let i = 0; i < segs; i++) { const k = i / segs, y = 114 - (i + 1) * ((114 - (hy + 18)) / segs); R(lerp(HEAD.x, hx, k) - 6, y, 12, 3, i % 2 ? STEEL_LT : STEEL_HI); }
+    if (!getSheet("dose/front")) {
+      R(HEAD.x - 15, 114, 30, 6, STEEL); R(HEAD.x - 15, 114, 30, 1, STEEL_LT);
+      const segs = Math.max(4, Math.round((114 - (hy + 18)) / 4));
+      for (let i = 0; i < segs; i++) { const k = i / segs, y = 114 - (i + 1) * ((114 - (hy + 18)) / segs); R(lerp(HEAD.x, hx, k) - 6, y, 12, 3, i % 2 ? STEEL_LT : STEEL_HI); }
+    }
     g.save(); g.translate(hx, hy); g.rotate(reducedMotion ? 0 : headPose.tilt);
-    if (!art("head", 0, 0, 20)) {
+    const hasHead = art("head", 0, 0, 20);
+    if (!hasHead) {
       R(-1, -30, 2, 10, STEEL_LT); // the head-mirror stalk
       const vault = tier === "mythic" && phase === "release" && passed("vault_alarm", now - t0) && !passed("rise", now - t0);
       const breathe = [CREAM_SH, CREAM, PEACH][Math.floor((Math.sin(now / 320) + 1) * 1.49)];
@@ -508,11 +539,13 @@ export function showDispensary(root, opts, onPick) {
       for (let i = 0; i < 3; i++) R(-15, 5 + i * 4, 30, 2, talking && (Math.floor(now / 70) + i) % 2 ? PEACH : CREAM_DK); // the grille
     }
     drawFace(now, hx, hy);
-    // the band-aid over the crack: flat when crisp, lifting at band 1, hanging by a corner at band 2
-    const flap = Math.max(0, 1 - (now - flapAt) / 400) * Math.sin((now - flapAt) / 40) * 0.5;
-    g.save(); g.translate(24, -15); g.rotate([0.6, 0.95, 1.6][band] + flap); if (band === 2) g.translate(3, 4);
-    R(-7, -2, 14, 5, PEACH_DIM); R(-2, -2, 4, 5, CREAM); R(-7, -2, 14, 1, PEACH); g.restore();
-    if (band >= 2 && !reduceFx) for (let i = 0; i < 3; i++) if (Math.random() < 0.5) R(20 + Math.random() * 6, -14 + Math.random() * 5, 1, 1, CREAM);
+    if (!hasHead) {
+      // the band-aid over the crack: flat when crisp, lifting at band 1, hanging by a corner at band 2
+      const flap = Math.max(0, 1 - (now - flapAt) / 400) * Math.sin((now - flapAt) / 40) * 0.5;
+      g.save(); g.translate(24, -15); g.rotate([0.6, 0.95, 1.6][band] + flap); if (band === 2) g.translate(3, 4);
+      R(-7, -2, 14, 5, PEACH_DIM); R(-2, -2, 4, 5, CREAM); R(-7, -2, 14, 1, PEACH); g.restore();
+      if (band >= 2 && !reduceFx) for (let i = 0; i < 3; i++) if (Math.random() < 0.5) R(20 + Math.random() * 6, -14 + Math.random() * 5, 1, 1, CREAM);
+    }
     g.restore();
   }
 
@@ -520,7 +553,8 @@ export function showDispensary(root, opts, onPick) {
   function drawFace(now, hx, hy) {
     let f = face;
     if (now < blinkUntil && ["neutral", "happy", "worried", "suspicious"].includes(f)) f = "blink";
-    if (art("faces", Math.max(0, FACES.indexOf(f)), 0, -1)) return;
+    const faceIdx = f === "blink" ? 9 : Math.max(0, FACES.indexOf(f));
+    if (art("faces", faceIdx, 0, -1)) return;
     let lx = 0, ly = 0;
     if (now < glanceUntil) { lx = 2; ly = -1; }
     else if (finger) { lx = Math.round(Math.max(-1, Math.min(1, (finger.x - hx) / 50)) * 2); ly = Math.round(Math.max(-1, Math.min(1, (finger.y - hy) / 80))); }
@@ -753,31 +787,46 @@ export function showDispensary(root, opts, onPick) {
 
   // The thumb zone (DX-08): FLUSH with its cover, cord and refill lamps; the release handle; the loose pill.
   function drawThumbZone(now) {
+    const hasFront = !!getSheet("dose/front");
     const { x, y, w, h } = FLUSH;
-    R(x, y, w, h, STEEL); R(x, y, w, 1, STEEL_HI); R(x + w - 1, y, 1, h, INK);
-    R(x + 4, y + 18, w - 8, 22, VOID); // the recess under the cover
+    if (!hasFront) {
+      R(x, y, w, h, STEEL); R(x, y, w, 1, STEEL_HI); R(x + w - 1, y, 1, h, INK);
+      R(x + 4, y + 18, w - 8, 22, VOID); // the recess under the cover
+    }
     if (cover > 0.3 || cord > 0) { // the red T-handle on its cord
       const cy = y + 22 + cord * 30;
       R(x + w / 2 - 0.5, y + 18, 1, cy - y - 18, CREAM_SH);
       RR(x + w / 2 - 12, cy, 24, 6, 2, RED); R(x + w / 2 - 12, cy, 24, 1, PINK);
     }
-    R(x + 2, y + 2, w - 4, 12, PANEL); T("REFILLS", x + w / 2, y + 11, 8, CREAM_SH);
+    if (!hasFront) {
+      R(x + 2, y + 2, w - 4, 12, PANEL); T("REFILLS", x + w / 2, y + 11, 8, CREAM_SH);
+    }
     const open = Math.max(0, Math.min(1.1, cover)), shut = Math.round(22 * Math.max(0, 1 - open * 1.6)), up = Math.round(14 * Math.max(0, open * 1.6 - 0.6));
-    if (shut > 0) { R(x + 2, y + 18, w - 4, shut, RED); R(x + 2, y + 18, w - 4, 1, PINK); if (shut > 14) T("FLUSH", x + w / 2, y + 18 + shut / 2 + 3, 10, CREAM); } // the cover flips up on its hinge
-    if (up > 0) { R(x + 2, y + 18 - up, w - 4, up, RED); R(x + 2, y + 18 - up, w - 4, 1, PINK); }
-    for (let i = 0; i < refillsMax; i++) RR(x + 8 + i * 17, y + 44, 12, 6, 3, i < refills ? PEACH : STEEL_HI);
+    if (open > 0.1) {
+      if (shut > 0) { R(x + 2, y + 18, w - 4, shut, RED); R(x + 2, y + 18, w - 4, 1, PINK); if (shut > 14) T("FLUSH", x + w / 2, y + 18 + shut / 2 + 3, 10, CREAM); } // the cover flips up on its hinge
+      if (up > 0) { R(x + 2, y + 18 - up, w - 4, up, RED); R(x + 2, y + 18 - up, w - 4, 1, PINK); }
+    }
+    if (!hasFront) {
+      for (let i = 0; i < refillsMax; i++) RR(x + 8 + i * 17, y + 44, 12, 6, 3, i < refills ? PEACH : STEEL_HI);
+    }
     // the release handle in its slot
     const travel = HANDLE.travel, hy = HANDLE.top + Math.max(-0.1, handle) * travel;
-    R(HANDLE.x - 4, HANDLE.top - 4, 8, travel + 12, VOID); R(HANDLE.x - 5, HANDLE.top - 5, 10, 1, STEEL_HI);
-    for (let i = 1; i < 5; i++) R(HANDLE.x + 6, HANDLE.top + i * travel / 5, 3, 1, STEEL_HI); // detent marks
+    if (!hasFront) {
+      R(HANDLE.x - 4, HANDLE.top - 4, 8, travel + 12, VOID); R(HANDLE.x - 5, HANDLE.top - 5, 10, 1, STEEL_HI);
+      for (let i = 1; i < 5; i++) R(HANDLE.x + 6, HANDLE.top + i * travel / 5, 3, 1, STEEL_HI); // detent marks
+    }
     const awaiting = phase === "await" || (phase === "build" && !holding);
     const lamp = awaiting && Math.floor(now / 450) % 2 ? PEACH : PEACH_LO;
-    T(P.hold ? "PULL" : "FLICK", HANDLE.x, 342 - 4, 8, lamp);
-    R(HANDLE.x - 2, HANDLE.top - 2, 4, hy - HANDLE.top + 2, STEEL_LT);
-    RR(HANDLE.x - 18, hy - 4, 36, 9, 3, BRASS); R(HANDLE.x - 17, hy - 4, 34, 2, BRASS_HI); R(HANDLE.x - 17, hy + 4, 34, 1, BRASS_DK);
+    T(P.hold ? "PULL" : "FLICK", HANDLE.x, HANDLE.top - 6, 8, lamp);
+    if (!hasFront || handle > 0.05) {
+      R(HANDLE.x - 2, HANDLE.top - 2, 4, hy - HANDLE.top + 2, STEEL_LT);
+      RR(HANDLE.x - 18, hy - 4, 36, 9, 3, BRASS); R(HANDLE.x - 17, hy - 4, 34, 2, BRASS_HI); R(HANDLE.x - 17, hy + 4, 34, 1, BRASS_DK);
+    }
     if (awaiting && handle < 0.05 && !reducedMotion) for (let i = 0; i < 2; i++) { const ay = hy + 10 + i * 6 + ((now / 120) % 6); alpha(0.6 - i * 0.25, () => { R(HANDLE.x - 3, ay, 2, 2, PEACH); R(HANDLE.x + 1, ay, 2, 2, PEACH); R(HANDLE.x - 1, ay + 2, 2, 2, PEACH); }); }
     // the pill tray
-    R(86, 384, 52, 12, VOID); R(86, 384, 52, 1, STEEL); RR(pill.x - 5, 389, 10, 5, 2, CREAM); R(pill.x, 389, 5, 5, PINK);
+    if (!hasFront) {
+      R(86, 384, 52, 12, VOID); R(86, 384, 52, 1, STEEL); RR(pill.x - 5, 389, 10, 5, 2, CREAM); R(pill.x, 389, 5, 5, PINK);
+    }
   }
 
   function drawFx(now) {
@@ -790,10 +839,11 @@ export function showDispensary(root, opts, onPick) {
     }
   }
 
-  // Your glove (DX-09): the only mint on screen. It rests at the bottom, reaches for your finger, and grips what you take.
+  // Your glove (DX-09): the only mint on screen. It rests on the release handle, reaches for your finger, and grips what you take.
   function drawGlove(now) {
     const { x, y } = glove;
     if (art("glove", leaving ? 2 : down ? 1 : 0, x, y + 30)) return;
+    if (getSheet("dose/front") && !leaving && !(down && finger && finger.y < 280)) return; // Candidate D3 already renders the glove gripping the lever!
     R(x - 13, y + 10, 26, 30, STEEL_HI); R(x - 13, y + 10, 26, 3, STEEL_LT); // the cuff
     RR(x - 13, y - 8, 26, 20, 6, INK); RR(x - 12, y - 7, 24, 18, 5, MINT); R(x + 6, y - 5, 5, 14, MINT_SH);
     if (leaving) { RR(x - 12, y - 12, 24, 10, 4, MINT); R(x - 9, y - 10, 18, 1, MINT_SH); }
