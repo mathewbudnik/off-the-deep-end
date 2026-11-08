@@ -63,12 +63,14 @@ async function boot(t, { boardUrl = "https://board.test", client = stubClient(),
     [url("input.js"), "export function createInput() { return Object.assign(() => ({ mx: 0, my: 0, dash: false }), {}); }"],
     [url("audio.js"), `export function createMusic() { return globalThis.__mainBoard.music; }
       ${["playHit", "playKill", "playCrit", "playHurt", "playBoom", "playStamp", "duck", "playReelTick", "playReelLock", "playDash", "playLayerBreak", "playPodWarn",
-    "playPodLand", "playGrateThud", "playGrateBurst", "playShoot", "playCue"].map((n) => `export const ${n} = () => {};`).join("\n")}
+    "playPodLand", "playGrateThud", "playGrateBurst", "playShoot", "playPropBreak", "playWord", "playCue"].map((n) => `export const ${n} = () => {};`).join("\n")}
       export const soundCues = () => [];`],
     [url("render/draw.js"), `export * from ${JSON.stringify(url("render/draw.js?real"))};
       export function draw() {}
       export function drawStick() {}`],
     [url("dev.js"), "export function showDevKit(root, opts) { globalThis.__mainBoard.devKit = opts; }"],
+    [url("ui/dispensary.js"), `export * from ${JSON.stringify(url("ui/dispensary.js?real"))};
+      export function showDispensary(root, opts, onPick) { globalThis.__mainBoard.release = onPick; return { destroy() {}, remove() {} }; }`],
     [url("ui/lab.js"), `export * from ${JSON.stringify(url("ui/lab.js?real"))};
       export function ensureStyle() {}
       export function applyUiArt() {}

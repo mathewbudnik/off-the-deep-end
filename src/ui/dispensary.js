@@ -53,14 +53,20 @@ export function showDispensary(root, opts, onPick) {
   const g = cv.getContext("2d");
   let S = 2;
   function fit() {
-    const w = root.clientWidth || innerWidth, h = innerHeight - (opts.reserve ?? 0);
+    const winW = typeof window !== "undefined" && window.innerWidth ? window.innerWidth : (typeof innerWidth !== "undefined" ? innerWidth : 360);
+    const winH = typeof window !== "undefined" && window.innerHeight ? window.innerHeight : (typeof innerHeight !== "undefined" ? innerHeight : 640);
+    const w = root.clientWidth || winW, h = winH - (opts.reserve ?? 0);
     S = Math.max(1, Math.min(w / ART_W, h / ART_H)); // placeholders are vectors, so fit exactly
-    const dpr = devicePixelRatio || 1;
+    const dpr = typeof window !== "undefined" && window.devicePixelRatio ? window.devicePixelRatio : (typeof devicePixelRatio !== "undefined" ? devicePixelRatio : 1);
     cv.width = ART_W * S * dpr; cv.height = ART_H * S * dpr;
     cv.style.width = ART_W * S + "px"; cv.style.height = ART_H * S + "px";
-    g.setTransform(S * dpr, 0, 0, S * dpr, 0, 0); g.imageSmoothingEnabled = false;
+    if (g && typeof g.setTransform === "function") {
+      g.setTransform(S * dpr, 0, 0, S * dpr, 0, 0); g.imageSmoothingEnabled = false;
+    }
   }
-  fit(); addEventListener("resize", fit);
+  fit();
+  if (typeof window !== "undefined" && window.addEventListener) window.addEventListener("resize", fit);
+  else if (typeof addEventListener === "function") addEventListener("resize", fit);
 
   // ---- state ----
   const start = performance.now();
@@ -309,7 +315,11 @@ export function showDispensary(root, opts, onPick) {
     if (d.kind === "item") { const p = e ? toArt(e) : finger; if (p.y - d.y0 > 15 || Math.abs(p.y - d.y0) < 6) take(selected); }
   }
   cv.addEventListener("pointerdown", onDown); cv.addEventListener("pointermove", onMove);
-  addEventListener("pointerup", onUp); addEventListener("pointercancel", onUp);
+  if (typeof window !== "undefined" && window.addEventListener) {
+    window.addEventListener("pointerup", onUp); window.addEventListener("pointercancel", onUp);
+  } else if (typeof addEventListener === "function") {
+    addEventListener("pointerup", onUp); addEventListener("pointercancel", onUp);
+  }
 
   // ---- loop ----
   let raf = 0;
@@ -1243,8 +1253,13 @@ export function showDispensary(root, opts, onPick) {
   }
 
   function destroy() {
-    cancelAnimationFrame(raf); holdSnd?.stop(); humSnd?.stop();
-    removeEventListener("resize", fit); removeEventListener("pointerup", onUp); removeEventListener("pointercancel", onUp);
+    if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
+    holdSnd?.stop(); humSnd?.stop();
+    if (typeof window !== "undefined" && window.removeEventListener) {
+      window.removeEventListener("resize", fit); window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onUp);
+    } else if (typeof removeEventListener === "function") {
+      removeEventListener("resize", fit); removeEventListener("pointerup", onUp); removeEventListener("pointercancel", onUp);
+    }
     cv.remove();
   }
   return {
