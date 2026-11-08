@@ -120,7 +120,7 @@ export const TERMINAL_CSS = `
 .dl-strip{flex:none;display:flex;flex-wrap:wrap;gap:4px 8px;justify-content:center;align-items:center;min-height:36px}
 .dl-strip .sitem{display:inline-flex;align-items:center;gap:2px}.dl-strip .sl{font-size:14px;color:var(--dim)}
 @media (max-width:519px){
-.dl-draft{grid-template-columns:1fr;overflow-y:auto;align-content:start;align-content:safe center}
+.dl-draft{grid-template-columns:1fr;overflow-y:auto;align-content:start;align-content:safe center;grid-auto-rows:max-content;padding-top:6px}
 .dl-draft .dl-card{flex-direction:row;min-height:0;max-height:none;margin:4px 0;padding:8px 10px;text-align:left;justify-content:flex-start}
 .dl-draft .tx{align-items:flex-start;flex:1}
 }

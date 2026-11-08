@@ -37,7 +37,7 @@ import { levelStats } from "../progression.js";
 import { depthOf } from "../depth.js";
 
 const OUTLINE_DARK = 0.45;
-const HUD_W = 360, HUD_H = 640, HUD_RIGHT = HUD_W - 48, TILES_RIGHT = HUD_W - 104, CULL = 40; // HUD_RIGHT keeps the mute button's corner clear; TILES_RIGHT also clears the FX button beside it
+const HUD_W = 360, HUD_H = 640, HUD_RIGHT = HUD_W - 48, TILES_RIGHT = HUD_W - 104, CULL = 40; // HUD_RIGHT keeps the mute button's corner clear; TILES_RIGHT (104 = FX button at right 64 + its 36 px + a gap, scaled) also clears the FX button beside it
 const GOLD = PALETTE.hope.peach, TEXT = PALETTE.term.text;
 const SURGE_STAMP_SECONDS = 1.2, TIER_STAMP_SECONDS = 1;
 
@@ -1818,7 +1818,7 @@ export function shotPower(world) {
   const k = (world.stats?.damage ?? 0) / baseStats().damage;
   return Math.min(SHOT_POWER_MAX, Math.max(1, 1 + 0.6 * (k - 1)));
 }
-const HEARTS_X = 8, HEARTS_MID = 27.5, BEAT_GROW = 0.12, EDGE_ALPHA_MAX = 0.3; // the row stays above y 35 (the event tracker), even at full beat
+const HEARTS_X = 8, HEARTS_MID = 29, BEAT_GROW = 0.12, EDGE_ALPHA_MAX = 0.3; // the row stays above y 35 (the event tracker), even at full beat; the top text line ends at y 23
 
 // One slot per heart, at most 10: "full" for each heart in hand, "empty" for the rest.
 export function heartSlots(hp, maxHp) {
