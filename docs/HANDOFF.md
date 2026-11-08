@@ -59,14 +59,16 @@ Ahead and behind counts are against local `main` at `4a8c5a5`.
 | `feat/mythics` (`.claude/worktrees/mythics`) | Defense, utility, helper and cursed items (`docs/2026-11-07-defense-utility-items-design.md`); lasers replace pierce; Spare Fin dash charges; dash pips | 3 ahead, 12 behind; **uncommitted edits** in `src/augments.js`, `combat.js`, `elements.js`, `render/*`, `ART-HOOKS.md` | The session was mid-build; finish it, then run the gates and measure all 3 seed sets |
 | `b/onboarding` (`~/daily-lab-worktrees/onboarding`) | New-player flow: O1 the waiver, O2 the intro dive with Vey's radio, O3 the lab report. Design is `docs/2026-11-07-onboarding-intro-design.md`, premise is `docs/2026-11-07-world-premise.md`, plans are in `docs/superpowers/plans/`. | 15 ahead, 16 behind; clean | Merge `main`, run the gates, then Mathew phone-tests |
 | `docs/hook-backlog` | The boss moveset proposal (already built) | History | Can be deleted |
-| `feat/boss-m7`, `feat/breach-spawns`, `feat/hook-report`, `docs/roadmap` | Fully merged | Nothing left | Their worktrees can be removed |
+| `feat/sniper-rifle` (`~/daily-lab-worktrees/sniper`) | Bolt Sniper, the fourth Gun of the Day, tuned between the shotgun and the rifle, with 12 new tests | No commits yet; **all work is uncommitted** (`src/shots.js`, `audio.js`, `main.js`, `render/*`, docs). Its session says 26 tests fail, from two outdated audio stand-ins in tests already on `main`; that is unverified. | Check those 26 failures, commit, run the gates, then Mathew playtests |
+| `docs/roadmap` (`.claude/worktrees/roadmap`) | The diver and gun animation brief for Gemini (`docs/2026-11-07-art-brief-diver.md`, `53caf49`) | 1 ahead; Gemini works from `main`, so it can't see the brief yet | Merge to `main` (docs only) once Mathew picks 4 or 8 directions |
+| `feat/boss-m7`, `feat/breach-spawns`, `feat/hook-report` | Fully merged | Nothing left | Their worktrees can be removed |
 
 ## 4. Open decisions for Mathew (most important first)
 
 1. **How far does "no hints" go for teaching new players?** The Archive on the home screen already lists every item, but undiscovered items show as dark "?" jars, and reactions (synergies) stay hidden until triggered. Mathew's goal is to help players new to roguelikes think about builds. One option, a guess with prior art from the Hades codex, the Balatro collection and the Slay the Spire compendium: keep cards hint-free, but let the Archive show every item, and reactions once seen.
-2. **Diver art.** The planning session found the diver looks messy because every state is drawn separately and the gun is drawn three different ways. The next step is a Gemini brief that splits the body from the gun, but its cost depends on how many directions the diver faces (4 or 8). Mathew picks the count.
+2. **Diver art.** The planning session found the diver looks messy because every state is drawn separately and the gun is drawn three different ways. The brief that splits the body from the gun is written (`docs/roadmap`, `53caf49`). Its cost depends on how many directions the diver faces, 4 or 8, and Mathew picks the count before it goes to `main` for Gemini.
 3. **Mythics.** `docs/2026-11-07-mythic-abilities-design.md` (`793261b`) has six proposals. Track A is built and on `main`; pick which of the rest to build.
-4. **Approve or playtest:** the Dispensary, the boss music and onboarding (section 3).
+4. **Approve or playtest:** the Dispensary, the boss music, the Bolt Sniper and onboarding (section 3).
 5. **Push to live** once the above are settled. That includes the 16 local commits.
 
 ## 5. Known issues
