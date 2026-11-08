@@ -81,7 +81,7 @@ A scripted, unranked dive on the tutorial's own key (`TUTORIAL_KEY`), built on t
 | hearts | the player dashes | "your hearts are in the top left. getting hit costs hearts. lose all five and the dive is over." |
 | pod | 4 s later a pod lands | "that's a supply pod. swim into it to open it." |
 | pick | the pod opens the pick screen | "pick one item. you keep it for the whole dive. hold a card to read what it does." |
-| tryit | the pick is taken; three slow enemies appear (ends when they die, or after 10 s) | "your item is working now. try it out on these." |
+| tryit | the pick is taken; three sturdy, slow enemies appear (ends when they die but never before 5 s, and at 12 s at the latest) | "your item is working now. try it out on these." |
 | descent | the try-it ends | A 2 to 3 s camera drop down the station cutaway (`assets/world/descent_section.png`, rendition A's pan) past decks 2 to 5, then deck 6. [C] |
 | door | deck 6, quiet | "this is deck 6, the bottom of the station. i'm behind that door." |
 | horde | the door opens (stage 1) | "they're coming through the door. keep moving and fight back." |

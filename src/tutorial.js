@@ -12,10 +12,10 @@ import { podOffers } from "./offers.js";
 
 export const TUTORIAL_KEY = "2000-06-01"; // before every daily dive and outside the practice range (2001-2019)
 export const BEATS = ["swim", "enemy", "dash", "hearts", "pod", "pick", "tryit", "descent", "door", "horde", "swarm", "ring", "end"];
-export const DESCENT_S = 2.5, DOOR_S = 3, TRYIT_N = 3, TRYIT_MAX_S = 10, HORDE_STAGE1_S = 8, HORDE_STAGE2_S = 23, HORDE_MAX_S = 35, SWARM_WAVE_S = 3;
+export const DESCENT_S = 2.5, DOOR_S = 3, TRYIT_N = 3, TRYIT_MIN_S = 5, TRYIT_MAX_S = 12, HORDE_STAGE1_S = 8, HORDE_STAGE2_S = 23, HORDE_MAX_S = 35, SWARM_WAVE_S = 3;
 export const HEARTS_FLOOR_HORDE = 3; // through horde and swarm you can't lose more than about half the suit until the ring
 export const DOOR_AT = { x: ARENA.w / 2, y: 300 };
-const SWIM_PX = 40, HEARTS_S = 4, MIN_HEARTS = 2, RING_N = 16, RING_R = 120;
+const SWIM_PX = 40, HEARTS_S = 4, MIN_HEARTS = 2, RING_N = 16, RING_R = 120, TRYIT_HP_MULT = 7;
 
 export const VEY_LINES = {
   swim: "drag on the left side of the screen to swim. try it now.", // input.js: the left 60% is the stick
@@ -85,14 +85,25 @@ export function startTutorial(game) {
   return { beat: "swim", t: 0, x0: w.player.x, y0: w.player.y, enemyId: null, dash0: 0, reachedDeck: 1, hordeT: 0, hordeSpawned: 0, waves: 0, ringed: false };
 }
 
+// The hearts the suit can't drop below in a beat: 2 until the horde (through tryit), 3 through horde and swarm, none in the ring.
+const heartsFloor = (beat) => (beat === "horde" || beat === "swarm" ? HEARTS_FLOOR_HORDE : BEATS.indexOf(beat) <= BEATS.indexOf("tryit") ? MIN_HEARTS : 0);
+
+// Call right after game.step: a hit can't show the suit under its floor for even one rendered frame (HUD hearts, cracked-heart fx).
+export function tutorialAfterStep(tut, game) {
+  const w = game.world, p = w.player, floor = heartsFloor(tut.beat);
+  if (!floor || game.state !== "fight") return;
+  if (p.hp > 0 && p.hp < floor) p.hp = floor;
+  const keep = w.events.hurt.filter((h) => h.left >= floor);
+  w.events.hurt.length = 0; w.events.hurt.push(...keep); // in place: others hold the array
+}
+
 const enter = (tut, beat, extra = {}) => ({ ...tut, beat, t: 0, ...extra });
 
 export function tutorialTick(tut, game, dt) {
   const w = game.world, p = w.player;
   if (tut.beat === "end") return tut;
   w.tierT = 0; // the floor never ends into a reel
-  const stagedHorde = tut.beat === "horde" || tut.beat === "swarm";
-  const floor = stagedHorde ? HEARTS_FLOOR_HORDE : BEATS.indexOf(tut.beat) <= BEATS.indexOf("tryit") ? MIN_HEARTS : 0; // the ring is the only thing that can kill
+  const floor = heartsFloor(tut.beat);
   if (p.hp > 0 && p.hp < floor) p.hp = floor;
   tut = { ...tut, t: tut.t + dt };
   switch (tut.beat) {
@@ -118,10 +129,10 @@ export function tutorialTick(tut, game, dt) {
       return tut;
     case "pick":
       if (game.state !== "fight") return tut;
-      pack(w); // room to try the new item on slow enemies
+      for (const dy of [-25, 0, 25]) place(w, 85, dy, 0.35, TRYIT_HP_MULT); // room to try the new item: sturdy enough to last a few seconds under fire
       return enter(tut, "tryit");
     case "tryit":
-      if (w.enemies.length && tut.t < TRYIT_MAX_S) return tut;
+      if (tut.t < TRYIT_MIN_S || (w.enemies.length && tut.t < TRYIT_MAX_S)) return tut;
       w.enemies = []; w.hold = true; // the drop: nothing on the field, only the diver moves
       return enter(tut, "descent");
     case "descent":

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createGame } from "../src/game.js";
 import { createStorage } from "../src/storage.js";
 import { ARENA, VIEW } from "../src/world.js";
-import { BEATS, VEY_LINES, DESCENT_S, DOOR_S, DOOR_AT, HORDE_MAX_S, HORDE_STAGE1_S, HORDE_STAGE2_S, SWARM_WAVE_S, TRYIT_N, TRYIT_MAX_S, HEARTS_FLOOR_HORDE, TUTORIAL_KEY, noteFor, startTutorial, taughtHint, tutorialTick } from "../src/tutorial.js";
+import { BEATS, VEY_LINES, DESCENT_S, DOOR_S, DOOR_AT, HORDE_MAX_S, HORDE_STAGE1_S, HORDE_STAGE2_S, SWARM_WAVE_S, TRYIT_N, TRYIT_MIN_S, TRYIT_MAX_S, HEARTS_FLOOR_HORDE, TUTORIAL_KEY, noteFor, startTutorial, taughtHint, tutorialAfterStep, tutorialTick } from "../src/tutorial.js";
 
 const DT = 1 / 30;
 const idle = { mx: 0, my: 0, dash: false };
@@ -18,6 +18,7 @@ function begin() {
 function frame(s, input = idle) {
   s.tut = tutorialTick(s.tut, s.game, DT);
   if (s.game.state === "fight") s.game.step(DT, input);
+  tutorialAfterStep(s.tut, s.game);
 }
 const run = (s, seconds, input) => { for (let i = 0; i < seconds / DT; i++) frame(s, input); };
 const until = (s, beat, input, max = 30) => {
@@ -165,7 +166,10 @@ test("after the pick, the diver tries the dose on a few slow enemies", () => {
   assert.equal(noteFor(s.tut).text, "your item is working now. try it out on these.");
   w.player.hp = 0.5; frame(s);
   assert.ok(w.player.hp >= 2, "hearts floor holds in try-it");
-  w.enemies = []; frame(s); // they're dead
+  w.enemies = []; // they're dead early: the beat still waits so the item can be seen
+  run(s, TRYIT_MIN_S - 1);
+  assert.equal(s.tut.beat, "tryit");
+  run(s, 1.2);
   assert.equal(s.tut.beat, "descent");
   assert.equal(w.hold, true);
 });
@@ -181,6 +185,14 @@ test("the try-it beat never stalls: with no input and no kills it ends by TRYIT_
   assert.equal(s.tut.beat, "descent");
   assert.ok(n * DT >= TRYIT_MAX_S - 0.2, `lasted ${n * DT}`);
   assert.equal(w.enemies.length, 0);
+});
+
+test("with the real gun and no input, the try-it beat lasts between TRYIT_MIN_S and TRYIT_MAX_S", () => {
+  const s = toTryit();
+  let n = 0;
+  while (s.tut.beat === "tryit" && n < 30 / DT) { frame(s); n++; }
+  assert.equal(s.tut.beat, "descent");
+  assert.ok(n * DT >= TRYIT_MIN_S && n * DT <= TRYIT_MAX_S + 0.1, `lasted ${n * DT}`);
 });
 
 test("stage 1 is a fair fight", () => {
@@ -215,16 +227,40 @@ test("stage 2 grows from the door and the side vents", () => {
 test("the suit holds at three hearts until the ring", () => {
   const s = begin2(), w = s.game.world;
   let min = Infinity;
-  while (s.tut.beat === "horde" || s.tut.beat === "swarm") { // the floor is applied by the script each tick, before the game step
-    s.tut = tutorialTick(s.tut, s.game, DT);
+  while (s.tut.beat === "horde" || s.tut.beat === "swarm") { // hp after the step is what the HUD draws
+    frame(s);
     if (s.tut.beat === "horde" || s.tut.beat === "swarm") min = Math.min(min, w.player.hp);
-    s.game.step(DT, idle);
   }
   assert.ok(min >= HEARTS_FLOOR_HORDE, `min ${min}`);
   assert.equal(s.tut.beat, "ring");
   assert.ok(s.tut.hordeT >= HORDE_STAGE2_S);
   w.player.hp = 1; frame(s);
   assert.equal(w.player.hp, 1, "floor lifted at the ring");
+});
+
+test("a hit never shows the suit under its floor: hp and the hurt event are held after the step", () => {
+  const s = begin2(), w = s.game.world;
+  w.player.hp = 2; w.events.hurt.push({ x: 0, y: 0, hearts: 1, left: 2 }, { x: 0, y: 0, hearts: 1, left: 4 });
+  frame(s);
+  assert.equal(w.player.hp, HEARTS_FLOOR_HORDE);
+  assert.ok(w.events.hurt.every((h) => h.left >= HEARTS_FLOOR_HORDE));
+  assert.ok(!w.events.hurt.some((h) => h.left === 2), "the under-floor event is dropped");
+  const t = toTryit(); // the earlier floor is 2
+  t.game.world.events.hurt.push({ x: 0, y: 0, hearts: 1, left: 1 });
+  t.game.world.player.hp = 1; frame(t);
+  assert.ok(t.game.world.player.hp >= 2);
+  assert.ok(t.game.world.events.hurt.every((h) => h.left >= 2));
+});
+
+test("stage-2 waves spawn at the side vents as well as the door", () => {
+  const s = begin2(), w = s.game.world;
+  let before;
+  while (s.tut.beat === "horde") { before = new Set(w.enemies.map((e) => e.id)); s.tut = tutorialTick(s.tut, s.game, DT); if (s.tut.beat === "horde") s.game.step(DT, idle); }
+  const vy = DOOR_AT.y + 120; // the first wave landed on the tick that opened stage 2
+  const fresh = w.enemies.filter((e) => !before.has(e.id));
+  assert.ok(fresh.some((e) => Math.abs(e.x - 20) <= 5 && Math.abs(e.y - vy) <= 60), "left vent");
+  assert.ok(fresh.some((e) => Math.abs(e.x - (ARENA.w - 20)) <= 5 && Math.abs(e.y - vy) <= 60), "right vent");
+  assert.ok(fresh.some((e) => Math.abs(e.y - DOOR_AT.y) <= 1), "door");
 });
 
 test("a diver who freezes lives at least 20 seconds", () => {
@@ -293,7 +329,7 @@ test("the backstop kills a diver who is kept at full health until the cap", () =
 test("the hearts floor holds while learning, and rises to three at the door", () => {
   const s = begin(), w = s.game.world;
   w.player.hp = 0.5; frame(s);
-  assert.ok(w.player.hp >= 2);
+  assert.ok(w.player.hp >= 2, "held after the step");
   const d = toHorde(toDescent());
   d.game.world.player.hp = 1; frame(d);
   assert.equal(d.game.world.player.hp, HEARTS_FLOOR_HORDE, "the horde floor is three");

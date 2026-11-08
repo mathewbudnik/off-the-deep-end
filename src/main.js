@@ -30,7 +30,7 @@ import { wallSeconds, DEATH_STAMP_AT } from "./render/hero.js";
 import { showStats, statsModel } from "./ui/stats.js";
 import { archiveModel, showArchive } from "./ui/archive.js";
 import { showIntake } from "./ui/intake.js";
-import { TUTORIAL_KEY, noteFor, startTutorial, taughtHint, tutorialTick } from "./tutorial.js";
+import { TUTORIAL_KEY, noteFor, startTutorial, taughtHint, tutorialAfterStep, tutorialTick } from "./tutorial.js";
 import { showTutorialNotes } from "./ui/tutorial-notes.js";
 import { introReportModel, showIntroReport } from "./ui/intro-report.js";
 import { anomalyFor, loadRarity, RARITY_VIEWS } from "./rarity.js";
@@ -415,6 +415,7 @@ function frame(dt) {
   }
   if (dt > 0 && (sim || now >= freeze.until) && (game.state === "fight" || game.state === "endless")) game.step(dt, readInput());
   else if (dt > 0 && game.state === "dying") game.step(dt, null);
+  if (tut && dt > 0) tutorialAfterStep(tut, game); // the suit visibly holds its floor
   if (game.state === "dying") deathBeat(w);
   freeze = freezeForFrame(freeze, w.events.kills, w.events.damage, w.enemies, now, w.events.layerBreak, w.events.hurt); // read before FX and number drains
   lastHurtT = w.lastHurtT; // Player damage never shakes the screen; token stays consumed.
