@@ -99,6 +99,7 @@ export function createDispenseAudio(ctx) {
     tink(t) { tone(t, 2600, 0.15, { peak: 0.08 }); tone(t, 3900, 0.08, { peak: 0.03 }); },
     printer(t, dur = 0.25) { for (let x = 0; x < dur; x += dur / 30) noise(t + x, 0.003, { type: "highpass", f: 2800, peak: 0.12 }); },
     servo(t, dur = 0.12, up = true) { tone(t, up ? 110 : 160, dur, { to: up ? 160 : 110, type: "sawtooth", peak: 0.025, a: 0.01, dest: lowpassed }); },
+    alarm(t) { tone(t, 880, 0.12, { to: 660, type: "sawtooth", peak: 0.15 }); tone(t + 0.13, 587, 0.12, { to: 440, type: "sawtooth", peak: 0.12 }); noise(t + 0.02, 0.1, { type: "lowpass", f: 1200, peak: 0.08 }); },
     rimshot(t) { tone(t, 880 * 2 ** (5 / 12), 0.12, { peak: 0.07 }); tone(t + 0.11, 880 * 2 ** (-2 / 12), 0.2, { peak: 0.07 }); },
   };
 

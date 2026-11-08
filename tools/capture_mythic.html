@@ -1,0 +1,116 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Dispensary Mythic Review Capture</title>
+  <style>
+    @font-face { font-family: "VT323"; src: url(../assets/fonts/vt323.woff2) format("woff2"); }
+    body { margin: 0; background: #0B0A1F; }
+    #stage { width: 225px; height: 400px; }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+  <script type="module">
+    import { loadAssets } from "../src/render/assets.js";
+    import { AUGMENTS } from "../src/augments.js";
+    import { mulberry } from "../src/rng.js";
+    import { showDispensary, sampleOffers } from "../src/ui/dispensary.js";
+    import { createDoseMemory } from "../src/dose-brain.js";
+
+    async function send(name, canvas) {
+      await fetch(`/__capture?run=dose_mythic&name=${name}`, {
+        method: "POST",
+        body: canvas.toDataURL("image/png")
+      });
+    }
+
+    async function run() {
+      await loadAssets("../assets/");
+      try { await document.fonts.load("10px VT323"); } catch {}
+
+      const stage = document.getElementById("stage");
+      const rng = mulberry(1337);
+      const memory = createDoseMemory();
+      const offers = sampleOffers("mythic", rng, { pool: AUGMENTS });
+
+      const screen = showDispensary(stage, {
+        offers,
+        kind: "reel",
+        depth: 3,
+        rng,
+        plan: { startTier: "mythic", upgrade: false },
+        views: 6,
+        memory,
+        refills: 2,
+        reroll: () => offers,
+        reducedMotion: false,
+        reduceFx: false,
+        audio: null,
+        buzz: () => {},
+        reserve: 0
+      }, () => {});
+
+      const canvas = stage.querySelector("canvas");
+      let frameNum = 0;
+
+      async function grab() {
+        const name = `frame_${String(frameNum++).padStart(3, "0")}`;
+        await send(name, canvas);
+      }
+
+      // 1. Initial frames: wait until arrival finishes and machine enters "await"
+      while (screen.state().phase !== "await") {
+        await new Promise(r => setTimeout(r, 60));
+        await grab();
+      }
+
+      for (let i = 0; i < 5; i++) {
+        await new Promise(r => setTimeout(r, 60));
+        await grab();
+      }
+
+      // 2. Trigger dispense handle pull
+      screen.pull();
+
+      // 3. Wait for release through the Red Error Screen, Vault Breach, and until choose phase
+      while (screen.state().phase !== "choose") {
+        await new Promise(r => setTimeout(r, 50));
+        await grab();
+      }
+
+      // 4. Idle in choose phase to capture 3 grandiose mythic pedestals with brass badges & radiant auras
+      for (let i = 0; i < 12; i++) {
+        await new Promise(r => setTimeout(r, 60));
+        await grab();
+      }
+
+      // 5. Inspect left mythic offer (Slot 0 at x = 52)
+      screen.inspect(0);
+      for (let i = 0; i < 12; i++) {
+        await new Promise(r => setTimeout(r, 60));
+        await grab();
+      }
+
+      // 6. Inspect middle mythic offer (Slot 1 at x = 112.5)
+      screen.inspect(1);
+      for (let i = 0; i < 12; i++) {
+        await new Promise(r => setTimeout(r, 60));
+        await grab();
+      }
+
+      // 7. Inspect right mythic offer (Slot 2 at x = 173)
+      screen.inspect(2);
+      for (let i = 0; i < 12; i++) {
+        await new Promise(r => setTimeout(r, 60));
+        await grab();
+      }
+
+      await send("DONE", canvas);
+      console.log("MYTHIC_CAPTURE_FINISHED_FRAMES:", frameNum);
+    }
+
+    run();
+  </script>
+</body>
+</html>

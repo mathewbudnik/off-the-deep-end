@@ -12,7 +12,7 @@ import { cardLine, AUGMENT_COPY } from "./augment-copy.js";
 import { getSheet } from "../render/assets.js";
 
 export const ART_W = 225, ART_H = 400;
-const CRADLES = [85, 112.5, 139], SELECTION_XS = [74, 112.5, 151], FLOOR_Y = 274, PORT_Y = 234, RISE_Y = 205, SINK_Y = 230, MANIFOLD_Y = 160, TUBE_X = 210;
+const CRADLES = [85, 112.5, 139], SELECTION_XS = [52, 112.5, 173], FLOOR_Y = 274, PORT_Y = 234, RISE_Y = 205, SINK_Y = 230, MANIFOLD_Y = 160, TUBE_X = 210;
 const GLASS = { x: 72, y: 232, w: 81, h: 48 }, INSPECT = { x: 112.5, y: 190 }, HEAD = { x: 112.5, y: 140 }, PIVOT = { x: 168, y: 142 };
 const HANDLE = { x: 184, top: 260, travel: 36 }, FLUSH = { x: 12, y: 326, w: 54, h: 46 }, ARM = [36, 36];
 const PULL_RATIO = 0.9, MS_PER_CHAR = 40, GLITCH_GAP = [0, 5000, 2200];
@@ -109,9 +109,22 @@ export function showDispensary(root, opts, onPick) {
       case "stutter": play("stutter", lead); buzz(HAPTICS.fake); if (!say("upgrade")) setFace("suspicious", 900); break;
       case "swap": containerTier = tier; lightTier = tier; shatterContainers(); land(lead + 120, cls); break;
       case "open": play("open", lead, cls); openFx(); break;
-      case "vault_alarm": recoilAt = performance.now(); if (!say("mythic")) setFace("alarmed"); break;
+      case "vault_alarm":
+        recoilAt = performance.now();
+        play("alarm", lead);
+        play("stutter", lead);
+        kick(0.45);
+        if (!say("mythic")) setFace("alarmed");
+        break;
       case "vault_card": play("keycard", lead); break;
-      case "vault_bolts": for (let i = 0; i < 4; i++) { play("bolt", lead + i * 120, i === 3); setTimeout(() => kick(i === 3 ? 0.35 : 0.15), lead + i * 120); } buzz(HAPTICS.land[4]); break;
+      case "vault_bolts":
+        for (let i = 0; i < 4; i++) {
+          play("bolt", lead + i * 120, i === 3);
+          setTimeout(() => kick(i === 3 ? 0.35 : 0.15), lead + i * 120);
+        }
+        buzz(HAPTICS.land[4]);
+        play("alarm", lead + 300);
+        break;
       case "vault_sigh": play("sigh", lead); puff(CRADLES[1], FLOOR_Y - 30, 10, CREAM, 0.06); break;
       case "vault_door": play("door", lead); break;
       case "vault_hush": audio?.duck(audioAt(lead), -30, 0.05); break;
@@ -222,8 +235,8 @@ export function showDispensary(root, opts, onPick) {
     }
     const xs = pod ? [112.5] : SELECTION_XS;
     for (let i = 0; i < offers.length; i++) {
-      const x = xs[i], y = i === selected ? 236 : 246;
-      if (Math.abs(p.x - x) <= 20 && Math.abs(p.y - y) <= 24) return i;
+      const x = xs[i], y = i === selected ? 222 : 236;
+      if (Math.abs(p.x - x) <= 26 && Math.abs(p.y - y) <= 32) return i;
     }
     if (selected >= 0 && inBox(p, 24, 285, 142, 46)) return selected; // tap slip to take selected
     return -1;
@@ -355,13 +368,19 @@ export function showDispensary(root, opts, onPick) {
     const inRelease = phase === "release" || phase === "choose";
     const alarm = tier === "mythic" && phase === "release" && passed("vault_alarm", now - t0) && !passed("rise", now - t0);
     let pose = "rest", tdx = 0, tdy = 0, tilt = 0;
-    if (alarm) { pose = "alarm"; tdy = -3; }
+    if (alarm) {
+      pose = "alarm";
+      tdy = -4;
+      tdx = !reducedMotion ? Math.sin(now / 40) * 2 : 0;
+      tilt = !reducedMotion ? Math.sin(now / 55) * 0.08 : 0;
+      if (!reducedMotion && Math.random() < 0.25) kick(0.04);
+    }
     else if (leaving && now - leaving.at > 250) { pose = "wave"; tdy = -1; }
     else if (selected >= 0 && phase !== "leaving") {
       pose = "hold";
-      tdx = selected === 0 ? -1.5 : selected === 2 ? 1.5 : 0;
+      tdx = selected === 0 ? -2.2 : selected === 2 ? 2.2 : 0;
       tdy = 2;
-      tilt = selected === 0 ? -0.04 : selected === 2 ? 0.04 : 0;
+      tilt = selected === 0 ? -0.06 : selected === 2 ? 0.06 : 0;
     }
     else if (coverOpen || flushing) { pose = "point"; tdx = -1; tilt = -0.05; }
     else if (idle > 10000) { pose = "rest"; tdy = 2; tilt = -0.07; }
@@ -375,7 +394,7 @@ export function showDispensary(root, opts, onPick) {
     headPose.dx = lerp(headPose.dx, tdx, k); headPose.dy = lerp(headPose.dy, tdy + recoil, k); headPose.tilt = lerp(headPose.tilt, tilt, k);
     const tapY = Math.floor(now / 120) % 4 < 1 ? 172 : 164;
     const selX = selected >= 0 ? (pod ? 112.5 : SELECTION_XS[selected]) : 112.5;
-    const target = { rest: [186, 84], alarm: [204, 120], wave: [186 + Math.sin(now / 110) * 12, 62], hold: [selX + 4, 215], point: [150, 150], tap: [150, tapY] }[pose];
+    const target = { rest: [186, 84], alarm: [204, 120], wave: [186 + Math.sin(now / 110) * 12, 62], hold: [selX + 4, 202], point: [150, 150], tap: [150, tapY] }[pose];
     const ka = Math.min(1, dt / (pose === "tap" ? 40 : 120));
     tong.x = lerp(tong.x, target[0], ka); tong.y = lerp(tong.y, target[1], ka);
     const reach = leaving || drag?.kind === "item" || drag?.kind === "handle" || drag?.kind === "cord" || (down && finger && finger.y > 280);
@@ -411,25 +430,119 @@ export function showDispensary(root, opts, onPick) {
     if (k < 1) { drawArena(now); const s = 0.12 + 0.88 * k; g.translate(112.5, lerp(352, 200, k)); g.scale(s, s); g.translate(-112.5, -200); }
     g.translate(shake[0], shake[1]);
     const inRelease = phase === "release" || phase === "choose" || phase === "leaving";
+    const isMythicAlarm = tier === "mythic" && inRelease && passed("vault_alarm", t) && !passed("rise", t);
     const hasFront = art("front", 0, 112.5, 400);
     if (!hasFront) {
       drawFront(now);
       drawTubes(now, t);
-    } else {
-      drawFrontText(now);
+    }
+    if (isMythicAlarm) {
+      drawMythicErrorBackdrop(now, t);
     }
     drawDose(now);
-    if (tier === "mythic" && inRelease && passed("vault_alarm", t) && !passed("rise", t)) alpha(0.45, () => R(-4, -4, ART_W + 8, ART_H + 8, INK)); // the room dims for the vault
     drawWindow(now, t, frozen, inRelease);
     if (!hasFront) drawArm();
+    drawFrontText(now, t);
     if (hasFront && inRelease) drawSelections(now, t);
     drawRail(now);
     drawThumbZone(now);
     drawFx(now);
     if (leaving && !hasFront) drawItem(leaving.i, now, t);
     drawGlove(now);
-    if (depth >= 5 && !reduceFx) alpha(0.07, () => { const x = ((now / 3200) % 1) * 420 - 120; g.fillStyle = "#FF4058"; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 60, 0); g.lineTo(x - 40, 400); g.lineTo(x - 100, 400); g.fill(); }); // the siren sweeps past
+    if (isMythicAlarm) {
+      drawMythicSirenOverlay(now);
+      if (!reduceFx && Math.random() < 0.25) puff(112.5 + (Math.random() - 0.5) * 80, FLOOR_Y - 8, 2, PINK, 0.05);
+    }
+    if (depth >= 5 && !reduceFx && !isMythicAlarm) alpha(0.07, () => { const x = ((now / 3200) % 1) * 420 - 120; g.fillStyle = "#FF4058"; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 60, 0); g.lineTo(x - 40, 400); g.lineTo(x - 100, 400); g.fill(); }); // the siren sweeps past
     g.restore();
+  }
+
+  // BSL-4 Containment Breach / Red Error Screen (User: "for mythic items, I want the X to be a red error screen")
+  function drawMythicErrorBackdrop(now, t) {
+    // 1. High-intensity pulsing crimson red emergency flood across the cabinet
+    const pulse = 0.55 + 0.3 * Math.sin(now / 70);
+    alpha(pulse, () => R(-4, -4, ART_W + 8, ART_H + 8, RED));
+
+    // 2. Heavy CRT Scanlines & Dark Raster Bars across the background
+    for (let y = 0; y < ART_H; y += 4) {
+      alpha(0.25, () => R(0, y, ART_W, 2, VOID));
+    }
+    // Rolling emergency glitch raster bar
+    const rollY = Math.floor((now / 5) % (ART_H + 60)) - 30;
+    alpha(0.35, () => R(0, rollY, ART_W, 16, PINK));
+    alpha(0.55, () => R(0, rollY + 6, ART_W, 4, CREAM));
+
+    // 3. Blinking emergency strobe beacons at bulkhead corners
+    const strobe = Math.floor(now / 140) % 2 === 0;
+    if (strobe) {
+      R(6, 14, 5, 5, PINK); R(7, 15, 3, 3, CREAM);
+      R(214, 14, 5, 5, PINK); R(215, 15, 3, 3, CREAM);
+      R(6, 158, 5, 5, PINK); R(7, 159, 3, 3, CREAM);
+      R(214, 158, 5, 5, PINK); R(215, 159, 3, 3, CREAM);
+    }
+  }
+
+  function drawMythicSirenOverlay(now) {
+    // Sweeping Emergency Siren Strobe Light across the entire viewport
+    const sweep = ((now / 420) % 1) * (ART_W + 140) - 70;
+    alpha(0.28, () => {
+      g.fillStyle = PINK;
+      g.beginPath();
+      g.moveTo(sweep, 0); g.lineTo(sweep + 45, 0);
+      g.lineTo(sweep - 35, ART_H); g.lineTo(sweep - 80, ART_H);
+      g.fill();
+    });
+
+    // Hazard Warning Chevrons on Upper Bulkhead and Lower Frame
+    const off = Math.floor(now / 80) % 16;
+    for (let x = -16; x < ART_W + 16; x += 16) {
+      // Top header hazard chevrons
+      g.fillStyle = RED;
+      g.beginPath();
+      g.moveTo(x + off, 0); g.lineTo(x + off + 8, 0);
+      g.lineTo(x + off - 4, 10); g.lineTo(x + off - 12, 10);
+      g.fill();
+      // Bottom frame hazard chevrons
+      g.fillStyle = VOID;
+      g.beginPath();
+      g.moveTo(x - off, 390); g.lineTo(x - off + 8, 390);
+      g.lineTo(x - off - 4, 400); g.lineTo(x - off - 12, 400);
+      g.fill();
+    }
+  }
+
+  // Red CRT Marquee Monitor during Mythic Alarm
+  function drawMythicMarquee(now) {
+    const flash = Math.floor(now / 220) % 2 === 0;
+    // Marquee frame recess (x=14..211, y=52..87)
+    RR(14, 53, 197, 34, 3, flash ? RED : "#8A1127");
+    R(16, 55, 193, 30, VOID);
+    R(16, 55, 193, 1, flash ? PINK : RED); // top CRT edge
+    R(16, 84, 193, 1, "#4A0C16"); // bottom edge
+    // Red CRT raster scanlines
+    for (let my = 56; my < 84; my += 2) R(16, my, 193, 1, "#2D0810");
+    // Rolling glitch raster line
+    const rline = 55 + Math.floor((now / 8) % 28);
+    alpha(0.3, () => R(16, rline, 193, 2, PINK));
+
+    // Emergency alert text
+    const cycle = Math.floor(now / 550) % 2;
+    if (cycle === 0) {
+      T("! CRITICAL FAULT: CONTAINMENT BREACH !", 112.5, 66, 10, flash ? PINK : CREAM);
+      const sub = (line && now < lineAt + lineDur + 2400)
+        ? line.slice(0, Math.min(line.length, Math.floor((now - lineAt) / MS_PER_CHAR)))
+        : "BSL-4 SYSTEM ERROR - LOCKDOWN OVERRIDDEN";
+      T(sub, 112.5, 78, 8, flash ? CREAM : PEACH_LO);
+    } else {
+      T("! UNAUTHORIZED DISPENSE DETECTED !", 112.5, 66, 10, flash ? RED : PINK);
+      const sub = (line && now < lineAt + lineDur + 2400)
+        ? line.slice(0, Math.min(line.length, Math.floor((now - lineAt) / MS_PER_CHAR)))
+        : "QUARANTINE PROTOCOL: SECURITY OVERRIDE";
+      T(sub, 112.5, 78, 8, flash ? PEACH : CREAM);
+    }
+    // High-visibility golden alert corner rivets
+    R(17, 56, 3, 2, BRASS_HI); R(205, 56, 3, 2, BRASS_HI);
+    R(17, 82, 3, 2, BRASS_HI); R(205, 82, 3, 2, BRASS_HI);
   }
 
   // The arena behind the push-in: the frozen fight and DOSE's lit niche in the bottom wall (DX-11).
@@ -443,7 +556,13 @@ export function showDispensary(root, opts, onPick) {
   }
 
   // Dynamic text overlays onto the authentic front sheet (marquee speech, hints, plates).
-  function drawFrontText(now) {
+  function drawFrontText(now, t) {
+    const inRelease = phase === "release" || phase === "choose" || phase === "leaving";
+    const isMythicAlarm = tier === "mythic" && inRelease && passed("vault_alarm", t) && !passed("rise", t);
+    if (isMythicAlarm) {
+      drawMythicMarquee(now);
+      return;
+    }
     const shownLine = line && now < lineAt + lineDur + 2400;
     if (shownLine) {
       const n = Math.min(line.length, Math.floor((now - lineAt) / MS_PER_CHAR));
@@ -451,6 +570,15 @@ export function showDispensary(root, opts, onPick) {
       while (px > 7 && g.measureText(line).width > 140) g.font = FONT(--px);
       T(line.slice(0, n), 112.5, 68, px, PEACH);
     } else {
+      if (tier === "mythic" && phase === "choose") {
+        if (selected < 0) {
+          T("★ LEVEL 4 ANOMALY DISPENSED ★", 112.5, 64, 10, BRASS_HI);
+          T("TAP AN ITEM TO INSPECT", 112.5, 73, 7, CREAM_SH);
+        } else {
+          T("TAP AGAIN OR PULL DOWN TO TAKE", 112.5, 68, 9, PEACH_LO);
+        }
+        return;
+      }
       const hint = phase === "await" || (phase === "build" && !holding) ? (P.hold ? "PULL THE HANDLE AND HOLD" : "FLICK THE HANDLE")
         : phase === "choose" ? (selected < 0 ? "TAP AN ITEM TO INSPECT" : "TAP AGAIN OR PULL DOWN TO TAKE") : "";
       if (hint) {
@@ -564,8 +692,8 @@ export function showDispensary(root, opts, onPick) {
       R(-1, -30, 2, 10, STEEL_LT); // the head-mirror stalk
       const vault = tier === "mythic" && phase === "release" && passed("vault_alarm", now - t0) && !passed("rise", now - t0);
       const breathe = [CREAM_SH, CREAM, PEACH][Math.floor((Math.sin(now / 320) + 1) * 1.49)];
-      const mirror = vault ? RED : now < flareUntil ? "#FFFFFF" : breathe;
-      if (now < flareUntil && !reduceFx) alpha(0.5, () => { for (let i = 0; i < 8; i++) { const a = i * 0.785 + now / 400; R(Math.cos(a) * 11 - 1, -34 + Math.sin(a) * 11 - 1, 2, 2, PEACH); } });
+      const mirror = vault ? (Math.floor(now / 100) % 2 ? RED : PINK) : now < flareUntil ? "#FFFFFF" : breathe;
+      if ((now < flareUntil || vault) && !reduceFx) alpha(vault ? 0.75 : 0.5, () => { for (let i = 0; i < 8; i++) { const a = i * 0.785 + now / 250; R(Math.cos(a) * 11 - 1, -34 + Math.sin(a) * 11 - 1, 2, 2, vault ? RED : PEACH); } });
       g.fillStyle = BRASS; g.beginPath(); g.arc(0, -34, 7, 0, 7); g.fill();
       g.fillStyle = mirror; g.beginPath(); g.arc(0, -34, 5, 0, 7); g.fill(); R(-1, -35, 2, 2, INK);
       RR(-36, -20, 72, 40, 20, INK); RR(-35, -19, 70, 38, 19, CREAM); // the capsule
@@ -589,7 +717,10 @@ export function showDispensary(root, opts, onPick) {
   // The face is a screen: expressions are pixel swaps inside one fixed rectangle, so the silhouette never changes.
   function drawFace(now, hx, hy) {
     let f = face;
-    if (now < blinkUntil && ["neutral", "happy", "worried", "suspicious"].includes(f)) f = "blink";
+    const isMythicAlarm = tier === "mythic" && phase === "release" && passed("vault_alarm", now - t0) && !passed("rise", now - t0);
+    if (isMythicAlarm) {
+      f = (Math.floor(now / 140) % 4 === 1) ? "glitch" : "alarmed";
+    } else if (now < blinkUntil && ["neutral", "happy", "worried", "suspicious"].includes(f)) f = "blink";
     const faceIdx = f === "blink" ? 9 : Math.max(0, FACES.indexOf(f));
     const hasFront = !!getSheet("dose/front");
     let lx = 0, ly = 0;
@@ -675,10 +806,24 @@ export function showDispensary(root, opts, onPick) {
       for (const x of CRADLES) { R(x - 16, FLOOR_Y, 32, 4, STEEL); R(x - 14, FLOOR_Y, 28, 1, STEEL_HI); }
     }
     if (lightTier) alpha(0.12, () => R(GLASS.x, GLASS.y, GLASS.w, GLASS.h, CLASS_COLOR[lightTier])); // container light fills the window
+    const isMythicAlarm = tier === "mythic" && inRelease && passed("vault_alarm", t) && !passed("rise", t);
+    if (isMythicAlarm) {
+      alpha(0.55 + 0.25 * Math.sin(now / 60), () => R(GLASS.x, GLASS.y, GLASS.w, GLASS.h, RED));
+      // Red siren reflection streak on glass
+      alpha(0.4, () => {
+        const sw = ((now / 280) % 1) * (GLASS.w + 50) - 25;
+        g.fillStyle = PINK;
+        g.fillRect(GLASS.x + sw, GLASS.y, 16, GLASS.h);
+      });
+    }
     const burstDone = inRelease && passed("burst", t);
     const sucked = flushing ? clamp01((now - flushing.at) / 260) : 0;
     if (!burstDone && phase !== "approach") carriers.forEach((x, i) => drawCarrier(x, i, now, t, frozen));
     if (burstDone && !pod && sucked < 1) carriers.forEach((x) => drawContainer(x, now, t, sucked));
+    if (isMythicAlarm) {
+      alpha(0.45 + 0.2 * Math.sin(now / 80), () => R(GLASS.x, GLASS.y, GLASS.w, GLASS.h, RED));
+      alpha(0.2, () => R(GLASS.x, GLASS.y, GLASS.w, GLASS.h, PINK));
+    }
     if (!hasFront && inRelease && (passed("rise", t) || phase !== "release")) offers.forEach((o, i) => { if (!leaving || i !== leaving.i) drawItem(i, now, t); });
     g.restore();
     if (phase === "choose" && !hasFront) offers.forEach((o, i) => { const x = pod ? CRADLES[i] : carriers[i]; T(getAugment(o.id).name.slice(0, 13).toUpperCase(), x, FLOOR_Y + 8, 7, i === selected ? CREAM : CREAM_SH); });
@@ -798,7 +943,7 @@ export function showDispensary(root, opts, onPick) {
     R(-19, -52, dw, 46, STEEL_HI); R(-19 + dw - 2, -52, 2, 46, STEEL);
     if (dw > 20) { g.save(); g.translate(-19 + dw / 2, -29); g.rotate(bolts * 6); g.strokeStyle = CREAM_SH; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 7, 0, 7); g.moveTo(-7, 0); g.lineTo(7, 0); g.moveTo(0, -7); g.lineTo(0, 7); g.stroke(); g.restore(); }
     for (let i = 0; i < 4; i++) { const out = bolts * 4 > i ? 0 : 4; R(15 + out, -48 + i * 11, 6, 3, STEEL_LT); }
-    const lamp = Math.floor(now / 330) % 2 ? col : BRASS_DK; R(-24, -60, 4, 4, lamp); R(20, -60, 4, 4, lamp); // under 3 flashes a second
+    const lamp = Math.floor(now / 150) % 2 ? RED : PINK; R(-24, -60, 4, 4, lamp); R(20, -60, 4, 4, lamp); // high-urgency alarm flash
     const card = progress("vault_card", t);
     R(21, -32, 5, 9, INK); R(22, -31, 3, 2, passed("vault_beep", t) ? MINT_SH : RED);
     if (passed("vault_card", t) && !passed("vault_door", t)) { const cx = 42 - card * 18; R(cx, -36, 15, 10, CREAM); R(cx + 2, -34, 4, 5, CREAM_DK); R(cx + 8, -34, 5, 1, INK); R(cx + 8, -31, 4, 1, INK); }
@@ -839,7 +984,7 @@ export function showDispensary(root, opts, onPick) {
     else { R(x - 12, y - 12, 24, 24, col); T(getAugment(o.id).name.slice(0, 3), x, y + 3, 10, INK); }
   }
 
-  // Popped-out foreground items (DX-07): 36x36 pedestals, 32x32 crisp icons, 1/2/3 badges, and tactile selection blimp.
+  // Popped-out foreground items (DX-07): Grandiose 50x52 pedestals, 36x36 crisp icons, 1/2/3 badges, and tactile selection blimp.
   function drawSelections(now, t) {
     if (phase === "release" && !passed("rise", t)) return;
     const riseProg = phase === "release" ? progress("rise", t) : 1;
@@ -854,21 +999,21 @@ export function showDispensary(root, opts, onPick) {
       let x = lerp(startX, xs[i], riseK);
       const isSelected = i === selected;
 
-      let baseY = 246;
+      let baseY = 236;
       if (isSelected) {
         const sk = easeOut(clamp01((now - selectedAt) / 160));
-        baseY = lerp(246, 236, sk);
+        baseY = lerp(236, 222, sk);
       } else if (selected >= 0) {
         const sk = easeOut(clamp01((now - selectedAt) / 160));
-        baseY = lerp(236, 246, sk);
+        baseY = lerp(222, 236, sk);
       }
       const hover = (phase === "choose" && !reducedMotion) ? Math.round(Math.sin(now / 450 + i * 2) * 1) : 0;
-      let y = lerp(FLOOR_Y - 8, baseY, riseK) + hover;
+      let y = lerp(FLOOR_Y - 4, baseY, riseK) + hover;
 
       if (leaving && i === leaving.i) {
         const k = clamp01((now - leaving.at) / 450);
         x = lerp(xs[i], glove.x, easeOut(k));
-        y = lerp(236, glove.y - 18, easeOut(k));
+        y = lerp(222, glove.y - 18, easeOut(k));
       }
 
       if (flushing) {
@@ -876,57 +1021,105 @@ export function showDispensary(root, opts, onPick) {
         if (sucked >= 1) return;
       }
 
-      // Uplight beam from counter
-      alpha((isSelected ? 0.35 : 0.15) * riseK, () => {
-        R(x - 12, y + 16, 24, Math.max(0, 274 - (y + 16)), col);
-        R(x - 4, y + 16, 8, Math.max(0, 274 - (y + 16)), CREAM);
+      // Grandiose reveal burst behind pedestal as it emerges
+      if (phase === "release" && riseK > 0.25 && riseK < 0.95 && !reducedMotion) {
+        const burstA = (tier === "mythic" ? 0.8 : 0.5) * (1 - Math.abs(riseK - 0.6) / 0.4);
+        drawRays(x, y, tier === "mythic" ? 48 : 36, col, burstA, now);
+      }
+
+      // Uplight beam connecting to counter
+      alpha((isSelected ? 0.45 : 0.2) * riseK, () => {
+        R(x - 16, y + 24, 32, Math.max(0, 274 - (y + 24)), col);
+        R(x - 6, y + 24, 12, Math.max(0, 274 - (y + 24)), CREAM);
       });
 
-      // Pedestal housing (36x36)
-      RR(x - 18, y - 18, 36, 36, 3, INK);
-      RR(x - 17, y - 17, 34, 34, 2, isSelected ? col : STEEL_HI);
-      R(x - 16, y - 17, 32, 1, isSelected ? CREAM : STEEL_LT);
-      R(x - 16, y + 16, 32, 1, VOID);
-      R(x - 16, y - 16, 32, 32, VOID);
+      // Ambient backlight glow
+      alpha((isSelected ? (tier === "mythic" ? 0.5 : 0.35) : (tier === "mythic" ? 0.28 : 0.15)) * riseK, () => {
+        R(x - 27, y - 28, 54, 56, col);
+      });
+      if (tier === "mythic" && riseK >= 0.95 && !reducedMotion) {
+        alpha(0.25 + 0.12 * Math.sin(now / 180 + i * 2), () => {
+          drawRays(x, y, 40, col, 0.4, now);
+        });
+      }
+
+      // Pedestal housing (50x52)
+      RR(x - 25, y - 26, 50, 52, 4, INK);
+      RR(x - 24, y - 25, 48, 50, 3, isSelected ? col : STEEL_HI);
+      R(x - 23, y - 25, 46, 1, isSelected ? CREAM : STEEL_LT); // top highlight
+      R(x - 23, y + 24, 46, 1, VOID); // bottom shadow
+      R(x - 21, y - 22, 42, 44, VOID); // dark CRT recess
+
+      // Four corner mounting rivets in brass
+      R(x - 23, y - 24, 3, 3, BRASS); R(x - 22, y - 23, 1, 1, BRASS_HI);
+      R(x + 20, y - 24, 3, 3, BRASS); R(x + 21, y - 23, 1, 1, BRASS_HI);
+      R(x - 23, y + 21, 3, 3, BRASS); R(x - 22, y + 22, 1, 1, BRASS_HI);
+      R(x + 20, y + 21, 3, 3, BRASS); R(x + 21, y + 22, 1, 1, BRASS_HI);
 
       // Selected active border & energy glow
       if (isSelected) {
-        alpha(0.22 + 0.1 * Math.sin(now / 150), () => R(x - 15, y - 15, 30, 30, col));
-        R(x - 16, y - 16, 3, 1, BRASS_HI); R(x - 16, y - 16, 1, 3, BRASS_HI);
-        R(x + 13, y - 16, 3, 1, BRASS_HI); R(x + 15, y - 16, 1, 3, BRASS_HI);
-        R(x - 16, y + 15, 3, 1, BRASS_HI); R(x - 16, y + 13, 1, 3, BRASS_HI);
-        R(x + 13, y + 15, 3, 1, BRASS_HI); R(x + 15, y + 13, 1, 3, BRASS_HI);
+        alpha(0.28 + 0.12 * Math.sin(now / 150), () => R(x - 20, y - 21, 40, 42, col));
+        // Golden corner brackets
+        R(x - 21, y - 22, 4, 1, BRASS_HI); R(x - 21, y - 22, 1, 4, BRASS_HI);
+        R(x + 17, y - 22, 4, 1, BRASS_HI); R(x + 20, y - 22, 1, 4, BRASS_HI);
+        R(x - 21, y + 21, 4, 1, BRASS_HI); R(x - 21, y + 18, 1, 4, BRASS_HI);
+        R(x + 17, y + 21, 4, 1, BRASS_HI); R(x + 20, y + 18, 1, 4, BRASS_HI);
       } else {
-        alpha(0.08, () => R(x - 15, y - 15, 30, 30, col));
+        alpha(0.08, () => R(x - 20, y - 21, 40, 42, col));
       }
 
-      // 32x32 crisp icon
+      // Element containment ring inside recess
+      alpha(isSelected ? 0.4 + 0.15 * Math.sin(now / 160) : 0.18, () => {
+        g.strokeStyle = col; g.lineWidth = 1;
+        g.strokeRect(x - 19.5, y - 19.5, 39, 39);
+      });
+
+      // Diagonal glass reflection sheen
+      alpha(0.12, () => {
+        g.fillStyle = FROST; g.beginPath();
+        g.moveTo(x - 18, y + 18); g.lineTo(x - 10, y + 18);
+        g.lineTo(x + 18, y - 10); g.lineTo(x + 18, y - 18);
+        g.lineTo(x + 10, y - 18); g.lineTo(x - 18, y + 10); g.fill();
+      });
+
+      // 36x36 crisp enlarged icon
       const sh = getSheet(`icons/icon_${o.id}`);
       if (sh?.img) {
-        g.drawImage(sh.img, 0, 0, sh.frameW, sh.frameH, Math.round(x - 16), Math.round(y - 16), 32, 32);
+        g.drawImage(sh.img, 0, 0, sh.frameW, sh.frameH, Math.round(x - 18), Math.round(y - 18), 36, 36);
       } else {
-        R(x - 12, y - 12, 24, 24, col);
-        T(getAugment(o.id).name.slice(0, 3), x, y + 3, 10, INK);
+        R(x - 14, y - 14, 28, 28, col);
+        T(getAugment(o.id).name.slice(0, 3), x, y + 4, 11, INK);
       }
 
-      // 1, 2, 3 Badges
+      // Grandiose 1, 2, 3 Badges above pedestal
       if (riseK > 0.4 && !leaving) {
-        const badgeY = y - 25;
+        const badgeY = y - 35;
         if (isSelected) {
-          RR(x - 11, badgeY - 1, 22, 10, 2, BRASS);
-          R(x - 11, badgeY - 1, 22, 1, BRASS_HI);
-          T(String(i + 1), x, badgeY + 7, 9, INK);
+          RR(x - 13, badgeY, 26, 11, 2, BRASS);
+          R(x - 13, badgeY, 26, 1, BRASS_HI);
+          T(String(i + 1), x, badgeY + 9, 10, INK);
+          // Golden selector caret pointing down to pedestal
+          g.fillStyle = BRASS_HI; g.beginPath();
+          g.moveTo(x - 3, badgeY + 11); g.lineTo(x + 3, badgeY + 11); g.lineTo(x, badgeY + 14); g.fill();
         } else {
-          RR(x - 9, badgeY, 18, 8, 2, PANEL);
-          R(x - 9, badgeY, 18, 1, STEEL_HI);
-          T(String(i + 1), x, badgeY + 6, 8, CREAM_SH);
+          const bgCol = tier === "mythic" ? BRASS_DK : PANEL;
+          const rimCol = tier === "mythic" ? BRASS : STEEL_HI;
+          const txtCol = tier === "mythic" ? BRASS_HI : CREAM_SH;
+          RR(x - 11, badgeY + 1, 22, 10, 2, bgCol);
+          R(x - 11, badgeY + 1, 22, 1, rimCol);
+          T(String(i + 1), x, badgeY + 9, 9, txtCol);
         }
       }
 
-      // Legible short name label below pedestal
+      // Grandiose Nameplate Banner below pedestal
       if (riseK > 0.6 && !leaving) {
-        const name = getAugment(o.id).name.slice(0, 8).toUpperCase();
-        T(name, x, y + 26, 7, isSelected ? CREAM : CREAM_SH);
+        const plateY = y + 27;
+        const plateBg = isSelected ? PANEL : (tier === "mythic" ? BRASS_DK : VOID);
+        const plateRim = isSelected ? BRASS_HI : (tier === "mythic" ? BRASS : STEEL_HI);
+        RR(x - 23, plateY, 46, 10, 2, plateBg);
+        R(x - 23, plateY, 46, 1, plateRim);
+        const name = getAugment(o.id).name.slice(0, 9).toUpperCase();
+        T(name, x, plateY + 8, 8, isSelected ? CREAM : (tier === "mythic" ? BRASS_HI : CREAM_SH));
       }
     });
   }
