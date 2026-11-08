@@ -20,12 +20,15 @@ export const VEY_LINES = {
   dash: "tap the right side to dash. nothing can touch you mid-dash.", // a tap on the right 40% dashes
   hearts: "the suit takes five hits. those are the hearts, top left.",
   pod: "supply pod. swim into it.",
-  pick: "the dispensary stocked these for you. take one.",
+  pick: "the dispensary stocked these for you. hold one to read it.",
   descent: "",
   door: "deck 6. the cold lab. i'm behind this door.",
   horde: "",
   end: "hold still.",
 };
+
+// The hint taught by a beat (written to the profile so the real game never repeats it), or null.
+export const taughtHint = (beat) => (beat === "pod" ? "pod" : null);
 
 export function noteFor(tut) {
   const anchor = tut.beat === "swim" || tut.beat === "dash" ? { kind: "player" }
@@ -55,6 +58,7 @@ export function startTutorial(game) {
   game.release(game.day.draft[1]); // the kinetic starter: picks are taught later, at the pod
   const w = game.world;
   w.cue = null; w.state = "fight"; // no floor card
+  w.intro = true; // the HUD hides the floor clock and the layer tiles
   w.enemies = []; // floor 1's opening pack
   w.plan = { ...w.plan, spawnRate: () => 0, lungerRate: () => 0, specialRate: () => 0, spawns: [] };
   w.challenges = []; w.podSpecs = [];

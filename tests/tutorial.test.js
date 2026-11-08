@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createGame } from "../src/game.js";
 import { createStorage } from "../src/storage.js";
 import { ARENA, VIEW } from "../src/world.js";
-import { BEATS, VEY_LINES, DESCENT_S, DOOR_S, DOOR_AT, HORDE_MAX_S, TUTORIAL_KEY, noteFor, startTutorial, tutorialTick } from "../src/tutorial.js";
+import { BEATS, VEY_LINES, DESCENT_S, DOOR_S, DOOR_AT, HORDE_MAX_S, TUTORIAL_KEY, noteFor, startTutorial, taughtHint, tutorialTick } from "../src/tutorial.js";
 
 const DT = 1 / 30;
 const idle = { mx: 0, my: 0, dash: false };
@@ -37,7 +37,7 @@ test("vey's lines are exact", () => {
     dash: "tap the right side to dash. nothing can touch you mid-dash.",
     hearts: "the suit takes five hits. those are the hearts, top left.",
     pod: "supply pod. swim into it.",
-    pick: "the dispensary stocked these for you. take one.",
+    pick: "the dispensary stocked these for you. hold one to read it.",
     descent: "",
     door: "deck 6. the cold lab. i'm behind this door.",
     horde: "",
@@ -252,4 +252,17 @@ test("a pod pick taken before the script sees the pick screen still counts", () 
   frame(s);
   assert.notEqual(s.tut.beat, "pod", "the pick is not missed");
   assert.equal(w.pod, null, "no second pod");
+});
+
+test("only the pod beat teaches a hint, and it is the pod hint", () => {
+  const s = begin();
+  const seen = {};
+  for (let i = 0; i < 40 / DT && s.tut.beat !== "pick"; i++) {
+    const swim = s.tut.beat === "swim" ? { mx: 1, my: 0, dash: false } : { mx: 0, my: 0, dash: s.tut.beat === "dash" };
+    frame(s, swim);
+    seen[s.tut.beat] = taughtHint(s.tut.beat);
+  }
+  assert.equal(seen.pod, "pod");
+  for (const b of BEATS.filter((b) => b !== "pod")) assert.equal(taughtHint(b), null, b);
+  assert.equal(taughtHint("pod"), "pod");
 });

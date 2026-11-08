@@ -80,7 +80,7 @@ A scripted, unranked dive on the tutorial's own key (`TUTORIAL_KEY`), built on t
 | dash | the first enemy dies; a pack spawns | "tap the right side to dash. nothing can touch you mid-dash." |
 | hearts | the player dashes | "the suit takes five hits. those are the hearts, top left." |
 | pod | 4 s later a pod lands | "supply pod. swim into it." |
-| pick | the pod opens the pick screen | "the dispensary stocked these for you. take one." |
+| pick | the pod opens the pick screen | "the dispensary stocked these for you. hold one to read it." |
 | descent | the pick is taken | A 2 to 3 s camera drop down the station cutaway (`assets/world/descent_section.png`, rendition A's pan) past decks 2 to 5, then deck 6. [C] |
 | door | deck 6, quiet | "deck 6. the cold lab. i'm behind this door." |
 | horde | the door opens | see below |
@@ -102,7 +102,7 @@ The tank's current "reel" beat (the 3-card reel after a floor) is dropped from t
 The first time the player sees the station's own paperwork. Same paper as the waiver, so the two read as one system.
 
 - `STATION 4 · INTAKE LOG`
-- `DIVER 6153 · JOB 0012` (the player's own diver number, as on home, and the day's job number) [C]
+- `DIVER 6153 · JOB 012` (the player's own diver number, as on home, and the day's job number) [C]
 - Three lines: "Reached: deck 6", "Signal: lost", "Dose taken: 1".
 - A stamp: `RECEIVED` (the lab files you, it doesn't mourn you).
 - "Form 7 · Rev. 32 issued. Today's job is still open."

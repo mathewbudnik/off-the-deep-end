@@ -16,7 +16,7 @@ export const REPORT = {
 export function introReportModel({ subject, dive, reachedDeck, picks }) {
   return {
     header: REPORT.header,
-    diver: "DIVER " + subject + " · JOB " + String(dive).padStart(4, "0"),
+    diver: "DIVER " + subject + " · JOB " + String(dive).padStart(3, "0"),
     lines: ["Reached: deck " + reachedDeck, REPORT.signal, "Dose taken: " + picks],
     stamp: REPORT.stamp,
     issued: REPORT.issued,

@@ -13,7 +13,7 @@ test("the report says exactly what the design fixed", () => {
 
 test("the model fills the diver, deck and doses", () => {
   const m = introReportModel({ subject: "6153", dive: 12, reachedDeck: 6, picks: 1 });
-  assert.equal(m.diver, "DIVER 6153 · JOB 0012");
+  assert.equal(m.diver, "DIVER 6153 · JOB 012");
   assert.deepEqual(m.lines, ["Reached: deck 6", "Signal: lost", "Dose taken: 1"]);
   assert.equal(m.header, REPORT.header);
   assert.equal(m.stamp, REPORT.stamp);

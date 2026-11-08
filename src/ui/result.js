@@ -123,12 +123,12 @@ const strongVs = (layer) => Object.values(ELEMENTS).find((el) => el !== ELEMENTS
 
 // Dr. Vey's sign-off, one per day (hash of the key): three for a death, three for a clear.
 const SIGNOFF_LOSS = [
-  "you got further than the last one. try again tomorrow.",
+  "you got further than the last one. same time tomorrow.",
   "i'm still here. the door's still shut. tomorrow, then.",
   "don't take it hard. most of them never reach me at all.",
 ];
 const SIGNOFF_CLEAR = [
-  "you made it to the cold lab. i knew you would.",
+  "you got through. i heard it from in here.",
   "you broke it. i watched the whole thing.",
   "that's the one. stay where you are.",
 ];
@@ -147,8 +147,11 @@ export function reportModel(result, { subject, table = null, metBoss = false } =
   const need = !result.cleared && broken < 3 ? strongVs(layers[broken]) : null;
   const at = need && layers[broken].toLowerCase();
   // Not reached: what the first layer falls to (tomorrow's lesson, no blame). Reached with the counter drafted: it held. Else what was missing.
-  const margin = result.cleared ? "all three. textbook." : result.tierReached === 1 ? "keep swimming. standing still is how they reach you." : !need ? "" : !met ? `the ${at} falls to ${need.toLowerCase()}`
+  const lesson = result.cleared ? "all three. textbook." : result.tierReached === 1 ? "keep swimming. standing still is how they reach you." : !need ? "" : !met ? `the ${at} falls to ${need.toLowerCase()}`
     : verdicts[broken].by.length ? `the ${at} held` : `needed ${need.toLowerCase()} for the ${at}`;
+  const layersOnSheet = metBoss || result.tierReached >= FINAL_TIER || !!result.cleared;
+  const layerLesson = !layersOnSheet && !result.cleared && result.tierReached >= 2; // a newcomer's sheet has no layer lesson: it sits with the layers in the full file
+  const margin = layerLesson ? "" : lesson;
   const ids = result.reactionIds ?? REACTIONS.filter((r) => (result.reactions ?? []).includes(r.name)).map((r) => r.id);
   const lines = result.cleared ? SIGNOFF_CLEAR : SIGNOFF_LOSS;
   return {
@@ -165,8 +168,9 @@ export function reportModel(result, { subject, table = null, metBoss = false } =
       ["Issued weapon", sentence(WEAPON_NAMES[st.weapon] ?? WEAPON_NAMES.dart)],
     ],
     layers: layerRows,
-    layersOnSheet: metBoss || result.tierReached >= FINAL_TIER || !!result.cleared,
+    layersOnSheet,
     margin,
+    fileLesson: layerLesson ? lesson : "",
     mutations: [...result.build],
     levels: st.levels ?? {},
     reactions: ids.map((id) => ({ name: (REACTIONS.find((r) => r.id === id)?.name ?? id).toUpperCase(), newToScience: table ? foundByPct(id, table) < NEW_TO_SCIENCE_PCT : false })),
@@ -352,6 +356,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   if (!m.layersOnSheet) { // the layers a newcomer has not yet met: listed here, same text
     file.appendChild(el("div", "rp-h", "SPECIMEN LAYERS"));
     for (const l of m.layers) file.appendChild(layerRow(l));
+    if (m.fileLesson) file.appendChild(el("div", "rp-hand", m.fileLesson, "margin-top:6px;font-size:16px;line-height:1.15"));
   }
   file.appendChild(el("div", "rp-hand", m.signoff, "margin-top:10px;font-size:14px;line-height:1.2;transform:rotate(-1deg)"));
   close.appendChild(file);

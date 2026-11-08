@@ -2032,8 +2032,10 @@ function drawHud(ctx, world, fx) {
   ctx.textAlign = "left";
   outlined(ctx, `LAB DEPTH ${depthOf(deckTier(world))}`, 8, HUD_TEXT_Y, TEXT, 12);
   ctx.textAlign = "center";
-  const left = world.endless ? world.endlessT : TIER_SECONDS - world.tierT;
-  outlined(ctx, formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), HUD_W / 2, HUD_TEXT_Y, TEXT, 12);
+  if (!world.intro) { // the intro has no floor clock
+    const left = world.endless ? world.endlessT : TIER_SECONDS - world.tierT;
+    outlined(ctx, formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), HUD_W / 2, HUD_TEXT_Y, TEXT, 12);
+  }
   drawHearts(ctx, world, fx);
   ctx.textAlign = "left"; ctx.textBaseline = "middle"; // the level sits on the hearts' centre line
   const lvX = heartsEnd(heartSlots(p.hp, p.maxHp).length) + 4, pop = levelPop(world, fx?.t ?? world.t);
@@ -2080,7 +2082,7 @@ function drawHud(ctx, world, fx) {
     }
   }
   drawChallengeHud(ctx, world);
-  drawLayerTiles(ctx, world);
+  if (!world.intro) drawLayerTiles(ctx, world);
   drawBreakName(ctx, world);
   drawBossCard(ctx, world);
 }

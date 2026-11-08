@@ -30,7 +30,7 @@ import { wallSeconds, DEATH_STAMP_AT } from "./render/hero.js";
 import { showStats, statsModel } from "./ui/stats.js";
 import { archiveModel, showArchive } from "./ui/archive.js";
 import { showIntake } from "./ui/intake.js";
-import { TUTORIAL_KEY, noteFor, startTutorial, tutorialTick } from "./tutorial.js";
+import { TUTORIAL_KEY, noteFor, startTutorial, taughtHint, tutorialTick } from "./tutorial.js";
 import { showTutorialNotes } from "./ui/tutorial-notes.js";
 import { introReportModel, showIntroReport } from "./ui/intro-report.js";
 import { anomalyFor, loadRarity, RARITY_VIEWS } from "./rarity.js";
@@ -97,7 +97,7 @@ const metBoss = () => storage.history().some((r) => r.cleared || r.tierReached >
 function reelOpts(offers, rerolls = 0) {
   const kind = tutorial ? null : reelNote({ offers, owned: game.owned, rerolls }, storage.hintSeen);
   if (kind) storage.markHint(kind);
-  return { layers: metBoss(), note: kind && REEL_NOTES[kind] };
+  return { layers: metBoss(), note: kind && REEL_NOTES[kind], vNote: !tutorial }; // the intro pick has no Dr. V note
 }
 const music = createMusic("audio/theme.m4a");
 
@@ -199,12 +199,12 @@ window.addEventListener("resize", resize);
 
 // ---- screens: shown whenever the game state (or the lab view in front of it) changes ----
 // labView: "intake" | "howto" | "home" | "report" | "stats" | "archive" | "board" | null. A first launch opens the intake form before home. Home sits in front of the briefing before the dive and of the locked state after it.
-let shown = null, screen = null, introDone = false;
+let shown = null, screen = null, toReport = false;
 let archiveTab = "reactions";
 let labView = practice || tutorial ? null : !lab.getProfile().onboarded && game.state === "briefing" ? "intake" : game.state === "briefing" || game.state === "locked" ? "home" : null;
 function sync() {
-  music.setState(game.state);
-  const want = tutorial && (introDone || game.state === "result") ? "intro" : labView ?? game.state; // the intro dive ends in the lab's report, never the autopsy
+  const want = tutorial && (toReport || game.state === "result") ? "intro" : labView ?? game.state; // the intro dive ends in the lab's report, never the autopsy
+  music.setState(want === "intro" ? "result" : game.state);
   if (want === shown) return;
   if ((want === "home" || game.state === "briefing" || game.state === "lab") && !assetsReady) return;
   const loader = document.getElementById("dl-loader");
@@ -410,7 +410,7 @@ function frame(dt) {
     tut = tutorialTick(tut, game, dt);
     if (tut.beat !== was) { // the script moved on: the descent overlay follows its beat, and the pod hint is taught for good
       if (tut.beat === "descent") notes.descent(true); else if (was === "descent") notes.descent(false);
-      if (tut.beat === "pod") lab.markHint("pod");
+      const taught = taughtHint(tut.beat); if (taught) lab.markHint(taught);
     }
   }
   if (dt > 0 && (sim || now >= freeze.until) && (game.state === "fight" || game.state === "endless")) game.step(dt, readInput());
@@ -529,7 +529,7 @@ function placeNote(w) {
 if (tutorial) {
   ensureLabType();
   tut = startTutorial(game);
-  notes = showTutorialNotes(document.body, { onSkip: () => { introDone = true; sync(); } }); // skip: the same report, now
+  notes = showTutorialNotes(document.body, { onSkip: () => { toReport = true; sync(); } }); // skip: the same report, now
   startLoop();
 }
 resize();

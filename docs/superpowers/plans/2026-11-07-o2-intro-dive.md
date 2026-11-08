@@ -23,14 +23,14 @@
   - dash: `tap the right side to dash. nothing can touch you mid-dash.`
   - hearts: `the suit takes five hits. those are the hearts, top left.`
   - pod: `supply pod. swim into it.`
-  - pick: `the dispensary stocked these for you. take one.`
+  - pick: `the dispensary stocked these for you. hold one to read it.`
   - descent: no line
   - door: `deck 6. the cold lab. i'm behind this door.`
   - horde: no line
   - end: `hold still.`
 - **No invented player-facing text.** Every word a player sees or a screen reader announces comes from this list. If a task needs text that isn't here (a label, an aria string), stop and ask the controller — Mathew reviews all copy for voice.
 - Radio strip label: `VEY · CH 16`. Skip button label: `skip`.
-- Lab report copy (`REPORT` in `src/ui/intro-report.js`): `STATION 4 · INTAKE LOG`; `DIVER {subject} · JOB {dive as 4 digits}`; `Reached: deck {n}`; `Signal: lost`; `Dose taken: {n}`; stamp `RECEIVED`; `FORM 7 · REV. 32 ISSUED`; `Today's job is still open.`; button `TAKE TODAY'S DIVE`.
+- Lab report copy (`REPORT` in `src/ui/intro-report.js`): `STATION 4 · INTAKE LOG`; `DIVER {subject} · JOB {dive as 3 digits}`; `Reached: deck {n}`; `Signal: lost`; `Dose taken: {n}`; stamp `RECEIVED`; `FORM 7 · REV. 32 ISSUED`; `Today's job is still open.`; button `TAKE TODAY'S DIVE`.
 - Fonts and inks from `src/ui/lab-type.css.js` and the faces already self-hosted. Radio text: VT323 `#5BE38A` on `#07060F`, label `#2F9E5C`, 2px `#1D4A31` border, 4px `#0B0A1F` hard shadow (the approved storyboard).
 
 ## Review Focus
@@ -145,7 +145,7 @@
 
 - [ ] **Step 1: Failing tests:**
   - `the report says exactly what the design fixed`: every `REPORT` string.
-  - `the model fills the diver, deck and doses`: `introReportModel({ subject: "6153", dive: 12, reachedDeck: 6, picks: 1 })` gives `diver === "DIVER 6153 · JOB 0012"` and `lines` `["Reached: deck 6", "Signal: lost", "Dose taken: 1"]`.
+  - `the model fills the diver, deck and doses`: `introReportModel({ subject: "6153", dive: 12, reachedDeck: 6, picks: 1 })` gives `diver === "DIVER 6153 · JOB 012"` and `lines` `["Reached: deck 6", "Signal: lost", "Dose taken: 1"]`.
   - `a skipped intro reports what really happened`: `reachedDeck: 1, picks: 0` gives `"Reached: deck 1"` and `"Dose taken: 0"`.
 - [ ] **Step 2: Run** `node --test tests/intro-report.test.js` — FAIL.
 - [ ] **Step 3: Implement** `src/ui/intro-report.js` (follow `src/ui/intake.js`'s `el` and scene patterns).

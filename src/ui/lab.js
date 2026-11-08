@@ -252,8 +252,8 @@ export const LONG_PRESS_MS = 450;
 // One reel for every pick (opening draft, between floors, endless reward). Cards spin, lock left to right, one tap picks.
 // The middle card pulses PULSE_MS after the last lock and is auto-picked at AUTO_MS (unless autoPick is false: the opening draft must not spend the day's attempt without a tap).
 // With no offers: one Continue button. `reroll` ({ left, onReroll }) adds a reroll button (between-floor reels only).
-// `layers: false` leaves the element-against-layer stat line off (a new player); `note` is a one-time line under the title, never on a card.
-export function showReel(root, { offers, owned, title, labels, autoPick = true, reroll = null, layers = true, note = null }, onPick) {
+// `layers: false` leaves the element-against-layer stat line off (a new player); `note` is a one-time line under the title, never on a card; `vNote: false` leaves Dr. V's card note off (the intro).
+export function showReel(root, { offers, owned, title, labels, autoPick = true, reroll = null, layers = true, note = null, vNote = true }, onPick) {
   ensureStyle();
   let done = false;
   let revealing = offers.length > 0 && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -340,9 +340,11 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true, 
       card.classList.add("picked");
       card.appendChild(h("div", "dl-stamp", "SPLICED"));
       cards.forEach((c, k) => { if (k !== i) { c.classList.add("gone"); if (k < i) c.classList.add("left"); } }); // the others slide away from it
-      const note = h("div", "dl-vnote", drVNote(id)), cr = card.getBoundingClientRect?.(), sr = screen.getBoundingClientRect?.();
-      if (cr && sr) Object.assign(note.style, { left: `${Math.max(8, cr.right - sr.left - 150)}px`, top: `${cr.bottom - sr.top - 14}px` });
-      screen.appendChild(note);
+      if (vNote) {
+        const note = h("div", "dl-vnote", drVNote(id)), cr = card.getBoundingClientRect?.(), sr = screen.getBoundingClientRect?.();
+        if (cr && sr) Object.assign(note.style, { left: `${Math.max(8, cr.right - sr.left - 150)}px`, top: `${cr.bottom - sr.top - 14}px` });
+        screen.appendChild(note);
+      }
     }
     timers.push(setTimeout(() => { destroy(); onPick(id); }, PICK_MS));
   }
