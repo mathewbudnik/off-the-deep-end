@@ -157,6 +157,10 @@ export function fxEvents(fx, world) {
     if (!d.crit || !okXY(d)) continue;
     for (let i = 0; i < CRIT_SPARKS; i++) { const a = fx.rng() * TAU, s = 60 + fx.rng() * 60; push(fx.parts, { x: d.x, y: d.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, age: 0, life: 0.25, r: 1.2 + fx.rng(), colour: PALETTE.crit }, CAPS.parts); }
   }
+  // A sniper round's impact on each foe it hits, so a one-hit kill reads as a hit (art hook fx/sniper_impact, mythic-fx.js SHOTS).
+  if (!fx.low && world.shotSpec?.weaponId === "bolt-sniper") for (const d of ev.damage ?? []) {
+    if (d.gun && okXY(d)) push(fx.shots, { sheet: "fx/sniper_impact", x: d.x, y: d.y, age: 0, life: shotLife("fx/sniper_impact") }, CAPS.shots);
+  }
   for (const st of ev.status ?? []) if (okXY(st)) push(fx.blasts, { kind: "status", x: st.x, y: st.y, r: st.kind === "rupture" ? 22 : 16, colour: PALETTE.status[st.kind], age: 0, life: POP_LIFE }, CAPS.blasts); // a status trigger: a code-drawn ring in its colour (rupture: red, bigger), never the kill-burst sprite
   if (ev.status) ev.status.length = 0;
   for (const w of ev.words ?? []) if (okXY(w)) push(fx.words, { ...w, age: 0, life: WORD_LIFE }, 6); // VULNERABLE / RESISTED over the foe (specimens.js)

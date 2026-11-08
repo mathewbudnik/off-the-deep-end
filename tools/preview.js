@@ -14,6 +14,7 @@ import { drawHero } from "../src/render/hero.js";
 import { createWorld } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
+import { WEAPONS, composeShotSpec } from "../src/shots.js";
 
 const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }; // the swarmer rows' shadow (was undefined, which stopped the board's frame loop)
 const ZOOM = 2, SIZE = 132; // world units drawn 2x on a 132 px tile: 66 world units across (the bubble is 50)
@@ -83,7 +84,21 @@ const MYTHIC_HOOKS = [
   shot("fx/recall_cut", "Rewind Rift: a foe cut", "32×32 · centre · 4 @ 20 once", { zoom: 3 }),
 ];
 
+// The bolt sniper (docs/2026-11-08-art-brief-bolt-sniper.md): the held gun through its fire and bolt cycle, aimed at a foe.
+const sniper = (w) => {
+  w.weapon = "sniper"; w.shotSpec = composeShotSpec(new Map(), WEAPONS.sniper);
+  w.enemies = [{ id: 1, type: "swarmer", x: w.player.x + 34, y: w.player.y - 7, radius: 10, hp: 1, maxHp: 1, status: {} }];
+  w.aimId = 1; w.facing = [0.98, -0.2];
+};
+const SNIPER_HOOKS = [
+  { sheet: "hero/hero_weapon_bolt_sniper", title: "Bolt sniper: held, firing and cycling the bolt", spec: "64×24 · the grip · 5 (rest + 4 bolt) · drawn ≤36 px long", zoom: 1.8, owned: [],
+    states: [{ label: "ready to fire", set: (w) => { sniper(w); w.lastShotT = -Infinity; } }, { label: "fire + bolt cycle (loops)", set: (w) => { sniper(w); w.cycle = true; } }],
+    draw: (ctx, w) => { if (w.cycle) { const k = 1 / (w.stats.fireRate * w.shotSpec.rateMult); w.lastShotT = w.t - (w.t % k); w.shotN = 1 + Math.floor(w.t / k); } drawHero(ctx, w); for (const e of w.enemies) drawEnemy(ctx, w, e); } },
+  shot("fx/sniper_impact", "Bolt sniper: the round lands", "32×32 · centre · 5 @ 20 once", { zoom: 3 }),
+];
+
 const HOOKS = [
+  ...SNIPER_HOOKS,
   ...MYTHIC_HOOKS,
   {
     sheet: "vfx/bubble", title: "Beefcake bubble", spec: "104×104 · anchor 52,52 · looping ~6 fps · 4 units above the diver's centre",
