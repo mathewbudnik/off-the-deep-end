@@ -37,7 +37,7 @@ import { levelStats } from "../progression.js";
 import { depthOf } from "../depth.js";
 
 const OUTLINE_DARK = 0.45;
-const HUD_W = 360, HUD_H = 640, HUD_RIGHT = HUD_W - 48, CULL = 40; // HUD_RIGHT keeps the mute button's corner clear
+const HUD_W = 360, HUD_H = 640, HUD_RIGHT = HUD_W - 48, TILES_RIGHT = HUD_W - 104, CULL = 40; // HUD_RIGHT keeps the mute button's corner clear; TILES_RIGHT also clears the FX button beside it
 const GOLD = PALETTE.hope.peach, TEXT = PALETTE.term.text;
 const SURGE_STAMP_SECONDS = 1.2, TIER_STAMP_SECONDS = 1;
 
@@ -1892,7 +1892,7 @@ const TILE_W = 40, TILE_H = 12, TILE_GAP = 3, TILE_Y = 27; // right of the heart
 function drawLayerTiles(ctx, world) {
   const tiles = layerTiles(world);
   if (!tiles) return;
-  const x0 = HUD_RIGHT - tiles.length * TILE_W - (tiles.length - 1) * TILE_GAP;
+  const x0 = TILES_RIGHT - tiles.length * TILE_W - (tiles.length - 1) * TILE_GAP;
   ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(6);
   tiles.forEach((t, i) => {
     const x = x0 + i * (TILE_W + TILE_GAP);

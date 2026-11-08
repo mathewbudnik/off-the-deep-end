@@ -26,7 +26,8 @@ function unknownBox() {
 }
 
 const CSS = `
-.dl-brief{justify-content:center;align-items:center;gap:18px;text-align:center}
+.dl-brief{justify-content:flex-start;align-items:center;gap:18px;text-align:center;padding-top:calc(16px + env(safe-area-inset-top,0px));padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+.dl-brief-gun{margin-top:auto}
 .dl-brief-unknown{width:96px;height:96px;display:flex;align-items:center;justify-content:center;font-size:56px;border-radius:14px;background:#6B6B73;color:${PALETTE.ink};border:4px solid ${PALETTE.ink};box-shadow:3px 3px 0 ${PALETTE.ink}}
 .dl-brief-tiles{display:flex;flex-direction:column;align-items:center;gap:8px;opacity:0;animation:dl-brief-in .6s ease-out .2s forwards}
 .dl-brief-tiles div{display:flex;gap:8px}
@@ -34,7 +35,7 @@ const CSS = `
 .dl-brief-tiles span{font-size:14px;color:${PALETTE.term.dim}}
 .dl-brief .dl-btn{min-width:200px;opacity:0;animation:dl-brief-in .6s ease-out .2s forwards}
 @keyframes dl-brief-in{to{opacity:1}}
-.dl-brief{position:relative;overflow:hidden}
+.dl-brief{overflow:hidden}
 .dl-brief > *{position:relative;z-index:1}
 .dl-brief-vs{display:flex;align-items:center;gap:18px}
 .dl-brief-file{display:flex;flex-direction:column;align-items:center;gap:18px}

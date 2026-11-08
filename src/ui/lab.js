@@ -94,7 +94,7 @@ export const TERMINAL_CSS = `
 .dl::after,.dl-podbar::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,${PALETTE.world.abyss}14 0 1px,transparent 1px 3px)}
 @keyframes dl-on{0%{opacity:0}30%{opacity:.85}45%{opacity:.25}65%{opacity:1}80%{opacity:.7}100%{opacity:1}}
 .dl-title{padding:0 44px}
-.dl-lab{padding:calc(8px + env(safe-area-inset-top,0px)) calc(10px + env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px))}
+.dl-lab{padding:calc(52px + env(safe-area-inset-top,0px)) calc(10px + env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px))}
 @keyframes dl-reel{from{transform:translateY(-4px);opacity:.55}to{transform:translateY(4px);opacity:1}}
 .dl-draft{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-items:center;align-content:center}
 .dl-draft .dl-card{position:relative;min-width:0;max-height:360px;min-height:200px;margin:12px 0;background:${PALETTE.term.panel};border:3px solid var(--common);border-radius:0;padding:10px 6px;
@@ -120,7 +120,7 @@ export const TERMINAL_CSS = `
 .dl-strip{flex:none;display:flex;flex-wrap:wrap;gap:4px 8px;justify-content:center;align-items:center;min-height:36px}
 .dl-strip .sitem{display:inline-flex;align-items:center;gap:2px}.dl-strip .sl{font-size:14px;color:var(--dim)}
 @media (max-width:519px){
-.dl-draft{grid-template-columns:1fr;overflow-y:auto;align-content:start}
+.dl-draft{grid-template-columns:1fr;overflow-y:auto;align-content:start;align-content:safe center}
 .dl-draft .dl-card{flex-direction:row;min-height:0;max-height:none;margin:4px 0;padding:8px 10px;text-align:left;justify-content:flex-start}
 .dl-draft .tx{align-items:flex-start;flex:1}
 }
