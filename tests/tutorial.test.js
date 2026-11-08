@@ -38,11 +38,11 @@ test("vey's lines are exact", () => {
     dash: "tap the right side of the screen to dash. you can't be hurt while dashing, so use it to get out of trouble.",
     hearts: "your hearts are in the top left. getting hit costs hearts. lose all five and the dive is over.",
     pod: "that's a supply pod. swim into it to open it.",
-    pick: "pick one item. you keep it for the whole dive. hold a card to read what it does.",
+    pick: "this is the dispensary. pull the handle down and hold it until the containers open. tap an item to read it, then tap it again to take it.",
     tryit: "your item is working now. try it out on these.",
     descent: "",
-    door: "this is deck 6, the bottom of the station. i'm behind that door.",
-    horde: "they're coming through the door. keep moving and fight back.",
+    door: "that hatch leads down to the lower decks. i'm somewhere below it.",
+    horde: "they're coming up through the hatch. keep moving and fight back.",
     swarm: "more are coming from the vents. hold on as long as you can.",
     ring: "",
     end: "",
@@ -307,17 +307,17 @@ test("a diver who freezes lives at least 20 seconds", () => {
   assert.notEqual(s.game.state, "fight");
 });
 
-test("the descent clears the field and lands on deck 6", () => {
+test("the descent clears the field and stays on deck 1 at the hatch", () => {
   const s = toDescent(), w = s.game.world, tier = w.tier;
   assert.equal(s.tut.reachedDeck, 1);
   run(s, DESCENT_S + 0.2);
   assert.equal(s.tut.beat, "door");
   assert.equal(w.enemies.length, 0);
-  assert.equal(w.artTier, 6);
-  assert.deepEqual(w.introDoor, DOOR_AT);
+  assert.equal(w.artTier, undefined);
+  assert.deepEqual(w.introDoor, { x: DOOR_AT.x, y: DOOR_AT.y, sprite: "world/wall_d1_door" });
   assert.deepEqual([w.player.x, w.player.y], [ARENA.w / 2, 420], "lands framing the door below the HUD");
   assert.equal(w.hold, true);
-  assert.equal(s.tut.reachedDeck, 6);
+  assert.equal(s.tut.reachedDeck, 1);
   assert.equal(w.tier, tier);
 });
 

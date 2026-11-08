@@ -2348,7 +2348,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   }
   ctx.restore();
   drawProps(ctx, world);
-  if (world.introDoor) drawSprite(ctx, "world/wall_d6_door", 0, world.introDoor.x, world.introDoor.y, { scale: 2 });
+  if (world.introDoor) drawSprite(ctx, world.introDoor.sprite || "world/wall_d6_door", 0, world.introDoor.x, world.introDoor.y, { scale: 2 });
   const stagger = breakBeat(world); // the boss staggers through its break: a shake that dies away
   for (const e of enemies) {
     if (!(stagger && e.type === "boss")) { drawEnemy(ctx, world, e); continue; }

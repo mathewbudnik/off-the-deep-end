@@ -25,11 +25,11 @@ export const VEY_LINES = {
   dash: "tap the right side of the screen to dash. you can't be hurt while dashing, so use it to get out of trouble.", // a tap on the right 40% dashes
   hearts: "your hearts are in the top left. getting hit costs hearts. lose all five and the dive is over.",
   pod: "that's a supply pod. swim into it to open it.",
-  pick: "pick one item. you keep it for the whole dive. hold a card to read what it does.",
+  pick: "this is the dispensary. pull the handle down and hold it until the containers open. tap an item to read it, then tap it again to take it.",
   tryit: "your item is working now. try it out on these.",
   descent: "",
-  door: "this is deck 6, the bottom of the station. i'm behind that door.",
-  horde: "they're coming through the door. keep moving and fight back.",
+  door: "that hatch leads down to the lower decks. i'm somewhere below it.",
+  horde: "they're coming up through the hatch. keep moving and fight back.",
   swarm: "more are coming from the vents. hold on as long as you can.",
   ring: "",
   end: "",
@@ -139,10 +139,10 @@ export function tutorialTick(tut, game, dt) {
       return enter(tut, "descent");
     case "descent":
       if (tut.t < DESCENT_S) return tut;
-      w.artTier = 6; w.introDoor = { ...DOOR_AT };
+      w.introDoor = { ...DOOR_AT, sprite: "world/wall_d1_door" }; // the intro stops at deck 1's hatch
       p.x = ARENA.w / 2; p.y = 420;
       if (p.hp > 0 && p.hp < HEARTS_FLOOR_HORDE) p.hp = HEARTS_FLOOR_HORDE; // the door opens on at least three hearts, no silent refill later
-      return enter(tut, "door", { reachedDeck: 6 });
+      return enter(tut, "door");
     case "door":
       if (tut.t < DOOR_S) return tut;
       w.events.pod.push({ kind: "breach", side: "top", x: DOOR_AT.x, y: DOOR_AT.y });

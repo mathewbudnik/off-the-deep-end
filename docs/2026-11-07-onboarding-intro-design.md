@@ -80,11 +80,11 @@ A scripted, unranked dive on the tutorial's own key (`TUTORIAL_KEY`), built on t
 | dash | the first enemy dies; a pack spawns | "tap the right side of the screen to dash. you can't be hurt while dashing, so use it to get out of trouble." |
 | hearts | the player dashes | "your hearts are in the top left. getting hit costs hearts. lose all five and the dive is over." |
 | pod | 4 s later a pod lands | "that's a supply pod. swim into it to open it." |
-| pick | the pod opens the pick screen | "pick one item. you keep it for the whole dive. hold a card to read what it does." |
+| pick | the pod opens the pick screen | "this is the dispensary. pull the handle down and hold it until the containers open. tap an item to read it, then tap it again to take it." (it teaches the DOSE machine; the strip sits at the top so it never covers the handle, FLUSH or the glove) |
 | tryit | the pick is taken; three sturdy, slow enemies appear (ends when they die but never before 5 s, and at 12 s at the latest) | "your item is working now. try it out on these." |
-| descent | the try-it ends | A 2 to 3 s camera drop down the station cutaway (`assets/world/descent_section.png`, rendition A's pan) past decks 2 to 5, then deck 6. [C] |
-| door | deck 6, quiet | "this is deck 6, the bottom of the station. i'm behind that door." |
-| horde | the door opens (stage 1) | "they're coming through the door. keep moving and fight back." |
+| descent | the try-it ends | A short cut to black (`DESCENT_S`), then deck 1's lower area with the hatch. The intro stops on deck 1: it never shows deck 6, so the real dive keeps its reveal. [C] |
+| door | deck 1 hatch, quiet | "that hatch leads down to the lower decks. i'm somewhere below it." |
+| horde | the hatch opens (stage 1) | "they're coming up through the hatch. keep moving and fight back." |
 | swarm | 8 s into the horde (stage 2) | "more are coming from the vents. hold on as long as you can." |
 | ring | 23 s into the horde (stage 3) | (none) |
 | end | the diver dies | (none; the death is silent) Cut to black. [C] |
@@ -109,7 +109,7 @@ The first time the player sees the station's own paperwork. Same paper as the wa
 
 - `STATION 4 · INTAKE LOG`
 - `DIVER 6153 · JOB 012` (the player's own diver number, as on home, and the day's job number) [C]
-- Three lines: "Reached: deck 6", "Signal: lost", "Dose taken: 1".
+- Three lines: "Reached: deck 1", "Signal: lost", "Dose taken: 1".
 - A stamp: `RECEIVED` (the lab files you, it doesn't mourn you).
 - "Form 7 · Rev. 32 issued. Today's job is still open."
 - One button: `TAKE TODAY'S DIVE`, which goes to home.

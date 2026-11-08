@@ -1,13 +1,11 @@
-// The intro's notes (src/tutorial.js): Vey's line shows on a fixed radio strip, high by default and low on the pick, door and end beats (a beat with no line shows only its label row, so skip stays reachable).
-// A note on something in the arena also puts a pulsing ring on it, which follows it; the descent beat shows the drop down the station.
+// The intro's notes (src/tutorial.js): Vey's line shows on a fixed radio strip, high by default and low on the door beat (a beat with no line shows only its label row, so skip stays reachable).
+// A note on something in the arena also puts a pulsing ring on it, which follows it; the descent beat is a cut to black.
 //   showTutorialNotes(root, { onSkip }) -> { update(note, pos), descent(on), destroy }   pos: {x, y} in CSS px, or null for a screen note
 import { DESCENT_S } from "../tutorial.js";
-const DESCENT_H = 1440; // descent_section.png (180 x 720) at 2x
 const CSS = `
 .tn{position:fixed;inset:0;pointer-events:none;z-index:50}
 .tn-radio{position:absolute;left:16px;right:16px;top:calc(64px + env(safe-area-inset-top,0px));box-sizing:border-box;padding:8px 10px;
   background:#07060F;border:2px solid #1D4A31;box-shadow:4px 4px 0 #0B0A1F}
-.tn-radio.pick{top:auto;bottom:calc(190px + env(safe-area-inset-bottom,0px))}
 .tn-radio.low{top:auto;bottom:calc(64px + env(safe-area-inset-bottom,0px))}
 .tn-row{display:flex;justify-content:space-between;align-items:center}
 .tn-label{font:16px VT323,monospace;color:#2F9E5C;letter-spacing:1px}
@@ -18,10 +16,9 @@ const CSS = `
 .tn-skip{pointer-events:auto;background:transparent;border:0;padding:0 0 0 12px;
   font:18px VT323,monospace;color:#C9B8FF;text-decoration:underline;cursor:pointer}
 .tn-descent{position:absolute;inset:0;overflow:hidden;background:#07060F}
-.tn-descent img{position:absolute;left:50%;top:0;margin-left:-180px;width:360px;height:${DESCENT_H}px;image-rendering:pixelated;
-  animation:tn-drop ${DESCENT_S}s steps(24,end) forwards}
-@keyframes tn-drop{from{transform:translateY(0)}to{transform:translateY(calc(100vh - ${DESCENT_H}px))}}
-@media (prefers-reduced-motion: reduce){.tn-ring,.tn-zone{animation:none}.tn-descent img{animation:none;transform:translateY(calc(100vh - ${DESCENT_H}px))}}`;
+.tn-descent{opacity:0;animation:tn-black ${DESCENT_S}s ease-in-out forwards}
+@keyframes tn-black{0%{opacity:0}40%,100%{opacity:1}}
+@media (prefers-reduced-motion: reduce){.tn-ring,.tn-zone{animation:none}.tn-descent{animation:none;opacity:1}}`;
 
 // Where a pinned note's ring sits (2026-11-01 playtest: on the first enemy it jumped as darts knocked the enemy about).
 // A new note snaps to its anchor; while the same note follows its anchor it eases NOTE_EASE of the way each frame. -> { id, x, y }
@@ -31,8 +28,8 @@ export function placeNote(prev, n, pos) {
   return { id: n.id, x: prev.x + (pos.x - prev.x) * NOTE_EASE, y: prev.y + (pos.y - prev.y) * NOTE_EASE };
 }
 
-// Where the radio strip sits: the top for notes on the arena, low on the pick screen (clear of the cards and the build strip) and low for the door and the end.
-export const stripSlot = (n) => n.id === "pick" ? "pick" : n.id === "door" ? "low" : "top";
+// Where the radio strip sits: the top for notes on the arena, top on the pick (the DOSE handle, FLUSH and glove sit at the bottom) and low for the door.
+export const stripSlot = (n) => n.id === "door" ? "low" : "top";
 
 let styled = false;
 function ensureCss() {
@@ -70,8 +67,6 @@ export function showTutorialNotes(root, { onSkip }) {
       if (!on) { drop?.remove(); drop = null; return; }
       if (drop) return;
       drop = el("tn-descent");
-      const img = document.createElement("img"); img.src = "assets/world/descent_section.png"; img.alt = "";
-      drop.appendChild(img);
       box.insertBefore(drop, radio); // under the strip and its skip button
     },
     destroy: () => box.remove(),
