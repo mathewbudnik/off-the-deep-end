@@ -30,7 +30,7 @@ const FACES = ["neutral", "happy", "sparkle", "wink", "suspicious", "worried", "
 // opts: { offers: [{ id, tier }], kind, depth, rng, plan?, views, refills, memory, reroll() -> offers, reducedMotion, reduceFx,
 //         audio, audioCtx, buzz, reserve }
 export function showDispensary(root, opts, onPick) {
-  const { kind = "reel", depth = 1, rng, audio = null, audioCtx = null, buzz = () => {}, reducedMotion = false, views = 0 } = opts;
+  const { kind = "reel", depth = 1, rng = Math.random, audio = null, audioCtx = null, buzz = () => {}, reducedMotion = false, views = 0 } = opts;
   const reduceFx = opts.reduceFx || reducedMotion;
   const mem = opts.memory ?? createDoseMemory();
   const pod = kind === "pod", pace = dispensePace({ kind, depth }), P = PACES[pace];
@@ -38,7 +38,8 @@ export function showDispensary(root, opts, onPick) {
   const refillsMax = pod ? 0 : opts.refills ?? 2;
   let offers, tier, cls, plan, carriers, canHurry;
   function load(list, planOverride) {
-    offers = list; tier = bestTier(offers); cls = CLASS_OF[tier];
+    offers = (list || []).map((o) => (typeof o === "string" ? { id: o, tier: getAugment(o)?.tier ?? "common" } : o));
+    tier = bestTier(offers); cls = CLASS_OF[tier];
     plan = planOverride ?? revealPlan({ tier, kind, rng });
     carriers = pod ? [CRADLES[1]] : CRADLES.slice(0, offers.length);
     canHurry = hurryAllowed(tier, views);
@@ -47,7 +48,7 @@ export function showDispensary(root, opts, onPick) {
 
   const cv = document.createElement("canvas");
   cv.className = "dl-dispensary";
-  cv.style.cssText = "display:block;margin:0 auto;image-rendering:pixelated;touch-action:none;-webkit-user-select:none;user-select:none";
+  cv.style.cssText = "display:block;margin:0 auto;image-rendering:pixelated;touch-action:none;-webkit-user-select:none;user-select:none;pointer-events:auto;";
   root.appendChild(cv);
   const g = cv.getContext("2d");
   let S = 2;
@@ -1247,7 +1248,9 @@ export function showDispensary(root, opts, onPick) {
     cv.remove();
   }
   return {
-    remove: destroy, pace, memory: mem,
+    remove: destroy,
+    destroy,
+    pace, memory: mem,
     get plan() { return plan; },
     pull: () => { if (phase === "await") autoPull = true; },
     inspect: (i) => { if (phase === "choose") inspect(i); },
