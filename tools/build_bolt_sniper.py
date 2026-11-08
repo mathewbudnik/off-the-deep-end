@@ -401,12 +401,12 @@ def build_stand_sheet(f_rest):
         idle_80_path = os.path.join(HERO_DIR, "hero_s0_stand_rifle.png")
     idle_80 = Image.open(idle_80_path).convert("RGBA")
 
-    # In-hand scale: 46x15
-    scaled_gun = f_rest.resize((46, 15), Image.NEAREST)
+    # In-hand scale: 55x18 (+20% larger per Mathew's direction)
+    scaled_gun = f_rest.resize((55, 18), Image.NEAREST)
     bobs = [0, -1, 0, 1]
 
-    gx, gy = 32, 41
-    hand_pos = (48, 51)
+    gx, gy = 28, 39
+    hand_pos = (46, 51)
 
     stand_sheet = Image.new("RGBA", (320, 80), (0, 0, 0, 0))
     for f in range(4):
