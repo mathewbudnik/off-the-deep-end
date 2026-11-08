@@ -67,6 +67,8 @@ async function boot(t, sim = false) {
       export const playGrateThud = () => {};
       export const playGrateBurst = () => {};
       export const playShoot = () => {};
+      export const playPropBreak = () => {};
+      export const playWord = () => {};
       export const soundCues = () => [];
       export const playCue = () => {};`],
     [url("render/draw.js"), `export * from ${JSON.stringify(url("render/draw.js?real"))};
