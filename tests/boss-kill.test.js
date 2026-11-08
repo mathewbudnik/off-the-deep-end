@@ -66,12 +66,12 @@ test("the intro dies to black with no stamp; the daily run keeps its stamp and g
   const { deathStamp, introDeathFade } = await import("../src/render/draw.js");
   const { DEATH_STAMP_AT } = await import("../src/render/hero.js");
   const { DEATH_SECONDS } = await import("../src/game.js");
-  const intro = (deathT) => ({ artTier: 6, deathT });
+  const intro = (deathT) => ({ intro: true, deathT });
   assert.equal(deathStamp(intro(DEATH_STAMP_AT + 0.5)), null, "no stamp in the intro");
   assert.equal(introDeathFade(intro(0)), 0);
   assert.equal(introDeathFade(intro(DEATH_SECONDS / 2)), 0.5);
   assert.equal(introDeathFade(intro(DEATH_SECONDS)), 1, "full black by the report");
-  assert.equal(introDeathFade({ artTier: 6, deathT: null }), null);
+  assert.equal(introDeathFade({ intro: true, deathT: null }), null);
   const daily = (deathT) => ({ deathT });
   assert.ok(deathStamp(daily(DEATH_STAMP_AT + 0.5)) > 0, "the daily stamp is unchanged");
   assert.equal(introDeathFade(daily(1)), null, "no fade in the daily run");

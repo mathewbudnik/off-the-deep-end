@@ -407,7 +407,7 @@ function drawWaiting(ctx, g, t) {
   ctx.restore();
 }
 
-// The deck the art paints: the floor, unless the intro dive shows another (artTier, unset outside the intro).
+// The deck the art paints: the floor, unless the intro dive shows another (artTier, unset on every real deck).
 export const deckTier = (world) => world.artTier ?? world.tier;
 
 // rect (optional, arena units) limits the floor and stain blits to the visible area.

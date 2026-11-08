@@ -481,7 +481,7 @@ function showLocked() {
 let deathFx = null;
 function deathBeat(w) {
   if (deathFx?.w !== w) { deathFx = { w, stamped: false }; playBoom(); playHurt(); duck(0.95, 2.5); }
-  if (!deathFx.stamped && w.deathT >= DEATH_STAMP_AT && w.artTier == null) { deathFx.stamped = true; playStamp(); }
+  if (!deathFx.stamped && w.deathT >= DEATH_STAMP_AT && !w.intro) { deathFx.stamped = true; playStamp(); }
 }
 
 function showBanner(id) {

@@ -2605,9 +2605,9 @@ function inkStamp(ctx, word, colour, stamp) {
 }
 
 // The death's stamp, the kill's mirror: TERMINATED in red ink from DEATH_STAMP_AT, landing over 0.2 s, held into the report.
-// The intro (the only world with artTier set) ends on Vey's line and black instead: no stamp, and introDeathFade runs 0..1 over DEATH_SECONDS.
-export const deathStamp = (world) => (world.artTier == null && world.deathT != null && world.deathT >= DEATH_STAMP_AT ? Math.min(1, (world.deathT - DEATH_STAMP_AT) / 0.2) : null);
-export const introDeathFade = (world) => (world.artTier != null && world.deathT != null ? Math.min(1, Math.max(0, world.deathT / DEATH_SECONDS)) : null);
+// The intro (the only world with world.intro set) ends on Vey's line and black instead: no stamp, and introDeathFade runs 0..1 over DEATH_SECONDS.
+export const deathStamp = (world) => (!world.intro && world.deathT != null && world.deathT >= DEATH_STAMP_AT ? Math.min(1, (world.deathT - DEATH_STAMP_AT) / 0.2) : null);
+export const introDeathFade = (world) => (world.intro && world.deathT != null ? Math.min(1, Math.max(0, world.deathT / DEATH_SECONDS)) : null);
 function drawDeathStamp(ctx, world) {
   const k = deathStamp(world);
   if (k != null) inkStamp(ctx, "TERMINATED", INK.red, k);
