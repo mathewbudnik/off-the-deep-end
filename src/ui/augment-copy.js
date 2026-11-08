@@ -184,7 +184,7 @@ export const AUGMENT_COPY = {
   },
   "rewind-rift": {
     headline: "Dash Again To Rewind",
-    flavor: "The subject was logged leaving the room twice and entering it once.",
+    flavor: "The diver was logged leaving the room twice and entering it once.",
   },
   "bloodrush": {
     headline: "Dash Kills Refresh Your Dash",

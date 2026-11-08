@@ -79,7 +79,7 @@ export function shareText(result) {
   const line = a ? `\nAnomaly class ${["I", "II", "III", "IV", "V"][a.cls - 1]} · 1 in ${a.oneIn.toLocaleString("en-US")}` : "";
   if (result.cleared) return solvedText(result) + line;
   const n = result.build.length;
-  return `DAILY LAB #${result.dive ?? result.key} · LAB DEPTH ${labDepth(result)}\n${floorBar(result.tierReached)}  terminated${result.cracked ? "\n" + crackLine(result.cracked) : ""}\nBuild: ${n ? `${n} mutation${n === 1 ? "" : "s"}` : "no mutations"}${line}`;
+  return `DAILY LAB #${result.dive ?? result.key} · LAB DEPTH ${labDepth(result)}\n${floorBar(result.tierReached)}  terminated${result.cracked ? "\n" + crackLine(result.cracked) : ""}\nBuild: ${n ? `${n} item${n === 1 ? "" : "s"}` : "no items"}${line}`;
 }
 
 // Each boss layer with the drafted elements that beat it (empty: the layer resisted the whole build).
