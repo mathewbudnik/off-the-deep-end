@@ -4886,6 +4886,69 @@
           20
         ]
       ]
+    },
+    "hero/hero_weapon_bolt_sniper.png": {
+      "file": "hero/hero_weapon_bolt_sniper.png",
+      "name": "Weapon: DSR-50 Bullpup Bolt Sniper",
+      "frameW": 64,
+      "frameH": 24,
+      "frames": 5,
+      "fps": 10,
+      "anchor": [
+        14,
+        14
+      ]
+    },
+    "hero/shot_bolt_sniper.png": {
+      "file": "hero/shot_bolt_sniper.png",
+      "name": "DSR-50 Armor-Piercing Sabot Dart",
+      "frameW": 16,
+      "frameH": 6,
+      "frames": 2,
+      "fps": 16,
+      "loop": true,
+      "anchor": [
+        8,
+        3
+      ]
+    },
+    "fx/sniper_impact.png": {
+      "file": "fx/sniper_impact.png",
+      "name": "Sniper Kinetic Penetration Impact Burst",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 5,
+      "fps": 20,
+      "loop": false,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "hero/hero_menu_pose_sniper.png": {
+      "file": "hero/hero_menu_pose_sniper.png",
+      "name": "Hero Menu Pose (Bolt Sniper)",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 1,
+      "anchor": [
+        80,
+        150
+      ],
+      "fps": 1
+    },
+    "hero/hero_s0_stand_sniper.png": {
+      "file": "hero/hero_s0_stand_sniper.png",
+      "name": "Hero Stage 0 Standing Armed (Bolt Sniper)",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 4,
+      "anchor": [
+        40,
+        76
+      ],
+      "fps": 4,
+      "loop": true
     }
   },
   "hero/diver_side_idle": {
