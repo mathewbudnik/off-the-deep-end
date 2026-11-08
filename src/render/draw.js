@@ -2362,7 +2362,8 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   const els = [...buildElements(world.owned)].sort(), power = shotPower(world), echo = hasEcho(world.owned);
   for (const q of shots) { // trail first: the build's element for this dart (same cycle as combat), longer with pierce and bounce, wider with level
     const sp = Math.hypot(q.vx, q.vy) || 1, spec = q.spec, colour = els.length ? ELEMENT_COLOUR[els[(q.n ?? 0) % els.length]] : PALETTE.hero.hi;
-    const len = (12 + 6 * ((spec?.pierce ?? 0) + (spec?.bounce ?? 0)) + (spec?.body === "shard" ? -4 : 0)) * power;
+    const len = spec?.weaponId === "bolt-sniper" ? Math.min(90, Math.hypot(q.x - (q.ox ?? q.x), q.y - (q.oy ?? q.y))) * power // the sniper's tracer streak back toward the muzzle
+      : (12 + 6 * ((spec?.pierce ?? 0) + (spec?.bounce ?? 0)) + (spec?.body === "shard" ? -4 : 0)) * power;
     const w = Math.min(3, (spec?.width ?? 6) * (spec?.visual?.scale ?? 1.5) / 5) * power;
     const nx = q.vx / sp, ny = q.vy / sp;
     const px = -ny, py = nx;

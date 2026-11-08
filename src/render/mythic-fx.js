@@ -26,6 +26,7 @@ export const SHOTS = {
   "fx/rush_refresh": { life: 0.25, ph: (ctx, s, u) => { ring(ctx, s.x, s.y - 4, 12 + 22 * u, RED, 3, 1 - u); for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + 0.4; disc(ctx, s.x + Math.cos(a) * 26 * u, s.y - 4 + Math.sin(a) * 26 * u, 1.5, RED, 1 - u); } } },
   "fx/rift_open": { life: 0.33, ph: (ctx, s, u) => ring(ctx, s.x, s.y, 12 * u, AMBER, 2.5, 1) },
   "fx/recall_arrive": { life: 0.35, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 16 * (1 - u) + 2, AMBER, 3, 1 - u * 0.6); disc(ctx, s.x, s.y, 6 * u, AMBER, 0.6 * (1 - u)); } },
+  "fx/sniper_impact": { life: 0.22, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 7 * (1 - u), "#F2F7F0", 0.9 * (1 - u)); ring(ctx, s.x, s.y, 4 + 14 * u, "#F2F7F0", 2, 1 - u); } }, // the bolt sniper's round landing (weapon, not mythic)
   "fx/recall_cut": { life: 0.2, ph: (ctx, s, u) => { ctx.globalAlpha = 1 - u; ctx.strokeStyle = AMBER; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(s.x - 6, s.y - 6); ctx.lineTo(s.x + 6, s.y + 6); ctx.moveTo(s.x + 6, s.y - 6); ctx.lineTo(s.x - 6, s.y + 6); ctx.stroke(); } },
 };
 

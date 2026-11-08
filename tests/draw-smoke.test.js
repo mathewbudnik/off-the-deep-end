@@ -50,3 +50,15 @@ for (const key of DAYS) for (let tier = 1; tier <= FINAL_TIER; tier++) {
     }
   });
 }
+
+// Every Gun of the Day draws through a fight: the bolt sniper's placeholder, scope line, tracer and impacts included.
+for (const weapon of ["pistol", "rifle", "shotgun", "sniper"]) test(`draw survives a fight with the ${weapon}`, () => {
+  const day = { ...buildDay(DAYS[0]), weapon }, w = createWorld(day, new Map(), rngFor(day.seedKey, "run"));
+  startTier(w, 2);
+  const st = { w, fx: createFx(hash(day.seedKey + "|fx")), pool: new NumberPool(mulberry(hash(day.seedKey + "|numbers"))), cam: createCamera(w) };
+  const ctx = anyCtx(), view = computeView(390, 844);
+  for (let i = 0; i < 10 / DT; i++) {
+    frame(st, ctx, view);
+    if (i % DRAW_EVERY === 0) draw(ctx, w, view, st.pool, st.fx, null, st.cam);
+  }
+});

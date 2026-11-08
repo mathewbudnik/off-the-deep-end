@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { buildDay } from "../src/daily.js";
 import { mulberry } from "../src/rng.js";
 import { createWorld, spawnEnemy, update } from "../src/world.js";
-import { WEAPONS, WEAPON_IDS, weaponForDay, rangeMult, SHOTGUN_FALLOFF, RIFLE_FALLOFF } from "../src/shots.js";
+import { WEAPONS, WEAPON_IDS, weaponForDay, rangeMult, boltWindow, composeShotSpec, SHOTGUN_FALLOFF, RIFLE_FALLOFF } from "../src/shots.js";
+import { ENEMY_TYPES } from "../src/waves.js";
+import { buildStats } from "../src/augments.js";
 import { onKill, BLACK_HOLE_CAP } from "../src/combat.js";
 import { createGame } from "../src/game.js";
 import { createStorage } from "../src/storage.js";
@@ -22,7 +24,7 @@ test("the Gun of the Day is seeded per day, the same for everyone, and is a real
     assert.ok(WEAPON_IDS.includes(weaponForDay(key)));
     assert.equal(createGame(key, createStorage()).day.weapon, weaponForDay(key));
   }
-  assert.ok(new Set(Array.from({ length: 30 }, (_, i) => weaponForDay(`2026-10-${String(i + 1).padStart(2, "0")}`))).size === 3, "all three appear in a month");
+  assert.ok(new Set(Array.from({ length: 30 }, (_, i) => weaponForDay(`2026-10-${String(i + 1).padStart(2, "0")}`))).size === 4, "all four appear in a month");
 });
 
 test("a bare world (no day weapon) keeps the old dart", () => {
@@ -85,4 +87,56 @@ test("every gun pellet and stream shot is tagged as the gun's damage, procs or n
     assert.ok(hits.every((d) => d.gun), `${weapon}: all gun-tagged`);
     assert.ok(hits.some((d) => d.source === "augment"), `${weapon}: non-proc shots keep source augment (on-kill rules unchanged)`);
   }
+});
+
+// Bolt sniper (provisional): one heavy, piercing round per slow bolt cycle.
+const fire = (w) => { w.fireT = 1 / (w.stats.fireRate * w.shotSpec.rateMult); update(w, 0.0001, { mx: 0, my: 0, dash: false }); };
+test("the sniper fires the slowest single round of any gun, and it pierces one foe on its own", () => {
+  const s = WEAPONS.sniper;
+  for (const id of ["pistol", "rifle", "shotgun"]) assert.ok(s.rateMult < WEAPONS[id].rateMult, `slower than the ${id}`);
+  assert.equal(s.count, 1); assert.equal(s.pierce, 1); assert.ok(!s.falloff, "flat with range");
+  const w = world("sniper"); w.shots = []; const before = w.shotN;
+  fire(w);
+  assert.equal(w.shots.length, 1); assert.equal(w.shotN, before + 1);
+  assert.ok(w.shots[0].spec.proc.coefficient > 0, "every round procs");
+});
+
+test("a sniper round one-shots every floor-1 regular foe except the puffer at base stats", () => {
+  const dmg = buildStats(new Map()).damage * WEAPONS.sniper.damageMult;
+  for (const type of ["swarmer", "runner", "lunger", "spitter", "eel"]) assert.ok(dmg >= ENEMY_TYPES[type].hp, `${type}: ${ENEMY_TYPES[type].hp} hp vs ${dmg}`);
+  assert.ok(dmg < ENEMY_TYPES.puffer.hp, "the puffer takes two");
+});
+
+test("a sniper round kills a floor-1 swarmer in one hit and goes on into the foe behind it", () => {
+  const w = world("sniper"), front = w.enemies[0];
+  front.hp = front.maxHp = ENEMY_TYPES.swarmer.hp; front.speedMult = 0;
+  const back = spawnEnemy(w, "swarmer", 1, 1); back.x = w.player.x; back.y = w.player.y - 220; back.hp = back.maxHp = 1e9; back.speedMult = 0;
+  w.rng = () => 0.99; // no crit
+  fire(w);
+  const hits = [];
+  for (let i = 0; i < 20 && hits.length < 2; i++) { update(w, 1 / 20, { mx: 0, my: 0, dash: false }); hits.push(...w.events.damage.filter((d) => d.gun || d.targetId === back.id)); w.events.damage.length = 0; }
+  assert.ok(!(front.hp > 0), "the front swarmer died to one round");
+  assert.ok(hits.some((d) => d.targetId === back.id), "the round pierced into the one behind");
+});
+
+test("the sniper's pierce adds to pierce items, under the cap", () => {
+  assert.equal(composeShotSpec(new Map(), WEAPONS.sniper).pierce, 1);
+  assert.equal(composeShotSpec(new Map([["needle-nose", 1]]), WEAPONS.sniper).pierce, 2, "plus Needle Nose's one");
+  assert.equal(composeShotSpec(new Map(), WEAPONS.pistol).pierce, 0, "other guns unchanged");
+});
+
+test("fire-rate and damage items scale the sniper like any gun", () => {
+  const base = world("sniper"), fast = world("sniper"), hard = world("sniper");
+  fast.owned.set("bullet-hose-gland", 1); hard.owned.set("overcharged-spleen", 1);
+  update(fast, 0.0001, { mx: 0, my: 0, dash: false }); update(hard, 0.0001, { mx: 0, my: 0, dash: false });
+  assert.ok(fast.stats.fireRate * fast.shotSpec.rateMult > base.stats.fireRate * base.shotSpec.rateMult);
+  assert.ok(hard.stats.damage * hard.shotSpec.damageMult > base.stats.damage * base.shotSpec.damageMult);
+});
+
+test("the bolt cycle sits inside the fire interval, squeezed when fire-rate items shorten it; other guns have none", () => {
+  const slow = boltWindow(WEAPONS.sniper, 1 / (3 * WEAPONS.sniper.rateMult));
+  assert.deepEqual(slow, WEAPONS.sniper.gun.bolt, "unsqueezed at base fire rate");
+  const quick = boltWindow(WEAPONS.sniper, 0.4);
+  assert.ok(quick.at + quick.dur <= 0.9 * 0.4 + 1e-9);
+  for (const id of ["dart", "pistol", "rifle", "shotgun"]) assert.equal(boltWindow(WEAPONS[id], 0.5), null);
 });

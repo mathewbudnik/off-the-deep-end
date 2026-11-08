@@ -42,8 +42,9 @@ import { loadAssets, settleOrTimeout } from "./render/assets.js";
 import { createFx, fxEvents, fxUpdate } from "./render/fx.js";
 import { canvasRatio, createCamera, updateCamera, worldToScreen } from "./render/camera.js";
 import { podPos } from "./pods.js";
+import { boltWindow } from "./shots.js";
 import { hash, mulberry } from "./rng.js";
-import { freezeForFrame, shakeFor, critShakeFor, shakeOffset, podFeel } from "./render/feel.js";
+import { freezeForFrame, shakeFor, critShakeFor, shakeOffset, podFeel, shotKickFor } from "./render/feel.js";
 import { createMusic, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playLayerBreak, playPodWarn, playPodLand, playGrateThud, playGrateBurst, playShoot, playPropBreak, playWord, soundCues, playCue } from "./audio.js";
 
 const params = new URLSearchParams(location.search);
@@ -415,7 +416,9 @@ function frame(dt) {
     }
   }
   if (w.shotN > lastShotN) {
-    playShoot(w.shotSpec?.weaponId || "dart");
+    playShoot(w.shotSpec?.weaponId || "dart", boltWindow(w.shotSpec, 1 / (w.stats.fireRate * (w.shotSpec?.rateMult ?? 1))));
+    const kick = shotKickFor(w.shotSpec), left = shake ? shake.amp * Math.max(0, 1 - (now - shake.at) / shake.dur) : 0;
+    if (kick && kick.amp > left) shake = { ...kick, at: now }; // the sniper's recoil kick, never over a bigger shake
     lastShotN = w.shotN;
   }
   if (w.events.layerBreak.length) playLayerBreak();

@@ -58,7 +58,7 @@ export function playPodWarn() { activeMusicInstance?.playPodWarn?.(); }
 export function playPodLand() { activeMusicInstance?.playPodLand?.(); }
 export function playGrateThud() { activeMusicInstance?.playGrateThud?.(); }
 export function playGrateBurst() { activeMusicInstance?.playGrateBurst?.(); }
-export function playShoot(weaponId = "dart") { activeMusicInstance?.playShoot?.(weaponId); }
+export function playShoot(weaponId = "dart", bolt = null) { activeMusicInstance?.playShoot?.(weaponId, bolt); }
 export function playPropBreak(type = "crate") { activeMusicInstance?.playPropBreak?.(type); }
 export function playWord(tone = "strong") { activeMusicInstance?.playWord?.(tone); }
 
@@ -329,13 +329,21 @@ export function createMusic(src = "audio/theme.m4a") {
         this.blip({ type: "square", from: 160, to: 95, peak: 0.09, duration: 0.09, force: true });
       }
     },
-    playShoot(weapon = "dart") {
+    // bolt: the sniper's bolt-cycle window ({at, dur} seconds after the shot, shots.js boltWindow) for its two clacks.
+    playShoot(weapon = "dart", bolt = null) {
       if (!audioCtx || !sfxBus || muted || !unlocked()) return;
       const now = audioCtx.currentTime;
       const minGap = weapon.includes("rifle") ? 0.05 : 0.08;
       if (!soundThrottle(lastShotBlipAt, now, minGap)) return;
       lastShotBlipAt = now;
-      if (weapon.includes("shotgun")) {
+      if (weapon.includes("sniper")) { // a hard crack over a low boom, then the bolt: lift-and-pull, push-and-lock
+        this.blip({ type: "sawtooth", from: 1100, to: 90, peak: 0.12, duration: 0.16, force: true });
+        this.blip({ type: "square", from: 85, to: 38, peak: 0.10, duration: 0.24, force: true });
+        if (bolt) {
+          this.blip({ type: "square", from: 1500, to: 900, peak: 0.05, duration: 0.03, at: bolt.at, force: true });
+          this.blip({ type: "square", from: 1200, to: 700, peak: 0.06, duration: 0.035, at: bolt.at + bolt.dur * 0.75, force: true });
+        }
+      } else if (weapon.includes("shotgun")) {
         this.blip({ type: "sawtooth", from: 140, to: 42, peak: 0.10, duration: 0.13, force: true });
       } else if (weapon.includes("rifle")) {
         this.blip({ type: "sawtooth", from: 540, to: 280, peak: 0.05, duration: 0.06, force: true });
