@@ -6,6 +6,7 @@ const CSS = `
 .tn{position:fixed;inset:0;pointer-events:none;z-index:50}
 .tn-radio{position:absolute;left:16px;right:16px;top:calc(64px + env(safe-area-inset-top,0px));box-sizing:border-box;padding:8px 10px;
   background:#07060F;border:2px solid #1D4A31;box-shadow:4px 4px 0 #0B0A1F}
+.tn-radio.slim{top:calc(50px + env(safe-area-inset-top,0px))}
 .tn-radio.low{top:auto;bottom:calc(64px + env(safe-area-inset-bottom,0px))}
 .tn-row{display:flex;justify-content:space-between;align-items:center}
 .tn-label{font:16px VT323,monospace;color:#2F9E5C;letter-spacing:1px}
@@ -28,8 +29,8 @@ export function placeNote(prev, n, pos) {
   return { id: n.id, x: prev.x + (pos.x - prev.x) * NOTE_EASE, y: prev.y + (pos.y - prev.y) * NOTE_EASE };
 }
 
-// Where the radio strip sits: the top for notes on the arena, top on the pick (the DOSE handle, FLUSH and glove sit at the bottom) and low for the door.
-export const stripSlot = (n) => n.id === "door" ? "low" : "top";
+// Where the radio strip sits: the top for notes on the arena, a slim row tucked under the HUD on the pick (silent; it leaves DOSE's marquee clear, and the handle, FLUSH and glove sit at the bottom) and low for the door.
+export const stripSlot = (n) => n.id === "door" ? "low" : n.id === "pick" ? "slim" : "top";
 
 let styled = false;
 function ensureCss() {

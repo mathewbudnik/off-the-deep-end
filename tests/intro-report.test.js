@@ -17,7 +17,7 @@ test("the report says exactly what the design fixed", () => {
   assert.equal(REPORT.button, "TAKE TODAY'S DIVE");
 });
 
-test("the model fills the diver, deck and doses", () => {
+test("the model fills the diver and deck", () => {
   const m = introReportModel({ subject: "6153", dive: 12, reachedDeck: 6, picks: 1 });
   assert.equal(m.diver, "DIVER 6153 · JOB 012");
   assert.deepEqual(m.lines, ["Reached: deck 6", "Signal: lost", "Items taken: 1"]);

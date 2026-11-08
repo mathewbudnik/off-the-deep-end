@@ -18,14 +18,15 @@ class Element extends EventTarget {
   getAttribute(k) { return this.attrs.get(k) ?? null; }
   all(pred) { return this.children.flatMap((c) => [...(pred(c) ? [c] : []), ...c.all(pred)]); }
 }
-function setup(t, key = "2026-10-27", opts) {
+function setup(t, key = "2026-10-27", opts, tweak) {
   const prev = Object.getOwnPropertyDescriptor(globalThis, "document");
   const head = new Element("head");
   const document = { head, getElementById: () => null, createElement: (tag) => new Element(tag), createElementNS: (_ns, tag) => new Element(tag) };
   Object.defineProperty(globalThis, "document", { configurable: true, value: document, writable: true });
   t.after(() => { if (prev) Object.defineProperty(globalThis, "document", prev); else delete globalThis.document; });
   const root = new Element("main"), taps = [];
-  const view = showBriefing(root, buildDay(key), () => taps.push(1), opts);
+  const day = buildDay(key); tweak?.(day);
+  const view = showBriefing(root, day, () => taps.push(1), opts);
   t.after(() => view.destroy());
   return { root, taps, view };
 }
@@ -102,7 +103,7 @@ test("gunLine after the first dive gives today's GUN_LINE text", () => {
 });
 
 test("the first dive's Gun of the Day card uses the plain line", (t) => {
-  const { root } = setup(t, "2026-10-27", { firstDive: true });
-  const weapon = buildDay("2026-10-27").weapon;
-  assert.ok(root.textContent.includes(gunLine(weapon, { firstDive: true })), "plain line on card");
+  const card = (firstDive) => setup(t, "2026-10-27", { firstDive }, (day) => { day.weapon = "rifle"; }).root.textContent;
+  assert.ok(card(true).includes("Fast shots. Stronger at long range."), "plain line on the first dive");
+  assert.ok(card(false).includes(GUN_LINE.rifle), "numeric line otherwise");
 });

@@ -56,7 +56,7 @@ test("pageshow with persisted removes the overlay; a fresh pageshow does not", (
 test("if navigation never happens the overlay is removed after a grace period", () => {
   const doc = fakeDoc(), win = fakeWin();
   cutTo(() => {}, { doc, win, ms: 250, reduced: false });
-  assert.ok(win.timers.some((t) => t.ms > 250));
+  assert.ok(win.timers.some((t) => t.ms === 250 + 7000), "7 s grace after the cut");
   win.timers.find((t) => t.ms > 250).fn();
   assert.equal(doc.kids.length, 0);
 });

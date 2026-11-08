@@ -156,7 +156,7 @@ export function showHome(root, model, h = {}) {
     }
     place(diver(h.weapon ?? "dart"), { x: 143, y: 416, w: 104, h: 104 });
     const con = el("div", "hm-crt", null, `${crt};font-size:18px;line-height:19px;color:${CRT}`);
-    con.append(`> DIVE ${pad3(m.dive)} · ${m.dateLabel}`, el("br"), "> STRAIN: ACTIVE", el("br"), "> ATTEMPTS LEFT: 1 ", el("span", "hm-cursor"), el("br"), "> JOB: BRING BACK DR. VEY");
+    con.append(`> DIVE ${pad3(m.dive)} · ${m.dateLabel}`, el("br"), "> STRAIN: ACTIVE", el("br"), "> ATTEMPTS LEFT: 1 ", el("span", "hm-cursor"), el("br"), JOB_LINE);
     place(con, { x: 22, y: 730, w: 190 });
     place(el("div", "", "TODAY'S DIVE", `${stencil};text-align:center;font-size:13px;letter-spacing:.1em;color:#F4E04D`), { x: 226, y: 676, w: 156 });
     const dive = el("button", "hm-dive", "DIVE", stencil);
@@ -175,6 +175,7 @@ export function showHome(root, model, h = {}) {
     if (h.onTransmit) bindTransmit(tx, h.onTransmit);
     con.append(`> DIVE ${pad3(m.file?.dive ?? m.dive)} FILED`, el("br"), `> ${m.outcomeLine}`, el("br"), "> ");
     if (m.file) con.appendChild(tx);
+    con.append(el("br"), JOB_LINE);
     place(con, { x: 22, y: 730, w: 184 });
     if (m.file) {
       const f = m.file;
@@ -192,4 +193,5 @@ export function showHome(root, model, h = {}) {
   return { destroy() { clearInterval(timer); globalThis.document?.removeEventListener?.("visibilitychange", onWake); globalThis.window?.removeEventListener?.("focus", onWake); scene.destroy(); } };
 }
 
+const JOB_LINE = "> JOB: BRING BACK DR. VEY";
 const pad3 = (n) => String(n ?? 0).padStart(3, "0");

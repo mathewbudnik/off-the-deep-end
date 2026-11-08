@@ -1,4 +1,4 @@
-// Practice tank: unranked dives on random seeds, opened after today's real dive. A practice key is a calendar date
+// Practice tank: unranked dives on random seeds, opened after today's real dive, and before a new player's first ranked dive. A practice key is a calendar date
 // from 2001-2019, before any daily dive, so it is never today's or tomorrow's specimen.
 const FROM = Date.UTC(2001, 0, 1), TO = Date.UTC(2019, 11, 31);
 const DAY = 86400000;

@@ -38,7 +38,7 @@ test("vey's lines are exact", () => {
     dash: "tap the right side of the screen to dash. you can't be hurt while dashing, so use it to get out of trouble.",
     hearts: "your hearts are in the top left. getting hit costs hearts. lose all five and the dive is over.",
     pod: "that's a supply pod. swim into it to open it.",
-    pick: "this is the dispensary. pull the handle down and hold it until the containers open. tap an item to read it, then tap it again to take it.",
+    pick: "",
     tryit: "your item is working now. try it out on these.",
     descent: "",
     door: "that hatch leads down to the lower decks. i'm somewhere below it.",

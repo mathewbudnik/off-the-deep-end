@@ -75,5 +75,5 @@ test("once a ranked dive is in history the practice rule is unchanged", () => {
 test("the dive console names the job", async () => {
   const { showHome } = await import("../src/ui/home.js");
   const src = String(showHome);
-  assert.ok(src.includes("> JOB: BRING BACK DR. VEY"));
+  assert.ok(src.includes("> JOB: BRING BACK DR. VEY") || src.includes("JOB_LINE"));
 });

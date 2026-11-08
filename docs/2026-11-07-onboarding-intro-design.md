@@ -80,7 +80,7 @@ A scripted, unranked dive on the tutorial's own key (`TUTORIAL_KEY`), built on t
 | dash | the first enemy dies; a pack spawns | "tap the right side of the screen to dash. you can't be hurt while dashing, so use it to get out of trouble." |
 | hearts | the player dashes | "your hearts are in the top left. getting hit costs hearts. lose all five and the dive is over." |
 | pod | 4 s later a pod lands | "that's a supply pod. swim into it to open it." |
-| pick | the pod opens the pick screen | "this is the dispensary. pull the handle down and hold it until the containers open. tap an item to read it, then tap it again to take it." (it teaches the DOSE machine; the strip sits at the top so it never covers the handle, FLUSH or the glove) |
+| pick | the pod opens the pick screen | (silent: DOSE's own marquee and step hints teach the machine; the strip shows only its label row and skip, high up, clear of DOSE's marquee, the handle, FLUSH and the glove) |
 | tryit | the pick is taken; three sturdy, slow enemies appear (ends when they die but never before 5 s, and at 12 s at the latest) | "your item is working now. try it out on these." |
 | descent | the try-it ends | A short cut to black (`DESCENT_S`), then deck 1's lower area with the hatch. The intro stops on deck 1: it never shows deck 6, so the real dive keeps its reveal. [C] |
 | door | deck 1 hatch, quiet | "that hatch leads down to the lower decks. i'm somewhere below it." |

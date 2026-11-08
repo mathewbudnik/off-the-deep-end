@@ -12,7 +12,7 @@ import { podOffers } from "./offers.js";
 
 export const TUTORIAL_KEY = "2000-06-01"; // before every daily dive and outside the practice range (2001-2019)
 export const BEATS = ["swim", "enemy", "dash", "hearts", "pod", "pick", "tryit", "descent", "door", "horde", "swarm", "ring", "end"];
-export const DESCENT_S = 2.5, DOOR_S = 3, TRYIT_N = 3, TRYIT_MIN_S = 5, TRYIT_MAX_S = 12, HORDE_STAGE1_S = 8, HORDE_STAGE2_S = 23, HORDE_MAX_S = 35, SWARM_WAVE_S = 3;
+export const DESCENT_S = 1.2, DOOR_S = 3, TRYIT_N = 3, TRYIT_MIN_S = 5, TRYIT_MAX_S = 12, HORDE_STAGE1_S = 8, HORDE_STAGE2_S = 23, HORDE_MAX_S = 35, SWARM_WAVE_S = 3;
 export const HEARTS_FLOOR_HORDE = 3; // through horde and swarm you can't lose more than about half the suit until the ring
 export const DOOR_AT = { x: ARENA.w / 2, y: 300 };
 export const VENT_DX = 90; // the side vents sit this far either side of the door: inside the phone view
@@ -25,7 +25,7 @@ export const VEY_LINES = {
   dash: "tap the right side of the screen to dash. you can't be hurt while dashing, so use it to get out of trouble.", // a tap on the right 40% dashes
   hearts: "your hearts are in the top left. getting hit costs hearts. lose all five and the dive is over.",
   pod: "that's a supply pod. swim into it to open it.",
-  pick: "this is the dispensary. pull the handle down and hold it until the containers open. tap an item to read it, then tap it again to take it.",
+  pick: "", // silent: DOSE's own marquee teaches the machine, and the strip is just its label row
   tryit: "your item is working now. try it out on these.",
   descent: "",
   door: "that hatch leads down to the lower decks. i'm somewhere below it.",

@@ -1,7 +1,7 @@
 // Fade the current screen to black, then navigate. The next page's loader starts black, so the handoff reads as a cut.
 import { PALETTE } from "../render/palette.js";
 
-const GRACE_MS = 2500; // navigation that never lands must not leave the screen black
+const GRACE_MS = 7000; // navigation that never lands must not leave the screen black
 let overlay = null;
 const watched = new WeakSet();
 
