@@ -278,7 +278,7 @@ const toLab = () => { location.href = location.pathname + (sim ? "?sim" : ""); }
 function showReport() {
   const p = lab.getProfile();
   if (practice || boardPractice) return showResult(ui, game.result, { subject: p.subject, signature: p.signature, transmit: false, onBack: toLab });
-  return showResult(ui, game.result, { subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, share: transmit, onReset, onBack: () => { labView = "home"; sync(); },
+  return showResult(ui, game.result, { subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, metBoss: metBoss(), share: transmit, onReset, onBack: () => { labView = "home"; sync(); },
     streakDays: streak(storage.history(), key), ...rankProps() });
 }
 

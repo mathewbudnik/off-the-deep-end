@@ -121,20 +121,20 @@ const NEW_TO_SCIENCE_PCT = 5; // rarity note §3.3
 const sentence = (s) => s[0] + s.slice(1).toLowerCase();
 const strongVs = (layer) => Object.values(ELEMENTS).find((el) => el !== ELEMENTS.KINETIC && calculateDamage(el, layer, 1).isStrong);
 
-// Dr. V's sign-off, one per day (hash of the key): three for a death, three for a clear.
+// Dr. Vey's sign-off, one per day (hash of the key): three for a death, three for a clear.
 const SIGNOFF_LOSS = [
-  "Subject held longer than the last one. Promising. Re-release tomorrow.",
-  "Specimen is still in there. So is our interest. Same time tomorrow.",
-  "Notes taken. Mostly about what not to do. Rest the subject.",
+  "you got further than the last one. try again tomorrow.",
+  "i'm still here. the door's still shut. tomorrow, then.",
+  "don't take it hard. most of them never reach me at all.",
 ];
 const SIGNOFF_CLEAR = [
-  "Subject returned on its own. This was not in the protocol. Double the dose.",
-  "Specimen neutralised. I have stopped pretending this is luck.",
-  "Clean work. Unsettlingly clean. File it before anyone asks questions.",
+  "you made it to the cold lab. i knew you would.",
+  "you broke it. i watched the whole thing.",
+  "that's the one. stay where you are.",
 ];
 
-// opts: { subject, discoveries, table? }. Old saved results (no layersBroken / reactionIds / stats) still read.
-export function reportModel(result, { subject, table = null } = {}) {
+// opts: { subject, discoveries, table?, metBoss? } (metBoss: any saved run has reached the final tier). Old saved results (no layersBroken / reactionIds / stats) still read.
+export function reportModel(result, { subject, table = null, metBoss = false } = {}) {
   const st = result.stats ?? {};
   const [, m, d] = result.key.split("-");
   const layers = BOSS_LAYERS[bossForDay(result.key)];
@@ -147,7 +147,7 @@ export function reportModel(result, { subject, table = null } = {}) {
   const need = !result.cleared && broken < 3 ? strongVs(layers[broken]) : null;
   const at = need && layers[broken].toLowerCase();
   // Not reached: what the first layer falls to (tomorrow's lesson, no blame). Reached with the counter drafted: it held. Else what was missing.
-  const margin = result.cleared ? "all three. textbook." : !need ? "" : !met ? `the ${at} falls to ${need.toLowerCase()}`
+  const margin = result.cleared ? "all three. textbook." : result.tierReached === 1 ? "keep swimming. standing still is how they reach you." : !need ? "" : !met ? `the ${at} falls to ${need.toLowerCase()}`
     : verdicts[broken].by.length ? `the ${at} held` : `needed ${need.toLowerCase()} for the ${at}`;
   const ids = result.reactionIds ?? REACTIONS.filter((r) => (result.reactions ?? []).includes(r.name)).map((r) => r.id);
   const lines = result.cleared ? SIGNOFF_CLEAR : SIGNOFF_LOSS;
@@ -165,6 +165,7 @@ export function reportModel(result, { subject, table = null } = {}) {
       ["Issued weapon", sentence(WEAPON_NAMES[st.weapon] ?? WEAPON_NAMES.dart)],
     ],
     layers: layerRows,
+    layersOnSheet: metBoss || result.tierReached >= FINAL_TIER || !!result.cleared,
     margin,
     mutations: [...result.build],
     levels: st.levels ?? {},
@@ -243,9 +244,9 @@ export const nextLine = (days, ms) => `streak ${days} day${days === 1 ? "" : "s"
 
 // streakDays: the daily streak including today, or null (practice, the come-back-tomorrow view) for no line.
 // reveal: false shows the whole file at once (a returning view of a file already read).
-export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare, streakDays = null, reveal = true, rankLine = null, onClaim = null, recheckMs = 3000 } = {}) {
+export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare, streakDays = null, reveal = true, rankLine = null, onClaim = null, recheckMs = 3000, metBoss = false } = {}) {
   ensureCss();
-  const m = reportModel(result, { subject, discoveries, table });
+  const m = reportModel(result, { subject, discoveries, table, metBoss });
   const scene = createScene(root, { art: "ui/scenes/desk.png", label: "Autopsy report" });
   const sheet = el("div", "rp-sheet");
   sheet.style.overflowY = "auto";
@@ -269,10 +270,11 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   for (const [k, v] of m.fields.filter(([k]) => VERDICT_FIELDS.has(k))) { const r = el("div", "rp-row", null, "font-size:18px"); r.append(el("span", "", k), el("span", "rp-lead"), el("span", "", v)); fields.appendChild(r); }
   verdict.appendChild(fields);
 
-  m.layers.forEach((l, i) => {
+  const layerRow = (l) => el("div", "", `[${l.state === "countered" ? "X" : "  "}] ${l.name} · ${l.state}${l.state === "countered" && l.by.length ? ", " + l.by.join(" + ") : ""}`, "margin-top:2px;white-space:pre");
+  if (m.layersOnSheet) m.layers.forEach((l, i) => {
     const s = step("layer", () => playReelTick((i + 1) / m.layers.length, l.state === "countered"));
     if (i === 0) s.appendChild(el("div", "rp-h", "SPECIMEN LAYERS"));
-    s.appendChild(el("div", "", `[${l.state === "countered" ? "X" : "  "}] ${l.name} · ${l.state}${l.state === "countered" && l.by.length ? ", " + l.by.join(" + ") : ""}`, "margin-top:2px;white-space:pre"));
+    s.appendChild(layerRow(l));
   });
   if (m.margin) step("lesson").appendChild(el("div", "rp-hand", m.margin, "margin-top:8px;text-align:right;font-size:19px;line-height:1.15;transform:rotate(-2deg)"));
 
@@ -309,7 +311,6 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
 
   const close = step("close");
   close.style.marginTop = "auto";
-  close.appendChild(el("div", "rp-hand", m.signoff, "margin-top:6px;font-size:14px;line-height:1.2;transform:rotate(-1deg)"));
   let alive = true, recheck = null;
   if (rankLine) { // filled in when the board answers; the empty line holds its place, nothing waits on it
     const slot = el("div", "rp-rank", null, "margin-top:8px;min-height:16px;font-size:12px;line-height:1.3");
@@ -348,6 +349,11 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     a.appendChild(t);
     file.appendChild(a);
   }
+  if (!m.layersOnSheet) { // the layers a newcomer has not yet met: listed here, same text
+    file.appendChild(el("div", "rp-h", "SPECIMEN LAYERS"));
+    for (const l of m.layers) file.appendChild(layerRow(l));
+  }
+  file.appendChild(el("div", "rp-hand", m.signoff, "margin-top:10px;font-size:14px;line-height:1.2;transform:rotate(-1deg)"));
   close.appendChild(file);
 
   const acts = el("div", "", null, "padding-top:8px;display:flex;gap:10px;align-items:center");
