@@ -15,15 +15,22 @@
 - Node `export PATH="$HOME/.nvm/versions/node/v24.14.0/bin:$PATH"`; `node --test` with exactly one allowed baseline failure (`tests/main-board.test.js` "main: a ticket that answers after 10 s of the run is ignored"); benchmark (`node -e 'import("./src/harness.js").then(({simulateRun})=>{let t=0,k=0;for(const s of [1,2,3,5,7,11,13,17,19,23]){const r=simulateRun("2026-10-27","synergy",s);if(r.tierReached>=3)t++;k+=r.kills}console.log(t+"/10 tier3+, kills "+k)})'`) prints 10/10.
 - Nothing may change a daily run: every change is on `TUTORIAL_KEY`, behind `world.intro`, or behind an option that defaults to today's behaviour.
 - Determinism: no `Math.random` / `Date` in the script.
-- No invented player-facing or screen-reader text. Vey's lines, exact (Mathew approved the three new ones):
-  - swim `left side to swim. take it slow. nothing down here is in a hurry.` · enemy `your gun aims itself. don't stop moving.` · dash `tap the right side to dash. nothing can touch you mid-dash.` · hearts `the suit takes five hits. those are the hearts, top left.` · pod `supply pod. swim into it.` · pick `the dispensary stocked these for you. hold one to read it.` (all unchanged)
-  - **tryit** `it'll take a moment. try it on these.` (new)
-  - descent `""` · door `deck 6. the cold lab. i'm behind this door.` (unchanged)
-  - **horde** `they heard the door.` (new; stage 1)
-  - **swarm** `that's not all of them.` (new; stage 2)
-  - **ring** `""` (stage 3) · end `""` (the death is silent)
+- No invented player-facing or screen-reader text. Vey's lines, exact (the owner's current lines, as in `VEY_LINES`):
+  - swim `drag on the left side of the screen to swim. try it now.`
+  - enemy `something's coming. your gun shoots the closest enemy on its own, so just keep moving.`
+  - dash `tap the right side of the screen to dash. you can't be hurt while dashing, so use it to get out of trouble.`
+  - hearts `your hearts are in the top left. getting hit costs hearts. lose all five and the dive is over.`
+  - pod `that's a supply pod. swim into it to open it.`
+  - pick `pick one item. you keep it for the whole dive. hold a card to read what it does.`
+  - tryit `your item is working now. try it out on these.`
+  - descent `""`
+  - door `this is deck 6, the bottom of the station. i'm behind that door.`
+  - horde `they're coming through the door. keep moving and fight back.`
+  - swarm `more are coming from the vents. hold on as long as you can.`
+  - ring `""`
+  - end `""` (the death is silent)
 - The new beats order: `BEATS = ["swim", "enemy", "dash", "hearts", "pod", "pick", "tryit", "descent", "door", "horde", "swarm", "ring", "end"]`.
-- During fight beats the radio strip (and the skip inside it) sits in the top slot, never at the bottom where players tap to dash; only the door, end and pick beats use the low/pick slots (as today).
+- During fight beats the radio strip (and the skip inside it) sits in the top slot, never at the bottom where players tap to dash; only the door and pick beats use the low/pick slots (the silent end stays in the top slot) (as today).
 
 ## Review Focus
 

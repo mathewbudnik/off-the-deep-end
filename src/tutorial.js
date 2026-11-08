@@ -51,7 +51,7 @@ const clampX = (x) => Math.min(ARENA.w - 20, Math.max(20, x)), clampY = (y) => M
 // A swarmer placed at an exact spot (spawnEnemy puts it off-screen; the tutorial wants it seen).
 function place(world, dx, dy, speedMult = 1, hpMult = 1) {
   const e = spawnEnemy(world, "swarmer", hpMult, 1, 0, 0.5), p = world.player;
-  e.x = clampX(p.x + dx); e.y = clampY(p.y + dy); e.speedMult = speedMult;
+  e.x = clampX(p.x + (dx > 0 && p.x + dx > ARENA.w - 20 ? -dx : dx)); e.y = clampY(p.y + dy); e.speedMult = speedMult;
   return e;
 }
 // Three from the edge of view, slow and sturdy enough to read the note and dash before the gun clears them.
@@ -141,6 +141,7 @@ export function tutorialTick(tut, game, dt) {
       if (tut.t < DESCENT_S) return tut;
       w.artTier = 6; w.introDoor = { ...DOOR_AT };
       p.x = ARENA.w / 2; p.y = 420;
+      if (p.hp > 0 && p.hp < HEARTS_FLOOR_HORDE) p.hp = HEARTS_FLOOR_HORDE; // the door opens on at least three hearts, no silent refill later
       return enter(tut, "door", { reachedDeck: 6 });
     case "door":
       if (tut.t < DOOR_S) return tut;

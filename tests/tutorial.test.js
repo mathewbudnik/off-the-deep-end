@@ -148,6 +148,41 @@ function toTryit() {
 }
 const toHorde = (s) => { until(s, "door", idle); until(s, "horde", idle); return s; };
 
+// Plays to the pod pick with the diver parked at x (the pack and try-it enemies are placed relative to the diver).
+function atWall(x, stopAt) {
+  const s = begin(), w = s.game.world;
+  until(s, "enemy", { mx: 1, my: 0, dash: false });
+  w.player.x = x;
+  until(s, "dash", idle);
+  if (stopAt === "dash") return s;
+  frame(s, { mx: 0, my: 0, dash: true });
+  until(s, "pod", idle);
+  for (let i = 0; i < 10 / DT && s.tut.beat === "pod"; i++) {
+    const p = w.player, d = w.pod ? Math.hypot(w.pod.x - p.x, w.pod.y - p.y) || 1 : 1;
+    frame(s, w.pod ? { mx: (w.pod.x - p.x) / d, my: (w.pod.y - p.y) / d, dash: false } : idle);
+  }
+  w.player.x = x;
+  s.game.takePick(w.pendingPick.offers[0]);
+  frame(s);
+  return s;
+}
+test("the dash-beat and try-it enemies never spawn on the diver, even at a wall", () => {
+  for (const x of [ARENA.w - 5, 5]) for (const beat of ["dash", "tryit"]) {
+    const s = atWall(x, beat), w = s.game.world, p = w.player;
+    assert.equal(s.tut.beat, beat);
+    assert.ok(w.enemies.length > 0);
+    for (const e of w.enemies) assert.ok(Math.hypot(e.x - p.x, e.y - p.y) >= 60, `${beat} at x=${x}: enemy ${Math.round(Math.hypot(e.x - p.x, e.y - p.y))} away`);
+  }
+});
+
+test("a diver arriving on deck 6 with two hearts has three before the door opens", () => {
+  const s = toDescent(), w = s.game.world;
+  w.hold = true; w.player.hp = 2;
+  run(s, DESCENT_S + 0.2);
+  assert.equal(s.tut.beat, "door");
+  assert.equal(w.player.hp, HEARTS_FLOOR_HORDE);
+});
+
 test("the pod lands on a quiet field", () => {
   const s = begin(), w = s.game.world;
   until(s, "enemy", { mx: 1, my: 0, dash: false });

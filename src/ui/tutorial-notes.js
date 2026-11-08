@@ -32,7 +32,7 @@ export function placeNote(prev, n, pos) {
 }
 
 // Where the radio strip sits: the top for notes on the arena, low on the pick screen (clear of the cards and the build strip) and low for the door and the end.
-export const stripSlot = (n) => n.id === "pick" ? "pick" : n.id === "door" || n.id === "end" ? "low" : "top";
+export const stripSlot = (n) => n.id === "pick" ? "pick" : n.id === "door" ? "low" : "top";
 
 let styled = false;
 function ensureCss() {

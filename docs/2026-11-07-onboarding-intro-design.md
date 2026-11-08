@@ -99,7 +99,7 @@ The tank's current "reel" beat (the 3-card reel after a floor) is dropped from t
   3. **Ring (23 s on):** the closing ring spawns and waves continue.
 - The suit holds at 3 hearts through stages 1 and 2 (it is 2 before the horde), so a diver who freezes lives about 20 s or more. The floor is lifted at the ring.
 - **It always ends in death.** The ring and escalation end it, and a backstop kills any diver still alive at 35 s. [C]
-- Vey speaks once per stage (see the table), says nothing in the ring, and ends with her last line.
+- Vey speaks once per stage (see the table), says nothing in the ring, and the death is silent.
 
 **Skip** is on screen for the whole intro and jumps straight to the lab report. [M]
 

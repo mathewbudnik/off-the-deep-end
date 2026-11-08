@@ -249,7 +249,7 @@ export const PULSE_MS = 5000;
 export const AUTO_MS = 8000;
 export const LONG_PRESS_MS = 450;
 // A tap may choose once the cards are revealed and holdMs has passed since (holdMs 0: at once).
-export const canChoose = ({ revealing, sinceReveal, holdMs }) => !revealing && sinceReveal >= holdMs;
+export const canChoose = ({ revealing, sinceReveal, holdMs }) => !revealing && (holdMs <= 0 || sinceReveal >= holdMs);
 
 // One reel for every pick (opening draft, between floors, endless reward). Cards spin, lock left to right, one tap picks.
 // The middle card pulses PULSE_MS after the last lock and is auto-picked at AUTO_MS (unless autoPick is false: the opening draft must not spend the day's attempt without a tap).
