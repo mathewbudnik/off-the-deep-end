@@ -1,3 +1,4 @@
+import * as M from "./dmath.js";
 // Progression: XP curve, automatic player levels, and per-level stat bonuses.
 //
 // xpForLevel(L) is the total XP needed to *reach* level L. Level 1 is the
@@ -8,7 +9,7 @@ const MAX_LEVEL = 200;
 
 // Total XP needed to reach `level`.
 export function xpForLevel(level) {
-  return Math.round(20 * level ** 1.5);
+  return Math.round(20 * M.pow(level, 1.5));
 }
 
 // Highest level whose threshold is at or below `xp`. Level 1 needs 0 XP.

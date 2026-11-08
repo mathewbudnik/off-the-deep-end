@@ -7,6 +7,7 @@
 import { rngFor } from "./rng.js";
 import { pickType, isBossTier } from "./waves.js";
 import { ARENA } from "./world.js";
+import * as M from "./dmath.js";
 
 // first/every: seconds of floor time. near: never closer than this to the diver; reach: how far across and down the view a grate may sit
 // (inside the nominal 225 x 400 phone view, so it is seen; literal because world.js imports this module). edge: kept clear of the walls. spread: the pack climbs out within this of the grate centre.
@@ -22,9 +23,9 @@ export function gratePoint(world, rng) {
     const x = Math.floor((p.x + (rng() * 2 - 1) * GRATE.reach.x) / TILE) * TILE + TILE / 2;
     const y = Math.floor((p.y + (rng() * 2 - 1) * GRATE.reach.y) / TILE) * TILE + TILE / 2;
     if (x < GRATE.edge || x > ARENA.w - GRATE.edge || y < GRATE.edge || y > ARENA.h - GRATE.edge) continue;
-    if (Math.hypot(x - p.x, y - p.y) < GRATE.near) continue;
-    if (world.props.some((q) => q.hp > 0 && Math.hypot(x - q.x, y - q.y) < q.r + 12)) continue;
-    if (world.pod && Math.hypot(x - world.pod.x, y - world.pod.y) < 40) continue;
+    if (M.hypot(x - p.x, y - p.y) < GRATE.near) continue;
+    if (world.props.some((q) => q.hp > 0 && M.hypot(x - q.x, y - q.y) < q.r + 12)) continue;
+    if (world.pod && M.hypot(x - world.pod.x, y - world.pod.y) < 40) continue;
     return { x, y };
   }
   return null;
@@ -41,7 +42,7 @@ export function tickGrates(world, dt, spawn) {
     g.types.forEach((type, i) => {
       if (world.enemies.length + (world.vip ? 1 : 0) >= world.cap) return;
       const e = spawn(type), a = (i / g.types.length) * Math.PI * 2 + g.turn;
-      e.x = g.x + Math.cos(a) * GRATE.spread; e.y = g.y + Math.sin(a) * GRATE.spread;
+      e.x = g.x + M.cos(a) * GRATE.spread; e.y = g.y + M.sin(a) * GRATE.spread;
       e.stunT = GRATE.emerge; // climbing out: a beat to react before it moves
     });
     world.holes.push({ x: g.x, y: g.y, at: world.t });

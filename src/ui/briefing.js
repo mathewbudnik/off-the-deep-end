@@ -8,7 +8,7 @@ import { bossForDay } from "../bosses.js";
 import { PALETTE } from "../render/palette.js";
 import { STRAIN_NAMES } from "./result.js";
 import { ensureStyle, h } from "./lab.js";
-import { WEAPON_NAMES, SHOTGUN_FALLOFF, RIFLE_FALLOFF } from "../shots.js";
+import { WEAPONS, WEAPON_NAMES, SHOTGUN_FALLOFF, RIFLE_FALLOFF } from "../shots.js";
 import { getSheet } from "../render/assets.js";
 
 export { diveNumber };
@@ -55,8 +55,8 @@ const CSS = `
 
 // The range guns state their real range numbers (cycle 2: shots.js rangeMult).
 const near = (f) => `x${f.at[0]} up close, x${f.at[1]} far`;
-export const GUN_LINE = { pistol: "Slow, heavy plasma bolts", rifle: `A fast stream: ${near(RIFLE_FALLOFF)}`, shotgun: `Six pellets: ${near(SHOTGUN_FALLOFF)}`, dart: "Steady darts" };
-const GUN_SPRITE = { pistol: "hero/hero_weapon_plasma_pistol", rifle: "hero/hero_weapon_plasma_rifle", shotgun: "hero/hero_weapon_trench_shotgun", dart: "hero/hero_weapon_dartgun" };
+export const GUN_LINE = { pistol: "Slow, heavy plasma bolts", rifle: `A fast stream: ${near(RIFLE_FALLOFF)}`, shotgun: `Six pellets: ${near(SHOTGUN_FALLOFF)}`, sniper: `One heavy round per bolt, through ${WEAPONS.sniper.pierce} foe`, dart: "Steady darts" };
+const GUN_SPRITE = { pistol: "hero/hero_weapon_plasma_pistol", rifle: "hero/hero_weapon_plasma_rifle", shotgun: "hero/hero_weapon_trench_shotgun", sniper: "hero/hero_weapon_bolt_sniper", dart: "hero/hero_weapon_dartgun" };
 
 // The diver holding the Gun of the Day (menu pose), else the first idle frame, as a scaled CSS sprite (blank until the sheet loads).
 function heroFrame(weapon) {

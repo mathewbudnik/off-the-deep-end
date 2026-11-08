@@ -232,7 +232,10 @@ function signature(strokes) {
   return box;
 }
 
-// opts: { subject, signature, discoveries, table, onShare, onBack, onReset, transmit = true, share = defaultShare }
+// opts: { subject, signature, discoveries, table, onShare, onBack, onReset, transmit = true, share = defaultShare, rankLine, onClaim }
+// rankLine: a promise of { text, top, guest } (ui/board.js resultRankLine) for the daily board's line; absent with the board off.
+// The line is re-read once after recheckMs (r.recheck), so a verdict that arrives late still shows.
+// onClaim(done): a guest's "Claim a name" button; the caller opens the claim sheet and calls done() after a successful claim.
 // The line that closes the file (cycle 8; Wordle's result card shows the streak and the time to the next puzzle). UI clock only.
 export const REVEAL_SECONDS = 0.6; // between steps of the file when the player doesn't tap
 const VERDICT_FIELDS = new Set(["Lab depth", "Outcome"]); // on the first step; every other field folds into the full file
@@ -240,7 +243,7 @@ export const nextLine = (days, ms) => `streak ${days} day${days === 1 ? "" : "s"
 
 // streakDays: the daily streak including today, or null (practice, the come-back-tomorrow view) for no line.
 // reveal: false shows the whole file at once (a returning view of a file already read).
-export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare, streakDays = null, reveal = true } = {}) {
+export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare, streakDays = null, reveal = true, rankLine = null, onClaim = null, recheckMs = 3000 } = {}) {
   ensureCss();
   const m = reportModel(result, { subject, discoveries, table });
   const scene = createScene(root, { art: "ui/scenes/desk.png", label: "Autopsy report" });
@@ -307,6 +310,23 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   const close = step("close");
   close.style.marginTop = "auto";
   close.appendChild(el("div", "rp-hand", m.signoff, "margin-top:6px;font-size:14px;line-height:1.2;transform:rotate(-1deg)"));
+  let alive = true, recheck = null;
+  if (rankLine) { // filled in when the board answers; the empty line holds its place, nothing waits on it
+    const slot = el("div", "rp-rank", null, "margin-top:8px;min-height:16px;font-size:12px;line-height:1.3");
+    close.appendChild(slot);
+    Promise.resolve(rankLine).then((r) => {
+      if (!alive || !r) return;
+      const first = el("div", "", r.text);
+      slot.appendChild(first);
+      if (r.recheck) recheck = setTimeout(() => { if (alive) first.textContent = r.recheck(); }, recheckMs);
+      if (r.top) slot.appendChild(el("div", "", r.top, "color:#6B6480"));
+      if (r.guest && onClaim) {
+        const b = el("button", "rp-act", "Claim a name", "flex:none;height:44px;padding:0 12px;margin-top:4px;border:2px dashed #6B6480;color:#4A4360;font-family:'Special Elite',monospace;font-size:12px");
+        b.addEventListener("click", () => onClaim(() => b.remove()));
+        slot.appendChild(b);
+      }
+    }).catch(() => {});
+  }
   let tick = null;
   if (streakDays != null) {
     const next = el("div", "rp-next", nextLine(streakDays, msUntilNextDay(new Date())), `margin-top:8px;font-size:12px;letter-spacing:.06em;color:${INK.green}`);
@@ -367,5 +387,5 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   // The clip and the red pen sit above the paper.
   const topArt = el("div", "", null, "pointer-events:none;background:url(assets/ui/scenes/desk_top.png) 0 0/390px 844px no-repeat;image-rendering:pixelated");
   scene.place(topArt, { x: 0, y: 0, w: 390, h: 844 });
-  return { destroy: () => { clearInterval(tick); clearTimeout(timer); scene.destroy(); } };
+  return { destroy: () => { alive = false; clearTimeout(recheck); clearInterval(tick); clearTimeout(timer); scene.destroy(); } };
 }

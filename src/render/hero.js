@@ -5,6 +5,7 @@ import { HURT_IFRAMES } from "../world.js";
 import { PALETTE } from "./palette.js";
 import { getSheet, drawSprite, drawTinted } from "./assets.js";
 import { frameAt, heroAnim } from "./anim.js";
+import { boltWindow } from "../shots.js";
 
 export const SLOT_ORDER = ["back", "base", "legs", "armL", "aura", "armR", "helmet"];
 const SLOTS = SLOT_ORDER.filter((s) => s !== "base");
@@ -20,7 +21,7 @@ const SHOT_WINDOW = 0.1;
 // These artwork coordinates exclude transparent padding; update them if the art is replaced.
 const GUN_TIP = [22, 12], SPARK_LEAD = [4, 8];
 // Standing sheets with the Gun of the Day drawn in the hands: the muzzle pixel per gun (all frames), so no separate gun is drawn while idle.
-const STAND_MUZZLE = { pistol: [56, 47], rifle: [56, 52], shotgun: [56, 50] };
+const STAND_MUZZLE = { pistol: [56, 47], rifle: [56, 52], shotgun: [56, 50], sniper: [76, 47] };
 
 // Art-spec 4.3 slot per augment.
 export const AUGMENT_SLOTS = {
@@ -33,6 +34,8 @@ export const AUGMENT_SLOTS = {
   "meltdown-core": "aura",
   "beefcake-gland": "back",
   "fizzy-legs": "legs",
+  "rewind-rift": "legs", // art hook hero/piece_rewind-rift: a cracked clock dial strapped to a boot
+  "bloodrush": "aura", // art hook hero/piece_bloodrush: red streaks off the shoulders
   "daisy-zapper": "armR",
   "needle-nose": "helmet",
   "boing-bullets": "armR",
@@ -134,42 +137,82 @@ function shotFlash(world) {
 }
 
 // Muzzle spark with its leading edge at (muzzleX, muzzleY) in the current transform.
-function drawSpark(ctx, muzzleX, muzzleY) {
+function drawSpark(ctx, muzzleX, muzzleY, size = 1) {
   const sparkName = "hero/hero_muzzle_spark", spark = getSheet(sparkName);
   if (spark) {
-    const scale = Math.min(0.75, 12 / spark.frameW, 12 / spark.frameH);
+    const scale = Math.min(0.75, 12 / spark.frameW, 12 / spark.frameH) * size; // size 2: the sniper's bigger flash
     drawSprite(ctx, sparkName, 0,
       muzzleX - (SPARK_LEAD[0] - spark.anchor[0]) * 0.5 * scale,
       muzzleY - (SPARK_LEAD[1] - spark.anchor[1]) * 0.5 * scale, { scale });
   }
   else {
-    ctx.translate(muzzleX, muzzleY);
+    ctx.translate(muzzleX, muzzleY); ctx.scale(size, size);
     ctx.fillStyle = PALETTE.hope.peach; ctx.fillRect(0, -1, 4, 2);
     ctx.fillStyle = PALETTE.hero.glint; ctx.fillRect(1, -2, 2, 4);
   }
+}
+
+// The scope's aim line to the locked target (rotated gun space, +x along the aim): faint while the bolt cycles, brightening
+// as the next round readies, so you can read when the shot comes (Nuclear Throne's sniper laser).
+function drawScopeLine(ctx, world, x, y, muzzleX, muzzleY, ready) {
+  const t = world.enemies?.find((e) => e.id === world.aimId);
+  if (!t) return;
+  const d = Math.hypot(t.x - x, t.y - y) - muzzleX;
+  if (!(d > 0)) return;
+  ctx.save();
+  ctx.globalAlpha = 0.12 + 0.43 * ready; ctx.fillStyle = PALETTE.hero.hi; // the hero's colour: yellow is for enemy wind-ups
+  ctx.fillRect(muzzleX, muzzleY - 0.25, d, 0.5);
+  ctx.restore();
+}
+
+// The bolt sniper's beat (shots.js boltWindow): bolt 0..1 through the cycle after a shot (null outside it), and ready 0..1 over
+// the last stretch before the next round, which brightens the scope line. Drawing only.
+export function sniperBeat(world) {
+  const spec = world.shotSpec, interval = 1 / ((world.stats?.fireRate ?? 3) * (spec?.rateMult ?? 1)), win = boltWindow(spec, interval);
+  if (!win) return null;
+  const age = world.t - world.lastShotT;
+  const bolt = age >= win.at && age < win.at + win.dur ? (age - win.at) / win.dur : null;
+  const ready = !Number.isFinite(age) ? 1 : Math.min(1, Math.max(0, (age - (win.at + win.dur)) / Math.max(0.01, interval - win.at - win.dur)));
+  return { bolt, ready };
+}
+
+// Placeholder bolt sniper until hero/hero_weapon_bolt_sniper is delivered (docs/2026-11-08-art-brief-bolt-sniper.md): long barrel,
+// scope on top, a bolt handle that lifts and slides back during the cycle. About 18 units long (the art's 36 px span); muzzle at (17, -0.5).
+function drawSniperPlaceholder(ctx, bolt) {
+  ctx.fillStyle = PALETTE.world.abyss; ctx.fillRect(-2, -2, 19, 3.5); // outline
+  ctx.fillStyle = PALETTE.hero.shade; ctx.fillRect(-1.5, -1.5, 4.5, 2.5); // stock
+  ctx.fillStyle = PALETTE.hero.main; ctx.fillRect(3, -1, 13.5, 1.5); // barrel
+  ctx.fillStyle = PALETTE.world.abyss; ctx.fillRect(3, -3.5, 6, 1.5); // scope
+  ctx.fillStyle = PALETTE.hero.glint; ctx.fillRect(8.5, -3.5, 0.5, 1); // scope lens
+  const k = bolt == null ? 0 : Math.sin(bolt * Math.PI);
+  ctx.fillStyle = PALETTE.hope.peach; ctx.fillRect(2 - 2 * k, 0.5 + Math.min(1, 2 * k), 1, 1); // bolt handle
 }
 
 function drawWeapon(ctx, world, x, y, flip) {
   const { flash, recoil } = shotFlash(world);
   const held = world.shotSpec?.gun, gunName = held && getSheet(held.sprite) ? held.sprite : "hero/hero_weapon_dartgun", gun = getSheet(gunName);
   const tip = gunName === held?.sprite ? held.tip : GUN_TIP; // the Gun of the Day's muzzle, else the dartgun's
+  const beat = sniperBeat(world), placeholder = beat && gunName !== held.sprite; // a bolt gun whose art isn't in yet
   // Bound the optional art to a small hand-held silhouette at every viewport scale.
-  const scale = gun ? Math.min(1, 28 / gun.frameW, 24 / gun.frameH) : 1;
-  const muzzleX = gun ? (tip[0] - gun.anchor[0]) * 0.5 * scale : 12;
-  const muzzleY = gun ? (tip[1] - gun.anchor[1]) * 0.5 * scale : 0;
+  const span = held?.span ?? 28, scale = gun ? Math.min(1, span / gun.frameW, 24 / gun.frameH) : 1;
+  const muzzleX = placeholder ? 17 : gun ? (tip[0] - gun.anchor[0]) * 0.5 * scale : 12;
+  const muzzleY = placeholder ? -0.5 : gun ? (tip[1] - gun.anchor[1]) * 0.5 * scale : 0;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(Math.atan2(world.facing[1], world.facing[0]));
   if (flip) ctx.scale(1, -1); // Keep the grip below the barrel on the left, without reversing aim.
-  ctx.translate(-recoil, 0);
-  if (gun) drawSprite(ctx, gunName, 0, 0, 0, { scale });
+  if (beat) drawScopeLine(ctx, world, x, y, muzzleX, muzzleY, beat.ready);
+  ctx.translate(-recoil * (beat ? 2.5 : 1), 0); // the sniper kicks harder
+  // Bolt art: frame 0 at rest, frames 1.. play through the bolt cycle.
+  if (placeholder) drawSniperPlaceholder(ctx, beat.bolt);
+  else if (gun) drawSprite(ctx, gunName, beat?.bolt != null && gun.frames > 1 ? 1 + Math.min(gun.frames - 2, Math.floor(beat.bolt * (gun.frames - 1))) : 0, 0, 0, { scale });
   else {
     ctx.fillStyle = PALETTE.world.abyss; ctx.fillRect(-2, -3, 14, 8);
     ctx.fillStyle = PALETTE.hero.hi; ctx.fillRect(0, -2, 12, 3);
     ctx.fillStyle = PALETTE.hero.shade; ctx.fillRect(0, 1, 7, 3);
     ctx.fillStyle = PALETTE.hero.main; ctx.fillRect(-1, 1, 3, 4);
   }
-  if (flash) drawSpark(ctx, muzzleX, muzzleY);
+  if (flash) drawSpark(ctx, muzzleX, muzzleY, beat ? 2 : 1);
   ctx.restore();
 }
 

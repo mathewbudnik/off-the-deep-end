@@ -1,0 +1,18 @@
+name = "daily-lab-board"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+# Pages origin allowed by CORS. Mathew sets this to the real site origin.
+ORIGIN = "https://example.pages.dev"
+REPLAY_PROVEN = "false"
+# The live sim version; the promote workflow fills it per deploy.
+SIM_VERSION = ""
+
+# ADMIN_TOKEN is a secret: `wrangler secret put ADMIN_TOKEN` (never put it here).
+
+[[d1_databases]]
+binding = "DB"
+database_name = "daily-lab-board"
+# Placeholder: paste the id printed by `wrangler d1 create daily-lab-board`.
+database_id = "00000000-0000-0000-0000-000000000000"

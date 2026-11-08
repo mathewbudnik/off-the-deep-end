@@ -7,6 +7,9 @@ import { landPod, endlessPod } from "./pods.js";
 import { podOffers } from "./offers.js";
 import { CHALLENGE_TYPES, CHALLENGE_DEFS, challengeSchedule, startChallenge } from "./challenges.js";
 import { applyDamage } from "./combat.js";
+import { BOSS_LAYERS, setBossOverride } from "./bosses.js";
+import { WEAPONS, WEAPON_NAMES } from "./shots.js";
+import { STRAIN_NAMES } from "./ui/result.js";
 
 export const DEV_PRESETS = ["Empty", "Stage 1", "Stage 2", "Stage 3", "All mythics L3"];
 // Spread over every body slot (helmet, armR, back, legs, armL, aura), so hero pieces show on several parts. Stage N = the first 3 / 5 / 8.
@@ -24,7 +27,10 @@ export function setGod(world, on) {
 }
 
 // The Play button: release the run, jump to the start tier (9 = endless, as after a real final clear), optionally god mode.
-export function devStart(game, { build, tier = 1, god = false }) {
+// boss / weapon (optional) replace the day's; the rest of the seed stays the day's.
+export function devStart(game, { build, tier = 1, god = false, boss = null, weapon = null }) {
+  setBossOverride(boss);
+  if (weapon) game.day.weapon = weapon;
   game.dive();
   game.release(null);
   const w = game.world;
@@ -110,12 +116,14 @@ export function showDevKit(root, { game, sync, startLoop, onReset, toggleMeter }
 
   const tier = sel([...Array(8).keys()].map((i) => [i + 1, String(i + 1)]).concat([[9, "Endless"]]), "1");
   const type = sel(CHALLENGE_TYPES.map((t) => [t, CHALLENGE_DEFS[t].label]), CHALLENGE_TYPES[0]);
+  const boss = sel([["", "Day's boss"], ...Object.keys(BOSS_LAYERS).map((id) => [id, STRAIN_NAMES[id]])], "");
+  const gun = sel([["", "Day's gun"], ...Object.keys(WEAPONS).map((id) => [id, WEAPON_NAMES[id]])], "");
   const god = h("input");
   god.type = "checkbox";
   god.onchange = () => { if (world()) setGod(world(), god.checked); };
   const play = btn("Play", () => {
     if (game.state !== "lab" && game.state !== "briefing") return say(onReset ? "Already playing: Reset run first" : "Already playing");
-    devStart(game, { build: build(), tier: +tier.value, god: god.checked });
+    devStart(game, { build: build(), tier: +tier.value, god: god.checked, boss: boss.value || null, weapon: gun.value || null });
     sync();
     startLoop();
     say("");
@@ -128,6 +136,7 @@ export function showDevKit(root, { game, sync, startLoop, onReset, toggleMeter }
     row(...(onReset ? [btn("Reset run", onReset)] : []), ...(toggleMeter ? [btn("Frame meter", (e) => { e.target.textContent = toggleMeter() ? "Frame meter: on" : "Frame meter"; })] : [])),
     row(...DEV_PRESETS.map((p) => btn(p, () => preset(p)))),
     pick,
+    row(h("label", "", "Boss "), boss, h("label", "", " Gun "), gun),
     row(h("label", "", "Start tier "), tier, h("label", "", " God "), god, play),
     row(
       btn("Spawn pod", live((w) => {

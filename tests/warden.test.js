@@ -13,7 +13,7 @@ import { WARDEN, wardenMoves } from "../src/warden.js";
 import { pickMove } from "../src/boss_moves.js";
 import { skipCue } from "./skip-cue.js";
 
-const SENTINEL = "2026-10-22", HIVE = "2026-10-23", DT = 1 / 60;
+const SENTINEL = "2026-10-26", HIVE = "2026-10-27", DT = 1 / 60;
 const idle = { mx: 0, my: 0, dash: false };
 
 function bossFloor(key = SENTINEL) {

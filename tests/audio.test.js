@@ -471,3 +471,36 @@ test("soundThrottle is false within 50 ms and true after it; hit, kill and crit 
   assert.equal(audioModule.soundThrottle(-Infinity, 0), true);
   for (const fn of [audioModule.playHit, audioModule.playKill, audioModule.playCrit, audioModule.playHurt]) assert.doesNotThrow(() => fn());
 });
+
+test("playPropBreak and playWord synthesize appropriate cues and survive no-context", async () => {
+  assert.doesNotThrow(() => audioModule.playPropBreak("plate"));
+  assert.doesNotThrow(() => audioModule.playPropBreak("crystal"));
+  assert.doesNotThrow(() => audioModule.playWord("strong"));
+  assert.doesNotThrow(() => audioModule.playWord("resist"));
+
+  await withBrowser({ ctxState: "running" }, async ({ ctxs, fire }) => {
+    createMusic();
+    fire("pointerdown");
+    await tick();
+    const ctx = ctxs[0];
+    const initialOscs = ctx.oscillators.length;
+
+    // Prop breaks
+    audioModule.playPropBreak("plate");
+    assert.equal(ctx.oscillators.length, initialOscs + 1);
+    assert.equal(ctx.oscillators.at(-1).type, "sawtooth");
+
+    audioModule.playPropBreak("crystal");
+    assert.equal(ctx.oscillators.length, initialOscs + 2);
+    assert.equal(ctx.oscillators.at(-1).type, "triangle");
+
+    // Deduction words: strong has 2 notes (chime phrase), resist has 1
+    audioModule.playWord("strong");
+    assert.equal(ctx.oscillators.length, initialOscs + 4);
+
+    audioModule.playWord("resist");
+    assert.equal(ctx.oscillators.length, initialOscs + 5);
+    assert.equal(ctx.oscillators.at(-1).type, "square");
+  });
+});
+

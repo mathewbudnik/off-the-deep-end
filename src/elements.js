@@ -1,3 +1,4 @@
+import * as M from "./dmath.js";
 export const ELEMENTS = Object.freeze({
   PLASMA: "plasma",
   RADIATION: "radiation",
@@ -122,6 +123,8 @@ export const AUGMENT_ELEMENT_MAP = Object.freeze({
   "barnacle-boots": ELEMENTS.KINETIC,
   "popped-rivets": ELEMENTS.KINETIC,
   "beefcake-gland": ELEMENTS.KINETIC,
+  "rewind-rift": ELEMENTS.KINETIC,
+  "bloodrush": ELEMENTS.KINETIC,
   "cheetah-glands": ELEMENTS.KINETIC,
   "lucky-tooth": ELEMENTS.KINETIC,
   "revenge-pinata": ELEMENTS.KINETIC,
@@ -140,7 +143,7 @@ export const AUGMENT_ELEMENT_MAP = Object.freeze({
 const TIME_EPSILON = 1e-9;
 const PERIODIC_ELEMENTS = [ELEMENTS.PLASMA, ELEMENTS.RADIATION, ELEMENTS.NANITES];
 const living = entity => entity.hp > 0 && !entity.dead;
-const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const distance = (a, b) => M.hypot(a.x - b.x, a.y - b.y);
 const countdown = (remaining, dt) => remaining - dt <= TIME_EPSILON ? 0 : remaining - dt;
 
 function hurt(entity, damage) {

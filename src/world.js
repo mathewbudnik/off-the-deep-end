@@ -34,8 +34,8 @@
 // world.bonusMaxHp (default 0) is added to stats.maxHp each frame: a test/harness hook for god builds.
 import { ELEMENTS } from "./elements.js";
 import { rngFor } from "./rng.js";
-import { buildStats } from "./augments.js";
-import { onDash, onDashThrough, onDashTrailStep, resolveHit, applyDamage, tickEffects } from "./combat.js";
+import { buildStats, getAugment } from "./augments.js";
+import { onDash, onDashThrough, onDashTrailStep, dashesThrough, resolveHit, applyDamage, tickEffects, mythicFx } from "./combat.js";
 import { BASE_SHOT, WEAPONS, composeShotSpec, splitShotSpec, rangeMult } from "./shots.js";
 import { PROP_DEFS, propSchedule } from "./props.js";
 import { podOffers, rewardOffers } from "./offers.js";
@@ -49,6 +49,7 @@ import { cancelEndlessBosses, tickEndlessBosses } from "./endless_boss_attacks.j
 import { bossForDay, createBoss, mutationForDay, tickBoss } from "./bosses.js";
 import { SPECIMEN_HP, specimenLayer, specimenOrdinals } from "./specimens.js";
 import { ENEMY_TYPES, FINAL_TIER, OPENING_PACK, SPECIALS, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
+import * as M from "./dmath.js";
 
 export const ARENA = { w: 450, h: 800 };
 export const VIEW = { w: 225, h: 400 }; // nominal phone view in world units (was 180x320; playtesters 2026-11-03: too zoomed in to read)
@@ -60,7 +61,11 @@ export const SPAWN_HALF = { w: VIEW.w / 2 + SPAWN_MARGIN, h: VIEW_MAX.h / 2 + SP
 const EVENT_CAP = 300, EVENT_CAP_SMALL = 64, KILL_LOG_CAP = 64;
 const PLAYER_HURT = 9, PLAYER_PUSH = 8, ENEMY_SHOT_SPEED = 180;
 const SHOT_MARGIN = 32, MAX_COLLISIONS_PER_STEP = 32, MAX_PLAYER_SHOTS = 512;
-const DASH_TIME = 0.18, DASH_SPEED = 3.2, IFRAMES = 0.3;
+const DASH_TIME = 0.18, DASH_SPEED = 3.2;
+// A dash is invulnerable for DASH_IFRAMES. A build with a dash-through item (combat.js dashesThrough) gets DASH_THROUGH_IFRAMES, so it can
+// ram a crowd and swim clear (Mathew 2026-11-05: the items asked for it, the short window punished it). Keep it under the dash cooldown
+// (1.07 s at best), or chained dashes never end and endless has no floor.
+export const DASH_IFRAMES = 0.3, DASH_THROUGH_IFRAMES = 0.5;
 export const BITE_SPEED = 5, BITE_REST = 0.15; // swarmer snap bite (Gemini 2026-11-03): x walking speed for its 0.16 s strike; rest before the next windup (was 0.65, then 0.25; see SLASH_REACH)
 export const SLASH_REACH = 6, SLASH_SPEED = 3; // runner slash (Gemini 2026-11-04): starts and lands this far past touch, so the claws hit where they flash, and lunges at SLASH_SPEED x walking speed for its 0.16 s strike. With BITE_REST 0.15 these hold the synergy bound after the slash merge (32% without, 28% with)
 export const MELEE_WINDUP = 0.20; // swarmer bite tell, in seconds (the draw reads it for the windup ring)
@@ -70,6 +75,7 @@ export const BREAK_SECONDS = 0.8; // a layer break's beat (design §3 beat 3): c
 export const ENTRANCE_SECONDS = 1.5, FIRST_MEET_HOLD = 0.5, SHOCK_RADIUS = 120; // the boss's entrance (design §3 beat 2): a cue as it spawns (FIRST_MEET_HOLD longer on day.firstMeet), and grunts this close are pushed out to this distance
 export const HURT_IFRAMES = 1.0, HURT_PUSH = 14;
 const BUBBLE_COLOUR = "#9FE8FF";
+export const FRENZY_COLOUR = "#FF3D6E"; // Fight For Your Life (Immortal Meat Pact): warm red, the Blood Opera family
 // Damage tiers (design 2026-11-01 §12.1): heavy hits only for heavy tells. Grunt touches and enemy shots cost 1.
 export const BOSS_TOUCH_HEARTS = 2, ELITE_TOUCH_HEARTS = 2, LUNGE_HEARTS = 2, BEAM_HEARTS = 2;
 // Beefcake Gland's bubble (design 2026-11-01 §12.4): absorbs one hit of any size, regrows this many seconds after it pops (by level).
@@ -82,14 +88,14 @@ export const ENRAGE_OUTRUN = 1.5;
 export const FLINCH_SECONDS = 0.08, KNOCKBACK = 10;
 const HELPER_ORBIT = 40, FLEE_MARGIN = 12;
 
-const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const dist = (a, b) => M.hypot(a.x - b.x, a.y - b.y);
 const alive = (e) => !e.dead && e.hp > 0;
 
 // Distance from point e to the segment (x1,y1)-(x2,y2).
 function segDist(e, x1, y1, x2, y2) {
   const vx = x2 - x1, vy = y2 - y1, l2 = vx * vx + vy * vy;
   const k = l2 > 0 ? Math.max(0, Math.min(1, ((e.x - x1) * vx + (e.y - y1) * vy) / l2)) : 0;
-  return Math.hypot(e.x - (x1 + k * vx), e.y - (y1 + k * vy));
+  return M.hypot(e.x - (x1 + k * vx), e.y - (y1 + k * vy));
 }
 
 function nearestEnemy(world, from) {
@@ -104,7 +110,7 @@ function nearestEnemy(world, from) {
 
 export function refreshStats(world) {
   const { player } = world;
-  world.stats = buildStats(world.owned, player.level, { kills: world.kills, tiersSurvived: world.tiersSurvived, hpFrac: player.hp / player.maxHp, hearts: player.hp });
+  world.stats = buildStats(world.owned, player.level, { kills: world.kills, tiersSurvived: world.tiersSurvived, hpFrac: player.hp / player.maxHp, hearts: player.hp, frenzy: world.frenzyT > 0 });
   world.stats.maxHp += world.bonusMaxHp;
   player.maxHp = world.stats.maxHp;
   player.hp = Math.min(player.hp, player.maxHp);
@@ -138,8 +144,8 @@ export function createWorld(day, owned, rng) {
     cue: null, bossFall: null, breakFx: null, breakAdds: 0, tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0,
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
-    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [], grate: [] },
-    vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, challenge: null, challenges: challengeSchedule(day.seedKey),
+    events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [], grate: [], mythic: [] },
+    vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, frenzyT: 0, frenzyRegen: 0, pactUsed: 0, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null,
     nextId: 1, spawnAcc: 0, lungerAcc: 0, specialAcc: 0, fireT: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
   };
@@ -232,7 +238,7 @@ export function spawnPoint(world, edge, along, margin) {
   return { x, y };
 }
 
-const BOSS_HP_MULT = 5.0; // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 170-210 s
+const BOSS_HP_MULT = 4.9; // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 170-210 s
 
 // The strain of the next boss: the day's (bossForDay) on a daily run, the endless cycle of all seven after it.
 const ENDLESS_STRAINS = ["sentinel", "hive_mother", "prism_core", "dread_maw", "pyroclast", "vector", "rime_stalker"];
@@ -302,7 +308,7 @@ function spawnWave(world, dt) {
 function shockwave(world, boss) {
   for (const e of world.enemies) {
     if (e === boss || !alive(e)) continue;
-    const dx = e.x - boss.x, dy = e.y - boss.y, d = Math.hypot(dx, dy);
+    const dx = e.x - boss.x, dy = e.y - boss.y, d = M.hypot(dx, dy);
     if (d >= SHOCK_RADIUS) continue;
     const ux = d > 0 ? dx / d : 0, uy = d > 0 ? dy / d : -1;
     e.x = Math.min(ARENA.w, Math.max(0, boss.x + ux * SHOCK_RADIUS)); e.y = Math.min(ARENA.h, Math.max(0, boss.y + uy * SHOCK_RADIUS));
@@ -329,9 +335,36 @@ export function handleLayerBreaks(world) {
   }
 }
 
+// Rewind Rift (Tracer's Recall): the recall replays the path swum since the rift opened, backwards, over RECALL_TIME with an ease in and
+// out (never a snap), cutting foes within RIFT_REACH of the diver's line. world.recall {path (latest first), lens, total, t}.
+export const RECALL_TIME = 0.35, RIFT_REACH = 14, RIFT_PATH_STEP = 6, RIFT_PATH_MAX = 200;
+function startRecall(world, rift) {
+  const path = [...rift.path, { x: world.player.x, y: world.player.y }].reverse(), lens = [0];
+  for (let i = 1; i < path.length; i++) lens.push(lens[i - 1] + M.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y));
+  world.recall = { path, lens, total: lens.at(-1), t: 0, from: { x: rift.x, y: rift.y } };
+  world.rift = null;
+}
+function stepRecall(world, dt) {
+  const r = world.recall, p = world.player;
+  r.t = Math.min(RECALL_TIME, r.t + dt);
+  const u = r.t / RECALL_TIME, eased = u * u * (3 - 2 * u), at = eased * r.total;
+  let i = 1;
+  while (i < r.path.length - 1 && r.lens[i] < at) i++;
+  const seg = r.lens[i] - r.lens[i - 1], k = seg > 0 ? (at - r.lens[i - 1]) / seg : 1;
+  p.x = r.path[i - 1].x + (r.path[i].x - r.path[i - 1].x) * k;
+  p.y = r.path[i - 1].y + (r.path[i].y - r.path[i - 1].y) * k;
+}
+function recordRift(world) {
+  const rift = world.rift, p = world.player;
+  if (!rift) return;
+  if (world.t >= rift.until) { world.rift = null; return; }
+  const last = rift.path.at(-1);
+  if (rift.path.length < RIFT_PATH_MAX && M.hypot(p.x - last.x, p.y - last.y) >= RIFT_PATH_STEP) rift.path.push({ x: p.x, y: p.y });
+}
+
 function movePlayer(world, dt, input) {
   const p = world.player, { stats } = world;
-  const len = Math.hypot(input.mx, input.my);
+  const len = M.hypot(input.mx, input.my);
   const dir = len > 0 ? [input.mx / Math.max(1, len), input.my / Math.max(1, len)] : [0, 0];
   if (len > 0) world.moveFacing = [input.mx / len, input.my / len];
   p.moving = len > 0;
@@ -339,9 +372,15 @@ function movePlayer(world, dt, input) {
   world.dashT = Math.max(0, world.dashT - dt);
   world.iframes = Math.max(0, world.iframes - dt);
   if (input.dash && !world.prevDash && world.dashT <= 0) {
-    world.dashT = stats.dashCd; world.dashLeft = DASH_TIME; world.iframes = Math.max(world.iframes, IFRAMES);
+    const rushed = world.rushReady && world.t <= world.rushUntil; // Bloodrush: a refreshed dash keeps the chain going, with only its own i-frames
+    world.rushReady = false;
+    if (!rushed) world.rushChain = 0;
+    const rift = world.rift && world.t < world.rift.until && world.rift.path.length > 1 ? world.rift : null; // Rewind Rift: this dash is the recall
+    world.dashT = stats.dashCd; world.dashLeft = rift ? RECALL_TIME : DASH_TIME;
+    world.iframes = Math.max(world.iframes, rushed ? DASH_TIME : rift ? RECALL_TIME + 0.1 : dashesThrough(world.owned) ? DASH_THROUGH_IFRAMES : DASH_IFRAMES);
+    if (rift) startRecall(world, rift);
     world.dashCount++;
-    world.events.dash.push({ x: p.x, y: p.y, dx: world.moveFacing[0], dy: world.moveFacing[1] });
+    world.events.dash.push({ x: p.x, y: p.y, dx: world.moveFacing[0], dy: world.moveFacing[1], ...(rift ? { recall: true } : {}) });
     world.dashHits = new Set();
     world.dashLastTrailX = p.x;
     world.dashLastTrailY = p.y;
@@ -353,20 +392,23 @@ function movePlayer(world, dt, input) {
   const c = world.challenge, vent = c && c.type === "vent" && c.status === "active" && dist(p, c.vent) <= c.vent.r ? c.vent : null; // water vent: slows and pushes, never hurts
   const speed = stats.speed * (bursting ? DASH_SPEED : 1) * (vent ? CHALLENGE_DEFS.vent.slow : 1);
   const ox = p.x, oy = p.y;
-  if (bursting || len > 0) {
+  if (world.recall) stepRecall(world, dt);
+  else if (bursting || len > 0) {
     p.x = Math.min(ARENA.w, Math.max(0, p.x + dx * speed * dt));
     p.y = Math.min(ARENA.h, Math.max(0, p.y + dy * speed * dt));
   }
+  recordRift(world);
   if (bursting) {
     if (world.dashHits) { // each foe the dash passes through, once per dash (swept: a dash covers ~22 units per bot step)
+      const reach = PLAYER_HURT + (world.recall ? RIFT_REACH : 0);
       for (const e of world.enemies) {
-        if (!alive(e) || world.dashHits.has(e.id) || segDist(e, ox, oy, p.x, p.y) > PLAYER_HURT + (e.radius || 0)) continue;
+        if (!alive(e) || world.dashHits.has(e.id) || segDist(e, ox, oy, p.x, p.y) > reach + (e.radius || 0)) continue;
         world.dashHits.add(e.id);
         onDashThrough(world, e);
       }
     }
     // Continuous fire trail deposition along dash trajectory
-    const dTrail = Math.hypot(p.x - (world.dashLastTrailX ?? ox), p.y - (world.dashLastTrailY ?? oy));
+    const dTrail = M.hypot(p.x - (world.dashLastTrailX ?? ox), p.y - (world.dashLastTrailY ?? oy));
     if (dTrail >= 24) {
       world.dashLastTrailX = p.x;
       world.dashLastTrailY = p.y;
@@ -374,10 +416,11 @@ function movePlayer(world, dt, input) {
     }
   }
   if (vent) {
-    p.x = Math.min(ARENA.w, Math.max(0, p.x + Math.cos(vent.dir) * CHALLENGE_DEFS.vent.push * dt));
-    p.y = Math.min(ARENA.h, Math.max(0, p.y + Math.sin(vent.dir) * CHALLENGE_DEFS.vent.push * dt));
+    p.x = Math.min(ARENA.w, Math.max(0, p.x + M.cos(vent.dir) * CHALLENGE_DEFS.vent.push * dt));
+    p.y = Math.min(ARENA.h, Math.max(0, p.y + M.sin(vent.dir) * CHALLENGE_DEFS.vent.push * dt));
   }
   world.dashLeft = Math.max(0, world.dashLeft - dt);
+  if (world.recall && world.recall.t >= RECALL_TIME) { world.recall = null; world.dashLeft = 0; mythicFx(world, "fx/recall_arrive", p.x, p.y); } // after the sweep above, so the last stretch still cuts; no stray dash frame
 }
 
 function moveEnemies(world, dt) {
@@ -497,7 +540,7 @@ function stepEel(world, e, B, d, dt) {
     return true;
   }
   e.modeT -= dt;
-  if (e.mode === "aim" && e.modeT > B.lock) { const dd = Math.hypot(p.x - e.x, p.y - e.y) || 1; e.bx = (p.x - e.x) / dd; e.by = (p.y - e.y) / dd; }
+  if (e.mode === "aim" && e.modeT > B.lock) { const dd = M.hypot(p.x - e.x, p.y - e.y) || 1; e.bx = (p.x - e.x) / dd; e.by = (p.y - e.y) / dd; }
   if (e.mode === "beam" && onBeam(e, B, p)) hurtPlayer(world, BEAM_HEARTS, e);
   if (e.modeT <= 0) {
     if (e.mode === "aim") Object.assign(e, { mode: "beam", modeT: B.fire });
@@ -516,7 +559,7 @@ function tickBurst(world, e, def, dt) {
   const a0 = ((e.id * 0.618) % 1) * (Math.PI * 2 / B.n);
   for (let i = 0; i < B.n; i++) {
     const a = a0 + (i / B.n) * Math.PI * 2;
-    world.enemyShots.push({ x: e.x, y: e.y, vx: Math.cos(a) * B.speed, vy: Math.sin(a) * B.speed, dmg: e.dmg, colour: def.colour, life: 4 });
+    world.enemyShots.push({ x: e.x, y: e.y, vx: M.cos(a) * B.speed, vy: M.sin(a) * B.speed, dmg: e.dmg, colour: def.colour, life: 4 });
   }
 }
 
@@ -526,6 +569,29 @@ export function healPlayer(world, hearts) {
   p.hp += n;
   if (n > 0) world.events.heal?.push({ n });
   return n;
+}
+
+// Immortal Meat Pact: one save per level per run. A killing blow leaves 1 heart and starts Fight For Your Life (frenzy.dur s unhurt,
+// the frenzy mods in buildStats, +1 heart every regenEvery s). Saves never refill, so endless still ends.
+export const PACT_ID = "immortal-meat-pact";
+export const pactLeft = (world) => (world.owned.get(PACT_ID) ?? 0) - (world.pactUsed ?? 0);
+function startFrenzy(world) {
+  const fr = getAugment(PACT_ID).frenzy;
+  world.pactUsed = (world.pactUsed ?? 0) + 1;
+  world.player.hp = 1;
+  world.frenzyT = fr.dur; world.frenzyRegen = 0;
+  world.iframes = Math.max(world.iframes, fr.dur);
+  mythicFx(world, "fx/frenzy_trigger", world.player.x, world.player.y);
+  world.events.hint.push("frenzy");
+}
+function tickFrenzy(world, dt) {
+  if (!(world.frenzyT > 0)) return;
+  const fr = getAugment(PACT_ID).frenzy;
+  const p = world.player;
+  world.frenzyT = Math.max(0, world.frenzyT - dt);
+  world.frenzyRegen += dt;
+  if (world.frenzyRegen >= fr.regenEvery - 1e-9) { world.frenzyRegen -= fr.regenEvery; if (healPlayer(world, 1) > 0) mythicFx(world, "fx/frenzy_heal", p.x, p.y); }
+  if (world.frenzyT === 0) mythicFx(world, "fx/frenzy_end", p.x, p.y);
 }
 
 // A hit costs whole hearts and starts HURT_IFRAMES, so at most one hit lands per window. `from` ({x,y} or null) is the attacker, for the push.
@@ -540,9 +606,10 @@ function hurtPlayer(world, hearts, from) {
   }
   p.hp -= hearts;
   world.iframes = HURT_IFRAMES;
+  if (p.hp <= 0 && pactLeft(world) > 0) startFrenzy(world);
   world.lastHurtT = world.t; p.hurtT = 0; p.lastHitHearts = hearts;
   if (from) {
-    const d = Math.hypot(p.x - from.x, p.y - from.y);
+    const d = M.hypot(p.x - from.x, p.y - from.y);
     const [ux, uy] = d > 0 ? [(p.x - from.x) / d, (p.y - from.y) / d] : [0, 1];
     p.x = Math.min(ARENA.w, Math.max(0, p.x + ux * HURT_PUSH));
     p.y = Math.min(ARENA.h, Math.max(0, p.y + uy * HURT_PUSH));
@@ -648,12 +715,12 @@ function queueSplitChildren(world, s, pending) {
   const targets = world.enemies
     .filter((e) => alive(e) && !s.hitIds.has(e.id) && dist(s, e) <= s.spec.splitRange + e.radius)
     .sort((a, b) => dist(s, a) - dist(s, b) || String(a.id).localeCompare(String(b.id)));
-  const baseAngle = Math.atan2(s.vy, s.vx);
+  const baseAngle = M.atan2(s.vy, s.vx);
   for (let i = 0; i < s.spec.split && world.shots.length + pending.length < MAX_PLAYER_SHOTS; i++) {
     const target = targets[i];
-    const angle = target ? Math.atan2(target.y - s.y, target.x - s.x) : baseAngle + (i - (s.spec.split - 1) / 2) * s.spec.splitSpread;
+    const angle = target ? M.atan2(target.y - s.y, target.x - s.x) : baseAngle + (i - (s.spec.split - 1) / 2) * s.spec.splitSpread;
     pending.push({
-      x: s.x, y: s.y, vx: Math.cos(angle) * childSpec.speed, vy: Math.sin(angle) * childSpec.speed,
+      x: s.x, y: s.y, vx: M.cos(angle) * childSpec.speed, vy: M.sin(angle) * childSpec.speed,
       life: childSpec.range / childSpec.speed, n: s.n, spec: childSpec, bornAt: world.t,
       hitIds: new Set(s.hitIds), seekId: target?.id,
     });
@@ -673,7 +740,7 @@ function stepShots(world, dt) {
   const attacker = { stats: world.stats, owned: world.owned, rng: world.rng }, pending = [];
   for (const s of world.shots) {
     initializeShot(s);
-    let speed = Math.hypot(s.vx, s.vy);
+    let speed = M.hypot(s.vx, s.vy);
     if (s.done || !(speed > 0) || !Number.isFinite(speed) || !Number.isFinite(s.x) || !Number.isFinite(s.y) || !(s.life > 0) || !Number.isFinite(s.life)) {
       s.done = true; continue;
     }
@@ -695,7 +762,7 @@ function stepShots(world, dt) {
       s.x += hit.dx * hit.entry; s.y += hit.dy * hit.entry;
       remaining *= 1 - hit.entry;
       const direct = s.hitCount === 0 && s.spec.proc.coefficient > 0;
-      const damageMult = s.hitCount === 0 ? s.spec.damageMult * rangeMult(s.spec, Math.hypot(s.x - (s.ox ?? s.x), s.y - (s.oy ?? s.y))) : s.spec.secondaryDamageMult;
+      const damageMult = s.hitCount === 0 ? s.spec.damageMult * rangeMult(s.spec, M.hypot(s.x - (s.ox ?? s.x), s.y - (s.oy ?? s.y))) : s.spec.secondaryDamageMult;
       resolveHit({ ...attacker, shotN: s.n, procCoefficient: direct ? s.spec.proc.coefficient : 0, generation: s.spec.proc.generation,
         gun: s.hitCount === 0 && s.spec.proc.generation === 0 }, hit.target, world.stats.damage * damageMult, world);
       s.hitIds.add(hit.target.id);
@@ -729,8 +796,8 @@ function stepShots(world, dt) {
   const p = world.player;
   for (const s of world.enemyShots) {
     s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
-    if (world.props.some((q) => Math.hypot(s.x - q.x, s.y - q.y) <= q.r + 3)) { s.life = 0; continue; } // props are cover
-    if (Math.hypot(s.x - p.x, s.y - p.y) <= PLAYER_HURT + 3) { hurtPlayer(world, 1, s); s.life = 0; }
+    if (world.props.some((q) => M.hypot(s.x - q.x, s.y - q.y) <= q.r + 3)) { s.life = 0; continue; } // props are cover
+    if (M.hypot(s.x - p.x, s.y - p.y) <= PLAYER_HURT + 3) { hurtPlayer(world, 1, s); s.life = 0; }
   }
   world.enemyShots = world.enemyShots.filter((s) => s.life > 0);
 }
@@ -747,11 +814,11 @@ function autoFire(world, dt) {
     if (!world.enemies.some(alive) || world.shots.length >= MAX_PLAYER_SHOTS) break;
     world.fireT -= interval;
     // One trigger: count projectiles in an even fan around the aim (plus the rifle's deterministic sway), all sharing this dart index.
-    const n = Math.max(1, spec.count | 0), aim = Math.atan2(world.facing[1], world.facing[0]) + (spec.sway ? Math.sin(world.shotN * 2.3) * spec.sway : 0);
+    const n = Math.max(1, spec.count | 0), aim = M.atan2(world.facing[1], world.facing[0]) + (spec.sway ? M.sin(world.shotN * 2.3) * spec.sway : 0);
     let fired = false;
     for (let i = 0; i < n && world.shots.length < MAX_PLAYER_SHOTS; i++) {
       const procs = i === 0 && world.shotN % (spec.procEvery || 1) === 0, a = aim + (n > 1 ? (i / (n - 1) - 0.5) * spec.spread : 0), s = procs ? spec : world.pelletSpec;
-      const [ux, uy] = n === 1 && !spec.sway ? world.facing : [Math.cos(a), Math.sin(a)]; // a lone straight dart flies exactly along the aim
+      const [ux, uy] = n === 1 && !spec.sway ? world.facing : [M.cos(a), M.sin(a)]; // a lone straight dart flies exactly along the aim
       const shot = { x: p.x, y: p.y, ox: p.x, oy: p.y, vx: ux * s.speed, vy: uy * s.speed, spec: s }; // ox, oy: where it left, for rangeMult
       shot.n = world.shotN; // dart index, so its element in resolveHit is exact
       initializeShot(shot);
@@ -768,7 +835,7 @@ function stepAllies(world, dt) {
   const shooters = [];
   world.helpers.forEach((h, i) => {
     h.a = (h.a ?? (i * 2.1)) + dt * 2;
-    h.x = p.x + Math.cos(h.a) * HELPER_ORBIT; h.y = p.y + Math.sin(h.a) * HELPER_ORBIT;
+    h.x = p.x + M.cos(h.a) * HELPER_ORBIT; h.y = p.y + M.sin(h.a) * HELPER_ORBIT;
     shooters.push(h);
   });
   for (const fx of world.effects) if (fx.kind === "clone") shooters.push(fx);
@@ -782,6 +849,7 @@ function stepAllies(world, dt) {
     if (!target) continue;
     a.fireT -= rateInterval;
     if (isClone) {
+      a.firedT = world.t; // drawing only: Shadow Legion's fire sheet (hero/shadow_clone_fire)
       // Visceral holographic laser tracer beam + muzzle flash
       world.events.blasts?.push({ kind: "arc", x: a.x, y: a.y - 12, x2: target.x, y2: target.y, colour: "#7FE6FF" });
       world.events.blasts?.push({ kind: "shock", x: a.x, y: a.y - 12, r: 8, colour: "#7FE6FF" });
@@ -797,21 +865,21 @@ function separate(world) {
   for (let i = 0; i < es.length; i++) {
     const a = es[i];
     for (let j = i + 1; j < es.length; j++) {
-      const b = es[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), overlap = push(a) + push(b) - d;
+      const b = es[j], dx = b.x - a.x, dy = b.y - a.y, d = M.hypot(dx, dy), overlap = push(a) + push(b) - d;
       if (overlap <= 0 || !(d > 0)) continue;
       const k = overlap / (2 * d);
       a.x -= dx * k; a.y -= dy * k; b.x += dx * k; b.y += dy * k;
     }
     for (const q of world.props) { // props are solid to mutants
-      const dx = a.x - q.x, dy = a.y - q.y, d = Math.hypot(dx, dy), overlap = push(a) + q.r - d;
+      const dx = a.x - q.x, dy = a.y - q.y, d = M.hypot(dx, dy), overlap = push(a) + q.r - d;
       if (overlap > 0 && d > 0) { a.x += (dx / d) * overlap; a.y += (dy / d) * overlap; }
     }
     if (world.dashLeft > 0) continue;
-    const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy), overlap = push(a) + PLAYER_PUSH - d;
+    const dx = a.x - p.x, dy = a.y - p.y, d = M.hypot(dx, dy), overlap = push(a) + PLAYER_PUSH - d;
     if (overlap > 0 && d > 0) { a.x += (dx / d) * overlap; a.y += (dy / d) * overlap; }
   }
   for (const q of [...world.props]) { // the player: a dash smashes through, otherwise the prop pushes back
-    const dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy), overlap = PLAYER_PUSH + q.r - 2 - d;
+    const dx = p.x - q.x, dy = p.y - q.y, d = M.hypot(dx, dy), overlap = PLAYER_PUSH + q.r - 2 - d;
     if (overlap <= 0) continue;
     if (world.dashLeft > 0) { hitProp(world, q, 99); continue; }
     if (d > 0) { p.x = Math.min(ARENA.w, Math.max(0, p.x + (dx / d) * overlap)); p.y = Math.min(ARENA.h, Math.max(0, p.y + (dy / d) * overlap)); }
@@ -901,6 +969,7 @@ function advance(world, dt, input) {
   if (world.hold) { refreshStats(world); movePlayer(world, dt, input); return; } // held (the orientation tank's last note): only the diver moves
   world.t += dt; world.runTime = world.t;
   if (world.bubbleT > 0) world.bubbleT = Math.max(0, world.bubbleT - dt);
+  tickFrenzy(world, dt);
   world.tierT += dt;
   if (world.endless) world.endlessT += dt;
   refreshStats(world);
@@ -934,7 +1003,7 @@ function advance(world, dt, input) {
 
   const d = world.events.damage;
   if (d.length > EVENT_CAP) d.splice(0, d.length - EVENT_CAP);
-  for (const l of [world.events.kills, world.events.dash, world.events.layerBreak, world.events.heal, world.events.hurt, world.events.hint, world.events.blasts, world.events.props, world.events.pod, world.events.grate]) if (l.length > EVENT_CAP_SMALL) l.splice(0, l.length - EVENT_CAP_SMALL);
+  for (const l of [world.events.kills, world.events.dash, world.events.layerBreak, world.events.heal, world.events.hurt, world.events.hint, world.events.blasts, world.events.props, world.events.pod, world.events.grate, world.events.mythic]) if (l.length > EVENT_CAP_SMALL) l.splice(0, l.length - EVENT_CAP_SMALL);
   if (world.killLog.length > KILL_LOG_CAP) world.killLog.splice(0, world.killLog.length - KILL_LOG_CAP);
   if (world.player.hp <= 0) { world.player.hp = 0; world.cue = null; world.state = "dead"; return; } // dead always wins over a cue started this frame
   const bossDown = world.bossSpawned && !world.enemies.some((e) => e.type === "boss");

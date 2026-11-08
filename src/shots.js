@@ -2,6 +2,7 @@
 // A fired shot keeps the returned record frozen; only its position, velocity and collision state mutate.
 import { getAugment, levelFactor } from "./augments.js";
 import { rngFor } from "./rng.js";
+import * as M from "./dmath.js";
 
 export const SHOT_CAPS = Object.freeze({ pierce: 8, bounce: 8, split: 8, generation: 1 });
 export const BOUNCE_RANGE = 150, SPLIT_RANGE = 100, SPLIT_FLIGHT_RANGE = 180;
@@ -24,7 +25,7 @@ export const BASE_SHOT = freeze({
   speed: 520,
   length: 18,
   width: 6,
-  range: Math.hypot(450, 800),
+  range: M.hypot(450, 800),
   pierce: 0,
   bounce: 0,
   bounceRange: BOUNCE_RANGE,
@@ -47,7 +48,7 @@ export const BASE_SHOT = freeze({
 // rateMult scales the build's fire rate, damageMult the build's damage per projectile. count projectiles leave per trigger in an
 // even fan `spread` radians wide (only the first one procs on-hit effects). sway is a deterministic per-trigger aim wobble.
 // procEvery: only every Nth trigger runs on-hit effects (the rifle's stream would otherwise proc twice as often as any other gun).
-// gun is the held sprite and its muzzle point in sprite pixels. "dart" is the pre-weapon default (unit tests, bare worlds).
+// gun is the held sprite and its muzzle point in sprite pixels (span: the drawn length bound, default 28). "dart" is the pre-weapon default (unit tests, bare worlds).
 const DEG = Math.PI / 180;
 // Range identity (cycle 2, provisional; Enter the Gungeon and Nuclear Throne guns set where you stand): a gun's first hit scales
 // from at[0] at `near` flight distance to at[1] at `far`, linear between, clamped outside. The shotgun pulls you in, the rifle keeps you out.
@@ -67,9 +68,22 @@ export const WEAPONS = freeze({
     visual: { ...BASE_SHOT.visual, scale: 1.2 }, gun: { sprite: "hero/hero_weapon_plasma_rifle", tip: [47, 12] } },
   shotgun: { ...BASE_SHOT, weaponId: "trench-shotgun", rateMult: 1.3 / 3, damageMult: 0.95, count: 6, spread: 30 * DEG, speed: 450, range: 260, length: 12, width: 6, falloff: SHOTGUN_FALLOFF,
     visual: { ...BASE_SHOT.visual, scale: 1.1 }, gun: { sprite: "hero/hero_weapon_trench_shotgun", tip: [47, 11] } },
+  // Bolt sniper (provisional, Mathew decides by playtest): one round per bolt cycle that kills a floor-1 regular in one hit and
+  // goes through into the foe behind it. Slower than any gun, so a pack that closes in is its weakness (Nuclear Throne's sniper,
+  // Brotato's sniper rifle: big single hits, low rate). Its own pierce stacks with pierce items.
+  sniper: { ...BASE_SHOT, weaponId: "bolt-sniper", rateMult: 0.85 / 3, damageMult: 4.6, pierce: 1, speed: 1100, length: 30, width: 4,
+    visual: { ...BASE_SHOT.visual, sprite: "hero/shot_bolt_sniper", scale: 1, colour: "#F2F7F0" }, gun: { sprite: "hero/hero_weapon_bolt_sniper", tip: [73, 10], span: 42, bolt: { at: 0.3, dur: 0.32 } } },
 });
-export const WEAPON_IDS = ["pistol", "rifle", "shotgun"];
-export const WEAPON_NAMES = { dart: "DART GUN", pistol: "PLASMA PISTOL", rifle: "PLASMA RIFLE", shotgun: "TRENCH SHOTGUN" };
+export const WEAPON_IDS = ["pistol", "rifle", "shotgun", "sniper"];
+export const WEAPON_NAMES = { dart: "DART GUN", pistol: "PLASMA PISTOL", rifle: "PLASMA RIFLE", shotgun: "TRENCH SHOTGUN", sniper: "BOLT SNIPER" };
+// The bolt-cycle beat after each shot (render and sound only): starts gun.bolt.at seconds after the shot and lasts gun.bolt.dur,
+// squeezed to fit inside the fire interval when fire-rate items make it short. null for guns without a bolt.
+export function boltWindow(spec, interval) {
+  const b = spec?.gun?.bolt;
+  if (!b) return null;
+  const k = Math.min(1, (0.9 * interval) / (b.at + b.dur));
+  return { at: b.at * k, dur: b.dur * k };
+}
 export const weaponForDay = (key) => WEAPON_IDS[Math.floor(rngFor(key, "weapon")() * WEAPON_IDS.length)];
 
 // Collision counts are additive and capped; levels keep the existing damage-factor rule.
@@ -94,7 +108,7 @@ export function composeShotSpec(owned, base = BASE_SHOT) {
   const splitDamageMult = split.length ? Math.max(...split.map((b) => b.dmgMult * levelFactor(b.level))) : 0;
   return freeze({
     ...base,
-    pierce: Math.min(SHOT_CAPS.pierce, sum("pierce")),
+    pierce: Math.min(SHOT_CAPS.pierce, base.pierce + sum("pierce")), // the gun's own pierce (the sniper's) plus items
     bounce: Math.min(SHOT_CAPS.bounce, sum("bounce")),
     split: Math.min(SHOT_CAPS.split, sum("split")),
     secondaryDamageMult: followupDamage * base.damageMult,

@@ -21,6 +21,7 @@ import { rngFor } from "./rng.js";
 import { ARENA } from "./world.js"; // read at call time: world.js imports this module too (like challenges.js)
 import { pickMove } from "./boss_moves.js";
 import { PROP_DEFS } from "./props.js";
+import * as M from "./dmath.js";
 
 export const TENTACLE = Object.freeze({
   near: 70, ringR: 70, // where they rise: this far from the diver (the cage: a ring of this radius)
@@ -72,7 +73,7 @@ export function tickTentacles(world, dt, { hurt, spawn }) {
   world.bossRng ??= rngFor(world.day.seedKey, "tentacles");
   const p = world.player, layer = boss.boss.phaseIndex, rng = world.bossRng;
   const a = (boss.amalgam ??= { phase: "idle", t: TENTACLE.firstAt, sacN: 0 });
-  const dist = Math.hypot(p.x - boss.x, p.y - boss.y);
+  const dist = M.hypot(p.x - boss.x, p.y - boss.y);
   tickBloom(world, dt, boss, hurt);
   tickSacs(world, spawn);
   switch (a.phase) {
@@ -88,7 +89,7 @@ export function tickTentacles(world, dt, { hurt, spawn }) {
     case "sacs": {
       a.t += dt;
       if (a.t < K.sacFlight) break;
-      if (a.spots.some((s) => Math.hypot(p.x - s.x, p.y - s.y) <= K.sacLanding + DIVER_R)) hurt(world, K.sacHearts, { x: boss.x, y: boss.y });
+      if (a.spots.some((s) => M.hypot(p.x - s.x, p.y - s.y) <= K.sacLanding + DIVER_R)) hurt(world, K.sacHearts, { x: boss.x, y: boss.y });
       for (const s of a.spots) world.props.push({ type: "sac", x: s.x, y: s.y, id: `sac${a.sacN++}`, hp: PROP_DEFS.sac.hp, r: PROP_DEFS.sac.r, hitT: -Infinity, hatchAt: world.t + K.sacTime });
       toIdle(boss, a, layer);
       break;
@@ -109,7 +110,7 @@ export function tickTentacles(world, dt, { hurt, spawn }) {
       const k = (a.t - K.sweepTell) / K.sweepTime;
       if (k >= 0 && k <= 1 && !a.hit) { // the arm turns from one edge of the half-disc to the other
         const arm = a.facing - Math.PI / 2 + k * Math.PI, rx = p.x - boss.x, ry = p.y - boss.y;
-        const along = rx * Math.cos(arm) + ry * Math.sin(arm), across = Math.abs(-rx * Math.sin(arm) + ry * Math.cos(arm));
+        const along = rx * M.cos(arm) + ry * M.sin(arm), across = Math.abs(-rx * M.sin(arm) + ry * M.cos(arm));
         if (along >= 0 && along <= K.sweepLen && across <= K.sweepWidth / 2 + DIVER_R) { a.hit = true; hurt(world, K.sweepHearts, { x: boss.x, y: boss.y }); }
       }
       if (k > 1) toIdle(boss, a, layer);
@@ -119,7 +120,7 @@ export function tickTentacles(world, dt, { hurt, spawn }) {
       a.t += dt;
       const trailEnd = K.burrowSink + K.burrowTrail, lockEnd = trailEnd + K.burrowLock;
       if (a.t >= K.burrowSink && a.t < trailEnd) { // under the floor: the ripple (the boss) closes on the diver
-        const d = Math.hypot(p.x - boss.x, p.y - boss.y) || 1, step = Math.min(d, K.burrowSpeed * dt);
+        const d = M.hypot(p.x - boss.x, p.y - boss.y) || 1, step = Math.min(d, K.burrowSpeed * dt);
         boss.x += ((p.x - boss.x) / d) * step; boss.y += ((p.y - boss.y) / d) * step;
       }
       a.under = a.t >= K.burrowSink * 0.5 && a.t < lockEnd;
@@ -137,23 +138,23 @@ export function startAmalgamMove(world, boss, next) {
   const p = world.player, layer = boss.boss.phaseIndex, rng = world.bossRng, a = boss.amalgam, K = amalgamTune(boss);
   boss.busy = true;
   if (next === "slam") {
-    for (let i = 0; i < tentaclesPerCycle(layer) + K.slamExtra; i++) { const ang = rng() * Math.PI * 2; world.tentacles.push(tentacle(p.x + Math.cos(ang) * TENTACLE.near, p.y + Math.sin(ang) * TENTACLE.near, -i * TENTACLE.stagger)); }
+    for (let i = 0; i < tentaclesPerCycle(layer) + K.slamExtra; i++) { const ang = rng() * Math.PI * 2; world.tentacles.push(tentacle(p.x + M.cos(ang) * TENTACLE.near, p.y + M.sin(ang) * TENTACLE.near, -i * TENTACLE.stagger)); }
     a.phase = "tentacles";
   } else if (next === "cage") { // a ring around the diver with one gap, every tentacle aimed at the centre: get out through the gap
     const base = rng() * Math.PI * 2, gapAt = Math.floor(rng() * K.cageRing), cx = p.x, cy = p.y;
     for (let i = 0, n = 0; i < K.cageRing; i++) {
       if (i === gapAt) continue;
-      const ang = base + (i * Math.PI * 2) / K.cageRing, x = cx + Math.cos(ang) * TENTACLE.ringR, y = cy + Math.sin(ang) * TENTACLE.ringR;
-      const d = Math.hypot(cx - x, cy - y) || 1;
+      const ang = base + (i * Math.PI * 2) / K.cageRing, x = cx + M.cos(ang) * TENTACLE.ringR, y = cy + M.sin(ang) * TENTACLE.ringR;
+      const d = M.hypot(cx - x, cy - y) || 1;
       world.tentacles.push(tentacle(x, y, -(n++) * K.cageStagger, { fixed: true, locked: true, dx: (cx - x) / d, dy: (cy - y) / d }));
     }
     Object.assign(a, { phase: "tentacles", gapAngle: base + (gapAt * Math.PI * 2) / K.cageRing });
   } else if (next === "sacs") {
     const spots = [{ x: p.x, y: p.y }], a0 = rng() * Math.PI * 2;
-    for (let i = 1; i < K.sacs; i++) { const ang = a0 + (i * Math.PI * 2) / (K.sacs - 1); spots.push({ x: inside(p.x + Math.cos(ang) * K.sacSpread, 20, ARENA.w), y: inside(p.y + Math.sin(ang) * K.sacSpread, 20, ARENA.h) }); }
+    for (let i = 1; i < K.sacs; i++) { const ang = a0 + (i * Math.PI * 2) / (K.sacs - 1); spots.push({ x: inside(p.x + M.cos(ang) * K.sacSpread, 20, ARENA.w), y: inside(p.y + M.sin(ang) * K.sacSpread, 20, ARENA.h) }); }
     Object.assign(a, { phase: "sacs", t: 0, spots });
   } else if (next === "gulp") Object.assign(a, { phase: "gulp", t: 0, hit: false });
-  else if (next === "sweep") Object.assign(a, { phase: "sweep", t: 0, hit: false, facing: Math.atan2(p.y - boss.y, p.x - boss.x) });
+  else if (next === "sweep") Object.assign(a, { phase: "sweep", t: 0, hit: false, facing: M.atan2(p.y - boss.y, p.x - boss.x) });
   else { Object.assign(a, { phase: "burrow", t: 0, hit: false }); boss.contactHearts = 0; }
 }
 
@@ -162,7 +163,7 @@ function tickTentacleLines(world, dt, p, hurt) {
     t.t += dt;
     const ph = t.phase = tentaclePhase(t.t); // stored for the renderer
     if (!t.fixed && (ph === "warn" || (ph === "aim" && t.t < TENTACLE.warn + TENTACLE.track))) { // still tracking the diver
-      const d = Math.hypot(p.x - t.x, p.y - t.y) || 1;
+      const d = M.hypot(p.x - t.x, p.y - t.y) || 1;
       t.dx = (p.x - t.x) / d; t.dy = (p.y - t.y) / d;
     } else if (ph === "aim") t.locked = true;
     if (ph === "slam" && !t.hit && onLine(t, p)) { t.hit = true; hurt(world, TENTACLE.hearts, { x: t.x, y: t.y }); }
@@ -177,7 +178,7 @@ function tickSacs(world, spawn) {
     world.props = world.props.filter((s) => s !== q);
     for (let i = 0; i < AMALGAM.sacHatch; i++) {
       const e = spawn(world, "swarmer", world.plan?.hpMult ?? 1, world.plan?.dmgMult ?? 1), ang = (i * Math.PI * 2) / AMALGAM.sacHatch;
-      e.x = inside(q.x + Math.cos(ang) * 10, 0, ARENA.w); e.y = inside(q.y + Math.sin(ang) * 10, 0, ARENA.h);
+      e.x = inside(q.x + M.cos(ang) * 10, 0, ARENA.w); e.y = inside(q.y + M.sin(ang) * 10, 0, ARENA.h);
     }
   }
 }

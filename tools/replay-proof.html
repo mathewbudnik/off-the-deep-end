@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Replay proof</title>
+<style>body{margin:0;background:#0F0E24;color:#C9B8FF;font:14px ui-monospace,monospace;padding:12px}#out{white-space:pre-wrap;word-break:break-all;margin-top:12px}</style>
+</head>
+<body>
+<!-- Dev-only: pick a .runlog saved with L in ?sim; prints { result, hashes } as JSON, the same line `node tools/replay.mjs <file>` prints.
+     Serve with `node tools/serve.mjs` and open http://localhost:8790/tools/replay-proof.html in each browser, then compare. -->
+<input type="file" id="f">
+<div id="out">choose a run log</div>
+<script type="module">
+import { decodeLog, replayLog } from "../src/runlog.js";
+document.getElementById("f").addEventListener("change", async (e) => {
+  const out = document.getElementById("out");
+  try {
+    const { result, hashes } = replayLog(decodeLog(new Uint8Array(await e.target.files[0].arrayBuffer())));
+    out.textContent = JSON.stringify({ result, hashes });
+  } catch (err) { out.textContent = "error: " + err.message; }
+});
+</script>
+</body>
+</html>

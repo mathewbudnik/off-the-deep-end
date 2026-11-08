@@ -12,7 +12,7 @@ import { FINAL_TIER } from "../src/waves.js";
 import { LENS, lensBeams, lensFan, lensMoves, startLensMove, beamPath, inShadow } from "../src/lens.js";
 import { skipCue } from "./skip-cue.js";
 
-const PRISM = "2026-10-24", SENTINEL = "2026-10-22", DT = 1 / 60;
+const PRISM = "2026-10-28", SENTINEL = "2026-10-26", DT = 1 / 60;
 const idle = { mx: 0, my: 0, dash: false };
 
 function bossFloor(key = PRISM) {

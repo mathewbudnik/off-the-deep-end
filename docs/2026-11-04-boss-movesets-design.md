@@ -258,3 +258,23 @@ Synergy bot clears, 4 days × 10 seeds per boss; "before" is `2164e0e`, M1 witho
 | Lens | 2.42 | Third Crystal 2.44, Starburst 2.42, Wide Sweep 2.44, Quick Beam 2.41 |
 
   - All within noise of no mutation. Aftershock is the hardest, but softening its rings to 1 heart gave exactly the same 1.81: the bots never stand in a pound, so they can't say how hard it is for a person.
+
+**As built: M7, the endless bosses and the seven-day rotation (2026-11-05, waiting on a phone playtest):**
+- **Rotation** (`bossForDay`): one boss per weekday, in the order `ART-HOOKS.md` already named: Monday the Warden, Tuesday the Amalgam, Wednesday the Lens, Thursday the Dread Maw, Friday the Pyroclast, Saturday the Vector, Sunday the Rime Stalker. `BOSS_LAYERS` now holds all seven (`ALL_BOSS_LAYERS` is the same object), so the stats, archive and journey screens list seven specimens.
+  - Past results are re-read under the new rotation: a dive filed on an old Sentinel day that is now a Thursday counts as a Dread Maw dive.
+- **The four bosses** (`endless_boss_attacks.js`) now pick moves with `pickMove` (close 90, far 220) instead of alternating two. Each kept its two moves and gained one, plus a punish window:
+
+| Boss | Close | Far | New (bag) | Opening |
+|---|---|---|---|---|
+| Dread Maw | Gnash: 3 stepping bites, 100° cone (Monster Hunter's Deviljho) | Lure, then snap | (prowl stays in the bag) | Beached 1 s after a prowl (Hornet's skid) |
+| Pyroclast | Steam vent, 90° safe behind | Geysers | Magma Lob: 3 globs leave 3 s lava pools (Hades' Lernie) | Overheated 1 s after a vent |
+| Vector | Nanite Nova: 0.9 s charge, 80-unit burst (Teostra's supernova) | Artillery fan | (grid stays in the bag) | Reboot 1 s after the grid |
+| Rime Stalker | Scythe | Spikes | Blink: a mark past the diver, reappears and cleaves back (Soul Master) | Frozen 1 s after a blink |
+
+- While a body move runs (lure, prowl, gnash, vent, nova, scythe, blink), touching the boss costs nothing extra: the move's own hit stands in for it, as the Warden's charge does. Before this, a prowl or blink through the diver cost its own hit plus a 2-heart touch.
+- **Mutations:** four each, as M6: Twin Prowl, Deep Lure, Long Prowl, Feeding Frenzy; Wide Vent, Geyser Field, Slow Cooling, Magma Rain; Dense Fire, Long Wires, Wide Nova, Live Wires; Deep Frost, Long Scythe, Wide Cleave, Quick Blink.
+- **Balance.** These bosses were only ever tuned for endless, where the build is strong. On daily days, untuned, layers broken per boss attempt were Dread Maw 0.72, Pyroclast 1.31, Vector 2.18, Rime Stalker 0.48 (the daily three sit near 2.0).
+  - Counting hearts by source showed 2-heart spot attacks the bots walk into (geysers, spikes, the blink), double hits from body moves, and fast chasing.
+  - Shipped: Dread Maw chase 1.8 → 1.2, prowl and snap 2 → 1 heart; Pyroclast geysers and magma 1 heart, geysers 2 a time (not 2 + layer), no glob on the diver's own spot; Rime Stalker chase 2.1 → 1.2, spikes and blink 1 heart, spikes 2 a time, blink reach 60 → 35 past its body; the body-move rule above.
+  - After merging `feat/bosses` (boss hp ×5.0, 6-seed gate), 8 days × 10 synergy seeds each: Warden 1.99, Amalgam 2.21, Lens 2.04, Dread Maw 1.59, Pyroclast 1.93, Vector 2.03, Rime Stalker 1.59.
+  - The Dread Maw and the Rime Stalker stay the hardest for bots. Much of the Rime Stalker's damage is the blink: the bot kites away from the boss, which is straight into the mark. A person who reads the mark steps aside. Playtest question.

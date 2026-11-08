@@ -1,0 +1,34 @@
+# Nightly board verifier: replays the top runs of the ET day before today with the sim they were played on (tools/verify-board.mjs).
+# 06:30 UTC is 01:30 EST / 02:30 EDT: at least 90 minutes after midnight ET, so a run ticketed just before midnight has finished
+# before close marks unfinished runs abandoned. Run it by hand with a day to re-verify that day.
+# Nothing runs until the repo variable BOARD_LIVE is 'true' (server/README.md, "Going live").
+name: verify-board
+
+on:
+  schedule:
+    - cron: "30 6 * * *"
+  workflow_dispatch:
+    inputs:
+      day:
+        description: "Board day to verify (YYYY-MM-DD); empty means the ET day before today"
+        required: false
+        default: ""
+
+jobs:
+  verify:
+    if: vars.BOARD_LIVE == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify the board
+        env:
+          BOARD_URL: ${{ secrets.BOARD_URL }}
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          DAY: ${{ inputs.day }}
+        run: node tools/verify-board.mjs $DAY

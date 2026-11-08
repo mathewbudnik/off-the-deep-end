@@ -1,0 +1,64 @@
+// Mythic art hooks (docs/2026-11-07-art-brief-mythics.md, docs/ART-HOOKS.md): one-shot moments and looping sheets.
+// A hook draws its sprite once the sheet is in assets/manifest.json, else the placeholder shape here. The sim only pushes
+// world.events.mythic {sheet, x, y, angle?, r?, id?}; fx.js turns each into a shot {sheet, x, y, angle, r, age, life} and
+// draws it with drawShot. x2: the sheet is authored at 1 art px per world unit and drawn at 2x (the brief's big area effects).
+import { getSheet, drawSprite } from "./assets.js";
+import { frameAt } from "./anim.js";
+
+const TAU = Math.PI * 2;
+const VIOLET = "#C084FC", GOLD = "#FFC233", RED = "#FF2D55", MEAT = "#FF3D6E", AMBER = "#FFB36B", ECHO = "#C06BFF", VOID = "#1A1033", SMOKE = "#3A3550";
+const ring = (ctx, x, y, r, colour, width, alpha) => { ctx.globalAlpha = alpha; ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.beginPath(); ctx.arc(x, y, Math.max(0.1, r), 0, TAU); ctx.stroke(); };
+const disc = (ctx, x, y, r, colour, alpha) => { ctx.globalAlpha = alpha; ctx.fillStyle = colour; ctx.beginPath(); ctx.arc(x, y, Math.max(0.1, r), 0, TAU); ctx.fill(); };
+
+// One-shot hooks: life (s) without a sprite (with one: frames / fps), and the placeholder at progress u (0..1).
+export const SHOTS = {
+  "fx/gut_vortex_open": { life: 0.33, x2: true, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 35 * u, VIOLET, 3, 1 - u * 0.5); disc(ctx, s.x, s.y, 10 * (1 - u), VOID, 0.9); } },
+  "fx/gut_vortex_close": { life: 0.5, x2: true, ph: (ctx, s, u) => { const r = s.r ?? 110; if (u < 0.6) disc(ctx, s.x, s.y, r * (1 - u / 0.6), VOID, 0.5); else ring(ctx, s.x, s.y, 20 + 40 * (u - 0.6) / 0.4, VIOLET, 2, 1 - u); } },
+  "fx/frenzy_trigger": { life: 0.5, ph: (ctx, s, u) => { ring(ctx, s.x, s.y - 4, 10 + 70 * u, MEAT, 4, 1 - u); ring(ctx, s.x, s.y - 4, 40 * (1 - u), MEAT, 2, 0.8); } },
+  "fx/frenzy_heal": { life: 0.33, ph: (ctx, s, u) => { disc(ctx, s.x - 2.5, s.y - 14 - 6 * u, 3, MEAT, 1 - u); disc(ctx, s.x + 2.5, s.y - 14 - 6 * u, 3, MEAT, 1 - u); } },
+  "fx/frenzy_end": { life: 0.5, ph: (ctx, s, u) => ring(ctx, s.x, s.y - 4, 34 * (1 - u), MEAT, 2, 0.9 * (1 - u)) },
+  "fx/echo_hit": { life: 0.25, ph: (ctx, s, u) => { ring(ctx, s.x + 3, s.y - 3, 4 + 10 * u, ECHO, 2, 1 - u); ring(ctx, s.x + 3, s.y - 3, 2 + 6 * u, ECHO, 1, 1 - u); } },
+  "fx/midas_burst": { life: 0.5, x2: true, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, (s.r ?? 52) * Math.min(1, u * 3), GOLD, 0.35 * (1 - u)); ring(ctx, s.x, s.y, (s.r ?? 52) * u, GOLD, 2, 1 - u); } },
+  "fx/midas_coin": { life: 0.6, ph: (ctx, s, u) => { ctx.globalAlpha = 1 - u; ctx.fillStyle = GOLD; const w = 2.5 * Math.abs(Math.cos(u * 12)); ctx.fillRect(s.x - w / 2, s.y - 2, Math.max(0.5, w), 4); } },
+  "fx/clone_rise": { life: 0.4, ph: (ctx, s, u) => { ctx.globalAlpha = 0.8; ctx.fillStyle = VOID; ctx.beginPath(); ctx.ellipse(s.x, s.y + 6, 12 * u, 4 * u, 0, 0, TAU); ctx.fill(); } },
+  "fx/clone_fade": { life: 0.5, ph: (ctx, s, u) => { for (let i = 0; i < 3; i++) disc(ctx, s.x + (i - 1) * 6, s.y - 4 - 14 * u - i * 3, 4 * (1 - u) + 1, SMOKE, 0.7 * (1 - u)); } },
+  "fx/rush_slash": { life: 0.2, ph: (ctx, s, u) => { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate((s.angle ?? 0) + Math.PI / 2); ctx.globalAlpha = 1 - u; ctx.strokeStyle = RED; ctx.lineWidth = 3 * (1 - u) + 1; ctx.beginPath(); ctx.arc(0, 6, 14, -Math.PI * 0.85, -Math.PI * 0.15); ctx.stroke(); ctx.restore(); } },
+  "fx/rush_refresh": { life: 0.25, ph: (ctx, s, u) => { ring(ctx, s.x, s.y - 4, 12 + 22 * u, RED, 3, 1 - u); for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + 0.4; disc(ctx, s.x + Math.cos(a) * 26 * u, s.y - 4 + Math.sin(a) * 26 * u, 1.5, RED, 1 - u); } } },
+  "fx/rift_open": { life: 0.33, ph: (ctx, s, u) => ring(ctx, s.x, s.y, 12 * u, AMBER, 2.5, 1) },
+  "fx/recall_arrive": { life: 0.35, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 16 * (1 - u) + 2, AMBER, 3, 1 - u * 0.6); disc(ctx, s.x, s.y, 6 * u, AMBER, 0.6 * (1 - u)); } },
+  "fx/sniper_impact": { life: 0.22, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 7 * (1 - u), "#F2F7F0", 0.9 * (1 - u)); ring(ctx, s.x, s.y, 4 + 14 * u, "#F2F7F0", 2, 1 - u); } }, // the bolt sniper's round landing (weapon, not mythic)
+  "fx/recall_cut": { life: 0.2, ph: (ctx, s, u) => { ctx.globalAlpha = 1 - u; ctx.strokeStyle = AMBER; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(s.x - 6, s.y - 6); ctx.lineTo(s.x + 6, s.y + 6); ctx.moveTo(s.x + 6, s.y - 6); ctx.lineTo(s.x - 6, s.y + 6); ctx.stroke(); } },
+};
+
+// The life of a shot: the sheet's own length once it exists (frames / fps), else the placeholder's.
+export function shotLife(sheet) {
+  const sh = getSheet(sheet);
+  return sh && sh.fps ? sh.frames / sh.fps : SHOTS[sheet]?.life ?? 0.3;
+}
+
+// One shot at its age: the sheet's frames once (held on the last), turned by angle; else the placeholder.
+export function drawShot(ctx, s) {
+  const def = SHOTS[s.sheet], sh = getSheet(s.sheet), u = Math.min(1, s.age / s.life);
+  ctx.save();
+  if (sh) {
+    const f = Math.min(sh.frames - 1, Math.floor(s.age * (sh.fps || 12)));
+    ctx.translate(s.x, s.y); if (s.angle) ctx.rotate(s.angle);
+    drawSprite(ctx, s.sheet, f, 0, 0, { scale: def?.x2 ? 2 : 1 });
+  } else def?.ph(ctx, s, u);
+  ctx.restore();
+}
+
+// A looping hook: draws the sheet's frame at time t (or the given frame) and returns true; false when there is no sprite yet,
+// so the caller draws its placeholder.
+export function drawLoop(ctx, sheet, x, y, t, { scale = 1, angle = 0, frame = null, alpha = 1 } = {}) {
+  const sh = getSheet(sheet);
+  if (!sh) return false;
+  ctx.save(); ctx.translate(x, y); if (angle) ctx.rotate(angle);
+  drawSprite(ctx, sheet, frame ?? frameAt(sh, t), 0, 0, { scale, alpha });
+  ctx.restore();
+  return true;
+}
+
+// Black Hole Burps' stage sheets: each drawn for one radius (brief §3.1), picked by the live radius and never scaled.
+export const VORTEX_STAGES = [{ sheet: "fx/gut_vortex_s", upTo: 60 }, { sheet: "fx/gut_vortex_m", upTo: 90 }, { sheet: "fx/gut_vortex_l", upTo: Infinity }];
+export const vortexStage = (r) => VORTEX_STAGES.find((s) => r <= s.upTo).sheet;

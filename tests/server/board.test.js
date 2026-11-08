@@ -1,0 +1,156 @@
+// Rank, board and player search: counts every run except rejected ones and started ones with no checkpoint.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { d1 } from './d1-shim.js';
+import { handle } from '../../server/src/index.js';
+import { encodeLog } from '../../src/runlog.js';
+import { AUGMENTS } from '../../src/augments.js';
+
+const SECRET = 'ab'.repeat(32);
+const NOW = new Date('2026-11-05T15:00:00Z');
+const DAY = '2026-11-05';
+const env = () => ({ DB: d1(), ORIGIN: 'https://x.test', SIM_VERSION: 'abc123def456' });
+
+const get = (e, path) => handle(new Request('https://w.test' + path), e, NOW);
+const post = (e, path, auth, body, now = NOW) => handle(new Request('https://w.test' + path, {
+  method: 'POST', body: JSON.stringify(body), headers: auth ? { authorization: auth } : {} }), e, now);
+
+async function account(e, username) {
+  const { id } = await (await post(e, '/accounts', null, { username, secret: SECRET })).json();
+  return { id, auth: `Bearer ${id}.${SECRET}` };
+}
+// Insert a run row directly: rank columns are (tier, killed, tiebreak).
+let n = 0;
+async function seed(e, username, { tier, killed = 0, tiebreak, status = 'passed', day = DAY, build = '{"a":1}' }) {
+  const acc = (await e.DB.prepare('SELECT id FROM accounts WHERE username = ?').bind(username).first())
+    || await account(e, username);
+  await e.DB.prepare('INSERT INTO runs (id, account_id, day, status, tier, killed, tiebreak, time_alive, clear_time, build) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind('r' + n++, acc.id, day, status, tier ?? null, tier == null ? null : killed, tiebreak ?? null, tiebreak ?? null, killed ? 55 : null, build).run();
+}
+async function ten(e) {
+  for (let i = 0; i < 10; i++) await seed(e, 'player' + i, { tier: 10 - i, tiebreak: 100 });  // tiers 10..1
+}
+
+test('a rank between #3 and #4 is position 4 of 10, Top 40%', async () => {
+  const e = env(); await ten(e);
+  const r = await get(e, `/days/${DAY}/rank?tier=7&killed=0&tiebreak=200`);  // above tier 7 (#4), below tier 8 (#3)
+  assert.equal(r.status, 200);
+  const body = await r.json();
+  assert.deepEqual([body.position, body.total, body.percentile], [4, 10, 40]);
+  assert.deepEqual(body.top, { username: 'player0', tier: 10, timeAlive: 100, killed: false });
+});
+
+test('the best of 10 is Top 10% (position 1); a tie does not rank higher; tiebreak breaks within a tier', async () => {
+  const e = env(); await ten(e);
+  assert.equal((await (await get(e, `/days/${DAY}/rank?tier=11&killed=0&tiebreak=0`)).json()).percentile, 10);
+  assert.equal((await (await get(e, `/days/${DAY}/rank?tier=10&killed=0&tiebreak=100`)).json()).position, 1);
+  assert.equal((await (await get(e, `/days/${DAY}/rank?tier=10&killed=0&tiebreak=99`)).json()).position, 2);
+  assert.equal((await (await get(e, `/days/${DAY}/rank?tier=10&killed=1&tiebreak=-5`)).json()).position, 1);
+});
+
+test('rank on an empty day is null percentile, position 1', async () => {
+  const e = env();
+  assert.deepEqual(await (await get(e, `/days/${DAY}/rank?tier=3&killed=0&tiebreak=9`)).json(),
+    { percentile: null, position: 1, total: 0, top: null });
+});
+
+test('rank rejects missing or non-numeric params', async () => {
+  const e = env();
+  for (const q of ['', '?tier=3&killed=0', '?tier=x&killed=0&tiebreak=1', '?tier=1.5&killed=0&tiebreak=1', '?tier=3&killed=0&tiebreak=']) {
+    const r = await get(e, `/days/${DAY}/rank${q}`);
+    assert.equal(r.status, 400, q);
+    assert.deepEqual(await r.json(), { error: 'invalid' });
+  }
+});
+
+test('a rejected run, and a started run with no checkpoint, are invisible on the board, rank and player', async () => {
+  const e = env(); await ten(e);
+  await seed(e, 'Cheater', { tier: 99, tiebreak: 999, status: 'rejected' });
+  await seed(e, 'Fresh', { status: 'started' });
+  await seed(e, 'Midrun', { tier: 20, tiebreak: 5, status: 'started' });  // checkpointed: counts
+  const rank = await (await get(e, `/days/${DAY}/rank?tier=7&killed=0&tiebreak=200`)).json();
+  assert.deepEqual([rank.position, rank.total], [5, 11]);
+  assert.equal(rank.top.username, 'Midrun');
+  const rows = await (await get(e, `/days/${DAY}/board`)).json();
+  assert.equal(rows.length, 11);
+  assert.equal(rows.some((r) => r.username === 'Cheater' || r.username === 'Fresh'), false);
+  assert.equal((await get(e, `/players/Cheater/days/${DAY}`)).status, 404);
+  assert.equal((await get(e, `/players/Fresh/days/${DAY}`)).status, 404);
+});
+
+test('the board orders by tier, killed, tiebreak, numbers positions, parses build, and clamps limit', async () => {
+  const e = env();
+  await seed(e, 'Slow', { tier: 6, tiebreak: -90, killed: 1, build: '[1,2]' });
+  await seed(e, 'Fast', { tier: 6, tiebreak: -60, killed: 1 });
+  await seed(e, 'Dead', { tier: 6, tiebreak: 300 });
+  await seed(e, 'Low', { tier: 2, tiebreak: 10 });
+  const rows = await (await get(e, `/days/${DAY}/board`)).json();
+  assert.deepEqual(rows.map((r) => [r.position, r.username]), [[1, 'Fast'], [2, 'Slow'], [3, 'Dead'], [4, 'Low']]);
+  assert.deepEqual(rows[1], { position: 2, username: 'Slow', tier: 6, killed: true, timeAlive: -90, clearTime: 55, build: [1, 2] });
+  assert.deepEqual(rows[0].build, { a: 1 });
+  assert.equal((await (await get(e, `/days/${DAY}/board?limit=2`)).json()).length, 2);
+  assert.equal((await (await get(e, `/days/${DAY}/board?limit=0`)).json()).length, 1);
+  assert.equal((await (await get(e, `/days/${DAY}/board?limit=-3`)).json()).length, 1);
+  assert.equal((await (await get(e, `/days/${DAY}/board?limit=abc`)).json()).length, 4);
+});
+
+test('player search finds Mat and mara for "ma", case-insensitive, capped at 20, validated', async () => {
+  const e = env();
+  for (const name of ['Mat', 'mara', 'Zed', 'a_b']) await account(e, name);
+  assert.deepEqual((await (await get(e, '/players?q=ma')).json()).sort(), ['Mat', 'mara']);
+  assert.deepEqual(await (await get(e, '/players?q=MA')).json().then((a) => a.sort()), ['Mat', 'mara']);
+  assert.deepEqual(await (await get(e, '/players?q=a_')).json(), ['a_b']);
+  assert.deepEqual(await (await get(e, '/players?q=a__')).json(), []);  // '_' is literal, not a wildcard
+  for (const q of ['', 'a-b', 'a%', 'x'.repeat(17)]) {
+    const r = await get(e, '/players?q=' + encodeURIComponent(q));
+    assert.equal(r.status, 400, q);
+  }
+  assert.equal((await get(e, '/players')).status, 400);
+  for (let i = 0; i < 25; i++) await account(e, 'bulk' + i);
+  assert.equal((await (await get(e, '/players?q=bulk')).json()).length, 20);
+});
+
+test('a player day returns that row with its position, or 404', async () => {
+  const e = env(); await ten(e);
+  const r = await get(e, `/players/PLAYER2/days/${DAY}`);
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { position: 3, username: 'player2', tier: 8, killed: false, timeAlive: 100, clearTime: null, build: { a: 1 } });
+  assert.equal((await get(e, `/players/nobody/days/${DAY}`)).status, 404);
+  assert.equal((await get(e, `/players/player2/days/2026-11-04`)).status, 404);
+});
+
+// Cross-midnight (Task 9): a ticket from 04:59:30Z belongs to 2026-11-05 and its finish at 05:03Z still ranks there.
+const b64 = (bytes) => btoa(String.fromCharCode(...bytes));
+const chunk = (entries) => b64(encodeLog({ v: 1, key: DAY, simVersion: 'abc123def456', firstMeet: false, entries }));
+const steps = (k) => Array.from({ length: k }, () => ['s', 1 / 16, 0.5, -0.25, false]);
+
+test('a run ticketed before midnight ET and finished after still ranks on its ticket day', async () => {
+  const e = env(); const { auth } = await account(e, 'Mat');
+  const t0 = new Date('2026-11-06T04:59:30Z');
+  const { runId, day } = await (await post(e, '/runs/start', auth, { simVersion: 'abc123def456', day: DAY }, t0)).json();
+  assert.equal(day, DAY);
+  const id0 = AUGMENTS[0].id;
+  const result = { tierReached: 3, cleared: false, build: [id0], path: [{ source: 'draft', offers: [id0], pick: id0 }],
+    stats: { kills: 40, time: 70, levels: { [id0]: 1 } } };
+  const fin = await post(e, `/runs/${runId}/finish`, auth, { seq: 0, result, chunk: chunk(steps(2)) }, new Date('2026-11-06T05:03:00Z'));
+  assert.deepEqual(await fin.json(), { status: 'passed' });
+  const rows = await (await get(e, `/days/${DAY}/board`)).json();
+  assert.deepEqual(rows.map((r) => [r.username, r.tier]), [['Mat', 3]]);
+  assert.deepEqual(await (await get(e, '/days/2026-11-06/board')).json(), []);
+});
+
+test('tied runs share one position across the board, rank and player-day views', async () => {
+  const e = env();
+  await seed(e, 'Above', { tier: 5, tiebreak: 90 });
+  await seed(e, 'TieA', { tier: 4, tiebreak: 50.5 });
+  await seed(e, 'TieB', { tier: 4, tiebreak: 50.5 });
+  await seed(e, 'Below', { tier: 3, tiebreak: 10 });
+  const rows = await (await get(e, `/days/${DAY}/board`)).json();
+  assert.deepEqual(rows.map((r) => [r.username, r.position]).sort(), [['Above', 1], ['Below', 4], ['TieA', 2], ['TieB', 2]]);
+  for (const r of rows) {
+    const p = await (await get(e, `/players/${r.username}/days/${DAY}`)).json();
+    assert.equal(p.position, r.position, r.username);
+    const rk = await (await get(e, `/days/${DAY}/rank?tier=${r.tier}&killed=${+r.killed}&tiebreak=${r.timeAlive}`)).json();
+    assert.equal(rk.position, r.position, r.username);
+  }
+});
