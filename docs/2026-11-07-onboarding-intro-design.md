@@ -87,7 +87,7 @@ A scripted, unranked dive on the tutorial's own key (`TUTORIAL_KEY`), built on t
 | horde | the door opens (stage 1) | "they're coming through the door. keep moving and fight back." |
 | swarm | 8 s into the horde (stage 2) | "more are coming from the vents. hold on as long as you can." |
 | ring | 23 s into the horde (stage 3) | (none) |
-| end | the diver dies | "hold still." Cut to black. [C] |
+| end | the diver dies | (none; the death is silent) Cut to black. [C] |
 
 The tank's current "reel" beat (the 3-card reel after a floor) is dropped from the intro. The reel gets its one-line first-time note in the real dive instead. [C]
 

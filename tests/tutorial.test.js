@@ -45,7 +45,7 @@ test("vey's lines are exact", () => {
     horde: "they're coming through the door. keep moving and fight back.",
     swarm: "more are coming from the vents. hold on as long as you can.",
     ring: "",
-    end: "hold still.",
+    end: "",
   };
   assert.deepEqual(VEY_LINES, lines);
   for (const b of BEATS) assert.equal(noteFor({ beat: b, enemyId: null }).text, lines[b]);

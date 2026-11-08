@@ -21,7 +21,7 @@
   - descent `""` · door `deck 6. the cold lab. i'm behind this door.` (unchanged)
   - **horde** `they heard the door.` (new; stage 1)
   - **swarm** `that's not all of them.` (new; stage 2)
-  - **ring** `""` (stage 3) · end `hold still.` (unchanged)
+  - **ring** `""` (stage 3) · end `""` (the death is silent)
 - The new beats order: `BEATS = ["swim", "enemy", "dash", "hearts", "pod", "pick", "tryit", "descent", "door", "horde", "swarm", "ring", "end"]`.
 - During fight beats the radio strip (and the skip inside it) sits in the top slot, never at the bottom where players tap to dash; only the door, end and pick beats use the low/pick slots (as today).
 
@@ -82,5 +82,5 @@
 
 - [ ] **Step 1: Failing test:** `stripSlot` returns `"top"` for `tryit`, `horde`, `swarm` and `ring`; `"pick"` for `pick`; `"low"` for `door` and `end` (unchanged).
 - [ ] **Step 2:** run → FAIL. **Step 3:** implement. **Step 4:** `node --test` (only the baseline); benchmark 10/10.
-- [ ] **Step 5: Phone check** at 390×844 on `?sim&fresh&tutorial` (headless Chrome + the CDP driver, as before): the quiet pod beat, the pick screen (cards can't be taken in the first 1.5 s; no auto-pick after 8 s), the tryit beat with its line and three enemies, stage 1 (small pack, "they heard the door."), stage 2 (side vents burst, "that's not all of them."), the ring, "hold still.", the report; skip pressed mid-swarm goes to the report. Screenshot each (`pace-*.png`).
+- [ ] **Step 5: Phone check** at 390×844 on `?sim&fresh&tutorial` (headless Chrome + the CDP driver, as before): the quiet pod beat, the pick screen (cards can't be taken in the first 1.5 s; no auto-pick after 8 s), the tryit beat with its line and three enemies, stage 1 (small pack, "they heard the door."), stage 2 (side vents burst, "that's not all of them."), the ring, the silent death, the report; skip pressed mid-swarm goes to the report. Screenshot each (`pace-*.png`).
 - [ ] **Step 6:** Commit `feat(onboarding): Vey's strip follows the new intro beats`.

@@ -30,7 +30,7 @@ export const VEY_LINES = {
   horde: "they're coming through the door. keep moving and fight back.",
   swarm: "more are coming from the vents. hold on as long as you can.",
   ring: "",
-  end: "hold still.",
+  end: "",
 };
 
 // The hint taught by a beat (written to the profile so the real game never repeats it), or null.

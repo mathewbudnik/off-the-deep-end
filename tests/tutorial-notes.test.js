@@ -30,7 +30,7 @@ test("the radio is labelled and the skip button is plain", async () => {
 });
 
 test("the radio strip: top on the arena, low on the pick screen, low for the door and the end", () => {
-  for (const id of ["swim", "enemy", "dash", "hearts", "pod"]) assert.equal(stripSlot({ id }), "top");
+  for (const id of ["swim", "enemy", "dash", "hearts", "pod", "tryit", "horde", "swarm", "ring"]) assert.equal(stripSlot({ id }), "top");
   assert.equal(stripSlot({ id: "pick" }), "pick");
   assert.equal(stripSlot({ id: "door" }), "low");
   assert.equal(stripSlot({ id: "end" }), "low");
