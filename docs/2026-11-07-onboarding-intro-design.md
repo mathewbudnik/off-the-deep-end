@@ -75,25 +75,31 @@ A scripted, unranked dive on the tutorial's own key (`TUTORIAL_KEY`), built on t
 
 | Beat | Trigger (as the tank does today) | Vey says [C] |
 |---|---|---|
-| swim | the dive starts | "left side to swim. take it slow. nothing down here is in a hurry." |
-| enemy | the player swims 40 px | "your gun aims itself. don't stop moving." |
-| dash | the first enemy dies; a pack spawns | "tap the right side to dash. nothing can touch you mid-dash." |
-| hearts | the player dashes | "the suit takes five hits. those are the hearts, top left." |
-| pod | 4 s later a pod lands | "supply pod. swim into it." |
-| pick | the pod opens the pick screen | "the dispensary stocked these for you. hold one to read it." |
-| descent | the pick is taken | A 2 to 3 s camera drop down the station cutaway (`assets/world/descent_section.png`, rendition A's pan) past decks 2 to 5, then deck 6. [C] |
-| door | deck 6, quiet | "deck 6. the cold lab. i'm behind this door." |
-| horde | the door opens | see below |
+| swim | the dive starts | "drag on the left side of the screen to swim. try it now." |
+| enemy | the player swims 40 px | "something's coming. your gun shoots the closest enemy on its own, so just keep moving." |
+| dash | the first enemy dies; a pack spawns | "tap the right side of the screen to dash. you can't be hurt while dashing, so use it to get out of trouble." |
+| hearts | the player dashes | "your hearts are in the top left. getting hit costs hearts. lose all five and the dive is over." |
+| pod | 4 s later a pod lands | "that's a supply pod. swim into it to open it." |
+| pick | the pod opens the pick screen | "pick one item. you keep it for the whole dive. hold a card to read what it does." |
+| tryit | the pick is taken; three slow enemies appear (ends when they die, or after 10 s) | "your item is working now. try it out on these." |
+| descent | the try-it ends | A 2 to 3 s camera drop down the station cutaway (`assets/world/descent_section.png`, rendition A's pan) past decks 2 to 5, then deck 6. [C] |
+| door | deck 6, quiet | "this is deck 6, the bottom of the station. i'm behind that door." |
+| horde | the door opens (stage 1) | "they're coming through the door. keep moving and fight back." |
+| swarm | 8 s into the horde (stage 2) | "more are coming from the vents. hold on as long as you can." |
+| ring | 23 s into the horde (stage 3) | (none) |
 | end | the diver dies | "hold still." Cut to black. [C] |
 
 The tank's current "reel" beat (the 3-card reel after a floor) is dropped from the intro. The reel gets its one-line first-time note in the real dive instead. [C]
 
 **The horde: a scripted death you can't survive.** [M] Like the opening siege of Resident Evil Village:
-- The door opens and enemies pour out. The player can fight, dash and run for real.
-- Waves come through the door every few seconds, each larger and faster than the last, then a closing ring.
-- The tutorial's "hearts never drop below 2" floor is lifted for this beat only.
-- **It always ends in death.** Escalation guarantees it within about 30 s. [C] If a player somehow lasts past the cap, a final wave that can't be outrun ends it.
-- No text during the horde except Vey's last line.
+- The pod lands on a quiet field (the pack from the dash beat is cleared), so the pick is not rushed.
+- Three stages, so it reads as a siege and not an ambush:
+  1. **Horde (0 to 8 s):** the door opens and one small, slow pack of four comes out. A fair fight.
+  2. **Swarm (8 to 23 s):** the left and right vents breach. Every 3 s a wave arrives from the door and both vents, each larger and faster than the last.
+  3. **Ring (23 s on):** the closing ring spawns and waves continue.
+- The suit holds at 3 hearts through stages 1 and 2 (it is 2 before the horde), so a diver who freezes lives about 20 s or more. The floor is lifted at the ring.
+- **It always ends in death.** The ring and escalation end it, and a backstop kills any diver still alive at 35 s. [C]
+- Vey speaks once per stage (see the table), says nothing in the ring, and ends with her last line.
 
 **Skip** is on screen for the whole intro and jumps straight to the lab report. [M]
 

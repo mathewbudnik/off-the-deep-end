@@ -1,29 +1,35 @@
 // The intro dive (design 2026-11-01 §9.1, O2): a scripted first run that teaches one thing at a time over Vey's radio, on its own key, never the daily.
 // Like World 1-1, each thing arrives only after the move that answers it, and in view: one slow enemy, then a pack to dash through,
-// then a pod and its pick. After the pick the field clears and the diver drops to deck 6 (the cold lab), the door is quiet, then it
-// breaches and a horde pours out that nobody survives. The script drives a real game: no random spawns, events or scheduled pods,
-// the floor clock held at 0, and hearts kept at 2 or more until the horde so nobody dies while learning.
+// then a quiet field, a pod and its pick. After the pick three slow enemies are left to try the new item on, then the field clears
+// and the diver drops to deck 6 (the cold lab), the door is quiet, then it breaches and a horde nobody survives comes in three
+// stages: a small pack from the door (fair fight), waves from the door and both side vents (swarm), then a closing ring.
+// The script drives a real game: no random spawns, events or scheduled pods, the floor clock held at 0, hearts kept at 2 or more
+// until the horde and at 3 or more through its first two stages, so nobody dies while learning and the end is not an ambush.
 //   startTutorial(game) -> tut   tutorialTick(tut, game, dt) -> tut (call before game.step)   noteFor(tut) -> { id, text, anchor }
 import { ARENA, spawnEnemy } from "./world.js";
 import { landPod } from "./pods.js";
 import { podOffers } from "./offers.js";
 
 export const TUTORIAL_KEY = "2000-06-01"; // before every daily dive and outside the practice range (2001-2019)
-export const BEATS = ["swim", "enemy", "dash", "hearts", "pod", "pick", "descent", "door", "horde", "end"];
-export const DESCENT_S = 2.5, DOOR_S = 3, HORDE_WAVE_S = 2.5, HORDE_RING_S = 24, HORDE_MAX_S = 30;
+export const BEATS = ["swim", "enemy", "dash", "hearts", "pod", "pick", "tryit", "descent", "door", "horde", "swarm", "ring", "end"];
+export const DESCENT_S = 2.5, DOOR_S = 3, TRYIT_N = 3, TRYIT_MAX_S = 10, HORDE_STAGE1_S = 8, HORDE_STAGE2_S = 23, HORDE_MAX_S = 35, SWARM_WAVE_S = 3;
+export const HEARTS_FLOOR_HORDE = 3; // through horde and swarm you can't lose more than about half the suit until the ring
 export const DOOR_AT = { x: ARENA.w / 2, y: 300 };
 const SWIM_PX = 40, HEARTS_S = 4, MIN_HEARTS = 2, RING_N = 16, RING_R = 120;
 
 export const VEY_LINES = {
-  swim: "left side to swim. take it slow. nothing down here is in a hurry.", // input.js: the left 60% is the stick
-  enemy: "your gun aims itself. don't stop moving.",
-  dash: "tap the right side to dash. nothing can touch you mid-dash.", // a tap on the right 40% dashes
-  hearts: "the suit takes five hits. those are the hearts, top left.",
-  pod: "supply pod. swim into it.",
-  pick: "the dispensary stocked these for you. hold one to read it.",
+  swim: "drag on the left side of the screen to swim. try it now.", // input.js: the left 60% is the stick
+  enemy: "something's coming. your gun shoots the closest enemy on its own, so just keep moving.",
+  dash: "tap the right side of the screen to dash. you can't be hurt while dashing, so use it to get out of trouble.", // a tap on the right 40% dashes
+  hearts: "your hearts are in the top left. getting hit costs hearts. lose all five and the dive is over.",
+  pod: "that's a supply pod. swim into it to open it.",
+  pick: "pick one item. you keep it for the whole dive. hold a card to read what it does.",
+  tryit: "your item is working now. try it out on these.",
   descent: "",
-  door: "deck 6. the cold lab. i'm behind this door.",
-  horde: "",
+  door: "this is deck 6, the bottom of the station. i'm behind that door.",
+  horde: "they're coming through the door. keep moving and fight back.",
+  swarm: "more are coming from the vents. hold on as long as you can.",
+  ring: "",
   end: "hold still.",
 };
 
@@ -53,6 +59,20 @@ function dropPod(game) {
   landPod(w, { tier: 1, index: 0, at: 0, candidates: Array(6).fill(at) }, podOffers(game.day, w.picks, 1, 0, w.owned));
 }
 
+// Wave k of the swarm: 3 + k from the door and 1 + k from each side vent, faster and sturdier each time.
+function swarmWave(w, tut) {
+  const k = tut.waves, sources = [[DOOR_AT.x, DOOR_AT.y, 3 + k], [20, DOOR_AT.y + 120, 1 + k], [ARENA.w - 20, DOOR_AT.y + 120, 1 + k]];
+  let n = 0;
+  for (const [x, y, count] of sources) {
+    for (let i = 0; i < count; i++) {
+      const e = spawnEnemy(w, "swarmer", 2 + k, 1, 0, 0.5), off = count > 1 ? (i / (count - 1) - 0.5) * 80 : 0;
+      e.x = clampX(x + (x === DOOR_AT.x ? off : 0)); e.y = clampY(y + (x === DOOR_AT.x ? 0 : off)); e.speedMult = Math.min(1.3, 0.6 + 0.1 * k);
+    }
+    n += count;
+  }
+  return { ...tut, waves: k + 1, hordeSpawned: tut.hordeSpawned + n };
+}
+
 export function startTutorial(game) {
   game.dive();
   game.release(game.day.draft[1]); // the kinetic starter: picks are taught later, at the pod
@@ -71,7 +91,9 @@ export function tutorialTick(tut, game, dt) {
   const w = game.world, p = w.player;
   if (tut.beat === "end") return tut;
   w.tierT = 0; // the floor never ends into a reel
-  if (BEATS.indexOf(tut.beat) <= BEATS.indexOf("pick") && p.hp < MIN_HEARTS) p.hp = MIN_HEARTS; // the horde is the only thing that can kill
+  const stagedHorde = tut.beat === "horde" || tut.beat === "swarm";
+  const floor = stagedHorde ? HEARTS_FLOOR_HORDE : BEATS.indexOf(tut.beat) <= BEATS.indexOf("tryit") ? MIN_HEARTS : 0; // the ring is the only thing that can kill
+  if (p.hp > 0 && p.hp < floor) p.hp = floor;
   tut = { ...tut, t: tut.t + dt };
   switch (tut.beat) {
     case "swim":
@@ -88,6 +110,7 @@ export function tutorialTick(tut, game, dt) {
     case "hearts":
       if (tut.t < HEARTS_S) return tut;
       dropPod(game);
+      w.enemies = []; // the pod lands on a quiet field
       return enter(tut, "pod");
     case "pod":
       if (game.state === "pick" || w.pickLog.some((q) => q.source === "pod")) return enter(tut, "pick"); // the log catches a pick taken between ticks
@@ -95,6 +118,10 @@ export function tutorialTick(tut, game, dt) {
       return tut;
     case "pick":
       if (game.state !== "fight") return tut;
+      pack(w); // room to try the new item on slow enemies
+      return enter(tut, "tryit");
+    case "tryit":
+      if (w.enemies.length && tut.t < TRYIT_MAX_S) return tut;
       w.enemies = []; w.hold = true; // the drop: nothing on the field, only the diver moves
       return enter(tut, "descent");
     case "descent":
@@ -106,25 +133,30 @@ export function tutorialTick(tut, game, dt) {
       if (tut.t < DOOR_S) return tut;
       w.events.pod.push({ kind: "breach", side: "top", x: DOOR_AT.x, y: DOOR_AT.y });
       w.introDoor = null; w.hold = false;
-      return enter(tut, "horde", { hordeT: 0 });
-    case "horde": {
-      if (game.state !== "fight") return enter(tut, "end");
-      tut.hordeT = tut.t;
-      while (tut.hordeT >= tut.waves * HORDE_WAVE_S && tut.waves * HORDE_WAVE_S < HORDE_RING_S) { // wave k: 3 + 2k from the door, faster and sturdier each time
-        const k = tut.waves++, n = 3 + 2 * k;
-        for (let i = 0; i < n; i++) {
-          const e = spawnEnemy(w, "swarmer", 2 + k, 1, 0, 0.5);
-          e.x = clampX(DOOR_AT.x + (n > 1 ? (i / (n - 1) - 0.5) * 120 : 0)); e.y = DOOR_AT.y; e.speedMult = Math.min(1.6, 0.6 + 0.12 * k);
-        }
-        tut.hordeSpawned += n;
+      for (let i = 0; i < 4; i++) { // stage 1: one small, slow pack from the door
+        const e = spawnEnemy(w, "swarmer", 2, 1, 0, 0.5);
+        e.x = clampX(DOOR_AT.x + (i / 3 - 0.5) * 80); e.y = DOOR_AT.y; e.speedMult = 0.45;
       }
-      if (!tut.ringed && tut.hordeT >= HORDE_RING_S) { // the ring closes
-        tut.ringed = true;
-        for (let i = 0; i < RING_N; i++) {
-          const a = (i / RING_N) * Math.PI * 2, e = spawnEnemy(w, "swarmer", 2 + tut.waves, 1, 0, 0.5);
-          e.x = clampX(p.x + Math.cos(a) * RING_R); e.y = clampY(p.y + Math.sin(a) * RING_R); e.speedMult = 1;
+      return enter(tut, "horde", { hordeT: 0, hordeSpawned: 4 });
+    case "horde": case "swarm": case "ring": {
+      if (game.state !== "fight") return enter(tut, "end");
+      tut.hordeT += dt; // keeps counting across the three stages
+      if (tut.beat === "horde" && tut.hordeT >= HORDE_STAGE1_S) { // stage 2: the side vents open
+        tut = { ...tut, beat: "swarm", t: 0 };
+        for (const side of ["left", "right"]) w.events.pod.push({ kind: "breach", side, x: side === "left" ? 20 : ARENA.w - 20, y: DOOR_AT.y + 120 });
+      }
+      if (tut.beat === "swarm") {
+        while (tut.hordeT >= HORDE_STAGE1_S + tut.waves * SWARM_WAVE_S && tut.hordeT < HORDE_MAX_S) tut = swarmWave(w, tut);
+        if (tut.hordeT >= HORDE_STAGE2_S) { // stage 3: the ring closes
+          tut = { ...tut, beat: "ring", t: 0 };
+          for (let i = 0; i < RING_N; i++) {
+            const a = (i / RING_N) * Math.PI * 2, e = spawnEnemy(w, "swarmer", 2 + tut.waves, 1, 0, 0.5);
+            e.x = clampX(p.x + Math.cos(a) * RING_R); e.y = clampY(p.y + Math.sin(a) * RING_R); e.speedMult = 1;
+          }
+          tut.hordeSpawned += RING_N;
         }
-        tut.hordeSpawned += RING_N;
+      } else if (tut.beat === "ring") {
+        while (tut.hordeT >= HORDE_STAGE1_S + tut.waves * SWARM_WAVE_S && tut.hordeT < HORDE_MAX_S) tut = swarmWave(w, tut);
       }
       if (tut.hordeT >= HORDE_MAX_S && p.hp > 0) p.hp = 0;
       return tut;
