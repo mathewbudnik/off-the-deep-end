@@ -37,8 +37,9 @@ export function homeModel({ todayKey, history, profile, result = null, anomaly =
   const tomorrow = BOSS_LAYERS[bossForDay(nextKey(todayKey))][0];
   const [, m, d] = todayKey.split("-");
   const dive = diveNumber(todayKey);
+  const firstDive = !after && history.length === 0; // no ranked dive yet: practice is open, and says it doesn't count
   return {
-    after, subject: profile.subject, streakDays: days, tally: days, dive,
+    after, practiceOpen: after || firstDive, practiceNote: firstDive ? "practice · doesn't count" : null, subject: profile.subject, streakDays: days, tally: days, dive,
     dateLabel: `${d} ${MONTHS[Number(m) - 1]}`,
     outcomeLine: after ? outcomeLine(result) : null,
     countdown: countdownLabel(msUntilNextDay(now)),
@@ -127,9 +128,9 @@ export function showHome(root, model, h = {}) {
   place(el("div", "", m.after ? "TODAY'S DIVERS" : "STATS", `${stencil};text-align:center;font-size:${m.after ? 10 : 14}px;letter-spacing:.06em;color:#F4F1E8;opacity:.8`), { x: 290, y: m.after ? 272 : 270, w: 96 });
   if (m.after) place(el("div", "", "▲YOU", `${crt};font-size:15px;line-height:14px;color:#7CF5D0`), { x: 322, y: 348 });
 
-  place(hit(m.after ? "Practice tank" : "Practice tank, opens after today's dive", h.onPractice, { disabled: !m.after }), { x: 318, y: 426, w: 68, h: 168 });
-  place(el("div", "", "PRACTICE", `${stencil};text-align:center;font-size:12px;letter-spacing:.06em;color:#F4E04D;opacity:${m.after ? 0.85 : 0.5}`), { x: 300, y: 404, w: 100 });
-  if (!m.after) place(el("div", "", "after today's dive", `${hand};text-align:center;font-size:12px;line-height:12px;color:#F4E04D;opacity:.7`), { x: 314, y: 422, w: 76 });
+  place(hit(m.practiceOpen ? "Practice tank" : "Practice tank, opens after today's dive", h.onPractice, { disabled: !m.practiceOpen }), { x: 318, y: 426, w: 68, h: 168 });
+  place(el("div", "", "PRACTICE", `${stencil};text-align:center;font-size:12px;letter-spacing:.06em;color:#F4E04D;opacity:${m.practiceOpen ? 0.85 : 0.5}`), { x: 300, y: 404, w: 100 });
+  if (!m.after) place(el("div", "", m.practiceNote ?? "after today's dive", `${hand};text-align:center;font-size:12px;line-height:12px;color:#F4E04D;opacity:.7`), { x: 314, y: 422, w: 76 });
 
   if (h.onBoard) { // the daily board's page; only offered with the board on
     const b = el("button", "", "board", `${type};padding:0 14px;height:44px;background:transparent;border:0;color:#C9B8FF;font-size:15px;text-decoration:underline;opacity:.85`);
@@ -155,7 +156,7 @@ export function showHome(root, model, h = {}) {
     }
     place(diver(h.weapon ?? "dart"), { x: 143, y: 416, w: 104, h: 104 });
     const con = el("div", "hm-crt", null, `${crt};font-size:18px;line-height:19px;color:${CRT}`);
-    con.append(`> DIVE ${pad3(m.dive)} · ${m.dateLabel}`, el("br"), "> STRAIN: ACTIVE", el("br"), "> ATTEMPTS LEFT: 1 ", el("span", "hm-cursor"));
+    con.append(`> DIVE ${pad3(m.dive)} · ${m.dateLabel}`, el("br"), "> STRAIN: ACTIVE", el("br"), "> ATTEMPTS LEFT: 1 ", el("span", "hm-cursor"), el("br"), "> JOB: BRING BACK DR. VEY");
     place(con, { x: 22, y: 730, w: 190 });
     place(el("div", "", "TODAY'S DIVE", `${stencil};text-align:center;font-size:13px;letter-spacing:.1em;color:#F4E04D`), { x: 226, y: 676, w: 156 });
     const dive = el("button", "hm-dive", "DIVE", stencil);

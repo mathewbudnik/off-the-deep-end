@@ -55,3 +55,25 @@ test("rollover is detected from the day key, however late the tick lands (review
   assert.equal(dayRolledOver("2026-10-28", new Date("2026-10-29T04:00:25Z")), true); // a tick 25 s after midnight
   assert.equal(dayRolledOver("2026-10-28", new Date("2026-10-29T11:00:00Z")), true); // a phone woken in the morning
 });
+
+test("a brand-new diver can practise before the first ranked dive, and the note says it doesn't count", () => {
+  const m = homeModel({ todayKey: "2026-10-28", history: [], profile, now: new Date("2026-10-28T13:38:00Z") });
+  assert.equal(m.after, false);
+  assert.equal(m.practiceOpen, true);
+  assert.equal(m.practiceNote, "practice · doesn't count");
+});
+
+test("once a ranked dive is in history the practice rule is unchanged", () => {
+  const before = homeModel({ todayKey: "2026-10-28", history: [{ key: "2026-10-27" }], profile, now: new Date() });
+  assert.equal(before.practiceOpen, false);
+  assert.equal(before.practiceNote, null);
+  const after = homeModel({ todayKey: "2026-10-28", history: [{ key: "2026-10-28" }], profile, now: new Date() });
+  assert.equal(after.practiceOpen, true);
+  assert.equal(after.practiceNote, null);
+});
+
+test("the dive console names the job", async () => {
+  const { showHome } = await import("../src/ui/home.js");
+  const src = String(showHome);
+  assert.ok(src.includes("> JOB: BRING BACK DR. VEY"));
+});
