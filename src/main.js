@@ -42,6 +42,7 @@ import { ensureLabType } from "./ui/lab-type.css.js";
 import { showBriefing } from "./ui/briefing.js";
 import { showFinalChoice } from "./ui/final.js";
 import { PALETTE } from "./render/palette.js";
+import { cutTo } from "./ui/cut.js";
 import { FONT } from "./render/type.js";
 import { loadAssets, settleOrTimeout } from "./render/assets.js";
 import { createFx, fxEvents, fxUpdate } from "./render/fx.js";
@@ -81,7 +82,9 @@ if (sim) window.addEventListener("keydown", (e) => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000); // Safari starts the download after click() returns: revoking at once cancels it
 });
-const toTutorial = () => { location.href = `${location.pathname}?${sim ? "sim&" : ""}tutorial`; };
+// Every player-facing handoff fades to black, then navigates; the next page's loader starts black.
+const goCut = (url) => cutTo(() => { location.href = url; }, { reduced: !!matchMedia?.("(prefers-reduced-motion: reduce)").matches });
+const toTutorial = () => goCut(`${location.pathname}?${sim ? "sim&" : ""}tutorial`);
 const needsTutorial = () => !practice && !tutorial && lab.getProfile().onboarded && !lab.getProfile().coached && game.state === "briefing";
 if (needsTutorial()) toTutorial();
 // Journey: a dive already on file (also from before history existed) is recorded; the day's rarity table loads in the background.
@@ -384,7 +387,7 @@ function fileResult(result) {
 }
 
 const transmit = () => shareCard(game.result, { subject: lab.getProfile().subject, table: rarity });
-const toLab = () => { location.href = location.pathname + (sim ? "?sim" : ""); }; // leaves practice for the real lab
+const toLab = () => goCut(location.pathname + (sim ? "?sim" : "")); // leaves practice for the real lab
 
 function showReport() {
   const p = lab.getProfile();
@@ -405,7 +408,7 @@ function showLabHome() {
     onStats: () => { labView = "stats"; sync(); },
     onNotebook: () => { labView = "archive"; sync(); },
     onHowTo: toTutorial, // replays the orientation tank
-    onPractice: () => { location.href = `${location.pathname}?${sim ? "sim&" : ""}practice=${practiceKey(Math.random)}`; },
+    onPractice: () => goCut(`${location.pathname}?${sim ? "sim&" : ""}practice=${practiceKey(Math.random)}`),
     onTransmit: transmit, onBoard: client ? () => { labView = "board"; sync(); } : undefined,
     todayKey: key, onDayRollover: () => location.reload(),
   });
@@ -627,7 +630,7 @@ function practiceTag() { // also on a board "practice" answer (diveAsked)
 if (practice) practiceTag();
 // ---- the orientation tank ----
 let tut = null, notes = null;
-function finishTutorial() { lab.saveProfile({ ...lab.getProfile(), coached: true }); location.href = `${location.pathname}${sim ? "?sim" : ""}`; }
+function finishTutorial() { lab.saveProfile({ ...lab.getProfile(), coached: true }); goCut(`${location.pathname}${sim ? "?sim" : ""}`); }
 // The HUD hearts in CSS px, through the HUD's own scale and offset (it is centred and scaled on wide or tall screens).
 function heartsAt(w) {
   const r = heartsRow(w), h = view.hud;
