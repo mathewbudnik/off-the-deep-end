@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>DOSE Dispensary prototype</title>
+  <!-- Dev page: the DOSE machine (docs/2026-11-07-dose-bible.md, C1-C3) with placeholders and synth sounds. No game wiring. -->
+  <style>
+    @font-face { font-family: "VT323"; src: url(assets/fonts/vt323.woff2) format("woff2"); }
+    html, body { margin: 0; background: #0B0A1F; color: #C9B8FF; font: 16px/1.2 "VT323", ui-monospace, monospace; overscroll-behavior: none; }
+    #bar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 6px 10px; background: #13112E; border-bottom: 1px solid #2A2650; }
+    #bar label { display: flex; gap: 4px; align-items: center; }
+    #bar select, #bar input[type=number], #bar button { font: inherit; background: #232055; color: #F4F1E8; border: 1px solid #3A4C8F; padding: 1px 4px; }
+    #bar input[type=number] { width: 44px; }
+    #bar button { padding: 2px 10px; cursor: pointer; }
+    #stage { padding-top: 4px; }
+    #log { text-align: center; color: #8B82B5; min-height: 18px; }
+  </style>
+</head>
+<body>
+  <div id="bar">
+    <label>Class <select id="tier"><option>common</option><option>rare</option><option>prismatic</option><option>mythic</option></select></label>
+    <label>Kind <select id="kind"><option>starter</option><option selected>reel</option><option>reward</option><option>pod</option></select></label>
+    <label>Depth <select id="depth"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+    <label>Fake-out <select id="fake"><option value="seeded">seeded (1 in 6)</option><option value="force">force</option><option value="off">off</option></select></label>
+    <label><input type="checkbox" id="sound" checked> Sound</label>
+    <label><input type="checkbox" id="music"> Music</label>
+    <label><input type="checkbox" id="haptics" checked> Haptics</label>
+    <label>Refills <select id="refills"><option>0</option><option>1</option><option selected>2</option><option>3</option></select></label>
+    <label><input type="checkbox" id="reduced"> Reduced motion</label>
+    <label><input type="checkbox" id="reducefx"> Reduce screen effects</label>
+    <label>Views <input type="number" id="views" min="0" value="0"></label>
+    <button id="go">OPEN</button>
+  </div>
+  <div id="log">Pick a setup and press OPEN. Pull the handle; FLUSH rerolls; tap DOSE to boop it. Hurry unlocks after 6 views (10 for BSL-3).</div>
+  <div id="stage"></div>
+  <script type="module">
+    import { loadAssets } from "./src/render/assets.js";
+    import { AUGMENTS, TIERS } from "./src/augments.js";
+    import { mulberry } from "./src/rng.js";
+    import { showDispensary, sampleOffers } from "./src/ui/dispensary.js";
+    import { createDispenseAudio, createBuzz } from "./src/dispense-audio.js";
+    import { createDoseMemory } from "./src/dose-brain.js";
+
+    const $ = (id) => document.getElementById(id);
+    const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage blocked */ } } };
+    $("views").value = Number(store.get("dispensary.views") || 0);
+    $("reduced").checked = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    await loadAssets();
+    try { await document.fonts.load("10px VT323"); } catch { /* falls back to monospace */ }
+
+    let ctx = null, audio = null, screen = null, musicEl = null;
+    const memory = createDoseMemory(); // DOSE remembers across openings on this page, so lines don't repeat
+    const buzz = createBuzz(() => $("haptics").checked && !$("reduced").checked);
+
+    function ensureAudio() {
+      if (!ctx) {
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch { /* Safari only */ }
+        audio = createDispenseAudio(ctx);
+      }
+      if (ctx.state === "suspended") ctx.resume();
+      if ($("music").checked && !musicEl) {
+        musicEl = new Audio("audio/theme.m4a"); musicEl.loop = true; musicEl.crossOrigin = "anonymous";
+        ctx.createMediaElementSource(musicEl).connect(audio.music); musicEl.play().catch(() => {});
+      }
+      if (musicEl) { if ($("music").checked) musicEl.play().catch(() => {}); else musicEl.pause(); }
+    }
+
+    function open() {
+      ensureAudio();
+      screen?.remove();
+      const kind = $("kind").value, tier = kind === "starter" ? "common" : $("tier").value;
+      const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0, rng = mulberry(seed);
+      const deal = () => {
+        const o = sampleOffers(tier, rng, { pod: kind === "pod", pool: AUGMENTS });
+        if (kind === "pod" && $("tier").value !== "common") o[1] = { ...sampleOffers($("tier").value, rng, { pool: AUGMENTS })[0] };
+        return o;
+      };
+      const offers = deal();
+      const best = offers.reduce((b, o) => (TIERS.indexOf(o.tier) > TIERS.indexOf(b) ? o.tier : b), "common");
+      const f = $("fake").value, i = TIERS.indexOf(best);
+      const plan = f === "off" || kind === "pod" || kind === "starter" || i < 1 ? { startTier: best, upgrade: false }
+        : f === "force" ? { startTier: TIERS[i - 1], upgrade: true } : undefined;
+      const views = Number($("views").value) || 0;
+      screen = window.__screen = showDispensary($("stage"), {
+        offers, kind, depth: Number($("depth").value), rng, plan, views, memory, refills: Number($("refills").value), reroll: deal,
+        reducedMotion: $("reduced").checked, reduceFx: $("reducefx").checked, audio: $("sound").checked ? audio : null, audioCtx: ctx, buzz,
+        reserve: $("bar").offsetHeight + $("log").offsetHeight + 8,
+      }, (id) => {
+        $("log").textContent = `Took ${AUGMENTS.find((a) => a.id === id).name}. Press OPEN for another.`;
+        screen = null;
+      });
+      $("views").value = views + 1; store.set("dispensary.views", views + 1);
+      $("log").textContent = `${kind} · ${screen.pace} · ${best}${screen.plan.upgrade ? ` · fake-out from ${screen.plan.startTier}` : ""}`;
+    }
+    $("go").addEventListener("click", open);
+    $("music").addEventListener("change", () => ctx && ensureAudio());
+    window.__dispensary = { open };
+  </script>
+</body>
+</html>

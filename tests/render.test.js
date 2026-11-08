@@ -98,7 +98,8 @@ test("parseManifest reads the real assets/manifest.json", () => {
   assert.ok(m.size > 0 && m.has("hero/hero_s0_idle"));
 });
 
-import { AUGMENT_SLOTS, SLOT_ORDER, mutationStage, heroLayers, pieceAnchor, drawHero } from "../src/render/hero.js";
+import { AUGMENT_SLOTS, SLOT_ORDER, mutationStage, heroLayers, pieceAnchor, drawHero, sniperBeat } from "../src/render/hero.js";
+import { WEAPONS as GUNS } from "../src/shots.js";
 import { heroAnim } from "../src/render/anim.js";
 import { AUGMENTS } from "../src/augments.js";
 
@@ -665,4 +666,16 @@ test("a bigger hit flashes the diver longer and redder; a 1-heart hit looks as b
   const two = hurtFlashFor(2), three = hurtFlashFor(3);
   assert.ok(two.dur > 0.15 && two.alpha > 0.55);
   assert.ok(three.dur > two.dur && three.alpha > two.alpha && three.alpha <= 0.85);
+});
+
+test("the sniper's beat: the bolt cycles after a shot, then the scope line readies for the next round; other guns have none", () => {
+  const w = { t: 0, lastShotT: 0, stats: { fireRate: 3 }, shotSpec: GUNS.sniper }, b = GUNS.sniper.gun.bolt;
+  const at = (t) => sniperBeat({ ...w, t });
+  assert.equal(at(b.at / 2).bolt, null, "not yet");
+  assert.ok(Math.abs(at(b.at + b.dur / 2).bolt - 0.5) < 1e-9, "halfway through the bolt");
+  assert.equal(at(b.at + b.dur + 0.01).bolt, null, "locked");
+  assert.equal(at(b.at).ready, 0);
+  assert.equal(at(1 / (3 * GUNS.sniper.rateMult)).ready, 1, "ready as the next round leaves");
+  assert.equal(sniperBeat({ ...w, lastShotT: -Infinity }).ready, 1, "never fired: ready");
+  assert.equal(sniperBeat({ ...w, shotSpec: GUNS.pistol }), null);
 });

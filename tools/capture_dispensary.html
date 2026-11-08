@@ -1,0 +1,136 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Dispensary Review Capture</title>
+  <style>
+    @font-face { font-family: "VT323"; src: url(../assets/fonts/vt323.woff2) format("woff2"); }
+    body { margin: 0; background: #0B0A1F; }
+    #stage { width: 225px; height: 400px; }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+  <script type="module">
+    import { loadAssets } from "../src/render/assets.js";
+    import { AUGMENTS } from "../src/augments.js";
+    import { mulberry } from "../src/rng.js";
+    import { showDispensary, sampleOffers } from "../src/ui/dispensary.js";
+    import { createDoseMemory } from "../src/dose-brain.js";
+
+    async function send(name, canvas) {
+      await fetch(`/__capture?run=dose_review&name=${name}`, {
+        method: "POST",
+        body: canvas.toDataURL("image/png")
+      });
+    }
+
+    function dispatchPointer(el, type, clientX, clientY) {
+      const ev = new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        clientX,
+        clientY,
+        pointerId: 1,
+        isPrimary: true
+      });
+      el.dispatchEvent(ev);
+    }
+
+    async function run() {
+      await loadAssets("../assets/");
+      try { await document.fonts.load("10px VT323"); } catch {}
+
+      const stage = document.getElementById("stage");
+      const rng = mulberry(42);
+      const memory = createDoseMemory();
+      const offers = sampleOffers("common", rng, { pool: AUGMENTS });
+
+      const screen = showDispensary(stage, {
+        offers,
+        kind: "reel",
+        depth: 3, // standard pace: tap-to-flick, fast unbox
+        rng,
+        plan: { startTier: "common", upgrade: false },
+        views: 3,
+        memory,
+        refills: 2,
+        reroll: () => offers,
+        reducedMotion: false,
+        reduceFx: false,
+        audio: null,
+        buzz: () => {},
+        reserve: 0
+      }, () => {});
+
+      const canvas = stage.querySelector("canvas");
+      let frameNum = 0;
+
+      async function grab() {
+        const name = `frame_${String(frameNum++).padStart(3, "0")}`;
+        await send(name, canvas);
+      }
+
+      // 1. Initial frames: wait until arrival finishes and machine enters "await"
+      while (screen.state().phase !== "await") {
+        await new Promise(r => setTimeout(r, 60));
+        await grab();
+      }
+
+      // Settle in await state
+      for (let i = 0; i < 6; i++) {
+        await new Promise(r => setTimeout(r, 60));
+        await grab();
+      }
+
+      // 2. Trigger dispense handle pull
+      screen.pull();
+
+      // 3. Wait for release and burst until choose phase (captures unboxing & items popping out forward)
+      while (screen.state().phase !== "choose") {
+        await new Promise(r => setTimeout(r, 50));
+        await grab();
+      }
+
+      // 4. Idle in choose phase to let 3 popped-out pedestals float with 1, 2, 3 badges
+      for (let i = 0; i < 10; i++) {
+        await new Promise(r => setTimeout(r, 60));
+        await grab();
+      }
+
+      // 5. Inspect left offer (item 0 at x = 74): blimps up to y = 236, slip slides out
+      screen.inspect(0);
+      for (let i = 0; i < 14; i++) {
+        await new Promise(r => setTimeout(r, 60));
+        await grab();
+      }
+
+      // 6. Inspect middle offer (item 1 at x = 112.5): blimps up, item 0 returns to baseline!
+      screen.inspect(1);
+      for (let i = 0; i < 14; i++) {
+        await new Promise(r => setTimeout(r, 60));
+        await grab();
+      }
+
+      // 7. Inspect right offer (item 2 at x = 151): blimps up, item 1 returns to baseline!
+      screen.inspect(2);
+      for (let i = 0; i < 14; i++) {
+        await new Promise(r => setTimeout(r, 60));
+        await grab();
+      }
+
+      // 8. Trigger FLUSH pull (beaded chain pull & suck-up)
+      screen.flush();
+      for (let i = 0; i < 18; i++) {
+        await new Promise(r => setTimeout(r, 60));
+        await grab();
+      }
+
+      await send("DONE", canvas);
+      console.log("CAPTURE_FINISHED_FRAMES:", frameNum);
+    }
+
+    run();
+  </script>
+</body>
+</html>

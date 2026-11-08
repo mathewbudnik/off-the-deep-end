@@ -1,0 +1,85 @@
+// The DOSE Dispensary's timing (design: docs/2026-11-06-dose-dispensary-design.md §4, §5, §7, §13). Pure: no DOM, no clock.
+// An opening is three phases: arrival (scheduled), build (live while the player holds, or scheduled on tap paces), and
+// release (scheduled from the final crack to the choice). Every beat is { name, at, dur } in ms from its phase's start.
+import { TIERS } from "./augments.js";
+
+export const CLASS_OF = { common: 1, rare: 2, prismatic: 3, mythic: 4 };
+export const CLASS_COLOR = { common: "#F4F1E8", rare: "#3EC1FF", prismatic: "#B05CFF", mythic: "#FF9F1A" };
+export const PRESSURE_COLOR = "#9FE8FF"; // DOSE's neutral pressure light: the build never shows the class (§4 beat 3)
+export const FAKE_RATE = 1 / 6;
+
+// Starting values from the research timing table; tune by playtest. open[] is BSL-1..3 (BSL-4 runs VAULT instead).
+export const PACES = {
+  cinematic: { hold: true, holdMs: 1350, cracks: [0.33, 0.66], rattle: 400, thunkGap: 180, squash: 120, prompt: 300, build: 0, tell: 250, silence: 200, freeze: 100, burst: 400, shake: 4, land: 250, open: [300, 550, 900], rise: 600, settle: 200, stutter: 250, swap: 600 },
+  brisk: { hold: true, holdMs: 800, cracks: [0.5], rattle: 400, thunkGap: 180, squash: 120, prompt: 300, build: 0, tell: 250, silence: 200, freeze: 100, burst: 400, shake: 4, land: 250, open: [300, 550, 900], rise: 600, settle: 200, stutter: 250, swap: 600 },
+  standard: { hold: false, holdMs: 0, cracks: [0.5], rattle: 250, thunkGap: 120, squash: 120, prompt: 150, build: 600, tell: 150, silence: 120, freeze: 66, burst: 300, shake: 3, land: 180, open: [150, 300, 600], rise: 400, settle: 150, stutter: 250, swap: 400 },
+  fast: { hold: false, holdMs: 0, cracks: [], rattle: 120, thunkGap: 0, squash: 150, prompt: 0, build: 250, tell: 100, silence: 40, freeze: 33, burst: 200, shake: 2, land: 120, open: [100, 200, 400], rise: 250, settle: 100, stutter: 200, swap: 300 },
+  pod: { hold: false, holdMs: 0, cracks: [], rattle: 120, thunkGap: 0, squash: 120, prompt: 0, build: 0, tell: 0, silence: 0, freeze: 33, burst: 160, shake: 2, land: 0, open: [0, 0, 0], rise: 200, settle: 80, stutter: 0, swap: 0 }, // items fan straight out of the burst (§6)
+};
+
+// The BSL-4 vault: fixed at every pace and never hurried (§5).
+export const VAULT = [["vault_alarm", 300], ["vault_card", 600], ["vault_beep", 200], ["vault_bolts", 500], ["vault_sigh", 300], ["vault_door", 800], ["vault_hush", 250], ["vault_light", 400]];
+export const VAULT_RISE = 1200;
+export const BURST_FREEZE_CAP = 160;
+
+// kind: "starter" | "reel" | "reward" | "pod". depth: the floor just cleared (reels).
+export function dispensePace({ kind, depth = 1 }) {
+  if (kind === "pod") return "pod";
+  if (kind === "reward") return "fast";
+  if (kind === "starter" || depth <= 1) return "cinematic";
+  if (depth === 2) return "brisk";
+  return depth <= 4 ? "standard" : "fast";
+}
+
+// Fake-out upgrade (§7): decided before the animation starts, only ever up one class, never on the starter, pods or a common.
+export function revealPlan({ tier, kind, rng }) {
+  const i = TIERS.indexOf(tier);
+  if (i < 1 || kind === "starter" || kind === "pod" || !(rng() < FAKE_RATE)) return { startTier: tier, upgrade: false };
+  return { startTier: TIERS[i - 1], upgrade: true };
+}
+
+// Tap-to-hurry (§13): never in the first six openings ever, never for a mythic; prismatic after ten.
+export function hurryAllowed(tier, views) {
+  if (tier === "mythic" || views < 6) return false;
+  return tier === "prismatic" ? views >= 10 : true;
+}
+
+const seq = (pairs) => { let at = 0; return pairs.filter(([, d]) => d > 0).map(([name, dur]) => { const b = { name, at, dur }; at += dur; return b; }); };
+export const phaseLength = (beats) => beats.reduce((m, b) => Math.max(m, b.at + b.dur), 0);
+
+// Rattle, then one thunk per carrier (the fast paces merge them into one), then the prompt delay.
+export function arrivalBeats(paceName, carriers = 3) {
+  const p = PACES[paceName], n = p.thunkGap > 0 ? carriers : 1;
+  const out = [{ name: "rattle", at: 0, dur: p.rattle }];
+  for (let i = 0; i < n; i++) out.push({ name: "thunk", at: p.rattle + i * p.thunkGap, dur: p.squash, index: i });
+  const end = phaseLength(out);
+  if (p.prompt > 0) out.push({ name: "prompt", at: end, dur: p.prompt });
+  return out;
+}
+
+// Auto build on tap paces: crack beats at their fractions of the build. Hold paces build live (the caller uses p.cracks).
+export function buildBeats(paceName) {
+  const p = PACES[paceName];
+  if (p.hold || p.build <= 0) return [];
+  return [{ name: "build", at: 0, dur: p.build }, ...p.cracks.map((f, i) => ({ name: "crack", at: Math.round(f * p.build), dur: 0, index: i }))];
+}
+
+// From the final crack to the choice. plan = revealPlan(...); tier = the true (best) class of this delivery.
+export function releaseBeats(paceName, tier, plan = { startTier: tier, upgrade: false }) {
+  const p = PACES[paceName], cls = CLASS_OF[tier];
+  const freeze = Math.min(BURST_FREEZE_CAP, Math.round(p.freeze * (cls >= 3 ? 1.6 : 1))); // Sakurai: stronger hit, longer stop, capped
+  const pairs = [["tell", p.tell], ["silence", p.silence], ["freeze", freeze], ["burst", p.burst], ["land", p.land]];
+  if (plan.upgrade) pairs.push(["stutter", p.stutter], ["swap", p.swap]);
+  if (tier === "mythic") pairs.push(...VAULT, ["rise", VAULT_RISE]);
+  else pairs.push(["open", p.open[cls - 1]], ["rise", p.rise]);
+  pairs.push(["settle", p.settle]);
+  return seq(pairs);
+}
+
+// Hurry jumps to the start of the next beat (never straight to the result); the vault and the upgrade stutter never hurry.
+const locked = (b) => b.name.startsWith("vault") || b.name === "stutter";
+export function hurryTarget(beats, t) {
+  if (beats.some((b) => locked(b) && t >= b.at && t < b.at + b.dur)) return t;
+  const next = beats.find((b) => b.at > t);
+  return next ? next.at : t;
+}

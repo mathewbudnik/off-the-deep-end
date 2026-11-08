@@ -3666,6 +3666,1880 @@
       ],
       "fps": 12,
       "loop": false
+    },
+    "icons/icon_bloodrush.png": {
+      "file": "icons/icon_bloodrush.png",
+      "name": "Bloodrush Flensing Blade",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ],
+      "fps": 1
+    },
+    "icons/icon_rewind-rift.png": {
+      "file": "icons/icon_rewind-rift.png",
+      "name": "Rewind Rift Chrono Dial",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ],
+      "fps": 1
+    },
+    "fx/gut_vortex_s.png": {
+      "file": "fx/gut_vortex_s.png",
+      "name": "Black Hole Burps Gut Vortex Small",
+      "frameW": 96,
+      "frameH": 96,
+      "frames": 8,
+      "anchor": [
+        48,
+        48
+      ],
+      "fps": 12,
+      "loop": true
+    },
+    "fx/gut_vortex_m.png": {
+      "file": "fx/gut_vortex_m.png",
+      "name": "Black Hole Burps Gut Vortex Medium",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 8,
+      "anchor": [
+        80,
+        80
+      ],
+      "fps": 10,
+      "loop": true
+    },
+    "fx/gut_vortex_l.png": {
+      "file": "fx/gut_vortex_l.png",
+      "name": "Black Hole Burps Gut Vortex Large",
+      "frameW": 224,
+      "frameH": 224,
+      "frames": 8,
+      "anchor": [
+        112,
+        112
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "fx/gut_vortex_open.png": {
+      "file": "fx/gut_vortex_open.png",
+      "name": "Black Hole Burps Opening Burst",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 5,
+      "anchor": [
+        40,
+        40
+      ],
+      "fps": 15,
+      "loop": false
+    },
+    "fx/gut_vortex_close.png": {
+      "file": "fx/gut_vortex_close.png",
+      "name": "Black Hole Burps Collapse & Puff",
+      "frameW": 224,
+      "frameH": 224,
+      "frames": 6,
+      "anchor": [
+        112,
+        112
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "fx/vortex_held.png": {
+      "file": "fx/vortex_held.png",
+      "name": "Black Hole Burps Held Spaghettification Streaks",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "anchor": [
+        16,
+        16
+      ],
+      "fps": 12,
+      "loop": true
+    },
+    "vfx/meat_frenzy.png": {
+      "file": "vfx/meat_frenzy.png",
+      "name": "Immortal Meat Pact Fight For Your Life Aura",
+      "frameW": 104,
+      "frameH": 104,
+      "frames": 12,
+      "anchor": [
+        52,
+        52
+      ],
+      "fps": 12,
+      "loop": true
+    },
+    "fx/frenzy_trigger.png": {
+      "file": "fx/frenzy_trigger.png",
+      "name": "Immortal Meat Pact Shatter Trigger",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 8,
+      "anchor": [
+        80,
+        80
+      ],
+      "fps": 16,
+      "loop": false
+    },
+    "fx/frenzy_heal.png": {
+      "file": "fx/frenzy_heal.png",
+      "name": "Immortal Meat Pact Heart Restore Pearls",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 5,
+      "anchor": [
+        16,
+        16
+      ],
+      "fps": 15,
+      "loop": false
+    },
+    "fx/frenzy_end.png": {
+      "file": "fx/frenzy_end.png",
+      "name": "Immortal Meat Pact Tendril Snap End",
+      "frameW": 104,
+      "frameH": 104,
+      "frames": 6,
+      "anchor": [
+        52,
+        52
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "ui/pact_pip.png": {
+      "file": "ui/pact_pip.png",
+      "name": "Immortal Meat Pact HUD Save Seals",
+      "frameW": 12,
+      "frameH": 12,
+      "frames": 2,
+      "anchor": [
+        6,
+        6
+      ],
+      "fps": 4,
+      "loop": false
+    },
+    "fx/rush_slash.png": {
+      "file": "fx/rush_slash.png",
+      "name": "Bloodrush Predator Dash Crescent Slash",
+      "frameW": 64,
+      "frameH": 24,
+      "frames": 4,
+      "anchor": [
+        32,
+        12
+      ],
+      "fps": 20,
+      "loop": false
+    },
+    "fx/rush_refresh.png": {
+      "file": "fx/rush_refresh.png",
+      "name": "Bloodrush Kill Dash Refresh Burst",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 5,
+      "anchor": [
+        32,
+        32
+      ],
+      "fps": 20,
+      "loop": false
+    },
+    "vfx/rush_ready.png": {
+      "file": "vfx/rush_ready.png",
+      "name": "Bloodrush Tension Ready Aura",
+      "frameW": 104,
+      "frameH": 104,
+      "frames": 6,
+      "anchor": [
+        52,
+        52
+      ],
+      "fps": 12,
+      "loop": true
+    },
+    "fx/rush_trail.png": {
+      "file": "fx/rush_trail.png",
+      "name": "Bloodrush Dash Afterimage Streak",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "anchor": [
+        24,
+        24
+      ],
+      "fps": 20,
+      "loop": true
+    },
+    "hero/shadow_clone_idle.png": {
+      "file": "hero/shadow_clone_idle.png",
+      "name": "Shadow Legion Obsidian Diver Idle",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 6,
+      "anchor": [
+        32,
+        60
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "hero/shadow_clone_fire.png": {
+      "file": "hero/shadow_clone_fire.png",
+      "name": "Shadow Legion Obsidian Diver Fire",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "anchor": [
+        32,
+        60
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "fx/clone_rise.png": {
+      "file": "fx/clone_rise.png",
+      "name": "Shadow Legion Clone Deck Eruption",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 5,
+      "anchor": [
+        24,
+        24
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "fx/clone_fade.png": {
+      "file": "fx/clone_fade.png",
+      "name": "Shadow Legion Clone Dissolve Smoke",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 6,
+      "anchor": [
+        32,
+        60
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "fx/rift_open.png": {
+      "file": "fx/rift_open.png",
+      "name": "Rewind Rift Tear Open Burst",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 5,
+      "anchor": [
+        24,
+        24
+      ],
+      "fps": 15,
+      "loop": false
+    },
+    "fx/rift_portal.png": {
+      "file": "fx/rift_portal.png",
+      "name": "Rewind Rift Cyberpunk Tachymeter Portal",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 8,
+      "anchor": [
+        24,
+        24
+      ],
+      "fps": 10,
+      "loop": true
+    },
+    "fx/recall_ghost.png": {
+      "file": "fx/recall_ghost.png",
+      "name": "Rewind Rift Diver Path Hologram Ghost Steps",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 3,
+      "anchor": [
+        32,
+        60
+      ],
+      "fps": 6,
+      "loop": false
+    },
+    "fx/recall_arrive.png": {
+      "file": "fx/recall_arrive.png",
+      "name": "Rewind Rift Recall Diver Arrival Snap",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 6,
+      "anchor": [
+        32,
+        32
+      ],
+      "fps": 17,
+      "loop": false
+    },
+    "fx/recall_cut.png": {
+      "file": "fx/recall_cut.png",
+      "name": "Rewind Rift Recall Path Tick Slash",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "anchor": [
+        16,
+        16
+      ],
+      "fps": 20,
+      "loop": false
+    },
+    "fx/echo_hit.png": {
+      "file": "fx/echo_hit.png",
+      "name": "Echo of Violence Secondary Shockwave Hit",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 5,
+      "anchor": [
+        16,
+        16
+      ],
+      "fps": 20,
+      "loop": false
+    },
+    "fx/echo_trail.png": {
+      "file": "fx/echo_trail.png",
+      "name": "Echo of Violence Ghost Kinetic Dart",
+      "frameW": 16,
+      "frameH": 8,
+      "frames": 3,
+      "anchor": [
+        12,
+        4
+      ],
+      "fps": 20,
+      "loop": true
+    },
+    "fx/midas_burst.png": {
+      "file": "fx/midas_burst.png",
+      "name": "Midas Apocalypse Molten Gold Blast Wave",
+      "frameW": 104,
+      "frameH": 104,
+      "frames": 6,
+      "anchor": [
+        52,
+        52
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "fx/midas_coin.png": {
+      "file": "fx/midas_coin.png",
+      "name": "Midas Apocalypse Spinning 3D Gold Coin",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 6,
+      "anchor": [
+        8,
+        8
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "mutants/boss_amalgam_gulp.png": {
+      "file": "mutants/boss_amalgam_gulp.png",
+      "name": "The Amalgam Maw Gulp",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 4,
+      "fps": 8,
+      "loop": false,
+      "anchor": [
+        80,
+        150
+      ]
+    },
+    "mutants/boss_amalgam_burrow.png": {
+      "file": "mutants/boss_amalgam_burrow.png",
+      "name": "The Amalgam Subterranean Burrow Sink",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 4,
+      "fps": 8,
+      "loop": false,
+      "anchor": [
+        80,
+        150
+      ]
+    },
+    "mutants/boss_amalgam_surface.png": {
+      "file": "mutants/boss_amalgam_surface.png",
+      "name": "The Amalgam Deck Eruption & Stunned Punish Window",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 4,
+      "fps": 8,
+      "loop": false,
+      "anchor": [
+        80,
+        150
+      ]
+    },
+    "boss/amalgam_sweep_arm.png": {
+      "file": "boss/amalgam_sweep_arm.png",
+      "name": "The Amalgam Colossal Sweep Tentacle Arm",
+      "frameW": 32,
+      "frameH": 256,
+      "frames": 4,
+      "fps": 10,
+      "loop": true,
+      "anchor": [
+        16,
+        248
+      ]
+    },
+    "boss/amalgam_sac.png": {
+      "file": "boss/amalgam_sac.png",
+      "name": "The Amalgam Pulsing Egg Sac Prop",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "anchor": [
+        12,
+        22
+      ]
+    },
+    "boss/amalgam_sac_burst.png": {
+      "file": "boss/amalgam_sac_burst.png",
+      "name": "The Amalgam Egg Sac Rupture Burst",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 6,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        12,
+        22
+      ]
+    },
+    "boss/amalgam_bloom_wall.png": {
+      "file": "boss/amalgam_bloom_wall.png",
+      "name": "The Amalgam Perimeter Tentacle Bloom Wall Tile",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "anchor": [
+        24,
+        44
+      ]
+    },
+    "mutants/boss_lens_spiral.png": {
+      "file": "mutants/boss_lens_spiral.png",
+      "name": "The Lens Prismatic Core Spiral Shard Barrage",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 4,
+      "anchor": [
+        80,
+        80
+      ],
+      "fps": 12,
+      "loop": true
+    },
+    "mutants/boss_lens_dizzy.png": {
+      "file": "mutants/boss_lens_dizzy.png",
+      "name": "The Lens Prismatic Core Dizzy Punish Opening",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 4,
+      "anchor": [
+        80,
+        80
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "boss/lens_prism_crystal.png": {
+      "file": "boss/lens_prism_crystal.png",
+      "name": "The Lens Refraction Prism Crystal Prop",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "anchor": [
+        16,
+        28
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "boss/lens_prism_crystal_break.png": {
+      "file": "boss/lens_prism_crystal_break.png",
+      "name": "The Lens Refraction Prism Crystal Shatter",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 6,
+      "anchor": [
+        16,
+        28
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "boss/fx_lens_overload.png": {
+      "file": "boss/fx_lens_overload.png",
+      "name": "The Lens Overload Desperation Arena Nova Detonation",
+      "frameW": 128,
+      "frameH": 128,
+      "frames": 8,
+      "anchor": [
+        64,
+        64
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "mutants/boss_dread_maw_gnash.png": {
+      "file": "mutants/boss_dread_maw_gnash.png",
+      "name": "Boss Dread Maw Gnash Bite",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "anchor": [
+        32,
+        36
+      ],
+      "fps": 12
+    },
+    "mutants/boss_dread_maw_beached.png": {
+      "file": "mutants/boss_dread_maw_beached.png",
+      "name": "Boss Dread Maw Beached Opening",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "anchor": [
+        32,
+        36
+      ],
+      "fps": 8
+    },
+    "mutants/boss_pyroclast_overheated.png": {
+      "file": "mutants/boss_pyroclast_overheated.png",
+      "name": "Boss Pyroclast Overheated Opening",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "anchor": [
+        32,
+        36
+      ],
+      "fps": 8
+    },
+    "boss/pyroclast_magma_glob.png": {
+      "file": "boss/pyroclast_magma_glob.png",
+      "name": "Boss Pyroclast Magma Glob",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 4,
+      "anchor": [
+        12,
+        12
+      ],
+      "fps": 10
+    },
+    "boss/pyroclast_lava_pool.png": {
+      "file": "boss/pyroclast_lava_pool.png",
+      "name": "Boss Pyroclast Lava Pool Hazard",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 6,
+      "anchor": [
+        24,
+        24
+      ],
+      "fps": 10
+    },
+    "mutants/boss_vector_reboot.png": {
+      "file": "mutants/boss_vector_reboot.png",
+      "name": "Boss Vector Reboot Opening",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "anchor": [
+        32,
+        32
+      ],
+      "fps": 8
+    },
+    "boss/vector_nova.png": {
+      "file": "boss/vector_nova.png",
+      "name": "Boss Vector Nanite Nova",
+      "frameW": 192,
+      "frameH": 192,
+      "frames": 6,
+      "anchor": [
+        96,
+        96
+      ],
+      "fps": 12
+    },
+    "mutants/boss_rime_stalker_frozen.png": {
+      "file": "mutants/boss_rime_stalker_frozen.png",
+      "name": "Boss Rime Stalker Frozen Opening",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "anchor": [
+        32,
+        32
+      ],
+      "fps": 8
+    },
+    "boss/rime_blink_mark.png": {
+      "file": "boss/rime_blink_mark.png",
+      "name": "Boss Rime Stalker Blink Frost Mark",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 6,
+      "anchor": [
+        32,
+        32
+      ],
+      "fps": 10
+    },
+    "hero/piece_bloodrush.png": {
+      "file": "hero/piece_bloodrush.png",
+      "name": "Bloodrush Predatory Aura",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 2,
+      "fps": 6,
+      "loop": true,
+      "anchor": [
+        32,
+        33
+      ]
+    },
+    "hero/piece_rewind-rift.png": {
+      "file": "hero/piece_rewind-rift.png",
+      "name": "Rewind Rift Chrono-Anchor",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 2,
+      "fps": 4,
+      "loop": true,
+      "anchor": [
+        32,
+        53
+      ]
+    },
+    "hero/piece_black-hole-burps.png": {
+      "file": "hero/piece_black-hole-burps.png",
+      "name": "Black Hole Burps Singularity Flask",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        26,
+        28
+      ]
+    },
+    "hero/piece_immortal-meat-pact.png": {
+      "file": "hero/piece_immortal-meat-pact.png",
+      "name": "Immortal Meat Pact Mutant Arm",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "anchor": [
+        23,
+        33
+      ]
+    },
+    "hero/piece_echo-of-violence.png": {
+      "file": "hero/piece_echo-of-violence.png",
+      "name": "Echo of Violence Phantom Launcher",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        23,
+        33
+      ]
+    },
+    "hero/piece_midas-apocalypse.png": {
+      "file": "hero/piece_midas-apocalypse.png",
+      "name": "Midas Apocalypse Gilded Trim",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "anchor": [
+        32,
+        33
+      ]
+    },
+    "hero/piece_shadow-legion.png": {
+      "file": "hero/piece_shadow-legion.png",
+      "name": "Shadow Legion Void Tendrils",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "anchor": [
+        32,
+        33
+      ]
+    },
+    "hero/diver_side_idle.png": {
+      "file": "hero/diver_side_idle.png",
+      "name": "Hero Diver Side Idle (Breathing, 80x80)",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 6,
+      "fps": 6,
+      "loop": true,
+      "anchor": [
+        40,
+        72
+      ],
+      "slots": [
+        {
+          "helmet": [
+            38,
+            30
+          ],
+          "armL": [
+            29,
+            41
+          ],
+          "armR": [
+            35,
+            40
+          ],
+          "back": [
+            27,
+            42
+          ],
+          "legs": [
+            35,
+            54
+          ],
+          "aura": [
+            37,
+            45
+          ],
+          "grip": [
+            41,
+            46
+          ]
+        },
+        {
+          "helmet": [
+            38,
+            29
+          ],
+          "armL": [
+            29,
+            40
+          ],
+          "armR": [
+            35,
+            39
+          ],
+          "back": [
+            27,
+            41
+          ],
+          "legs": [
+            35,
+            54
+          ],
+          "aura": [
+            37,
+            44
+          ],
+          "grip": [
+            41,
+            45
+          ]
+        },
+        {
+          "helmet": [
+            38,
+            29
+          ],
+          "armL": [
+            29,
+            40
+          ],
+          "armR": [
+            35,
+            39
+          ],
+          "back": [
+            27,
+            41
+          ],
+          "legs": [
+            35,
+            54
+          ],
+          "aura": [
+            37,
+            44
+          ],
+          "grip": [
+            41,
+            45
+          ]
+        },
+        {
+          "helmet": [
+            38,
+            29
+          ],
+          "armL": [
+            29,
+            40
+          ],
+          "armR": [
+            35,
+            39
+          ],
+          "back": [
+            27,
+            41
+          ],
+          "legs": [
+            35,
+            54
+          ],
+          "aura": [
+            37,
+            44
+          ],
+          "grip": [
+            41,
+            45
+          ]
+        },
+        {
+          "helmet": [
+            38,
+            30
+          ],
+          "armL": [
+            29,
+            41
+          ],
+          "armR": [
+            35,
+            40
+          ],
+          "back": [
+            27,
+            42
+          ],
+          "legs": [
+            35,
+            54
+          ],
+          "aura": [
+            37,
+            45
+          ],
+          "grip": [
+            41,
+            46
+          ]
+        },
+        {
+          "helmet": [
+            38,
+            30
+          ],
+          "armL": [
+            29,
+            41
+          ],
+          "armR": [
+            35,
+            40
+          ],
+          "back": [
+            27,
+            42
+          ],
+          "legs": [
+            35,
+            54
+          ],
+          "aura": [
+            37,
+            45
+          ],
+          "grip": [
+            41,
+            46
+          ]
+        }
+      ]
+    },
+    "hero/diver_side_run.png": {
+      "file": "hero/diver_side_run.png",
+      "name": "Hero Diver Side Run (8-Frame True Stride, 80x80)",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 8,
+      "fps": 12,
+      "loop": true,
+      "anchor": [
+        40,
+        72
+      ],
+      "slots": [
+        {
+          "helmet": [
+            42,
+            32
+          ],
+          "armL": [
+            32,
+            43
+          ],
+          "armR": [
+            37,
+            42
+          ],
+          "back": [
+            29,
+            44
+          ],
+          "legs": [
+            37,
+            54
+          ],
+          "aura": [
+            39,
+            45
+          ],
+          "grip": [
+            44,
+            46
+          ]
+        },
+        {
+          "helmet": [
+            42,
+            33
+          ],
+          "armL": [
+            32,
+            44
+          ],
+          "armR": [
+            37,
+            43
+          ],
+          "back": [
+            29,
+            45
+          ],
+          "legs": [
+            37,
+            55
+          ],
+          "aura": [
+            39,
+            46
+          ],
+          "grip": [
+            44,
+            47
+          ]
+        },
+        {
+          "helmet": [
+            41,
+            32
+          ],
+          "armL": [
+            31,
+            43
+          ],
+          "armR": [
+            36,
+            42
+          ],
+          "back": [
+            28,
+            44
+          ],
+          "legs": [
+            36,
+            54
+          ],
+          "aura": [
+            38,
+            45
+          ],
+          "grip": [
+            44,
+            46
+          ]
+        },
+        {
+          "helmet": [
+            41,
+            31
+          ],
+          "armL": [
+            31,
+            42
+          ],
+          "armR": [
+            36,
+            41
+          ],
+          "back": [
+            28,
+            43
+          ],
+          "legs": [
+            36,
+            53
+          ],
+          "aura": [
+            38,
+            44
+          ],
+          "grip": [
+            44,
+            45
+          ]
+        },
+        {
+          "helmet": [
+            42,
+            32
+          ],
+          "armL": [
+            32,
+            43
+          ],
+          "armR": [
+            37,
+            42
+          ],
+          "back": [
+            29,
+            44
+          ],
+          "legs": [
+            37,
+            54
+          ],
+          "aura": [
+            39,
+            45
+          ],
+          "grip": [
+            44,
+            46
+          ]
+        },
+        {
+          "helmet": [
+            42,
+            33
+          ],
+          "armL": [
+            32,
+            44
+          ],
+          "armR": [
+            37,
+            43
+          ],
+          "back": [
+            29,
+            45
+          ],
+          "legs": [
+            37,
+            55
+          ],
+          "aura": [
+            39,
+            46
+          ],
+          "grip": [
+            44,
+            47
+          ]
+        },
+        {
+          "helmet": [
+            41,
+            32
+          ],
+          "armL": [
+            31,
+            43
+          ],
+          "armR": [
+            36,
+            42
+          ],
+          "back": [
+            28,
+            44
+          ],
+          "legs": [
+            36,
+            54
+          ],
+          "aura": [
+            38,
+            45
+          ],
+          "grip": [
+            44,
+            46
+          ]
+        },
+        {
+          "helmet": [
+            42,
+            31
+          ],
+          "armL": [
+            32,
+            42
+          ],
+          "armR": [
+            37,
+            41
+          ],
+          "back": [
+            29,
+            43
+          ],
+          "legs": [
+            37,
+            53
+          ],
+          "aura": [
+            39,
+            44
+          ],
+          "grip": [
+            44,
+            45
+          ]
+        }
+      ]
+    },
+    "hero/gun_pistol.png": {
+      "file": "hero/gun_pistol.png",
+      "name": "Weapon: Plasma Cutter Pistol (In-Hand Right Angle)",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 3,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        13,
+        26
+      ],
+      "muzzle": [
+        [
+          34,
+          22
+        ],
+        [
+          32,
+          17
+        ],
+        [
+          33,
+          20
+        ]
+      ]
+    },
+    "hero/hero_weapon_bolt_sniper.png": {
+      "file": "hero/hero_weapon_bolt_sniper.png",
+      "name": "Weapon: DSR-50 Bullpup Bolt Sniper",
+      "frameW": 76,
+      "frameH": 24,
+      "frames": 5,
+      "fps": 10,
+      "anchor": [
+        14,
+        14
+      ]
+    },
+    "hero/shot_bolt_sniper.png": {
+      "file": "hero/shot_bolt_sniper.png",
+      "name": "DSR-50 Armor-Piercing Sabot Dart",
+      "frameW": 16,
+      "frameH": 6,
+      "frames": 2,
+      "fps": 16,
+      "loop": true,
+      "anchor": [
+        8,
+        3
+      ]
+    },
+    "fx/sniper_impact.png": {
+      "file": "fx/sniper_impact.png",
+      "name": "Sniper Kinetic Penetration Impact Burst",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 5,
+      "fps": 20,
+      "loop": false,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "hero/hero_menu_pose_sniper.png": {
+      "file": "hero/hero_menu_pose_sniper.png",
+      "name": "Hero Menu Pose (Bolt Sniper)",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 1,
+      "anchor": [
+        80,
+        150
+      ],
+      "fps": 1
+    },
+    "hero/hero_s0_stand_sniper.png": {
+      "file": "hero/hero_s0_stand_sniper.png",
+      "name": "Hero Stage 0 Standing Armed (Bolt Sniper)",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 4,
+      "anchor": [
+        40,
+        76
+      ],
+      "fps": 4,
+      "loop": true
+    },
+    "dose/head.png": {
+      "file": "dose/head.png",
+      "name": "DOSE Mascot Head (DX-01)",
+      "frameW": 148,
+      "frameH": 114,
+      "frames": 1,
+      "anchor": [
+        60.5,
+        114
+      ]
+    },
+    "dose/faces.png": {
+      "file": "dose/faces.png",
+      "name": "DOSE CRT Face Expressions (DX-01)",
+      "frameW": 48,
+      "frameH": 24,
+      "frames": 10,
+      "fps": 8,
+      "anchor": [
+        24,
+        12
+      ]
+    },
+    "dose/grille.png": {
+      "file": "dose/grille.png",
+      "name": "DOSE Speaker Grille (DX-01)",
+      "frameW": 30,
+      "frameH": 12,
+      "frames": 2,
+      "fps": 8,
+      "anchor": [
+        15,
+        6
+      ]
+    },
+    "dose/front.png": {
+      "file": "dose/front.png",
+      "name": "DOSE Dispensary Machine Front (DX-03)",
+      "frameW": 225,
+      "frameH": 400,
+      "frames": 1,
+      "anchor": [
+        112.5,
+        400
+      ]
+    },
+    "dose/carrier.png": {
+      "file": "dose/carrier.png",
+      "name": "Lamson Pneumatic Carrier (DX-05)",
+      "frameW": 24,
+      "frameH": 42,
+      "frames": 5,
+      "anchor": [
+        12,
+        40
+      ],
+      "fps": 8
+    },
+    "dose/bsl1.png": {
+      "file": "dose/bsl1.png",
+      "name": "BSL-1 Specimen Pouch (DX-06)",
+      "frameW": 32,
+      "frameH": 36,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        16,
+        34
+      ]
+    },
+    "dose/bsl2.png": {
+      "file": "dose/bsl2.png",
+      "name": "BSL-2 Twist-Lock Canister (DX-06)",
+      "frameW": 32,
+      "frameH": 42,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        16,
+        40
+      ]
+    },
+    "dose/bsl3.png": {
+      "file": "dose/bsl3.png",
+      "name": "BSL-3 Cryo Dewar (DX-06)",
+      "frameW": 32,
+      "frameH": 46,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        16,
+        44
+      ]
+    },
+    "dose/bsl4.png": {
+      "file": "dose/bsl4.png",
+      "name": "BSL-4 Quarantine Vault (DX-06)",
+      "frameW": 40,
+      "frameH": 50,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        20,
+        48
+      ]
+    },
+    "dose/lever_grip.png": {
+      "file": "dose/lever_grip.png",
+      "name": "DOSE Lever & Diver Glove (DX-08)",
+      "frameW": 65,
+      "frameH": 86,
+      "frames": 1,
+      "anchor": [
+        24,
+        6
+      ]
     }
+  },
+  "hero/diver_side_idle": {
+    "file": "hero/diver_side_idle.png",
+    "frameW": 80,
+    "frameH": 80,
+    "frames": 6,
+    "fps": 6,
+    "loop": true,
+    "anchor": [
+      40,
+      72
+    ],
+    "slots": [
+      {
+        "helmet": [
+          40,
+          24
+        ],
+        "armL": [
+          32,
+          34
+        ],
+        "armR": [
+          42,
+          34
+        ],
+        "back": [
+          28,
+          36
+        ],
+        "legs": [
+          40,
+          52
+        ],
+        "aura": [
+          40,
+          38
+        ],
+        "grip": [
+          48,
+          38
+        ]
+      },
+      {
+        "helmet": [
+          40,
+          23
+        ],
+        "armL": [
+          32,
+          33
+        ],
+        "armR": [
+          42,
+          33
+        ],
+        "back": [
+          28,
+          35
+        ],
+        "legs": [
+          40,
+          52
+        ],
+        "aura": [
+          40,
+          37
+        ],
+        "grip": [
+          48,
+          37
+        ]
+      },
+      {
+        "helmet": [
+          40,
+          23
+        ],
+        "armL": [
+          32,
+          33
+        ],
+        "armR": [
+          42,
+          33
+        ],
+        "back": [
+          28,
+          35
+        ],
+        "legs": [
+          40,
+          52
+        ],
+        "aura": [
+          40,
+          37
+        ],
+        "grip": [
+          48,
+          37
+        ]
+      },
+      {
+        "helmet": [
+          40,
+          24
+        ],
+        "armL": [
+          32,
+          34
+        ],
+        "armR": [
+          42,
+          34
+        ],
+        "back": [
+          28,
+          36
+        ],
+        "legs": [
+          40,
+          52
+        ],
+        "aura": [
+          40,
+          38
+        ],
+        "grip": [
+          48,
+          38
+        ]
+      },
+      {
+        "helmet": [
+          40,
+          25
+        ],
+        "armL": [
+          32,
+          35
+        ],
+        "armR": [
+          42,
+          35
+        ],
+        "back": [
+          28,
+          37
+        ],
+        "legs": [
+          40,
+          52
+        ],
+        "aura": [
+          40,
+          39
+        ],
+        "grip": [
+          48,
+          39
+        ]
+      },
+      {
+        "helmet": [
+          40,
+          24
+        ],
+        "armL": [
+          32,
+          34
+        ],
+        "armR": [
+          42,
+          34
+        ],
+        "back": [
+          28,
+          36
+        ],
+        "legs": [
+          40,
+          52
+        ],
+        "aura": [
+          40,
+          38
+        ],
+        "grip": [
+          48,
+          38
+        ]
+      }
+    ]
+  },
+  "hero/diver_side_run": {
+    "file": "hero/diver_side_run.png",
+    "frameW": 80,
+    "frameH": 80,
+    "frames": 8,
+    "fps": 12,
+    "loop": true,
+    "anchor": [
+      40,
+      72
+    ],
+    "slots": [
+      {
+        "helmet": [
+          40,
+          24
+        ],
+        "armL": [
+          32,
+          34
+        ],
+        "armR": [
+          42,
+          34
+        ],
+        "back": [
+          28,
+          36
+        ],
+        "legs": [
+          40,
+          52
+        ],
+        "aura": [
+          40,
+          38
+        ],
+        "grip": [
+          48,
+          38
+        ]
+      },
+      {
+        "helmet": [
+          40,
+          25
+        ],
+        "armL": [
+          32,
+          35
+        ],
+        "armR": [
+          42,
+          35
+        ],
+        "back": [
+          28,
+          37
+        ],
+        "legs": [
+          40,
+          53
+        ],
+        "aura": [
+          40,
+          39
+        ],
+        "grip": [
+          48,
+          39
+        ]
+      },
+      {
+        "helmet": [
+          40,
+          24
+        ],
+        "armL": [
+          32,
+          34
+        ],
+        "armR": [
+          42,
+          34
+        ],
+        "back": [
+          28,
+          36
+        ],
+        "legs": [
+          40,
+          52
+        ],
+        "aura": [
+          40,
+          38
+        ],
+        "grip": [
+          48,
+          38
+        ]
+      },
+      {
+        "helmet": [
+          40,
+          23
+        ],
+        "armL": [
+          32,
+          33
+        ],
+        "armR": [
+          42,
+          33
+        ],
+        "back": [
+          28,
+          35
+        ],
+        "legs": [
+          40,
+          51
+        ],
+        "aura": [
+          40,
+          37
+        ],
+        "grip": [
+          48,
+          37
+        ]
+      },
+      {
+        "helmet": [
+          40,
+          24
+        ],
+        "armL": [
+          32,
+          34
+        ],
+        "armR": [
+          42,
+          34
+        ],
+        "back": [
+          28,
+          36
+        ],
+        "legs": [
+          40,
+          52
+        ],
+        "aura": [
+          40,
+          38
+        ],
+        "grip": [
+          48,
+          38
+        ]
+      },
+      {
+        "helmet": [
+          40,
+          25
+        ],
+        "armL": [
+          32,
+          35
+        ],
+        "armR": [
+          42,
+          35
+        ],
+        "back": [
+          28,
+          37
+        ],
+        "legs": [
+          40,
+          53
+        ],
+        "aura": [
+          40,
+          39
+        ],
+        "grip": [
+          48,
+          39
+        ]
+      },
+      {
+        "helmet": [
+          40,
+          24
+        ],
+        "armL": [
+          32,
+          34
+        ],
+        "armR": [
+          42,
+          34
+        ],
+        "back": [
+          28,
+          36
+        ],
+        "legs": [
+          40,
+          52
+        ],
+        "aura": [
+          40,
+          38
+        ],
+        "grip": [
+          48,
+          38
+        ]
+      },
+      {
+        "helmet": [
+          40,
+          23
+        ],
+        "armL": [
+          32,
+          33
+        ],
+        "armR": [
+          42,
+          33
+        ],
+        "back": [
+          28,
+          35
+        ],
+        "legs": [
+          40,
+          51
+        ],
+        "aura": [
+          40,
+          37
+        ],
+        "grip": [
+          48,
+          37
+        ]
+      }
+    ]
+  },
+  "hero/gun_pistol": {
+    "file": "hero/gun_pistol.png",
+    "frameW": 48,
+    "frameH": 48,
+    "frames": 3,
+    "fps": 12,
+    "loop": false,
+    "anchor": [
+      13,
+      26
+    ],
+    "muzzle": [
+      [
+        34,
+        21
+      ],
+      [
+        32,
+        21
+      ],
+      [
+        33,
+        21
+      ]
+    ]
   }
 }

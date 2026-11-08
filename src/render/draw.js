@@ -2,7 +2,7 @@
 // 360x640 virtual strip, centred horizontally and anchored to the top, in screen space.
 // The hero is drawn by hero.js (layered suit, or a mint circle without art);
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
-import { ARENA, SHIELD_ID, SHIELD_REGROW, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS, bossStrain } from "../world.js";
+import { ARENA, SHIELD_ID, SHIELD_REGROW, FRENZY_COLOUR, RECALL_TIME, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS, bossStrain } from "../world.js";
 import { lowHeartActive, baseStats, getAugment } from "../augments.js";
 import { TENTACLE, AMALGAM, amalgamTune, bloomRect } from "../tentacles.js";
 import { WARDEN, wardenTune } from "../warden.js";
@@ -15,7 +15,8 @@ import { POD, podPos, BREACH_WARN, ARRIVE_SECONDS } from "../pods.js";
 import { GRATE } from "../grates.js";
 import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
 import { STATUS_KINDS, meterFrac } from "../status.js";
-import { buildElements } from "../combat.js";
+import { buildElements, HOLE_CORE, RIFT_COLOUR, RUSH_COLOUR } from "../combat.js";
+import { drawLoop, vortexStage } from "./mythic-fx.js";
 import { PROP_DEFS } from "../props.js";
 import { BOSS_LAYERS, ALL_BOSS_LAYERS, EPITHETS, bossForDay } from "../bosses.js";
 import { STRAIN_NAMES } from "../ui/result.js";
@@ -108,10 +109,11 @@ export function challengeHudText(world) {
   return { title: def.label, goal: def.goal, progressText, reward: c.reward, ring: Math.min(1, Math.max(0, ring)), timeLeft: Math.max(0, timeLeft) };
 }
 
-function drawEffects(ctx, world) {
+export function drawEffects(ctx, world) {
   for (const fx of world.effects) {
     if (fx.kind === "clone") {
       const x = fx.x, y = fx.y;
+      if (drawShadowClone(ctx, world, fx)) continue; // Shadow Legion's own clone sheets (art brief §3.5); the hologram below is the placeholder
       
       // 1. Holographic Floor Projector Disc & Emitter Brackets
       ctx.save();
@@ -178,8 +180,9 @@ function drawEffects(ctx, world) {
     } else if (fx.kind === "blackHole") {
       const shHole = getSheet("world/fx_black_hole") ?? getSheet("vfx/fx_black_hole");
       const r = fx.radius || 40;
-      if (shHole) {
-        const scale = Math.min(1.5, Math.max(0.6, (r * 2.0) / (shHole.frameW || 64)));
+      if (fx.coreMult && drawLoop(ctx, vortexStage(r), fx.x, fx.y, world.t, { scale: 2 })) { // Burps' gut vortex stages (art brief §3.1)
+      } else if (shHole) {
+        const scale = Math.max(0.6, (r * 2) / ((shHole.frameW || 64) * SPRITE_K)); // the swirl spans the hole's real radius (it was drawn at half)
         const name = getSheet("world/fx_black_hole") ? "world/fx_black_hole" : "vfx/fx_black_hole";
         drawSprite(ctx, name, frameAt(shHole, world.t), fx.x, fx.y, { scale });
       } else {
@@ -198,6 +201,13 @@ function drawEffects(ctx, world) {
         ctx.restore();
         ctx.globalAlpha = 0.95; ctx.fillStyle = PALETTE.world.abyss; circle(ctx, fx.x, fx.y, r * 0.28); ctx.fill();
         ctx.globalAlpha = 0.8; ctx.strokeStyle = PALETTE.loot.rare; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+      if (fx.coreMult) drawHeld(ctx, world, fx, r);
+      if (fx.coreMult) { // the holding core: a dashed ring that turns; foes inside are held (code-drawn: it must match the real reach)
+        ctx.save(); ctx.setLineDash([5, 5]); ctx.lineDashOffset = -world.t * 30;
+        ctx.globalAlpha = 0.85; ctx.strokeStyle = PALETTE.loot.prismatic; ctx.lineWidth = 2;
+        circle(ctx, fx.x, fx.y, r * HOLE_CORE); ctx.stroke();
+        ctx.restore();
       }
     } else {
       // Ground AoE ability zone (Skid Marks burning trail or hazard zone)
@@ -561,7 +571,7 @@ const BOSS_BASE = {
   pyroclast: "mutants/boss_pyroclast",
   vector: "mutants/boss_vector",
   rime_stalker: "mutants/boss_rime_stalker",
-}, WARDEN_ANIM = { charge: "brace", bash: "pound", toss: "brace" }; // a Warden move without its own sheet borrows one
+}, WARDEN_ANIM = { charge: "brace", bash: "pound", toss: "brace" }, LENS_ANIM = { tell: "sweep", twin: "sweep", cage: "sweep" }; // a Warden or Lens move without its own sheet borrows one
 const SPECIAL_SCALE = { puffer: 1.3 }, EEL_ANIM = { aim: "windup", beam: "lunge" }, SPIT_TELL = 0.35; // spitter glows this long before a shot
 
 const FLASH_SECONDS = 0.05, SQUASH_SECONDS = 0.1, SQUASH = 0.15;
@@ -748,16 +758,44 @@ export function drawEnemy(ctx, world, e) {
   if (e.warden && attack) { // brace, charge, stunned, pound; a charge without its own sheet runs on the brace sheet
     a.name = attack.name; a.t = attack.t;
     if (!getSheet(`${base}_${a.name}`) && WARDEN_ANIM[a.name]) a.name = WARDEN_ANIM[a.name];
-  } else if (e.lens && attack && getSheet(`${base}_${attack.name}`)) {
+  } else if (e.lens && attack) {
     a.name = attack.name; a.t = attack.t;
-  } else if ((e.dread_maw?.phase === "snap" || e.dread_maw?.phase === "prowl_rush") && getSheet(`${base}_snap`)) {
-    a.name = "snap";
-  } else if ((e.pyroclast?.phase === "vent" || e.pyroclast?.phase === "geyser_erupt") && getSheet(`${base}_vent`)) {
-    a.name = "vent";
-  } else if ((e.vector?.phase === "cast" || e.vector?.phase === "grid_active") && getSheet(`${base}_cast`)) {
-    a.name = "cast";
-  } else if ((e.rime_stalker?.phase === "slash" || e.rime_stalker?.phase === "spikes_erupt") && getSheet(`${base}_slash`)) {
-    a.name = "slash";
+    if (!getSheet(`${base}_${a.name}`) && LENS_ANIM[a.name]) a.name = LENS_ANIM[a.name];
+  } else if (e.amalgam && attack) {
+    if (attack.name === "burrow") {
+      const lockAt = (e.tune?.burrowSink ?? 0.4) + (e.tune?.burrowTrail ?? 1.2);
+      const isSurface = attack.t >= lockAt;
+      a.name = isSurface ? "surface" : "burrow";
+      a.t = isSurface ? attack.t - lockAt : attack.t;
+    } else if (getSheet(`${base}_${attack.name}`)) {
+      a.name = attack.name; a.t = attack.t;
+    }
+  } else if (e.dread_maw) {
+    if ((e.dread_maw.phase === "snap" || e.dread_maw.phase === "prowl_rush") && getSheet(`${base}_snap`)) {
+      a.name = "snap";
+    } else if (e.dread_maw.phase === "gnash" && getSheet(`${base}_gnash`)) {
+      a.name = "gnash";
+    } else if (e.dread_maw.phase === "beached" && getSheet(`${base}_beached`)) {
+      a.name = "beached";
+    }
+  } else if (e.pyroclast) {
+    if ((e.pyroclast.phase === "vent" || e.pyroclast.phase === "geyser_erupt") && getSheet(`${base}_vent`)) {
+      a.name = "vent";
+    } else if (e.pyroclast.phase === "overheated" && getSheet(`${base}_overheated`)) {
+      a.name = "overheated";
+    }
+  } else if (e.vector) {
+    if ((e.vector.phase === "cast" || e.vector.phase === "grid_active") && getSheet(`${base}_cast`)) {
+      a.name = "cast";
+    } else if (e.vector.phase === "reboot" && getSheet(`${base}_reboot`)) {
+      a.name = "reboot";
+    }
+  } else if (e.rime_stalker) {
+    if ((e.rime_stalker.phase === "slash" || e.rime_stalker.phase === "spikes_erupt") && getSheet(`${base}_slash`)) {
+      a.name = "slash";
+    } else if (e.rime_stalker.phase === "frozen" && getSheet(`${base}_frozen`)) {
+      a.name = "frozen";
+    }
   }
   const name = getSheet(`${base}_${a.name}`) ? `${base}_${a.name}` : `${base}_idle`, sheet = getSheet(name);
   const age = world.t - (e.hitT ?? -Infinity), flash = age < FLASH_SECONDS;
@@ -982,7 +1020,8 @@ function drawProps(ctx, world) {
     if (def.blast || def.puddle) {
       ctx.globalAlpha = 0.18 + 0.12 * Math.sin(world.t * 4 + q.id); ctx.fillStyle = def.colour; circle(ctx, q.x, q.y, q.r + 4); ctx.fill(); ctx.globalAlpha = 1;
     }
-    if (getSheet(def.sprite) && drawSprite(ctx, def.sprite, 0, q.x, fy, { scale: def.scale })) { if (flash) drawTinted(ctx, def.sprite, 0, q.x, fy, { colour: PALETTE.flash, scale: def.scale }); continue; }
+    const pSheet = getSheet(def.sprite);
+    if (pSheet && drawSprite(ctx, def.sprite, pSheet.frames > 1 ? frameAt(pSheet, world.t) : 0, q.x, fy, { scale: def.scale })) { if (flash) drawTinted(ctx, def.sprite, pSheet.frames > 1 ? frameAt(pSheet, world.t) : 0, q.x, fy, { colour: PALETTE.flash, scale: def.scale }); continue; }
     ctx.fillStyle = flash ? PALETTE.flash : def.colour; ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 1.5;
     ctx.fillRect(q.x - q.r, q.y - q.r, q.r * 2, q.r * 2); ctx.strokeRect(q.x - q.r, q.y - q.r, q.r * 2, q.r * 2);
   }
@@ -1314,9 +1353,23 @@ function drawAmalgam(ctx, world, layer) {
       const r = bloomRect(world);
       ctx.fillStyle = PALETTE.mutant[1]; ctx.globalAlpha = 0.85;
       ctx.fillRect(0, 0, ARENA.w, r.y0); ctx.fillRect(0, r.y1, ARENA.w, ARENA.h - r.y1); ctx.fillRect(0, r.y0, r.x0, r.y1 - r.y0); ctx.fillRect(r.x1, r.y0, ARENA.w - r.x1, r.y1 - r.y0);
-      ctx.strokeStyle = PALETTE.mutant[5]; ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.globalAlpha = 1;
-      for (let x = 12; x < ARENA.w; x += 24) for (const [y0, dir] of [[r.y0, -1], [r.y1, 1]]) { const sway = Math.sin(world.t * 3 + x) * 4; ctx.beginPath(); ctx.moveTo(x, y0 - dir * 2); ctx.lineTo(x + sway, y0 + dir * (r.y0 - 10)); ctx.stroke(); }
-      for (let y = r.y0 + 12; y < r.y1; y += 24) for (const [x0, dir] of [[r.x0, -1], [r.x1, 1]]) { const sway = Math.sin(world.t * 3 + y) * 4; ctx.beginPath(); ctx.moveTo(x0 - dir * 2, y); ctx.lineTo(x0 + dir * (r.x0 - 10), y + sway); ctx.stroke(); }
+      const wallSheet = getSheet("boss/amalgam_bloom_wall");
+      if (wallSheet) {
+        const frame = frameAt(wallSheet, world.t);
+        ctx.globalAlpha = 1;
+        for (let x = 0; x < ARENA.w; x += 48) {
+          drawSprite(ctx, "boss/amalgam_bloom_wall", frame, x + 24, r.y0);
+          ctx.save(); ctx.translate(x + 24, r.y1); ctx.scale(1, -1); drawSprite(ctx, "boss/amalgam_bloom_wall", frame, 0, 0); ctx.restore();
+        }
+        for (let y = r.y0; y < r.y1; y += 48) {
+          ctx.save(); ctx.translate(r.x0, y + 24); ctx.rotate(-Math.PI / 2); drawSprite(ctx, "boss/amalgam_bloom_wall", frame, 0, 0); ctx.restore();
+          ctx.save(); ctx.translate(r.x1, y + 24); ctx.rotate(Math.PI / 2); drawSprite(ctx, "boss/amalgam_bloom_wall", frame, 0, 0); ctx.restore();
+        }
+      } else {
+        ctx.strokeStyle = PALETTE.mutant[5]; ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.globalAlpha = 1;
+        for (let x = 12; x < ARENA.w; x += 24) for (const [y0, dir] of [[r.y0, -1], [r.y1, 1]]) { const sway = Math.sin(world.t * 3 + x) * 4; ctx.beginPath(); ctx.moveTo(x, y0 - dir * 2); ctx.lineTo(x + sway, y0 + dir * (r.y0 - 10)); ctx.stroke(); }
+        for (let y = r.y0 + 12; y < r.y1; y += 24) for (const [x0, dir] of [[r.x0, -1], [r.x1, 1]]) { const sway = Math.sin(world.t * 3 + y) * 4; ctx.beginPath(); ctx.moveTo(x0 - dir * 2, y); ctx.lineTo(x0 + dir * (r.x0 - 10), y + sway); ctx.stroke(); }
+      }
     }
   }
   const a = e?.amalgam, K = e ? amalgamTune(e) : AMALGAM; // the day's mutation reaches the drawn shapes too
@@ -1344,8 +1397,17 @@ function drawAmalgam(ctx, world, layer) {
       ctx.globalAlpha = k < 0 ? 0.08 + 0.15 * (a.t / K.sweepTell) : 0.12; ctx.fill();
       ctx.setLineDash(k < 0 ? [6, 5] : []); ctx.globalAlpha = 0.7; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
       const arm = from + Math.max(0, Math.min(1, k)) * Math.PI; // the arm: where it starts during the tell, then turning
-      ctx.strokeStyle = k < 0 ? PALETTE.danger : PALETTE.mutant[0]; ctx.globalAlpha = 1; ctx.lineWidth = k < 0 ? 3 : K.sweepWidth; ctx.lineCap = "round";
-      ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + Math.cos(arm) * K.sweepLen, e.y + Math.sin(arm) * K.sweepLen); ctx.stroke();
+      const sweepArmSheet = getSheet("boss/amalgam_sweep_arm");
+      if (sweepArmSheet && k >= 0) {
+        ctx.save();
+        ctx.translate(e.x, e.y);
+        ctx.rotate(arm + Math.PI / 2);
+        drawSprite(ctx, "boss/amalgam_sweep_arm", frameAt(sweepArmSheet, a.t), 0, 0);
+        ctx.restore();
+      } else {
+        ctx.strokeStyle = k < 0 ? PALETTE.danger : PALETTE.mutant[0]; ctx.globalAlpha = 1; ctx.lineWidth = k < 0 ? 3 : K.sweepWidth; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + Math.cos(arm) * K.sweepLen, e.y + Math.sin(arm) * K.sweepLen); ctx.stroke();
+      }
     } else if (a.phase === "burrow") { // the ripple trailing the diver, then the ring it will erupt in
       const lockAt = K.burrowSink + K.burrowTrail;
       ctx.strokeStyle = PALETTE.mutant[5]; ctx.lineWidth = 2;
@@ -1468,6 +1530,13 @@ export function drawLens(ctx, world, layer) {
     ctx.strokeStyle = PALETTE.danger; ctx.globalAlpha = 0.4 + 0.5 * k; ctx.lineWidth = 2;
     circle(ctx, e.x, e.y, e.radius + 14 * (1 - k) + 2); ctx.stroke();
     if (l.phase === "spiral") { ctx.setLineDash([4, 4]); for (let i = 0; i < K.spiralArms; i++) { const a = l.spin + (i * Math.PI * 2) / K.spiralArms; ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a) * e.radius, e.y + Math.sin(a) * e.radius); ctx.lineTo(e.x + Math.cos(a) * (e.radius + 50), e.y + Math.sin(a) * (e.radius + 50)); ctx.stroke(); } }
+  } else if (layer === "body" && l.phase === "overload") {
+    const os = getSheet("boss/fx_lens_overload");
+    if (os) {
+      const k = Math.min(1, l.t / (K.overloadTell + K.overloadFlash));
+      const frameIdx = Math.min(os.frames - 1, Math.floor(k * os.frames));
+      drawSprite(ctx, "boss/fx_lens_overload", frameIdx, e.x, e.y);
+    }
   } else if (layer === "body" && l.phase === "dizzy") { // spun out: three circles round its top, like the stunned Warden
     ctx.fillStyle = PALETTE.flash; ctx.globalAlpha = 0.9;
     for (let i = 0; i < 3; i++) { const a = world.t * 4 + (i * Math.PI * 2) / 3; circle(ctx, e.x + Math.cos(a) * e.radius * 0.7, e.y - e.radius - 6 + Math.sin(a) * 4, 4); ctx.fill(); }
@@ -1604,10 +1673,18 @@ export function drawEndlessBosses(ctx, world, layer) {
   else if (strain === "pyroclast") {
     const py = st;
     if (layer === "floor") {
-      for (const q of py.pools ?? []) { // lava pools (placeholder: art hook boss/pyroclast_lava_pool)
-        ctx.fillStyle = PALETTE.siren; ctx.globalAlpha = 0.45 + 0.1 * Math.sin(world.t * 6 + q.x);
-        circle(ctx, q.x, q.y, K.poolR); ctx.fill();
-        ctx.strokeStyle = PALETTE.danger; ctx.globalAlpha = 0.8; ctx.lineWidth = 1.5; circle(ctx, q.x, q.y, K.poolR); ctx.stroke();
+      const lps = getSheet("boss/pyroclast_lava_pool");
+      if (lps) {
+        ctx.globalAlpha = 0.95;
+        for (const q of py.pools ?? []) {
+          drawSprite(ctx, "boss/pyroclast_lava_pool", frameAt(lps, world.t + q.x), q.x, q.y, { scale: 1.0 });
+        }
+      } else {
+        for (const q of py.pools ?? []) { // lava pools (placeholder: art hook boss/pyroclast_lava_pool)
+          ctx.fillStyle = PALETTE.siren; ctx.globalAlpha = 0.45 + 0.1 * Math.sin(world.t * 6 + q.x);
+          circle(ctx, q.x, q.y, K.poolR); ctx.fill();
+          ctx.strokeStyle = PALETTE.danger; ctx.globalAlpha = 0.8; ctx.lineWidth = 1.5; circle(ctx, q.x, q.y, K.poolR); ctx.stroke();
+        }
       }
       ctx.strokeStyle = PALETTE.danger; ctx.fillStyle = PALETTE.danger;
       if (py.phase === "tell" || py.phase === "vent") {
@@ -1632,6 +1709,13 @@ export function drawEndlessBosses(ctx, world, layer) {
         spots(py.geysers, K.geyserR, PALETTE.danger, py.phase === "geyser_tell");
       } else if (py.phase === "magma_tell") { // where each glob lands: a ring closing in (placeholder: art hook boss/pyroclast_magma_glob)
         const k = 1 - Math.max(0, py.t) / K.magmaTell;
+        const mgs = getSheet("boss/pyroclast_magma_glob");
+        if (mgs) {
+          const fIdx = Math.min(mgs.frames - 1, Math.floor(k * mgs.frames));
+          for (const g of py.globs ?? []) {
+            drawSprite(ctx, "boss/pyroclast_magma_glob", fIdx, g.x, g.y - (1 - k) * 36, { scale: 1.0 });
+          }
+        }
         ctx.setLineDash([4, 4]); ctx.lineWidth = 2; ctx.globalAlpha = 0.4 + 0.5 * k;
         for (const g of py.globs ?? []) { circle(ctx, g.x, g.y, K.poolR + 12 * (1 - k)); ctx.stroke(); }
         ctx.setLineDash([]);
@@ -1672,8 +1756,15 @@ export function drawEndlessBosses(ctx, world, layer) {
         }
       } else if (v.phase === "nova_tell" || v.phase === "nova") { // the burst's reach: dashed and filling, then a flash (art hook boss/vector_nova)
         const k = v.phase === "nova" ? 1 : 1 - Math.max(0, v.t) / K.novaTell;
-        ctx.globalAlpha = v.phase === "nova" ? 0.5 : 0.08 + 0.2 * k; circle(ctx, e.x, e.y, K.novaR); ctx.fill();
-        ctx.setLineDash(v.phase === "nova" ? [] : [6, 5]); ctx.globalAlpha = 0.8; ctx.lineWidth = 2; circle(ctx, e.x, e.y, K.novaR); ctx.stroke(); ctx.setLineDash([]);
+        const nvs = getSheet("boss/vector_nova");
+        if (nvs) {
+          const fIdx = Math.min(nvs.frames - 1, Math.floor(k * nvs.frames));
+          ctx.globalAlpha = 0.95;
+          drawSprite(ctx, "boss/vector_nova", fIdx, e.x, e.y, { scale: 1.0 });
+        } else {
+          ctx.globalAlpha = v.phase === "nova" ? 0.5 : 0.08 + 0.2 * k; circle(ctx, e.x, e.y, K.novaR); ctx.fill();
+          ctx.setLineDash(v.phase === "nova" ? [] : [6, 5]); ctx.globalAlpha = 0.8; ctx.lineWidth = 2; circle(ctx, e.x, e.y, K.novaR); ctx.stroke(); ctx.setLineDash([]);
+        }
       }
     }
   }
@@ -1692,6 +1783,12 @@ export function drawEndlessBosses(ctx, world, layer) {
         spots(rk.spikes, K.spikeR, PALETTE.loot.rare, rk.phase === "spikes_tell");
       } else if (rk.phase === "blink_tell") { // the mark where it will appear, and the cone it will cleave from there (art hook boss/rime_blink_mark)
         const k = 1 - Math.max(0, rk.t) / K.blinkTell;
+        const bms = getSheet("boss/rime_blink_mark");
+        if (bms) {
+          const fIdx = Math.min(bms.frames - 1, Math.floor(k * bms.frames));
+          ctx.globalAlpha = 0.95;
+          drawSprite(ctx, "boss/rime_blink_mark", fIdx, rk.bx, rk.by, { scale: 1.0 });
+        }
         ctx.setLineDash([4, 4]); ctx.lineWidth = 2; ctx.globalAlpha = 0.5 + 0.4 * k; circle(ctx, rk.bx, rk.by, r * (1.4 - 0.4 * k)); ctx.stroke(); ctx.setLineDash([]);
         cone(rk.bx, rk.by, Math.atan2(p.y - rk.by, p.x - rk.bx), K.blinkArc, r + K.blinkReach, 0.3 + 0.4 * k, true);
       } else if (rk.phase === "blink_slash") {
@@ -1734,6 +1831,93 @@ export function drawFury(ctx, world) {
   ctx.beginPath(); ctx.arc(p.x, p.y - 4, 20 + 3 * pulse, 0, Math.PI * 2); ctx.stroke();
   ctx.globalAlpha = 0.2 * (1 - pulse); ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.arc(p.x, p.y - 4, 28 + 6 * pulse, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
+
+// Shadow Legion's clone (hero/shadow_clone_idle, _fire): the fire sheet plays once after each shot. False until the idle sheet exists.
+function drawShadowClone(ctx, world, fx) {
+  const fire = getSheet("hero/shadow_clone_fire"), since = world.t - (fx.firedT ?? -Infinity);
+  if (!getSheet("hero/shadow_clone_idle")) return false;
+  if (fire && since < fire.frames / (fire.fps || 18)) return drawLoop(ctx, "hero/shadow_clone_fire", fx.x, fx.y, 0, { frame: Math.floor(since * (fire.fps || 18)) });
+  return drawLoop(ctx, "hero/shadow_clone_idle", fx.x, fx.y, world.t + (fx.cloneId || 0) * 0.17);
+}
+
+// A foe held in a Burps hole's core (fx/vortex_held): a few streaks pulled toward the centre.
+function drawHeld(ctx, world, fx, r) {
+  for (const e of world.enemies) {
+    const d = Math.hypot(e.x - fx.x, e.y - fx.y);
+    if (e.dead || e.boss || d > r * HOLE_CORE + (e.radius || 0)) continue;
+    if (drawLoop(ctx, "fx/vortex_held", e.x, e.y, world.t + e.id * 0.13, { angle: Math.atan2(fx.y - e.y, fx.x - e.x) })) continue;
+    ctx.save(); ctx.globalAlpha = 0.7; ctx.strokeStyle = PALETTE.loot.prismatic; ctx.lineWidth = 1;
+    const ux = d > 1 ? (fx.x - e.x) / d : 0, uy = d > 1 ? (fx.y - e.y) / d : 0;
+    for (const off of [-4, 0, 4]) { ctx.beginPath(); ctx.moveTo(e.x - uy * off - ux * 8, e.y + ux * off - uy * 8); ctx.lineTo(e.x - uy * off + ux * 6, e.y + ux * off + uy * 6); ctx.stroke(); }
+    ctx.restore();
+  }
+}
+
+// Immortal Meat Pact's Fight For Your Life (art hook hero/meat_frenzy): a red heartbeat ring around the diver, a countdown arc
+// and the words over its head, for as long as the frenzy lasts.
+export function drawFrenzy(ctx, world) {
+  if (!(world.frenzyT > 0)) return;
+  const p = world.player, beat = 1 + 0.12 * Math.max(0, Math.sin(world.t * 12)), cy = p.y - 4;
+  const dur = getAugment("immortal-meat-pact").frenzy.dur;
+  ctx.save();
+  const aura = getSheet("vfx/meat_frenzy"), elapsed = dur - world.frenzyT; // the heartbeat on frame 0 lands on each regen tick
+  if (aura) drawLoop(ctx, "vfx/meat_frenzy", p.x, cy, 0, { frame: Math.floor(elapsed * (aura.fps || 12)) % aura.frames });
+  else { ctx.globalAlpha = 0.25; ctx.fillStyle = FRENZY_COLOUR; circle(ctx, p.x, cy, 30 * beat); ctx.fill(); }
+  ctx.globalAlpha = 0.9; ctx.strokeStyle = FRENZY_COLOUR; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(p.x, cy, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (world.frenzyT / dur)); ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.font = font(13, 700); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  outlined(ctx, "FIGHT FOR YOUR LIFE", p.x, p.y - 48, FRENZY_COLOUR, 13);
+  ctx.restore();
+}
+
+// Rewind Rift and Bloodrush (art hooks fx/rift_portal, fx/recall_ghost, fx/rush_ready). Placeholder shapes:
+// - the rift: a turning ring where the dash began, its rim counting down the window, and a faint dashed line along the path the recall will retrace;
+// - the recall: a bright line along the path still to rewind and fading ghost circles behind the diver (Tracer's Recall, not a snap);
+// - Bloodrush ready: a red ring round the diver for the refreshed dash, with one pip per refresh used in this chain.
+export function drawDashMythics(ctx, world) {
+  const p = world.player, rift = world.rift, rec = world.recall;
+  ctx.save();
+  if (rift) {
+    const left = Math.max(0, (rift.until - world.t) / getAugment("rewind-rift").hooks[0].window);
+    ctx.globalAlpha = 0.35; ctx.strokeStyle = RIFT_COLOUR; ctx.lineWidth = 1.5; ctx.setLineDash([3, 5]);
+    ctx.beginPath(); rift.path.forEach((q, i) => ctx[i ? "lineTo" : "moveTo"](q.x, q.y)); ctx.lineTo(p.x, p.y); ctx.stroke();
+    ctx.setLineDash([6, 4]); ctx.lineDashOffset = -world.t * 40;
+    ctx.globalAlpha = 0.9; ctx.lineWidth = 2.5;
+    if (!drawLoop(ctx, "fx/rift_portal", rift.x, rift.y, world.t)) { circle(ctx, rift.x, rift.y, 12); ctx.stroke(); }
+    ctx.setLineDash([]); ctx.lineWidth = 3; ctx.globalAlpha = 0.9;
+    ctx.beginPath(); ctx.arc(rift.x, rift.y, 17, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); ctx.stroke();
+  }
+  if (rec) {
+    const u = rec.t / RECALL_TIME;
+    ctx.globalAlpha = 0.8; ctx.strokeStyle = RIFT_COLOUR; ctx.lineWidth = 4; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(p.x, p.y);
+    for (let i = rec.path.length - 1; i >= 0 && rec.lens[i] > u * rec.total; i--) ctx.lineTo(rec.path[i].x, rec.path[i].y);
+    ctx.stroke();
+    for (let k = 1; k <= 5; k++) { // ghosts trail back along the stretch already rewound
+      const at = Math.max(0, u * rec.total - k * 14);
+      let i = 1; while (i < rec.path.length - 1 && rec.lens[i] < at) i++;
+      const q = rec.path[i - 1];
+      if (drawLoop(ctx, "fx/recall_ghost", q.x, q.y, 0, { frame: Math.min(2, Math.floor((k - 1) / 2)) })) continue; // fx/recall_ghost: 3 fade steps by age
+      ctx.globalAlpha = 0.5 - k * 0.08; ctx.fillStyle = RIFT_COLOUR; circle(ctx, q.x, q.y - 4, 9); ctx.fill();
+    }
+  }
+  if (world.owned.has("bloodrush") && world.dashLeft > 0 && !rec) { // fx/rush_trail behind the dashing diver
+    const [fx, fy] = world.moveFacing || [0, -1];
+    if (!drawLoop(ctx, "fx/rush_trail", p.x - fx * 10, p.y - 4 - fy * 10, world.t, { angle: Math.atan2(fy, fx) })) {
+      ctx.globalAlpha = 0.6; ctx.strokeStyle = RUSH_COLOUR; ctx.lineWidth = 2;
+      for (const off of [-5, 0, 5]) { ctx.beginPath(); ctx.moveTo(p.x - fy * off - fx * 6, p.y - 4 + fx * off - fy * 6); ctx.lineTo(p.x - fy * off - fx * 26, p.y - 4 + fx * off - fy * 26); ctx.stroke(); }
+    }
+  }
+  if (world.rushReady && world.t <= world.rushUntil) {
+    const beat = 1 + 0.15 * Math.sin(world.t * 20);
+    ctx.globalAlpha = 0.9; ctx.strokeStyle = RUSH_COLOUR; ctx.lineWidth = 2.5;
+    if (!drawLoop(ctx, "vfx/rush_ready", p.x, p.y - 4, world.t)) { circle(ctx, p.x, p.y - 4, 22 * beat); ctx.stroke(); }
+    ctx.fillStyle = RUSH_COLOUR;
+    for (let i = 0; i < (world.rushChain ?? 0); i++) { ctx.fillRect(p.x - 14 + i * 6, p.y - 34, 4, 4); }
+  }
   ctx.restore();
 }
 
@@ -1848,6 +2032,21 @@ function drawHeart(ctx, x, y, cell, colour, shine, alpha = 1) {
   ctx.globalAlpha = 1;
 }
 
+// Immortal Meat Pact's saves after the hearts row (ui/pact_pip: frame 0 a full seal, 1 a broken one; placeholder squares).
+export const PACT_PIP = 6;
+const pactPipsWidth = (world) => { const lvl = world.owned.get("immortal-meat-pact") ?? 0; return lvl ? 3 + lvl * (PACT_PIP + 2) : 0; };
+const drawPactPips = (ctx, world, n) => pactPipsAt(ctx, world, heartsEnd(n) + 3, HEARTS_MID + 1);
+// The pips in a row starting at x, centred on y (the preview board draws them on their own).
+export function pactPipsAt(ctx, world, x0, y) {
+  const lvl = world.owned.get("immortal-meat-pact") ?? 0;
+  for (let i = 0; i < lvl; i++) {
+    const x = x0 + i * (PACT_PIP + 2) + PACT_PIP / 2, spent = i < (world.pactUsed ?? 0);
+    if (drawLoop(ctx, "ui/pact_pip", x, y, 0, { frame: spent ? 1 : 0 })) continue;
+    ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - PACT_PIP / 2 - 1, y - PACT_PIP / 2 - 1, PACT_PIP + 2, PACT_PIP + 2);
+    ctx.fillStyle = spent ? PALETTE.heart.empty : FRENZY_COLOUR; ctx.fillRect(x - PACT_PIP / 2, y - PACT_PIP / 2, PACT_PIP, PACT_PIP);
+  }
+}
+
 // The hearts row, the last one beating; then any cracked hearts still flying off their lost slots.
 function drawHearts(ctx, world, fx) {
   const p = world.player, slots = heartSlots(p.hp, p.maxHp), n = slots.length, cell = heartCell(n), step = heartStep(n);
@@ -1856,6 +2055,7 @@ function drawHearts(ctx, world, fx) {
     const size = 7 * cell * beat; // grows around the heart's centre
     drawHeart(ctx, HEARTS_X + i * step - (size - 7 * cell) / 2, heartsTop(n) - (size - 6 * cell) / 2, cell * beat, s === "full" ? PALETTE.heart.full : PALETTE.heart.empty, s === "full");
   });
+  drawPactPips(ctx, world, n);
   for (const h of fx?.hearts ?? []) {
     const k = h.age / h.life;
     const x = HEARTS_X + h.slot * step + h.dx * h.age, y = heartsTop(n) - 40 * h.age + 90 * h.age * h.age;
@@ -2038,7 +2238,7 @@ function drawHud(ctx, world, fx) {
   }
   drawHearts(ctx, world, fx);
   ctx.textAlign = "left"; ctx.textBaseline = "middle"; // the level sits on the hearts' centre line
-  const lvX = heartsEnd(heartSlots(p.hp, p.maxHp).length) + 4, pop = levelPop(world, fx?.t ?? world.t);
+  const lvX = heartsEnd(heartSlots(p.hp, p.maxHp).length) + 4 + pactPipsWidth(world), pop = levelPop(world, fx?.t ?? world.t);
   outlined(ctx, `Lv ${p.level}`, lvX, HEARTS_MID, pop ? PALETTE.hero.hi : TEXT, 12);
   if (pop) { ctx.globalAlpha = 1 - pop.k; outlined(ctx, pop.text, lvX + 30, HEARTS_MID - 6 * pop.k, PALETTE.hero.hi, 12); ctx.globalAlpha = 1; }
   ctx.textBaseline = "top";
@@ -2166,7 +2366,8 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   const els = [...buildElements(world.owned)].sort(), power = shotPower(world), echo = hasEcho(world.owned);
   for (const q of shots) { // trail first: the build's element for this dart (same cycle as combat), longer with pierce and bounce, wider with level
     const sp = Math.hypot(q.vx, q.vy) || 1, spec = q.spec, colour = els.length ? ELEMENT_COLOUR[els[(q.n ?? 0) % els.length]] : PALETTE.hero.hi;
-    const len = (12 + 6 * ((spec?.pierce ?? 0) + (spec?.bounce ?? 0)) + (spec?.body === "shard" ? -4 : 0)) * power;
+    const len = spec?.weaponId === "bolt-sniper" ? Math.min(90, Math.hypot(q.x - (q.ox ?? q.x), q.y - (q.oy ?? q.y))) * power // the sniper's tracer streak back toward the muzzle
+      : (12 + 6 * ((spec?.pierce ?? 0) + (spec?.bounce ?? 0)) + (spec?.body === "shard" ? -4 : 0)) * power;
     const w = Math.min(3, (spec?.width ?? 6) * (spec?.visual?.scale ?? 1.5) / 5) * power;
     const nx = q.vx / sp, ny = q.vy / sp;
     const px = -ny, py = nx;
@@ -2197,7 +2398,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
       if (sheet) drawSprite(ctx, spriteName, frameAt(sheet, world.t), 0, 0, { scale: (spriteName === "hero/shot_player" ? visual.scale : 1) * power });
       else { ctx.fillStyle = visual.colour; circle(ctx, 0, 0, (q.spec?.width || 6) / 2 * power); ctx.fill(); }
     };
-    if (echo) { ctx.save(); ctx.globalAlpha = ECHO_ALPHA; ctx.translate(-ECHO_GAP * power, 0); body(); ctx.restore(); } // the ghost dart that strikes again
+    if (echo && !drawLoop(ctx, "fx/echo_trail", -ECHO_GAP * power, 0, world.t)) { ctx.save(); ctx.globalAlpha = ECHO_ALPHA; ctx.translate(-ECHO_GAP * power, 0); body(); ctx.restore(); } // the ghost dart that strikes again (art hook fx/echo_trail)
     body();
     ctx.restore();
   }
@@ -2251,6 +2452,8 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   drawHero(ctx, world);
   drawBubble(ctx, world);
   drawFury(ctx, world);
+  drawFrenzy(ctx, world);
+  drawDashMythics(ctx, world);
   if (fx) fxDraw(ctx, fx, world, "over");
   if (pool) pool.draw(ctx);
   ctx.restore();

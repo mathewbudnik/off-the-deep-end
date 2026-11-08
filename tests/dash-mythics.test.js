@@ -1,0 +1,90 @@
+// Dash mythics (docs/2026-11-07-mythic-abilities-design.md, round 3): Bloodrush (dash kills refresh the dash) and Rewind Rift (Tracer's Recall).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createWorld, spawnEnemy, refreshStats, update, RECALL_TIME } from "../src/world.js";
+import { getAugment } from "../src/augments.js";
+import { onDashThrough } from "../src/combat.js";
+import { createBoss, bossForDay } from "../src/bosses.js";
+import { buildDay } from "../src/daily.js";
+import { rngFor } from "../src/rng.js";
+import { skipCue } from "./skip-cue.js";
+
+const DT = 1 / 60;
+const idle = { mx: 0, my: 0, dash: false };
+const quiet = (owned) => {
+  const day = buildDay("2026-10-24");
+  const w = skipCue(createWorld(day, owned, rngFor(day.seedKey, "run")));
+  w.plan.spawnRate = () => 0; w.spawnAcc = 0; w.enemies = []; w.shots = [];
+  refreshStats(w); w.player.hp = w.player.maxHp; w.bonusMaxHp = 0;
+  return w;
+};
+const dash = (w, mx = 1, my = 0) => { update(w, DT, { mx, my, dash: true }); for (let i = 0; i < 20; i++) update(w, DT, { mx, my, dash: false }); };
+const RUSH = getAugment("bloodrush").hooks[0];
+const RIFT = getAugment("rewind-rift").hooks[0];
+// A grunt just ahead of the diver, on the dash line: one dash cut kills it (3x damage), two darts don't.
+const victim = (w, ahead = 40, side = 0) => Object.assign(spawnEnemy(w, "swarmer", 1, 1), { x: w.player.x + ahead, y: w.player.y + side, hp: 25, maxHp: 25, speedMult: 0 });
+
+test("bloodrush: a dash kill refreshes the dash; a dash with no kill doesn't", () => {
+  const w = quiet(new Map([["bloodrush", 1]]));
+  victim(w);
+  dash(w);
+  assert.equal(w.dashT, 0, "refreshed");
+  assert.equal(w.rushChain, 1);
+  dash(w);
+  assert.ok(w.dashT > 0, "no kill, no refresh");
+});
+
+test("bloodrush: at most `chain` refreshes in a row, then the normal cooldown", () => {
+  const w = quiet(new Map([["bloodrush", 3]]));
+  for (let i = 0; i < RUSH.chain + 1; i++) { victim(w); dash(w); }
+  assert.equal(w.rushChain, RUSH.chain);
+  assert.ok(w.dashT > 0, "the chain ran out");
+});
+
+test("bloodrush: cutting a boss ends the chain", () => {
+  const w = quiet(new Map([["bloodrush", 3]]));
+  victim(w); dash(w);
+  assert.equal(w.rushChain, 1);
+  w.rushChain = 1;
+  const boss = Object.assign(spawnEnemy(w, "swarmer", 1, 1), { x: w.player.x + 40, y: w.player.y, hp: 1e9, maxHp: 1e9, speedMult: 0 });
+  boss.boss = createBoss(bossForDay("2026-10-24"), 1);
+  onDashThrough(w, boss);
+  assert.equal(w.rushChain, RUSH.chain, "no refresh left in this chain");
+});
+
+test("bloodrush: a dash aimed near a foe bends toward it", () => {
+  const w = quiet(new Map([["bloodrush", 1]]));
+  const e = victim(w, 60, 25); e.hp = e.maxHp = 1e6;
+  update(w, DT, { mx: 1, my: 0, dash: true });
+  const [fx, fy] = w.moveFacing, d = Math.hypot(60, 25);
+  assert.ok(Math.abs(fx - 60 / d) < 1e-6 && Math.abs(fy - 25 / d) < 1e-6, `facing ${fx},${fy}`);
+});
+
+test("rift: the second dash rewinds along the swum path over RECALL_TIME, eased, and cuts what it passes", () => {
+  const w = quiet(new Map([["rewind-rift", 1]]));
+  const start = { x: w.player.x, y: w.player.y };
+  dash(w, 1, 0);
+  while (w.dashT > 0) update(w, DT, { mx: 0, my: 1, dash: false }); // swim down until the dash is back: the path turns a corner
+  const corner = w.rift.path.find((q) => q.y > start.y + 5);
+  assert.ok(corner, "the path is recorded");
+  const mid = Object.assign(spawnEnemy(w, "swarmer", 1, 1), { x: start.x + 40, y: start.y, hp: 1e6, maxHp: 1e6, speedMult: 0 });
+  const from = { x: w.player.x, y: w.player.y };
+  update(w, DT, { mx: 0, my: 1, dash: true });
+  assert.ok(w.recall, "recalling");
+  const first = Math.hypot(w.player.x - from.x, w.player.y - from.y);
+  assert.ok(first < 8, `eased start, not a snap (moved ${first})`);
+  for (let t = DT; t < RECALL_TIME + 2 * DT; t += DT) update(w, DT, idle);
+  assert.equal(w.recall, null);
+  assert.ok(Math.hypot(w.player.x - start.x, w.player.y - start.y) < 1, `back at the rift: ${w.player.x},${w.player.y} vs ${start.x},${start.y}`);
+  assert.ok(mid.hp < 1e6 - w.stats.damage * RIFT.dmgMult * 0.9, "the rewind cut the foe on its path");
+});
+
+test("rift: an expired rift is gone, and the next dash is a plain dash that opens a new one", () => {
+  const w = quiet(new Map([["rewind-rift", 1]]));
+  dash(w, 1, 0);
+  for (let t = 0; t < RIFT.window + 0.1; t += DT) update(w, DT, idle);
+  assert.equal(w.rift, null);
+  dash(w, 1, 0);
+  assert.equal(w.recall ?? null, null);
+  assert.ok(w.rift, "a new rift");
+});

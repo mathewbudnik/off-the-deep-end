@@ -106,11 +106,9 @@ test("hearts: dash invulnerability never shortens a hurt window", () => {
 test("hearts: health augments add whole hearts and cap at 10", () => {
   const hp = (id, lvl = 1) => buildStats(new Map([[id, lvl]]), 1, {}).maxHp;
   assert.equal(hp("beefcake-gland"), 5, "Beefcake is a bubble now, not a heart (§12.4)");
-  assert.equal(hp("immortal-meat-pact"), 8);
+  assert.equal(hp("immortal-meat-pact"), 6, "+1 heart; its power is Fight For Your Life now (2026-11-07)");
   for (const lvl of [1, 2, 3]) for (const a of AUGMENTS) assert.ok(Number.isInteger(hp(a.id, lvl)), `${a.id} L${lvl}`);
-  const all = new Map([["immortal-meat-pact", 3]]);
-  assert.equal(buildStats(all, 1, {}).maxHp, MAX_HEARTS);
-  assert.equal(buildStats(new Map(AUGMENTS.map((a) => [a.id, 3])), 30, {}).maxHp, MAX_HEARTS);
+  assert.ok(buildStats(new Map(AUGMENTS.map((a) => [a.id, 3])), 30, {}).maxHp <= MAX_HEARTS); // Meat Pact's +3 was the only way to the cap (now +1)
 });
 
 test("hearts: level-ups add no hearts", () => {

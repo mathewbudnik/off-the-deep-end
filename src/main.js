@@ -20,6 +20,9 @@ import { NumberPool, showNumber } from "./render/numbers.js";
 import { createPerf, perfFrame, perfStats } from "./render/perf.js";
 import { REACTIONS } from "./reactions.js";
 import { showLab, showReel, ensureStyle, h, applyUiArt } from "./ui/lab.js";
+import { showDispensary } from "./ui/dispensary.js";
+import { createDispenseAudio, createBuzz } from "./dispense-audio.js";
+import { createDoseMemory } from "./dose-brain.js";
 import { showResult } from "./ui/result.js";
 import { resultRankLine, showBoard } from "./ui/board.js";
 import { showClaim } from "./ui/claim.js";
@@ -44,9 +47,10 @@ import { loadAssets, settleOrTimeout } from "./render/assets.js";
 import { createFx, fxEvents, fxUpdate } from "./render/fx.js";
 import { canvasRatio, createCamera, updateCamera, worldToScreen } from "./render/camera.js";
 import { podPos } from "./pods.js";
+import { boltWindow } from "./shots.js";
 import { hash, mulberry } from "./rng.js";
-import { freezeForFrame, shakeFor, critShakeFor, shakeOffset, podFeel } from "./render/feel.js";
-import { createMusic, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playLayerBreak, playPodWarn, playPodLand, playGrateThud, playGrateBurst, playShoot, soundCues, playCue } from "./audio.js";
+import { freezeForFrame, shakeFor, critShakeFor, shakeOffset, podFeel, shotKickFor } from "./render/feel.js";
+import { createMusic, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playLayerBreak, playPodWarn, playPodLand, playGrateThud, playGrateBurst, playShoot, playPropBreak, playWord, soundCues, playCue } from "./audio.js";
 
 const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -100,6 +104,36 @@ function reelOpts(offers, rerolls = 0) {
   return { layers: metBoss(), note: kind && REEL_NOTES[kind], vNote: !tutorial }; // the intro pick has no Dr. V note
 }
 const music = createMusic("audio/theme.m4a");
+
+function getDispensaryViews() {
+  try { return Number(localStorage.getItem("dispensary.views") || 0); } catch { return 0; }
+}
+function incDispensaryViews() {
+  try {
+    const next = getDispensaryViews() + 1;
+    localStorage.setItem("dispensary.views", String(next));
+    return next;
+  } catch { return 0; }
+}
+
+let dispensaryAudio = null, dispensaryCtx = null;
+const doseMemory = createDoseMemory();
+const doseBuzz = createBuzz(() => !matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+
+function getDispensaryAudio() {
+  if (music.muted) return { audio: null, audioCtx: null };
+  if (!dispensaryAudio) {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) {
+        dispensaryCtx = new Ctx();
+        try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+        dispensaryAudio = createDispenseAudio(dispensaryCtx);
+      }
+    } catch {}
+  }
+  return { audio: dispensaryAudio, audioCtx: dispensaryCtx };
+}
 
 // Optional art: sprites appear as they load; UI frame/button/tile art is applied once all sheets are in.
 // The lab (first screen) is built only after assets settle (max 1.5 s) so its card icons are the pixel art, not emoji.
@@ -237,15 +271,92 @@ function sync() {
   } else if (shown === "briefing") {
     screen = showBriefing(ui, game.day, () => { game.dive(); sync(); }, { firstDive: firstDive() });
   } else if (shown === "lab") {
-    screen = showLab(ui, game.day, (id) => { game.release(id); flashHero(); sync(); startLoop(); }, { layers: metBoss() });
+    const { audio: dAudio, audioCtx: dCtx } = getDispensaryAudio();
+    const views = getDispensaryViews();
+    const rng = mulberry(hash(key + "|starter"));
+    screen = showDispensary(ui, {
+      offers: game.day.draft,
+      kind: "starter",
+      depth: 1,
+      rng,
+      memory: doseMemory,
+      views,
+      audio: dAudio,
+      audioCtx: dCtx,
+      buzz: doseBuzz,
+      reducedMotion: matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+    }, (id) => {
+      incDispensaryViews();
+      game.release(id);
+      flashHero();
+      sync();
+      startLoop();
+    });
   } else if (shown === "reel") {
-    const reroll = { left: game.rerolls, onReroll: () => { game.reroll(); shown = null; sync(); } }; // shown = null: redraw the reel screen
-    screen = showReel(ui, { offers: game.reelOffers, owned: game.owned, title: `TIER ${game.world.tier} CLEAR`, reroll, ...reelOpts(game.reelOffers, game.rerolls) },(id) => { game.takeReel(id); flashHero(); sync(); });
+    const { audio: dAudio, audioCtx: dCtx } = getDispensaryAudio();
+    const views = getDispensaryViews();
+    const rng = mulberry(hash(key + "|reel" + game.world.tier));
+    screen = showDispensary(ui, {
+      offers: game.reelOffers,
+      kind: "reel",
+      depth: game.world.tier,
+      rng,
+      memory: doseMemory,
+      views,
+      refills: game.rerolls,
+      reroll: () => { game.reroll(); return game.reelOffers; },
+      audio: dAudio,
+      audioCtx: dCtx,
+      buzz: doseBuzz,
+      reducedMotion: matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+    }, (id) => {
+      incDispensaryViews();
+      game.takeReel(id);
+      flashHero();
+      sync();
+    });
   } else if (shown === "pick") {
-    screen = showReel(ui, { offers: game.world.pendingPick.offers, owned: game.owned, title: game.world.pendingPick.source === "event" ? "BONUS PICK" : "SUPPLY POD", ...reelOpts(game.world.pendingPick.offers), ...(tutorial && { autoPick: false, holdMs: 1500 }) },(id) => { game.takePick(id); flashHero(); sync(); });
-    if (tutorial) ui.querySelector(".dl-draft").style.paddingBottom = "230px"; // Vey's strip sits over the lower cards here: leave room to scroll the last one clear of it
+    const { audio: dAudio, audioCtx: dCtx } = getDispensaryAudio();
+    const views = getDispensaryViews();
+    const rng = mulberry(hash(key + "|pod" + (game.world?.tier ?? 1) + "#" + (game.world?.picks?.length ?? 0)));
+    screen = showDispensary(ui, {
+      offers: game.world?.pendingPick?.offers ?? [],
+      kind: "pod",
+      depth: game.world?.tier ?? 1,
+      rng,
+      memory: doseMemory,
+      views,
+      audio: dAudio,
+      audioCtx: dCtx,
+      buzz: doseBuzz,
+      reducedMotion: matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+    }, (id) => {
+      incDispensaryViews();
+      game.takePick(id);
+      flashHero();
+      sync();
+    });
   } else if (shown === "reward") {
-    screen = showReel(ui, { offers: game.rewardOffers, owned: game.owned, title: "BOSS DOWN", ...reelOpts(game.rewardOffers) },(id) => { game.takeReward(id); flashHero(); sync(); });
+    const { audio: dAudio, audioCtx: dCtx } = getDispensaryAudio();
+    const views = getDispensaryViews();
+    const rng = mulberry(hash(key + "|reward" + (game.world?.tier ?? FINAL_TIER)));
+    screen = showDispensary(ui, {
+      offers: game.rewardOffers,
+      kind: "reward",
+      depth: game.world?.tier ?? FINAL_TIER,
+      rng,
+      memory: doseMemory,
+      views,
+      audio: dAudio,
+      audioCtx: dCtx,
+      buzz: doseBuzz,
+      reducedMotion: matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+    }, (id) => {
+      incDispensaryViews();
+      game.takeReward(id);
+      flashHero();
+      sync();
+    });
   } else if (shown === "finalChoice") {
     screen = showFinalChoice(ui, (cont) => { game.chooseEndless(cont); sync(); }, { time: game.world.clearTime });
   } else if (shown === "intro") {
@@ -430,7 +541,9 @@ function frame(dt) {
     }
   }
   if (w.shotN > lastShotN) {
-    playShoot(w.shotSpec?.weaponId || "dart");
+    playShoot(w.shotSpec?.weaponId || "dart", boltWindow(w.shotSpec, 1 / (w.stats.fireRate * (w.shotSpec?.rateMult ?? 1))));
+    const kick = shotKickFor(w.shotSpec), left = shake ? shake.amp * Math.max(0, 1 - (now - shake.at) / shake.dur) : 0;
+    if (kick && kick.amp > left) shake = { ...kick, at: now }; // the sniper's recoil kick, never over a bigger shake
     lastShotN = w.shotN;
   }
   if (w.events.layerBreak.length) playLayerBreak();
@@ -449,6 +562,8 @@ function frame(dt) {
   for (const c of soundCues(cueMemo, w, now)) playCue(c); // tier-clear sting, boss wind-up, level-up, last-heart heartbeat
   if (w.events.dash?.length) playDash();
   if (w.events.blasts?.some((b) => b.kind !== "arc")) playBoom(); // area hits boom (and duck the music) before the blips
+  if (w.events.props?.length) for (const p of w.events.props) playPropBreak(p.type);
+  if (w.events.words?.length) for (const wd of w.events.words) playWord(wd.tone);
   if (w.events.hurt.length) playHurt(); // first, so the shared blip throttle never silences it; read (like the freeze above) before fxEvents drains the hurt events
   if (w.events.damage.some((ev) => ev.crit)) playCrit(); // one combat sound per frame: crit over kill over hit
   else if (w.events.kills.length) playKill();

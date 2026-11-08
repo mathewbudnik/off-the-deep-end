@@ -67,11 +67,15 @@ async function boot(t, sim = false) {
       export const playGrateThud = () => {};
       export const playGrateBurst = () => {};
       export const playShoot = () => {};
+      export const playPropBreak = () => {};
+      export const playWord = () => {};
       export const soundCues = () => [];
       export const playCue = () => {};`],
     [url("render/draw.js"), `export * from ${JSON.stringify(url("render/draw.js?real"))};
       export function draw(...args) { globalThis.__mainFeel.renders.push(args); }
       export function drawStick() {}`],
+    [url("ui/dispensary.js"), `export * from ${JSON.stringify(url("ui/dispensary.js?real"))};
+      export function showDispensary(root, opts, onPick) { globalThis.__mainFeel.release = onPick; return { destroy() {}, remove() {} }; }`],
     [url("ui/lab.js"), `export * from ${JSON.stringify(url("ui/lab.js?real"))};
       export function ensureStyle() {}
       export function applyUiArt() {}

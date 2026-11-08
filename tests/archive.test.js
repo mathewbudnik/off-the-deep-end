@@ -42,7 +42,7 @@ test("other tabs: mutations, specimens and guns", () => {
   assert.equal(archiveModel(d, "mutations", null).jars.find((j) => j.found).name, "RAGE JUICE");
   assert.equal(archiveModel(d, "specimens", null).jars.find((j) => j.found).name, "THE SENTINEL");
   const g = archiveModel(d, "guns", null);
-  assert.equal(g.total, 3);
+  assert.equal(g.total, 4);
   assert.equal(g.jars.find((j) => j.found).name, "PLASMA RIFLE");
   assert.equal(JARS_PER_PAGE, 12);
 });

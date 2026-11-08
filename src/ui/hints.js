@@ -25,6 +25,7 @@ export const HINTS = {
   "status:rupture": "Rupture: a full meter tears off a chunk of health",
   "status:toxin": "Toxin: a full meter poisons, then puffs on foes nearby",
   layerBreak: "Layer down. The boss speeds up and calls in grunts",
+  frenzy: "Fight For Your Life: no hits land, huge damage, hearts regrow",
   // First sighting of each special enemy (cycle 3; Hollow Knight's Hunter's Journal, one line): what it does, in its own words.
   "enemy:lunger": "Lungers shake, then charge in a straight line",
   "enemy:spitter": "Spitters hang back and glow before they shoot",
