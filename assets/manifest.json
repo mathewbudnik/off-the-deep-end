@@ -4890,7 +4890,7 @@
     "hero/hero_weapon_bolt_sniper.png": {
       "file": "hero/hero_weapon_bolt_sniper.png",
       "name": "Weapon: DSR-50 Bullpup Bolt Sniper",
-      "frameW": 64,
+      "frameW": 76,
       "frameH": 24,
       "frames": 5,
       "fps": 10,

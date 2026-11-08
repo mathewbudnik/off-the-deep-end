@@ -21,7 +21,7 @@ const SHOT_WINDOW = 0.1;
 // These artwork coordinates exclude transparent padding; update them if the art is replaced.
 const GUN_TIP = [22, 12], SPARK_LEAD = [4, 8];
 // Standing sheets with the Gun of the Day drawn in the hands: the muzzle pixel per gun (all frames), so no separate gun is drawn while idle.
-const STAND_MUZZLE = { pistol: [56, 47], rifle: [56, 52], shotgun: [56, 50], sniper: [64, 48] };
+const STAND_MUZZLE = { pistol: [56, 47], rifle: [56, 52], shotgun: [56, 50], sniper: [76, 47] };
 
 // Art-spec 4.3 slot per augment.
 export const AUGMENT_SLOTS = {

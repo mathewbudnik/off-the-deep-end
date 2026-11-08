@@ -72,7 +72,7 @@ export const WEAPONS = freeze({
   // goes through into the foe behind it. Slower than any gun, so a pack that closes in is its weakness (Nuclear Throne's sniper,
   // Brotato's sniper rifle: big single hits, low rate). Its own pierce stacks with pierce items.
   sniper: { ...BASE_SHOT, weaponId: "bolt-sniper", rateMult: 0.85 / 3, damageMult: 4.6, pierce: 1, speed: 1100, length: 30, width: 4,
-    visual: { ...BASE_SHOT.visual, sprite: "hero/shot_bolt_sniper", scale: 1, colour: "#F2F7F0" }, gun: { sprite: "hero/hero_weapon_bolt_sniper", tip: [60, 10], span: 36, bolt: { at: 0.3, dur: 0.32 } } },
+    visual: { ...BASE_SHOT.visual, sprite: "hero/shot_bolt_sniper", scale: 1, colour: "#F2F7F0" }, gun: { sprite: "hero/hero_weapon_bolt_sniper", tip: [73, 10], span: 42, bolt: { at: 0.3, dur: 0.32 } } },
 });
 export const WEAPON_IDS = ["pistol", "rifle", "shotgun", "sniper"];
 export const WEAPON_NAMES = { dart: "DART GUN", pistol: "PLASMA PISTOL", rifle: "PLASMA RIFLE", shotgun: "TRENCH SHOTGUN", sniper: "BOLT SNIPER" };
