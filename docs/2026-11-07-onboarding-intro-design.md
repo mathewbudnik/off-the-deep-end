@@ -109,9 +109,11 @@ The first time the player sees the station's own paperwork. Same paper as the wa
 
 - `STATION 4 · INTAKE LOG`
 - `DIVER 6153 · JOB 012` (the player's own diver number, as on home, and the day's job number) [C]
-- Three lines: "Reached: deck 1", "Signal: lost", "Dose taken: 1".
+- Three lines: "Reached: deck 1", "Signal: lost", "Items taken: 1".
 - A stamp: `RECEIVED` (the lab files you, it doesn't mourn you).
-- "Form 7 · Rev. 32 issued. Today's job is still open."
+- Under the stamp: "You didn't make it back. The job is still open."
+- A `TODAY'S DIVE` block, the bridge into the game: "Get down six decks and kill the strain at the bottom." / "You get one dive a day. Everyone gets the same one." / "How deep you get is your score."
+- The small line `FORM 7 · REV. 32 ISSUED`.
 - One button: `TAKE TODAY'S DIVE`, which goes to home.
 
 ## 7. Home and briefing wording [C]

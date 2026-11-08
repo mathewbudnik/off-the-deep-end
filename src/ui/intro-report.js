@@ -1,5 +1,5 @@
 // The station's one-page report after the intro dive, on the waiver's paper and desk. Then TAKE TODAY'S DIVE goes home.
-//   introReportModel({ subject, dive, reachedDeck, picks }) -> { header, diver, lines, stamp, issued, open, button } (pure, tested)
+//   introReportModel({ subject, dive, reachedDeck, picks }) -> { header, diver, lines, stamp, open, bridge: { label, lines }, issued, button } (pure, tested)
 //   showIntroReport(root, model, { onDive }) -> { destroy }
 import { createScene } from "./scene.js";
 import { INK, PAPER } from "./lab-type.css.js";
@@ -9,7 +9,13 @@ export const REPORT = {
   signal: "Signal: lost",
   stamp: "RECEIVED",
   issued: "FORM 7 · REV. 32 ISSUED",
-  open: "Today's job is still open.",
+  open: "You didn't make it back. The job is still open.",
+  bridgeLabel: "TODAY'S DIVE",
+  bridge: [
+    "Get down six decks and kill the strain at the bottom.",
+    "You get one dive a day. Everyone gets the same one.",
+    "How deep you get is your score.",
+  ],
   button: "TAKE TODAY'S DIVE",
 };
 
@@ -17,10 +23,11 @@ export function introReportModel({ subject, dive, reachedDeck, picks }) {
   return {
     header: REPORT.header,
     diver: "DIVER " + subject + " · JOB " + String(dive).padStart(3, "0"),
-    lines: ["Reached: deck " + reachedDeck, REPORT.signal, "Dose taken: " + picks],
+    lines: ["Reached: deck " + reachedDeck, REPORT.signal, "Items taken: " + picks],
     stamp: REPORT.stamp,
-    issued: REPORT.issued,
     open: REPORT.open,
+    bridge: { label: REPORT.bridgeLabel, lines: REPORT.bridge },
+    issued: REPORT.issued,
     button: REPORT.button,
   };
 }
@@ -56,8 +63,12 @@ export function showIntroReport(root, model, h = {}) {
   for (const line of model.lines) list.appendChild(el("div", "", line));
   form.appendChild(list);
   form.appendChild(el("div", "ir-stamp", model.stamp));
-  form.appendChild(el("div", "ir-lbl", model.issued, "position:absolute;left:18px;right:18px;top:480px;white-space:nowrap"));
-  form.appendChild(el("div", "", model.open, "position:absolute;left:18px;right:18px;top:510px"));
+  form.appendChild(el("div", "", model.open, "position:absolute;left:18px;right:18px;top:392px"));
+  const bridge = el("div", "", null, "position:absolute;left:18px;right:18px;top:480px;display:flex;flex-direction:column;gap:8px");
+  bridge.appendChild(el("div", "ir-lbl", model.bridge.label));
+  for (const line of model.bridge.lines) bridge.appendChild(el("div", "", line));
+  form.appendChild(bridge);
+  form.appendChild(el("div", "ir-lbl", model.issued, "position:absolute;left:18px;right:18px;bottom:64px;white-space:nowrap"));
   const foot = el("div", "", null, "position:absolute;left:18px;right:18px;bottom:16px");
   const go = el("button", "ir-go", model.button);
   go.addEventListener("click", () => h.onDive?.());
