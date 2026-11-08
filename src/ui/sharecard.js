@@ -85,11 +85,11 @@ export function drawShareCard(ctx, m, { silhouette } = {}) {
   ctx.fillRect(L, 109, W, 2);
   let y = 136;
   if (m.cls) {
-    text(`SUBJECT ${m.subject} CLASSIFIED AS`, L, y, VT(21)); y += 44;
+    text(`DIVER ${m.subject} CLASSIFIED AS`, L, y, VT(21)); y += 44;
     text(m.cls, L, y, ST(46)); y += 26;
-    text(`rarer than 1 in ${m.oneIn.toLocaleString("en-US")} subjects`, L, y, VT(23)); y += 16;
+    text(`rarer than 1 in ${m.oneIn.toLocaleString("en-US")} divers`, L, y, VT(23)); y += 16;
   } else {
-    text(`SUBJECT ${m.subject}`, L, y, VT(21)); y += 44;
+    text(`DIVER ${m.subject}`, L, y, VT(21)); y += 44;
     text(m.stamp === "NEUTRALISED" ? "SPECIMEN DOWN" : "ON FILE", L, y, ST(40)); y += 26;
   }
   // photo box with the silhouette edged in the build's colours, and the outcome stamp on the photo

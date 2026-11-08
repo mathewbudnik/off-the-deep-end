@@ -255,3 +255,14 @@ test("an old saved result still reads", () => {
   const m = reportModel({ key: "2026-10-28", cleared: false, tierReached: 2, build: [] }, { subject: "1" });
   assert.ok(m.signoff && m.layers.length === 3);
 });
+
+test("the autopsy says Diver and ITEMS LOGGED", async (t) => {
+  const { showResult, El, all } = await resultDom(t);
+  const root = new El("main");
+  showResult(root, lossResult, { reveal: false, subject: "0417" }).destroy();
+  const text = all(root).map((e) => e.text).join("\n");
+  assert.match(text, /Diver 0417/);
+  assert.match(text, /ITEMS LOGGED \(1\)/);
+  assert.doesNotMatch(text, /Subject|MUTATIONS/);
+  assert.match(text, /1 in 240 divers/);
+});

@@ -18,9 +18,15 @@ test("diver wording on the player's screens", () => {
   assert.ok(!stats.includes("SUBJECT ${subject}"), "SUBJECT header");
 });
 
-test("the lab's documents keep the lab's voice", () => {
+test("the lab's documents say diver and items", () => {
   const result = src("src/ui/result.js");
-  assert.ok(result.includes("Subject ${"), "autopsy header keeps Subject");
+  assert.ok(result.includes("Diver ${"), "autopsy header says Diver");
+  assert.ok(!result.includes("Subject ${"), "autopsy header no longer says Subject");
+  assert.ok(!result.includes("Subject signature"), "signature label");
   assert.ok(result.includes("STATION 4 · CONTAINMENT LAB"), "autopsy station line");
-  assert.ok(src("src/ui/sharecard.js").includes("SUBJECT ${m.subject}"), "share card keeps SUBJECT");
+  const card = src("src/ui/sharecard.js");
+  assert.ok(card.includes("DIVER ${m.subject}"), "share card says DIVER");
+  assert.ok(!card.includes("SUBJECT ${m.subject}"), "share card no longer says SUBJECT");
+  assert.ok(card.includes("subjects") === false, "share card has no 'subjects'");
+  assert.ok(!src("src/ui/home.js").includes(" subjects`"), "home file stamp");
 });

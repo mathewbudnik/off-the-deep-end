@@ -182,7 +182,7 @@ export function showHome(root, model, h = {}) {
       paper.addEventListener("click", () => h.onOpenFile?.());
       paper.append(el("span", "", `SPECIMEN FILE ${pad3(f.dive)}`, "font-size:11px;white-space:nowrap"), el("span", "", `Diver ${m.subject}`, "margin-top:2px;color:#6B6480"));
       paper.append(el("span", "", f.stamp, `width:fit-content;margin:8px 0 6px;padding:1px 6px;border:2px solid ${f.cls ? INK.purple : INK.red};color:${f.cls ? INK.purple : INK.red};${stencil};font-size:14px;letter-spacing:.06em;transform:rotate(-5deg)`));
-      if (f.cls) paper.append(el("span", "", `Anomaly class ${f.cls}`), el("span", "", `1 in ${f.oneIn} subjects`));
+      if (f.cls) paper.append(el("span", "", `Anomaly class ${f.cls}`), el("span", "", `1 in ${f.oneIn} divers`));
       paper.append(el("span", "", f.fact ?? m.outcomeLine, "margin-top:4px;color:#6B6480"));
       place(paper, { x: 262, y: 660, w: 120, h: 176, rot: h.printFile ? 0 : 1.2 });
     }

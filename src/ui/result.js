@@ -233,7 +233,7 @@ function polaroid(strain, cleared) {
 function signature(strokes) {
   const d = strokes.map((s) => "M" + s.map((pt) => pt[0] + " " + pt[1]).join(" L")).join(" ");
   const box = el("span", "", null, "position:absolute;right:18px;top:20px;width:72px;height:26px;transform:rotate(-4deg)");
-  box.innerHTML = `<svg width="72" height="26" viewBox="0 0 252 92" aria-label="Subject signature"><path d="${d}" fill="none" stroke="${INK.blue}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  box.innerHTML = `<svg width="72" height="26" viewBox="0 0 252 92" aria-label="Diver signature"><path d="${d}" fill="none" stroke="${INK.blue}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   return box;
 }
 
@@ -257,7 +257,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   scene.place(sheet, { x: 28, y: 58, w: 334, h: 760, rot: -0.6 });
   sheet.appendChild(el("div", "", null, "position:absolute;left:22px;top:0;bottom:0;width:2px;background:#E8A3AE88"));
   sheet.append(el("div", "", "STATION 4 · CONTAINMENT LAB", "font-size:11px;letter-spacing:.12em;color:#6B6480"), el("div", "", "AUTOPSY REPORT", "margin-top:2px;font-size:22px;letter-spacing:.04em"));
-  const sub = el("div", "", `${m.header.label} · ${m.header.date} · Subject ${m.header.subject}`, "font-size:12px;color:#4A4360");
+  const sub = el("div", "", `${m.header.label} · ${m.header.date} · Diver ${m.header.subject}`, "font-size:12px;color:#4A4360");
   if (sig?.length) sheet.appendChild(signature(sig)); // signed beside the title
   sheet.appendChild(sub);
 
@@ -284,7 +284,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
 
   const build = m.mutations.length || m.reactions.length ? step("build", () => playReelLock(0)) : null;
   if (m.mutations.length) {
-    build.appendChild(el("div", "rp-h", `MUTATIONS LOGGED (${m.mutations.length})`));
+    build.appendChild(el("div", "rp-h", `ITEMS LOGGED (${m.mutations.length})`));
     const row = el("div", "", null, "margin-top:5px;display:flex;flex-wrap:wrap;gap:3px");
     m.mutations.forEach((id, i) => {
       const a = getAugment(id); if (!a) return;
@@ -349,7 +349,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     const a = el("div", "", null, "margin-top:10px;display:flex;align-items:center;gap:12px");
     a.append(el("div", "", `${m.anomaly.name} · ${m.anomaly.cls}`, `flex:none;white-space:nowrap;padding:3px 10px;border:3px double ${INK.purple};color:${INK.purple};font-family:'Allerta Stencil',monospace;font-size:17px;letter-spacing:.06em;transform:rotate(-4deg)`));
     const t = el("div", "", null, "font-size:12px;line-height:1.3");
-    t.append(`Anomaly class ${m.anomaly.cls}`, el("br"), `rarer than 1 in ${m.anomaly.oneIn.toLocaleString("en-US")} subjects`);
+    t.append(`Anomaly class ${m.anomaly.cls}`, el("br"), `rarer than 1 in ${m.anomaly.oneIn.toLocaleString("en-US")} divers`);
     a.appendChild(t);
     file.appendChild(a);
   }
