@@ -8,7 +8,9 @@ import { HAPTICS } from "../dispense-audio.js";
 import { createDoseMemory, noteTaken, doseLine, doseBand, stationHealth, decayLine } from "../dose-brain.js";
 import { BOOP_LINES, BOOP_NOTE, VEY_STICKIES, SMALL_PRINT } from "./dose-lines.js";
 import { TIERS, getAugment } from "../augments.js";
-import { cardLine, AUGMENT_COPY } from "./augment-copy.js";
+import { cardLine, effectLine, statLines, AUGMENT_COPY } from "./augment-copy.js";
+import { AUGMENT_ELEMENT_MAP } from "../elements.js";
+import { ELEMENT_COLOUR } from "../render/palette.js";
 import { getSheet } from "../render/assets.js";
 
 export const ART_W = 225, ART_H = 400;
@@ -31,11 +33,15 @@ const FACES = ["neutral", "happy", "sparkle", "wink", "suspicious", "worried", "
 //         audio, audioCtx, buzz, reserve }
 export function showDispensary(root, opts, onPick) {
   const { kind = "reel", depth = 1, rng = Math.random, audio = null, audioCtx = null, buzz = () => {}, reducedMotion = false, views = 0 } = opts;
+  const owned = opts.owned ?? new Map();
+  const showLayers = opts.layers ?? true;
   const reduceFx = opts.reduceFx || reducedMotion;
   const mem = opts.memory ?? createDoseMemory();
   const pod = kind === "pod", pace = dispensePace({ kind, depth }), P = PACES[pace];
   const band = doseBand(depth), health = stationHealth(depth);
   const refillsMax = pod ? 0 : opts.refills ?? 2;
+  let lastClickedItem = -1, lastClickTime = 0;
+  let holdingInspect = false, holdingItemIndex = -1;
   let offers, tier, cls, plan, carriers, canHurry;
   function load(list, planOverride) {
     offers = (list || []).map((o) => (typeof o === "string" ? { id: o, tier: getAugment(o)?.tier ?? "common" } : o));
@@ -245,7 +251,6 @@ export function showDispensary(root, opts, onPick) {
       const x = xs[i], y = i === selected ? 222 : 236;
       if (Math.abs(p.x - x) <= 26 && Math.abs(p.y - y) <= 32) return i;
     }
-    if (selected >= 0 && inBox(p, 24, 285, 142, 46)) return selected; // tap slip to take selected
     return -1;
   };
   function onDown(e) {
@@ -272,9 +277,28 @@ export function showDispensary(root, opts, onPick) {
     }
     if (!hasFront && inBox(p, FLUSH.x, FLUSH.y, FLUSH.w, FLUSH.h)) { if (coverOpen && phase === "choose") drag = { kind: "cord", y0: p.y, t0: now, moved: false }; else toggleCover(); return; }
     if (phase === "choose") {
+      // 1. Explicit TAKE button on counter dossier or fallback rail:
+      if (selected >= 0 && (inBox(p, 170, 376, 44, 18) || (!hasFront && inBox(p, 24, 285, 142, 46)))) {
+        take(selected);
+        return;
+      }
+      // 2. Pedestal click with double-click confirmation and hold-to-inspect:
       const i = itemAt(p);
-      if (i < 0) return;
-      if (i === selected) drag = { kind: "item", y0: p.y, x0: p.x }; else inspect(i);
+      if (i >= 0) {
+        if (lastClickedItem === i && (now - lastClickTime) < 550) {
+          lastClickedItem = -1;
+          lastClickTime = 0;
+          holdingInspect = false;
+          holdingItemIndex = -1;
+          take(i);
+          return;
+        }
+        lastClickedItem = i;
+        lastClickTime = now;
+        inspect(i);
+        drag = { kind: "item-hold", item: i, t0: now, moved: false, x0: p.x, y0: p.y };
+        return;
+      }
       return;
     }
     if ((phase === "arrival" || phase === "release" || phase === "autobuild") && canHurry) {
@@ -287,6 +311,13 @@ export function showDispensary(root, opts, onPick) {
     const p = toArt(e), now = performance.now();
     finger = p; lastInput = now;
     if (!drag) return;
+    if (drag.kind === "item-hold") {
+      if (Math.hypot(p.x - drag.x0, p.y - drag.y0) > 8) {
+        drag.moved = true;
+        if (holdingInspect) { holdingInspect = false; holdingItemIndex = -1; }
+      }
+      return;
+    }
     if (drag.kind === "handle" && !locked && (phase === "await" || phase === "build")) {
       const raw = (p.y - drag.y0) * PULL_RATIO / HANDLE.travel; // rubber-band: the handle lags the finger
       if (Math.abs(p.y - drag.py) > 2) drag.moved = true;
@@ -299,6 +330,11 @@ export function showDispensary(root, opts, onPick) {
   function onUp(e) {
     const now = performance.now(), d = drag; drag = null; down = false;
     if (!d) return;
+    if (d.kind === "item-hold") {
+      holdingInspect = false;
+      holdingItemIndex = -1;
+      return;
+    }
     if (d.kind === "handle") {
       if (locked) { releaseHandle(); return; }
       const flick = d.vy > 0.35, tap = !d.moved && now - d.t0 < 300;
@@ -312,7 +348,7 @@ export function showDispensary(root, opts, onPick) {
         toggleCover();
       }
     }
-    if (d.kind === "item") { const p = e ? toArt(e) : finger; if (p.y - d.y0 > 15 || Math.abs(p.y - d.y0) < 6) take(selected); }
+    if (d.kind === "item") { return; }
   }
   cv.addEventListener("pointerdown", onDown); cv.addEventListener("pointermove", onMove);
   if (typeof window !== "undefined" && window.addEventListener) {
@@ -344,6 +380,14 @@ export function showDispensary(root, opts, onPick) {
       if (pressure >= 1) toRelease();
     }
     if (phase === "release" && t >= phaseLength(beats)) { phase = "choose"; lastInput = now; }
+    if (drag?.kind === "item-hold" && !drag.moved && !holdingInspect) {
+      if (now - drag.t0 > 280) {
+        holdingInspect = true;
+        holdingItemIndex = drag.item;
+        play("servo", 0, 0.08, false);
+        buzz(HAPTICS.tick);
+      }
+    }
     // the handle: tap-and-hold auto-pulls after 0.6 s; otherwise it springs back with one overshoot
     if (drag?.kind === "handle" && !drag.moved && !locked && (phase === "await" || phase === "build") && now - drag.t0 > 600) autoPull = true;
     if (autoPull && !locked) { handle = Math.min(1, handle + dt / 160); if (handle >= 1) lockHandle(); }
@@ -454,12 +498,28 @@ export function showDispensary(root, opts, onPick) {
     drawWindow(now, t, frozen, inRelease);
     if (!hasFront) drawArm();
     drawFrontText(now, t);
-    if (hasFront && inRelease) drawSelections(now, t);
-    drawRail(now);
+
+    // 1. Controls on background cabinet wall (HANDLE and GLOVE render BEHIND foreground pedestals):
     drawThumbZone(now);
+    drawGlove(now);
+
+    // 2. Popped-out foreground items & pedestals:
+    if (hasFront && inRelease) drawSelections(now, t);
+
+    // 3. Counter Diagnostic Terminal (or fallback rail):
+    if (hasFront && inRelease && selected >= 0) {
+      drawTerminalDossier(now, t);
+    } else {
+      drawRail(now);
+    }
+
     drawFx(now);
     if (leaving && !hasFront) drawItem(leaving.i, now, t);
-    drawGlove(now);
+
+    // 4. Click-and-Hold Deep Inspection Blueprint Modal:
+    if (holdingInspect && holdingItemIndex >= 0) {
+      drawDeepInspectOverlay(now, holdingItemIndex);
+    }
     if (isMythicAlarm) {
       drawMythicSirenOverlay(now);
       if (!reduceFx && Math.random() < 0.25) puff(112.5 + (Math.random() - 0.5) * 80, FLOOR_Y - 8, 2, PINK, 0.05);
@@ -1003,12 +1063,19 @@ export function showDispensary(root, opts, onPick) {
     const xs = pod ? [112.5] : SELECTION_XS;
     const sucked = flushing ? clamp01((now - flushing.at) / 360) : 0;
 
-    offers.forEach((o, i) => {
+    // Render unselected pedestals first, then selected pedestal LAST so it is topmost
+    const indices = offers.map((_, idx) => idx);
+    indices.sort((a, b) => (a === selected ? 1 : b === selected ? -1 : 0));
+
+    indices.forEach((i) => {
+      const o = offers[i];
       if (leaving && i !== leaving.i) return;
       const col = CLASS_COLOR[o.tier];
       const startX = pod ? CRADLES[1] : carriers[i];
       let x = lerp(startX, xs[i], riseK);
       const isSelected = i === selected;
+      const haveLvl = owned.get(o.id) || 0;
+      const el = AUGMENT_ELEMENT_MAP[o.id];
 
       let baseY = 236;
       if (isSelected) {
@@ -1102,6 +1169,29 @@ export function showDispensary(root, opts, onPick) {
         T(getAugment(o.id).name.slice(0, 3), x, y + 4, 11, INK);
       }
 
+      // Micro Level Pips & Element indicator inside bottom CRT recess
+      const pipY = y + 19;
+      if (el && el !== "kinetic") {
+        const elCol = ELEMENT_COLOUR[el] || col;
+        R(x - 17, pipY, 4, 3, elCol);
+        R(x - 16, pipY + 1, 2, 1, CREAM);
+      }
+      const pipStartX = (el && el !== "kinetic") ? x - 10 : x - 12;
+      for (let k = 0; k < 3; k++) {
+        const px = pipStartX + k * 8;
+        const filled = k < haveLvl;
+        const isNext = k === haveLvl;
+        if (filled) {
+          RR(px, pipY, 6, 3, 1, BRASS_HI);
+          R(px + 1, pipY, 4, 1, CREAM);
+        } else if (isNext) {
+          const blink = Math.floor(now / 180) % 2 === 0;
+          RR(px, pipY, 6, 3, 1, blink ? MINT : STEEL_HI);
+        } else {
+          RR(px, pipY, 6, 3, 1, STEEL);
+        }
+      }
+
       // Grandiose 1, 2, 3 Badges above pedestal
       if (riseK > 0.4 && !leaving) {
         const badgeY = y - 35;
@@ -1127,10 +1217,13 @@ export function showDispensary(root, opts, onPick) {
         const plateY = y + 27;
         const plateBg = isSelected ? PANEL : (tier === "mythic" ? BRASS_DK : VOID);
         const plateRim = isSelected ? BRASS_HI : (tier === "mythic" ? BRASS : STEEL_HI);
-        RR(x - 23, plateY, 46, 10, 2, plateBg);
-        R(x - 23, plateY, 46, 1, plateRim);
-        const name = getAugment(o.id).name.slice(0, 9).toUpperCase();
-        T(name, x, plateY + 8, 8, isSelected ? CREAM : (tier === "mythic" ? BRASS_HI : CREAM_SH));
+        RR(x - 24, plateY, 48, 10, 2, plateBg);
+        R(x - 24, plateY, 48, 1, plateRim);
+        const fullNm = getAugment(o.id).name.toUpperCase();
+        let npx = 8;
+        g.font = FONT(npx);
+        while (npx > 5.5 && g.measureText(fullNm).width > 44) g.font = FONT(--npx);
+        T(fullNm, x, plateY + 8, npx, isSelected ? CREAM : (tier === "mythic" ? BRASS_HI : CREAM_SH));
       }
     });
   }
@@ -1141,7 +1234,173 @@ export function showDispensary(root, opts, onPick) {
     if (cur) out.push(cur); return out;
   }
 
-  // The label rail (DX-10): a prescription label prints out for the item you inspect.
+  // The Diagnostic Terminal Dossier on the machine counter: full 3 tiers, combat stats, owned level status, and double-click/TAKE action.
+  function drawTerminalDossier(now, t) {
+    if (selected < 0) return;
+    const o = offers[selected], a = getAugment(o.id), col = CLASS_COLOR[o.tier], haveLvl = owned.get(o.id) || 0;
+    const el = AUGMENT_ELEMENT_MAP[o.id];
+    const isMythic = o.tier === "mythic";
+    const dx = 38, dy = 274, dw = 176, dh = 120;
+    const openK = easeOut(clamp01((now - selectedAt) / 180));
+    const curH = Math.round(dh * openK);
+    g.save(); g.beginPath(); g.rect(dx, dy, dw, curH); g.clip();
+
+    // Terminal casing and CRT raster screen
+    RR(dx, dy, dw, curH, 3, INK);
+    RR(dx + 1, dy + 1, dw - 2, curH - 2, 2, isMythic ? RED : STEEL_HI);
+    R(dx + 2, dy + 2, dw - 4, curH - 4, VOID);
+    for (let sy = dy + 3; sy < dy + curH - 2; sy += 3) alpha(0.12, () => R(dx + 2, sy, dw - 4, 1, INK));
+    R(dx + 3, dy + 3, 2, 2, BRASS); R(dx + dw - 5, dy + 3, 2, 2, BRASS);
+    R(dx + 3, dy + curH - 5, 2, 2, BRASS); R(dx + dw - 5, dy + curH - 5, 2, 2, BRASS);
+
+    if (curH >= 55) {
+      // 1. Header (y = dy + 11)
+      T(a.name.toUpperCase(), dx + 6, dy + 11, 9, CREAM, "left");
+      if (el && el !== "kinetic") {
+        const elCol = ELEMENT_COLOUR[el] || col;
+        RR(dx + dw - 58, dy + 3, 22, 9, 2, INK);
+        R(dx + dw - 58, dy + 3, 22, 1, elCol);
+        T(el.slice(0, 3).toUpperCase(), dx + dw - 47, dy + 10, 7, elCol, "center");
+      }
+      RR(dx + dw - 33, dy + 3, 27, 9, 2, col);
+      T("BSL-" + CLASS_OF[o.tier], dx + dw - 19.5, dy + 10, 7.5, INK, "center");
+
+      // 2. Level status & pips (y = dy + 21)
+      let lvlStr = "NEW ACQUISITION (Lv1)", lvlCol = MINT;
+      if (haveLvl === 1) { lvlStr = "UPGRADE: Lv1 → Lv2"; lvlCol = PEACH; }
+      else if (haveLvl === 2) { lvlStr = "UPGRADE: Lv2 → Lv3 (MAX)"; lvlCol = BRASS_HI; }
+      else if (haveLvl >= 3) { lvlStr = "MAX LEVEL REACHED"; lvlCol = BRASS_HI; }
+      T(lvlStr, dx + 6, dy + 21, 7.5, lvlCol, "left");
+
+      for (let k = 0; k < 3; k++) {
+        const px = dx + dw - 26 + k * 8, py = dy + 17;
+        const lit = k < haveLvl, isNext = k === haveLvl;
+        if (lit) { RR(px, py, 6, 5, 1, BRASS_HI); R(px + 1, py, 4, 1, CREAM); }
+        else if (isNext) { RR(px, py, 6, 5, 1, Math.floor(now / 180) % 2 ? MINT : STEEL_HI); }
+        else { RR(px, py, 6, 5, 1, STEEL); }
+      }
+
+      // Thin divider
+      R(dx + 5, dy + 25, dw - 10, 1, STEEL);
+
+      // 3. Current / Next effect rule (y = dy + 33)
+      const mainRule = cardLine(o.id, haveLvl);
+      wrap(mainRule, dw - 14, FONT(7.5)).slice(0, 2).forEach((l, k) => {
+        T(l, dx + 6, dy + 33 + k * 8, 7.5, PEACH, "left");
+      });
+
+      // 4. Three Tiers Progression (y = dy + 51..76)
+      R(dx + 5, dy + 49, dw - 10, 1, STEEL);
+      T("TIER PROGRESSION:", dx + 6, dy + 56, 7, CREAM_SH, "left");
+      for (let l = 1; l <= 3; l++) {
+        const isCurrentTarget = haveLvl === 0 ? l === 1 : l === haveLvl + 1;
+        const isOwned = l <= haveLvl;
+        const ly = dy + 64 + (l - 1) * 9;
+        if (isCurrentTarget) {
+          alpha(0.25, () => R(dx + 5, ly - 7, dw - 10, 9, col));
+          R(dx + 5, ly - 7, 2, 9, BRASS_HI);
+        }
+        const pfx = isCurrentTarget ? "▶ Lv" + l + ": " : isOwned ? "✓ Lv" + l + ": " : "  Lv" + l + ": ";
+        const txt = pfx + effectLine(o.id, l);
+        const colr = isCurrentTarget ? CREAM : isOwned ? CREAM_SH : CREAM_DK;
+        T(txt.slice(0, 36), dx + 6, ly, 7, colr, "left");
+      }
+
+      // 5. Combat Stats (y = dy + 91..104)
+      const stats = statLines(o.id, Math.min(3, haveLvl + 1), { layers: showLayers });
+      if (stats.length > 0) {
+        R(dx + 5, dy + 91, dw - 10, 1, STEEL);
+        const s1 = stats[0] ? "• " + stats[0] : "";
+        const s2 = stats[1] ? "• " + stats[1] : "";
+        if (s1) T(s1.slice(0, 36), dx + 6, dy + 98, 7, FROST, "left");
+        if (s2) T(s2.slice(0, 36), dx + 6, dy + 105, 7, CREAM_SH, "left");
+      }
+
+      // 6. Action Bar (y = dy + 107..118)
+      const pulse = Math.floor(now / 350) % 2 === 0;
+      T("DOUBLE-CLICK TO TAKE", dx + 6, dy + 115, 7, pulse ? PEACH : PEACH_LO, "left");
+      const bx = dx + dw - 40, by = dy + 105, bw = 34, bh = 12;
+      RR(bx, by, bw, bh, 2, BRASS);
+      R(bx, by, bw, 1, BRASS_HI);
+      R(bx, by + bh - 1, bw, 1, BRASS_DK);
+      T("TAKE", bx + bw / 2, by + 9, 8, INK, "center");
+    }
+    g.restore();
+  }
+
+  // Click-and-Hold Deep Inspection Blueprint Modal
+  function drawDeepInspectOverlay(now, itemIdx) {
+    if (itemIdx < 0 || itemIdx >= offers.length) return;
+    const o = offers[itemIdx], a = getAugment(o.id), col = CLASS_COLOR[o.tier], haveLvl = owned.get(o.id) || 0;
+    const el = AUGMENT_ELEMENT_MAP[o.id];
+    const isMythic = o.tier === "mythic";
+
+    alpha(0.85, () => R(0, 0, ART_W, ART_H, VOID));
+
+    const mx = 14, my = 50, mw = 197, mh = 300;
+    RR(mx, my, mw, mh, 4, INK);
+    RR(mx + 1, my + 1, mw - 2, mh - 2, 3, isMythic ? RED : col);
+    R(mx + 2, my + 2, mw - 4, mh - 4, VOID);
+    for (let sy = my + 3; sy < my + mh - 2; sy += 3) alpha(0.12, () => R(mx + 2, sy, mw - 4, 1, INK));
+    R(mx + 3, my + 3, 3, 3, BRASS); R(mx + 4, my + 4, 1, 1, BRASS_HI);
+    R(mx + mw - 6, my + 3, 3, 3, BRASS); R(mx + mw - 5, my + 4, 1, 1, BRASS_HI);
+    R(mx + 3, my + mh - 6, 3, 3, BRASS); R(mx + 4, my + mh - 5, 1, 1, BRASS_HI);
+    R(mx + mw - 6, my + mh - 6, 3, 3, BRASS); R(mx + mw - 5, my + mh - 5, 1, 1, BRASS_HI);
+
+    // Icon & Header
+    const sh = getSheet(`icons/icon_${o.id}`);
+    RR(mx + 8, my + 8, 36, 36, 3, STEEL_HI);
+    R(mx + 9, my + 9, 34, 34, VOID);
+    if (sh?.img) g.drawImage(sh.img, 0, 0, sh.frameW, sh.frameH, mx + 10, my + 10, 32, 32);
+    else { R(mx + 10, my + 10, 32, 32, col); T(a.name.slice(0, 3), mx + 26, my + 28, 12, INK); }
+
+    T(a.name.toUpperCase(), mx + 50, my + 18, 10, CREAM, "left");
+    const elStr = (el && el !== "kinetic") ? " • " + el.toUpperCase() : "";
+    T(`BSL-${CLASS_OF[o.tier]} ${o.tier.toUpperCase()}${elStr}`, mx + 50, my + 28, 8, col, "left");
+    const lvlStatus = haveLvl === 0 ? "Not Owned (Unlocks Lv1)" : `Current: Level ${haveLvl} of 3`;
+    T(lvlStatus, mx + 50, my + 38, 8, haveLvl === 0 ? MINT : BRASS_HI, "left");
+
+    // Three Tiers Breakdown
+    R(mx + 8, my + 48, mw - 16, 1, BRASS);
+    T("ALL TIERS UPGRADE SPECIFICATION", mx + mw / 2, my + 57, 8, BRASS_HI);
+    for (let l = 1; l <= 3; l++) {
+      const isCurrentTarget = haveLvl === 0 ? l === 1 : l === haveLvl + 1;
+      const isOwned = l <= haveLvl;
+      const ty = my + 63 + (l - 1) * 31;
+      RR(mx + 8, ty, mw - 16, 27, 2, isCurrentTarget ? PANEL : VOID);
+      R(mx + 8, ty, mw - 16, 1, isCurrentTarget ? col : STEEL);
+      const tag = isCurrentTarget ? " [OFFERED UPGRADE]" : isOwned ? " [ACTIVE]" : "";
+      T((isCurrentTarget ? "▶ " : isOwned ? "✓ " : "  ") + `TIER ${l}${tag}`, mx + 12, ty + 9, 7.5, isCurrentTarget ? BRASS_HI : isOwned ? MINT : CREAM_SH, "left");
+      wrap(effectLine(o.id, l), mw - 24, FONT(7)).slice(0, 2).forEach((line, idx) => {
+        T(line, mx + 12, ty + 17 + idx * 8, 7, CREAM, "left");
+      });
+    }
+
+    // Combat Stats
+    const stats = statLines(o.id, Math.min(3, haveLvl + 1), { layers: showLayers });
+    R(mx + 8, my + 160, mw - 16, 1, STEEL);
+    T("COMBAT MECHANICS & STATS:", mx + 12, my + 169, 7.5, FROST, "left");
+    stats.slice(0, 3).forEach((s, idx) => {
+      T("• " + s, mx + 14, my + 178 + idx * 8.5, 7, CREAM, "left");
+    });
+
+    // Dr. Vey's flavor lore
+    if (AUGMENT_COPY[o.id]?.flavor) {
+      const vy = my + 208;
+      RR(mx + 8, vy, mw - 16, 32, 2, "#18142A");
+      R(mx + 8, vy, mw - 16, 1, BRASS_LO);
+      T("DR. VEY'S LAB LOG:", mx + 12, vy + 9, 7, PEACH_LO, "left");
+      wrap(`"${AUGMENT_COPY[o.id].flavor}"`, mw - 24, FONT(7)).slice(0, 2).forEach((line, idx) => {
+        T(line, mx + 14, vy + 18 + idx * 8, 7, PEACH, "left");
+      });
+    }
+
+    // Bottom dismiss & take prompt
+    const pulse = Math.floor(now / 300) % 2 === 0;
+    T("RELEASE TO RETURN • DOUBLE-CLICK ITEM TO TAKE", mx + mw / 2, my + mh - 8, 7.5, pulse ? CREAM : CREAM_SH, "center");
+  }
+
+  // The label rail (DX-10): a prescription label prints out for the item you inspect (fallback when !hasFront).
   function drawRail(now) {
     const hasFront = !!getSheet("dose/front");
     if (!hasFront) {
@@ -1156,7 +1415,8 @@ export function showDispensary(root, opts, onPick) {
     T(a.name, rx + 4, 294, 9, INK, "left");
     const badgeW = 28, badgeX = rx + rw - badgeW - 3;
     g.strokeStyle = col; g.lineWidth = 1; g.strokeRect(badgeX + 0.5, 287.5, badgeW, 9); T(`BSL-${CLASS_OF[o.tier]}`, badgeX + badgeW / 2, 295, 8, INK);
-    wrap(cardLine(o.id, 0), rw - 10, FONT(8)).slice(0, 2).forEach((l, k) => T(l, rx + 4, 303 + k * 7, 8, CREAM_DK, "left"));
+    const haveLvl = owned.get(o.id) || 0;
+    wrap(cardLine(o.id, haveLvl), rw - 10, FONT(8)).slice(0, 2).forEach((l, k) => T(l, rx + 4, 303 + k * 7, 8, CREAM_DK, "left"));
     RR(rx + 4, 316, Math.min(80, rw - 50), 9, 2, PINK); T(SMALL_PRINT, rx + 4 + Math.min(80, rw - 50) / 2, 323, 7, INK);
     // Explicit TAKE action pill button
     RR(rx + rw - 34, 316, 31, 9, 2, BRASS);
