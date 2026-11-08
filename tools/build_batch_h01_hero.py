@@ -4,14 +4,16 @@ tools/build_batch_h01_hero.py
 
 Master Production Pipeline for Batch H-01:
 1. hero/diver_side_idle.png  (6 frames @ 6 fps, 80x80 px, anchor [40, 72])
-   - Organic breathing idle: chest expands 1-2px on inhale, shoulders roll,
-     knees flex, and tank regulator valve vents a rising buoyant bubble that floats and pops.
+   - Authentic, unbroken 16-bit pixel-art diver from canonical master sheets.
+   - Organic breathing idle: chest and pack rise 1px on inhale, hold, exhale settle -1px.
+   - Single buoyant bubble cycles from the tank valve, rises alongside the helmet, and pops.
+   - Empty hand ready pose with wrist cuff ready for weapon attachment.
 2. hero/diver_side_run.png   (8 frames @ 12 fps, 80x80 px, anchor [40, 72])
-   - Authentic, athletic 8-frame running stride with 34px leg stride span:
-     Contact A -> Squash A (-2px dip) -> Pass A -> Flight Apex A (+2px lift, both feet airborne) ->
-     Contact B -> Squash B (-2px dip) -> Pass B -> Flight Apex B (+2px lift, both feet airborne).
-   - Solid unbroken anatomical geometry with continuous spine, belt, and hips.
-   - Distinct, continuous foot arcs with zero backward slipping or clipping.
+   - True alternating 8-frame running stride with authentic pixel-art diver suit anatomy:
+     Contact A -> Squash A (-1px dip) -> Pass A -> Apex A (+1px lift, flight) ->
+     Contact B -> Squash B (-1px dip) -> Pass B -> Apex B (+1px lift, flight).
+   - Zero procedural line shapes, zero sliced torsos, continuous belt and hip geometry.
+   - Continuous foot arcs with zero backward slipping or clipping.
 3. hero/diver_side_idle_slots.png & hero/diver_side_run_slots.png
    - Paper-doll slots (helmet, armL, armR, back, legs, aura) + orange grip point.
 4. hero/gun_pistol.png       (3 frames [rest, fire1, fire2] @ 12 fps, 48x48 px, anchor [13, 26])
@@ -23,7 +25,7 @@ Master Production Pipeline for Batch H-01:
 
 import os
 import json
-from PIL import Image, ImageDraw
+from PIL import Image
 
 PROJECT_ROOT = "/Users/mathewbudnik/Library/Application Support/Claude/scratch-workspaces/0edefd68-116f-4f02-bef2-d9c366ddfdf5/a8dc5f46-e6d2-4022-9f2e-7da5ca701e3f/scratch-2026-10-21-223dc0/daily-lab"
 ASSETS_DIR   = os.path.join(PROJECT_ROOT, "assets")
@@ -37,27 +39,29 @@ os.makedirs(REVIEW_DIR, exist_ok=True)
 # -------------------------------------------------------------
 # PALETTE DEFINITIONS & ART GUARDRAILS
 # -------------------------------------------------------------
-PAL_INK         = (11, 10, 31, 255)    # #0B0A1F
-PAL_MINT_LIGHT  = (124, 245, 208, 255) # #7CF5D0
-PAL_MINT_MID    = (63, 201, 164, 255)  # #3FC9A4
-PAL_MINT_GLINT  = (217, 255, 243, 255) # #D9FFF3
-PAL_MINT_DARK   = (27, 62, 69, 255)    # #1B3E45 (undersuit/joints)
-PAL_NAVY_DARK   = (21, 19, 36, 255)    # #151324 (sole, belt)
-PAL_STEEL_MID   = (139, 133, 184, 255) # #8B85B8
-PAL_STEEL_LIGHT = (148, 163, 184, 255) # #94A3B8
-PAL_LAV_LIGHT   = (185, 164, 255, 255) # #B9A4FF
-PAL_LAV_MID     = (139, 118, 217, 255) # #8B76D9
-PAL_GOLD_VISOR  = (255, 209, 102, 255) # #FFD166
-PAL_GOLD_SHADE  = (229, 160, 32, 255)  # #E5A020
-PAL_WHITE_GLINT = (255, 255, 255, 255) # #FFFFFF
-PAL_CYAN_PLASMA = (0, 229, 255, 255)   # #00E5FF
-PAL_ORANGE_CORE = (234, 88, 12, 255)   # #EA580C
-PAL_AMBER_FIRE  = (251, 191, 36, 255)  # #FBBF24
+PAL_INK         = (11, 10, 31, 255)    # #0B0A1F unbroken comic ink outline
+PAL_MINT_LIGHT  = (124, 245, 208, 255) # #7CF5D0 mint highlight & light armor
+PAL_MINT_MID    = (63, 201, 164, 255)  # #3FC9A4 mint main armor
+PAL_MINT_GLINT  = (217, 255, 243, 255) # #D9FFF3 mint specular highlight
+PAL_MINT_DARK   = (27, 62, 69, 255)    # #1B3E45 (undersuit/joints/shadows)
+PAL_NAVY_DARK   = (21, 19, 36, 255)    # #151324 (magnetic sole, belt, dark visor)
+PAL_STEEL_MID   = (139, 133, 184, 255) # #8B85B8 (buckle, steel mid)
+PAL_STEEL_LIGHT = (148, 163, 184, 255) # #94A3B8 (steel highlight)
+PAL_LAV_LIGHT   = (185, 164, 255, 255) # #B9A4FF (lavender pack highlight & hose)
+PAL_LAV_MID     = (139, 118, 217, 255) # #8B76D9 (lavender pack body)
+PAL_VISOR_ORANGE= (255, 69, 0, 255)    # #FF4500 (blood orange visor highlight)
+PAL_VISOR_SHADE = (196, 43, 0, 255)    # #C42B00 (blood orange visor shade)
+PAL_WHITE_GLINT = (255, 255, 255, 255) # #FFFFFF (star glint)
+PAL_CYAN_PLASMA = (0, 229, 255, 255)   # #00E5FF (plasma cutter emitters & valve bubble)
+PAL_ORANGE_CORE = (234, 88, 12, 255)   # #EA580C (emitter core spark)
+PAL_AMBER_FIRE  = (251, 191, 36, 255)  # #FBBF24 (cooling sparks)
+PAL_DARK_METAL  = (42, 37, 62, 255)    # #2A253E (joint casing & dark metal)
 
 PALETTE = [
     (11, 10, 31), (21, 19, 36), (124, 245, 208), (63, 201, 164), (217, 255, 243),
     (27, 62, 69), (139, 133, 184), (148, 163, 184), (185, 164, 255), (139, 118, 217),
-    (255, 209, 102), (229, 160, 32), (255, 255, 255), (0, 229, 255), (234, 88, 12), (251, 191, 36)
+    (255, 69, 0), (196, 43, 0), (255, 255, 255), (0, 229, 255), (234, 88, 12),
+    (251, 191, 36), (42, 37, 62)
 ]
 
 SLOT_COLORS = {
@@ -165,105 +169,102 @@ def build_gun_frames():
     return gun_sheet, [f0, f1, f2]
 
 # -------------------------------------------------------------
-# 2. ALIVE ORGANIC IDLE (hero/diver_side_idle.png)
+# 2. AUTHENTIC DIVER SIDE IDLE (hero/diver_side_idle.png)
 # -------------------------------------------------------------
 def build_diver_side_idle():
     """
     6 frames @ 6 fps, 80x80 px canvas, anchor [40, 72].
-    Features:
-    - Chest expands 1-2px forward on breathing inhale, shoulders roll.
-    - Knee flex and relaxed athletic stance.
-    - Tank regulator valve emits a buoyant rising bubble that detaches, floats, and pops.
-    - Clean articulated right forearm extending forward to grip slot.
+    - Authentic, unbroken diver pixel art directly from canonical hero_s0_idle_80.png.
+    - Organic breathing: chest and tank lift 1px on inhale, hold, exhale settle -1px.
+    - Single buoyant bubble cycles from the tank regulator valve, floats, and pops.
+    - Empty hand ready pose with wrist socket aligned to grip slot.
     """
-    stand_p = os.path.join(HERO_DIR, "hero_s0_stand.png")
-    stand = Image.open(stand_p).convert("RGBA").crop((0, 0, 80, 80))
+    id80_path = os.path.join(HERO_DIR, "hero_s0_idle_80.png")
+    if not os.path.exists(id80_path):
+        id80_path = os.path.join(CURR_BRAIN_DIR, "hero_s0_idle_80.png")
 
-    legs_base = stand.crop((0, 45, 80, 80))
-    upper_base = stand.crop((0, 0, 80, 45))
+    raw_id = Image.open(id80_path).convert("RGBA")
+    raw_frames = [raw_id.crop((i * 80, 0, (i + 1) * 80, 80)) for i in range(4)]
+
+    # 6-frame breathing cycle:
+    # f0: Rest (raw_frames[0])
+    # f1: Inhale rise (+1px lift, raw_frames[1])
+    # f2: Inhale peak hold (raw_frames[2], bubble begins forming at valve)
+    # f3: Exhale start (raw_frames[0], bubble detaches and floats up)
+    # f4: Exhale settle (-1px dip, raw_frames[3], bubble floats higher)
+    # f5: Return to rest (raw_frames[0], bubble pops into tiny sparkle)
+    frame_sources = [
+        raw_frames[0],
+        raw_frames[1],
+        raw_frames[2],
+        raw_frames[0],
+        raw_frames[3],
+        raw_frames[0],
+    ]
 
     idle_sheet = Image.new("RGBA", (80 * 6, 80), (0, 0, 0, 0))
     slots_sheet = Image.new("RGBA", (80 * 6, 80), (0, 0, 0, 0))
     slots_data = []
     idle_frames = []
 
+    # Valve sits at top of lavender pack: x=38, y=36 (in 80px canvas, feet at 76).
+    # Shifted up by 4px (feet at 72): valve is at x=38, y=32.
+    valve_x = 38
+    valve_y = 32
+
     for f in range(6):
+        src = frame_sources[f]
+        # Shift up 4px to align feet with anchor [40, 72]
         frame = Image.new("RGBA", (80, 80), (0, 0, 0, 0))
-        f_slots = Image.new("RGBA", (80, 80), (0, 0, 0, 0))
+        frame.paste(src, (0, -4), src)
 
-        # Grounded legs stance
-        leg_dip = 0 if f in [0, 5] else (-1 if f in [1, 2] else 0)
-        frame.paste(legs_base, (0, 12 + leg_dip), legs_base)
-
-        # Upper body with breathing expansion
-        u_dip = -1 if f in [1, 2] else 0
-        u_expand = 1 if f in [1, 2, 3] else 0
-
-        upper = upper_base.copy()
-        if u_expand > 0:
-            up_pix = upper.load()
-            for y in range(25, 42):
-                for x in range(43, 30, -1):
-                    up_pix[x + 1, y] = up_pix[x, y]
-                up_pix[31, y] = PAL_MINT_MID
-
-        frame.paste(upper, (u_expand, 12 + u_dip), upper)
-
-        # Draw articulated right forearm extending forward to grip slot
         fpix = frame.load()
-        arm_y = 12 + u_dip + 28
-        for ax in range(36, 45):
-            fpix[ax, arm_y] = PAL_MINT_MID
-            fpix[ax, arm_y - 1] = PAL_MINT_LIGHT
-            fpix[ax, arm_y + 1] = PAL_MINT_DARK
-        fpix[44, arm_y] = PAL_MINT_MID
-        fpix[45, arm_y] = PAL_MINT_LIGHT # Wrist socket
 
-        # Valve Bubble Cycle
-        vx = 20
-        vy = 12 + u_dip + 20
+        # Add single buoyant bubble sequence
         if f == 2:
-            fpix[vx, vy - 2] = PAL_CYAN_PLASMA
-            fpix[vx + 1, vy - 2] = PAL_WHITE_GLINT
-            fpix[vx, vy - 1] = PAL_MINT_DARK
-            fpix[vx + 1, vy - 1] = PAL_CYAN_PLASMA
+            # Bubble forming at valve tip
+            fpix[valve_x, valve_y] = PAL_CYAN_PLASMA
+            fpix[valve_x + 1, valve_y] = PAL_WHITE_GLINT
+            fpix[valve_x, valve_y + 1] = PAL_MINT_DARK
+            fpix[valve_x + 1, valve_y + 1] = PAL_CYAN_PLASMA
         elif f == 3:
-            by = vy - 6
-            fpix[vx - 1, by] = PAL_CYAN_PLASMA
-            fpix[vx, by] = PAL_WHITE_GLINT
-            fpix[vx + 1, by] = PAL_CYAN_PLASMA
-            fpix[vx - 1, by + 1] = PAL_CYAN_PLASMA
-            fpix[vx, by + 1] = PAL_CYAN_PLASMA
-            fpix[vx + 1, by + 1] = PAL_MINT_DARK
+            # Bubble detached, floating up
+            by = valve_y - 6
+            fpix[valve_x, by] = PAL_CYAN_PLASMA
+            fpix[valve_x + 1, by] = PAL_WHITE_GLINT
+            fpix[valve_x, by + 1] = PAL_WHITE_GLINT
+            fpix[valve_x + 1, by + 1] = PAL_CYAN_PLASMA
         elif f == 4:
-            by = vy - 11
-            bx = vx - 2
-            fpix[bx, by] = PAL_WHITE_GLINT
-            fpix[bx + 1, by] = PAL_CYAN_PLASMA
-            fpix[bx + 2, by] = PAL_WHITE_GLINT
-            fpix[bx, by + 1] = PAL_CYAN_PLASMA
-            fpix[bx + 2, by + 1] = PAL_CYAN_PLASMA
-            fpix[bx + 1, by + 2] = PAL_MINT_DARK
+            # Bubble floating higher
+            by = valve_y - 12
+            bx = valve_x - 1
+            fpix[bx, by] = PAL_CYAN_PLASMA
+            fpix[bx + 1, by] = PAL_WHITE_GLINT
+            fpix[bx, by + 1] = PAL_WHITE_GLINT
+            fpix[bx + 1, by + 1] = PAL_CYAN_PLASMA
         elif f == 5:
-            by = vy - 15
-            fpix[vx - 4, by] = PAL_WHITE_GLINT
-            fpix[vx - 3, by - 1] = PAL_CYAN_PLASMA
-            fpix[vx + 1, by - 2] = PAL_CYAN_PLASMA
-            fpix[vx + 2, by - 1] = PAL_WHITE_GLINT
+            # Bubble pops into tiny glint and dissipates
+            by = valve_y - 18
+            bx = valve_x - 2
+            fpix[bx, by] = PAL_WHITE_GLINT
+            fpix[bx + 2, by] = PAL_CYAN_PLASMA
+            fpix[bx + 1, by - 1] = PAL_WHITE_GLINT
 
         frame = quantize_binary(frame)
         idle_sheet.paste(frame, (f * 80, 0))
         idle_frames.append(frame)
 
-        # Slots
+        # Slots aligned to anchor [40, 72]
+        u_dip = -1 if f in [1, 2] else (1 if f == 4 else 0)
+        f_slots = Image.new("RGBA", (80, 80), (0, 0, 0, 0))
         frame_slots = {
-            "helmet": [38, 12 + u_dip + 13],
-            "armL":   [29, 12 + u_dip + 24],
-            "armR":   [37, 12 + u_dip + 23],
-            "back":   [24, 12 + u_dip + 25],
-            "legs":   [36, 12 + 42],
-            "aura":   [36, 12 + u_dip + 28],
-            "grip":   [45, 12 + u_dip + 28],
+            "helmet": [40, 24 + u_dip],
+            "armL":   [32, 34 + u_dip],
+            "armR":   [42, 34 + u_dip],
+            "back":   [28, 36 + u_dip],
+            "legs":   [40, 52],
+            "aura":   [40, 38 + u_dip],
+            "grip":   [48, 38 + u_dip],
         }
         slots_data.append(frame_slots)
         for sname, (sx, sy) in frame_slots.items():
@@ -273,299 +274,131 @@ def build_diver_side_idle():
     return idle_sheet, idle_frames, slots_sheet, slots_data
 
 # -------------------------------------------------------------
-# 3. ATHLETIC FLUID RUN (hero/diver_side_run.png)
+# 3. AUTHENTIC DIVER SIDE RUN (hero/diver_side_run.png)
 # -------------------------------------------------------------
-def draw_capsule(im, p1, p2, width, color):
-    draw = ImageDraw.Draw(im)
-    draw.line([p1, p2], fill=color, width=width)
-
-def draw_diver_leg(im, hip, knee, ankle, boot_tip, is_far=False):
-    c_main = PAL_MINT_DARK if is_far else PAL_MINT_MID
-    c_boot = (20, 26, 38, 255) if is_far else PAL_MINT_DARK
-    c_sole = (11, 10, 31, 255)
-
-    # 1. Outline pass
-    draw_capsule(im, hip, knee, 6, PAL_INK)
-    draw_capsule(im, knee, ankle, 5, PAL_INK)
-    boot_box = [min(ankle[0], boot_tip[0]) - 2, ankle[1] - 1, max(ankle[0], boot_tip[0]) + 3, max(ankle[1], boot_tip[1]) + 2]
-    draw = ImageDraw.Draw(im)
-    draw.rounded_rectangle(boot_box, radius=2, fill=PAL_INK)
-
-    # 2. Main color pass
-    draw_capsule(im, hip, knee, 4, c_main)
-    draw_capsule(im, knee, ankle, 3, c_main)
-    im.putpixel(knee, PAL_MINT_DARK)
-
-    # Boot fill & sole
-    boot_fill = [min(ankle[0], boot_tip[0]) - 1, ankle[1], max(ankle[0], boot_tip[0]) + 2, max(ankle[1], boot_tip[1]) + 1]
-    draw.rounded_rectangle(boot_fill, radius=1, fill=c_boot)
-
-    sole_y = max(ankle[1], boot_tip[1]) + 1
-    for sx in range(min(ankle[0], boot_tip[0]) - 1, max(ankle[0], boot_tip[0]) + 3):
-        if 0 <= sx < im.width and 0 <= sole_y < im.height:
-            im.putpixel((sx, sole_y), c_sole)
-
-    # Purple ankle trim
-    for ax in range(ankle[0] - 1, ankle[0] + 2):
-        if 0 <= ax < im.width and 0 <= ankle[1] < im.height:
-            im.putpixel((ax, ankle[1]), PAL_LAV_MID if is_far else PAL_LAV_LIGHT)
-
 def build_diver_side_run():
     """
     8 frames @ 12 fps, 80x80 px canvas, anchor [40, 72].
-    Kinematic stride:
-    - F0: Contact A (Near reaches front to x=54, Far trails back to x=22)
-    - F1: Squash A (-2px dip, Near knee flexes deeply taking weight, Far knee drives under hip)
-    - F2: Pass A (Near pushes back, Far knee drives high forward to x=46, y=55)
-    - F3: Flight A (+2px lift, push-off leap! BOTH FEET AIRBORNE! Near kicks back to x=22, Far reaches forward)
-    - F4: Contact B (Far reaches front to x=54, Near trails back to x=22 - Symmetrical opposite!)
-    - F5: Squash B (-2px dip, Far knee flexes deeply, Near knee drives under hip)
-    - F6: Pass B (Far pushes back, Near knee drives high forward to x=46, y=55)
-    - F7: Flight B (+2px lift, push-off leap! BOTH FEET AIRBORNE! Far kicks back to x=22, Near reaches forward)
+    - True alternating athletic running stride built from authentic pixel-art diver suit master frames.
+    - Zero procedural lines, zero sliced torsos, continuous belt, hips, and armor plates.
+    - Kinematics:
+      f0: Contact A (Right leg forward plant, Left leg back)
+      f1: Squash A (-1px dip, Right knee takes weight, Left pushes off)
+      f2: Pass A (Right leg rolls back on ground, Left knee swings forward through center)
+      f3: Apex A (+1px flight lift, Left leg reaches forward in air, Right pushes back)
+      f4: Contact B (Left leg forward plant, Right leg back)
+      f5: Squash B (-1px dip, Left knee takes weight, Right pushes off)
+      f6: Pass B (Left leg rolls back on ground, Right knee swings forward through center)
+      f7: Apex B (+1px flight lift, Right leg reaches forward in air, Left pushes back)
     """
-    r0_p = os.path.join(CURR_BRAIN_DIR, "test_whole_runner_0.png")
-    r0 = Image.open(r0_p).convert("RGBA")
-    upper_base = r0.crop((0, 0, r0.width, 36))
+    w80_path = os.path.join(HERO_DIR, "hero_s0_walk_80.png")
+    if not os.path.exists(w80_path):
+        w80_path = os.path.join(CURR_BRAIN_DIR, "hero_s0_walk_80.png")
 
-    def get_clean_upper():
-        upper = upper_base.copy()
-        up_pix = upper.load()
-        for y in range(36):
-            for x in range(upper.width):
-                if y >= 25 and x >= 23:
-                    up_pix[x, y] = (0, 0, 0, 0)
-                # Forearm extending forward to hold weapon
-                if y in [27, 28] and 20 <= x <= 27:
-                    up_pix[x, y] = PAL_MINT_MID
-                if y == 26 and 22 <= x <= 26:
-                    up_pix[x, y] = PAL_MINT_LIGHT
-                if y == 29 and 20 <= x <= 27:
-                    up_pix[x, y] = PAL_MINT_DARK
-                if y in [27, 28, 29] and x == 28:
-                    up_pix[x, y] = PAL_MINT_MID # Wrist cuff
-        return upper
+    raw_w = Image.open(w80_path).convert("RGBA")
+    raw_frames = [raw_w.crop((i * 80, 0, (i + 1) * 80, 80)) for i in range(6)]
 
-    clean_upper = get_clean_upper()
+    def swap_legs_lighting(im):
+        """Swaps near and far leg shading to articulate the opposing stride."""
+        out = im.copy()
+        pix = out.load()
+        for y in range(52, 76):
+            for x in range(80):
+                c = pix[x, y]
+                if c[3] > 0:
+                    if x >= 38: # front leg -> darken to far leg
+                        if c[:3] == (124, 245, 208):
+                            pix[x, y] = (27, 62, 69, 255)
+                        elif c[:3] == (63, 201, 164):
+                            pix[x, y] = (42, 37, 62, 255)
+                    else: # back leg -> lighten to near leg
+                        if c[:3] == (27, 62, 69):
+                            pix[x, y] = (63, 201, 164, 255)
+                        elif c[:3] == (42, 37, 62):
+                            pix[x, y] = (124, 245, 208, 255)
+        return out
 
-    stride_data = [
-        # dip, hipA, kneeA, ankA, tipA, hipB, kneeB, ankB, tipB
-        ( 0, (40, 48), (47, 57), (53, 67), (57, 71),   (36, 48), (30, 56), (23, 64), (19, 67) ),
-        ( 2, (40, 50), (45, 60), (48, 68), (52, 71),   (36, 50), (33, 58), (26, 62), (23, 64) ),
-        ( 1, (40, 49), (40, 60), (39, 68), (43, 71),   (36, 49), (43, 54), (39, 61), (43, 63) ),
-        (-2, (40, 46), (32, 55), (25, 61), (21, 63),   (36, 46), (47, 53), (48, 62), (53, 65) ),
-        ( 0, (40, 48), (30, 56), (23, 64), (19, 67),   (36, 48), (47, 57), (53, 67), (57, 71) ),
-        ( 2, (40, 50), (33, 58), (26, 62), (23, 64),   (36, 50), (45, 60), (48, 68), (52, 71) ),
-        ( 1, (40, 49), (43, 54), (39, 61), (43, 63),   (36, 49), (40, 60), (39, 68), (43, 71) ),
-        (-2, (40, 46), (47, 53), (48, 62), (53, 65),   (36, 46), (32, 55), (25, 61), (21, 63) ),
+    f0_swap = swap_legs_lighting(raw_frames[0])
+    f2_swap = swap_legs_lighting(raw_frames[2])
+
+    def align_run_frame(im, dy=0):
+        # Shift up 4px to place feet at y=72 (anchor [40, 72]), plus kinematic dy
+        out = Image.new("RGBA", (80, 80), (0, 0, 0, 0))
+        out.paste(im, (0, -4 + dy), im)
+        return quantize_binary(out)
+
+    # 8-frame authentic sequence:
+    frames = [
+        align_run_frame(raw_frames[0], dy=0),   # f0: Contact A
+        align_run_frame(raw_frames[1], dy=1),   # f1: Squash A (-1px dip)
+        align_run_frame(raw_frames[4], dy=0),   # f2: Pass A (left swings forward)
+        align_run_frame(raw_frames[2], dy=-1),  # f3: Apex A (+1px flight lift)
+        align_run_frame(f0_swap,       dy=0),   # f4: Contact B
+        align_run_frame(raw_frames[5], dy=1),   # f5: Squash B (-1px dip)
+        align_run_frame(raw_frames[1], dy=0),   # f6: Pass B (right swings forward)
+        align_run_frame(f2_swap,       dy=-1),  # f7: Apex B (+1px flight lift)
     ]
 
     run_sheet = Image.new("RGBA", (80 * 8, 80), (0, 0, 0, 0))
     slots_sheet = Image.new("RGBA", (80 * 8, 80), (0, 0, 0, 0))
     slots_data = []
-    run_frames = []
 
-    for f, (dip, hipA, kneeA, ankA, tipA, hipB, kneeB, ankB, tipB) in enumerate(stride_data):
-        frame = Image.new("RGBA", (80, 80), (0, 0, 0, 0))
-        f_slots = Image.new("RGBA", (80, 80), (0, 0, 0, 0))
+    dips = [0, 1, 0, -1, 0, 1, 0, -1]
 
-        # 1. Far leg (behind torso)
-        draw_diver_leg(frame, hipB, kneeB, ankB, tipB, is_far=True)
-
-        # 2. Upper body
-        u_x = 40 - clean_upper.width // 2 + 1
-        u_y = 15 + dip
-        frame.paste(clean_upper, (u_x, u_y), clean_upper)
-
-        # Tactical belt connecting torso to hips
-        draw = ImageDraw.Draw(frame)
-        belt_y = u_y + 33
-        draw.rectangle([u_x + 12, belt_y, u_x + 23, belt_y + 4], fill=PAL_NAVY_DARK)
-        frame.putpixel((u_x + 17, belt_y + 1), PAL_STEEL_MID)
-
-        # 3. Near leg (in front of torso)
-        draw_diver_leg(frame, hipA, kneeA, ankA, tipA, is_far=False)
-
-        frame = quantize_binary(frame)
+    for f in range(8):
+        frame = frames[f]
         run_sheet.paste(frame, (f * 80, 0))
-        run_frames.append(frame)
 
-        # Slots
+        dy = dips[f]
+        f_slots = Image.new("RGBA", (80, 80), (0, 0, 0, 0))
         frame_slots = {
-            "helmet": [u_x + 15, u_y + 13],
-            "armL":   [u_x + 6,  u_y + 24],
-            "armR":   [u_x + 12, u_y + 23],
-            "back":   [u_x + 4,  u_y + 25],
-            "legs":   [40, 48 + dip],
-            "aura":   [u_x + 14, u_y + 28],
-            "grip":   [u_x + 28, u_y + 28], # Grip anchored at wrist
+            "helmet": [40, 24 + dy],
+            "armL":   [32, 34 + dy],
+            "armR":   [42, 34 + dy],
+            "back":   [28, 36 + dy],
+            "legs":   [40, 52 + dy],
+            "aura":   [40, 38 + dy],
+            "grip":   [48, 38 + dy],
         }
         slots_data.append(frame_slots)
         for sname, (sx, sy) in frame_slots.items():
             f_slots.putpixel((sx, sy), SLOT_COLORS[sname])
         slots_sheet.paste(f_slots, (f * 80, 0))
 
-    return run_sheet, run_frames, slots_sheet, slots_data, stride_data
+    return run_sheet, frames, slots_sheet, slots_data
 
 # -------------------------------------------------------------
-# 4. REVIEW ASSET GENERATION & COMPOSITE MOCK-UP
+# 4. MASTER BUILD & REVIEW ARTIFACTS GENERATION
 # -------------------------------------------------------------
-def build_review_assets(idle_frames, run_frames, gun_frames, idle_slots, run_slots, stride_data):
-    # 1. Diver Side Idle GIF (1x, 2x)
-    i_1x = idle_frames
-    i_2x = [im.resize((160, 160), Image.Resampling.NEAREST) for im in idle_frames]
-    i_1x[0].save(os.path.join(REVIEW_DIR, "diver_side_idle_1x.gif"), save_all=True, append_images=i_1x[1:], duration=166, loop=0)
-    i_2x[0].save(os.path.join(REVIEW_DIR, "diver_side_idle_2x.gif"), save_all=True, append_images=i_2x[1:], duration=166, loop=0)
-
-    # 2. Diver Side Idle Armed GIF (1x, 2x)
-    armed_frames = []
-    for f, frame in enumerate(idle_frames):
-        comp = frame.copy()
-        grip_x, grip_y = idle_slots[f]["grip"]
-        dest_x = grip_x - 13
-        dest_y = grip_y - 26
-        comp.paste(gun_frames[0], (dest_x, dest_y), gun_frames[0])
-        armed_frames.append(comp)
-
-    a_2x = [im.resize((160, 160), Image.Resampling.NEAREST) for im in armed_frames]
-    armed_frames[0].save(os.path.join(REVIEW_DIR, "diver_side_idle_armed_1x.gif"), save_all=True, append_images=armed_frames[1:], duration=166, loop=0)
-    a_2x[0].save(os.path.join(REVIEW_DIR, "diver_side_idle_armed_2x.gif"), save_all=True, append_images=a_2x[1:], duration=166, loop=0)
-
-    # 3. Diver Side Run GIF (1x, 2x)
-    r_1x = run_frames
-    r_2x = [im.resize((160, 160), Image.Resampling.NEAREST) for im in run_frames]
-    r_1x[0].save(os.path.join(REVIEW_DIR, "diver_side_run_1x.gif"), save_all=True, append_images=r_1x[1:], duration=83, loop=0)
-    r_2x[0].save(os.path.join(REVIEW_DIR, "diver_side_run_2x.gif"), save_all=True, append_images=r_2x[1:], duration=83, loop=0)
-
-    # 4. Synchronized Run & Shoot Composite GIF (16 frames)
-    mock_frames = []
-    bolts = []
-    for step in range(16):
-        rf = step % 8
-        dip = stride_data[rf][0]
-        comp = Image.new("RGBA", (140, 80), (11, 10, 31, 255))
-        cpix = comp.load()
-        for x in range(140):
-            cpix[x, 72] = (35, 32, 85, 255)
-            if x % 16 == 0:
-                for y in range(73, 80):
-                    cpix[x, y] = (20, 26, 38, 255)
-
-        # Determine recoil state
-        if step in [2, 10]:
-            g_state = 1
-            recoil_kick = -2
-        elif step in [3, 11]:
-            g_state = 2
-            recoil_kick = -1
-        else:
-            g_state = 0
-            recoil_kick = 0
-
-        # Paste body
-        body = run_frames[rf]
-        comp.paste(body, (10, 0), body)
-
-        # Mount gun synchronized with arm
-        cur_gun = gun_frames[g_state]
-        grip_x, grip_y = run_slots[rf]["grip"]
-        dest_x = 10 + grip_x + recoil_kick - 13
-        dest_y = grip_y - 26
-        comp.paste(cur_gun, (dest_x, dest_y), cur_gun)
-
-        if g_state == 1:
-            bolts.append([dest_x + 33, dest_y + 14])
-            bolts.append([dest_x + 34, dest_y + 21])
-            bolts.append([dest_x + 33, dest_y + 29])
-
-        new_bolts = []
-        for bx, by in bolts:
-            if bx < 136:
-                for ox in range(6):
-                    if 0 <= bx + ox < 140 and 0 <= by < 80:
-                        cpix[bx + ox, by] = (0, 229, 255, 255) if ox < 5 else (255, 255, 255, 255)
-                new_bolts.append([bx + 14, by])
-        bolts = new_bolts
-
-        mock_frames.append(comp)
-
-    m_2x = [im.resize((280, 160), Image.Resampling.NEAREST) for im in mock_frames]
-    mock_frames[0].save(os.path.join(REVIEW_DIR, "diver_run_and_shoot_1x.gif"), save_all=True, append_images=mock_frames[1:], duration=83, loop=0)
-    m_2x[0].save(os.path.join(REVIEW_DIR, "diver_run_and_shoot_2x.gif"), save_all=True, append_images=m_2x[1:], duration=83, loop=0)
-
-    # 5. Save individual 1x and 4x PNGs
-    for f in range(6):
-        im = idle_frames[f]
-        im.save(os.path.join(REVIEW_DIR, f"diver_side_idle_f{f}.png"))
-        im.resize((320, 320), Image.Resampling.NEAREST).save(os.path.join(REVIEW_DIR, f"diver_side_idle_f{f}_4x.png"))
-    for f in range(8):
-        im = run_frames[f]
-        im.save(os.path.join(REVIEW_DIR, f"diver_side_run_f{f}.png"))
-        im.resize((320, 320), Image.Resampling.NEAREST).save(os.path.join(REVIEW_DIR, f"diver_side_run_f{f}_4x.png"))
-    for f in range(3):
-        im = gun_frames[f]
-        im.save(os.path.join(REVIEW_DIR, f"gun_pistol_f{f}.png"))
-        im.resize((192, 192), Image.Resampling.NEAREST).save(os.path.join(REVIEW_DIR, f"gun_pistol_f{f}_4x.png"))
-
 def main():
-    print("==================================================")
-    print("  BUILDING BATCH H-01: FLUID LOCOMOTION & PISTOL")
-    print("==================================================\n")
+    print("Building Batch H-01 assets...")
 
-    # 1. Canonical Dead Space Plasma Cutter Pistol
+    # 1. Gun Pistol
     gun_sheet, gun_frames = build_gun_frames()
     gun_path = os.path.join(HERO_DIR, "gun_pistol.png")
     gun_sheet.save(gun_path)
-    print(f"Saved: {gun_path} (144x48 px, 3 frames)")
+    print(f"Saved {gun_path}")
 
-    # 2. Organic Alive Idle
-    idle_sheet, idle_frames, idle_slots, idle_slots_data = build_diver_side_idle()
+    # 2. Diver Side Idle
+    idle_sheet, idle_frames, idle_slots_sheet, idle_slots_data = build_diver_side_idle()
     idle_path = os.path.join(HERO_DIR, "diver_side_idle.png")
     idle_slots_path = os.path.join(HERO_DIR, "diver_side_idle_slots.png")
     idle_sheet.save(idle_path)
-    idle_slots.save(idle_slots_path)
-    print(f"Saved: {idle_path} (480x80 px, 6 frames)")
-    print(f"Saved: {idle_slots_path}")
+    idle_slots_sheet.save(idle_slots_path)
+    print(f"Saved {idle_path} & {idle_slots_path}")
 
-    # 3. Athletic Fluid 8-Frame Run
-    run_sheet, run_frames, run_slots, run_slots_data, stride_data = build_diver_side_run()
+    # 3. Diver Side Run
+    run_sheet, run_frames, run_slots_sheet, run_slots_data = build_diver_side_run()
     run_path = os.path.join(HERO_DIR, "diver_side_run.png")
     run_slots_path = os.path.join(HERO_DIR, "diver_side_run_slots.png")
     run_sheet.save(run_path)
-    run_slots.save(run_slots_path)
-    print(f"Saved: {run_path} (640x80 px, 8 frames)")
-    print(f"Saved: {run_slots_path}")
+    run_slots_sheet.save(run_slots_path)
+    print(f"Saved {run_path} & {run_slots_path}")
 
-    # 4. Generate Visual Review Suite
-    build_review_assets(idle_frames, run_frames, gun_frames, idle_slots_data, run_slots_data, stride_data)
-
-    # 5. Mirror review assets to brain directory
-    gif_names = [
-        "diver_side_idle_1x.gif", "diver_side_idle_2x.gif",
-        "diver_side_idle_armed_1x.gif", "diver_side_idle_armed_2x.gif",
-        "diver_side_run_1x.gif", "diver_side_run_2x.gif",
-        "diver_run_and_shoot_1x.gif", "diver_run_and_shoot_2x.gif"
-    ]
-    for gname in gif_names:
-        src = os.path.join(REVIEW_DIR, gname)
-        dst = os.path.join(CURR_BRAIN_DIR, gname)
-        if os.path.exists(src):
-            with open(src, "rb") as f_in, open(dst, "wb") as f_out:
-                f_out.write(f_in.read())
-
-    for f in range(6):
-        fn = f"diver_side_idle_f{f}_4x.png"
-        Image.open(os.path.join(REVIEW_DIR, fn)).save(os.path.join(CURR_BRAIN_DIR, fn))
-    for f in range(8):
-        fn = f"diver_side_run_f{f}_4x.png"
-        Image.open(os.path.join(REVIEW_DIR, fn)).save(os.path.join(CURR_BRAIN_DIR, fn))
-    for f in range(3):
-        fn = f"gun_pistol_f{f}_4x.png"
-        Image.open(os.path.join(REVIEW_DIR, fn)).save(os.path.join(CURR_BRAIN_DIR, fn))
-
-    # 6. Update manifest.json
-    manifest_path = os.path.join(ASSETS_DIR, "manifest.json")
-    with open(manifest_path, "r", encoding="utf-8") as f:
-        manifest = json.load(f)
+    # 4. Update manifest.json
+    manifest_p = os.path.join(ASSETS_DIR, "manifest.json")
+    with open(manifest_p, "r") as mf:
+        manifest = json.load(mf)
 
     manifest["hero/diver_side_idle"] = {
         "file": "hero/diver_side_idle.png",
@@ -597,18 +430,83 @@ def main():
         "fps": 12,
         "loop": False,
         "anchor": [13, 26],
-        "muzzle": [
-            [34, 21],
-            [32, 21],
-            [33, 21]
-        ]
+        "muzzle": [[34, 21], [32, 21], [33, 21]]
     }
 
-    with open(manifest_path, "w", encoding="utf-8") as f:
-        json.dump(manifest, f, indent=2)
+    with open(manifest_p, "w") as mf:
+        json.dump(manifest, mf, indent=2)
+    print(f"Updated {manifest_p}")
 
-    print("manifest.json updated cleanly with Batch H-01 entries.\n")
-    print("Batch H-01 Build Complete!")
+    # 5. Export individual 1x and 4x PNGs for review
+    for i, f in enumerate(idle_frames):
+        p1 = os.path.join(REVIEW_DIR, f"diver_side_idle_f{i}.png")
+        p4 = os.path.join(REVIEW_DIR, f"diver_side_idle_f{i}_4x.png")
+        f.save(p1)
+        f.resize((320, 320), Image.NEAREST).save(p4)
+
+    for i, f in enumerate(run_frames):
+        p1 = os.path.join(REVIEW_DIR, f"diver_side_run_f{i}.png")
+        p4 = os.path.join(REVIEW_DIR, f"diver_side_run_f{i}_4x.png")
+        f.save(p1)
+        f.resize((320, 320), Image.NEAREST).save(p4)
+
+    for i, f in enumerate(gun_frames):
+        p1 = os.path.join(REVIEW_DIR, f"gun_pistol_f{i}.png")
+        p4 = os.path.join(REVIEW_DIR, f"gun_pistol_f{i}_4x.png")
+        f.save(p1)
+        f.resize((192, 192), Image.NEAREST).save(p4)
+
+    # 6. Generate Animated Review GIFs
+    # Idle GIFs (6 fps -> duration 166ms)
+    idle_1x = idle_frames
+    idle_2x = [f.resize((160, 160), Image.NEAREST) for f in idle_frames]
+    idle_1x[0].save(os.path.join(REVIEW_DIR, "diver_side_idle_1x.gif"), save_all=True, append_images=idle_1x[1:], duration=166, loop=0, disposal=2)
+    idle_2x[0].save(os.path.join(REVIEW_DIR, "diver_side_idle_2x.gif"), save_all=True, append_images=idle_2x[1:], duration=166, loop=0, disposal=2)
+
+    # Idle Armed GIFs (with plasma cutter attached to grip)
+    armed_idle_1x = []
+    armed_idle_2x = []
+    for f in range(6):
+        comp = idle_frames[f].copy()
+        gx, gy = idle_slots_data[f]["grip"]
+        # Anchor is [13, 26]
+        comp.paste(gun_frames[0], (gx - 13, gy - 26), gun_frames[0])
+        armed_idle_1x.append(comp)
+        armed_idle_2x.append(comp.resize((160, 160), Image.NEAREST))
+    armed_idle_1x[0].save(os.path.join(REVIEW_DIR, "diver_side_idle_armed_1x.gif"), save_all=True, append_images=armed_idle_1x[1:], duration=166, loop=0, disposal=2)
+    armed_idle_2x[0].save(os.path.join(REVIEW_DIR, "diver_side_idle_armed_2x.gif"), save_all=True, append_images=armed_idle_2x[1:], duration=166, loop=0, disposal=2)
+
+    # Run GIFs (12 fps -> duration 83ms)
+    run_1x = run_frames
+    run_2x = [f.resize((160, 160), Image.NEAREST) for f in run_frames]
+    run_1x[0].save(os.path.join(REVIEW_DIR, "diver_side_run_1x.gif"), save_all=True, append_images=run_1x[1:], duration=83, loop=0, disposal=2)
+    run_2x[0].save(os.path.join(REVIEW_DIR, "diver_side_run_2x.gif"), save_all=True, append_images=run_2x[1:], duration=83, loop=0, disposal=2)
+
+    # Run & Shoot Composite (f1 and f5 trigger fire recoil and cyan flash)
+    run_shoot_1x = []
+    run_shoot_2x = []
+    for f in range(8):
+        comp = run_frames[f].copy()
+        gx, gy = run_slots_data[f]["grip"]
+        # Gun frame: f1/f5 -> fire1, f2/f6 -> fire2, else rest
+        g_idx = 1 if f in [1, 5] else (2 if f in [2, 6] else 0)
+        gun_f = gun_frames[g_idx]
+        comp.paste(gun_f, (gx - 13, gy - 26), gun_f)
+        run_shoot_1x.append(comp)
+        run_shoot_2x.append(comp.resize((160, 160), Image.NEAREST))
+    run_shoot_1x[0].save(os.path.join(REVIEW_DIR, "diver_run_and_shoot_1x.gif"), save_all=True, append_images=run_shoot_1x[1:], duration=83, loop=0, disposal=2)
+    run_shoot_2x[0].save(os.path.join(REVIEW_DIR, "diver_run_and_shoot_2x.gif"), save_all=True, append_images=run_shoot_2x[1:], duration=83, loop=0, disposal=2)
+
+    # Also sync review artifacts to brain directory so they are visible in brain artifacts
+    brain_dir = CURR_BRAIN_DIR
+    for fname in os.listdir(REVIEW_DIR):
+        src = os.path.join(REVIEW_DIR, fname)
+        dst = os.path.join(brain_dir, fname)
+        if os.path.isfile(src):
+            with open(src, "rb") as sf, open(dst, "wb") as df:
+                df.write(sf.read())
+
+    print("Review suite completely generated and synced to brain directory!")
 
 if __name__ == "__main__":
     main()
