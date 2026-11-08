@@ -4,7 +4,7 @@ import { buildDay } from "../src/daily.js";
 import { bossForDay } from "../src/bosses.js";
 import { STRAIN_NAMES } from "../src/ui/result.js";
 import { ELEMENTS, LAYERS } from "../src/elements.js";
-import { diveNumber, showBriefing, TILES_NOTE } from "../src/ui/briefing.js";
+import { diveNumber, gunLine, GUN_LINE, showBriefing, TILES_NOTE } from "../src/ui/briefing.js";
 import { musicLevel } from "../src/audio.js";
 
 class Element extends EventTarget {
@@ -84,4 +84,25 @@ test("briefing shows today's reel rarity order as five pips, rarity only", (t) =
   const pips = row.all((c) => c.className.startsWith("dl-brief-pip"));
   assert.deepEqual(pips.map((p) => p.className.split(" ")[1]), buildDay("2026-11-01").reelTiers);
   for (const p of pips) assert.equal(p.textContent, "", "a pip names no item");
+});
+
+// Task 3: the first dive describes the gun in plain words; later dives keep the numeric lines.
+test("gunLine on the first dive gives the plain lines (dart keeps its line)", () => {
+  assert.equal(gunLine("pistol", { firstDive: true }), "An all-rounder. Steady, reliable shots.");
+  assert.equal(gunLine("rifle", { firstDive: true }), "Fast shots. Stronger at long range.");
+  assert.equal(gunLine("shotgun", { firstDive: true }), "Six pellets. Strongest up close.");
+  assert.equal(gunLine("sniper", { firstDive: true }), "Very slow, but every shot hits extremely hard.");
+  assert.equal(gunLine("dart", { firstDive: true }), "Steady darts");
+});
+
+test("gunLine after the first dive gives today's GUN_LINE text", () => {
+  for (const weapon of ["pistol", "rifle", "shotgun", "sniper", "dart"]) {
+    assert.equal(gunLine(weapon, { firstDive: false }), GUN_LINE[weapon], weapon);
+  }
+});
+
+test("the first dive's Gun of the Day card uses the plain line", (t) => {
+  const { root } = setup(t, "2026-10-27", { firstDive: true });
+  const weapon = buildDay("2026-10-27").weapon;
+  assert.ok(root.textContent.includes(gunLine(weapon, { firstDive: true })), "plain line on card");
 });

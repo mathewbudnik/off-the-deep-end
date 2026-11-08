@@ -57,6 +57,12 @@ const CSS = `
 // The range guns state their real range numbers (cycle 2: shots.js rangeMult).
 const near = (f) => `x${f.at[0]} up close, x${f.at[1]} far`;
 export const GUN_LINE = { pistol: "Slow, heavy plasma bolts", rifle: `A fast stream: ${near(RIFLE_FALLOFF)}`, shotgun: `Six pellets: ${near(SHOTGUN_FALLOFF)}`, sniper: `One heavy round per bolt, through ${WEAPONS.sniper.pierce} foe`, dart: "Steady darts" };
+// The first dive describes the gun in plain words; dart keeps GUN_LINE.
+const PLAIN_GUN_LINE = { pistol: "An all-rounder. Steady, reliable shots.", rifle: "Fast shots. Stronger at long range.", shotgun: "Six pellets. Strongest up close.", sniper: "Very slow, but every shot hits extremely hard." };
+export function gunLine(weapon, { firstDive = false } = {}) {
+  if (firstDive && PLAIN_GUN_LINE[weapon]) return PLAIN_GUN_LINE[weapon];
+  return GUN_LINE[weapon] ?? GUN_LINE.dart;
+}
 const GUN_SPRITE = { pistol: "hero/hero_weapon_plasma_pistol", rifle: "hero/hero_weapon_plasma_rifle", shotgun: "hero/hero_weapon_trench_shotgun", sniper: "hero/hero_weapon_bolt_sniper", dart: "hero/hero_weapon_dartgun" };
 
 // The diver holding the Gun of the Day (menu pose), else the first idle frame, as a scaled CSS sprite (blank until the sheet loads).
@@ -66,11 +72,11 @@ function heroFrame(weapon) {
   return d;
 }
 
-function gunCard(weapon = "dart") {
+function gunCard(weapon = "dart", firstDive = false) {
   const card = h("div", "dl-brief-gun"), src = getSheet(GUN_SPRITE[weapon])?.img?.src;
   if (src) { const i = h("img"); i.src = src; i.alt = ""; card.appendChild(i); }
   const t = h("div");
-  t.append(h("span", "", "GUN OF THE DAY"), h("b", "", WEAPON_NAMES[weapon] ?? WEAPON_NAMES.dart), h("span", "", GUN_LINE[weapon] ?? GUN_LINE.dart));
+  t.append(h("span", "", "GUN OF THE DAY"), h("b", "", WEAPON_NAMES[weapon] ?? WEAPON_NAMES.dart), h("span", "", gunLine(weapon, { firstDive })));
   card.appendChild(t);
   return card;
 }
@@ -112,7 +118,7 @@ export function showBriefing(root, day, onDive, { firstDive = false } = {}) {
     open.addEventListener("click", () => { open.remove(); file.append(tiles, reels); });
     file.appendChild(open);
   } else file.append(tiles, reels);
-  box.append(h("div", "dl-title", `DIVE #${diveNumber(day.key)}`), vs, h("div", "dl-title", STRAIN_NAMES[strain]), file, gunCard(day.weapon), btn);
+  box.append(h("div", "dl-title", `DIVE #${diveNumber(day.key)}`), vs, h("div", "dl-title", STRAIN_NAMES[strain]), file, gunCard(day.weapon, firstDive), btn);
   root.appendChild(box);
   return { destroy: () => box.remove() };
 }
