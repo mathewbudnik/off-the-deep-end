@@ -242,7 +242,7 @@ function sync() {
     const reroll = { left: game.rerolls, onReroll: () => { game.reroll(); shown = null; sync(); } }; // shown = null: redraw the reel screen
     screen = showReel(ui, { offers: game.reelOffers, owned: game.owned, title: `TIER ${game.world.tier} CLEAR`, reroll, ...reelOpts(game.reelOffers, game.rerolls) },(id) => { game.takeReel(id); flashHero(); sync(); });
   } else if (shown === "pick") {
-    screen = showReel(ui, { offers: game.world.pendingPick.offers, owned: game.owned, title: game.world.pendingPick.source === "event" ? "BONUS PICK" : "SUPPLY POD", ...reelOpts(game.world.pendingPick.offers) },(id) => { game.takePick(id); flashHero(); sync(); });
+    screen = showReel(ui, { offers: game.world.pendingPick.offers, owned: game.owned, title: game.world.pendingPick.source === "event" ? "BONUS PICK" : "SUPPLY POD", ...reelOpts(game.world.pendingPick.offers), ...(tutorial && { autoPick: false, holdMs: 1500 }) },(id) => { game.takePick(id); flashHero(); sync(); });
     if (tutorial) ui.querySelector(".dl-draft").style.paddingBottom = "230px"; // Vey's strip sits over the lower cards here: leave room to scroll the last one clear of it
   } else if (shown === "reward") {
     screen = showReel(ui, { offers: game.rewardOffers, owned: game.owned, title: "BOSS DOWN", ...reelOpts(game.rewardOffers) },(id) => { game.takeReward(id); flashHero(); sync(); });

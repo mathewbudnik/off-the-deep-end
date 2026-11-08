@@ -248,15 +248,18 @@ export function h(tag, cls, text) {
 export const PULSE_MS = 5000;
 export const AUTO_MS = 8000;
 export const LONG_PRESS_MS = 450;
+// A tap may choose once the cards are revealed and holdMs has passed since (holdMs 0: at once).
+export const canChoose = ({ revealing, sinceReveal, holdMs }) => !revealing && sinceReveal >= holdMs;
 
 // One reel for every pick (opening draft, between floors, endless reward). Cards spin, lock left to right, one tap picks.
 // The middle card pulses PULSE_MS after the last lock and is auto-picked at AUTO_MS (unless autoPick is false: the opening draft must not spend the day's attempt without a tap).
 // With no offers: one Continue button. `reroll` ({ left, onReroll }) adds a reroll button (between-floor reels only).
-// `layers: false` leaves the element-against-layer stat line off (a new player); `note` is a one-time line under the title, never on a card; `vNote: false` leaves Dr. V's card note off (the intro).
-export function showReel(root, { offers, owned, title, labels, autoPick = true, reroll = null, layers = true, note = null, vNote = true }, onPick) {
+// `layers: false` leaves the element-against-layer stat line off (a new player); `note` is a one-time line under the title, never on a card; `vNote: false` leaves Dr. V's card note off (the intro); `holdMs` keeps a tap from choosing until that long after the reveal (long-press to read still works).
+export function showReel(root, { offers, owned, title, labels, autoPick = true, reroll = null, layers = true, note = null, vNote = true, holdMs = 0 }, onPick) {
   ensureStyle();
   let done = false;
   let revealing = offers.length > 0 && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  let revealedAt = Date.now();
   let reelTimer = null, pressTimer = null, pressed = false, tip = null;
   const timers = [], autoTimers = [];
   let armed = false;
@@ -330,7 +333,7 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true, 
   // A pick lands: the card is stamped, the others slide away and Dr. V reacts, then the pick goes through PICK_MS later.
   // With reduced motion it goes through at once.
   function choose(id) {
-    if (done || revealing) return;
+    if (done || !canChoose({ revealing, sinceReveal: Date.now() - revealedAt, holdMs })) return;
     if (globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { destroy(); onPick(id); return; }
     done = true;
     clearTimeout(pressTimer); clearInterval(reelTimer); disarmAuto();
@@ -417,6 +420,7 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true, 
         if (i === cards.length - 1) {
           clearInterval(reelTimer);
           revealing = false;
+          revealedAt = Date.now();
           armAuto();
         }
       }, DRAFT_LOCK_MS[Math.min(i, DRAFT_LOCK_MS.length - 1)]));

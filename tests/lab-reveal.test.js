@@ -5,7 +5,7 @@ import { counterIds } from "../src/offers.js";
 import { getAugment, AUGMENTS } from "../src/augments.js";
 import { AUGMENT_COPY } from "../src/ui/augment-copy.js";
 import { createMusic } from "../src/audio.js";
-import { TERMINAL_CSS, showReel, DRAFT_LABELS, DRAFT_LOCK_MS, REEL_TICK_MS, PULSE_MS, AUTO_MS, PICK_MS, DR_V_NOTES, drVNote } from "../src/ui/lab.js";
+import { TERMINAL_CSS, showReel, DRAFT_LABELS, DRAFT_LOCK_MS, REEL_TICK_MS, PULSE_MS, AUTO_MS, LONG_PRESS_MS, PICK_MS, DR_V_NOTES, drVNote } from "../src/ui/lab.js";
 import { ELEMENT_COLOUR } from "../src/render/palette.js";
 import { AUGMENT_ELEMENT_MAP } from "../src/elements.js";
 
@@ -98,7 +98,7 @@ function setup(t, reducedMotion = false, custom = {}) {
   t.mock.method(music, "playReelTick", (progress, locked = false) => cues.push({ at: Date.now(), kind: locked ? "tick-lock" : "tick", progress }));
   t.mock.method(music, "playReelLock", (index) => cues.push({ at: Date.now(), kind: "lock", index }));
   const offers = custom.offers ?? day.draft;
-  const view = showReel(root, { offers, owned: custom.owned ?? new Map(), title: custom.title ?? "Pick your starter", labels: "labels" in custom ? custom.labels : DRAFT_LABELS, autoPick: custom.autoPick, dayKey: custom.dayKey, reroll: custom.reroll }, (id) => releases.push(id));
+  const view = showReel(root, { offers, owned: custom.owned ?? new Map(), title: custom.title ?? "Pick your starter", labels: "labels" in custom ? custom.labels : DRAFT_LABELS, autoPick: custom.autoPick, dayKey: custom.dayKey, reroll: custom.reroll, holdMs: custom.holdMs }, (id) => releases.push(id));
   t.after(() => view.destroy());
   return {
     root, cards: root.querySelectorAll(".dl-card"), offers, day, originalDay, releases, pending, scheduled, cues, view,
@@ -368,6 +368,23 @@ test("the opening draft (autoPick false) pulses but never auto-picks", (t) => {
   lab.advance(AUTO_MS * 3);
   assert.ok(lab.cards[1].classList.contains("pulse"));
   assert.equal(lab.releases.length, 0);
+  event(lab.cards[1], "click", { detail: 1 });
+  lab.advance(PICK_MS);
+  assert.deepEqual(lab.releases, [lab.day.draft[1]]);
+});
+
+test("holdMs: a tap cannot choose until holdMs after the reveal; a long-press reads at once", (t) => {
+  const lab = setup(t, false, { autoPick: false, holdMs: 1500 });
+  ready(lab);
+  event(lab.cards[0], "click", { detail: 1 });
+  lab.advance(PICK_MS);
+  assert.deepEqual(lab.releases, []);
+  event(lab.cards[0], "pointerdown", { pointerType: "touch" });
+  lab.advance(LONG_PRESS_MS);
+  assert.ok(lab.root.querySelector(".dl-tip"));
+  event(lab.cards[0], "pointerup", { pointerType: "touch" });
+  event(lab.cards[0], "click", { detail: 1 }); // the click that ends a long-press is swallowed
+  lab.advance(1500);
   event(lab.cards[1], "click", { detail: 1 });
   lab.advance(PICK_MS);
   assert.deepEqual(lab.releases, [lab.day.draft[1]]);
