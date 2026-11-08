@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createGame } from "../src/game.js";
 import { createStorage } from "../src/storage.js";
 import { ARENA, VIEW } from "../src/world.js";
-import { BEATS, VEY_LINES, DESCENT_S, DOOR_S, DOOR_AT, HORDE_MAX_S, HORDE_STAGE1_S, HORDE_STAGE2_S, SWARM_WAVE_S, TRYIT_N, TRYIT_MIN_S, TRYIT_MAX_S, HEARTS_FLOOR_HORDE, TUTORIAL_KEY, noteFor, startTutorial, taughtHint, tutorialAfterStep, tutorialTick } from "../src/tutorial.js";
+import { BEATS, VEY_LINES, DESCENT_S, DOOR_S, DOOR_AT, VENT_DX, HORDE_MAX_S, HORDE_STAGE1_S, HORDE_STAGE2_S, SWARM_WAVE_S, TRYIT_N, TRYIT_MIN_S, TRYIT_MAX_S, HEARTS_FLOOR_HORDE, TUTORIAL_KEY, noteFor, startTutorial, taughtHint, tutorialAfterStep, tutorialTick } from "../src/tutorial.js";
 
 const DT = 1 / 30;
 const idle = { mx: 0, my: 0, dash: false };
@@ -256,10 +256,10 @@ test("stage-2 waves spawn at the side vents as well as the door", () => {
   const s = begin2(), w = s.game.world;
   let before;
   while (s.tut.beat === "horde") { before = new Set(w.enemies.map((e) => e.id)); s.tut = tutorialTick(s.tut, s.game, DT); if (s.tut.beat === "horde") s.game.step(DT, idle); }
-  const vy = DOOR_AT.y + 120; // the first wave landed on the tick that opened stage 2
+  const vy = DOOR_AT.y + 60; // the first wave landed on the tick that opened stage 2
   const fresh = w.enemies.filter((e) => !before.has(e.id));
-  assert.ok(fresh.some((e) => Math.abs(e.x - 20) <= 5 && Math.abs(e.y - vy) <= 60), "left vent");
-  assert.ok(fresh.some((e) => Math.abs(e.x - (ARENA.w - 20)) <= 5 && Math.abs(e.y - vy) <= 60), "right vent");
+  assert.ok(fresh.some((e) => Math.abs(e.x - (DOOR_AT.x - VENT_DX)) <= 5 && Math.abs(e.y - vy) <= 60), "left vent");
+  assert.ok(fresh.some((e) => Math.abs(e.x - (DOOR_AT.x + VENT_DX)) <= 5 && Math.abs(e.y - vy) <= 60), "right vent");
   assert.ok(fresh.some((e) => Math.abs(e.y - DOOR_AT.y) <= 1), "door");
 });
 

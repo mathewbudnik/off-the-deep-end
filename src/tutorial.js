@@ -15,6 +15,8 @@ export const BEATS = ["swim", "enemy", "dash", "hearts", "pod", "pick", "tryit",
 export const DESCENT_S = 2.5, DOOR_S = 3, TRYIT_N = 3, TRYIT_MIN_S = 5, TRYIT_MAX_S = 12, HORDE_STAGE1_S = 8, HORDE_STAGE2_S = 23, HORDE_MAX_S = 35, SWARM_WAVE_S = 3;
 export const HEARTS_FLOOR_HORDE = 3; // through horde and swarm you can't lose more than about half the suit until the ring
 export const DOOR_AT = { x: ARENA.w / 2, y: 300 };
+export const VENT_DX = 90; // the side vents sit this far either side of the door: inside the phone view
+const VENTS = [{ side: "left", x: DOOR_AT.x - VENT_DX, y: DOOR_AT.y + 60 }, { side: "right", x: DOOR_AT.x + VENT_DX, y: DOOR_AT.y + 60 }];
 const SWIM_PX = 40, HEARTS_S = 4, MIN_HEARTS = 2, RING_N = 16, RING_R = 120, TRYIT_HP_MULT = 7;
 
 export const VEY_LINES = {
@@ -61,7 +63,7 @@ function dropPod(game) {
 
 // Wave k of the swarm: 3 + k from the door and 1 + k from each side vent, faster and sturdier each time.
 function swarmWave(w, tut) {
-  const k = tut.waves, sources = [[DOOR_AT.x, DOOR_AT.y, 3 + k], [20, DOOR_AT.y + 120, 1 + k], [ARENA.w - 20, DOOR_AT.y + 120, 1 + k]];
+  const k = tut.waves, sources = [[DOOR_AT.x, DOOR_AT.y, 3 + k], ...VENTS.map((v) => [v.x, v.y, 1 + k])];
   let n = 0;
   for (const [x, y, count] of sources) {
     for (let i = 0; i < count; i++) {
@@ -154,7 +156,7 @@ export function tutorialTick(tut, game, dt) {
       tut.hordeT += dt; // keeps counting across the three stages
       if (tut.beat === "horde" && tut.hordeT >= HORDE_STAGE1_S) { // stage 2: the side vents open
         tut = { ...tut, beat: "swarm", t: 0 };
-        for (const side of ["left", "right"]) w.events.pod.push({ kind: "breach", side, x: side === "left" ? 20 : ARENA.w - 20, y: DOOR_AT.y + 120 });
+        for (const v of VENTS) w.events.pod.push({ kind: "breach", ...v });
       }
       if (tut.beat === "swarm") {
         while (tut.hordeT >= HORDE_STAGE1_S + tut.waves * SWARM_WAVE_S && tut.hordeT < HORDE_MAX_S) tut = swarmWave(w, tut);
