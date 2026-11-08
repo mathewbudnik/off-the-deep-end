@@ -71,33 +71,58 @@
         await send(name, canvas);
       }
 
-      // 1. Initial frames (0 - 1300ms) covering approach, carrier thunk arrival, and idle await
-      for (let i = 0; i < 18; i++) {
-        await new Promise(r => setTimeout(r, 70));
+      // 1. Initial frames: wait until arrival finishes and machine enters "await"
+      while (screen.state().phase !== "await") {
+        await new Promise(r => setTimeout(r, 60));
+        await grab();
+      }
+
+      // Settle in await state
+      for (let i = 0; i < 6; i++) {
+        await new Promise(r => setTimeout(r, 60));
         await grab();
       }
 
       // 2. Trigger dispense handle pull
       screen.pull();
 
-      // 3. Wait for release and burst until choose phase
+      // 3. Wait for release and burst until choose phase (captures unboxing & items popping out forward)
       while (screen.state().phase !== "choose") {
         await new Promise(r => setTimeout(r, 50));
         await grab();
       }
 
-      // Idle in choose phase to let augments float in windows
+      // 4. Idle in choose phase to let 3 popped-out pedestals float with 1, 2, 3 badges
       for (let i = 0; i < 10; i++) {
         await new Promise(r => setTimeout(r, 60));
         await grab();
       }
 
-      // 4. Inspect middle offer
-      screen.inspect(1);
+      // 5. Inspect left offer (item 0 at x = 74): blimps up to y = 236, slip slides out
+      screen.inspect(0);
+      for (let i = 0; i < 14; i++) {
+        await new Promise(r => setTimeout(r, 60));
+        await grab();
+      }
 
-      // 5. Capture prescription slip sliding out and DOSE inspect pose (~1200ms)
+      // 6. Inspect middle offer (item 1 at x = 112.5): blimps up, item 0 returns to baseline!
+      screen.inspect(1);
+      for (let i = 0; i < 14; i++) {
+        await new Promise(r => setTimeout(r, 60));
+        await grab();
+      }
+
+      // 7. Inspect right offer (item 2 at x = 151): blimps up, item 1 returns to baseline!
+      screen.inspect(2);
+      for (let i = 0; i < 14; i++) {
+        await new Promise(r => setTimeout(r, 60));
+        await grab();
+      }
+
+      // 8. Trigger FLUSH pull (beaded chain pull & suck-up)
+      screen.flush();
       for (let i = 0; i < 18; i++) {
-        await new Promise(r => setTimeout(r, 70));
+        await new Promise(r => setTimeout(r, 60));
         await grab();
       }
 

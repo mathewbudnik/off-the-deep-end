@@ -12,7 +12,7 @@ import { cardLine, AUGMENT_COPY } from "./augment-copy.js";
 import { getSheet } from "../render/assets.js";
 
 export const ART_W = 225, ART_H = 400;
-const CRADLES = [85, 112.5, 139], FLOOR_Y = 274, PORT_Y = 234, RISE_Y = 205, SINK_Y = 230, MANIFOLD_Y = 160, TUBE_X = 210;
+const CRADLES = [85, 112.5, 139], SELECTION_XS = [74, 112.5, 151], FLOOR_Y = 274, PORT_Y = 234, RISE_Y = 205, SINK_Y = 230, MANIFOLD_Y = 160, TUBE_X = 210;
 const GLASS = { x: 72, y: 232, w: 81, h: 48 }, INSPECT = { x: 112.5, y: 190 }, HEAD = { x: 112.5, y: 140 }, PIVOT = { x: 168, y: 142 };
 const HANDLE = { x: 184, top: 260, travel: 36 }, FLUSH = { x: 12, y: 326, w: 54, h: 46 }, ARM = [36, 36];
 const PULL_RATIO = 0.9, MS_PER_CHAR = 40, GLITCH_GAP = [0, 5000, 2200];
@@ -186,7 +186,8 @@ export function showDispensary(root, opts, onPick) {
     if (coverOpen) setFace("suspicious", 900);
   }
   function flush() {
-    refills--; flushes++; coverOpen = false; selected = -1;
+    if (refills <= 0) return;
+    refills--; flushes++; coverOpen = false; selected = -1; cord = 1;
     play("cord", 0); play("tink", 120); play("suck", 150); play("whoosh", 260); buzz(HAPTICS.flush);
     recoilAt = performance.now(); if (!say(flushes >= 3 ? "flush3" : "flush")) setFace("suspicious", 900);
     flushing = { at: performance.now() };
@@ -198,6 +199,7 @@ export function showDispensary(root, opts, onPick) {
     load(list);
     pressure = 0; cracked = 0; lightTier = null; containerTier = plan.startTier; shards = []; sparks = []; ring = null;
     handle = 0; locked = false; idleSaid = false; lastInput = performance.now();
+    selected = -1; selectedAt = 0;
     startPhase("arrival", arrivalBeats(pace, carriers.length));
   }
   function boop() {
@@ -210,12 +212,21 @@ export function showDispensary(root, opts, onPick) {
   const inBox = (p, x, y, w, h) => p.x >= x && p.x < x + w && p.y >= y && p.y < y + h;
   const headAt = () => ({ x: HEAD.x + headPose.dx, y: HEAD.y + headPose.dy });
   const itemAt = (p) => {
+    if (phase !== "choose") return -1;
     const hasFront = !!getSheet("dose/front");
-    const inspectY = hasFront ? 248 : INSPECT.y;
-    if (selected >= 0 && Math.abs(p.x - INSPECT.x) < 24 && Math.abs(p.y - inspectY) < 24) return selected;
-    if (p.y < (hasFront ? 228 : RISE_Y - 26) || p.y > FLOOR_Y + 8) return -1;
-    const xs = pod ? CRADLES : carriers; let best = -1; xs.forEach((x, i) => { if (Math.abs(p.x - x) < 30) best = i; });
-    return best < offers.length ? best : -1;
+    if (!hasFront) {
+      if (selected >= 0 && Math.abs(p.x - INSPECT.x) < 24 && Math.abs(p.y - INSPECT.y) < 24) return selected;
+      if (p.y < RISE_Y - 26 || p.y > FLOOR_Y + 8) return -1;
+      const xs = pod ? CRADLES : carriers; let best = -1; xs.forEach((x, i) => { if (Math.abs(p.x - x) < 30) best = i; });
+      return best < offers.length ? best : -1;
+    }
+    const xs = pod ? [112.5] : SELECTION_XS;
+    for (let i = 0; i < offers.length; i++) {
+      const x = xs[i], y = i === selected ? 236 : 246;
+      if (Math.abs(p.x - x) <= 20 && Math.abs(p.y - y) <= 24) return i;
+    }
+    if (selected >= 0 && inBox(p, 24, 285, 142, 46)) return selected; // tap slip to take selected
+    return -1;
   };
   function onDown(e) {
     e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }
@@ -228,7 +239,18 @@ export function showDispensary(root, opts, onPick) {
     if (Math.abs(p.x - h.x) < 38 && Math.abs(p.y - h.y) < 22) { boop(); return; }
     if (inBox(p, 84, 380, 56, 20)) { pill.v = (p.x < pill.x ? 1 : -1) * 0.12; play("tink", 0); return; }
     if ((phase === "await" || phase === "build") && inBox(p, HANDLE.x - 30, HANDLE.top - 10, 60, HANDLE.travel + 70)) { drag = { kind: "handle", y0: p.y - handle * HANDLE.travel / PULL_RATIO, t0: now, moved: false, vy: 0, py: p.y, pt: now }; return; }
-    if (inBox(p, FLUSH.x, FLUSH.y, FLUSH.w, FLUSH.h)) { if (coverOpen && phase === "choose") drag = { kind: "cord", y0: p.y, moved: false }; else toggleCover(); return; }
+    const hasFront = !!getSheet("dose/front");
+    if (hasFront && phase === "choose" && inBox(p, 10, 320, 52, 76)) {
+      if (refills > 0) {
+        drag = { kind: "cord", y0: p.y, t0: now, moved: false };
+        play("detent", 0, 1);
+        buzz(HAPTICS.tick);
+      } else {
+        play("servo", 0, 0.05); setFace("worried", 700);
+      }
+      return;
+    }
+    if (!hasFront && inBox(p, FLUSH.x, FLUSH.y, FLUSH.w, FLUSH.h)) { if (coverOpen && phase === "choose") drag = { kind: "cord", y0: p.y, t0: now, moved: false }; else toggleCover(); return; }
     if (phase === "choose") {
       const i = itemAt(p);
       if (i < 0) return;
@@ -252,7 +274,7 @@ export function showDispensary(root, opts, onPick) {
       handle = Math.max(0, raw < 0.8 ? raw : 0.8 + (raw - 0.8) * 0.5); // stiffer near the bottom, then it snaps home
       if (raw >= 1) lockHandle();
     }
-    if (drag.kind === "cord") { cord = clamp01((p.y - drag.y0) / 30); if (Math.abs(p.y - drag.y0) > 3) drag.moved = true; }
+    if (drag.kind === "cord") { cord = clamp01((p.y - drag.y0) / 22); if (Math.abs(p.y - drag.y0) > 3) drag.moved = true; }
   }
   function onUp(e) {
     const now = performance.now(), d = drag; drag = null; down = false;
@@ -262,8 +284,15 @@ export function showDispensary(root, opts, onPick) {
       const flick = d.vy > 0.35, tap = !d.moved && now - d.t0 < 300;
       if (!P.hold && phase === "await" && (flick || tap)) autoPull = true; // tap paces: a flick or a tap is a full pull
     }
-    if (d.kind === "cord") { if (cord >= 0.75) flush(); else if (!d.moved) toggleCover(); } // a plain tap closes the cover
-    if (d.kind === "item") { const p = e ? toArt(e) : finger; if (p.y - d.y0 > 20 || Math.abs(p.y - d.y0) < 4) take(selected); }
+    if (d.kind === "cord") {
+      if (cord >= 0.35 || (!d.moved && now - d.t0 < 350)) {
+        cord = 1;
+        flush();
+      } else if (!getSheet("dose/front") && !d.moved) {
+        toggleCover();
+      }
+    }
+    if (d.kind === "item") { const p = e ? toArt(e) : finger; if (p.y - d.y0 > 15 || Math.abs(p.y - d.y0) < 6) take(selected); }
   }
   cv.addEventListener("pointerdown", onDown); cv.addEventListener("pointermove", onMove);
   addEventListener("pointerup", onUp); addEventListener("pointercancel", onUp);
@@ -328,7 +357,12 @@ export function showDispensary(root, opts, onPick) {
     let pose = "rest", tdx = 0, tdy = 0, tilt = 0;
     if (alarm) { pose = "alarm"; tdy = -3; }
     else if (leaving && now - leaving.at > 250) { pose = "wave"; tdy = -1; }
-    else if (selected >= 0 && phase !== "leaving") { pose = "hold"; tdx = 2; tdy = 2; tilt = 0.06; }
+    else if (selected >= 0 && phase !== "leaving") {
+      pose = "hold";
+      tdx = selected === 0 ? -1.5 : selected === 2 ? 1.5 : 0;
+      tdy = 2;
+      tilt = selected === 0 ? -0.04 : selected === 2 ? 0.04 : 0;
+    }
     else if (coverOpen || flushing) { pose = "point"; tdx = -1; tilt = -0.05; }
     else if (idle > 10000) { pose = "rest"; tdy = 2; tilt = -0.07; }
     else if (idle > 6000) { pose = "tap"; tdx = 1; tdy = 1; }
@@ -340,7 +374,8 @@ export function showDispensary(root, opts, onPick) {
     const k = Math.min(1, dt / 90);
     headPose.dx = lerp(headPose.dx, tdx, k); headPose.dy = lerp(headPose.dy, tdy + recoil, k); headPose.tilt = lerp(headPose.tilt, tilt, k);
     const tapY = Math.floor(now / 120) % 4 < 1 ? 172 : 164;
-    const target = { rest: [186, 84], alarm: [204, 120], wave: [186 + Math.sin(now / 110) * 12, 62], hold: [INSPECT.x + 6, INSPECT.y - 20], point: [150, 150], tap: [150, tapY] }[pose];
+    const selX = selected >= 0 ? (pod ? 112.5 : SELECTION_XS[selected]) : 112.5;
+    const target = { rest: [186, 84], alarm: [204, 120], wave: [186 + Math.sin(now / 110) * 12, 62], hold: [selX + 4, 215], point: [150, 150], tap: [150, tapY] }[pose];
     const ka = Math.min(1, dt / (pose === "tap" ? 40 : 120));
     tong.x = lerp(tong.x, target[0], ka); tong.y = lerp(tong.y, target[1], ka);
     const reach = leaving || drag?.kind === "item" || drag?.kind === "handle" || drag?.kind === "cord" || (down && finger && finger.y > 280);
@@ -387,10 +422,11 @@ export function showDispensary(root, opts, onPick) {
     if (tier === "mythic" && inRelease && passed("vault_alarm", t) && !passed("rise", t)) alpha(0.45, () => R(-4, -4, ART_W + 8, ART_H + 8, INK)); // the room dims for the vault
     drawWindow(now, t, frozen, inRelease);
     if (!hasFront) drawArm();
+    if (hasFront && inRelease) drawSelections(now, t);
     drawRail(now);
     drawThumbZone(now);
     drawFx(now);
-    if (leaving) drawItem(leaving.i, now, t);
+    if (leaving && !hasFront) drawItem(leaving.i, now, t);
     drawGlove(now);
     if (depth >= 5 && !reduceFx) alpha(0.07, () => { const x = ((now / 3200) % 1) * 420 - 120; g.fillStyle = "#FF4058"; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 60, 0); g.lineTo(x - 40, 400); g.lineTo(x - 100, 400); g.fill(); }); // the siren sweeps past
     g.restore();
@@ -416,7 +452,7 @@ export function showDispensary(root, opts, onPick) {
       T(line.slice(0, n), 112.5, 68, px, PEACH);
     } else {
       const hint = phase === "await" || (phase === "build" && !holding) ? (P.hold ? "PULL THE HANDLE AND HOLD" : "FLICK THE HANDLE")
-        : phase === "choose" ? (selected < 0 ? "TAP AN ITEM TO INSPECT" : "SWIPE IT DOWN TO TAKE IT") : "";
+        : phase === "choose" ? (selected < 0 ? "TAP AN ITEM TO INSPECT" : "TAP AGAIN OR PULL DOWN TO TAKE") : "";
       if (hint) {
         T(hint, 112.5, 68, 9, PEACH_LO);
       } else {
@@ -470,7 +506,7 @@ export function showDispensary(root, opts, onPick) {
       T(line.slice(0, n), 86, 131, px, PEACH);
     } else {
       const hint = phase === "await" || (phase === "build" && !holding) ? (P.hold ? "PULL THE HANDLE AND HOLD" : "FLICK THE HANDLE")
-        : phase === "choose" ? (selected < 0 ? "TAP AN ITEM TO INSPECT" : "SWIPE IT DOWN TO TAKE IT") : "";
+        : phase === "choose" ? (selected < 0 ? "TAP AN ITEM TO INSPECT" : "TAP AGAIN OR PULL DOWN TO TAKE") : "";
       if (hint) T(hint, 86, 131, 9, PEACH_LO);
     }
     // the window frame, label rail plate and thumb-zone plate
@@ -643,7 +679,7 @@ export function showDispensary(root, opts, onPick) {
     const sucked = flushing ? clamp01((now - flushing.at) / 260) : 0;
     if (!burstDone && phase !== "approach") carriers.forEach((x, i) => drawCarrier(x, i, now, t, frozen));
     if (burstDone && !pod && sucked < 1) carriers.forEach((x) => drawContainer(x, now, t, sucked));
-    if (inRelease && (passed("rise", t) || phase !== "release")) offers.forEach((o, i) => { if (!leaving || i !== leaving.i) drawItem(i, now, t); });
+    if (!hasFront && inRelease && (passed("rise", t) || phase !== "release")) offers.forEach((o, i) => { if (!leaving || i !== leaving.i) drawItem(i, now, t); });
     g.restore();
     if (phase === "choose" && !hasFront) offers.forEach((o, i) => { const x = pod ? CRADLES[i] : carriers[i]; T(getAugment(o.id).name.slice(0, 13).toUpperCase(), x, FLOOR_Y + 8, 7, i === selected ? CREAM : CREAM_SH); });
     if (!hasFront) {
@@ -781,11 +817,11 @@ export function showDispensary(root, opts, onPick) {
     let y = from + (riseY - from) * rise + (phase === "choose" && !reducedMotion ? Math.round(Math.sin(now / 400 + i) * 1.5) : 0);
     if (selected >= 0) {
       const k = easeOut(clamp01((now - selectedAt) / 240));
-      if (i === selected) { x = lerp(x, INSPECT.x, k); y = lerp(y, inspectY, k); } else y = lerp(y, sinkY, k);
+      if (i === selected) y = lerp(y, inspectY, k); else y = lerp(y, sinkY, k);
     }
     if (leaving) {
       const k = clamp01((now - leaving.at) / 450);
-      if (i === leaving.i) { x = lerp(INSPECT.x, glove.x, easeOut(k)); y = lerp(inspectY, glove.y - 18, easeOut(k)); } // held up in the fist
+      if (i === leaving.i) { x = lerp(x, glove.x, easeOut(k)); y = lerp(inspectY, glove.y - 18, easeOut(k)); }
       else { y = lerp(y, PORT_Y - 10, easeOut(k)); if (k >= 1) return; }
     }
     if (flushing) { const k = clamp01((now - flushing.at) / 360); y = lerp(y, PORT_Y - 12, easeOut(k)); if (k >= 1) return; }
@@ -801,6 +837,98 @@ export function showDispensary(root, opts, onPick) {
     const sh = getSheet(`icons/icon_${o.id}`);
     if (sh?.img) g.drawImage(sh.img, 0, 0, sh.frameW, sh.frameH, Math.round(x - 16), Math.round(y - 16), 32, 32);
     else { R(x - 12, y - 12, 24, 24, col); T(getAugment(o.id).name.slice(0, 3), x, y + 3, 10, INK); }
+  }
+
+  // Popped-out foreground items (DX-07): 36x36 pedestals, 32x32 crisp icons, 1/2/3 badges, and tactile selection blimp.
+  function drawSelections(now, t) {
+    if (phase === "release" && !passed("rise", t)) return;
+    const riseProg = phase === "release" ? progress("rise", t) : 1;
+    const riseK = easeOut(riseProg);
+    const xs = pod ? [112.5] : SELECTION_XS;
+    const sucked = flushing ? clamp01((now - flushing.at) / 360) : 0;
+
+    offers.forEach((o, i) => {
+      if (leaving && i !== leaving.i) return;
+      const col = CLASS_COLOR[o.tier];
+      const startX = pod ? CRADLES[1] : carriers[i];
+      let x = lerp(startX, xs[i], riseK);
+      const isSelected = i === selected;
+
+      let baseY = 246;
+      if (isSelected) {
+        const sk = easeOut(clamp01((now - selectedAt) / 160));
+        baseY = lerp(246, 236, sk);
+      } else if (selected >= 0) {
+        const sk = easeOut(clamp01((now - selectedAt) / 160));
+        baseY = lerp(236, 246, sk);
+      }
+      const hover = (phase === "choose" && !reducedMotion) ? Math.round(Math.sin(now / 450 + i * 2) * 1) : 0;
+      let y = lerp(FLOOR_Y - 8, baseY, riseK) + hover;
+
+      if (leaving && i === leaving.i) {
+        const k = clamp01((now - leaving.at) / 450);
+        x = lerp(xs[i], glove.x, easeOut(k));
+        y = lerp(236, glove.y - 18, easeOut(k));
+      }
+
+      if (flushing) {
+        y = lerp(y, PORT_Y - 20, easeOut(sucked));
+        if (sucked >= 1) return;
+      }
+
+      // Uplight beam from counter
+      alpha((isSelected ? 0.35 : 0.15) * riseK, () => {
+        R(x - 12, y + 16, 24, Math.max(0, 274 - (y + 16)), col);
+        R(x - 4, y + 16, 8, Math.max(0, 274 - (y + 16)), CREAM);
+      });
+
+      // Pedestal housing (36x36)
+      RR(x - 18, y - 18, 36, 36, 3, INK);
+      RR(x - 17, y - 17, 34, 34, 2, isSelected ? col : STEEL_HI);
+      R(x - 16, y - 17, 32, 1, isSelected ? CREAM : STEEL_LT);
+      R(x - 16, y + 16, 32, 1, VOID);
+      R(x - 16, y - 16, 32, 32, VOID);
+
+      // Selected active border & energy glow
+      if (isSelected) {
+        alpha(0.22 + 0.1 * Math.sin(now / 150), () => R(x - 15, y - 15, 30, 30, col));
+        R(x - 16, y - 16, 3, 1, BRASS_HI); R(x - 16, y - 16, 1, 3, BRASS_HI);
+        R(x + 13, y - 16, 3, 1, BRASS_HI); R(x + 15, y - 16, 1, 3, BRASS_HI);
+        R(x - 16, y + 15, 3, 1, BRASS_HI); R(x - 16, y + 13, 1, 3, BRASS_HI);
+        R(x + 13, y + 15, 3, 1, BRASS_HI); R(x + 15, y + 13, 1, 3, BRASS_HI);
+      } else {
+        alpha(0.08, () => R(x - 15, y - 15, 30, 30, col));
+      }
+
+      // 32x32 crisp icon
+      const sh = getSheet(`icons/icon_${o.id}`);
+      if (sh?.img) {
+        g.drawImage(sh.img, 0, 0, sh.frameW, sh.frameH, Math.round(x - 16), Math.round(y - 16), 32, 32);
+      } else {
+        R(x - 12, y - 12, 24, 24, col);
+        T(getAugment(o.id).name.slice(0, 3), x, y + 3, 10, INK);
+      }
+
+      // 1, 2, 3 Badges
+      if (riseK > 0.4 && !leaving) {
+        const badgeY = y - 25;
+        if (isSelected) {
+          RR(x - 11, badgeY - 1, 22, 10, 2, BRASS);
+          R(x - 11, badgeY - 1, 22, 1, BRASS_HI);
+          T(String(i + 1), x, badgeY + 7, 9, INK);
+        } else {
+          RR(x - 9, badgeY, 18, 8, 2, PANEL);
+          R(x - 9, badgeY, 18, 1, STEEL_HI);
+          T(String(i + 1), x, badgeY + 6, 8, CREAM_SH);
+        }
+      }
+
+      // Legible short name label below pedestal
+      if (riseK > 0.6 && !leaving) {
+        const name = getAugment(o.id).name.slice(0, 8).toUpperCase();
+        T(name, x, y + 26, 7, isSelected ? CREAM : CREAM_SH);
+      }
+    });
   }
 
   function wrap(text, maxW, font) {
@@ -825,41 +953,56 @@ export function showDispensary(root, opts, onPick) {
     const badgeW = 28, badgeX = rx + rw - badgeW - 3;
     g.strokeStyle = col; g.lineWidth = 1; g.strokeRect(badgeX + 0.5, 287.5, badgeW, 9); T(`BSL-${CLASS_OF[o.tier]}`, badgeX + badgeW / 2, 295, 8, INK);
     wrap(cardLine(o.id, 0), rw - 10, FONT(8)).slice(0, 2).forEach((l, k) => T(l, rx + 4, 303 + k * 7, 8, CREAM_DK, "left"));
-    RR(rx + 4, 316, Math.min(86, rw - 50), 9, 2, PINK); T(SMALL_PRINT, rx + 4 + Math.min(86, rw - 50) / 2, 323, 7, INK);
-    let vey = (AUGMENT_COPY[o.id]?.flavor ?? "").toLowerCase();
-    g.font = FONT(7); while (vey && g.measureText(vey).width > 48) vey = vey.slice(0, -2).trimEnd() + "…"; // Vey's scrawl, cut to the margin
-    if (vey) T(vey, rx + rw - 3, 323, 7, BRASS_DK, "right");
+    RR(rx + 4, 316, Math.min(80, rw - 50), 9, 2, PINK); T(SMALL_PRINT, rx + 4 + Math.min(80, rw - 50) / 2, 323, 7, INK);
+    // Explicit TAKE action pill button
+    RR(rx + rw - 34, 316, 31, 9, 2, BRASS);
+    R(rx + rw - 34, 316, 31, 1, BRASS_HI);
+    T("TAKE", rx + rw - 18, 323, 8, INK);
     g.restore();
   }
 
-  // The thumb zone (DX-08): FLUSH with its cover, cord and refill lamps; the release handle; the loose pill.
+  // The thumb zone (DX-08): FLUSH with authentic beaded pull chain and brass pull ring; release handle; pill tray.
   function drawThumbZone(now) {
     const hasFront = !!getSheet("dose/front");
     const { x, y, w, h } = FLUSH;
     if (!hasFront) {
       R(x, y, w, h, STEEL); R(x, y, w, 1, STEEL_HI); R(x + w - 1, y, 1, h, INK);
       R(x + 4, y + 18, w - 8, 22, VOID); // the recess under the cover
-    }
-    if (cover > 0.3 || cord > 0) { // the red T-handle on its cord
-      if (!hasFront) {
+      if (cover > 0.3 || cord > 0) {
         const cy = y + 22 + cord * 30;
         R(x + w / 2 - 0.5, y + 18, 1, cy - y - 18, CREAM_SH);
         RR(x + w / 2 - 12, cy, 24, 6, 2, RED); R(x + w / 2 - 12, cy, 24, 1, PINK);
-      } else if (cord > 0) {
-        const beadY = 360 + cord * 18;
-        R(25, 360, 2, cord * 18, STEEL_LT);
-        RR(23, beadY, 6, 8, 2, RED);
-        R(24, beadY, 4, 2, PINK);
       }
-    }
-    if (!hasFront) {
       R(x + 2, y + 2, w - 4, 12, PANEL); T("REFILLS", x + w / 2, y + 11, 8, CREAM_SH);
       const open = Math.max(0, Math.min(1.1, cover)), shut = Math.round(22 * Math.max(0, 1 - open * 1.6)), up = Math.round(14 * Math.max(0, open * 1.6 - 0.6));
       if (open > 0.1) {
-        if (shut > 0) { R(x + 2, y + 18, w - 4, shut, RED); R(x + 2, y + 18, w - 4, 1, PINK); if (shut > 14) T("FLUSH", x + w / 2, y + 18 + shut / 2 + 3, 10, CREAM); } // the cover flips up on its hinge
+        if (shut > 0) { R(x + 2, y + 18, w - 4, shut, RED); R(x + 2, y + 18, w - 4, 1, PINK); if (shut > 14) T("FLUSH", x + w / 2, y + 18 + shut / 2 + 3, 10, CREAM); }
         if (up > 0) { R(x + 2, y + 18 - up, w - 4, up, RED); R(x + 2, y + 18 - up, w - 4, 1, PINK); }
       }
       for (let i = 0; i < refillsMax; i++) RR(x + 8 + i * 17, y + 44, 12, 6, 3, i < refills ? PEACH : STEEL_HI);
+    } else {
+      // Authentic front: refill LED pips directly on the FLUSH station bezel
+      for (let i = 0; i < refillsMax; i++) {
+        const pipX = 18 + i * 8;
+        const lit = i < refills;
+        RR(pipX, 328, 6, 3, 1, lit ? MINT : STEEL);
+        if (lit) R(pipX + 1, 328, 4, 1, MINT_HI);
+      }
+      // Authentic beaded pull chain and brass pull ring
+      const chainH = Math.round(8 + cord * 16);
+      for (let cy = 368; cy < 368 + chainH; cy += 3) {
+        R(24, cy, 3, 2, STEEL_LT);
+        R(25, cy + 1, 1, 1, STEEL_HI);
+      }
+      const ringY = 368 + chainH;
+      RR(17, ringY, 16, 9, 3, BRASS);
+      R(18, ringY, 14, 1, BRASS_HI);
+      R(18, ringY + 8, 14, 1, BRASS_DK);
+      RR(20, ringY + 2, 10, 5, 2, INK);
+      if (phase === "choose" && refills > 0) {
+        const promptCol = cord > 0.1 ? PEACH : PEACH_LO;
+        T("PULL", 25, ringY + 16, 7, promptCol);
+      }
     }
     // the release handle in its slot
     const travel = HANDLE.travel, hy = HANDLE.top + Math.max(-0.1, handle) * travel;
@@ -916,6 +1059,7 @@ export function showDispensary(root, opts, onPick) {
     pull: () => { if (phase === "await") autoPull = true; },
     inspect: (i) => { if (phase === "choose") inspect(i); },
     take: (i) => { if (phase === "choose") take(i); },
+    flush: () => { if (phase === "choose") flush(); },
     state: () => ({ phase, pressure, holding, cracked, selected, handle, locked, refills, cover: coverOpen, face, line }),
   };
 }
