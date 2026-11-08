@@ -43,11 +43,24 @@ export function showDispensary(root, opts, onPick) {
   let lastClickedItem = -1, lastClickTime = 0;
   let holdingInspect = false, holdingItemIndex = -1;
   let offers, tier, cls, plan, carriers, canHurry;
+  function getOfferXs(len) {
+    if (len === 1) return [112.5];
+    if (len === 2) return [82, 143];
+    return SELECTION_XS;
+  }
+  function getCarriers(len) {
+    if (len === 1) return [CRADLES[1]];
+    if (len === 2) return [CRADLES[0], CRADLES[2]];
+    return CRADLES.slice(0, len);
+  }
   function load(list, planOverride) {
-    offers = (list || []).map((o) => (typeof o === "string" ? { id: o, tier: getAugment(o)?.tier ?? "common" } : o));
+    offers = (list || []).map((o) => {
+      if (typeof o === "string") return { id: o, tier: getAugment(o)?.tier ?? "common" };
+      return { id: o.id, tier: o.tier ?? getAugment(o.id)?.tier ?? "common" };
+    });
     tier = bestTier(offers); cls = CLASS_OF[tier];
     plan = planOverride ?? revealPlan({ tier, kind, rng });
-    carriers = pod ? [CRADLES[1]] : CRADLES.slice(0, offers.length);
+    carriers = getCarriers(offers.length);
     canHurry = hurryAllowed(tier, views);
   }
   load(opts.offers, opts.plan);
@@ -243,12 +256,12 @@ export function showDispensary(root, opts, onPick) {
     if (!hasFront) {
       if (selected >= 0 && Math.abs(p.x - INSPECT.x) < 24 && Math.abs(p.y - INSPECT.y) < 24) return selected;
       if (p.y < RISE_Y - 26 || p.y > FLOOR_Y + 8) return -1;
-      const xs = pod ? CRADLES : carriers; let best = -1; xs.forEach((x, i) => { if (Math.abs(p.x - x) < 30) best = i; });
+      const xs = carriers; let best = -1; xs.forEach((x, i) => { if (Math.abs(p.x - x) < 30) best = i; });
       return best < offers.length ? best : -1;
     }
-    const xs = pod ? [112.5] : SELECTION_XS;
+    const xs = getOfferXs(offers.length);
     for (let i = 0; i < offers.length; i++) {
-      const x = xs[i], y = i === selected ? 222 : 236;
+      const x = xs[i] ?? 112.5, y = i === selected ? 222 : 236;
       if (Math.abs(p.x - x) <= 26 && Math.abs(p.y - y) <= 32) return i;
     }
     return -1;
@@ -448,7 +461,8 @@ export function showDispensary(root, opts, onPick) {
     const k = Math.min(1, dt / 90);
     headPose.dx = lerp(headPose.dx, tdx, k); headPose.dy = lerp(headPose.dy, tdy + recoil, k); headPose.tilt = lerp(headPose.tilt, tilt, k);
     const tapY = Math.floor(now / 120) % 4 < 1 ? 172 : 164;
-    const selX = selected >= 0 ? (pod ? 112.5 : SELECTION_XS[selected]) : 112.5;
+    const selXs = getOfferXs(offers.length);
+    const selX = selected >= 0 ? (selXs[selected] ?? 112.5) : 112.5;
     const target = { rest: [186, 84], alarm: [204, 120], wave: [186 + Math.sin(now / 110) * 12, 62], hold: [selX + 4, 202], point: [150, 150], tap: [150, tapY] }[pose];
     const ka = Math.min(1, dt / (pose === "tap" ? 40 : 120));
     tong.x = lerp(tong.x, target[0], ka); tong.y = lerp(tong.y, target[1], ka);
@@ -897,7 +911,7 @@ export function showDispensary(root, opts, onPick) {
     }
     if (!hasFront && inRelease && (passed("rise", t) || phase !== "release")) offers.forEach((o, i) => { if (!leaving || i !== leaving.i) drawItem(i, now, t); });
     g.restore();
-    if (phase === "choose" && !hasFront) offers.forEach((o, i) => { const x = pod ? CRADLES[i] : carriers[i]; T(getAugment(o.id).name.slice(0, 13).toUpperCase(), x, FLOOR_Y + 8, 7, i === selected ? CREAM : CREAM_SH); });
+    if (phase === "choose" && !hasFront) offers.forEach((o, i) => { const x = carriers[i] ?? 112.5; T(getAugment(o.id).name.slice(0, 13).toUpperCase(), x, FLOOR_Y + 8, 7, i === selected ? CREAM : CREAM_SH); });
     if (!hasFront) {
       alpha(0.5, () => { g.fillStyle = FROST; g.beginPath(); g.moveTo(GLASS.x + 10, GLASS.y + GLASS.h); g.lineTo(GLASS.x + 16, GLASS.y + GLASS.h); g.lineTo(GLASS.x + 74, GLASS.y); g.lineTo(GLASS.x + 68, GLASS.y); g.fill(); }); // the glass streak
       R(GLASS.x, GLASS.y, GLASS.w, 1, INK);
@@ -1028,7 +1042,7 @@ export function showDispensary(root, opts, onPick) {
     const inspectY = hasFront ? 246 : INSPECT.y;
     const sinkY = hasFront ? 254 : SINK_Y;
     const rise = phase === "release" ? easeOut(progress("rise", t)) : 1;
-    let x = pod ? CRADLES[i] : carriers[i];
+    let x = carriers[i] ?? (offers.length === 1 ? CRADLES[1] : CRADLES[i] ?? 112.5);
     const from = hasFront ? FLOOR_Y - 12 : (pod ? FLOOR_Y - 20 : FLOOR_Y - 30);
     let y = from + (riseY - from) * rise + (phase === "choose" && !reducedMotion ? Math.round(Math.sin(now / 400 + i) * 1.5) : 0);
     if (selected >= 0) {
@@ -1060,7 +1074,7 @@ export function showDispensary(root, opts, onPick) {
     if (phase === "release" && !passed("rise", t)) return;
     const riseProg = phase === "release" ? progress("rise", t) : 1;
     const riseK = easeOut(riseProg);
-    const xs = pod ? [112.5] : SELECTION_XS;
+    const xs = getOfferXs(offers.length);
     const sucked = flushing ? clamp01((now - flushing.at) / 360) : 0;
 
     // Render unselected pedestals first, then selected pedestal LAST so it is topmost
@@ -1071,8 +1085,9 @@ export function showDispensary(root, opts, onPick) {
       const o = offers[i];
       if (leaving && i !== leaving.i) return;
       const col = CLASS_COLOR[o.tier];
-      const startX = pod ? CRADLES[1] : carriers[i];
-      let x = lerp(startX, xs[i], riseK);
+      const isItemMythic = o.tier === "mythic";
+      const startX = carriers[i] ?? (offers.length === 1 ? CRADLES[1] : CRADLES[i] ?? 112.5);
+      let x = lerp(startX, xs[i] ?? 112.5, riseK);
       const isSelected = i === selected;
       const haveLvl = owned.get(o.id) || 0;
       const el = AUGMENT_ELEMENT_MAP[o.id];
@@ -1090,7 +1105,7 @@ export function showDispensary(root, opts, onPick) {
 
       if (leaving && i === leaving.i) {
         const k = clamp01((now - leaving.at) / 450);
-        x = lerp(xs[i], glove.x, easeOut(k));
+        x = lerp(xs[i] ?? 112.5, glove.x, easeOut(k));
         y = lerp(222, glove.y - 18, easeOut(k));
       }
 
@@ -1101,8 +1116,8 @@ export function showDispensary(root, opts, onPick) {
 
       // Grandiose reveal burst behind pedestal as it emerges
       if (phase === "release" && riseK > 0.25 && riseK < 0.95 && !reducedMotion) {
-        const burstA = (tier === "mythic" ? 0.8 : 0.5) * (1 - Math.abs(riseK - 0.6) / 0.4);
-        drawRays(x, y, tier === "mythic" ? 48 : 36, col, burstA, now);
+        const burstA = (isItemMythic ? 0.8 : 0.5) * (1 - Math.abs(riseK - 0.6) / 0.4);
+        drawRays(x, y, isItemMythic ? 48 : 36, col, burstA, now);
       }
 
       // Uplight beam connecting to counter
@@ -1112,10 +1127,10 @@ export function showDispensary(root, opts, onPick) {
       });
 
       // Ambient backlight glow
-      alpha((isSelected ? (tier === "mythic" ? 0.5 : 0.35) : (tier === "mythic" ? 0.28 : 0.15)) * riseK, () => {
+      alpha((isSelected ? (isItemMythic ? 0.5 : 0.35) : (isItemMythic ? 0.28 : 0.15)) * riseK, () => {
         R(x - 27, y - 28, 54, 56, col);
       });
-      if (tier === "mythic" && riseK >= 0.95 && !reducedMotion) {
+      if (isItemMythic && riseK >= 0.95 && !reducedMotion) {
         alpha(0.25 + 0.12 * Math.sin(now / 180 + i * 2), () => {
           drawRays(x, y, 40, col, 0.4, now);
         });
@@ -1203,9 +1218,9 @@ export function showDispensary(root, opts, onPick) {
           g.fillStyle = BRASS_HI; g.beginPath();
           g.moveTo(x - 3, badgeY + 11); g.lineTo(x + 3, badgeY + 11); g.lineTo(x, badgeY + 14); g.fill();
         } else {
-          const bgCol = tier === "mythic" ? BRASS_DK : PANEL;
-          const rimCol = tier === "mythic" ? BRASS : STEEL_HI;
-          const txtCol = tier === "mythic" ? BRASS_HI : CREAM_SH;
+          const bgCol = isItemMythic ? BRASS_DK : PANEL;
+          const rimCol = isItemMythic ? BRASS : STEEL_HI;
+          const txtCol = isItemMythic ? BRASS_HI : CREAM_SH;
           RR(x - 11, badgeY + 1, 22, 10, 2, bgCol);
           R(x - 11, badgeY + 1, 22, 1, rimCol);
           T(String(i + 1), x, badgeY + 9, 9, txtCol);
@@ -1215,15 +1230,15 @@ export function showDispensary(root, opts, onPick) {
       // Grandiose Nameplate Banner below pedestal
       if (riseK > 0.6 && !leaving) {
         const plateY = y + 27;
-        const plateBg = isSelected ? PANEL : (tier === "mythic" ? BRASS_DK : VOID);
-        const plateRim = isSelected ? BRASS_HI : (tier === "mythic" ? BRASS : STEEL_HI);
+        const plateBg = isSelected ? PANEL : (isItemMythic ? BRASS_DK : VOID);
+        const plateRim = isSelected ? BRASS_HI : (isItemMythic ? BRASS : STEEL_HI);
         RR(x - 24, plateY, 48, 10, 2, plateBg);
         R(x - 24, plateY, 48, 1, plateRim);
         const fullNm = getAugment(o.id).name.toUpperCase();
         let npx = 8;
         g.font = FONT(npx);
         while (npx > 5.5 && g.measureText(fullNm).width > 44) g.font = FONT(--npx);
-        T(fullNm, x, plateY + 8, npx, isSelected ? CREAM : (tier === "mythic" ? BRASS_HI : CREAM_SH));
+        T(fullNm, x, plateY + 8, npx, isSelected ? CREAM : (isItemMythic ? BRASS_HI : CREAM_SH));
       }
     });
   }

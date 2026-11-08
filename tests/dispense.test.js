@@ -115,3 +115,17 @@ test("DOSE decay: crisp on depths 1-2, stutters on 3-4, cuts off on 5+, seeded",
   assert.ok(decayLine(line, 2, () => 0).endsWith("—"));
   assert.equal(decayLine(line, 2, mulberry(9)), decayLine(line, 2, mulberry(9)));
 });
+
+test("dispensary offers: podOffers generates 3 items across depths, vault sequence strictly for mythic tier", async () => {
+  const { podOffers } = await import("../src/offers.js");
+  const { buildDay } = await import("../src/daily.js");
+  const day = buildDay("2026-11-08");
+  for (let tier = 1; tier <= 5; tier++) {
+    const offers = podOffers(day, [], tier, 0, new Map());
+    assert.equal(offers.length, 3, `podOffers in tier ${tier} must provide 3 choices`);
+  }
+  const nonMythicBeats = releaseBeats("pod", "rare");
+  assert.equal(nonMythicBeats.some((b) => b.name.startsWith("vault")), false);
+  const mythicBeats = releaseBeats("pod", "mythic");
+  assert.equal(mythicBeats.some((b) => b.name.startsWith("vault")), true);
+});
