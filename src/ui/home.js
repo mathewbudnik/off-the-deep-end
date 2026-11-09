@@ -155,9 +155,9 @@ export function showHome(root, model, h = {}) {
       place(el("div", "hm-bubble", null, `width:${r}px;height:${r}px;animation-duration:${3 + (i % 3)}s;animation-delay:-${(i * 0.7).toFixed(1)}s`), { x: 158 + ((i * 17) % 70), y: 500 });
     }
     place(diver(h.weapon ?? "dart"), { x: 143, y: 416, w: 104, h: 104 });
-    const con = el("div", "hm-crt", null, `${crt};font-size:18px;line-height:19px;color:${CRT}`);
+    const con = el("div", "hm-crt", null, `${crt};font-size:18px;line-height:18px;color:${CRT}`);
     con.append(`> DIVE ${pad3(m.dive)} · ${m.dateLabel}`, el("br"), "> STRAIN: ACTIVE", el("br"), "> ATTEMPTS LEFT: 1 ", el("span", "hm-cursor"), el("br"), JOB_LINE);
-    place(con, { x: 22, y: 730, w: 190 });
+    place(con, { x: 22, y: 726, w: 190 });
     place(el("div", "", "TODAY'S DIVE", `${stencil};text-align:center;font-size:13px;letter-spacing:.1em;color:#F4E04D`), { x: 226, y: 676, w: 156 });
     const dive = el("button", "hm-dive", "DIVE", stencil);
     dive.setAttribute("aria-label", "Begin today's dive");
@@ -169,14 +169,14 @@ export function showHome(root, model, h = {}) {
     place(el("div", "", "NEXT DIVE", `${stencil};text-align:center;font-size:11px;letter-spacing:.1em;color:#F4F1E8;opacity:.75`), { x: 16, y: 188, w: 100 });
     clock = place(el("div", "hm-nixie", m.countdown, `${crt};text-align:center;font-size:42px;line-height:48px;letter-spacing:.06em;color:#FFB36B`), { x: 16, y: 206, w: 100 });
     place(el("div", "", "VACANT", `${type};padding:3px 10px;background:#F4F1E8D9;color:#07060F;font-size:15px;letter-spacing:.1em`), { x: 150, y: 300, rot: 3 });
-    const con = el("div", "hm-crt", null, `${crt};font-size:18px;line-height:19px;color:${CRT}`);
+    const con = el("div", "hm-crt", null, `${crt};font-size:18px;line-height:18px;color:${CRT}`);
     const tx = el("button", "hm-tx", "TRANSMIT FILE", crt);
     tx.setAttribute("aria-label", "Transmit today's file (share)");
     if (h.onTransmit) bindTransmit(tx, h.onTransmit);
     con.append(`> DIVE ${pad3(m.file?.dive ?? m.dive)} FILED`, el("br"), `> ${m.outcomeLine}`, el("br"), "> ");
     if (m.file) con.appendChild(tx);
     con.append(el("br"), JOB_LINE);
-    place(con, { x: 22, y: 730, w: 184 });
+    place(con, { x: 22, y: 726, w: 184 });
     if (m.file) {
       const f = m.file;
       const paper = el("button", "hm-paper" + (h.printFile ? " hm-print" : ""), null, type);
