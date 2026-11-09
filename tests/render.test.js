@@ -704,3 +704,10 @@ test("sprites snap to whole screen pixels so they never shimmer under a gliding 
   assert.deepEqual([m.a, m.d], [2, 2], "scale untouched");
   assert.doesNotThrow(() => snapToPixel({}), "a context without transforms (tests) is left alone");
 });
+
+test("slot marker sheets carry the gun's grip point in orange (255,128,0) (8-dir brief §3)", async () => {
+  const { slotsFromMarkers } = await import("../src/render/assets.js");
+  const w = 4, rgba = new Uint8ClampedArray(w * 2 * 4);
+  rgba.set([255, 128, 0, 255], (1 * w + 2) * 4); // frame 1 (frameW 2), local x 0, y 1
+  assert.deepEqual(slotsFromMarkers(rgba, w, 2, 2, 2)[1].grip, [0, 1]);
+});

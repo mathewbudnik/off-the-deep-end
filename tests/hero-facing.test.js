@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { loadAssets } from "../src/render/assets.js";
 import { drawHero, heroFacing } from "../src/render/hero.js";
 
-const sheet = (file, frames = 6) => ({ file, frameW: 80, frameH: 80, frames, fps: 6, loop: true, anchor: [40, 72], slots: [] }); // slots given: no marker-sheet read
+const sheet = (file, frames = 6, approved = true) => ({ file, frameW: 80, frameH: 80, frames, fps: 6, loop: true, anchor: [40, 72], slots: [], approved }); // slots given: no marker-sheet read
 async function load(t, entries) {
   t.mock.method(globalThis, "fetch", async () => ({ ok: true, json: async () => entries }));
   Object.defineProperty(globalThis, "Image", { configurable: true, value: class { set src(v) { this._src = v; this.onload(); } get src() { return this._src; } } });
@@ -65,4 +65,12 @@ test("facing away (n, ne, nw), the gun is drawn behind the body", async (t) => {
   const order = (facing) => { const ctx = canvas(); drawHero(ctx, world(facing, shot)); return ctx.images.map((i) => i.src.startsWith("hero/diver_") ? "body" : i.src.includes("weapon") ? "gun" : "other").filter((x) => x !== "other"); };
   assert.deepEqual(order([0, -1]), ["gun", "body"]);
   assert.deepEqual(order([0, 1]), ["body", "gun"]);
+});
+
+test("a diver sheet only shows in play once approved: a fresh drop never replaces the diver unreviewed", async (t) => {
+  await load(t, [sheet("hero/diver_e_idle.png", 6, false), sheet("hero/diver_s_idle.png", 6, true)]);
+  const east = canvas(); drawHero(east, world([1, 0]));
+  assert.ok(!bodies(east).some((b) => b.src === "hero/diver_e_idle"), "the unapproved e sheet never draws (an approved neighbour or today's sheet does)");
+  const south = canvas(); drawHero(south, world([0, 1]));
+  assert.equal(bodies(south)[0].src, "hero/diver_s_idle");
 });

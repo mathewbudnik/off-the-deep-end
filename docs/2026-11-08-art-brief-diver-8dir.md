@@ -43,6 +43,7 @@ Image models drift: every new picture is a slightly different person. The fix is
   | visor shade | `#C42B00` |
   | glint | `#FFFFFF` (one pixel) |
 
+- **Outline:** a 1 px selective dark outline using the four darkest colours (`#0B0A1F`, `#151324`, `#2A253E`, `#1B3E45`), as on the current diver. About 88% of its edge pixels are one of these; keep it that way. *This refines the 11-07 brief's pure `#0B0A1F` rule to match the approved art.*
 - **Size:** an 80 × 80 frame with the feet anchored at `[40, 72]`. The diver is 54 px tall (±2) standing and about 28 px wide. Crouches and stretches change the shape but keep the same volume.
 - **Light:** top-left in every direction, so `n` is lit on its left shoulder too.
 
@@ -69,21 +70,25 @@ One image with **5 idle poses side by side**, in the order `s`, `se`, `e`, `ne`,
 
    Never move, rotate or scale a part of the body by code (11-07 brief §0.2).
 4. **Run the checker** (§2.4). Anything that fails is regenerated or edited in the model. It is never patched by painting pixels in code.
-5. **Review pack** in `assets/hero_review/<sheet>/`:
+5. **Register it unapproved.** Add the sheet to `assets/manifest.json` **without** `"approved"`. The game ignores it until Mathew approves, so a fresh drop never replaces the diver in play. To see it moving, open `diver.html?review` (§6 M-10).
+6. **Review pack** in `assets/hero_review/<sheet>/`:
    - every frame at 1× and 4×;
    - GIFs at 1× and 2×;
    - an **onion-skin**: each frame overlaid at 40% on the model-sheet pose, to show identity at a glance.
 
-### 2.4 The checker: `tools/check_diver.py` (Claude writes it, Gemini runs it)
+### 2.4 The checker: `tools/check_diver.py` (built; Gemini runs it on every sheet)
+
+Run: `python3 tools/check_diver.py assets/hero/diver_<dir>_<anim>.png`. It compares against `docs/art-ref/diver-model-sheet.png`, so **every sheet fails until an approved D-0 model sheet is in place**, and the model sheet's own poses must be the drawn diver.
 
 It fails a sheet when:
 - **Colours:** a pixel is outside the 12 colours, or not fully solid or fully clear.
-- **Outline:** a body edge isn't closed by a 1 px `#0B0A1F` outline.
-- **Size:** standing height is off by more than 2 px from the model sheet, or the feet are off `[40, 72]`.
+- **Outline:** more than 15% of the body's edge is lighter than the dark outline colours.
+- **Size:** standing height (bubbles excluded) is off by more than 2 px from 54 px, or the feet are off `[40, 72]`.
 - **Identity:** the helmet-and-visor region (the top 40% of the figure) differs too much from the model-sheet pose for that direction (colour histogram plus a silhouette overlap score). This catches a different helmet, visor or proportions.
 - **Boiling:** idle frames change pixels outside the regions meant to move (chest, tank, hose), beyond a small budget.
 - **Seam:** the jump from the last frame back to the first is much bigger than an ordinary frame-to-frame step, so the loop pops.
-- **Missing data:** a `grip` slot is missing on any frame (the gun hangs on it), or a `contact` frame is missing from a run sheet.
+- **Flat shapes:** too few neighbouring pixels change colour (under 0.45; the drawn diver scores about 0.57). Flat code-drawn blocks score 0.22–0.35.
+- **Missing data:** a `grip` slot (orange `#FF8000` marker pixel) is missing on any frame (the gun hangs on it), or a `contact` frame is missing from a run sheet.
 
 ## 3. The body animations, per drawn direction
 
@@ -123,6 +128,8 @@ Mark the run's contact frames in the manifest as `"contact": [0, 4]`.
 | Batch | What | Why |
 | --- | --- | --- |
 | **D-0** | The model sheet: 5 idle poses, no gun (§2.2) | Locks the identity of everything after it. |
+
+**Approval:** when Mathew approves a batch's GIFs, Claude sets `"approved": true` on those manifest entries and commits them. That is the only switch that puts a sheet into play.
 | **D-1** | `idle` for `s`, `se`, `e`, `n` | Turns the diver. Rework the existing `diver_side_idle` as `se` without its painted gun. |
 | **D-2** | `run` for `s`, `se`, `e`, `n` | The fluid run. 4 directions are playable from here on: the code uses `se` for `ne` until D-3. |
 | **D-3** | `ne` idle and run | Completes the 8 directions. |
@@ -157,3 +164,8 @@ Most of what makes a character feel fluid is code, not frame count. These ship a
 - `gun_pistol` doesn't read as a gun (§4).
 
 Keep the helmet, visor and proportions from those frames; they're the model. Redo them under this brief as D-1 `se`.
+
+## 8. Status, 2026-11-08 (code side built)
+
+- **Built:** octant facing with hysteresis and hold (M-1), turn-through (M-2), per-frame `durations` (M-6), pixel-locked sprites (M-9), the grip marker colour, the approval gate, the checker (§2.4) and the diver lab `diver.html` (M-10: left thumb swims, right tap dashes, aim orbit/swim/tap, gun cycle, slow-mo; `?review` shows unapproved sheets).
+- **First D-0/D-1 drop (Gemini, 23:14, uncommitted):** the model sheet and the `s`, `e`, `ne`, `n` idle sheets are flat code-drawn blocks, against §0.1. Only `se` is the real diver, and it is the old side frame with the gun still painted in. The checker fails all of them. **Redo D-0 from the image model** using §2.1's references, keeping the `se` pose's helmet, visor and proportions, with no gun.

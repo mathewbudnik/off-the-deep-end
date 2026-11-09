@@ -1,7 +1,7 @@
 // Optional sprite sheets (art-spec section 9). Everything here is best-effort: a missing manifest, image or
 // marker sheet leaves that sprite out of the registry and the caller draws its fallback shape.
 // Nothing touches the DOM, Image or fetch at import time.
-const KEYS = { helmet: [255, 0, 0], armL: [0, 255, 0], armR: [0, 0, 255], back: [255, 255, 0], legs: [0, 255, 255], aura: [255, 0, 255] };
+const KEYS = { helmet: [255, 0, 0], armL: [0, 255, 0], armR: [0, 0, 255], back: [255, 255, 0], legs: [0, 255, 255], aura: [255, 0, 255], grip: [255, 128, 0] }; // grip: where the gun's handle sits (8-dir diver)
 const sheets = new Map();
 
 const pos = (n) => Number.isFinite(n) && n > 0;
@@ -16,6 +16,7 @@ export function parseManifest(json) {
     const anchor = Array.isArray(e.anchor) && e.anchor.length === 2 && e.anchor.every(Number.isFinite) ? [e.anchor[0], e.anchor[1]] : [e.frameW / 2, e.frameH / 2];
     const sheet = { file: e.file, frameW: e.frameW, frameH: e.frameH, frames: e.frames, fps: pos(e.fps) ? e.fps : e.frames > 1 ? 8 : 1, loop: e.loop !== false, anchor };
     if (Array.isArray(e.slots)) sheet.slots = e.slots;
+    if (e.approved === true) sheet.approved = true; // Mathew approved its review GIFs (gates the 8-direction diver sheets)
     // Per-frame milliseconds (uneven timing, e.g. a run's contact frames held longer); ignored unless one positive number per frame.
     if (Array.isArray(e.durations) && e.durations.length === e.frames && e.durations.every(pos)) sheet.durations = [...e.durations];
     out.set(e.file.replace(/\.png$/i, ""), sheet);

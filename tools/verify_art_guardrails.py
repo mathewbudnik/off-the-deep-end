@@ -26,6 +26,7 @@ VALID_SLOT_COLORS = {
     (255, 255, 0),  # back
     (0, 255, 255),  # legs
     (255, 0, 255),  # aura
+    (255, 128, 0),  # grip (the gun's handle, 8-direction diver)
 }
 
 def main():
