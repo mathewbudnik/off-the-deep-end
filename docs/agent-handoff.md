@@ -754,3 +754,13 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 
 **Next:** Claude / Codex fast-forwards `integrate/oct-28` into `v2/stage-1`. Gemini proceeds to Weapon Muzzle & Kinetic Hit VFX!
 **Need:** Nothing.
+
+
+### 2026-11-08 · Claude · Green pods, movement items, solo bosses (Mathew + friend playtest)
+**Did:**
+- Pods: own green (`PALETTE.pod`), a light column and floor ripple on a landed pod, green sirens at the breach and a bigger green edge arrow (tone "pod").
+- Four movement items (augments.js `passive`, combat.js `tickPassives`): Scald Aura (common, damage ring on the diver), Slip Wake (rare, swim path stings), Barnacle Orbit (rare, 2 orbiting barnacles), Deadeye Stance (prismatic, hold still 0.4 s for heavy piercing darts). Same one gun; icons are two-letter placeholders (SA, SW, BO, DS) until art lands.
+- Boss floor: no floor grunts (`BOSS_ADDS` 0); only the boss's own layer-break adds and summons. Between attacks a boss now circles the diver and hops the other way on each flip (`world.js strafeBoss`, `BOSS_STRAFE`); enraged bosses still run the diver down.
+- Re-pinned two recorded bot-run seeds (runlog 2, verify-board 24); sim version restamped.
+- `node tools/verify_build.mjs`: 1221/1221 tests, 10/10 Tier 3+, 7932 kills; balance bounds hold.
+**Next:** Mathew's phone playtest of the new boss movement and items; art for the four item icons and hero pieces.

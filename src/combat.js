@@ -438,6 +438,48 @@ function drain(o, dt) {
   return whole;
 }
 
+// Movement items (augments.js `passive`), run every fight frame before tickEffects. Aura: one zone that rides on the diver. Wake: a short-lived
+// zone every `step` units swum (never while dashing: dash trails are their own items). Orbit: barnacles at fixed angles round the diver, each
+// foe hit at most every `gap` s; world.orbiters is their spots for drawing. Steady: p.stillT counts held-still time (world.js autoFire reads it).
+export const AURA_COLOUR = "#FF8A1A", WAKE_COLOUR = "#7FE6FF", ORBIT_COLOUR = "#C06BFF";
+export function tickPassives(world, dt) {
+  const p = world.player, swimming = p.moving && !(world.dashLeft > 0);
+  p.stillT = p.moving || world.dashLeft > 0 ? 0 : (p.stillT ?? 0) + dt;
+  world.orbiters = [];
+  let aura = null;
+  for (const { h, f, id } of hooksOf(world.owned, "passive")) {
+    if (h.effect === "aura") {
+      aura = world.effects.find((fx) => fx.kind === "aura");
+      if (!aura) world.effects.push(aura = { kind: "aura", radius: h.radius, acc: 0, source: "augment", element: elementOf(id), colour: AURA_COLOUR });
+      aura.x = p.x; aura.y = p.y; aura.life = 1; aura.dps = perDamage(world, h.dps * f);
+    } else if (h.effect === "wake" && swimming) {
+      const last = world.wakeAt ?? { x: Infinity, y: Infinity };
+      if (M.hypot(p.x - last.x, p.y - last.y) < h.step) continue;
+      world.wakeAt = { x: p.x, y: p.y };
+      world.effects.push({ kind: "wake", x: p.x, y: p.y, radius: h.radius, dps: perDamage(world, h.dps * f), life: h.dur, maxLife: h.dur, acc: 0, source: "augment", element: elementOf(id), colour: WAKE_COLOUR });
+    } else if (h.effect === "orbit") {
+      for (let i = 0; i < h.n; i++) {
+        const a = world.t * h.spin + (i * Math.PI * 2) / h.n, o = { x: p.x + M.cos(a) * h.r, y: p.y + M.sin(a) * h.r };
+        world.orbiters.push(o);
+        for (const e of nearby(world, o.x, o.y, ORBITER_R)) {
+          if (world.t - (e.orbitHitT ?? -Infinity) < h.gap) continue;
+          e.orbitHitT = world.t;
+          applyDamage(world, e, (world.stats?.damage ?? BASE_DAMAGE) * h.dmgMult * f, { source: "augment", element: elementOf(id) });
+        }
+      }
+    }
+  }
+  if (!aura) world.effects = world.effects.filter((fx) => fx.kind !== "aura"); // a pick can't drop an item, but a fresh world must not keep one
+}
+export const ORBITER_R = 9;
+// The heavy round while the diver holds still (Deadeye Stance), or null: { dmgMult, pierce } at the item's level.
+export function steadyShot(world) {
+  for (const { h, f } of hooksOf(world.owned, "passive")) {
+    if (h.effect === "steady" && (world.player.stillT ?? 0) >= h.still) return { dmgMult: h.dmgMult * f, pierce: h.pierce };
+  }
+  return null;
+}
+
 export function tickEffects(world, dt) {
   for (const e of world.enemies) {
     if (!alive(e)) continue;

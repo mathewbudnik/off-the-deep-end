@@ -68,20 +68,20 @@ const expectedPayloads = {
   cryo: { speedMultiplier: 0.65, duration: 2, stackThreshold: 3, shatterFreezeDuration: 2, shatterBurstDamage: 30, vfx: 'frost_cyan' },
 };
 const augmentGroups = {
-  plasma: 'smoldering-spit pilot-light volcano-burp skid-marks',
+  plasma: 'smoldering-spit pilot-light volcano-burp skid-marks scald-aura',
   radiation: 'overcharged-spleen fountain-fangs bloodlust-meter desperado-dose wrecking-skull toxic-drool plague-pustule meltdown-core',
-  nanites: 'daisy-zapper chain-gang-grin needle-nose skewer-storm mini-me-maker echo-of-violence',
+  nanites: 'daisy-zapper chain-gang-grin needle-nose skewer-storm mini-me-maker echo-of-violence barnacle-orbit',
   gravity: 'pocket-boom quake-boots phase-stomp black-hole-burps boing-bullets',
-  cryo: 'frostbite-fang glass-cannon-heart prism-splitter fizzy-legs',
-  kinetic: 'rage-juice rusty-hook barnacle-boots popped-rivets beefcake-gland cheetah-glands lucky-tooth revenge-pinata veterans-itch bullet-hose-gland crit-cathedral ricochet-rapture level-up-lunacy kill-spree-fever last-gasp-glory midas-apocalypse shadow-legion immortal-meat-pact rewind-rift bloodrush',
+  cryo: 'frostbite-fang glass-cannon-heart prism-splitter fizzy-legs slip-wake',
+  kinetic: 'rage-juice rusty-hook barnacle-boots popped-rivets beefcake-gland cheetah-glands lucky-tooth revenge-pinata veterans-itch bullet-hose-gland crit-cathedral ricochet-rapture level-up-lunacy kill-spree-fever last-gasp-glory midas-apocalypse shadow-legion immortal-meat-pact rewind-rift bloodrush deadeye-stance',
 };
 
-test('payloads and all 47 augment mappings match the contract and are deeply frozen', () => {
+test('payloads and all 51 augment mappings match the contract and are deeply frozen', () => {
   assert.deepEqual(elements.STATUS_PAYLOADS, expectedPayloads);
   assert.ok(Object.isFrozen(elements.STATUS_PAYLOADS));
   for (const payload of Object.values(elements.STATUS_PAYLOADS)) assert.ok(Object.isFrozen(payload));
   const expected = Object.fromEntries(Object.entries(augmentGroups).flatMap(([element, ids]) => ids.split(' ').map(id => [id, element])));
-  assert.equal(Object.keys(expected).length, 47);
+  assert.equal(Object.keys(expected).length, 51);
   assert.deepEqual(elements.AUGMENT_ELEMENT_MAP, expected);
   assert.ok(Object.isFrozen(elements.AUGMENT_ELEMENT_MAP));
 });

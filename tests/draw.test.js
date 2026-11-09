@@ -306,7 +306,7 @@ test("an off-screen pod to the right gives an arrow on the right edge pointing r
   assert.ok(Math.abs(a[0].x - (view.cw - INSET(view))) < 1e-6);
   assert.ok(Math.abs(a[0].y - view.ch / 2) < 1e-6);
   assert.ok(Math.abs(a[0].angle) < 1e-6);
-  assert.equal(a[0].tone, "hope");
+  assert.equal(a[0].tone, "pod"); // pods get their own green tone, apart from every enemy tell
 });
 
 test("grunts never get arrows", () => {

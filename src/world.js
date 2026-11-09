@@ -35,8 +35,8 @@
 import { ELEMENTS } from "./elements.js";
 import { rngFor } from "./rng.js";
 import { buildStats, getAugment } from "./augments.js";
-import { onDash, onDashThrough, onDashTrailStep, dashesThrough, resolveHit, applyDamage, tickEffects, mythicFx } from "./combat.js";
-import { BASE_SHOT, WEAPONS, composeShotSpec, splitShotSpec, rangeMult } from "./shots.js";
+import { onDash, onDashThrough, onDashTrailStep, dashesThrough, resolveHit, applyDamage, tickEffects, tickPassives, steadyShot, mythicFx } from "./combat.js";
+import { BASE_SHOT, WEAPONS, SHOT_CAPS, composeShotSpec, splitShotSpec, rangeMult } from "./shots.js";
 import { PROP_DEFS, propSchedule } from "./props.js";
 import { podOffers, rewardOffers } from "./offers.js";
 import { endlessPod, landPod, podSchedule, tickPod } from "./pods.js";
@@ -504,6 +504,7 @@ function moveEnemies(world, dt) {
         e.modeT = 0.16;
       }
     }
+    if (e.type === "boss" && !enraged) { strafeBoss(world, e, def, d, slow, dt); continue; }
     const step = Math.max(def.speed * (e.speedMult ?? 1) * (e.enrage ?? 1) * (e.chaseMult ?? 1) * slow, enraged ? world.stats.speed * ENRAGE_OUTRUN : 0) * dt; // chaseMult: a boss pressing between attacks
     const v = world.vip, toVip = v && dist(e, v) < d; // an enemy nearer the drone than the player goes for the drone
     // Hologram decoy distraction: basic enemies are drawn toward nearby shadow clones
@@ -514,6 +515,29 @@ function moveEnemies(world, dt) {
     e.x += ((tx - e.x) / td) * step;
     e.y += ((ty - e.y) / td) * step;
   }
+}
+
+// Between attacks a boss circles the diver instead of walking straight at it (Mathew 2026-11-08: boss movement read as simple; Enter the
+// Gungeon and Hollow Knight bosses strafe and reposition). It orbits at about BOSS_STRAFE.range, closing or opening the gap within `band`,
+// and every flip it hops the other way at hopMult speed for `hop` s. Flips alternate on a varied beat taken from the flip count (no rng
+// draw, so every day's spawn order is unchanged). An enraged boss skips this and runs the diver down.
+export const BOSS_STRAFE = Object.freeze({ range: 125, band: 45, flipMin: 1.2, flipSpan: 1.2, hop: 0.28, hopMult: 2.6 });
+export function strafeBoss(world, e, def, d, slow, dt) {
+  const p = world.player, K = BOSS_STRAFE;
+  e.strafeT = (e.strafeT ?? 0) - dt;
+  if (e.strafeT <= 0) {
+    e.strafeN = (e.strafeN ?? 0) + 1;
+    e.strafeDir = -(e.strafeDir ?? -1); // each flip reverses the circle
+    e.strafeT = K.flipMin + ((e.strafeN * 0.618034) % 1) * K.flipSpan;
+    e.hopT = K.hop;
+  }
+  e.hopT = Math.max(0, (e.hopT ?? 0) - dt);
+  const ux = (p.x - e.x) / d, uy = (p.y - e.y) / d, inward = Math.min(1, Math.max(-1, (d - K.range) / K.band));
+  let vx = -uy * e.strafeDir + ux * inward * 1.2, vy = ux * e.strafeDir + uy * inward * 1.2;
+  const n = M.hypot(vx, vy) || 1;
+  const speed = def.speed * (e.speedMult ?? 1) * (e.enrage ?? 1) * (e.chaseMult ?? 1) * slow * (e.hopT > 0 ? K.hopMult : 1);
+  e.x = Math.min(ARENA.w - e.radius, Math.max(e.radius, e.x + (vx / n) * speed * dt));
+  e.y = Math.min(ARENA.h - e.radius, Math.max(e.radius, e.y + (vy / n) * speed * dt));
 }
 
 // The lunge's hit strip: from just behind the lunger's centre to cone units ahead, and LUNGE_SIDE x its radius (plus the player's hurt radius) to each side.
@@ -814,10 +838,12 @@ function autoFire(world, dt) {
     if (!world.enemies.some(alive) || world.shots.length >= MAX_PLAYER_SHOTS) break;
     world.fireT -= interval;
     // One trigger: count projectiles in an even fan around the aim (plus the rifle's deterministic sway), all sharing this dart index.
+    const heavy = steadyShot(world); // Deadeye Stance: held still, every dart this trigger is a heavy piercing round
     const n = Math.max(1, spec.count | 0), aim = M.atan2(world.facing[1], world.facing[0]) + (spec.sway ? M.sin(world.shotN * 2.3) * spec.sway : 0);
     let fired = false;
     for (let i = 0; i < n && world.shots.length < MAX_PLAYER_SHOTS; i++) {
-      const procs = i === 0 && world.shotN % (spec.procEvery || 1) === 0, a = aim + (n > 1 ? (i / (n - 1) - 0.5) * spec.spread : 0), s = procs ? spec : world.pelletSpec;
+      const procs = i === 0 && world.shotN % (spec.procEvery || 1) === 0, a = aim + (n > 1 ? (i / (n - 1) - 0.5) * spec.spread : 0), plain = procs ? spec : world.pelletSpec;
+      const s = heavy ? { ...plain, damageMult: plain.damageMult * heavy.dmgMult, pierce: Math.min(SHOT_CAPS.pierce, plain.pierce + heavy.pierce), width: plain.width * 1.6, length: plain.length * 1.4, heavy: true } : plain;
       const [ux, uy] = n === 1 && !spec.sway ? world.facing : [M.cos(a), M.sin(a)]; // a lone straight dart flies exactly along the aim
       const shot = { x: p.x, y: p.y, ox: p.x, oy: p.y, vx: ux * s.speed, vy: uy * s.speed, spec: s }; // ox, oy: where it left, for rangeMult
       shot.n = world.shotN; // dart index, so its element in resolveHit is exact
@@ -980,6 +1006,7 @@ function advance(world, dt, input) {
   autoFire(world, dt);
   stepShots(world, dt);
   stepAllies(world, dt);
+  tickPassives(world, dt);
   tickEffects(world, dt);
   tickWarden(world, dt, { hurt: hurtPlayer }); // before contact damage, so a charge hits for its own 3 hearts
   tickLens(world, dt, { hurt: hurtPlayer });

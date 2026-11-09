@@ -15,7 +15,7 @@ import { POD, podPos, BREACH_WARN, ARRIVE_SECONDS } from "../pods.js";
 import { GRATE } from "../grates.js";
 import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
 import { STATUS_KINDS, meterFrac } from "../status.js";
-import { buildElements, HOLE_CORE, RIFT_COLOUR, RUSH_COLOUR } from "../combat.js";
+import { buildElements, HOLE_CORE, RIFT_COLOUR, RUSH_COLOUR, ORBITER_R, ORBIT_COLOUR, steadyShot } from "../combat.js";
 import { drawLoop, vortexStage } from "./mythic-fx.js";
 import { PROP_DEFS } from "../props.js";
 import { BOSS_LAYERS, ALL_BOSS_LAYERS, EPITHETS, bossForDay } from "../bosses.js";
@@ -110,6 +110,7 @@ export function challengeHudText(world) {
 
 export function drawEffects(ctx, world) {
   for (const fx of world.effects) {
+    if (fx.kind === "aura" || fx.kind === "wake") { drawPassiveZone(ctx, world, fx); continue; }
     if (fx.kind === "clone") {
       const x = fx.x, y = fx.y;
       if (drawShadowClone(ctx, world, fx)) continue; // Shadow Legion's own clone sheets (art brief §3.5); the hologram below is the placeholder
@@ -419,15 +420,60 @@ function drawMarkers(ctx, world) {
     const { x, y } = podPos(pod);
     const sprite = pod.state === "flying" ? ["hope/pod_fly", "hope/pod_closed"] : pod.open ? ["hope/pod_open", "hope/pod_breached"] : ["hope/pod_idle", "hope/pod_closed"];
     const name = sprite.find(getSheet), sh = name && getSheet(name);
+    if (pod.state === "landed") drawPodBeacon(ctx, x, y, world.t);
     if (!(sh && drawSprite(ctx, name, frameAt(sh, world.t), x, y))) {
-      ctx.globalAlpha = pod.open ? 0.55 : 0.3; ctx.fillStyle = PALETTE.hope.orange; circle(ctx, x, y, POD.radius); ctx.fill();
-      ctx.globalAlpha = 1; ctx.strokeStyle = PALETTE.hope.orange; ctx.lineWidth = 2; ctx.stroke();
+      ctx.globalAlpha = pod.open ? 0.55 : 0.3; ctx.fillStyle = PALETTE.pod.main; circle(ctx, x, y, POD.radius); ctx.fill();
+      ctx.globalAlpha = 1; ctx.strokeStyle = PALETTE.pod.main; ctx.lineWidth = 2; ctx.stroke();
     }
     if (pod.state === "landed" && (pod.life > 1.5 || Math.floor(world.t * 8) % 2)) {
-      ctx.globalAlpha = 1; ctx.strokeStyle = PALETTE.hope.orange; ctx.lineWidth = 3; ctx.beginPath();
+      ctx.globalAlpha = 1; ctx.strokeStyle = PALETTE.pod.main; ctx.lineWidth = 3; ctx.beginPath();
       ctx.arc(x, y, POD.radius + 5, -Math.PI / 2, -Math.PI / 2 + Math.max(0, pod.life / POD.life) * Math.PI * 2); ctx.stroke();
     }
   }
+  ctx.globalAlpha = 1;
+}
+
+// Movement items (combat.js tickPassives), code-drawn so each reach on screen is the real one. Aura: a heat ring round the diver with
+// rising shimmer; wake: a fading cold streak where it swam.
+function drawPassiveZone(ctx, world, fx) {
+  if (fx.kind === "aura") {
+    ctx.save(); ctx.setLineDash([6, 5]); ctx.lineDashOffset = -world.t * 24;
+    ctx.globalAlpha = 0.14; ctx.fillStyle = fx.colour; circle(ctx, fx.x, fx.y, fx.radius); ctx.fill();
+    ctx.globalAlpha = 0.7; ctx.strokeStyle = fx.colour; ctx.lineWidth = 2; ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  const k = Math.max(0, fx.life / (fx.maxLife || 1));
+  ctx.globalAlpha = 0.45 * k; ctx.fillStyle = fx.colour; circle(ctx, fx.x, fx.y, fx.radius * (0.6 + 0.4 * k)); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+// Barnacle Orbit's barnacles and Deadeye Stance's lock ring, drawn over the floor and under the diver.
+function drawPassives(ctx, world) {
+  for (const o of world.orbiters ?? []) {
+    ctx.globalAlpha = 1; ctx.fillStyle = PALETTE.ink; circle(ctx, o.x, o.y, ORBITER_R + 1.5); ctx.fill();
+    ctx.fillStyle = ORBIT_COLOUR; circle(ctx, o.x, o.y, ORBITER_R); ctx.fill();
+    ctx.fillStyle = PALETTE.flash; circle(ctx, o.x - 2.5, o.y - 2.5, 2.2); ctx.fill();
+  }
+  const p = world.player;
+  if (p && p.hp > 0 && steadyShot(world)) { // the stance is up: a tight white ring that pulses, so stopping reads as arming
+    ctx.globalAlpha = 0.6 + 0.3 * Math.sin(world.t * 14); ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 2;
+    circle(ctx, p.x, p.y, 16); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// A landed pod's beacon (Mathew 2026-11-08: pods have to stand out from everything that hurts): a green light column above it and a
+// ring rippling out along the floor, drawn under the pod so the sprite stays on top.
+const BEACON = { height: 90, width: 14, ripple: 1.1, reach: 46 };
+function drawPodBeacon(ctx, x, y, t) {
+  const g = ctx.createLinearGradient(x, y, x, y - BEACON.height);
+  g.addColorStop(0, PALETTE.pod.main); g.addColorStop(1, PALETTE.pod.main + "00");
+  ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 6); ctx.fillStyle = g;
+  ctx.fillRect(x - BEACON.width / 2, y - BEACON.height, BEACON.width, BEACON.height);
+  const u = (t % BEACON.ripple) / BEACON.ripple;
+  ctx.globalAlpha = 0.8 * (1 - u); ctx.strokeStyle = PALETTE.pod.main; ctx.lineWidth = 3;
+  circle(ctx, x, y, POD.radius + u * (BEACON.reach - POD.radius)); ctx.stroke();
   ctx.globalAlpha = 1;
 }
 
@@ -468,7 +514,7 @@ function drawDent(ctx, pod, k, along) {
 
 function drawSirens(ctx, pod, t, k) {
   const inward = pod.side === "left" ? 0 : pod.side === "right" ? Math.PI : Math.PI / 2;
-  ctx.fillStyle = PALETTE.siren;
+  ctx.fillStyle = PALETTE.pod.main; // a pod coming in is good news: green lights, not alarm red
   for (const side of [-1, 1]) {
     const ox = pod.from.x + (pod.side === "top" ? side * 30 : 0), oy = pod.from.y + (pod.side === "top" ? 0 : side * 30);
     const a = inward + Math.sin(t * SIREN.sweep + side) * 0.7;
@@ -2310,6 +2356,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   drawDepth(ctx, world, cam, view, world.t, bossLight(world));
   drawGrates(ctx, world);
   drawEffects(ctx, world);
+  drawPassives(ctx, world);
   drawMarkers(ctx, world);
   drawTentacles(ctx, world, "floor");
   drawWarden(ctx, world, "floor");
@@ -2390,9 +2437,10 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
     else if (q.spec?.weaponId === "trench-shotgun" && getSheet("hero/shot_trench_shotgun")) spriteName = "hero/shot_trench_shotgun";
     const sheet = getSheet(spriteName);
     ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(Math.atan2(q.vy, q.vx));
+    const k = power * (q.spec?.heavy ? 1.6 : 1); // Deadeye Stance's heavy round reads bigger
     const body = () => {
-      if (sheet) drawSprite(ctx, spriteName, frameAt(sheet, world.t), 0, 0, { scale: (spriteName === "hero/shot_player" ? visual.scale : 1) * power });
-      else { ctx.fillStyle = visual.colour; circle(ctx, 0, 0, (q.spec?.width || 6) / 2 * power); ctx.fill(); }
+      if (sheet) drawSprite(ctx, spriteName, frameAt(sheet, world.t), 0, 0, { scale: (spriteName === "hero/shot_player" ? visual.scale : 1) * k });
+      else { ctx.fillStyle = visual.colour; circle(ctx, 0, 0, (q.spec?.width || 6) / 2 * k); ctx.fill(); }
     };
     if (echo && !drawLoop(ctx, "fx/echo_trail", -ECHO_GAP * power, 0, world.t)) { ctx.save(); ctx.globalAlpha = ECHO_ALPHA; ctx.translate(-ECHO_GAP * power, 0); body(); ctx.restore(); } // the ghost dart that strikes again (art hook fx/echo_trail)
     body();
@@ -2467,7 +2515,7 @@ const ARROW_INSET = 28, ARROW_SIZE = 14; // HUD units: clears the timer and the 
 // Arrows (canvas pixels) for off-screen targets: the live pod, hunt mark and drone (hope), elites and the boss (danger).
 export function edgeArrows(world, cam, view) {
   const targets = [];
-  if (world.pod) targets.push([podPos(world.pod), "hope"]);
+  if (world.pod) targets.push([podPos(world.pod), "pod"]);
   if (world.vip) targets.push([world.vip, "hope"]);
   for (const e of world.enemies) {
     if (e.type === "marked") targets.push([e, "hope"]);
@@ -2488,10 +2536,10 @@ function drawArrows(ctx, world, view, cam) {
   const pulse = 1 + 0.25 * Math.max(0, Math.sin(world.t * 8)); // hope arrows (pods, the drone) beat so they are hard to miss
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   for (const a of edgeArrows(world, cam, view)) {
-    const r = (a.tone === "hope" ? ARROW_SIZE * 1.5 * pulse : ARROW_SIZE) * view.hud.scale / 2;
+    const r = (a.tone === "pod" ? ARROW_SIZE * 1.8 * pulse : a.tone === "hope" ? ARROW_SIZE * 1.5 * pulse : ARROW_SIZE) * view.hud.scale / 2;
     ctx.save();
     ctx.translate(a.x, a.y); ctx.rotate(a.angle);
-    ctx.fillStyle = a.tone === "danger" ? PALETTE.danger : PALETTE.hope.orange;
+    ctx.fillStyle = a.tone === "danger" ? PALETTE.danger : a.tone === "pod" ? PALETTE.pod.main : PALETTE.hope.orange;
     ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 3; ctx.lineJoin = "miter";
     ctx.beginPath(); ctx.moveTo(r, 0); ctx.lineTo(-r, -r * 0.8); ctx.lineTo(-r, r * 0.8); ctx.closePath(); ctx.stroke(); ctx.fill();
     ctx.restore();
