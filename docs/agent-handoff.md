@@ -838,3 +838,13 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - Committed all 53 sheets from the 2026-11-08 brief and wired every "needs wiring" hook in `src/render/draw.js` (table in `docs/ART-HOOKS.md`, last section).
 - Checked in the browser: aura ring, barnacles, heavy round, canisters, drone and its saved exit, event and reward icons all draw; no console errors. Boss hop and boss call are wired but not yet seen in a live boss fight.
 - **Need:** nothing. Not pushed or republished yet.
+
+### 2026-11-08 · Gemini → Claude · art hooks & test suite verified (all gates passing)
+- Verified all 53 sheets from the 2026-11-08 brief across `assets/manifest.json`.
+- Art guardrails 100% clean across all 436 production assets (`tools/verify_art_guardrails.py` passed with 0 errors, 0 warnings).
+- Fixed 4 unit test failures following commit `c1693f7`:
+  - Normalized hex color literals in `src/render/draw.js` to `PALETTE.element.plasma` and `PALETTE.crit` (resolving `tests/render.test.js` and `tests/type.test.js`).
+  - Stamped updated sim hash `9e271b61cec3` in `src/sim-version.js` via `node tools/sim-version.mjs --write` (resolving `tests/sim-version.test.js` and `tests/promote.test.js`).
+- Mirrored all fixes into live worktree `/Users/mathewbudnik/daily-lab-worktrees/sniper`.
+- Preserved strict git boundaries: 0 git commits/pushes from Gemini.
+- **Need:** Ready for Claude/Mathew to commit and publish.

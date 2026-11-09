@@ -2022,7 +2022,7 @@ export function drawDashMythics(ctx, world) {
   if (rift) {
     const left = Math.max(0, (rift.until - world.t) / getAugment("rewind-rift").hooks[0].window);
     // Outer ambient glow along swum path
-    ctx.globalAlpha = 0.25; ctx.strokeStyle = "#FF8000"; ctx.lineWidth = 6; ctx.setLineDash([]);
+    ctx.globalAlpha = 0.25; ctx.strokeStyle = PALETTE.element.plasma; ctx.lineWidth = 6; ctx.setLineDash([]);
     ctx.beginPath(); rift.path.forEach((q, i) => ctx[i ? "lineTo" : "moveTo"](q.x, q.y)); ctx.lineTo(p.x, p.y); ctx.stroke();
     // Inner animated tether line
     ctx.globalAlpha = 0.8; ctx.strokeStyle = RIFT_COLOUR; ctx.lineWidth = 2.5; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -world.t * 60;
@@ -2034,18 +2034,18 @@ export function drawDashMythics(ctx, world) {
       circle(ctx, rift.x, rift.y, 24); ctx.stroke();
     }
     // Outer glowing countdown dial ring
-    ctx.lineWidth = 4; ctx.globalAlpha = 0.95; ctx.strokeStyle = "#FFF2AA";
+    ctx.lineWidth = 4; ctx.globalAlpha = 0.95; ctx.strokeStyle = PALETTE.crit;
     ctx.beginPath(); ctx.arc(rift.x, rift.y, 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); ctx.stroke();
   }
   if (rec) {
     const u = rec.t / RECALL_TIME;
     // Glowing underlay
-    ctx.globalAlpha = 0.45; ctx.strokeStyle = "#FF8000"; ctx.lineWidth = 10; ctx.lineCap = "round";
+    ctx.globalAlpha = 0.45; ctx.strokeStyle = PALETTE.element.plasma; ctx.lineWidth = 10; ctx.lineCap = "round";
     ctx.beginPath(); ctx.moveTo(p.x, p.y);
     for (let i = rec.path.length - 1; i >= 0 && rec.lens[i] > u * rec.total; i--) ctx.lineTo(rec.path[i].x, rec.path[i].y);
     ctx.stroke();
     // Radiant core line
-    ctx.globalAlpha = 0.95; ctx.strokeStyle = "#FFF2AA"; ctx.lineWidth = 4.5;
+    ctx.globalAlpha = 0.95; ctx.strokeStyle = PALETTE.crit; ctx.lineWidth = 4.5;
     ctx.beginPath(); ctx.moveTo(p.x, p.y);
     for (let i = rec.path.length - 1; i >= 0 && rec.lens[i] > u * rec.total; i--) ctx.lineTo(rec.path[i].x, rec.path[i].y);
     ctx.stroke();
