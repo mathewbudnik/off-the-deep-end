@@ -331,6 +331,45 @@
         8
       ]
     },
+    "hope/pod_fly.png": {
+      "file": "hope/pod_fly.png",
+      "name": "Supply Pod Re-entry Crash",
+      "frameW": 96,
+      "frameH": 96,
+      "frames": 2,
+      "fps": 12,
+      "loop": true,
+      "anchor": [
+        48,
+        48
+      ]
+    },
+    "hope/pod_idle.png": {
+      "file": "hope/pod_idle.png",
+      "name": "Supply Pod Landed Beacon",
+      "frameW": 96,
+      "frameH": 96,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "anchor": [
+        48,
+        48
+      ]
+    },
+    "hope/pod_open.png": {
+      "file": "hope/pod_open.png",
+      "name": "Supply Pod Breached Open",
+      "frameW": 96,
+      "frameH": 96,
+      "frames": 3,
+      "fps": 10,
+      "loop": true,
+      "anchor": [
+        48,
+        48
+      ]
+    },
     "hope/pod_closed.png": {
       "file": "hope/pod_closed.png",
       "name": "Emergency Supply Pod (Sealed)",
@@ -358,7 +397,48 @@
       "name": "VIP Maintenance Hover Drone",
       "frameW": 32,
       "frameH": 32,
-      "frames": 1,
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "hope/drone_vip_hit.png": {
+      "file": "hope/drone_vip_hit.png",
+      "name": "VIP Maintenance Drone Damaged Spark",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 3,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "hope/drone_vip_saved.png": {
+      "file": "hope/drone_vip_saved.png",
+      "name": "VIP Maintenance Drone Saved Zip Away",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 6,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "hope/drone_vip_lost.png": {
+      "file": "hope/drone_vip_lost.png",
+      "name": "VIP Maintenance Drone Destroyed Explosion",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 6,
+      "fps": 12,
+      "loop": false,
       "anchor": [
         16,
         16
@@ -369,10 +449,38 @@
       "name": "Bioluminescent Serum Collector",
       "frameW": 24,
       "frameH": 32,
-      "frames": 1,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
       "anchor": [
         12,
-        28
+        16
+      ]
+    },
+    "hope/canister_grab.png": {
+      "file": "hope/canister_grab.png",
+      "name": "Canister Grab Shockwave Burst",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "hope/zone_emitter.png": {
+      "file": "hope/zone_emitter.png",
+      "name": "Hold Zone Floor Emitter Pressure Plate",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 6,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        24,
+        24
       ]
     },
     "hope/coin.png": {
@@ -480,6 +588,149 @@
       "anchor": [
         14,
         14
+      ]
+    },
+    "ui/event_holdZone.png": {
+      "file": "ui/event_holdZone.png",
+      "name": "Hold Zone Event Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "ui/event_noDash.png": {
+      "file": "ui/event_noDash.png",
+      "name": "No Dash Event Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "ui/event_untouched.png": {
+      "file": "ui/event_untouched.png",
+      "name": "Untouched Event Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "ui/event_hunt.png": {
+      "file": "ui/event_hunt.png",
+      "name": "Hunt It Event Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "ui/event_frenzy.png": {
+      "file": "ui/event_frenzy.png",
+      "name": "Frenzy Event Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "ui/event_collector.png": {
+      "file": "ui/event_collector.png",
+      "name": "Collector Grab All Event Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "ui/event_closeCall.png": {
+      "file": "ui/event_closeCall.png",
+      "name": "Close Call Event Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "ui/event_keepAway.png": {
+      "file": "ui/event_keepAway.png",
+      "name": "Keep Away Guard Drone Event Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "ui/event_elite.png": {
+      "file": "ui/event_elite.png",
+      "name": "Elite Mutant Event Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "ui/event_vent.png": {
+      "file": "ui/event_vent.png",
+      "name": "Vent Surge Event Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "ui/reward_pick.png": {
+      "file": "ui/reward_pick.png",
+      "name": "Reward Pick Augment Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "ui/reward_heal.png": {
+      "file": "ui/reward_heal.png",
+      "name": "Reward Heal Recovery Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "ui/reward_levelUp.png": {
+      "file": "ui/reward_levelUp.png",
+      "name": "Reward Level Up Rank Icon",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1,
+      "anchor": [
+        12,
+        12
       ]
     },
     "world/decal_slime_stain.png": {
@@ -708,6 +959,50 @@
       ],
       "fps": 10
     },
+    "icons/icon_scald-aura.png": {
+      "file": "icons/icon_scald-aura.png",
+      "name": "Scald Aura Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "icons/icon_slip-wake.png": {
+      "file": "icons/icon_slip-wake.png",
+      "name": "Slip Wake Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "icons/icon_barnacle-orbit.png": {
+      "file": "icons/icon_barnacle-orbit.png",
+      "name": "Barnacle Orbit Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "icons/icon_deadeye-stance.png": {
+      "file": "icons/icon_deadeye-stance.png",
+      "name": "Deadeye Stance Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
     "icons/icon_prism-splitter.png": {
       "file": "icons/icon_prism-splitter.png",
       "name": "Prism Splitter Icon",
@@ -867,6 +1162,19 @@
         150
       ],
       "fps": 10
+    },
+    "mutants/boss_amalgam_hop.png": {
+      "file": "mutants/boss_amalgam_hop.png",
+      "name": "Boss Amalgam Tentacle Slap Sideways Hop",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 3,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        80,
+        150
+      ]
     },
     "mutants/boss_amalgam_flinch.png": {
       "file": "mutants/boss_amalgam_flinch.png",
@@ -2122,6 +2430,19 @@
         48
       ]
     },
+    "mutants/boss_warden_hop.png": {
+      "file": "mutants/boss_warden_hop.png",
+      "name": "The Warden Shield-First Sidestep Hop",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 3,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        32,
+        34
+      ]
+    },
     "mutants/boss_warden_brace.png": {
       "file": "mutants/boss_warden_brace.png",
       "name": "Boss Warden Brace",
@@ -2172,6 +2493,32 @@
       ],
       "fps": 6,
       "loop": true
+    },
+    "mutants/boss_lens_move.png": {
+      "file": "mutants/boss_lens_move.png",
+      "name": "The Lens Prismatic Facet Precession Sideways Move",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 6,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        80,
+        80
+      ]
+    },
+    "mutants/boss_lens_hop.png": {
+      "file": "mutants/boss_lens_hop.png",
+      "name": "The Lens Facet Streak Phase Hop",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 3,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        80,
+        80
+      ]
     },
     "boss/lens_crystal_shard.png": {
       "file": "boss/lens_crystal_shard.png",
@@ -2449,6 +2796,32 @@
       ],
       "fps": 6
     },
+    "mutants/boss_dread_maw_move.png": {
+      "file": "mutants/boss_dread_maw_move.png",
+      "name": "Boss Dread Maw Undulating Sideways Swim",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 6,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        32,
+        36
+      ]
+    },
+    "mutants/boss_dread_maw_hop.png": {
+      "file": "mutants/boss_dread_maw_hop.png",
+      "name": "Boss Dread Maw Tail Flick Sideways Hop",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 3,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        32,
+        36
+      ]
+    },
     "mutants/boss_dread_maw_snap.png": {
       "file": "mutants/boss_dread_maw_snap.png",
       "name": "Boss Dread Maw Apex Chomp Snap",
@@ -2496,6 +2869,32 @@
         36
       ],
       "fps": 6
+    },
+    "mutants/boss_pyroclast_move.png": {
+      "file": "mutants/boss_pyroclast_move.png",
+      "name": "Boss Pyroclast Molten Scuttle Sideways Move",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 6,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        32,
+        36
+      ]
+    },
+    "mutants/boss_pyroclast_hop.png": {
+      "file": "mutants/boss_pyroclast_hop.png",
+      "name": "Boss Pyroclast Steam Jet Sideways Hop",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 3,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        32,
+        36
+      ]
     },
     "mutants/boss_pyroclast_vent.png": {
       "file": "mutants/boss_pyroclast_vent.png",
@@ -2545,6 +2944,32 @@
       ],
       "fps": 6
     },
+    "mutants/boss_vector_move.png": {
+      "file": "mutants/boss_vector_move.png",
+      "name": "Boss Vector Cyber Spider Strafe Move",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 6,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        32,
+        32
+      ]
+    },
+    "mutants/boss_vector_hop.png": {
+      "file": "mutants/boss_vector_hop.png",
+      "name": "Boss Vector Spider Skitter Sideways Hop",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 3,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        32,
+        32
+      ]
+    },
     "mutants/boss_vector_cast.png": {
       "file": "mutants/boss_vector_cast.png",
       "name": "Boss Vector Nanite Artillery Launch",
@@ -2592,6 +3017,32 @@
         32
       ],
       "fps": 6
+    },
+    "mutants/boss_rime_stalker_move.png": {
+      "file": "mutants/boss_rime_stalker_move.png",
+      "name": "Boss Rime Stalker Spectral Frost Glide Move",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 6,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        32,
+        32
+      ]
+    },
+    "mutants/boss_rime_stalker_hop.png": {
+      "file": "mutants/boss_rime_stalker_hop.png",
+      "name": "Boss Rime Stalker Frost Streak Sideways Hop",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 3,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        32,
+        32
+      ]
     },
     "mutants/boss_rime_stalker_slash.png": {
       "file": "mutants/boss_rime_stalker_slash.png",
@@ -3769,6 +4220,136 @@
       "fps": 12,
       "loop": true
     },
+    "fx/scald_aura.png": {
+      "file": "fx/scald_aura.png",
+      "name": "Scald Aura Shimmering Boiling Heat Ring",
+      "frameW": 96,
+      "frameH": 96,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "anchor": [
+        48,
+        48
+      ]
+    },
+    "fx/slip_wake.png": {
+      "file": "fx/slip_wake.png",
+      "name": "Slip Wake Cryo Frost Trail",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 4,
+      "loop": false,
+      "anchor": [
+        32,
+        32
+      ]
+    },
+    "fx/barnacle_orbiter.png": {
+      "file": "fx/barnacle_orbiter.png",
+      "name": "Barnacle Orbit Spinning Shell",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 12,
+      "loop": true,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "fx/barnacle_hit.png": {
+      "file": "fx/barnacle_hit.png",
+      "name": "Barnacle Orbit Shell Impact Burst",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 4,
+      "fps": 20,
+      "loop": false,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "vfx/deadeye_ready.png": {
+      "file": "vfx/deadeye_ready.png",
+      "name": "Deadeye Stance Targeting Reticle Glint",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 12,
+      "loop": true,
+      "anchor": [
+        32,
+        32
+      ]
+    },
+    "fx/hunt_reticle.png": {
+      "file": "fx/hunt_reticle.png",
+      "name": "Hunt It Fleeing Target Lock Reticle",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        24,
+        24
+      ]
+    },
+    "fx/elite_crown.png": {
+      "file": "fx/elite_crown.png",
+      "name": "Elite Mutant Violet Bone Crest",
+      "frameW": 24,
+      "frameH": 16,
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        12,
+        16
+      ]
+    },
+    "fx/elite_crown_windup.png": {
+      "file": "fx/elite_crown_windup.png",
+      "name": "Elite Mutant Danger Windup Crest",
+      "frameW": 24,
+      "frameH": 16,
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        12,
+        16
+      ]
+    },
+    "fx/elite_aura.png": {
+      "file": "fx/elite_aura.png",
+      "name": "Elite Mutant Cold Violet Ground Haze",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "anchor": [
+        32,
+        32
+      ]
+    },
+    "fx/boss_call.png": {
+      "file": "fx/boss_call.png",
+      "name": "Boss Summoning Roar Shockwave",
+      "frameW": 96,
+      "frameH": 96,
+      "frames": 6,
+      "fps": 10,
+      "loop": false,
+      "anchor": [
+        48,
+        48
+      ]
+    },
     "vfx/meat_frenzy.png": {
       "file": "vfx/meat_frenzy.png",
       "name": "Immortal Meat Pact Fight For Your Life Aura",
@@ -4410,6 +4991,58 @@
         33
       ]
     },
+    "hero/piece_scald-aura.png": {
+      "file": "hero/piece_scald-aura.png",
+      "name": "Scald Aura Heat Radiator",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 2,
+      "fps": 6,
+      "loop": true,
+      "anchor": [
+        32,
+        33
+      ]
+    },
+    "hero/piece_slip-wake.png": {
+      "file": "hero/piece_slip-wake.png",
+      "name": "Slip Wake Cryo Hydro-Fins",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 2,
+      "fps": 6,
+      "loop": true,
+      "anchor": [
+        32,
+        53
+      ]
+    },
+    "hero/piece_barnacle-orbit.png": {
+      "file": "hero/piece_barnacle-orbit.png",
+      "name": "Barnacle Orbit Tank Cluster",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 2,
+      "fps": 4,
+      "loop": true,
+      "anchor": [
+        32,
+        30
+      ]
+    },
+    "hero/piece_deadeye-stance.png": {
+      "file": "hero/piece_deadeye-stance.png",
+      "name": "Deadeye Stance Targeting Monocle",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 2,
+      "fps": 4,
+      "loop": true,
+      "anchor": [
+        32,
+        18
+      ]
+    },
     "hero/diver_side_idle.png": {
       "file": "hero/diver_side_idle.png",
       "name": "Hero Diver Side Idle (Breathing, 80x80)",
@@ -4910,6 +5543,19 @@
       "anchor": [
         8,
         3
+      ]
+    },
+    "hero/shot_heavy.png": {
+      "file": "hero/shot_heavy.png",
+      "name": "Deadeye Stance Heavy Piercing Slug",
+      "frameW": 24,
+      "frameH": 10,
+      "frames": 2,
+      "fps": 16,
+      "loop": true,
+      "anchor": [
+        12,
+        5
       ]
     },
     "fx/sniper_impact.png": {

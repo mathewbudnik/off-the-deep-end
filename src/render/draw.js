@@ -2,7 +2,7 @@
 // 360x640 virtual strip, centred horizontally and anchored to the top, in screen space.
 // The hero is drawn by hero.js (layered suit, or a mint circle without art);
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
-import { ARENA, SHIELD_ID, SHIELD_REGROW, FRENZY_COLOUR, RECALL_TIME, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS, bossStrain } from "../world.js";
+import { ARENA, SHIELD_ID, SHIELD_REGROW, FRENZY_COLOUR, RECALL_TIME, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS, bossStrain, BOSS_STRAFE } from "../world.js";
 import { lowHeartActive, baseStats, getAugment } from "../augments.js";
 import { TENTACLE, AMALGAM, amalgamTune, bloomRect } from "../tentacles.js";
 import { WARDEN, wardenTune } from "../warden.js";
@@ -58,6 +58,8 @@ export const REWARD_LABEL = { pick: "ITEM", heal: "HEART", levelUp: "LEVEL" };
 
 // The reward glyph, centred on (x, y), s units across: a ribboned box (item), a heart, an up-chevron (level). Ink-outlined.
 export function rewardGlyph(ctx, kind, x, y, s, colour) {
+  const rs = getSheet(`ui/reward_${kind}`); // Gemini's reward icon when loaded (2026-11-08 brief), drawn s units across
+  if (rs && drawSprite(ctx, `ui/reward_${kind}`, 0, x, y, { scale: s / (rs.frameW * SPRITE_K) })) return;
   ctx.save();
   ctx.translate(x, y); ctx.fillStyle = colour; ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = Math.max(1.5, s / 10); ctx.lineJoin = "round";
   ctx.beginPath();
@@ -382,22 +384,36 @@ function drawMarkers(ctx, world) {
       const inside = Math.hypot(world.player.x - c.zone.x, world.player.y - c.zone.y) <= c.zone.r;
       ctx.globalAlpha = inside ? 0.32 : 0.15; ctx.fillStyle = GOLD; circle(ctx, c.zone.x, c.zone.y, c.zone.r); ctx.fill();
       ctx.globalAlpha = 0.9; ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+      const zs = getSheet("hope/zone_emitter");
+      if (zs) drawSprite(ctx, "hope/zone_emitter", zoneFrame(world, c, zs), c.zone.x, c.zone.y, { scale: 1.5 });
     }
     if (c.vent) drawVent(ctx, c.vent, world.t);
     if (c.type === "collector") {
       ctx.fillStyle = PALETTE.hope.pink;
-      for (const q of c.canisters) {
-        if (q.taken) continue;
+      const cs = getSheet("hope/canister");
+      c.canisters.forEach((q, i) => {
+        if (q.taken) return;
         ctx.globalAlpha = c.fadeT < 3 && Math.floor(world.t * 6) % 2 ? 0.25 : 1;
+        if (cs && drawSprite(ctx, "hope/canister", frameAt(cs, world.t + i * 0.37), q.x, q.y)) return; // offset so they don't glow in step
         ctx.beginPath(); ctx.roundRect(q.x - 4, q.y - 6, 8, 12, 2); ctx.fill();
-      }
+      });
     }
   }
+  trackChallengeExits(world, c);
   if (world.vip) {
-    const v = world.vip;
-    ctx.globalAlpha = v.safeT > 0 && Math.floor(world.t * 20) % 2 ? 0.4 : 1; // blinks while it shrugs off a hit
-    ctx.fillStyle = PALETTE.hope.pink; ctx.strokeStyle = GOLD; ctx.lineWidth = 2;
-    circle(ctx, v.x, v.y, v.r); ctx.fill(); ctx.stroke();
+    const v = world.vip, seen = vipSeen.get(c) ?? { hitT: -Infinity, safeT: 0 };
+    if (v.safeT > seen.safeT) seen.hitT = world.t; // a fresh hit restarts its grace
+    vipSeen.set(c, { x: v.x, y: v.y, safeT: v.safeT, hitT: seen.hitT });
+    const hitAge = world.t - seen.hitT, hs = getSheet("hope/drone_vip_hit"), ds = getSheet("hope/drone_vip");
+    const hitting = hs && hitAge < hs.frames / hs.fps;
+    const sprite = hitting ? drawSprite(ctx, "hope/drone_vip_hit", frameAt(hs, hitAge), v.x, v.y, { scale: v.r * VIP_SCALE })
+      : ds && drawSprite(ctx, "hope/drone_vip", frameAt(ds, world.t), v.x, v.y, { scale: v.r * VIP_SCALE });
+    if (!sprite) {
+      ctx.globalAlpha = v.safeT > 0 && Math.floor(world.t * 20) % 2 ? 0.4 : 1; // blinks while it shrugs off a hit
+      ctx.fillStyle = PALETTE.hope.pink; ctx.strokeStyle = GOLD; ctx.lineWidth = 2;
+      circle(ctx, v.x, v.y, v.r); ctx.fill(); ctx.stroke();
+    }
     ctx.globalAlpha = 1;
     for (let i = 0; i < 3; i++) { // its three hits, as pips above it
       ctx.fillStyle = i < (v.hp ?? 3) ? PALETTE.hope.pink : PALETTE.world.edge;
@@ -430,33 +446,97 @@ function drawMarkers(ctx, world) {
       ctx.arc(x, y, POD.radius + 5, -Math.PI / 2, -Math.PI / 2 + Math.max(0, pod.life / POD.life) * Math.PI * 2); ctx.stroke();
     }
   }
+  drawBursts(ctx, world);
   ctx.globalAlpha = 1;
+}
+
+// One-shot sprites the sim keeps no record of (a canister grab, the drone flying off or breaking, the boss's call): queued here when
+// the render layer sees the change, played once on world.t, then dropped. Per world, so a new run starts clean. Missing sheets queue nothing.
+const bursts = new WeakMap(), BURST_CAP = 24;
+function burst(world, name, x, y, scale = 1) {
+  const sh = getSheet(name);
+  if (!sh) return;
+  let list = bursts.get(world);
+  if (!list) bursts.set(world, list = []);
+  if (list.length >= BURST_CAP) list.shift();
+  list.push({ name, x, y, scale, t0: world.t, dur: sh.frames / (sh.fps || 1) });
+}
+function drawBursts(ctx, world) {
+  const list = bursts.get(world);
+  if (!list) return;
+  ctx.globalAlpha = 1;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const b = list[i], age = world.t - b.t0, sh = getSheet(b.name);
+    if (!sh || age < 0 || age >= b.dur) { list.splice(i, 1); continue; }
+    drawSprite(ctx, b.name, frameAt(sh, age), b.x, b.y, { scale: b.scale });
+  }
+}
+
+// Render-side memory of the guard drone and the canisters, keyed by the challenge: the sim drops the drone and empties the canisters the
+// tick an event ends, so its last place and last untaken canisters are kept here to play the exit art (art hooks hope/drone_vip_saved,
+// hope/drone_vip_lost, hope/canister_grab).
+const vipSeen = new WeakMap(), canSeen = new WeakMap(), VIP_SCALE = 2.2 / 16; // the 32 px drone drawn 2.2 radii across
+function trackChallengeExits(world, c) {
+  if (!c) return;
+  if (c.type === "collector") {
+    const prev = canSeen.get(c) ?? [], now = c.canisters.filter((q) => !q.taken);
+    for (const q of prev) if (!now.includes(q) && (q.taken || c.status === "won")) burst(world, "hope/canister_grab", q.x, q.y);
+    canSeen.set(c, now);
+  } else if (c.type === "keepAway" && c.status !== "active") {
+    const last = vipSeen.get(c);
+    if (last && !last.done) {
+      last.done = true;
+      burst(world, c.status === "won" ? "hope/drone_vip_saved" : "hope/drone_vip_lost", last.x, last.y, 10 * VIP_SCALE);
+    }
+  }
+}
+
+// The hold-zone emitter pulses faster as the hold fills (1x empty, 3x full): frames advance on a per-challenge clock, not world.t.
+const zoneClock = new WeakMap();
+function zoneFrame(world, c, sh) {
+  const st = zoneClock.get(c) ?? { last: world.t, acc: 0 }, fill = Math.min(1, (c.progress || 0) / (CHALLENGE_DEFS[c.type]?.hold || 1));
+  st.acc += Math.max(0, world.t - st.last) * sh.fps * (1 + 2 * fill); st.last = world.t;
+  zoneClock.set(c, st);
+  return Math.floor(st.acc) % sh.frames;
 }
 
 // Movement items (combat.js tickPassives), code-drawn so each reach on screen is the real one. Aura: a heat ring round the diver with
 // rising shimmer; wake: a fading cold streak where it swam.
 function drawPassiveZone(ctx, world, fx) {
-  if (fx.kind === "aura") {
+  if (fx.kind === "aura") { // art hook fx/scald_aura: 96 px authored at 2x, scaled so its ring sits on the real radius
+    const as = getSheet("fx/scald_aura"), sprite = as && drawSprite(ctx, "fx/scald_aura", frameAt(as, world.t), fx.x, fx.y, { scale: fx.radius / (as.frameW * SPRITE_K / 2) });
     ctx.save(); ctx.setLineDash([6, 5]); ctx.lineDashOffset = -world.t * 24;
-    ctx.globalAlpha = 0.14; ctx.fillStyle = fx.colour; circle(ctx, fx.x, fx.y, fx.radius); ctx.fill();
+    ctx.globalAlpha = 0.14; ctx.fillStyle = fx.colour; circle(ctx, fx.x, fx.y, fx.radius); if (!sprite) ctx.fill();
     ctx.globalAlpha = 0.7; ctx.strokeStyle = fx.colour; ctx.lineWidth = 2; ctx.stroke();
     ctx.restore();
     return;
   }
-  const k = Math.max(0, fx.life / (fx.maxLife || 1));
+  const k = Math.max(0, fx.life / (fx.maxLife || 1)), ws = getSheet("fx/slip_wake");
+  if (ws) { // art hook fx/slip_wake: its frames run once over the patch's life, bright to broken
+    const f = Math.min(ws.frames - 1, Math.floor((1 - k) * ws.frames));
+    if (drawSprite(ctx, "fx/slip_wake", f, fx.x, fx.y, { scale: (fx.radius * 2) / (ws.frameW * SPRITE_K), alpha: 0.5 + 0.5 * k })) { ctx.globalAlpha = 1; return; }
+  }
   ctx.globalAlpha = 0.45 * k; ctx.fillStyle = fx.colour; circle(ctx, fx.x, fx.y, fx.radius * (0.6 + 0.4 * k)); ctx.fill();
   ctx.globalAlpha = 1;
 }
 
 // Barnacle Orbit's barnacles and Deadeye Stance's lock ring, drawn over the floor and under the diver.
 function drawPassives(ctx, world) {
+  const os = getSheet("fx/barnacle_orbiter"), hs = getSheet("fx/barnacle_hit");
+  if (hs) for (const e of world.enemies) { // a shell-chip burst on each foe a barnacle just struck
+    const age = world.t - (e.orbitHitT ?? -Infinity);
+    if (age >= 0 && age < hs.frames / hs.fps) drawSprite(ctx, "fx/barnacle_hit", frameAt(hs, age), e.x, e.y);
+  }
   for (const o of world.orbiters ?? []) {
-    ctx.globalAlpha = 1; ctx.fillStyle = PALETTE.ink; circle(ctx, o.x, o.y, ORBITER_R + 1.5); ctx.fill();
+    ctx.globalAlpha = 1;
+    if (os && drawSprite(ctx, "fx/barnacle_orbiter", frameAt(os, world.t), o.x, o.y, { scale: (ORBITER_R * 2.4) / (os.frameW * SPRITE_K) })) continue;
+    ctx.fillStyle = PALETTE.ink; circle(ctx, o.x, o.y, ORBITER_R + 1.5); ctx.fill();
     ctx.fillStyle = ORBIT_COLOUR; circle(ctx, o.x, o.y, ORBITER_R); ctx.fill();
     ctx.fillStyle = PALETTE.flash; circle(ctx, o.x - 2.5, o.y - 2.5, 2.2); ctx.fill();
   }
   const p = world.player;
-  if (p && p.hp > 0 && steadyShot(world)) { // the stance is up: a tight white ring that pulses, so stopping reads as arming
+  const dr = getSheet("vfx/deadeye_ready");
+  if (p && p.hp > 0 && steadyShot(world) && !(dr && drawSprite(ctx, "vfx/deadeye_ready", frameAt(dr, world.t), p.x, p.y))) { // the stance is up: a tight white ring that pulses, so stopping reads as arming
     ctx.globalAlpha = 0.6 + 0.3 * Math.sin(world.t * 14); ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 2;
     circle(ctx, p.x, p.y, 16); ctx.stroke();
   }
@@ -842,6 +922,9 @@ export function drawEnemy(ctx, world, e) {
       a.name = "frozen";
     }
   }
+  if (e.type === "boss" && !e.busy && (e.hopT ?? 0) > 0 && (a.name === "move" || a.name === "idle") && getSheet(`${base}_hop`)) { // the strafe's hop (world.js strafeBoss)
+    a.name = "hop"; a.t = BOSS_STRAFE.hop - e.hopT;
+  }
   const name = getSheet(`${base}_${a.name}`) ? `${base}_${a.name}` : `${base}_idle`, sheet = getSheet(name);
   const age = world.t - (e.hitT ?? -Infinity), flash = age < FLASH_SECONDS;
   const sq = age >= 0 && age < SQUASH_SECONDS ? SQUASH * (1 - age / SQUASH_SECONDS) : 0, sx = 1 + sq, sy = 1 - sq; // squash and stretch after a hit
@@ -959,8 +1042,9 @@ export function drawEnemy(ctx, world, e) {
     ctx.globalAlpha = windup ? 0.75 + 0.25 * Math.sin(world.t * 30) : 0.9;
     const col = windup ? PALETTE.danger : PALETTE.mutant[5];
     ctx.fillStyle = col;
-    const topY = e.y - e.radius - 8;
-    for (let i = -1; i <= 1; i++) {
+    const topY = e.y - e.radius - 8, crown = windup ? "fx/elite_crown_windup" : "fx/elite_crown", cs = getSheet(crown);
+    const sprite = cs && drawSprite(ctx, crown, frameAt(cs, world.t), e.x, topY + 3, { scale: 1.5 });
+    for (let i = -1; i <= 1 && !sprite; i++) {
       ctx.beginPath();
       ctx.moveTo(e.x + i * 5, topY + (i === 0 ? -4 : 0));
       ctx.lineTo(e.x + i * 5 - 2, topY + 3);
@@ -1001,10 +1085,12 @@ export function drawEnemy(ctx, world, e) {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // 3. Four sharp inward-pointing target brackets
+    // 3. Four sharp inward-pointing target brackets (art hook fx/hunt_reticle replaces them)
     ctx.strokeStyle = PALETTE.crit;
     ctx.lineWidth = 2.0;
-    for (let i = 0; i < 4; i++) {
+    const hr = getSheet("fx/hunt_reticle");
+    if (hr) drawSprite(ctx, "fx/hunt_reticle", frameAt(hr, t), e.x, e.y + 4, { scale: ((mr + 6) * 2) / (hr.frameW * SPRITE_K) });
+    else for (let i = 0; i < 4; i++) {
       const a = -rot + (i * Math.PI) / 2;
       const px = e.x + Math.cos(a) * (mr + 3), py = e.y + 4 + Math.sin(a) * (mr + 3);
       ctx.beginPath();
@@ -1080,6 +1166,7 @@ function drawChallengeHud(ctx, world) {
   if (h && world.state !== "cue") {
     ctx.strokeStyle = PALETTE.shade; ctx.lineWidth = 3; circle(ctx, 15, 42, 7); ctx.stroke();
     ctx.strokeStyle = GOLD; ctx.beginPath(); ctx.arc(15, 42, 7, -Math.PI / 2, -Math.PI / 2 + h.ring * Math.PI * 2); ctx.stroke();
+    eventIcon(ctx, c.type, 15, 42, 12);
     ctx.textAlign = "left"; outlined(ctx, h.goal, 28, 35, TEXT, 11);
     outlined(ctx, h.progressText, 28, 47, TEXT, 11);
     const w = ctx.measureText(h.progressText).width;
@@ -1101,6 +1188,12 @@ function drawChallengeHud(ctx, world) {
     }
     ctx.restore();
   }
+}
+
+// The event's icon (art hook ui/event_<type>), centred on (x, y), s units across; nothing when the sheet isn't loaded.
+function eventIcon(ctx, type, x, y, s) {
+  const sh = getSheet(`ui/event_${type}`);
+  if (sh) drawSprite(ctx, `ui/event_${type}`, 0, x, y, { scale: s / (sh.frameW * SPRITE_K) });
 }
 
 // 1 -> 0 over the floor (tier time); null on the boss floor, which has no clock.
@@ -1142,6 +1235,7 @@ function drawEventCard(ctx, world, view) {
   ctx.save();
   ctx.translate(HUD_W / 2, HUD_H * 0.38); ctx.scale(s, s);
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  eventIcon(ctx, c.type, 0, -50, 48);
   ctx.font = font(30); outlined(ctx, h.goal, 0, 0, PALETTE.crit, 30);
   if (REWARD_LABEL[h.reward]) {
     rewardGlyph(ctx, h.reward, 0, 58, 36, GOLD);
@@ -2228,6 +2322,8 @@ function drawBreakShards(ctx, world) {
   const bb = breakBeat(world);
   if (!bb) return;
   const col = LAYER_COLOURS[bb.layer] ?? PALETTE.flash, u = 1 - (1 - bb.k) * (1 - bb.k);
+  const bc = getSheet("fx/boss_call"); // the boss calls its pack in (they arrive as the beat ends): played once over the beat
+  if (bc) drawSprite(ctx, "fx/boss_call", Math.min(bc.frames - 1, Math.floor(bb.k * bc.frames)), bb.x, bb.y, { scale: 2.5 });
   ctx.save();
   ctx.fillStyle = col; ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 1;
   for (let i = 0; i < 14; i++) {
@@ -2391,6 +2487,8 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
     ctx.restore();
   }
   ctx.restore();
+  const ea = getSheet("fx/elite_aura");
+  if (ea) for (const e of enemies) if (e.elite && !e.dead) drawSprite(ctx, "fx/elite_aura", frameAt(ea, world.t), e.x, e.y + 2, { scale: (e.radius * 2.6) / (ea.frameW * SPRITE_K) });
   drawProps(ctx, world);
   const stagger = breakBeat(world); // the boss staggers through its break: a shake that dies away
   for (const e of enemies) {
@@ -2435,6 +2533,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
     if (q.spec?.weaponId === "plasma-pistol" && getSheet("hero/shot_plasma_pistol")) spriteName = "hero/shot_plasma_pistol";
     else if (q.spec?.weaponId === "plasma-rifle" && getSheet("hero/shot_plasma_rifle")) spriteName = "hero/shot_plasma_rifle";
     else if (q.spec?.weaponId === "trench-shotgun" && getSheet("hero/shot_trench_shotgun")) spriteName = "hero/shot_trench_shotgun";
+    if (q.spec?.heavy && getSheet("hero/shot_heavy")) spriteName = "hero/shot_heavy"; // Deadeye Stance's slug
     const sheet = getSheet(spriteName);
     ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(Math.atan2(q.vy, q.vx));
     const k = power * (q.spec?.heavy ? 1.6 : 1); // Deadeye Stance's heavy round reads bigger
