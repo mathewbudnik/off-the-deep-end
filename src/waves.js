@@ -78,6 +78,11 @@
 //       207.0 s, augments 10. 4.9 held but put synergy at 29.8%; 4.8 broke synergy and clear time on seeds 13-18.
 //   dmath swap (sim on exact-op sin/cos/atan2/pow, last-bit differences only, max pow error 1e-15): median clear 208.5 -> 210.75 s (bound 210), reshuffled runs.
 //       BOSS_HP_MULT 5.0 -> 4.9: median 208.1 s, all bounds hold; benchmark kills 9286 -> 10037 (10/10 tier 3+).
+//   Solo bosses, movement items (5f2a245) and element statuses on every hit (71f5ee4): synergy 33.0 / 33.0 / 30.6% (bound 30),
+//       median clear 207 / 202 / 203 s. Not the solo boss: the old grunt trickle put synergy at 39% (its kills feed on-kill items).
+//       BOSS_HP_MULT 4.9 -> 5.5 (the day's boss only; endless bosses keep 4.9: at 5.5 a god build outlived 600 s of endless) and
+//       world.js LAYER_BREAK_HEAL 2 -> 1 (2026-11-09): synergy 27.2 / 27.4 / 27.0%, random 8.9 / 10.2 /
+//       8.3%, median clear 211 / 205 / 210 s, augments 10 on seeds 1-6 / 7-12 / 13-18.
 // Waves: tier plans, boss waves and endless pressure. Pure data plus rate functions.
 //
 // Shapes (documented decision):

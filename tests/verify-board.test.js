@@ -215,8 +215,8 @@ test('the loop stops after 10 passes, and a version with no sim is checked out o
   assert.equal(checkouts, 1);
 });
 
-const KILL = '2026-10-14'; // a Lens day: 2026-10-18's boss (the Rime Stalker since the 7-day rotation) beats this bot
-// The synergy bot kills the 2026-10-14 boss (KILL) with harness seed 0 (rngSeed 1). The run is tracked by src/ranked.js as main.js would, its
+const KILL = '2026-10-09'; // re-picked when balance moves (2026-10-14 until the boss tuning of 2026-11-09); 2026-10-18's boss beats this bot
+// The synergy bot kills the KILL day's boss with harness seed 0 (rngSeed 1). The run is tracked by src/ranked.js as main.js would, its
 // checkpoints posted through the real routes up to the boss-kill one; the player then walks away at the choice (no finish).
 test('an abandoned run whose last checkpoint is the boss kill verifies and ranks [6, 1, -clearTime]', async () => {
   const { simulateRun } = await import('../src/harness.js');
@@ -230,7 +230,7 @@ test('an abandoned run whose last checkpoint is the boss kill verifies and ranks
   assert.equal(last.tier, 6);
   assert.equal(last.clearTime, last.timeAlive, 'sent at the kill');
 
-  const e = env(), t0 = new Date('2026-10-14T15:00:00Z');
+  const e = env(), t0 = new Date(`${KILL}T15:00:00Z`);
   const { id } = await (await handle(new Request('https://w.test/accounts', { method: 'POST', body: JSON.stringify({ username: 'Slayer', secret: SECRET }) }), e, t0)).json();
   const auth = `Bearer ${id}.${SECRET}`;
   const { runId } = await (await post(e, '/runs/start', auth, { simVersion: SIM, day: KILL }, t0)).json();
