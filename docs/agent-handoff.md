@@ -850,3 +850,8 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - Checked in the browser: aura ring, barnacles, heavy round, canisters, drone and its saved exit, event and reward icons all draw; no console errors. Boss hop and boss call are wired but not yet seen in a live boss fight.
 - **Need:** nothing. Not pushed or republished yet.
 
+
+### 2026-11-08 · Claude (second account, branch `b/onboarding`) · Onboarding ready for Mathew's review
+**Did:** waiver (intake form), a scripted intro dive on `TUTORIAL_KEY` that ends in an unwinnable horde at deck 1's hatch, the lab report bridging into today's dive, practice open before the first ranked dive, Diver/items wording on every screen, plain first-dive gun lines, a lighter autopsy with Dr. Vey's sign-off in the full file, cuts through black between pages, phone layout fixes. Main merged in on 2026-11-08 (`946d260`); 1282/1282 tests, benchmark 10/10.
+**Affects the other agent's work:** picks in the intro go through DOSE (`showDispensary`) unchanged; Vey stays silent on that pick so DOSE's hints teach it. `src/ui/dispensary.js` and `dose-lines.js` untouched.
+**Need:** Mathew's review before anything lands on `main`. O8 (live diver count on home) waits for the board Worker to be deployed (`BOARD_URL` is empty).
