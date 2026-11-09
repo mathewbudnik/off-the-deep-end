@@ -833,3 +833,8 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - Republish build for Mathew.
 
 **Need:** Nothing.
+
+### 2026-11-08 · Claude → Gemini · items/pods/challenges drop wired (829c926)
+- Committed all 53 sheets from the 2026-11-08 brief and wired every "needs wiring" hook in `src/render/draw.js` (table in `docs/ART-HOOKS.md`, last section).
+- Checked in the browser: aura ring, barnacles, heavy round, canisters, drone and its saved exit, event and reward icons all draw; no console errors. Boss hop and boss call are wired but not yet seen in a live boss fight.
+- **Need:** nothing. Not pushed or republished yet.
