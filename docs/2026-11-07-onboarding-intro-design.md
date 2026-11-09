@@ -108,11 +108,11 @@ The tank's current "reel" beat (the 3-card reel after a floor) is dropped from t
 The first time the player sees the station's own paperwork. Same paper as the waiver, so the two read as one system.
 
 - `STATION 4 · INTAKE LOG`
-- `DIVER 6153 · JOB 012` (the player's own diver number, as on home, and the day's job number) [C]
+- `DIVER 6153 · ENTRY 012` (the player's own diver number, as on home, and the log entry, the day's dive number) [C]
 - Three lines: "Reached: deck 1", "Signal: lost", "Items taken: 1".
 - A stamp: `RECEIVED` (the lab files you, it doesn't mourn you).
-- Under the stamp: "You didn't make it back. The job is still open."
-- A `TODAY'S DIVE` block, the bridge into the game: "Get down six decks and kill the strain at the bottom." / "You get one dive a day. Everyone gets the same one." / "How deep you get is your score."
+- Under the stamp: "You didn't make it back. The job is still open." (after a skip: "Dive skipped. The job is still open.")
+- A `TODAY'S DIVE` block, the bridge into the game: "Get down six decks, kill the strain and bring Dr. Vey back." / "You get one dive a day. Everyone gets the same one." / "How deep you get is your score."
 - The small line `FORM 7 · REV. 32 ISSUED`.
 - One button: `TAKE TODAY'S DIVE`, which goes to home.
 

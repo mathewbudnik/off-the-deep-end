@@ -373,7 +373,7 @@ function sync() {
   } else if (shown === "intro") {
     notes?.destroy(); notes = null;
     const picks = game.world.pickLog.filter((e) => e.source === "pod" && e.pick).length;
-    screen = showIntroReport(ui, introReportModel({ subject: lab.getProfile().subject, dive: diveNumber(boardDayKey(new Date())), reachedDeck: tut.reachedDeck, picks }), { onDive: finishTutorial });
+    screen = showIntroReport(ui, introReportModel({ subject: lab.getProfile().subject, dive: diveNumber(boardDayKey(new Date())), reachedDeck: tut.reachedDeck, picks, skipped: toReport && game.state !== "result" }), { onDive: finishTutorial });
   } else if (shown === "result") {
     fileResult(game.result);
     screen = showReport();

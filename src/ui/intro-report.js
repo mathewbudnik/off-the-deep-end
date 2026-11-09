@@ -1,5 +1,5 @@
 // The station's one-page report after the intro dive, on the waiver's paper and desk. Then TAKE TODAY'S DIVE goes home.
-//   introReportModel({ subject, dive, reachedDeck, picks }) -> { header, diver, lines, stamp, open, bridge: { label, lines }, issued, button } (pure, tested)
+//   introReportModel({ subject, dive, reachedDeck, picks, skipped }) -> { header, diver, lines, stamp, open, bridge: { label, lines }, issued, button } (pure, tested)
 //   showIntroReport(root, model, { onDive }) -> { destroy }
 import { createScene } from "./scene.js";
 import { INK, PAPER } from "./lab-type.css.js";
@@ -10,22 +10,23 @@ export const REPORT = {
   stamp: "RECEIVED",
   issued: "FORM 7 · REV. 32 ISSUED",
   open: "You didn't make it back. The job is still open.",
+  skipped: "Dive skipped. The job is still open.",
   bridgeLabel: "TODAY'S DIVE",
   bridge: [
-    "Get down six decks and kill the strain at the bottom.",
+    "Get down six decks, kill the strain and bring Dr. Vey back.",
     "You get one dive a day. Everyone gets the same one.",
     "How deep you get is your score.",
   ],
   button: "TAKE TODAY'S DIVE",
 };
 
-export function introReportModel({ subject, dive, reachedDeck, picks }) {
+export function introReportModel({ subject, dive, reachedDeck, picks, skipped = false }) {
   return {
     header: REPORT.header,
-    diver: "DIVER " + subject + " · JOB " + String(dive).padStart(3, "0"),
+    diver: "DIVER " + subject + " · ENTRY " + String(dive).padStart(3, "0"),
     lines: ["Reached: deck " + reachedDeck, REPORT.signal, "Items taken: " + picks],
     stamp: REPORT.stamp,
-    open: REPORT.open,
+    open: skipped ? REPORT.skipped : REPORT.open,
     bridge: { label: REPORT.bridgeLabel, lines: REPORT.bridge },
     issued: REPORT.issued,
     button: REPORT.button,

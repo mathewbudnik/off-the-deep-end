@@ -60,7 +60,7 @@ test("a brand-new diver can practise before the first ranked dive, and the note 
   const m = homeModel({ todayKey: "2026-10-28", history: [], profile, now: new Date("2026-10-28T13:38:00Z") });
   assert.equal(m.after, false);
   assert.equal(m.practiceOpen, true);
-  assert.equal(m.practiceNote, "practice · doesn't count");
+  assert.equal(m.practiceNote, "doesn't count");
 });
 
 test("once a ranked dive is in history the practice rule is unchanged", () => {

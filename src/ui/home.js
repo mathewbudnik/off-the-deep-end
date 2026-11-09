@@ -39,7 +39,7 @@ export function homeModel({ todayKey, history, profile, result = null, anomaly =
   const dive = diveNumber(todayKey);
   const firstDive = !after && history.length === 0; // no ranked dive yet: practice is open, and says it doesn't count
   return {
-    after, practiceOpen: after || firstDive, practiceNote: firstDive ? "practice · doesn't count" : null, subject: profile.subject, streakDays: days, tally: days, dive,
+    after, practiceOpen: after || firstDive, practiceNote: firstDive ? "doesn't count" : null, subject: profile.subject, streakDays: days, tally: days, dive,
     dateLabel: `${d} ${MONTHS[Number(m) - 1]}`,
     outcomeLine: after ? outcomeLine(result) : null,
     countdown: countdownLabel(msUntilNextDay(now)),
