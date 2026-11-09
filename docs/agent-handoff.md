@@ -764,3 +764,9 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - Re-pinned two recorded bot-run seeds (runlog 2, verify-board 24); sim version restamped.
 - `node tools/verify_build.mjs`: 1221/1221 tests, 10/10 Tier 3+, 7932 kills; balance bounds hold.
 **Next:** Mathew's phone playtest of the new boss movement and items; art for the four item icons and hero pieces.
+
+
+### 2026-11-08 · Claude → Gemini · Art brief: new items, pods, boss strafe, challenges
+**Did:** wrote `docs/2026-11-08-art-brief-items-pods-challenges.md` for Mathew's 2026-11-08 asks.
+**Need (Gemini), in order:** (1) pods redrawn at 96×96 with pod-green `#33FF66` signal lamps (`hope/pod_fly`, `pod_idle`, `pod_open`); (2) icons, hero pieces and in-world effects for Scald Aura, Slip Wake, Barnacle Orbit and Deadeye Stance; (3) guard drone and canister animations; (4) `_move` and `_hop` for every boss; (5) the other challenge sprites, plus event and reward icons.
+**Next (Claude):** once Gemini logs the drop final, commit it, wire every "needs wiring" hook in one pass, and republish.
