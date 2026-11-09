@@ -249,7 +249,7 @@ test("hunt fails after 12 s and the marked enemy vanishes", () => {
   assert.equal(w.enemies.length, 0);
 });
 
-test("collector wins when the player touches all 4 canisters; fails after 10 s otherwise", () => {
+test("collector wins when the player touches all 4 canisters; fails after 12 s otherwise", () => {
   const w = live("collector");
   assert.equal(w.challenge.canisters.length, 4);
   for (const q of [...w.challenge.canisters]) { w.player.x = q.x; w.player.y = q.y; update(w, DT, idle); }
@@ -257,7 +257,7 @@ test("collector wins when the player touches all 4 canisters; fails after 10 s o
   assert.deepEqual(w.challenge.canisters, []);
   const f = live("collector", { canisters: [{ x: 40, y: 100 }, { x: 40, y: 540 }, { x: 320, y: 100 }, { x: 320, y: 540 }] });
   f.player.x = 180; f.player.y = 320;
-  run(f, 9.8);
+  run(f, 11.8);
   assert.equal(f.challenge.status, "active");
   run(f, 0.5);
   assert.equal(f.challenge.status, "failed");

@@ -328,6 +328,21 @@ test("boss arrow tone is danger; elites too; marked and drone are hope", () => {
   assert.deepEqual(a.map((k) => k.tone), ["hope", "danger", "danger", "hope"]);
 });
 
+test("untaken collector canisters get off-screen pod arrows, taken ones get none", () => {
+  const { w, view, cam } = arrowSetup();
+  w.challenge = {
+    type: "collector",
+    status: "active",
+    canisters: [
+      { x: cam.x + 3000, y: cam.y, taken: false },
+      { x: cam.x - 3000, y: cam.y, taken: true },
+    ],
+  };
+  const a = edgeArrows(w, cam, view);
+  assert.equal(a.length, 1);
+  assert.equal(a[0].tone, "pod");
+});
+
 test("draw: the boss's layer adds no shapes around it (no orbiting squares or tendrils); the rim is its silhouette", () => {
   const w = make();
   const boss = spawnEnemy(w, "boss", 1, 1);

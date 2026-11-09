@@ -10,7 +10,7 @@ import { LENS, lensTune } from "../lens.js";
 import { ENDLESS_MOVES, endlessTune } from "../endless_boss_attacks.js";
 import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER, BUILD_END, BOSS_AT, phaseAt } from "../waves.js";
 import { formatTime } from "../ui/lab.js";
-import { CHALLENGE_DEFS, EVENT_MAX } from "../challenges.js";
+import { CHALLENGE_DEFS, EVENT_MAX, CANISTER_FADE } from "../challenges.js";
 import { POD, podPos, BREACH_WARN, ARRIVE_SECONDS } from "../pods.js";
 import { GRATE } from "../grates.js";
 import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
@@ -392,9 +392,11 @@ function drawMarkers(ctx, world) {
     if (c.type === "collector") {
       ctx.fillStyle = PALETTE.hope.pink;
       const cs = getSheet("hope/canister");
+      const lifeFrac = Math.max(0, c.fadeT / (CANISTER_FADE || 15));
       c.canisters.forEach((q, i) => {
         if (q.taken) return;
-        ctx.globalAlpha = c.fadeT < 3 && Math.floor(world.t * 6) % 2 ? 0.25 : 1;
+        drawCanisterBeacon(ctx, q.x, q.y, world.t, lifeFrac);
+        ctx.globalAlpha = c.fadeT < 3 && Math.floor(world.t * 8) % 2 ? 0.25 : 1;
         if (cs && drawSprite(ctx, "hope/canister", frameAt(cs, world.t + i * 0.37), q.x, q.y)) return; // offset so they don't glow in step
         ctx.beginPath(); ctx.roundRect(q.x - 4, q.y - 6, 8, 12, 2); ctx.fill();
       });
@@ -547,14 +549,29 @@ function drawPassives(ctx, world) {
 // ring rippling out along the floor, drawn under the pod so the sprite stays on top.
 const BEACON = { height: 90, width: 14, ripple: 1.1, reach: 46 };
 function drawPodBeacon(ctx, x, y, t) {
-  const g = ctx.createLinearGradient(x, y, x, y - BEACON.height);
-  g.addColorStop(0, PALETTE.pod.main); g.addColorStop(1, PALETTE.pod.main + "00");
-  ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 6); ctx.fillStyle = g;
+  const g = typeof ctx.createLinearGradient === "function" ? ctx.createLinearGradient(x, y, x, y - BEACON.height) : null;
+  if (g?.addColorStop) { g.addColorStop(0, PALETTE.pod.main); g.addColorStop(1, PALETTE.pod.main + "00"); }
+  ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 6); ctx.fillStyle = g || PALETTE.pod.main;
   ctx.fillRect(x - BEACON.width / 2, y - BEACON.height, BEACON.width, BEACON.height);
   const u = (t % BEACON.ripple) / BEACON.ripple;
   ctx.globalAlpha = 0.8 * (1 - u); ctx.strokeStyle = PALETTE.pod.main; ctx.lineWidth = 3;
   circle(ctx, x, y, POD.radius + u * (BEACON.reach - POD.radius)); ctx.stroke();
   ctx.globalAlpha = 1;
+}
+
+const CANISTER_BEACON = { height: 75, width: 12, ripple: 1.0, reach: 36 };
+function drawCanisterBeacon(ctx, x, y, t, lifeFrac = 1) {
+  const g = typeof ctx.createLinearGradient === "function" ? ctx.createLinearGradient(x, y, x, y - CANISTER_BEACON.height) : null;
+  if (g?.addColorStop) { g.addColorStop(0, PALETTE.pod.main); g.addColorStop(1, PALETTE.pod.main + "00"); }
+  ctx.save();
+  ctx.globalAlpha = 0.38 + 0.16 * Math.sin(t * 8); ctx.fillStyle = g || PALETTE.pod.main;
+  ctx.fillRect(x - CANISTER_BEACON.width / 2, y - CANISTER_BEACON.height, CANISTER_BEACON.width, CANISTER_BEACON.height);
+  const u = (t % CANISTER_BEACON.ripple) / CANISTER_BEACON.ripple;
+  ctx.globalAlpha = 0.8 * (1 - u); ctx.strokeStyle = PALETTE.pod.main; ctx.lineWidth = 2.5;
+  circle(ctx, x, y, 6 + u * (CANISTER_BEACON.reach - 6)); ctx.stroke();
+  ctx.globalAlpha = 0.95; ctx.strokeStyle = PALETTE.pod.main; ctx.lineWidth = 2.5; ctx.beginPath();
+  ctx.arc(x, y, 14, -Math.PI / 2, -Math.PI / 2 + Math.max(0, lifeFrac) * Math.PI * 2); ctx.stroke();
+  ctx.restore();
 }
 
 const HOLE = [[-22, 0], [-16, 14], [-9, 6], [-3, 18], [4, 8], [11, 16], [16, 5], [22, 0]]; // [across, depth into the arena]
@@ -2631,6 +2648,11 @@ export function edgeArrows(world, cam, view) {
   const targets = [];
   if (world.pod) targets.push([podPos(world.pod), "pod"]);
   if (world.vip) targets.push([world.vip, "hope"]);
+  if (world.challenge?.type === "collector" && world.challenge.status === "active" && world.challenge.canisters) {
+    for (const q of world.challenge.canisters) {
+      if (!q.taken) targets.push([q, "pod"]);
+    }
+  }
   for (const e of world.enemies) {
     if (e.type === "marked") targets.push([e, "hope"]);
     else if (e.type === "boss" || e.elite) targets.push([e, "danger"]);
