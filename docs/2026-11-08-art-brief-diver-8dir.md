@@ -89,6 +89,11 @@ It fails a sheet when:
 - **Seam:** the jump from the last frame back to the first is much bigger than an ordinary frame-to-frame step, so the loop pops.
 - **Flat shapes:** too few neighbouring pixels change colour (under 0.45; the drawn diver scores about 0.57). Flat code-drawn blocks score 0.22–0.35.
 - **Missing data:** a `grip` slot (orange `#FF8000` marker pixel) is missing on any frame (the gun hangs on it), or a `contact` frame is missing from a run sheet.
+- **Dither:** more than 5% of the body's 2 × 2 blocks are a checkerboard. The drawn diver sits at about 0.02; texture added by code scores 0.07–0.24.
+- **Provenance:** the image model's unprocessed output is missing (`assets/hero_review/diver_<d>_<anim>/raw.png`, or `docs/art-ref/diver-model-sheet.raw.png` for D-0), or it has fewer than 256 colours.
+- **Approval order:** the model sheet doesn't match the hash in `docs/art-ref/diver-model-sheet.approved` (Claude writes it only after Mathew approves D-0), or a run, dash or hit sheet arrives before that direction's idle is approved.
+
+A PASS is the floor, not approval. Only Mathew's look at the review GIFs approves a sheet.
 
 ## 3. The body animations, per drawn direction
 
@@ -169,3 +174,4 @@ Keep the helmet, visor and proportions from those frames; they're the model. Red
 
 - **Built:** octant facing with hysteresis and hold (M-1), turn-through (M-2), per-frame `durations` (M-6), pixel-locked sprites (M-9), the grip marker colour, the approval gate, the checker (§2.4) and the diver lab `diver.html` (M-10: left thumb swims, right tap dashes, aim orbit/swim/tap, gun cycle, slow-mo; `?review` shows unapproved sheets).
 - **First D-0/D-1 drop (Gemini, 23:14, uncommitted):** the model sheet and the `s`, `e`, `ne`, `n` idle sheets are flat code-drawn blocks, against §0.1. Only `se` is the real diver, and it is the old side frame with the gun still painted in. The checker fails all of them. **Redo D-0 from the image model** using §2.1's references, keeping the `se` pose's helmet, visor and proportions, with no gun.
+- **Second drop (Gemini, 2026-11-08 23:30, uncommitted):** D-0 through D-4 for all 5 directions, all passing the old checker. They were drawn by Python (`tools/craft_batch_d*.py`) with a checkerboard dither added to clear the detail score, and the model sheet was code-drawn too, so the identity checks compared blocks with blocks. The checker now fails dither, missing raw image-model output and skipped approvals. Redo instructions: `docs/2026-11-09-gemini-diver-redo.md`.
