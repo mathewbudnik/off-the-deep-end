@@ -20,12 +20,12 @@ test("NumberPool spawns, ages out and merges rapid status ticks on one target", 
   pool.spawn({ targetId: 1, amount: 15, crit: false, source: "augment", tick: true, x: 5, y: 5 });
   assert.equal(pool.items.length, 1);
   assert.equal(pool.items[0].amount, 25);
-  pool.update(0.7); // past the 0.6 s merge window
+  pool.update(1.1); // past the 1.0 s merge window
   pool.spawn({ targetId: 1, amount: 5, crit: false, source: "augment", tick: true, x: 5, y: 5 });
   assert.equal(pool.items.length, 2);
   pool.spawn({ targetId: 2, amount: 5, crit: true, source: "hit", x: 5, y: 5 });
   assert.equal(pool.items.length, 3);
-  pool.update(1);
+  pool.update(1.4);
   assert.equal(pool.items.length, 0);
 });
 
@@ -45,7 +45,7 @@ test("numbers: strong tone draws larger than resist", () => {
     pool.update(0.5); pool.draw(ctx);
     return { size: sizes[0], fill: fills[0] };
   };
-  const strong = size("strong", "plasma"), resist = size("resist"), plain = size(undefined);
+  const strong = size("strong", "plasma"), resist = size("resist"), plain = size(undefined, "cryo");
   assert.ok(strong.size > plain.size && plain.size > resist.size);
   assert.equal(strong.fill, ELEMENT_COLOUR.plasma);
   assert.equal(resist.fill, PALETTE.term.dim);
@@ -58,11 +58,18 @@ const recCtx = () => {
     { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } }) };
 };
 
-test("NumberPool does not merge two direct hits on one target", () => {
+test("NumberPool rolls same-element plain hits on one target into one number; other elements, crits and late hits stay apart", () => {
   const pool = new NumberPool(mulberry(1));
   pool.spawn({ targetId: 1, amount: 10, crit: false, source: "hit", x: 5, y: 5, element: "plasma" });
+  pool.spawn({ targetId: 1, amount: 4, crit: false, source: "hit", x: 5, y: 5, element: "plasma" });
+  assert.equal(pool.items.length, 1);
+  assert.equal(pool.items[0].amount, 14);
   pool.spawn({ targetId: 1, amount: 15, crit: false, source: "hit", x: 5, y: 5, element: "cryo" });
-  assert.equal(pool.items.length, 2);
+  pool.spawn({ targetId: 1, amount: 30, crit: true, source: "hit", x: 5, y: 5, element: "plasma" });
+  assert.equal(pool.items.length, 3);
+  pool.update(0.3); // past the 0.25 s hit window
+  pool.spawn({ targetId: 1, amount: 10, crit: false, source: "hit", x: 5, y: 5, element: "plasma" });
+  assert.equal(pool.items.length, 4);
 });
 
 test("NumberPool still merges status ticks on one target within the window", () => {
@@ -73,16 +80,18 @@ test("NumberPool still merges status ticks on one target within the window", () 
   assert.equal(pool.items[0].amount, 6);
 });
 
-test("NumberPool caps at 12, dropping the oldest", () => {
+test("NumberPool caps at 24, dropping the oldest", () => {
   const pool = new NumberPool(mulberry(1));
   for (let i = 0; i < 120; i++) pool.spawn({ targetId: i, amount: i + 1, crit: false, source: "hit", x: 0, y: 0 });
-  assert.equal(pool.items.length, 12);
-  assert.equal(pool.items[0].amount, 109);
+  assert.equal(pool.items.length, 24);
+  assert.equal(pool.items[0].amount, 97);
 });
 
 import { showNumber } from "../src/render/numbers.js";
-test("showNumber floats crits, reactions and damage-over-time ticks, and nothing with reduced effects", () => {
-  assert.equal(showNumber({ amount: 8, crit: false }), false); // plain hits are the clutter
+test("showNumber floats every hit, and nothing with reduced effects", () => {
+  assert.equal(showNumber({ amount: 8, crit: false }), true); // plain hits show again (Mathew 2026-11-09)
+  assert.equal(showNumber({ amount: 8, crit: false, element: "plasma" }), true);
+  assert.equal(showNumber({ amount: 8, crit: false }, true), false);
   assert.equal(showNumber({ amount: 8, crit: false, tick: true }), true); // a DoT shows as one rolling number per foe (2026-11-09)
   assert.equal(showNumber({ amount: 8, crit: false, tick: true }, true), false);
   assert.equal(showNumber({ amount: 30, crit: true }), true);
@@ -125,10 +134,25 @@ test("numbers launch on a seeded arc and fall under gravity", () => {
   assert.ok(a.items[0].vy > -90 && a.items[0].y < 0);
 });
 
-test("number sizes stay under the diver: 10 / 12 / 14, with a 9px CRIT! tag (loop 2026-11-04: hierarchy)", () => {
+test("number sizes stay under the diver: 8 / 10 / 12 / 14, with a 9px CRIT! tag (loop 2026-11-04: hierarchy)", () => {
   const sizeOf = (ev) => { const p = new NumberPool(mulberry(1)); p.spawn({ targetId: 1, amount: 5, source: "hit", x: 0, y: 0, ...ev }); p.update(0.5); const r = recCtx(); p.draw(r.ctx); return r.sizes[0]; };
   const px = (n) => Math.round(n * DISPLAY_SCALE); // design sizes in the old Pixelify px, drawn in Jersey 10
-  assert.equal(sizeOf({ crit: false }), px(10));
+  assert.equal(sizeOf({ crit: false, element: "plasma" }), px(10));
+  assert.equal(sizeOf({ crit: false }), px(8)); // a plain kinetic hit is the quietest (2026-11-09)
   assert.equal(sizeOf({ crit: true }), px(12));
   assert.equal(sizeOf({ crit: false, reactionId: "x", colour: "#fff" }), px(14));
+});
+
+test("a plain kinetic hit draws smaller than an element hit, so element damage stands out", () => {
+  const sizeOf = (element) => { const pool = new NumberPool(mulberry(1)); pool.spawn({ targetId: 1, amount: 7, crit: false, source: "hit", x: 5, y: 5, element }); pool.update(0.5); const r = recCtx(); pool.draw(r.ctx); return r.sizes[0]; };
+  assert.ok(sizeOf("plasma") > sizeOf(undefined));
+  assert.ok(sizeOf("plasma") > sizeOf("kinetic"));
+});
+
+test("a DoT number outlives a hit number, so a slow burn still reads", () => {
+  const pool = new NumberPool(mulberry(1));
+  pool.spawn({ targetId: 1, amount: 1, crit: false, source: "status", x: 5, y: 5, element: "plasma", tick: true });
+  pool.spawn({ targetId: 2, amount: 9, crit: false, source: "hit", x: 5, y: 5 });
+  pool.update(1.0);
+  assert.deepEqual(pool.items.map((it) => it.targetId), [1]);
 });

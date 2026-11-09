@@ -113,7 +113,11 @@ Every item stays possible, so weird builds survive, and the day gets a name peop
 
 ### S6b · DoT you can see, and every roll like the first · done 2026-11-09
 Mathew: burns and poison were hard to read, and later dispensary rolls felt brief and jarring next to the first.
-- **Ticks show.** Burn, toxin and bleed ticks show as small numbers in the element's colour. They roll up into one number per foe for 0.6 s and drift straight up, so a DoT reads as a running total instead of noise.
+- **Every hit shows a number again** (Mathew's playtest: numbers barely appeared). The 2026-11-04 declutter had hidden all plain hits, element hits included, keeping only crits, reactions and ticks. Now:
+  - element hits float in the element's colour at full size; plain kinetic hits float smaller, so element damage stands out;
+  - hits of one element on one foe within 0.25 s roll into one climbing number, so a rifle stream is one number, not a cloud;
+  - at most 24 numbers live at once.
+- **Ticks show.** Burn and toxin ticks roll into one number per foe in the element's colour, merged for 1 s and lasting 1.3 s, drifting straight up. A slow burn reads as a running total (1, 2, 3 … 11) instead of a lone "1".
 - **Statuses show on the body.** A burning foe wears flame tongues, a poisoned foe green bubbles and a drip, a slowed foe frost shards. Several can show at once.
 - **Every roll is the first roll, quicker.** Every pace (brisk, standard, fast, pod) is now the starter's full sequence at a smaller scale (0.85, 0.7, 0.55, 0.5): pull and hold, rattle, burst, land, open, rise. No beat is cut to zero, and pods get a short camera push too. Before, standard and later paces dropped the hold for a flick, and the pod pace zeroed the land, open and tell beats, so items popped in. Totals: about 4.8 s, 3.9, 3.2, 2.4 and 2.1 s for a pod (was 0.9 s). Balatro does the same: later hands play the same animation faster rather than skipping it.
 
