@@ -65,15 +65,33 @@ There are 8 stat items. Several overlap on raw damage:
 
 Proposal: one item per job (damage, fire rate, crit, dash, speed, health), each with a small edge so it isn't a spreadsheet row. For example, damage that grows on the first hit after a reload pause would favour the sniper and pistol. Nothing moves until Mathew picks.
 
-### S6 · Element statuses for real (balance slice)
-Wire a light version of the dormant status system to element items only:
-- plasma: a short burn;
-- nanites: one chain;
-- gravity: a small tug toward the hit;
-- cryo: a slow that shatters at 3 stacks;
-- radiation: armour decay on bosses.
+### S6 · Element statuses and the commitment curve · done 2026-11-09
+**Every hit of an element leaves that element's mark.** This covers your darts (each dart takes one of your build's elements in turn) and item hits. Ticks, rupture bursts, reactions and the nanite arc itself never leave a mark. The numbers are `combat.js` `ELEMENT_STATUS`, light enough that the specialist items still matter:
 
-This changes the sim, so it lands behind the balance gates (synergy 7–30%, deep-run median 6–10), measured with the archetype harness from the element-families design (F1). It pairs with the **commitment curve** (F2: the boss multiplier grows with how many items of the counter element you own), so the puzzle becomes "how far do I commit" rather than "own one token".
+| Element | Mark |
+|---|---|
+| Plasma | Burn: 12% of the hit per second for 1.5 s (burns don't stack; the hotter wins) |
+| Nanites | Arc: 15% of the hit to the nearest other foe within 70 |
+| Gravity | Tug: foes within 55 pulled 4 units toward the target (never a boss) |
+| Cryo | Slow: 15% for 1 s |
+| Radiation | Toxin buildup: 4 per hit |
+
+The first try (20%, 25%, 6, 20%, 5) pushed the synergy clear rate to 36%, over the 35% bound. These numbers pass every balance gate.
+
+**The commitment curve.** A boss layer's (and a specimen's) multiplier grows with *n*, the number of items you own in its counter element:
+
+| n | 0 | 1 | 2 | 3 | 4+ |
+|---|---|---|---|---|---|
+| Multiplier | 0.5 | 1.0 | 1.4 | 1.8 | 2.0 |
+
+Before this, any single counter item gave 1.5x, so one token pick solved the puzzle. Now the puzzle is how far to commit.
+
+**Cards** show both, as facts: "Nanite hits arc 15% to a 2nd foe" and "Barrier x1→x2 at 1→4 Nanites".
+
+**Replay seeds** moved:
+- the runlog endless run uses harness seed 0;
+- the verify-board tier-6 run uses seed 19;
+- the verify-board day is 2026-11-04, because 2026-11-05's first-offer run now dies on floor 2.
 
 ### S7 · Featured items of the day
 The day features 3–4 items:

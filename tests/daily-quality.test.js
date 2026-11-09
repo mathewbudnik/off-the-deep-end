@@ -71,3 +71,36 @@ test("S4: the floor card names the floor's event; floors without one name none",
   w.state = "cue"; w.cue = { kind: "floor", total: FLOOR_CARD_SECONDS, left: FLOOR_CARD_SECONDS };
   assert.equal(cueText(w).event, undefined);
 });
+
+// --- S6: element statuses ---
+import { applyDamage, ELEMENT_STATUS } from "../src/combat.js";
+const markWorld = (enemies) => {
+  const day = buildDay("2026-10-24"), w = skipCue(createWorld(day, new Map(), rngFor(day.seedKey, "run")));
+  w.enemies = enemies; w.events.damage.length = 0;
+  return w;
+};
+const foe = (id, x, y = 0) => ({ id, x, y, hp: 1000, maxHp: 1000, radius: 8, status: {} });
+
+test("S6: each element's hit leaves its mark; kinetic, ticks and the arc itself leave none", () => {
+  let a = foe(1, 0), w = markWorld([a]);
+  applyDamage(w, a, 10, { source: "hit", element: "plasma" });
+  assert.equal(a.status.burn.dps, 10 * ELEMENT_STATUS.plasma.share);
+  a = foe(1, 0); w = markWorld([a]);
+  applyDamage(w, a, 10, { source: "augment", element: "cryo" });
+  assert.equal(a.status.slow.pct, ELEMENT_STATUS.cryo.pct);
+  a = foe(1, 0); w = markWorld([a]);
+  applyDamage(w, a, 10, { source: "hit", element: "radiation" });
+  assert.equal(a.meters.toxin.v, ELEMENT_STATUS.radiation.amount);
+  a = foe(1, 0); const b = foe(2, 40), c = foe(3, 60); w = markWorld([a, b, c]);
+  applyDamage(w, a, 10, { source: "hit", element: "nanites" });
+  const arcs = w.events.damage.filter((e) => e.mark);
+  assert.deepEqual(arcs.map((e) => [e.targetId, e.amount]), [[2, 10 * ELEMENT_STATUS.nanites.share]], "one arc, to the nearest, never chaining on");
+  a = foe(1, 0); const g = foe(2, 40); w = markWorld([a, g]);
+  applyDamage(w, a, 10, { source: "hit", element: "gravity" });
+  assert.equal(g.x, 40 - ELEMENT_STATUS.gravity.pull);
+  for (const meta of [{ source: "hit", element: "kinetic" }, { source: "hit", element: "plasma", tick: true }, { source: "reaction", element: "plasma" }]) {
+    a = foe(1, 0); w = markWorld([a]);
+    applyDamage(w, a, 10, meta);
+    assert.equal(a.status.burn, undefined, JSON.stringify(meta));
+  }
+});

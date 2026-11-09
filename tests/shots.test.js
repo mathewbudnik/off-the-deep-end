@@ -103,7 +103,7 @@ test("auto-fired shots carry the world's immutable composed record", () => {
 test("pierce physically continues through distinct enemies in sweep order", () => {
   const w = projectileWorld(owned("needle-nose"), [enemy(1, 100, 100), enemy(2, 170, 100), enemy(3, 250, 100)]);
   launch(w, 0.5);
-  const hits = w.events.damage.filter((e) => ["hit", "augment"].includes(e.source));
+  const hits = w.events.damage.filter((e) => ["hit", "augment"].includes(e.source) && !e.mark); // not the nanite arc (S6)
   assert.deepEqual(hits.map((e) => e.targetId), [1, 2]);
   assert.equal(hits[0].source, "hit");
   assert.equal(hits[1].source, "augment");

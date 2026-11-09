@@ -77,6 +77,21 @@ function nearby(world, x, y, range, skip = []) {
 }
 
 export const LAYER_RESIST = 0.5, LAYER_STRONG = 1.5, LAYER_BREAK_SPEEDUP = 1.25;
+// The commitment curve (element families design §1, daily quality design S6): a boss layer's multiplier grows with n, the number of
+// owned items in its counter element. One token pick only reaches neutral; a committed family nearly doubles. After Monster Hunter
+// (element damage scales with how much element you bring) and Slay the Spire (any deck can win; the matchup sets how hard).
+export const LAYER_CURVE = [LAYER_RESIST, 1.0, 1.4, 1.8, 2.0];
+export const layerCurve = (n) => LAYER_CURVE[Math.min(LAYER_CURVE.length - 1, Math.max(0, n | 0))];
+
+// Owned items per non-kinetic element: { plasma: 2, ... }.
+export function familyCounts(owned) {
+  const out = {};
+  for (const id of owned.keys()) {
+    const el = AUGMENT_ELEMENT_MAP[id];
+    if (el && el !== ELEMENTS.KINETIC) out[el] = (out[el] ?? 0) + 1;
+  }
+  return out;
+}
 
 // The non-kinetic elements of the owned augment ids.
 export function buildElements(owned) {
@@ -91,9 +106,13 @@ export function buildElements(owned) {
 // The damage element of an augment's own hooks (kinetic when it has none).
 const elementOf = (id) => AUGMENT_ELEMENT_MAP[id] || ELEMENTS.KINETIC;
 
-// 1.5x (tone "strong", with the matching element) if any owned element is strong against the layer; otherwise 0.5x (tone "resist").
-export function bossLayerMultiplier(elements, layer) {
-  for (const element of elements) if (calculateDamage(element, layer, 1).isStrong) return { mult: LAYER_STRONG, tone: "strong", element };
+// The layer multiplier from the owned items (a Map id -> level) or, in older callers, a Set of elements (each counted once):
+// layerCurve(n) for n owned items of the layer's counter element, tone "strong" (with that element) once n >= 1, else "resist".
+export function bossLayerMultiplier(source, layer) {
+  const counts = source instanceof Map ? familyCounts(source) : Object.fromEntries([...source].map((el) => [el, 1]));
+  for (const element of Object.keys(counts).sort()) {
+    if (calculateDamage(element, layer, 1).isStrong) return { mult: layerCurve(counts[element]), tone: "strong", element, n: counts[element] };
+  }
   return { mult: LAYER_RESIST, tone: "resist" };
 }
 
@@ -112,7 +131,7 @@ export function readLayer(world, layer, tone, at) {
 function applyBossDamage(world, enemy, amount, meta) {
   const boss = enemy.boss, layer = boss.layer;
   if (boss.transitionRemaining > 0) return null;
-  const { mult, tone, element } = bossLayerMultiplier(buildElements(world.owned), layer);
+  const { mult, tone, element } = bossLayerMultiplier(world.owned, layer);
   readLayer(world, layer, tone, enemy);
   const dashBonus = meta.bossDashMult ?? 1;
   const res = damageBoss(boss, amount * mult * dashBonus, ELEMENTS.KINETIC);
@@ -133,7 +152,45 @@ function applyBossDamage(world, enemy, amount, meta) {
   return ev;
 }
 
+// Element statuses (daily quality design S6): a dart or item hit of a non-kinetic element leaves its element's mark, light enough
+// to stack with the items that specialise in it. Ticks, rupture bursts, reactions and the nanite arc itself never mark again.
+//   plasma: a burn of ELEMENT_STATUS.plasma.share x the hit per second    nanites: an arc of `share` x the hit to the nearest other foe
+//   gravity: foes within `radius` drawn `pull` units toward the target  cryo: a slow                radiation: toxin buildup
+export const ELEMENT_STATUS = {
+  plasma: { share: 0.12, dur: 1.5 },
+  nanites: { share: 0.15, range: 70 },
+  gravity: { radius: 55, pull: 4 },
+  cryo: { pct: 0.15, dur: 1 },
+  radiation: { amount: 4 },
+};
+function markElement(world, target, amount, element) {
+  const k = ELEMENT_STATUS[element];
+  if (!k) return;
+  if (element === ELEMENTS.PLASMA) { if (alive(target)) applyBurn(target, amount * k.share, k.dur, { source: "augment", element }); }
+  else if (element === ELEMENTS.CRYO) { if (alive(target)) applySlow(target, k.pct, k.dur); }
+  else if (element === ELEMENTS.RADIATION) buildStatus(world, target, "toxin", k.amount);
+  else if (element === ELEMENTS.NANITES) {
+    const t = nearby(world, target.x, target.y, k.range, [target])[0];
+    if (t) { arcFx(world, target.x, target.y, t, ELEMENT_ARC); const ev = applyDamage(world, t, amount * k.share, { source: "augment", element, mark: true }); if (ev) ev.mark = true; }
+  } else if (element === ELEMENTS.GRAVITY) {
+    for (const e of nearby(world, target.x, target.y, k.radius, [target])) {
+      if (e.boss || e.busy) continue;
+      const d = dist(e, target.x, target.y), step = Math.min(k.pull, Math.max(0, d - (e.radius || 0) - (target.radius || 0)));
+      if (d > 0 && step > 0) { e.x += ((target.x - e.x) / d) * step; e.y += ((target.y - e.y) / d) * step; }
+    }
+  }
+}
+const ELEMENT_ARC = "#C06BFF";
+
 export function applyDamage(world, enemy, amount, meta = {}) {
+  const ev = dealDamage(world, enemy, amount, meta);
+  if (ev && amount > 0 && meta.element && meta.element !== ELEMENTS.KINETIC && !meta.tick && !meta.mark && (meta.source === "hit" || meta.source === "augment")) {
+    markElement(world, enemy, ev.amount, meta.element);
+  }
+  return ev;
+}
+
+function dealDamage(world, enemy, amount, meta = {}) {
   if (!alive(enemy)) return null;
   const ex = enemy.status?.exposed;
   if (ex && world.t < ex.until) amount *= 1 + ex.mult; // Meltdown Core: a status trigger leaves the foe exposed
@@ -141,7 +198,7 @@ export function applyDamage(world, enemy, amount, meta = {}) {
   if (meta.source === "reaction") amount = Math.min(amount, (enemy.maxHp ?? enemy.hp) * REACTION_HP_CAP);
   let tone = null;
   if (enemy.specimen) { // a specimen wears a boss layer and takes its multiplier (specimens.js)
-    const read = bossLayerMultiplier(buildElements(world.owned), enemy.specimen);
+    const read = bossLayerMultiplier(world.owned, enemy.specimen);
     amount *= read.mult; tone = read.tone;
     readLayer(world, enemy.specimen, tone, enemy);
   }

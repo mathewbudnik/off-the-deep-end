@@ -11,8 +11,8 @@ import { encodeLog, recordGame } from '../src/runlog.js';
 import { rankOf } from '../src/rank.js';
 import { verifyDay } from '../tools/verify-board.mjs';
 
-const DAY = '2026-11-05', SIM = 'abc123def456', TOKEN = 'admin-' + 'y'.repeat(24), SECRET = 'cd'.repeat(32);
-const T0 = new Date('2026-11-05T15:00:00Z');
+const DAY = '2026-11-04', SIM = 'abc123def456', TOKEN = 'admin-' + 'y'.repeat(24), SECRET = 'cd'.repeat(32);
+const T0 = new Date('2026-11-04T15:00:00Z'); // on DAY (moved from 2026-11-05 with element statuses: that day's first-offer run now dies on floor 2)
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const checkoutSim = () => ROOT;
 
@@ -138,8 +138,8 @@ test('a run whose chunk seqs skip one gets mismatch "chunk gap"', async () => {
   assert.deepEqual(await status(e, id), { status: 'review', reason: 'chunk gap' });
 });
 
-// A run on 2026-10-02 (harness seed 24; was seed 7 until the movement items joined the reels, 2026-11-08, and seed 10 on 2026-10-18 before Rewind Rift and Bloodrush) that the first-offer bot plays onto the boss floor, cut off as it enters tier 6.
-const SIX = '2026-10-02', deep = botRun(SIX, { rngSeed: 24 * 7919 + 1, stopAt: 6 });
+// A run on 2026-10-02 (harness seed 19 since element statuses, 2026-11-09; seed 24 before that; was seed 7 until the movement items joined the reels, 2026-11-08, and seed 10 on 2026-10-18 before Rewind Rift and Bloodrush) that the first-offer bot plays onto the boss floor, cut off as it enters tier 6.
+const SIX = '2026-10-02', deep = botRun(SIX, { rngSeed: 19 * 7919 + 1, stopAt: 6 });
 test('an abandoned run cut at the entry to tier 6 verifies honestly, and is a mismatch when stored as killed with a fake clearTime', async () => {
   const c = deep.cuts.at(-1);
   assert.equal(c.tier, 6);

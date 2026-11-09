@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { specimenLayer, specimenOrdinals, SPECIMENS_PER_TIER, SPECIMEN_HP, WORDS } from "../src/specimens.js";
 import { ALL_BOSS_LAYERS, bossForDay } from "../src/bosses.js";
-import { applyDamage, LAYER_STRONG, LAYER_RESIST } from "../src/combat.js";
+import { applyDamage, LAYER_RESIST, layerCurve } from "../src/combat.js";
 import { createWorld, startTier, update } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
@@ -32,11 +32,11 @@ test("which grunts become specimens is seeded: the same day gives the same picks
   }
 });
 
-test("a specimen takes the boss layer's multiplier: x1.5 with a counter in the build, x0.5 without", () => {
+test("a specimen takes the boss layer's multiplier: the curve with counters in the build, x0.5 without", () => {
   const layer = layers[0];
   const hit = (owned) => { const w = world(owned); const e = { id: 1, x: 0, y: 0, hp: 1000, maxHp: 1000, radius: 10, status: {}, specimen: layer }; return applyDamage(w, e, 10, { source: "hit" }); };
   const strong = hit([COUNTER[layer]]), weak = hit([]);
-  assert.equal(strong.amount, 10 * LAYER_STRONG);
+  assert.equal(strong.amount, 10 * layerCurve(1)); // one counter item: neutral (S6 commitment curve)
   assert.equal(strong.tone, "strong");
   assert.equal(weak.amount, 10 * LAYER_RESIST);
   assert.equal(weak.tone, "resist");
