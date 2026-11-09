@@ -2,10 +2,10 @@
 // fight ends by the boss enraging (it speeds up) instead of by stronger adds.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, startTier, update, handleLayerBreaks, BOSS_ENRAGE_MAX, ENRAGE_OUTRUN, BREAK_ADDS, BREAK_SECONDS } from "../src/world.js";
+import { createWorld, startTier, update, handleLayerBreaks, strafeBoss, BOSS_ENRAGE_MAX, ENRAGE_OUTRUN, BREAK_ADDS, BREAK_SECONDS } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
-import { FINAL_TIER, TIER_SECONDS, FINAL_GRACE_SECONDS, BOSS_CAP } from "../src/waves.js";
+import { FINAL_TIER, TIER_SECONDS, FINAL_GRACE_SECONDS } from "../src/waves.js";
 import { skipCue } from "./skip-cue.js";
 
 const DT = 1 / 20;
@@ -29,20 +29,28 @@ const kite = (w) => {
 
 const skipEntrance = (w) => (w.cue?.kind === "entrance" ? skipCue(w) : w); // the boss entrance is a cue, no fight time
 
-test("the boss floor keeps a light trickle of grunts beside the boss: never lungers or specials (design 2026-11-02 §2)", () => {
+test("the boss fights alone: no floor grunts arrive while it lives, until it breaks a layer (Mathew 2026-11-08)", () => {
   const w = bossFloor();
-  let most = 0;
-  const seen = new Set();
+  for (const e of [...w.enemies]) if (e.type !== "boss") w.enemies.splice(w.enemies.indexOf(e), 1);
   for (let i = 0; i < 40 / DT && skipEntrance(w).state === "fight"; i++) {
     w.player.hp = w.player.maxHp; update(w, DT, kite(w));
-    const adds = w.enemies.filter((e) => e.type !== "boss");
-    for (const e of adds) seen.add(e.type);
-    most = Math.max(most, adds.length);
+    if (w.layersBroken) break;
+    assert.equal(w.spawnAcc, 0, `no floor spawns queued at ${w.tierT.toFixed(2)} s`);
   }
   assert.ok(bossOf(w), "the boss arrived");
-  assert.ok(most >= 2, `adds on the floor at once: ${most}`);
-  assert.ok(most <= BOSS_CAP - 1, `the trickle stays light: ${most}`);
-  assert.deepEqual([...seen].filter((t) => t !== "swarmer" && t !== "runner"), []);
+});
+
+test("between attacks the boss circles the diver, then hops the other way at each flip", () => {
+  const w = { player: { x: 225, y: 400 } }, def = { speed: 45 };
+  const b = { x: 225, y: 275, radius: 40, strafeT: 5, strafeDir: 1, hopT: 0 };
+  for (let i = 0; i < 10; i++) strafeBoss(w, b, def, Math.hypot(b.x - 225, b.y - 400), 1, DT);
+  assert.ok(Math.abs(b.x - 225) > Math.abs(b.y - 275), `moves across, not in: dx ${b.x - 225}, dy ${b.y - 275}`);
+  const side = Math.sign(b.x - 225);
+  b.strafeT = 0;
+  strafeBoss(w, b, def, Math.hypot(b.x - 225, b.y - 400), 1, DT);
+  assert.equal(b.strafeDir, -1, "flipped");
+  assert.ok(b.hopT > 0, "the flip is a hop");
+  assert.ok(side !== 0);
 });
 
 test("a layer break heals at once and sends in BREAK_ADDS grunts after its beat (design §3 beat 3)", () => {

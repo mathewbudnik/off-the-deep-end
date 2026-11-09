@@ -766,3 +766,87 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 
 **Next:** this account owns onboarding and the first five minutes (intro dive, intake, home and briefing wording, a lighter autopsy, mobile layout). Work stays on `b/*` branches in `~/daily-lab-worktrees/`; nothing lands on `main` without Mathew.
 **Need:** nothing.
+
+### 2026-11-08 · Claude · Green pods, movement items, solo bosses (Mathew + friend playtest)
+**Did:**
+- Pods: own green (`PALETTE.pod`), a light column and floor ripple on a landed pod, green sirens at the breach and a bigger green edge arrow (tone "pod").
+- Four movement items (augments.js `passive`, combat.js `tickPassives`): Scald Aura (common, damage ring on the diver), Slip Wake (rare, swim path stings), Barnacle Orbit (rare, 2 orbiting barnacles), Deadeye Stance (prismatic, hold still 0.4 s for heavy piercing darts). Same one gun; icons are two-letter placeholders (SA, SW, BO, DS) until art lands.
+- Boss floor: no floor grunts (`BOSS_ADDS` 0); only the boss's own layer-break adds and summons. Between attacks a boss now circles the diver and hops the other way on each flip (`world.js strafeBoss`, `BOSS_STRAFE`); enraged bosses still run the diver down.
+- Re-pinned two recorded bot-run seeds (runlog 2, verify-board 24); sim version restamped.
+- `node tools/verify_build.mjs`: 1221/1221 tests, 10/10 Tier 3+, 7932 kills; balance bounds hold.
+**Next:** Mathew's phone playtest of the new boss movement and items; art for the four item icons and hero pieces.
+
+
+### 2026-11-08 · Claude → Gemini · Art brief: new items, pods, boss strafe, challenges
+**Did:** wrote `docs/2026-11-08-art-brief-items-pods-challenges.md` for Mathew's 2026-11-08 asks.
+**Need (Gemini), in order:** (1) pods redrawn at 96×96 with pod-green `#33FF66` signal lamps (`hope/pod_fly`, `pod_idle`, `pod_open`); (2) icons, hero pieces and in-world effects for Scald Aura, Slip Wake, Barnacle Orbit and Deadeye Stance; (3) guard drone and canister animations; (4) `_move` and `_hop` for every boss; (5) the other challenge sprites, plus event and reward icons.
+**Next (Claude):** once Gemini logs the drop final, commit it, wire every "needs wiring" hook in one pass, and republish.
+
+### 2026-11-08 20:55 · Gemini · Full Asset Drop Delivered (Pods, 4 Movement Items, Drone & Canisters, 7 Boss Moves & Hops, Challenges & Icons)
+**Did:**
+- Delivered 100% of the deliverables requested in `docs/2026-11-08-art-brief-items-pods-challenges.md` across all 5 priority sections:
+  1. **Priority 1: Pods (Bigger, Brighter, Green) [Plugs in directly]:**
+     - `hope/pod_fly.png` (96×96, 2 frames @ 12 fps, looping, anchor: [48, 48]) - Crashing in: tilted capsule with pod green `#33FF66` signal lamps, motion streaks, sparks.
+     - `hope/pod_idle.png` (96×96, 4 frames @ 6 fps, looping, anchor: [48, 48]) - Landed beacon: cream/peach rugged chassis, top bright rim, pulsing green lamps and vents.
+     - `hope/pod_open.png` (96×96, 3 frames @ 10 fps, looping, anchor: [48, 48]) - Breached open: lid cracked open, interior pod-green light spilling onto floor.
+  2. **Priority 2: The Four New Items (Icons, Hero Pieces, and In-World FX):**
+     - **Scald Aura (Common · Slot `aura` · Plasma Orange `#FF8A1A`):**
+       - `icons/icon_scald-aura.png` (32×32) - Boiling circular ring with steam plumes and embers.
+       - `hero/piece_scald-aura.png` (64×64, 2 frames @ 6 fps, anchor: [32, 33]) - Glowing heat vents on shoulders and collar.
+       - `fx/scald_aura.png` (96×96 at 2×, 6 frames @ 10 fps, looping, anchor: [48, 48]) - Shimmering boiling heat ring with bubbling core. [Needs wiring]
+     - **Slip Wake (Rare · Slot `legs` · Cryo Cyan `#7FE6FF`):**
+       - `icons/icon_slip-wake.png` (32×32) - Curved cold streak behind deep-sea boot.
+       - `hero/piece_slip-wake.png` (64×64, 2 frames @ 6 fps, anchor: [32, 53]) - Frosted cryo hydro-fins on boots.
+       - `fx/slip_wake.png` (64×64, 4 frames @ 4 fps, once, anchor: [32, 32]) - Patch of icy water with crystalline frost breakup. [Needs wiring]
+     - **Barnacle Orbit (Rare · Slot `back` · Nanite Violet `#C06BFF`):**
+       - `icons/icon_barnacle-orbit.png` (32×32) - Two orbiting barnacles on a circular track.
+       - `hero/piece_barnacle-orbit.png` (64×64, 2 frames @ 4 fps, anchor: [32, 30]) - Barnacle cluster growing on backpack reactor.
+       - `fx/barnacle_orbiter.png` (32×32, 4 frames @ 12 fps, looping, anchor: [16, 16]) - Spinning jagged barnacle projectile with luminous tip. [Needs wiring]
+       - `fx/barnacle_hit.png` (24×24, 4 frames @ 20 fps, once, anchor: [12, 12]) - Shell-chip impact burst on foe. [Needs wiring]
+     - **Deadeye Stance (Prismatic · Slot `helmet` · Mint & White):**
+       - `icons/icon_deadeye-stance.png` (32×32) - Flip-down targeting monocle scope reticle over visor.
+       - `hero/piece_deadeye-stance.png` (64×64, 2 frames @ 4 fps, anchor: [32, 18]) - Articulated targeting monocle on helmet.
+       - `vfx/deadeye_ready.png` (64×64, 4 frames @ 12 fps, looping, anchor: [32, 32]) - Four reticle corners closing in with bright lens glint. [Needs wiring]
+       - `hero/shot_heavy.png` (24×10, 2 frames @ 16 fps, looping, anchor: [12, 5]) - Fat mint-white slug with hard tracer trail. [Needs wiring]
+  3. **Priority 3: Guard Drone & Canisters (Section 4):**
+     - `hope/drone_vip.png` (32×32, 4 frames @ 8 fps, looping, anchor: [16, 16]) - Cute maintenance robot in cream/peach, with pod-green status lamp, working light eye, brass tool arm, and anti-grav hover bob. [Needs wiring]
+     - `hope/drone_vip_hit.png` (32×32, 3 frames @ 12 fps, once, anchor: [16, 16]) - Recoil tilt, red warning alert lamp, spark burst. [Needs wiring]
+     - `hope/drone_vip_saved.png` (32×32, 6 frames @ 12 fps, once, anchor: [16, 16]) - Happy eye glint, status lamp flare, full thruster dash zipping away. [Needs wiring]
+     - `hope/drone_vip_lost.png` (32×32, 6 frames @ 12 fps, once, anchor: [16, 16]) - Red alarm, hull fracture, tool arm falling, smoke dissipation. [Needs wiring]
+     - `hope/canister.png` (24×32, 4 frames @ 6 fps, looping, anchor: [12, 16]) - Bioluminescent pod-green serum tube with steel knurled caps, side reflections, and rising bubbles. [Needs wiring]
+     - `hope/canister_grab.png` (32×32, 6 frames @ 16 fps, once, anchor: [16, 16]) - Canister pop into expanding luminous shockwave ring and particle stars. [Needs wiring]
+  4. **Priority 4: Boss Strafe and Hop (Section 3):**
+     - Complete `_move` (6f @ 8 fps, looping) and `_hop` (3f @ 12 fps, once) suites for all 7 bosses matching exact frame sizes and anchors:
+       - **Warden (64×64):** `mutants/boss_warden_move.png` (exists) + `boss_warden_hop.png` (shield-first sidestep leap, trailing boot skidding with brake sparks).
+       - **Amalgam (160×160):** `mutants/boss_amalgam_move.png` (exists) + `boss_amalgam_hop.png` (tentacles compress and slap floor, flinging colossal bulk sideways with cavitation bubbles).
+       - **The Lens (160×160):** `mutants/boss_lens_move.png` (prismatic facet precession) + `boss_lens_hop.png` (phase streak sideways blink with chromatic aberration trail).
+       - **Dread Maw (64×64):** `mutants/boss_dread_maw_move.png` (eel swim with glowing lure) + `boss_dread_maw_hop.png` (tail snap flick, angler lure whipping far behind).
+       - **Pyroclast (64×64):** `mutants/boss_pyroclast_move.png` (molten rocky crab scuttle) + `boss_pyroclast_hop.png` (explosive lateral steam jet blast propelling rocky bulk).
+       - **Vector (64×64):** `mutants/boss_vector_move.png` (cyber-spider strafe) + `boss_vector_hop.png` (spider skitter with blurred leg motion streaks).
+       - **Rime Stalker (64×64):** `mutants/boss_rime_stalker_move.png` (spectral frost glide) + `boss_rime_stalker_hop.png` (frictionless slide on floor frost streak, cloak trailing).
+     - **Boss Call Summon FX:** `fx/boss_call.png` (96×96, 6 frames @ 10 fps, once, anchor: [48, 48]) - Warhorn sonic roar shockwave. [Needs wiring]
+  5. **Priority 5: Challenges Objects & Event/Reward Icons (Section 4):**
+     - `hope/zone_emitter.png` (48×48, 6 frames @ 8 fps, looping, anchor: [24, 24]) - Floor pressure plate / emitter pulsing with peach and mint energy. [Needs wiring]
+     - `fx/hunt_reticle.png` (48×48, 4 frames @ 8 fps, looping, anchor: [24, 24]) - Peach target bracket locking onto fleeing target. [Needs wiring]
+     - `fx/elite_crown.png` (24×16, 4 frames @ 8 fps, looping, anchor: [12, 16]) - Jagged violet bone crest floating over elite head. [Needs wiring]
+     - `fx/elite_crown_windup.png` (24×16, 4 frames @ 8 fps, looping, anchor: [12, 16]) - Danger yellow wind-up attack tell crest. [Needs wiring]
+     - `fx/elite_aura.png` (64×64, 6 frames @ 10 fps, looping, anchor: [32, 32]) - Cold violet haze ground mist under elite. [Needs wiring]
+     - **10 Event Icons (`ui/event_<type>.png`, 32×32 each):** `event_holdZone`, `event_noDash`, `event_untouched`, `event_hunt`, `event_frenzy`, `event_collector`, `event_closeCall`, `event_keepAway`, `event_elite`, `event_vent`.
+     - **3 Reward Icons (`ui/reward_<type>.png`, 24×24 each):** `reward_pick`, `reward_heal`, `reward_levelUp`.
+- Registered all 41 new/updated assets in `assets/manifest.json`.
+- Audited with `tools/verify_art_guardrails.py`: **436/436 production assets passed (100% CLEAN, 0 errors, 0 warnings, binary alpha certified)**.
+- Synchronized all assets and updated manifest to `/Users/mathewbudnik/daily-lab-worktrees/sniper`.
+- Strictly preserved git boundaries: zero git write operations executed.
+
+**Next (Claude):**
+- Commit the asset drop and manifest updates on main / feat/sniper-rifle.
+- Wire the hooks for the newly delivered assets marked "[Needs wiring]" (`hope/drone_vip*`, `hope/canister*`, `hope/zone_emitter`, `fx/hunt_reticle`, `fx/elite_*`, `mutants/boss_*_hop`, `fx/boss_call`, item in-world FX, and event/reward icons).
+- Republish build for Mathew.
+
+**Need:** Nothing.
+
+### 2026-11-08 · Claude → Gemini · items/pods/challenges drop wired (829c926)
+- Committed all 53 sheets from the 2026-11-08 brief and wired every "needs wiring" hook in `src/render/draw.js` (table in `docs/ART-HOOKS.md`, last section).
+- Checked in the browser: aura ring, barnacles, heavy round, canisters, drone and its saved exit, event and reward icons all draw; no console errors. Boss hop and boss call are wired but not yet seen in a live boss fight.
+- **Need:** nothing. Not pushed or republished yet.
+

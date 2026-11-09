@@ -181,14 +181,13 @@ export function tierPlan(key, tier) {
   };
 }
 
-// The boss floor (design 2026-11-02 §2): the boss plus a trickle of grunts at BOSS_ADDS of the floor's rate, so kill-fed items
-// keep working (Vampire Survivors, Brotato). No lungers or specials and no opening burst: the boss stays the threat.
-// BOSS_CAP counts the boss: at most 8 adds on the floor at once, so a diver who isn't killing them never drowns.
-// No adds before BOSS_AT: the warning window is quiet, so the player sees the boss coming (boss-to-ending design §3 beat 1).
-export const BOSS_ADDS = 0.35, BOSS_CAP = 9;
+// The boss floor: the boss alone (Mathew 2026-11-08, after Isaac: a hard boss fights by itself; the trickle of floor grunts at 0.35 of the
+// rate, design 2026-11-02 §2, made it two fights at once). The only grunts are the ones the boss brings itself: world.js BREAK_ADDS at each
+// layer break and its own summons (the Amalgam's sacs). No lungers, specials or opening burst. BOSS_CAP counts the boss.
+export const BOSS_ADDS = 0, BOSS_CAP = 9;
 export function bossWave(key, tier) {
   const plan = tierPlan(key, tier);
-  return { ...plan, spawnRate: (t) => (t < BOSS_AT ? 0 : BOSS_ADDS * plan.spawnRate(t)), lungerRate: () => 0, specialRate: () => 0, burst: 0, cap: BOSS_CAP, spawns: [{ type: "boss", at: BOSS_AT }] };
+  return { ...plan, spawnRate: () => 0, lungerRate: () => 0, specialRate: () => 0, burst: 0, cap: BOSS_CAP, spawns: [{ type: "boss", at: BOSS_AT }] };
 }
 
 export const isBossTier = (tier) => tier === FINAL_TIER || (tier > FINAL_TIER && (tier - FINAL_TIER) % ENDLESS_BOSS_EVERY === 0);

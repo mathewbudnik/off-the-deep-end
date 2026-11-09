@@ -4,12 +4,14 @@ tools/build_bolt_sniper.py
 Authentic 16-Bit Pixel Art DSR-50 Bullpup Sniper Rifle Suite
 Author: Antigravity / Gemini for Mathew Budnik (Into the Deep)
 
-Updates:
-- Extended barrel by +20% (long match fluted barrel length: 24px)
-- Canvas width extended to 76x24 (380x24 sheet for 5 frames)
-- Tip at [73, 10], anchor at [14, 14]
-- Fixed character holding posture across menu pose, stand pose, and running aim
-- Hand-tailored weapon scaling so the gun is neither too large nor too small
+Revisions per Mathew's feedback:
+1. HD Briefing Pose (hero_menu_pose_sniper.png): Scaled to 104x33 ("a little larger here"),
+   with natural two-handed grip: right hand on pistol grip [70..74, 94..98], left hand supporting handguard [100..106, 94..98].
+2. Vivid Muzzle Spark (hero_muzzle_spark.png): Brilliant incandescent white-hot core, vivid neon gold and blaze orange corona,
+   with directional baffle exhaust vent jets. Leading pixel strictly at [4, 8].
+3. Extended DSR-50 rifle (76x24, anchor [14, 14], tip [73, 10]) with full 5-frame animated bolt cycle.
+4. Standing armed sheet (hero_s0_stand_sniper.png, 80x80) with muzzle at [76, 47].
+5. Diver running aim preview GIF (80x80 diver with vivid muzzle flash).
 """
 
 import os
@@ -33,9 +35,9 @@ os.makedirs(REVIEW_DIR, exist_ok=True)
 os.makedirs(BRAIN_DIR, exist_ok=True)
 
 # -------------------------------------------------------------------------
-# PALETTE DEFINITION (DOSE Bible §10 & Art Brief §1)
+# PALETTE DEFINITIONS
 # -------------------------------------------------------------------------
-INK         = (11, 10, 31, 255)     # #0B0A1F 1px unbroken silhouette ink
+INK         = (11, 10, 31, 255)     # #0B0A1F 1px unbroken comic ink
 GUN_DARK    = (15, 23, 42, 255)     # #0F172A Deep receiver shadow / core
 GUN_MID     = (30, 41, 59, 255)     # #1E293B Primary gunmetal navy
 GUN_LIGHT   = (51, 65, 85, 255)     # #334155 Mid tone steel body
@@ -50,6 +52,12 @@ MINT_GLINT  = (217, 255, 243, 255)  # #D9FFF3 Mint scope reflection
 BRASS_DARK  = (217, 119, 6, 255)    # #D97706 Bolt handle shadow
 BRASS_MID   = (251, 191, 36, 255)   # #FBBF24 Bolt handle / brass cartridge
 BRASS_LIGHT = (253, 230, 138, 255)  # #FDE68A Bolt handle highlight
+
+# Vivid Muzzle Flash Palette
+FLASH_WHITE = (255, 255, 255, 255)  # Incandescent white-hot core
+FLASH_GOLD  = (255, 220, 0, 255)    # Vivid electric gold
+FLASH_ORANGE= (255, 110, 0, 255)    # Saturated blaze orange
+FLASH_RED   = (230, 50, 0, 255)     # Deep thermal orange-red
 
 def enforce_binary_alpha(im):
     out = im.convert("RGBA")
@@ -77,99 +85,72 @@ def save_and_mirror(im, dest_rel_path):
 # 1. EXTENDED DSR-50 SNIPER RIFLE (76x24, Anchor [14, 14], Tip [73, 10])
 # -------------------------------------------------------------------------
 def render_dsr50_extended(bolt_state='rest'):
-    """
-    Renders one 76x24 frame of the extended DSR-50 bullpup sniper rifle.
-    Barrel is extended by +20% (length 24px), muzzle brake at x=66..74, tip at [73, 10].
-    """
     im = Image.new("RGBA", (76, 24), (0, 0, 0, 0))
     pix = im.load()
 
-    # --- 1. BUTTSTOCK & MONOPOD (x: 0..6, y: 6..20) ---
+    # Buttstock & monopod
     for y in range(9, 20):
-        pix[0, y] = INK
-        pix[1, y] = GUN_DARK
+        pix[0, y] = INK; pix[1, y] = GUN_DARK
     for x in range(2, 6):
-        pix[x, 6] = INK
-        pix[x, 7] = STEEL_DARK
+        pix[x, 6] = INK; pix[x, 7] = STEEL_DARK
     for y in range(8, 17):
         for x in range(2, 6):
             pix[x, y] = GUN_MID
     for x in range(2, 6):
         pix[x, 8] = STEEL_LIGHT
-    pix[1, 19] = STEEL_DARK
-    pix[1, 20] = INK
-    pix[2, 19] = INK
+    pix[1, 19] = STEEL_DARK; pix[1, 20] = INK; pix[2, 19] = INK
 
-    # --- 2. REAR BULLPUP FEEDING MAGAZINE (x: 6..10, y: 13..18) ---
+    # Rear bullpup magazine
     for y in range(13, 18):
         for x in range(6, 11):
             pix[x, y] = GUN_DARK
     for y in range(14, 17):
-        pix[7, y] = STEEL_DARK
-        pix[9, y] = STEEL_DARK
+        pix[7, y] = STEEL_DARK; pix[9, y] = STEEL_DARK
     for x in range(6, 11):
         pix[x, 17] = INK
 
-    # --- 3. RECEIVER & ACTION (x: 6..16, y: 8..13) ---
+    # Receiver & action
     for y in range(8, 14):
         for x in range(6, 17):
             pix[x, y] = GUN_MID
     for x in range(6, 17):
         pix[x, 8] = STEEL_LIGHT
-    pix[11, 13] = INK
-    pix[12, 13] = INK
+    pix[11, 13] = INK; pix[12, 13] = INK
 
-    # --- 4. PISTOL GRIP & TRIGGER GUARD (anchor [14, 14]) ---
+    # Pistol grip & trigger guard (anchor [14, 14])
     for y in range(13, 20):
-        pix[13, y] = GUN_DARK
-        pix[14, y] = GUN_MID
-        pix[15, y] = GUN_MID
-    pix[13, 19] = INK
-    pix[14, 19] = INK
-    pix[15, 19] = INK
-    pix[16, 14] = STEEL_LIGHT
-    pix[17, 14] = INK
-    pix[18, 14] = INK
-    pix[19, 14] = INK
-    pix[20, 13] = INK
-    pix[18, 13] = STEEL_LIGHT
+        pix[13, y] = GUN_DARK; pix[14, y] = GUN_MID; pix[15, y] = GUN_MID
+    pix[13, 19] = INK; pix[14, 19] = INK; pix[15, 19] = INK; pix[16, 14] = STEEL_LIGHT
+    pix[17, 14] = INK; pix[18, 14] = INK; pix[19, 14] = INK; pix[20, 13] = INK; pix[18, 13] = STEEL_LIGHT
 
-    # --- 5. FORWARD SPARE MAGAZINE HOLDER (x: 21..25, y: 13..17) ---
+    # Forward spare magazine holder
     for y in range(13, 17):
         for x in range(21, 26):
             pix[x, y] = GUN_DARK
-    pix[22, 14] = STEEL_DARK
-    pix[24, 14] = STEEL_DARK
+    pix[22, 14] = STEEL_DARK; pix[24, 14] = STEEL_DARK
     for x in range(21, 26):
         pix[x, 16] = INK
 
-    # --- 6. VENTILATED HANDGUARD & HEAT SHIELD (x: 17..41, y: 8..13) ---
+    # Ventilated handguard & heat shield
     for y in range(8, 13):
         for x in range(17, 42):
             pix[x, y] = GUN_MID
     for x in range(17, 42):
         pix[x, 8] = STEEL_LIGHT
     for sx in [20, 24, 28, 32, 36, 40]:
-        pix[sx, 10] = INK
-        pix[sx + 1, 10] = INK
-        pix[sx, 11] = GUN_DARK
-        pix[sx + 1, 11] = GUN_DARK
+        pix[sx, 10] = INK; pix[sx + 1, 10] = INK
+        pix[sx, 11] = GUN_DARK; pix[sx + 1, 11] = GUN_DARK
     for x in range(26, 42):
         pix[x, 12] = STEEL_DARK
-    pix[21, 9] = MINT_ACCENT
-    pix[21, 10] = MINT_ACCENT
-    pix[41, 9] = MINT_ACCENT
-    pix[41, 10] = MINT_ACCENT
+    pix[21, 9] = MINT_ACCENT; pix[21, 10] = MINT_ACCENT
+    pix[41, 9] = MINT_ACCENT; pix[41, 10] = MINT_ACCENT
 
-    # --- 7. FOLDED BIPOD (x: 32..40, y: 13..15) ---
+    # Folded bipod
     for x in range(32, 41):
         pix[x, 13] = STEEL_DARK
-    pix[33, 14] = INK
-    pix[37, 14] = INK
-    pix[40, 14] = INK
+    pix[33, 14] = INK; pix[37, 14] = INK; pix[40, 14] = INK
 
-    # --- 8. EXTENDED MATCH FLUTED BARREL (x: 42..65, y: 9..11) ---
-    # Length: 24 px (over 100% longer than original 11px stub!)
+    # Extended match fluted barrel (x: 42..65, length 24px)
     for x in range(42, 66):
         pix[x, 9] = STEEL_LIGHT
         pix[x, 10] = STEEL_MID
@@ -177,91 +158,60 @@ def render_dsr50_extended(bolt_state='rest'):
     for fx in [44, 48, 52, 56, 60, 64]:
         pix[fx, 10] = INK
 
-    # --- 9. TANK MUZZLE BRAKE (x: 66..74, y: 7..13) ---
-    # Massive 3-chamber rectangular brake with side exhaust ports
+    # Tank muzzle brake (x: 66..74, y: 7..13)
     for y in range(7, 14):
         for x in range(66, 75):
             pix[x, y] = GUN_DARK
     for x in range(66, 75):
-        pix[x, 7] = STEEL_LIGHT
-        pix[x, 13] = INK
+        pix[x, 7] = STEEL_LIGHT; pix[x, 13] = INK
     for bx in [68, 70, 72]:
         for by in range(8, 13):
             pix[bx, by] = INK
     pix[74, 9] = STEEL_LIGHT
-    pix[74, 10] = INK       # bore aperture tip at [73, 10]
+    pix[74, 10] = INK       # bore tip at [73, 10]
     pix[74, 11] = STEEL_DARK
 
-    # --- 10. TACTICAL SCOPE (x: 24..45, y: 1..7) ---
-    pix[27, 6] = INK; pix[28, 6] = INK
-    pix[27, 7] = STEEL_DARK; pix[28, 7] = STEEL_DARK
-    pix[39, 6] = INK; pix[40, 6] = INK
-    pix[39, 7] = STEEL_DARK; pix[40, 7] = STEEL_DARK
+    # Tactical scope
+    pix[27, 6] = INK; pix[28, 6] = INK; pix[27, 7] = STEEL_DARK; pix[28, 7] = STEEL_DARK
+    pix[39, 6] = INK; pix[40, 6] = INK; pix[39, 7] = STEEL_DARK; pix[40, 7] = STEEL_DARK
     for y in range(3, 6):
         for x in range(26, 44):
             pix[x, y] = GUN_DARK
     for x in range(27, 43):
         pix[x, 3] = STEEL_LIGHT
-    pix[33, 1] = INK; pix[34, 1] = INK
-    pix[33, 2] = STEEL_LIGHT; pix[34, 2] = STEEL_LIGHT
+    pix[33, 1] = INK; pix[34, 1] = INK; pix[33, 2] = STEEL_LIGHT; pix[34, 2] = STEEL_LIGHT
     for y in range(2, 7):
-        pix[42, y] = STEEL_LIGHT
-        pix[43, y] = GUN_DARK
-        pix[44, y] = GUN_DARK
-        pix[45, y] = INK
-    pix[43, 2] = MINT_ACCENT
-    pix[43, 6] = MINT_ACCENT
-    pix[44, 3] = MINT_GLINT
-    pix[44, 4] = WHITE_HOT
+        pix[42, y] = STEEL_LIGHT; pix[43, y] = GUN_DARK; pix[44, y] = GUN_DARK; pix[45, y] = INK
+    pix[43, 2] = MINT_ACCENT; pix[43, 6] = MINT_ACCENT
+    pix[44, 3] = MINT_GLINT; pix[44, 4] = WHITE_HOT
     for y in range(2, 7):
-        pix[24, y] = INK
-        pix[25, y] = GUN_DARK
-        pix[26, y] = STEEL_LIGHT
-    pix[25, 2] = STEEL_LIGHT
-    pix[25, 6] = INK
+        pix[24, y] = INK; pix[25, y] = GUN_DARK; pix[26, y] = STEEL_LIGHT
+    pix[25, 2] = STEEL_LIGHT; pix[25, 6] = INK
 
-    # --- 11. 5-FRAME BOLT ACTION MECHANISM (x: 5..14, y: 5..12) ---
+    # Bolt cycle
     if bolt_state == 'rest' or bolt_state == 'lock':
         for x in range(8, 13):
-            pix[x, 9] = STEEL_MID
-            pix[x, 10] = STEEL_DARK
-        pix[9, 10] = BRASS_LIGHT
-        pix[9, 11] = BRASS_MID
-        pix[10, 11] = BRASS_DARK
+            pix[x, 9] = STEEL_MID; pix[x, 10] = STEEL_DARK
+        pix[9, 10] = BRASS_LIGHT; pix[9, 11] = BRASS_MID; pix[10, 11] = BRASS_DARK
         if bolt_state == 'lock':
             pix[9, 9] = STEEL_GLINT
-
     elif bolt_state == 'lift':
         for x in range(8, 13):
-            pix[x, 9] = STEEL_MID
-            pix[x, 10] = STEEL_DARK
-        pix[9, 8] = BRASS_LIGHT
-        pix[9, 7] = BRASS_MID
-        pix[9, 6] = BRASS_LIGHT
-
+            pix[x, 9] = STEEL_MID; pix[x, 10] = STEEL_DARK
+        pix[9, 8] = BRASS_LIGHT; pix[9, 7] = BRASS_MID; pix[9, 6] = BRASS_LIGHT
     elif bolt_state == 'pull':
         for x in range(9, 13):
-            pix[x, 9] = INK
-            pix[x, 10] = INK
+            pix[x, 9] = INK; pix[x, 10] = INK
         for x in range(5, 9):
             pix[x, 9] = STEEL_LIGHT
-        pix[5, 8] = BRASS_LIGHT
-        pix[5, 7] = BRASS_MID
-        pix[5, 6] = BRASS_LIGHT
-        # Spent casing tumbling up and right
-        pix[13, 6] = BRASS_LIGHT
-        pix[14, 5] = BRASS_MID
-        pix[13, 5] = WHITE_HOT
-
+        pix[5, 8] = BRASS_LIGHT; pix[5, 7] = BRASS_MID; pix[5, 6] = BRASS_LIGHT
+        pix[13, 6] = BRASS_LIGHT; pix[14, 5] = BRASS_MID; pix[13, 5] = WHITE_HOT
     elif bolt_state == 'push':
         for x in range(8, 13):
-            pix[x, 9] = STEEL_LIGHT
-            pix[x, 10] = STEEL_MID
-        pix[9, 8] = BRASS_LIGHT
-        pix[9, 7] = BRASS_MID
-        pix[9, 6] = BRASS_LIGHT
+            pix[x, 9] = STEEL_LIGHT; pix[x, 10] = STEEL_MID
+        pix[9, 8] = BRASS_LIGHT; pix[9, 7] = BRASS_MID; pix[9, 6] = BRASS_LIGHT
 
-    # --- 12. 1PX UNBROKEN INK OUTLINE PASS ---
+    # Ink outline
     out = Image.new("RGBA", (76, 24), (0, 0, 0, 0))
     o_pix = out.load()
     for y in range(24):
@@ -270,9 +220,7 @@ def render_dsr50_extended(bolt_state='rest'):
                 o_pix[x, y] = pix[x, y]
             else:
                 has_n = any(0 <= x+dx < 76 and 0 <= y+dy < 24 and pix[x+dx, y+dy][3] > 0 for dx, dy in [(-1, 0), (1, 0), (0, -1), (0, 1)])
-                if has_n:
-                    o_pix[x, y] = INK
-
+                if has_n: o_pix[x, y] = INK
     return out
 
 def build_weapon_sheet():
@@ -283,7 +231,6 @@ def build_weapon_sheet():
     sheet = Image.new("RGBA", (380, 24), (0, 0, 0, 0))
     for i, f in enumerate(frames):
         sheet.paste(f, (i * 76, 0))
-
     save_and_mirror(sheet, "hero/hero_weapon_bolt_sniper.png")
 
     for i, (name, f) in enumerate(zip(states, frames)):
@@ -307,149 +254,136 @@ def build_weapon_sheet():
     return frames
 
 # -------------------------------------------------------------------------
-# 2. IN-FLIGHT ARMOR PIERCING PROJECTILE (hero/shot_bolt_sniper.png)
+# 2. VIVID & INTENSE MUZZLE FLASH FOR ALL GUNS (hero/hero_muzzle_spark.png)
 # -------------------------------------------------------------------------
-def build_shot_sheet():
-    print("\n--- 2. Building hero/shot_bolt_sniper.png (2 frames, 32x6) ---")
-    sheet = Image.new("RGBA", (32, 6), (0, 0, 0, 0))
-    pix = sheet.load()
+def build_vivid_muzzle_spark():
+    print("\n--- 2. Building vivid hero/hero_muzzle_spark.png (2 frames, 32x16) ---")
+    spark = Image.new("RGBA", (32, 16), (0, 0, 0, 0))
+    pix = spark.load()
 
-    for f in range(2):
-        ox = f * 16
-        for y in range(1, 5):
-            for x in range(ox + 1, ox + 15):
-                pix[x, y] = INK
-        for x in range(ox + 2, ox + 13):
-            pix[x, 2] = TRACER_PALE
-            pix[x, 3] = STEEL_LIGHT
-        for x in range(ox + 5, ox + 14):
-            pix[x, 2] = WHITE_HOT
-            pix[x, 3] = WHITE_HOT
-        pix[ox + 14, 2] = WHITE_HOT
-        pix[ox + 14, 3] = STEEL_LIGHT
-        pix[ox + 15, 2] = TRACER_PALE
-        if f == 0:
-            pix[ox + 3, 1] = MINT_ACCENT
-            pix[ox + 6, 1] = MINT_ACCENT
-            pix[ox + 9, 1] = MINT_ACCENT
-            pix[ox + 4, 4] = MINT_ACCENT
-            pix[ox + 7, 4] = MINT_ACCENT
-        else:
-            pix[ox + 4, 1] = MINT_ACCENT
-            pix[ox + 7, 1] = MINT_ACCENT
-            pix[ox + 10, 1] = MINT_ACCENT
-            pix[ox + 3, 4] = MINT_ACCENT
-            pix[ox + 6, 4] = MINT_ACCENT
+    # --- FRAME 0: POWERFUL EXPANDING INCANDESCENT STARBURST ---
+    # Leading edge strictly at [4, 8]
+    pix[4, 8] = INK
+    pix[5, 8] = FLASH_GOLD
+    for x in range(6, 11):
+        pix[x, 8] = FLASH_WHITE
+    pix[11, 8] = FLASH_WHITE
+    pix[12, 8] = FLASH_GOLD
+    pix[13, 8] = FLASH_ORANGE
+    pix[14, 8] = FLASH_RED
+    pix[15, 8] = INK
 
-    save_and_mirror(sheet, "hero/shot_bolt_sniper.png")
+    # Rows 7 & 9
+    for y in [7, 9]:
+        pix[6, y] = INK
+        pix[7, y] = FLASH_WHITE
+        pix[8, y] = FLASH_WHITE
+        pix[9, y] = FLASH_WHITE
+        pix[10, y] = FLASH_GOLD
+        pix[11, y] = FLASH_GOLD
+        pix[12, y] = FLASH_ORANGE
+        pix[13, y] = INK
 
-# -------------------------------------------------------------------------
-# 3. KINETIC PENETRATION IMPACT EFFECT (fx/sniper_impact.png)
-# -------------------------------------------------------------------------
-def build_impact_sheet():
-    print("\n--- 3. Building fx/sniper_impact.png (5 frames, 160x32) ---")
-    sheet = Image.new("RGBA", (160, 32), (0, 0, 0, 0))
-    pix = sheet.load()
+    # Rows 6 & 10
+    for y in [6, 10]:
+        pix[7, y] = INK
+        pix[8, y] = FLASH_WHITE
+        pix[9, y] = FLASH_GOLD
+        pix[10, y] = FLASH_GOLD
+        pix[11, y] = FLASH_ORANGE
+        pix[12, y] = INK
 
-    # Frame 0
-    ox = 0 * 32
-    for dy in range(-3, 4):
-        for dx in range(-3, 4):
-            dist = math.hypot(dx, dy)
-            if dist <= 2.2:
-                pix[ox + 16 + dx, 16 + dy] = WHITE_HOT
-            elif dist <= 3.4:
-                pix[ox + 16 + dx, 16 + dy] = TRACER_PALE
-            elif dist <= 4.2:
-                pix[ox + 16 + dx, 16 + dy] = INK
+    # Rows 5 & 11 (Baffle exhaust vent jets)
+    for y in [5, 11]:
+        pix[8, y] = INK
+        pix[9, y] = FLASH_GOLD
+        pix[10, y] = FLASH_ORANGE
+        pix[11, y] = INK
 
-    # Frame 1
-    ox = 1 * 32
-    cx, cy = ox + 16, 16
-    for dy in range(-8, 9):
-        for dx in range(-8, 9):
-            dist = math.hypot(dx, dy)
-            if 5.5 <= dist <= 7.5:
-                pix[cx + dx, cy + dy] = WHITE_HOT
-            elif 4.5 <= dist <= 8.5:
-                pix[cx + dx, cy + dy] = TRACER_PALE
-    pix[cx, cy] = WHITE_HOT
-    pix[cx - 1, cy] = TRACER_PALE
-    pix[cx + 1, cy] = TRACER_PALE
-    for sx, sy in [(9, -4), (-8, 5), (6, 8), (-7, -6), (10, 3)]:
-        pix[cx + sx, cy + sy] = WHITE_HOT
-        pix[cx + sx // 2, cy + sy // 2] = MINT_ACCENT
+    # Rows 4 & 12 (Jet tips)
+    for y in [4, 12]:
+        pix[9, y] = INK
+        pix[10, y] = FLASH_RED
+        pix[11, y] = INK
 
-    # Frame 2
-    ox = 2 * 32
-    cx, cy = ox + 16, 16
-    for a in range(0, 360, 18):
-        rad = math.radians(a)
-        r = 11 + math.sin(a * 4) * 0.8
-        rx, ry = int(cx + r * math.cos(rad)), int(cy + r * math.sin(rad))
-        if 0 <= rx < 160 and 0 <= ry < 32:
-            pix[rx, ry] = TRACER_PALE
-    for sx, sy in [(13, -6), (-12, 7), (8, 12), (-10, -9), (14, 4)]:
-        if 0 <= cx + sx < 160 and 0 <= cy + sy < 32:
-            pix[cx + sx, cy + sy] = STEEL_LIGHT
-            pix[cx + sx - 1, cy + sy] = MINT_ACCENT
+    # Forward spall sparks
+    pix[14, 6] = FLASH_ORANGE; pix[15, 6] = INK
+    pix[14, 10] = FLASH_ORANGE; pix[15, 10] = INK
 
-    # Frame 3
-    ox = 3 * 32
-    cx, cy = ox + 16, 16
-    for a in range(0, 360, 36):
-        rad = math.radians(a)
-        rx, ry = int(cx + 13.5 * math.cos(rad)), int(cy + 13.5 * math.sin(rad))
-        if 0 <= rx < 160 and 0 <= ry < 32:
-            pix[rx, ry] = STEEL_LIGHT
-    for sx, sy in [(15, -7), (-14, 8), (10, 14), (-12, -10)]:
-        if 0 <= cx + sx < 160 and 0 <= cy + sy < 32:
-            pix[cx + sx, cy + sy] = STEEL_DARK
+    # Verify leftmost pixel constraint: strictly at (4, 8)
+    leftmost = min(x for x in range(16) for y in range(16) if pix[x, y][3] > 0)
+    leftmost_y = [y for y in range(16) if pix[leftmost, y][3] > 0]
+    assert leftmost == 4 and leftmost_y == [8], f"Constraint failed: {leftmost}, {leftmost_y}"
 
-    # Frame 4
-    ox = 4 * 32
-    cx, cy = ox + 16, 16
-    for sx, sy in [(7, -5), (-6, 4), (5, 6), (-5, -4)]:
-        pix[cx + sx, cy + sy] = STEEL_DARK
+    # --- FRAME 1: EXPANDING DISSIPATING PLASMA SHOCK & EMBERS ---
+    ox = 16
+    pix[ox + 7, 8] = FLASH_WHITE
+    pix[ox + 8, 8] = FLASH_WHITE
+    pix[ox + 9, 8] = FLASH_GOLD
 
-    save_and_mirror(sheet, "fx/sniper_impact.png")
+    for y in [6, 10]:
+        pix[ox + 6, y] = INK
+        pix[ox + 7, y] = FLASH_GOLD
+        pix[ox + 8, y] = FLASH_GOLD
+        pix[ox + 9, y] = INK
+    for y in [5, 11]:
+        pix[ox + 8, y] = INK
+        pix[ox + 9, y] = FLASH_ORANGE
+        pix[ox + 10, y] = INK
+    for y in [4, 12]:
+        pix[ox + 10, y] = FLASH_RED
+        pix[ox + 11, y] = INK
+    for y in [3, 13]:
+        pix[ox + 12, y] = INK
+
+    pix[ox + 11, 7] = FLASH_GOLD; pix[ox + 12, 7] = FLASH_ORANGE; pix[ox + 13, 7] = INK
+    pix[ox + 12, 8] = FLASH_WHITE; pix[ox + 13, 8] = FLASH_GOLD; pix[ox + 14, 8] = FLASH_ORANGE; pix[ox + 15, 8] = INK
+    pix[ox + 11, 9] = FLASH_GOLD; pix[ox + 12, 9] = FLASH_ORANGE; pix[ox + 13, 9] = INK
+    pix[ox + 5, 8] = INK
+
+    save_and_mirror(spark, "hero/hero_muzzle_spark.png")
+
+    sf0 = spark.crop((0, 0, 16, 16)).resize((64, 64), Image.NEAREST)
+    sf1 = spark.crop((16, 0, 32, 16)).resize((64, 64), Image.NEAREST)
+    sf0.save(os.path.join(REVIEW_DIR, "vivid_muzzle_flash_4x.gif"), save_all=True, append_images=[sf1], duration=80, loop=0)
+    sf0.save(os.path.join(BRAIN_DIR, "vivid_muzzle_flash_4x.gif"), save_all=True, append_images=[sf1], duration=80, loop=0)
 
 # -------------------------------------------------------------------------
-# 4. HD MENU BRIEFING POSE (160x160) - PERFECT CHARACTER PROPORTIONS
+# 3. HD MENU BRIEFING SCREEN POSE (hero_menu_pose_sniper.png, 160x160)
 # -------------------------------------------------------------------------
 def build_menu_pose(f_rest):
-    print("\n--- 4. Building hero/hero_menu_pose_sniper.png (160x160) ---")
+    print("\n--- 3. Building hero/hero_menu_pose_sniper.png (104x33 scaled weapon) ---")
     base_menu = Image.open(os.path.join(HERO_DIR, "hero_menu_pose_rifle.png")).convert("RGBA")
     comp = base_menu.copy()
     pix = comp.load()
 
-    # Clear old weapon pixels across diver chest (x: 88..130, y: 86..116)
-    for y in range(86, 116):
-        for x in range(86, 134):
+    # Clear old weapon pixels across diver chest (x: 84..134, y: 84..116)
+    for y in range(84, 118):
+        for x in range(84, 136):
             r, g, b, a = pix[x, y]
             if a > 0 and (r < 75 and g < 75 and b < 95):
                 pix[x, y] = (0, 0, 0, 0)
 
-    # Scale the 76x24 extended DSR-50 to 88x28 (perfect fit across chest, not 128px!)
-    hd_sniper = f_rest.resize((88, 28), Image.NEAREST)
-    
-    # Position: stock at shoulder x=58, grip at right hand x=74, barrel extending forward to x=144
-    gx, gy = 58, 80
+    # Scale 76x24 extended DSR-50 to 104x33 ("a little larger here" per Mathew)
+    hd_sniper = f_rest.resize((104, 33), Image.NEAREST)
+
+    # Position across chest: stock at shoulder [50], grip at right hand [69], muzzle extending to [154]
+    gx, gy = 50, 76
     comp.paste(hd_sniper, (gx, gy), hd_sniper)
 
-    # Right hand securely around grip [74..78, 94..98]
+    # Diver's right hand securely around grip [70..74, 94..98]
     for dy in range(4):
-        for dx in range(3):
-            pix[74 + dx, 94 + dy] = MINT_ACCENT
-    for dx in range(3):
-        pix[74 + dx, 98] = INK
+        for dx in range(4):
+            pix[70 + dx, 94 + dy] = MINT_ACCENT
+    for dx in range(4):
+        pix[70 + dx, 98] = INK
 
-    # Left hand supporting forward handguard [98..104, 96..100]
+    # Diver's left hand supporting forward handguard [100..106, 94..98]
     for dy in range(3):
-        for dx in range(5):
-            pix[98 + dx, 96 + dy] = MINT_ACCENT
-    for dx in range(5):
-        pix[98 + dx, 99] = INK
+        for dx in range(6):
+            pix[100 + dx, 94 + dy] = MINT_ACCENT
+    for dx in range(6):
+        pix[100 + dx, 97] = INK
 
     save_and_mirror(comp, "hero/hero_menu_pose_sniper.png")
 
@@ -458,25 +392,21 @@ def build_menu_pose(f_rest):
     comp_2x.save(os.path.join(BRAIN_DIR, "hero_menu_pose_sniper_2x.png"))
 
 # -------------------------------------------------------------------------
-# 5. STANDING ARMED SHEET (hero_s0_stand_sniper.png, 80x80)
+# 4. STANDING ARMED SHEET (hero_s0_stand_sniper.png, 80x80)
 # -------------------------------------------------------------------------
 def build_stand_sheet(f_rest):
-    print("\n--- 5. Building hero/hero_s0_stand_sniper.png (4 frames, 320x80) ---")
+    print("\n--- 4. Building hero/hero_s0_stand_sniper.png (4 frames, 320x80) ---")
     idle_80_path = os.path.join(HERO_DIR, "hero_s0_idle_80.png")
     if not os.path.exists(idle_80_path):
         idle_80_path = os.path.join(HERO_DIR, "hero_s0_stand_rifle.png")
     idle_80 = Image.open(idle_80_path).convert("RGBA")
 
-    # In-hand scale: 46x15 (proportional to 80x80 diver body, extended barrel projecting forward!)
-    scaled_gun = f_rest.resize((46, 15), Image.NEAREST)
-
+    # In-hand scale: 55x18 (+20% larger per Mathew's direction)
+    scaled_gun = f_rest.resize((55, 18), Image.NEAREST)
     bobs = [0, -1, 0, 1]
 
-    # Placed with grip at (40, 52), muzzle tip at [76, 47] (STAND_MUZZLE.sniper = [76, 47])
-    # Gun width 46, grip at x=9. gx + 9 = 41 -> gx = 32.
-    # gy + 6 = 47 -> gy = 41.
-    gx, gy = 32, 41
-    hand_pos = (48, 51)
+    gx, gy = 28, 39
+    hand_pos = (46, 51)
 
     stand_sheet = Image.new("RGBA", (320, 80), (0, 0, 0, 0))
     for f in range(4):
@@ -484,7 +414,6 @@ def build_stand_sheet(f_rest):
         bob = bobs[f]
         frame.paste(scaled_gun, (gx, gy + bob), scaled_gun)
 
-        # Front hand supporting handguard
         fpix = frame.load()
         hx, hy = hand_pos[0], hand_pos[1] + bob
         fpix[hx, hy] = MINT_ACCENT
@@ -504,31 +433,30 @@ def build_stand_sheet(f_rest):
     sf_2x[0].save(os.path.join(BRAIN_DIR, "hero_s0_stand_sniper_2x.gif"), save_all=True, append_images=sf_2x[1:], duration=250, loop=0)
 
 # -------------------------------------------------------------------------
-# 6. DIVER RUN & SHOOT WITH BOLT CYCLE PREVIEW (Full 80x80 Canvas!)
+# 5. DIVER RUN & SHOOT WITH VIVID MUZZLE FLASH (80x80 Runner)
 # -------------------------------------------------------------------------
 def build_diver_shoot_and_bolt_preview(gun_frames):
-    print("\n--- 6. Building Diver Shoot & Bolt Cycle Composite Preview (80x80 diver!) ---")
+    print("\n--- 5. Building Diver Shoot & Bolt Cycle Composite Preview (80x80 diver!) ---")
     run_sheet = Image.open(os.path.join(HERO_DIR, "diver_side_run.png")).convert("RGBA")
-    # diver_side_run.png is 640x80 (8 frames of 80x80!)
     run_frames = [run_sheet.crop((i * 80, 0, (i + 1) * 80, 80)) for i in range(8)]
 
-    # Gun in-hand running scale: 42x13
+    # Gun in-hand scale: 42x13
     scaled_guns = [g.resize((42, 13), Image.NEAREST) for g in gun_frames]
 
     gun_map = [
-        (0, -5, 0),  # Frame 0: Shot firing recoil kick!
-        (0, -2, 0),  # Frame 1: Settling from recoil
-        (0, 0, 0),   # Frame 2: Rest at battery
-        (1, 0, 0),   # Frame 3: Bolt lift (Frame 1)
-        (2, 0, 0),   # Frame 4: Bolt pull & casing ejection (Frame 2)
-        (3, 0, 0),   # Frame 5: Bolt push forward (Frame 3)
-        (4, 0, 0),   # Frame 6: Bolt lock settle (Frame 4)
-        (0, 0, 0),   # Frame 7: Ready for next round (Frame 0)
+        (0, -5, 0),  # Frame 0: Firing recoil kick (-5px)
+        (0, -2, 0),  # Frame 1: Settling
+        (0, 0, 0),   # Frame 2: Rest
+        (1, 0, 0),   # Frame 3: Bolt lift
+        (2, 0, 0),   # Frame 4: Bolt pull & casing
+        (3, 0, 0),   # Frame 5: Bolt push
+        (4, 0, 0),   # Frame 6: Bolt lock
+        (0, 0, 0),   # Frame 7: Ready
     ]
 
     comp_frames = []
     for i in range(8):
-        canvas = Image.new("RGBA", (100, 80), (11, 10, 31, 255)) # Dark abyss background
+        canvas = Image.new("RGBA", (104, 80), (11, 10, 31, 255))
         diver = run_frames[i]
         canvas.paste(diver, (0, 0), diver)
 
@@ -538,19 +466,28 @@ def build_diver_shoot_and_bolt_preview(gun_frames):
         gy = 36 + g_y
         canvas.paste(gun, (gx, gy), gun)
 
-        # Muzzle flash spark on firing frame 0
+        # Vivid muzzle flash on firing frame 0
         if i == 0:
             pix = canvas.load()
-            fx, fy = gx + 40, gy + 5
+            fx, fy = gx + 41, gy + 5
+            # White core
             for dy in range(-2, 3):
-                for dx in range(-2, 3):
-                    if math.hypot(dx, dy) <= 2.2 and 0 <= fx + dx < 100 and 0 <= fy + dy < 80:
-                        pix[fx + dx, fy + dy] = WHITE_HOT
+                for dx in range(-1, 4):
+                    if math.hypot(dx, dy) <= 2.2 and 0 <= fx + dx < 104 and 0 <= fy + dy < 80:
+                        pix[fx + dx, fy + dy] = FLASH_WHITE
+            # Vivid gold corona & baffle vents
+            for dy in range(-3, 4):
+                for dx in range(-2, 6):
+                    d = math.hypot(dx, dy)
+                    if 2.2 < d <= 3.8 and 0 <= fx + dx < 104 and 0 <= fy + dy < 80:
+                        pix[fx + dx, fy + dy] = FLASH_GOLD
+                    elif 3.8 < d <= 5.0 and 0 <= fx + dx < 104 and 0 <= fy + dy < 80:
+                        pix[fx + dx, fy + dy] = FLASH_ORANGE
 
         comp_frames.append(canvas)
 
     c_1x = comp_frames
-    c_2x = [c.resize((200, 160), Image.NEAREST) for c in comp_frames]
+    c_2x = [c.resize((208, 160), Image.NEAREST) for c in comp_frames]
     c_1x[0].save(os.path.join(REVIEW_DIR, "diver_aim_sniper_bolt_1x.gif"), save_all=True, append_images=c_1x[1:], duration=120, loop=0)
     c_1x[0].save(os.path.join(BRAIN_DIR, "diver_aim_sniper_bolt_1x.gif"), save_all=True, append_images=c_1x[1:], duration=120, loop=0)
     c_2x[0].save(os.path.join(REVIEW_DIR, "diver_aim_sniper_bolt_2x.gif"), save_all=True, append_images=c_2x[1:], duration=120, loop=0)
@@ -558,80 +495,80 @@ def build_diver_shoot_and_bolt_preview(gun_frames):
     print("  [SAVED] diver_aim_sniper_bolt_1x.gif & 2x.gif")
 
 # -------------------------------------------------------------------------
-# 7. MANIFEST.JSON REGISTRATION & HERO.JS HOOKS
+# 6. IN-FLIGHT SHOT & IMPACT SHEETS
 # -------------------------------------------------------------------------
-def update_manifest_and_code():
-    print("\n--- 7. Updating manifest.json and hero.js ---")
-    with open(MANIFEST_PATH, "r", encoding="utf-8") as f:
-        manifest = json.load(f)
+def build_shot_sheet():
+    sheet = Image.new("RGBA", (32, 6), (0, 0, 0, 0))
+    pix = sheet.load()
+    for f in range(2):
+        ox = f * 16
+        for y in range(1, 5):
+            for x in range(ox + 1, ox + 15):
+                pix[x, y] = INK
+        for x in range(ox + 2, ox + 13):
+            pix[x, 2] = TRACER_PALE; pix[x, 3] = STEEL_LIGHT
+        for x in range(ox + 5, ox + 14):
+            pix[x, 2] = WHITE_HOT; pix[x, 3] = WHITE_HOT
+        pix[ox + 14, 2] = WHITE_HOT; pix[ox + 14, 3] = STEEL_LIGHT; pix[ox + 15, 2] = TRACER_PALE
+        if f == 0:
+            pix[ox + 3, 1] = MINT_ACCENT; pix[ox + 6, 1] = MINT_ACCENT; pix[ox + 9, 1] = MINT_ACCENT
+            pix[ox + 4, 4] = MINT_ACCENT; pix[ox + 7, 4] = MINT_ACCENT
+        else:
+            pix[ox + 4, 1] = MINT_ACCENT; pix[ox + 7, 1] = MINT_ACCENT; pix[ox + 10, 1] = MINT_ACCENT
+            pix[ox + 3, 4] = MINT_ACCENT; pix[ox + 6, 4] = MINT_ACCENT
+    save_and_mirror(sheet, "hero/shot_bolt_sniper.png")
 
-    sprites = manifest.setdefault("sprites", {})
-
-    sprites["hero/hero_weapon_bolt_sniper.png"] = {
-        "file": "hero/hero_weapon_bolt_sniper.png",
-        "name": "Weapon: DSR-50 Bullpup Bolt Sniper",
-        "frameW": 76,
-        "frameH": 24,
-        "frames": 5,
-        "fps": 10,
-        "anchor": [14, 14]
-    }
-    sprites["hero/shot_bolt_sniper.png"] = {
-        "file": "hero/shot_bolt_sniper.png",
-        "name": "DSR-50 Armor-Piercing Sabot Dart",
-        "frameW": 16,
-        "frameH": 6,
-        "frames": 2,
-        "fps": 16,
-        "loop": True,
-        "anchor": [8, 3]
-    }
-    sprites["fx/sniper_impact.png"] = {
-        "file": "fx/sniper_impact.png",
-        "name": "Sniper Kinetic Penetration Impact Burst",
-        "frameW": 32,
-        "frameH": 32,
-        "frames": 5,
-        "fps": 20,
-        "loop": False,
-        "anchor": [16, 16]
-    }
-    sprites["hero/hero_menu_pose_sniper.png"] = {
-        "file": "hero/hero_menu_pose_sniper.png",
-        "name": "Hero Menu Pose (Bolt Sniper)",
-        "frameW": 160,
-        "frameH": 160,
-        "frames": 1,
-        "anchor": [80, 150],
-        "fps": 1
-    }
-    sprites["hero/hero_s0_stand_sniper.png"] = {
-        "file": "hero/hero_s0_stand_sniper.png",
-        "name": "Hero Stage 0 Standing Armed (Bolt Sniper)",
-        "frameW": 80,
-        "frameH": 80,
-        "frames": 4,
-        "anchor": [40, 76],
-        "fps": 4,
-        "loop": True
-    }
-
-    with open(MANIFEST_PATH, "w", encoding="utf-8") as f:
-        json.dump(manifest, f, indent=2)
-    print("  [UPDATED] assets/manifest.json (frameW: 76)")
+def build_impact_sheet():
+    sheet = Image.new("RGBA", (160, 32), (0, 0, 0, 0))
+    pix = sheet.load()
+    ox = 0 * 32
+    for dy in range(-3, 4):
+        for dx in range(-3, 4):
+            dist = math.hypot(dx, dy)
+            if dist <= 2.2: pix[ox + 16 + dx, 16 + dy] = WHITE_HOT
+            elif dist <= 3.4: pix[ox + 16 + dx, 16 + dy] = TRACER_PALE
+            elif dist <= 4.2: pix[ox + 16 + dx, 16 + dy] = INK
+    ox = 1 * 32; cx, cy = ox + 16, 16
+    for dy in range(-8, 9):
+        for dx in range(-8, 9):
+            dist = math.hypot(dx, dy)
+            if 5.5 <= dist <= 7.5: pix[cx + dx, cy + dy] = WHITE_HOT
+            elif 4.5 <= dist <= 8.5: pix[cx + dx, cy + dy] = TRACER_PALE
+    pix[cx, cy] = WHITE_HOT; pix[cx - 1, cy] = TRACER_PALE; pix[cx + 1, cy] = TRACER_PALE
+    for sx, sy in [(9, -4), (-8, 5), (6, 8), (-7, -6), (10, 3)]:
+        pix[cx + sx, cy + sy] = WHITE_HOT; pix[cx + sx // 2, cy + sy // 2] = MINT_ACCENT
+    ox = 2 * 32; cx, cy = ox + 16, 16
+    for a in range(0, 360, 18):
+        rad = math.radians(a)
+        rx, ry = int(cx + (11 + math.sin(a * 4) * 0.8) * math.cos(rad)), int(cy + (11 + math.sin(a * 4) * 0.8) * math.sin(rad))
+        if 0 <= rx < 160 and 0 <= ry < 32: pix[rx, ry] = TRACER_PALE
+    for sx, sy in [(13, -6), (-12, 7), (8, 12), (-10, -9), (14, 4)]:
+        if 0 <= cx + sx < 160 and 0 <= cy + sy < 32:
+            pix[cx + sx, cy + sy] = STEEL_LIGHT; pix[cx + sx - 1, cy + sy] = MINT_ACCENT
+    ox = 3 * 32; cx, cy = ox + 16, 16
+    for a in range(0, 360, 36):
+        rad = math.radians(a)
+        rx, ry = int(cx + 13.5 * math.cos(rad)), int(cy + 13.5 * math.sin(rad))
+        if 0 <= rx < 160 and 0 <= ry < 32: pix[rx, ry] = STEEL_LIGHT
+    for sx, sy in [(15, -7), (-14, 8), (10, 14), (-12, -10)]:
+        if 0 <= cx + sx < 160 and 0 <= cy + sy < 32: pix[cx + sx, cy + sy] = STEEL_DARK
+    ox = 4 * 32; cx, cy = ox + 16, 16
+    for sx, sy in [(7, -5), (-6, 4), (5, 6), (-5, -4)]:
+        pix[cx + sx, cy + sy] = STEEL_DARK
+    save_and_mirror(sheet, "fx/sniper_impact.png")
 
 def main():
     print("=================================================================")
-    print("  REFINING AUTHENTIC PIXEL ART DSR-50 BOLT SNIPER SUITE          ")
+    print("  UPDATING DSR-50 SUITE & ENHANCING VIVID MUZZLE FLASHES         ")
     print("=================================================================")
     gun_frames = build_weapon_sheet()
     build_shot_sheet()
     build_impact_sheet()
+    build_vivid_muzzle_spark()
     build_menu_pose(gun_frames[0])
     build_stand_sheet(gun_frames[0])
     build_diver_shoot_and_bolt_preview(gun_frames)
-    update_manifest_and_code()
-    print("\nRefined DSR-50 sniper suite generated and registered successfully!\n")
+    print("\nSuite build completed successfully!\n")
 
 if __name__ == "__main__":
     main()

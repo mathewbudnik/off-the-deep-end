@@ -18,6 +18,7 @@
 //           rift{window,dmgMult} (the next dash rewinds along your path) bloodrush{dmgMult,chain,snap} (dash kills refresh the dash)
 //   burn, trail and blackHole dps are written at base damage (10); combat.js scales them with the build's damage
 //   onHit : build{status,amount} (status buildup)   onKill: spread{share}   onStatus: spray{radius,amount} expose{mult,dur}
+//   passive (every frame, combat.js tickPassives): aura{radius,dps} wake{radius,dps,dur,step} orbit{n,r,spin,dmgMult,gap} steady{still,dmgMult,pierce}
 // requires: [ids]: only offered once one of them is owned (offers.js offerable; Hades-style prerequisites).
 import { levelStats } from "./progression.js";
 
@@ -40,6 +41,9 @@ const cond = (id, n, t, i, l, when, value, mods) => A(id, n, t, i, l, "condition
 const scale = (id, n, t, i, l, per, mods, cap) => A(id, n, t, i, l, "scaling", { per, mods, cap });
 // onStatus: fires when a status (rupture, toxin) triggers on an enemy (status.js; design 2026-11-02 V2).
 const onStatus = (id, n, t, i, l, hook) => A(id, n, t, i, l, "onStatus", { hooks: [{ hook: "onStatus", ...hook }] });
+// Movement items (Mathew 2026-11-08: items should change how you attack, not add percentages). The one held gun stays; each asks for a
+// different way to swim, after Vampire Survivors' Garlic, Santa Water and King Bible and Brotato's stand-still builds.
+const passive = (id, n, t, i, l, hook) => A(id, n, t, i, l, "passive", { hooks: [{ hook: "passive", ...hook }] });
 
 export const AUGMENTS = [
   // ---- common ----
@@ -59,6 +63,7 @@ export const AUGMENTS = [
   // Status buildup (design 2026-11-02 V2, after Elden Ring). Icons are two-letter placeholders until the art lands.
   hit("rusty-hook", "Rusty Hook", "common", "RH", "Hits build rupture", { effect: "build", status: "rupture", amount: 50 }),
   hit("toxic-drool", "Toxic Drool", "common", "TD", "Hits build toxin", { effect: "build", status: "toxin", amount: 50 }),
+  passive("scald-aura", "Scald Aura", "common", "SA", "Foes near you scald", { effect: "aura", radius: 46, dps: 14 }), // swim close, let them come to you
 
   // ---- rare ----
   hit("prism-splitter", "Prism Splitter", "rare", "🔱", "Hits release two weak shards", { effect: "split", n: 2, dmgMult: 0.4 }),
@@ -77,6 +82,8 @@ export const AUGMENTS = [
 
   dash("barnacle-boots", "Barnacle Boots", "rare", "BB", "Dashing through foes builds rupture", { effect: "dashRupture", amount: 60 }),
   { ...kill("plague-pustule", "Plague Pustule", "rare", "PP", "Kills pass their buildup on", { effect: "spread", share: 0.6 }), requires: ["rusty-hook", "toxic-drool"] },
+  passive("slip-wake", "Slip Wake", "rare", "SW", "Your swim path stings foes", { effect: "wake", radius: 16, dps: 16, dur: 1.6, step: 18 }), // circle them
+  passive("barnacle-orbit", "Barnacle Orbit", "rare", "BO", "Two barnacles circle you", { effect: "orbit", n: 2, r: 50, spin: 3.4, dmgMult: 1, gap: 0.45 }), // weave through packs
   { ...onStatus("popped-rivets", "Popped Rivets", "rare", "PR", "Ruptures fling rivets into nearby foes", { effect: "spray", radius: 60, amount: 40 }), requires: ["rusty-hook"] },
 
   // ---- prismatic ----
@@ -95,6 +102,8 @@ export const AUGMENTS = [
   // over RECALL_TIME (world.js), cutting each foe it passes for dmgMult x your damage.
   dash("rewind-rift", "Rewind Rift", "prismatic", "RR", "Dash again to rewind along your path", { effect: "rift", window: 3, dmgMult: 4 }),
 
+  // Stop to aim: standing still for `still` s turns every dart into a heavy round (Brotato/VS stand-still builds; Hunt: Showdown's steady aim).
+  passive("deadeye-stance", "Deadeye Stance", "prismatic", "DS", "Stand still for heavy piercing shots", { effect: "steady", still: 0.4, dmgMult: 2.2, pierce: 3 }),
   { ...onStatus("meltdown-core", "Meltdown Core", "prismatic", "MC", "Status triggers leave foes exposed", { effect: "expose", mult: 0.3, dur: 3 }), requires: ["rusty-hook", "toxic-drool"] },
 
   // ---- mythic ----

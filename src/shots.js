@@ -63,16 +63,16 @@ export function rangeMult(spec, flown) {
 export const WEAPONS = freeze({
   dart: BASE_SHOT,
   pistol: { ...BASE_SHOT, weaponId: "plasma-pistol", rateMult: 1.6 / 3, damageMult: 2.4, speed: 360, length: 22, width: 9,
-    visual: { ...BASE_SHOT.visual, scale: 2.4 }, gun: { sprite: "hero/hero_weapon_plasma_pistol", tip: [43, 12] } },
+    visual: { ...BASE_SHOT.visual, scale: 2.4 }, gun: { sprite: "hero/hero_weapon_plasma_pistol", tip: [43, 12], span: 34 } },
   rifle: { ...BASE_SHOT, weaponId: "plasma-rifle", rateMult: 5.5 / 3, damageMult: 0.6, procEvery: 2, speed: 560, length: 16, width: 5, sway: 6 * DEG, falloff: RIFLE_FALLOFF,
-    visual: { ...BASE_SHOT.visual, scale: 1.2 }, gun: { sprite: "hero/hero_weapon_plasma_rifle", tip: [47, 12] } },
+    visual: { ...BASE_SHOT.visual, scale: 1.2 }, gun: { sprite: "hero/hero_weapon_plasma_rifle", tip: [47, 12], span: 34 } },
   shotgun: { ...BASE_SHOT, weaponId: "trench-shotgun", rateMult: 1.3 / 3, damageMult: 0.95, count: 6, spread: 30 * DEG, speed: 450, range: 260, length: 12, width: 6, falloff: SHOTGUN_FALLOFF,
-    visual: { ...BASE_SHOT.visual, scale: 1.1 }, gun: { sprite: "hero/hero_weapon_trench_shotgun", tip: [47, 11] } },
+    visual: { ...BASE_SHOT.visual, scale: 1.1 }, gun: { sprite: "hero/hero_weapon_trench_shotgun", tip: [47, 11], span: 34 } },
   // Bolt sniper (provisional, Mathew decides by playtest): one round per bolt cycle that kills a floor-1 regular in one hit and
   // goes through into the foe behind it. Slower than any gun, so a pack that closes in is its weakness (Nuclear Throne's sniper,
   // Brotato's sniper rifle: big single hits, low rate). Its own pierce stacks with pierce items.
   sniper: { ...BASE_SHOT, weaponId: "bolt-sniper", rateMult: 0.85 / 3, damageMult: 4.6, pierce: 1, speed: 1100, length: 30, width: 4,
-    visual: { ...BASE_SHOT.visual, sprite: "hero/shot_bolt_sniper", scale: 1, colour: "#F2F7F0" }, gun: { sprite: "hero/hero_weapon_bolt_sniper", tip: [73, 10], span: 42, bolt: { at: 0.3, dur: 0.32 } } },
+    visual: { ...BASE_SHOT.visual, sprite: "hero/shot_bolt_sniper", scale: 1, colour: "#F2F7F0" }, gun: { sprite: "hero/hero_weapon_bolt_sniper", tip: [73, 10], span: 50, bolt: { at: 0.3, dur: 0.32 } } },
 });
 export const WEAPON_IDS = ["pistol", "rifle", "shotgun", "sniper"];
 export const WEAPON_NAMES = { dart: "DART GUN", pistol: "PLASMA PISTOL", rifle: "PLASMA RIFLE", shotgun: "TRENCH SHOTGUN", sniper: "BOLT SNIPER" };

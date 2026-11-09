@@ -96,3 +96,23 @@ Specs and concepts are in `docs/2026-11-07-art-brief-mythics.md`.
 | `hero/hero_weapon_bolt_sniper` | The bolt sniper, the fourth Gun of the Day (`docs/2026-11-08-art-brief-bolt-sniper.md`): held gun, then the bolt cycle after each shot | 64×24 | the grip | 5: rest, then 4 bolt frames played across the bolt window | the diver's hand, turned to the aim, up to 36 units long | rest, bolt cycle | a dark bar with a scope block and a peach bolt handle that lifts and slides back. The scope line to the target stays code-drawn |
 | `hero/shot_bolt_sniper` (+ `fx/sniper_impact`) | The sniper round; it landing on each foe it hits | 16×6; 32×32 | centre | 2 at 16 fps, looping; 5 at 20 fps, once | the round; the foe | flight; impact | a small white dot with the tracer streak (the streak stays code-drawn); a white flash disc and ring |
 | `hero/hero_menu_pose_sniper` | The diver holding the sniper on the briefing and home screens | 160×160 | as the other menu poses | 1 | the briefing card, home | menu | the plain idle frame |
+
+## Items, pods, boss strafe and challenge hooks (2026-11-08)
+
+Specs are in `docs/2026-11-08-art-brief-items-pods-challenges.md`. All are wired in `src/render/draw.js`. Each falls back to today's code shape when its sheet is missing.
+
+| Sheet | What it is | Drawn at | Played | Placeholder |
+|---|---|---|---|---|
+| `hope/pod_fly`, `pod_idle`, `pod_open` | The supply pod: flying in, landed, the diver inside | the pod (green beacon, timer ring and sirens stay code-drawn) | looping | `pod_closed` / `pod_breached`, else a green disc |
+| `fx/scald_aura` | Scald Aura's heat ring | the diver, scaled so the ring sits on the real radius (dashed edge stays) | looping | an orange disc |
+| `fx/slip_wake` | One Slip Wake patch | each patch, sized to its radius | its frames run once over the patch's 1.6 s life | a fading cyan disc |
+| `fx/barnacle_orbiter`, `fx/barnacle_hit` | Barnacle Orbit's barnacles; the chip burst on a struck foe | each orbiter; the foe while `orbitHitT` is fresh | looping; once | violet dots; none |
+| `vfx/deadeye_ready`, `hero/shot_heavy` | Deadeye Stance armed; its heavy round | the diver while armed; each heavy shot (1.6×) | looping | a pulsing white ring; the normal dart at 1.6× |
+| `mutants/boss_<strain>_move`, `_hop` | Every boss's strafe and hop | the boss; `_hop` while `hopT` > 0 and the boss is between attacks | looping; once | `_idle` |
+| `fx/boss_call` | The boss calling its pack in at a layer break | the boss, 2.5×, over the break beat | once | none |
+| `hope/drone_vip` (+ `_hit`, `_saved`, `_lost`) | The guard drone; hit; flying off when saved; breaking when lost | the drone (exit art at its last place, render-side) | looping; once | a pink circle |
+| `hope/canister`, `hope/canister_grab` | Grab-all canisters; the grab pop | each canister; where it was taken | looping; once | pink rectangles; none |
+| `hope/zone_emitter` | The hold-zone emitter, faster as the hold fills (1× to 3×) | the zone centre, 1.5× (the ring stays code-drawn) | looping | none |
+| `fx/hunt_reticle` | The hunt target's lock-on bracket | the marked enemy (the rest of its mark stays) | looping | four code-drawn brackets |
+| `fx/elite_crown` (+ `_windup`), `fx/elite_aura` | The elite's crest (yellow during its wind-up); the haze under it | over its head; under its body | looping | three triangles; none |
+| `ui/event_<type>`, `ui/reward_<kind>` | Event and reward icons | the event card (48) and corner tag (12); wherever the reward glyph is drawn | static | no icon; the code-drawn reward glyph |

@@ -11,7 +11,7 @@ import { ensureStyle, h } from "./lab.js";
 import { WEAPONS, WEAPON_NAMES, SHOTGUN_FALLOFF, RIFLE_FALLOFF } from "../shots.js";
 import { getSheet } from "../render/assets.js";
 
-export { diveNumber };
+export { diveNumber, gunCard };
 
 export const LAYER_COUNT = 3;
 export const TILES_NOTE = "three layers · find them on the way down";
@@ -44,7 +44,8 @@ const CSS = `
 @keyframes dl-brief-bob{50%{transform:translateY(-4px)}}
 .dl-brief-x{font-size:18px;color:${PALETTE.danger}}
 .dl-brief-gun{display:flex;align-items:center;gap:12px;padding:10px 14px;background:${PALETTE.world.plate};border:2px solid ${PALETTE.hero.main};box-shadow:3px 3px 0 ${PALETTE.ink};opacity:0;animation:dl-brief-in .6s ease-out .1s forwards}
-.dl-brief-gun img{height:36px;image-rendering:pixelated}
+.dl-brief-gun img,.dl-brief-gun-icon{height:36px;image-rendering:pixelated}
+.dl-brief-gun-icon{background-repeat:no-repeat;background-position:0 0;flex-shrink:0}
 .dl-brief-gun b{display:block;color:${PALETTE.hero.hi};font-size:20px}
 .dl-brief-gun span{font-size:15px;color:${PALETTE.term.dim}}
 .dl-brief-reels{display:flex;align-items:center;gap:6px;font-size:15px;color:${PALETTE.term.dim};letter-spacing:.08em;opacity:0;animation:dl-brief-in .6s ease-out .2s forwards}
@@ -73,8 +74,19 @@ function heroFrame(weapon) {
 }
 
 function gunCard(weapon = "dart", firstDive = false) {
-  const card = h("div", "dl-brief-gun"), src = getSheet(GUN_SPRITE[weapon])?.img?.src;
-  if (src) { const i = h("img"); i.src = src; i.alt = ""; card.appendChild(i); }
+  const card = h("div", "dl-brief-gun"), sh = getSheet(GUN_SPRITE[weapon]);
+  if (sh?.img?.src) {
+    const fw = sh.frameW || 48, fh = sh.frameH || 24;
+    const w = Math.round(36 * (fw / fh));
+    const totalW = (sh.img?.width && sh.frameW) ? Math.round((sh.img.width / sh.frameW) * w) : Math.round((sh.frames || 1) * w);
+    const icon = h("div", "dl-brief-gun-icon");
+    Object.assign(icon.style, {
+      width: `${w}px`,
+      backgroundImage: `url(${sh.img.src})`,
+      backgroundSize: `${totalW}px 36px`
+    });
+    card.appendChild(icon);
+  }
   const t = h("div");
   t.append(h("span", "", "GUN OF THE DAY"), h("b", "", WEAPON_NAMES[weapon] ?? WEAPON_NAMES.dart), h("span", "", gunLine(weapon, { firstDive })));
   card.appendChild(t);

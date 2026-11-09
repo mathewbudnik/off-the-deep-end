@@ -186,6 +186,22 @@ export const AUGMENT_COPY = {
     headline: "Dash Again To Rewind",
     flavor: "The diver was logged leaving the room twice and entering it once.",
   },
+  "scald-aura": {
+    headline: "Scald Foes Close To You",
+    flavor: "The suit now runs hotter than the coffee machine.",
+  },
+  "slip-wake": {
+    headline: "Your Path Stings Foes",
+    flavor: "Divers are asked not to swim behind the subject.",
+  },
+  "barnacle-orbit": {
+    headline: "Barnacles Circle You",
+    flavor: "Two passengers have refused to disembark.",
+  },
+  "deadeye-stance": {
+    headline: "Stand Still To Aim",
+    flavor: "The subject has been observed holding its breath.",
+  },
   "bloodrush": {
     headline: "Dash Kills Refresh Your Dash",
     flavor: "Corridor cleaning has been rescheduled indefinitely.",
@@ -239,6 +255,10 @@ const HOOK_FORMAT = {
   spread: (h) => ["Kills pass ", pctOf((f) => Math.min(1, h.share * f)), " of their rupture and toxin buildup to the nearest foe"],
   spray: (h) => ["A rupture flings rivets that build ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), " rupture"), " on every foe nearby"],
   expose: (h) => ["After a rupture or toxin triggers, the foe takes ", pctOf((f) => h.mult * f), ` more damage for ${h.dur}s`],
+  aura: (h) => ["Foes near you take ", pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
+  wake: (h) => ["Your swim path stings foes for ", pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
+  orbit: (h) => [`${h.n} barnacles circle you, hitting for `, pctOf((f) => h.dmgMult * f), " damage"],
+  steady: (h) => [`Stand still ${h.still}s: darts deal `, pctOf((f) => h.dmgMult * f), ` damage and pierce ${h.pierce} more`],
 };
 const PER_UNIT = { kill: ["kill", "kills"], tier: ["tier survived", "tiers"], level: ["level", "levels"] };
 
@@ -305,6 +325,10 @@ const HOOK_STATS = {
   expose: (h) => [`Lasts ${h.dur}s`, "Every source of damage"],
   dashRupture: () => ["Once per foe per dash", `Every dash (cooldown ${DASH_CD}s)`],
   rift: () => [`The rewind takes ${RECALL_TIME}s and can't be hurt`, `Cuts ${RIFT_REACH} past the diver either side`, "A new rift opens with every plain dash"],
+  aura: (h) => [`Radius ${h.radius}`, "Always on, moves with you", "Grows with your damage"],
+  wake: (h) => [`Lasts ${h.dur}s where you swam`, "Only while swimming", "Grows with your damage"],
+  orbit: (h) => [`Radius ${h.r}`, `Hits each foe at most every ${h.gap}s`],
+  steady: () => ["Moving or dashing breaks the stance", "Every dart while you hold still"],
   bloodrush: (h) => [`Use a refreshed dash within ${RUSH_WINDOW}s`, `Aimed near a foe within ${h.snap}, the dash bends to it`, "Cutting a boss ends the chain"],
 };
 const strongLayer = (el) => Object.values(LAYERS).find((layer) => calculateDamage(el, layer, 1).isStrong);

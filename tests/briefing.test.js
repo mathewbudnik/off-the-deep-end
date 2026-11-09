@@ -4,7 +4,8 @@ import { buildDay } from "../src/daily.js";
 import { bossForDay } from "../src/bosses.js";
 import { STRAIN_NAMES } from "../src/ui/result.js";
 import { ELEMENTS, LAYERS } from "../src/elements.js";
-import { diveNumber, gunLine, GUN_LINE, showBriefing, TILES_NOTE } from "../src/ui/briefing.js";
+import { diveNumber, gunLine, GUN_LINE, showBriefing, gunCard, TILES_NOTE } from "../src/ui/briefing.js";
+import { loadAssets } from "../src/render/assets.js";
 import { musicLevel } from "../src/audio.js";
 
 class Element extends EventTarget {
@@ -107,3 +108,53 @@ test("the first dive's Gun of the Day card uses the plain line", (t) => {
   assert.ok(card(true).includes("Fast shots. Stronger at long range."), "plain line on the first dive");
   assert.ok(card(false).includes(GUN_LINE.rifle), "numeric line otherwise");
 });
+
+test("gunCard isolates frame 0 of multi-frame weapon sprite sheets to prevent stretching", async (t) => {
+  const prevFetch = globalThis.fetch;
+  const prevImg = Object.getOwnPropertyDescriptor(globalThis, "Image");
+  const prevDoc = Object.getOwnPropertyDescriptor(globalThis, "document");
+
+  const document = { createElement: (tag) => new Element(tag) };
+  Object.defineProperty(globalThis, "document", { configurable: true, value: document, writable: true });
+
+  globalThis.fetch = async () => ({
+    ok: true,
+    json: async () => [
+      { file: "hero/hero_weapon_bolt_sniper.png", frameW: 76, frameH: 24, frames: 5 },
+      { file: "hero/hero_weapon_dartgun.png", frameW: 32, frameH: 24, frames: 1 }
+    ]
+  });
+
+  Object.defineProperty(globalThis, "Image", {
+    configurable: true,
+    value: class {
+      constructor() { this.width = 380; this.height = 24; }
+      set src(v) {
+        this._src = v;
+        if (v.includes("dartgun")) { this.width = 32; this.height = 24; }
+        if (this.onload) this.onload();
+      }
+      get src() { return this._src; }
+    }
+  });
+
+  try {
+    await loadAssets("assets/");
+    const card = gunCard("sniper");
+    const icon = card.children.find((c) => c.className === "dl-brief-gun-icon");
+    assert.ok(icon, "should render .dl-brief-gun-icon rather than an unconstrained <img>");
+    assert.equal(icon.style.width, "114px", "frame 0 scaled proportionally to 36px height (76 * 1.5)");
+    assert.equal(icon.style.backgroundSize, "570px 36px", "entire 5-frame sheet scaled so 1 frame = 114px");
+
+    const dartCard = gunCard("dart");
+    const dartIcon = dartCard.children.find((c) => c.className === "dl-brief-gun-icon");
+    assert.ok(dartIcon, "renders dart gun icon");
+    assert.equal(dartIcon.style.width, "48px", "dart scaled to 48px width");
+    assert.equal(dartIcon.style.backgroundSize, "48px 36px", "1-frame sheet scaled to 48px width");
+  } finally {
+    if (prevFetch) globalThis.fetch = prevFetch; else delete globalThis.fetch;
+    if (prevImg) Object.defineProperty(globalThis, "Image", prevImg); else delete globalThis.Image;
+    if (prevDoc) Object.defineProperty(globalThis, "document", prevDoc); else delete globalThis.document;
+  }
+});
+
