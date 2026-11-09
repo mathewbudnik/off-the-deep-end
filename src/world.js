@@ -124,13 +124,14 @@ export function refreshStats(world) {
 
 // The one place a pick lands (opening draft, reel, pod, event, reward): validates the offer and level cap, raises owned, logs it.
 // A null id logs a skip. An id that was not offered or is already level 3 returns false, picks nothing and logs a skip, so every visit has exactly one pickLog entry.
-export function takePick(world, source, offers, id) {
+// gain: levels added (a card from a higher-rarity reel gains more, offers.js offerGain); levels cap at 3.
+export function takePick(world, source, offers, id, gain = 1) {
   if (id != null) {
     if (!offers.includes(id) || (world.owned.get(id) || 0) >= 3) {
       world.pickLog.push({ source, offers: [...offers], pick: null });
       return false;
     }
-    world.owned.set(id, (world.owned.get(id) || 0) + 1);
+    world.owned.set(id, Math.min(3, (world.owned.get(id) || 0) + gain));
     world.picks.push(id);
   }
   world.pickLog.push({ source, offers: [...offers], pick: id ?? null });

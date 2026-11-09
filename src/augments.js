@@ -29,6 +29,9 @@ export const TIERS = ["common", "rare", "prismatic", "mythic"];
 export const MAX_HEARTS = 10;
 export const LEVEL_FACTOR = [0, 1, 1.6, 2.2];
 export const levelFactor = (lvl) => LEVEL_FACTOR[Math.min(3, Math.max(1, lvl | 0))];
+// A merged card (R1) states every number it uses at every level, so the level factor never applies to it (factorFor): its L3 is
+// exactly the absorbed card's base numbers. Stacking the factor on top made merged cards outgrow what they replaced (2026-11-09).
+export const factorFor = (card, lvl) => (card?.statLevels || card?.hooks?.some((h) => h.levels) ? 1 : levelFactor(lvl));
 
 export function baseStats() {
   return { damage: 10, fireRate: 3, crit: 0.05, critMult: 2, maxHp: 5, speed: 140, dashCd: 1.6 };
@@ -50,15 +53,15 @@ const passive = (id, n, t, i, l, hook) => A(id, n, t, i, l, "passive", { hooks: 
 
 export const AUGMENTS = [
   // ---- common ----
-  { ...stat("rage-juice", "Rage Juice", "common", "🧃", "+20% damage", { damagePct: 0.2 }), statLevels: [{ damagePct: 0.2 }, { damagePct: 0.35 }, { damagePct: 0.5 }] }, // absorbs Overcharged Spleen, Wrecking Skull
+  { ...stat("rage-juice", "Rage Juice", "common", "🧃", "+20% damage", { damagePct: 0.2 }), statLevels: [{ damagePct: 0.2 }, { damagePct: 0.35 }, { damagePct: 0.5 }] }, // absorbs Overcharged Spleen, Wrecking Skull: L3 is Skull's base +50%
   A("beefcake-gland", "Beefcake Gland", "common", "🥩", "A bubble blocks one hit, then regrows", "shield"), // world.js SHIELD_REGROW: §12.4
   stat("fizzy-legs", "Fizzy Legs", "common", "🫧", "Dash recharges 15% faster", { dashCdPct: 0.15 }),
-  hit("daisy-zapper", "Daisy Zapper", "common", "⚡", "Hits arc to one nearby foe", { effect: "chain", n: 1, dmgMult: 0.5, levels: [{ n: 1 }, { n: 2 }, { n: 3 }] }), // absorbs Chain Gang Grin
+  hit("daisy-zapper", "Daisy Zapper", "common", "⚡", "Hits arc to one nearby foe", { effect: "chain", n: 1, dmgMult: 0.5, levels: [{ n: 1, dmgMult: 0.5 }, { n: 2, dmgMult: 0.55 }, { n: 3, dmgMult: 0.6 }] }), // absorbs Chain Gang Grin
   hit("needle-nose", "Needle Nose", "common", "📍", "Shots pass through one enemy", { effect: "pierce", n: 1, levels: [{ n: 1 }, { n: 2 }, { n: 3 }] }), // absorbs Skewer Storm
   hit("boing-bullets", "Boing Bullets", "common", "🏀", "Shots bounce off walls once", { effect: "bounce", n: 1, levels: [{ n: 1 }, { n: 2 }, { n: 3 }] }), // absorbs Ricochet Rapture
-  hit("smoldering-spit", "Smoldering Spit", "common", "🔥", "Hits set foes on fire", { effect: "burn", dps: 3, dur: 3, levels: [{ dps: 3 }, { dps: 5 }, { dps: 8 }] }), // absorbs Pilot Light
+  hit("smoldering-spit", "Smoldering Spit", "common", "🔥", "Hits set foes on fire", { effect: "burn", dps: 3, dur: 3, levels: [{ dps: 3, dur: 3 }, { dps: 5, dur: 3.5 }, { dps: 8, dur: 4 }] }), // absorbs Pilot Light: L3 is its base burn
   kill("pocket-boom", "Pocket Boom", "common", "💣", "Kills pop a small blast", { effect: "explode", radius: 40, dmgMult: 0.6,
-    levels: [{ radius: 40, dmgMult: 0.6 }, { radius: 70, dmgMult: 1 }, { radius: 110, dmgMult: 2 }] }), // absorbs Revenge Pinata, Volcano Burp
+    levels: [{ radius: 40, dmgMult: 0.6 }, { radius: 70, dmgMult: 1 }, { radius: 110, dmgMult: 2 }] }), // absorbs Revenge Pinata, Volcano Burp: L3 is Volcano's base blast
   dash("skid-marks", "Skid Marks", "common", "🛞", "Dashing leaves a burning streak", { effect: "trail", dps: 15, dur: 2 }),
   scale("bloodlust-meter", "Bloodlust Meter", "common", "🩸", "+1% damage per kill", "kill", { damagePct: 0.01 }, 150),
   // Low-heart payoffs are big on purpose (Mathew, 2026-11-01): at 1-2 hearts one heavy hit ends the run.
@@ -77,11 +80,11 @@ export const AUGMENTS = [
   stat("overcharged-spleen", "Overcharged Spleen", "rare", "🧪", "+30% damage, +10% fire rate", { damagePct: 0.3, fireRatePct: 0.1 }),
   stat("cheetah-glands", "Cheetah Glands", "rare", "🐆", "+20% speed, +10% fire rate", { speedPct: 0.2, fireRatePct: 0.1 }),
   { ...stat("lucky-tooth", "Lucky Tooth", "rare", "🍀", "+12% crit, crits hit harder", { crit: 0.12, critMult: 0.3 }),
-    statLevels: [{ crit: 0.12, critMult: 0.3 }, { crit: 0.16, critMult: 0.55 }, { crit: 0.2, critMult: 0.8 }] }, // absorbs Crit Cathedral
+    statLevels: [{ crit: 0.12, critMult: 0.3 }, { crit: 0.16, critMult: 0.55 }, { crit: 0.2, critMult: 0.8 }] }, // absorbs Crit Cathedral: L3 is its base
   kill("revenge-pinata", "Revenge Pinata", "rare", "🪅", "Kills burst in a big blast", { effect: "explode", radius: 70, dmgMult: 1 }),
   kill("fountain-fangs", "Fountain Fangs", "rare", "🧛", "Every 8 kills: +1 heart", { effect: "heal", every: 8 }),
   kill("mini-me-maker", "Mini-Me Maker", "rare", "🤖", "Kills may spawn a helper", { effect: "helper", n: 1, dur: 8, chance: 0.15 }),
-  dash("quake-boots", "Quake Boots", "rare", "🥾", "Dashing sends out a shockwave", { effect: "shockwave", radius: 80, dmgMult: 3, levels: [{ radius: 80 }, { radius: 110 }, { radius: 140 }] }), // absorbs Phase Stomp
+  dash("quake-boots", "Quake Boots", "rare", "🥾", "Dashing sends out a shockwave", { effect: "shockwave", radius: 80, dmgMult: 3, levels: [{ radius: 80 }, { radius: 110 }, { radius: 140 }] }), // absorbs Phase Stomp (both x3)
   scale("veterans-itch", "Veteran's Itch", "rare", "🎖️", "+10% damage per tier survived", "tier", { damagePct: 0.1 }, 6),
   cond("glass-cannon-heart", "Glass Cannon Heart", "rare", "🔮", "+25% damage at full health", "hpFull", 1, { damagePct: 0.25 }),
 
@@ -161,7 +164,7 @@ export function buildStats(owned, playerLevel, ctx = {}) {
   for (const [id, lvl] of owned) {
     const a = BY_ID.get(id);
     if (!a) continue;
-    const f = levelFactor(lvl);
+    const f = factorFor(a, lvl);
     add(statsAt(a, lvl), f);
     if (a.kind === "conditional") {
       if (a.when === "heartsAtMost" ? hearts <= a.value : hpFrac >= 1) add(a.mods, f);

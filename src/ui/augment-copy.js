@@ -1,4 +1,4 @@
-import { getAugment, levelFactor, baseStats, hookAt, statsAt } from "../augments.js";
+import { getAugment, levelFactor, baseStats, hookAt, statsAt, factorFor } from "../augments.js";
 import { healGap, CHAIN_RANGE, TRAIL_RADIUS, SPREAD_RANGE, AOE_HOOK, CHAIN_PROC, BLACK_HOLE_CAP, LAYER_STRONG, RUSH_WINDOW } from "../combat.js";
 import { SHIELD_REGROW, RECALL_TIME, RIFT_REACH } from "../world.js";
 import { STATUS, BASE_THRESHOLD } from "../status.js";
@@ -218,7 +218,7 @@ export const AUGMENT_COPY = {
 const num = (v, unit = "") => ({ v, unit }); // v: level -> number; unit: string or (last value) -> string
 const BASE_DAMAGE = baseStats().damage; // burn, streak and black-hole dps are written at base damage and scale with yours
 const round1 = (x) => Math.round(x * 10) / 10;
-const pctOf = (fn) => num((lvl) => round1(fn(levelFactor(lvl), lvl) * 100), "%"); // fn(factor, level)
+const pctOf = (fn) => num((lvl) => round1(fn(FACTOR(lvl), lvl) * 100), "%"); // fn(factor, level); FACTOR is set per card in tokens()
 const at = (h, k) => (lvl) => hookAt(h, lvl)[k]; // a hook number at a level: its levels[] override (R1 merges), else as written
 const plural = (word, many) => (v) => ` ${v === 1 ? word : many}`;
 
@@ -265,7 +265,10 @@ const HOOK_FORMAT = {
 };
 const PER_UNIT = { kill: ["kill", "kills"], tier: ["tier survived", "tiers"], level: ["level", "levels"] };
 
+// The card being formatted: a merged card (R1) states its numbers per level, so its tokens skip the level factor.
+let FACTOR = levelFactor;
 function tokens(a) {
+  FACTOR = (lvl) => factorFor(a, lvl);
   if (a.kind === "stat") return statTokens(a.stats, a);
   if (a.kind === "conditional") {
     const when = a.when === "hpFull" ? " at full health" : a.value === 1 ? " on your last heart" : ` at ${a.value} hearts or less`;
@@ -291,10 +294,12 @@ export function effectLine(id, lvl, next) {
 
 // One-line effect text for a reel card. Level 0 (not owned) gives the Lv1 rule; level L 1-2 gives "LvL→LvL+1: " and
 // the rule with each changing number as from→to; level 3 has no next level.
-export function cardLine(id, level) {
-  if (!level) return effectLine(id, 1);
+// `to`: the level taking the card reaches (a higher-rarity reel gives more than one level; offers.js offerGain).
+export function cardLine(id, level, to = (level || 0) + 1) {
+  to = Math.min(3, to);
+  if (!level) return to > 1 ? `Lv${to}: ${effectLine(id, to)}` : effectLine(id, 1);
   if (level >= 3) return effectLine(id, 3);
-  return `Lv${level}→Lv${level + 1}: ${effectLine(id, level, level + 1)}`;
+  return `Lv${level}→Lv${to}: ${effectLine(id, level, to)}`;
 }
 
 // The stat block under a card's rule (Mathew 2026-11-02: show every number): reach, duration, chance, caps, what sets it off

@@ -56,7 +56,7 @@ export function showDispensary(root, opts, onPick) {
   function load(list, planOverride) {
     offers = (list || []).map((o) => {
       if (typeof o === "string") return { id: o, tier: getAugment(o)?.tier ?? "common" };
-      return { id: o.id, tier: o.tier ?? getAugment(o.id)?.tier ?? "common" };
+      return { id: o.id, tier: o.tier ?? getAugment(o.id)?.tier ?? "common", gain: o.gain ?? 1 }; // gain: levels taking it gives (rarity is power)
     });
     tier = bestTier(offers); cls = CLASS_OF[tier];
     plan = planOverride ?? revealPlan({ tier, kind, rng });
@@ -1089,7 +1089,7 @@ export function showDispensary(root, opts, onPick) {
       const startX = carriers[i] ?? (offers.length === 1 ? CRADLES[1] : CRADLES[i] ?? 112.5);
       let x = lerp(startX, xs[i] ?? 112.5, riseK);
       const isSelected = i === selected;
-      const haveLvl = owned.get(o.id) || 0;
+      const haveLvl = owned.get(o.id) || 0, toLvl = Math.min(3, haveLvl + (o.gain ?? 1));
       const el = AUGMENT_ELEMENT_MAP[o.id];
 
       let baseY = 236;
@@ -1195,7 +1195,7 @@ export function showDispensary(root, opts, onPick) {
       for (let k = 0; k < 3; k++) {
         const px = pipStartX + k * 8;
         const filled = k < haveLvl;
-        const isNext = k === haveLvl;
+        const isNext = k >= haveLvl && k < toLvl; // every level this card adds blinks
         if (filled) {
           RR(px, pipY, 6, 3, 1, BRASS_HI);
           R(px + 1, pipY, 4, 1, CREAM);
@@ -1252,7 +1252,7 @@ export function showDispensary(root, opts, onPick) {
   // The Diagnostic Terminal Dossier on the machine counter: full 3 tiers, combat stats, owned level status, and double-click/TAKE action.
   function drawTerminalDossier(now, t) {
     if (selected < 0) return;
-    const o = offers[selected], a = getAugment(o.id), col = CLASS_COLOR[o.tier], haveLvl = owned.get(o.id) || 0;
+    const o = offers[selected], a = getAugment(o.id), col = CLASS_COLOR[o.tier], haveLvl = owned.get(o.id) || 0, toLvl = Math.min(3, haveLvl + (o.gain ?? 1));
     const el = AUGMENT_ELEMENT_MAP[o.id];
     const isMythic = o.tier === "mythic";
     const dx = 38, dy = 274, dw = 176, dh = 120;
@@ -1281,15 +1281,15 @@ export function showDispensary(root, opts, onPick) {
       T("BSL-" + CLASS_OF[o.tier], dx + dw - 19.5, dy + 10, 7.5, INK, "center");
 
       // 2. Level status & pips (y = dy + 21)
-      let lvlStr = "NEW ACQUISITION (Lv1)", lvlCol = MINT;
-      if (haveLvl === 1) { lvlStr = "UPGRADE: Lv1 → Lv2"; lvlCol = PEACH; }
-      else if (haveLvl === 2) { lvlStr = "UPGRADE: Lv2 → Lv3 (MAX)"; lvlCol = BRASS_HI; }
-      else if (haveLvl >= 3) { lvlStr = "MAX LEVEL REACHED"; lvlCol = BRASS_HI; }
+      const max = toLvl === 3 ? " (MAX)" : "";
+      let lvlStr = toLvl > 1 ? `NEW AT Lv${toLvl}${max}` : "NEW ACQUISITION (Lv1)", lvlCol = MINT;
+      if (haveLvl >= 3) { lvlStr = "MAX LEVEL REACHED"; lvlCol = BRASS_HI; }
+      else if (haveLvl > 0) { lvlStr = `UPGRADE: Lv${haveLvl} → Lv${toLvl}${max}`; lvlCol = toLvl === 3 ? BRASS_HI : PEACH; }
       T(lvlStr, dx + 6, dy + 21, 7.5, lvlCol, "left");
 
       for (let k = 0; k < 3; k++) {
         const px = dx + dw - 26 + k * 8, py = dy + 17;
-        const lit = k < haveLvl, isNext = k === haveLvl;
+        const lit = k < haveLvl, isNext = k >= haveLvl && k < toLvl;
         if (lit) { RR(px, py, 6, 5, 1, BRASS_HI); R(px + 1, py, 4, 1, CREAM); }
         else if (isNext) { RR(px, py, 6, 5, 1, Math.floor(now / 180) % 2 ? MINT : STEEL_HI); }
         else { RR(px, py, 6, 5, 1, STEEL); }
@@ -1299,7 +1299,7 @@ export function showDispensary(root, opts, onPick) {
       R(dx + 5, dy + 25, dw - 10, 1, STEEL);
 
       // 3. Current / Next effect rule (y = dy + 33)
-      const mainRule = cardLine(o.id, haveLvl);
+      const mainRule = cardLine(o.id, haveLvl, toLvl);
       wrap(mainRule, dw - 14, FONT(7.5)).slice(0, 2).forEach((l, k) => {
         T(l, dx + 6, dy + 33 + k * 8, 7.5, PEACH, "left");
       });
@@ -1308,7 +1308,7 @@ export function showDispensary(root, opts, onPick) {
       R(dx + 5, dy + 49, dw - 10, 1, STEEL);
       T("TIER PROGRESSION:", dx + 6, dy + 56, 7, CREAM_SH, "left");
       for (let l = 1; l <= 3; l++) {
-        const isCurrentTarget = haveLvl === 0 ? l === 1 : l === haveLvl + 1;
+        const isCurrentTarget = l === toLvl;
         const isOwned = l <= haveLvl;
         const ly = dy + 64 + (l - 1) * 9;
         if (isCurrentTarget) {
@@ -1431,7 +1431,7 @@ export function showDispensary(root, opts, onPick) {
     const badgeW = 28, badgeX = rx + rw - badgeW - 3;
     g.strokeStyle = col; g.lineWidth = 1; g.strokeRect(badgeX + 0.5, 287.5, badgeW, 9); T(`BSL-${CLASS_OF[o.tier]}`, badgeX + badgeW / 2, 295, 8, INK);
     const haveLvl = owned.get(o.id) || 0;
-    wrap(cardLine(o.id, haveLvl), rw - 10, FONT(8)).slice(0, 2).forEach((l, k) => T(l, rx + 4, 303 + k * 7, 8, CREAM_DK, "left"));
+    wrap(cardLine(o.id, haveLvl, Math.min(3, haveLvl + (o.gain ?? 1))), rw - 10, FONT(8)).slice(0, 2).forEach((l, k) => T(l, rx + 4, 303 + k * 7, 8, CREAM_DK, "left"));
     RR(rx + 4, 316, Math.min(80, rw - 50), 9, 2, PINK); T(SMALL_PRINT, rx + 4 + Math.min(80, rw - 50) / 2, 323, 7, INK);
     // Explicit TAKE action pill button
     RR(rx + rw - 34, 316, 31, 9, 2, BRASS);

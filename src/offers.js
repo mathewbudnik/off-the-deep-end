@@ -2,7 +2,8 @@
 // so the same day and the same picks always show the same cards, and a different pick changes what comes next.
 //   Synergy lean   : slot 0 draws from ids that link to what the player already owns (reaction partner or shared element).
 //   Counter guarantee: reels 1-3 always hold an id strong against that floor's boss layer when one is left to offer in the reel's tier.
-//   Reel tier      : every card in reel n has the day's rarity day.reelTiers[n-1]; a short tier offers fewer cards, never another tier.
+//   Reel tier      : reel n has the day's rarity day.reelTiers[n-1]. Rarity is power (Hades; Mathew 2026-11-09): a reel offers cards of its
+//                    rarity and below (mythic reels only mythics), and a card taken from a higher reel gains the extra levels (offerGain).
 import { AUGMENTS, TIERS, getAugment } from "./augments.js";
 import { weightsFor } from "./daily.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENTS, calculateDamage } from "./elements.js";
@@ -12,6 +13,21 @@ import { rngFor, pick, shuffle } from "./rng.js";
 import { pickType } from "./waves.js";
 
 const idsOf = (tier) => AUGMENTS.filter((a) => a.tier === tier && !a.retired).map((a) => a.id);
+const rank = (tier) => TIERS.indexOf(tier);
+
+// Whether card `id` can appear in a reel of rarity `reelTier`: its own rarity or below; mythics only in mythic reels.
+export function fitsReel(id, reelTier) {
+  const t = getAugment(id)?.tier;
+  if (!t) return false;
+  return reelTier === "mythic" ? t === "mythic" : t !== "mythic" && rank(t) <= rank(reelTier);
+}
+
+// Levels a card gains when taken from a reel of rarity `reelTier`: 1, plus one per rarity step above the card's own.
+export const offerGain = (cardTier, reelTier) =>
+  !reelTier || reelTier === "mythic" || cardTier === "mythic" ? 1 : 1 + Math.min(1, Math.max(0, rank(reelTier) - rank(cardTier))); // at most one extra level: two inflated builds past the balance bounds (2026-11-09)
+export const reelGain = (day, n, id) => offerGain(getAugment(id)?.tier, typeof n === "number" ? day.reelTiers?.[n - 1] : null);
+// A reel card for the screen: shown at the reel's rarity, with the levels taking it gives.
+export const reelCard = (day, n, id) => ({ id, tier: (typeof n === "number" && day.reelTiers?.[n - 1]) || getAugment(id).tier, gain: reelGain(day, n, id) });
 const level = (owned, id) => owned.get(id) || 0;
 
 // An item with `requires` is offered only once the build owns one of those ids (Hades-style prerequisites), so a status
@@ -56,7 +72,7 @@ function drawOne(rng, weights, pool) {
 
 // Up to 3 distinct offers: lean slot first, then weighted draws, then shuffled. `only` limits every slot (and the repair) to one tier.
 function build(rng, weights, owned, repair, only = null, skip = []) {
-  const valid = (id) => offerable(id, owned) && level(owned, id) < 3 && (!only || getAugment(id).tier === only) && !skip.includes(id);
+  const valid = (id) => offerable(id, owned) && level(owned, id) < 3 && (!only || fitsReel(id, only)) && !skip.includes(id);
   const linked = linkedIds(owned);
   const out = [];
   let lean = null;

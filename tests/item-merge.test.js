@@ -2,7 +2,7 @@
 // retired cards stay readable as data but are never offered.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AUGMENTS, getAugment, hookAt, statsAt, buildStats } from "../src/augments.js";
+import { AUGMENTS, getAugment, hookAt, statsAt, buildStats, factorFor } from "../src/augments.js";
 import { offerable, reelOffers, podOffers, rewardOffers, linkedIds } from "../src/offers.js";
 import { REACTIONS, activeReactions } from "../src/reactions.js";
 import { composeShotSpec } from "../src/shots.js";
@@ -39,11 +39,16 @@ test("merged cards grow through the absorbed cards' numbers by level", () => {
   assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("needle-nose"), l).n), [1, 2, 3]);
   assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("boing-bullets"), l).n), [1, 2, 3]);
   assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("daisy-zapper"), l).n), [1, 2, 3]);
-  assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("smoldering-spit"), l).dps), [3, 5, 8]);
+  const read = (h, k) => [1, 2, 3].map((l) => hookAt(h, l)[k]); // a merged card's numbers are exact: no level factor on top
+  assert.deepEqual(read(hook("smoldering-spit"), "dps"), [3, 5, 8]);
+  assert.deepEqual(read(hook("pocket-boom"), "dmgMult"), [0.6, 1, 2]);
   assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("pocket-boom"), l).radius), [40, 70, 110]);
   assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("quake-boots"), l).radius), [80, 110, 140]);
-  assert.deepEqual([1, 2, 3].map((l) => statsAt(getAugment("rage-juice"), l).damagePct), [0.2, 0.35, 0.5]);
-  assert.deepEqual([1, 2, 3].map((l) => statsAt(getAugment("lucky-tooth"), l).crit), [0.12, 0.16, 0.2]);
+  const stat = (id, k) => [1, 2, 3].map((l) => statsAt(getAugment(id), l)[k]);
+  assert.equal(factorFor(getAugment("pocket-boom"), 3), 1, "merged cards skip the level factor");
+  assert.equal(factorFor(getAugment("frostbite-fang"), 3), 2.2, "other cards keep it");
+  assert.deepEqual(stat("rage-juice", "damagePct"), [0.2, 0.35, 0.5]);
+  assert.deepEqual(stat("lucky-tooth", "crit"), [0.12, 0.16, 0.2]);
   assert.equal(hookAt(hook("frostbite-fang"), 3), hook("frostbite-fang"), "a card without levels is unchanged");
 });
 
@@ -52,7 +57,7 @@ test("the levels reach the shot and the stats", () => {
   assert.deepEqual([1, 2, 3].map((l) => composeShotSpec(new Map([["boing-bullets", l]])).bounce), [1, 2, 3]);
   const dmg = (l) => buildStats(new Map([["rage-juice", l]]), 1).damage;
   assert.ok(dmg(1) < dmg(2) && dmg(2) < dmg(3));
-  assert.equal(dmg(3), buildStats(new Map(), 1).damage * (1 + 0.5 * 2.2), "L3 reaches the old Wrecking Skull's top level");
+  assert.ok(Math.abs(dmg(3) - buildStats(new Map(), 1).damage * 1.5) < 0.05, "L3 is the old Wrecking Skull's base +50%");
 });
 
 test("cards show the next level's real numbers", () => {
@@ -81,4 +86,43 @@ test("a pair's big reaction replaces its small one once both cards are level 3",
     const r = REACTIONS.find((x) => x.id === big);
     assert.equal(r.minLevel, 3); assert.equal(r.supersedes, small);
   }
+});
+
+// Rarity is power (Hades: the same boon comes Common, Rare or Epic; Mathew 2026-11-09).
+import { fitsReel, offerGain, reelCard } from "../src/offers.js";
+import { takePick, createWorld } from "../src/world.js";
+import { mulberry } from "../src/rng.js";
+
+test("a reel offers cards of its own rarity and below, never mythics outside mythic reels", () => {
+  assert.ok(fitsReel("needle-nose", "prismatic") && fitsReel("needle-nose", "rare") && fitsReel("needle-nose", "common"));
+  assert.ok(!fitsReel("quake-boots", "common"), "a rare card never shows in a common reel");
+  assert.ok(!fitsReel("echo-of-violence", "prismatic") && fitsReel("echo-of-violence", "mythic"));
+  assert.ok(!fitsReel("needle-nose", "mythic"), "mythic reels stay mythic");
+  for (let d = 1; d <= 28; d++) {
+    const day = buildDay(`2026-11-${String(d).padStart(2, "0")}`);
+    for (let n = 1; n <= 5; n++) for (const id of reelOffers(day, [], n, new Map())) assert.ok(fitsReel(id, day.reelTiers[n - 1]), `day ${d} reel ${n}: ${id}`);
+  }
+});
+
+test("a card from a higher reel arrives one level ahead (one extra level at most, for balance)", () => {
+  assert.equal(offerGain("common", "common"), 1);
+  assert.equal(offerGain("common", "rare"), 2);
+  assert.equal(offerGain("common", "prismatic"), 2, "capped at one extra level: two inflated builds past the balance bounds");
+  assert.equal(offerGain("rare", "prismatic"), 2);
+  assert.equal(offerGain("mythic", "mythic"), 1);
+  const day = buildDay("2026-11-09");
+  const w = createWorld(day, new Map(), mulberry(1));
+  takePick(w, "reel", ["pocket-boom"], "pocket-boom", 2);
+  assert.equal(w.owned.get("pocket-boom"), 2);
+  takePick(w, "reel", ["needle-nose"], "needle-nose", 2);
+  takePick(w, "reel", ["needle-nose"], "needle-nose", 2);
+  assert.equal(w.owned.get("needle-nose"), 3, "levels cap at 3");
+});
+
+test("the reel card carries the reel's rarity and its level gain for the screen", () => {
+  const day = { ...buildDay("2026-11-09"), reelTiers: ["prismatic", "common", "rare", "rare", "prismatic"] };
+  assert.deepEqual(reelCard(day, 1, "pocket-boom"), { id: "pocket-boom", tier: "prismatic", gain: 2 });
+  assert.deepEqual(reelCard(day, 2, "pocket-boom"), { id: "pocket-boom", tier: "common", gain: 1 });
+  assert.match(cardLine("pocket-boom", 0, 2), /^Lv2: /);
+  assert.match(cardLine("needle-nose", 1, 3), /^Lv1→Lv3: .*1→3/);
 });
