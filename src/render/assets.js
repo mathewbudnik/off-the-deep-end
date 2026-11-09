@@ -16,6 +16,8 @@ export function parseManifest(json) {
     const anchor = Array.isArray(e.anchor) && e.anchor.length === 2 && e.anchor.every(Number.isFinite) ? [e.anchor[0], e.anchor[1]] : [e.frameW / 2, e.frameH / 2];
     const sheet = { file: e.file, frameW: e.frameW, frameH: e.frameH, frames: e.frames, fps: pos(e.fps) ? e.fps : e.frames > 1 ? 8 : 1, loop: e.loop !== false, anchor };
     if (Array.isArray(e.slots)) sheet.slots = e.slots;
+    // Per-frame milliseconds (uneven timing, e.g. a run's contact frames held longer); ignored unless one positive number per frame.
+    if (Array.isArray(e.durations) && e.durations.length === e.frames && e.durations.every(pos)) sheet.durations = [...e.durations];
     out.set(e.file.replace(/\.png$/i, ""), sheet);
   }
   return out;
@@ -90,6 +92,15 @@ export const sheetNames = (prefix) => [...sheets.keys()].filter((n) => n.startsW
 
 export const SPRITE_K = 0.5; // art px -> arena units
 // Draws frame (frame % frames) with its anchor on (x, y); 2 art px = 1 world unit. Returns false when the sheet isn't loaded.
+// Rounds the current translation to whole device pixels (scale and rotation untouched), so a sprite drawn at a fractional
+// camera position lands on the pixel grid instead of shimmering as the camera glides.
+export function snapToPixel(ctx) {
+  if (typeof ctx.getTransform !== "function" || typeof ctx.setTransform !== "function") return;
+  const m = ctx.getTransform();
+  if (!m || m.b || m.c) return; // no matrix, or rotated: a rotated sprite can't sit on the grid anyway
+  ctx.setTransform(m.a, m.b, m.c, m.d, Math.round(m.e), Math.round(m.f));
+}
+
 export function drawSprite(ctx, name, frame, x, y, { flip = false, scale = 1, alpha = 1 } = {}) {
   const s = getSheet(name);
   if (!s) return false;
@@ -98,6 +109,7 @@ export function drawSprite(ctx, name, frame, x, y, { flip = false, scale = 1, al
   ctx.imageSmoothingEnabled = false;
   ctx.globalAlpha *= alpha;
   ctx.translate(x, y);
+  snapToPixel(ctx);
   if (flip) ctx.scale(-1, 1);
   ctx.drawImage(s.img, f * s.frameW, 0, s.frameW, s.frameH, -s.anchor[0] * k, -s.anchor[1] * k, s.frameW * k, s.frameH * k);
   ctx.restore();

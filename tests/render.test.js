@@ -679,3 +679,28 @@ test("the sniper's beat: the bolt cycles after a shot, then the scope line readi
   assert.equal(sniperBeat({ ...w, lastShotT: -Infinity }).ready, 1, "never fired: ready");
   assert.equal(sniperBeat({ ...w, shotSpec: GUNS.pistol }), null);
 });
+
+test("uneven frame timing: per-frame durations drive frameAt when the manifest has them (M-6)", async () => {
+  const { frameAt } = await import("../src/render/anim.js");
+  const { parseManifest } = await import("../src/render/assets.js");
+  const m = parseManifest({ sprites: { a: { file: "hero/x.png", frameW: 8, frameH: 8, frames: 3, durations: [100, 300, 100] } } });
+  const s = m.get("hero/x");
+  assert.deepEqual(s.durations, [100, 300, 100]);
+  assert.equal(frameAt(s, 0.05), 0);
+  assert.equal(frameAt(s, 0.15), 1);
+  assert.equal(frameAt(s, 0.39), 1);
+  assert.equal(frameAt(s, 0.45), 2);
+  assert.equal(frameAt(s, 0.55), 0, "loops over the summed length");
+  const bad = parseManifest({ sprites: { a: { file: "hero/y.png", frameW: 8, frameH: 8, frames: 3, durations: [100, 0] } } });
+  assert.equal(bad.get("hero/y").durations, undefined, "wrong length or non-positive: ignored, fps applies");
+});
+
+test("sprites snap to whole screen pixels so they never shimmer under a gliding camera (M-9)", async () => {
+  const { snapToPixel } = await import("../src/render/assets.js");
+  let m = { a: 2, b: 0, c: 0, d: 2, e: 101.37, f: 55.62 };
+  const ctx = { getTransform: () => ({ ...m }), setTransform: (a, b, c, d, e, f) => { m = { a, b, c, d, e, f }; } };
+  snapToPixel(ctx);
+  assert.deepEqual([m.e, m.f], [101, 56]);
+  assert.deepEqual([m.a, m.d], [2, 2], "scale untouched");
+  assert.doesNotThrow(() => snapToPixel({}), "a context without transforms (tests) is left alone");
+});

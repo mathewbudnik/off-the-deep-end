@@ -5,6 +5,7 @@ import { HURT_IFRAMES } from "../world.js";
 import { PALETTE } from "./palette.js";
 import { getSheet, drawSprite, drawTinted } from "./assets.js";
 import { frameAt, heroAnim } from "./anim.js";
+import { OCTANTS, createFacing, dirOf, stepFacing } from "./facing.js";
 import { boltWindow } from "../shots.js";
 
 export const SLOT_ORDER = ["back", "base", "legs", "armL", "aura", "armR", "helmet"];
@@ -107,6 +108,36 @@ function baseSheet(anim, skin = "diver", weapon) {
     : anim === "idle" && prefix === "hero/hero_s0_" ? [`${prefix}stand_${weapon}`, `${prefix}stand`, `${prefix}idle`] : [`${prefix}${anim}`];
   for (const n of [...names, `${prefix}idle`, "hero/hero_s0_idle"]) if (getSheet(n)) return n;
   return null;
+}
+
+// The 8-direction diver (docs/2026-11-08-art-brief-diver-8dir.md): the body faces the aim in octants (facing.js), drawn as
+// hero/diver_<dir>_<anim> with dir s|se|e|ne|n; sw|w|nw mirror se|e|ne. Render state only, keyed by the player.
+const facingState = new WeakMap();
+export function heroFacing(world) {
+  const p = world.player, now = world.t || 0, aim = Math.atan2(world.facing[1], world.facing[0]);
+  let st = facingState.get(p);
+  if (!st) facingState.set(p, st = { f: createFacing(aim), t: now });
+  stepFacing(st.f, aim, Math.min(0.25, Math.max(0, now - st.t)));
+  st.t = now;
+  const octant = OCTANTS[st.f.oct];
+  return { octant, ...dirOf(octant) };
+}
+
+// A direction not drawn yet borrows its nearest drawn neighbour (ne shows se until it lands); then today's sheets take over.
+const DIR_FALLBACK = { s: ["s", "se"], se: ["se", "e", "s"], e: ["e", "se"], ne: ["ne", "se", "e"], n: ["n", "ne"] };
+const DIVER_ANIM = { idle: "idle", walk: "run", dash: "dash", hit: "hit", death: "idle" };
+function diverSheet(anim, dir) {
+  for (const a of [DIVER_ANIM[anim] ?? "idle", "idle"]) for (const d of DIR_FALLBACK[dir]) if (getSheet(`hero/diver_${d}_${a}`)) return `hero/diver_${d}_${a}`;
+  return null;
+}
+const AWAY = new Set(["n", "ne", "nw"]); // facing away from the camera: the gun is drawn behind the body
+
+// The gun hangs on the frame's grip point when the art gives one, else on the right arm.
+function gripAnchor(base, frame, flip) {
+  const g = base?.slots?.[frame % base.frames]?.grip;
+  if (!g) return pieceAnchor(base || FALLBACK_BASE, frame, "armR", flip);
+  const dx = (g[0] - base.anchor[0]) * 0.5;
+  return [flip ? -dx : dx, (g[1] - base.anchor[1]) * 0.5];
 }
 
 function fallback(ctx, p) {
@@ -257,8 +288,10 @@ export function drawHero(ctx, world) {
     ctx.globalAlpha *= reducedMotion ? 0.55 : 0.775 - 0.225 * Math.cos(world.t * Math.PI * 4);
   }
   const skin = world.skin || "diver";
-  const baseName = baseSheet(anim.name, skin, world.weapon), base = baseName && getSheet(baseName);
-  const flip = world.facing[0] < 0, fx = p.x;
+  const face = skin === "diver" ? heroFacing(world) : null;
+  const diverName = face && diverSheet(anim.name, face.dir);
+  const baseName = diverName ?? baseSheet(anim.name, skin, world.weapon), base = baseName && getSheet(baseName);
+  const flip = diverName ? face.flip : world.facing[0] < 0, fx = p.x;
   let fy = p.y + FEET;
   const dying = world.deathT != null ? deathPose(world.deathT) : null;
   if (dying) {
@@ -269,6 +302,8 @@ export function drawHero(ctx, world) {
   const hit = hurtFlashFor(p.lastHitHearts ?? 1), flashing = p.hurtT < hit.dur && !hidden, redA = hit.alpha * (1 - p.hurtT / hit.dur);
   let tinted = false;
   const frame = base ? heroFrame(base, anim, p.backpedaling) : 0;
+  const gunBehind = !!diverName && AWAY.has(face.octant);
+  if (gunBehind) { const hand = gripAnchor(base, frame, flip); drawWeapon(ctx, world, fx + hand[0], fy + hand[1], flip); }
   if (!base) fallback(ctx, p);
   else {
     const seen = {};
@@ -317,8 +352,8 @@ export function drawHero(ctx, world) {
   }
   const muzzle = baseName === `hero/hero_s0_stand_${world.weapon}` && STAND_MUZZLE[world.weapon];
   if (muzzle) drawBakedFlash(ctx, world, base, muzzle, fx, fy, flip);
-  else {
-    const hand = pieceAnchor(base || FALLBACK_BASE, frame, "armR", flip);
+  else if (!gunBehind) {
+    const hand = gripAnchor(base, frame, flip);
     drawWeapon(ctx, world, fx + hand[0], fy + hand[1], flip);
   }
   // On the wall clock (seconds, main.js flashHero), not world.t: a pick lands just before a tier card, when world.t stands

@@ -1,5 +1,12 @@
 // Sprite animation timing. frameAt maps seconds into an animation to a frame index.
 export function frameAt(sheet, t) {
+  if (sheet.durations) { // uneven timing: walk the per-frame milliseconds
+    const total = sheet.durations.reduce((a, b) => a + b, 0);
+    let ms = Math.max(0, t) * 1000;
+    if (sheet.loop) ms %= total; else if (ms >= total) return sheet.frames - 1;
+    for (let i = 0; i < sheet.frames; i++) { ms -= sheet.durations[i]; if (ms < 0) return i; }
+    return sheet.frames - 1;
+  }
   const f = Math.floor(Math.max(0, t) * (sheet.fps || 1));
   return sheet.loop ? f % sheet.frames : Math.min(f, sheet.frames - 1);
 }
