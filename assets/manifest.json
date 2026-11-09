@@ -2470,15 +2470,15 @@
     },
     "boss/fx_warden_ground_pound.png": {
       "file": "boss/fx_warden_ground_pound.png",
-      "name": "The Warden Seismic Ground Pound Shockwave",
-      "frameW": 96,
-      "frameH": 96,
+      "name": "The Warden Grand Seismic Ground Pound Shockwave",
+      "frameW": 160,
+      "frameH": 160,
       "frames": 6,
       "fps": 10,
       "loop": false,
       "anchor": [
-        48,
-        48
+        80,
+        80
       ]
     },
     "mutants/boss_lens_idle.png": {
@@ -2548,15 +2548,16 @@
     },
     "boss/amalgam_tentacle_erupt.png": {
       "file": "boss/amalgam_tentacle_erupt.png",
-      "name": "The Amalgam Tentacle Crater Eruption",
-      "frameW": 48,
-      "frameH": 64,
+      "name": "The Amalgam Grand Tentacle Eruption",
+      "frameW": 64,
+      "frameH": 128,
       "frames": 6,
+      "fps": 10,
+      "loop": false,
       "anchor": [
-        24,
-        58
-      ],
-      "fps": 10
+        32,
+        118
+      ]
     },
     "boss/amalgam_tentacle_slam.png": {
       "file": "boss/amalgam_tentacle_slam.png",
@@ -2585,15 +2586,15 @@
     },
     "boss/tell_cracked_ring.png": {
       "file": "boss/tell_cracked_ring.png",
-      "name": "The Amalgam Cracked Ground Warning Sigil",
-      "frameW": 48,
-      "frameH": 48,
+      "name": "The Amalgam Grand Fissure Warn Ring",
+      "frameW": 64,
+      "frameH": 64,
       "frames": 6,
       "fps": 8,
       "loop": true,
       "anchor": [
-        24,
-        24
+        32,
+        32
       ]
     },
     "boss/tell_slam_lane.png": {
@@ -2700,27 +2701,29 @@
     },
     "boss/tentacle.png": {
       "file": "boss/tentacle.png",
-      "name": "The Amalgam Writhing Tentacle",
-      "frameW": 48,
-      "frameH": 64,
+      "name": "The Amalgam Towering Writhing Tentacle",
+      "frameW": 64,
+      "frameH": 128,
       "frames": 4,
+      "fps": 8,
+      "loop": true,
       "anchor": [
-        24,
-        58
-      ],
-      "fps": 8
+        32,
+        118
+      ]
     },
     "vfx/tentacle_slam.png": {
       "file": "vfx/tentacle_slam.png",
-      "name": "The Amalgam Tentacle Ground Slam VFX",
-      "frameW": 48,
-      "frameH": 80,
+      "name": "The Amalgam Grand Tentacle Ground Slam VFX",
+      "frameW": 80,
+      "frameH": 260,
       "frames": 6,
+      "fps": 10,
+      "loop": false,
       "anchor": [
-        24,
-        72
-      ],
-      "fps": 10
+        40,
+        248
+      ]
     },
     "mutants/boss_lens_sweep.png": {
       "file": "mutants/boss_lens_sweep.png",
@@ -4678,14 +4681,14 @@
     "boss/amalgam_sweep_arm.png": {
       "file": "boss/amalgam_sweep_arm.png",
       "name": "The Amalgam Colossal Sweep Tentacle Arm",
-      "frameW": 32,
-      "frameH": 256,
+      "frameW": 64,
+      "frameH": 512,
       "frames": 4,
       "fps": 10,
       "loop": true,
       "anchor": [
-        16,
-        248
+        32,
+        496
       ]
     },
     "boss/amalgam_sac.png": {
@@ -5711,6 +5714,831 @@
       "anchor": [
         24,
         6
+      ]
+    },
+    "boss/fx_warden_shield_bash.png": {
+      "file": "boss/fx_warden_shield_bash.png",
+      "name": "The Warden Grand Shield Bash Swipe Arc VFX",
+      "frameW": 160,
+      "frameH": 96,
+      "frames": 6,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        80,
+        88
+      ]
+    },
+    "hero/diver_s_idle.png": {
+      "file": "hero/diver_s_idle.png",
+      "name": "Hero Diver South Idle (Front Breathing, 80x80)",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 6,
+      "fps": 6,
+      "loop": true,
+      "durations": [
+        160,
+        160,
+        160,
+        160,
+        160,
+        160
+      ],
+      "anchor": [
+        40,
+        72
+      ],
+      "slots": [
+        {
+          "helmet": [
+            40,
+            24
+          ],
+          "armL": [
+            32,
+            34
+          ],
+          "armR": [
+            42,
+            34
+          ],
+          "back": [
+            28,
+            36
+          ],
+          "aura": [
+            40,
+            38
+          ],
+          "grip": [
+            48,
+            42
+          ],
+          "legs": [
+            40,
+            52
+          ]
+        },
+        {
+          "helmet": [
+            40,
+            23
+          ],
+          "armL": [
+            32,
+            33
+          ],
+          "armR": [
+            42,
+            33
+          ],
+          "back": [
+            28,
+            35
+          ],
+          "aura": [
+            40,
+            37
+          ],
+          "grip": [
+            48,
+            41
+          ],
+          "legs": [
+            40,
+            52
+          ]
+        },
+        {
+          "helmet": [
+            40,
+            23
+          ],
+          "armL": [
+            32,
+            33
+          ],
+          "armR": [
+            42,
+            33
+          ],
+          "back": [
+            28,
+            35
+          ],
+          "aura": [
+            40,
+            37
+          ],
+          "grip": [
+            48,
+            41
+          ],
+          "legs": [
+            40,
+            52
+          ]
+        },
+        {
+          "helmet": [
+            40,
+            23
+          ],
+          "armL": [
+            32,
+            33
+          ],
+          "armR": [
+            42,
+            33
+          ],
+          "back": [
+            28,
+            35
+          ],
+          "aura": [
+            40,
+            37
+          ],
+          "grip": [
+            48,
+            41
+          ],
+          "legs": [
+            40,
+            52
+          ]
+        },
+        {
+          "helmet": [
+            40,
+            24
+          ],
+          "armL": [
+            32,
+            34
+          ],
+          "armR": [
+            42,
+            34
+          ],
+          "back": [
+            28,
+            36
+          ],
+          "aura": [
+            40,
+            38
+          ],
+          "grip": [
+            48,
+            42
+          ],
+          "legs": [
+            40,
+            52
+          ]
+        },
+        {
+          "helmet": [
+            40,
+            24
+          ],
+          "armL": [
+            32,
+            34
+          ],
+          "armR": [
+            42,
+            34
+          ],
+          "back": [
+            28,
+            36
+          ],
+          "aura": [
+            40,
+            38
+          ],
+          "grip": [
+            48,
+            42
+          ],
+          "legs": [
+            40,
+            52
+          ]
+        }
+      ]
+    },
+    "hero/diver_se_idle.png": {
+      "file": "hero/diver_se_idle.png",
+      "name": "Hero Diver South-East Idle (Front-3/4 Breathing, 80x80)",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 6,
+      "fps": 6,
+      "loop": true,
+      "durations": [
+        160,
+        160,
+        160,
+        160,
+        160,
+        160
+      ],
+      "anchor": [
+        40,
+        72
+      ],
+      "slots": [
+        {
+          "helmet": [
+            40,
+            24
+          ],
+          "armL": [
+            32,
+            34
+          ],
+          "armR": [
+            42,
+            34
+          ],
+          "back": [
+            28,
+            36
+          ],
+          "aura": [
+            40,
+            38
+          ],
+          "grip": [
+            48,
+            42
+          ],
+          "legs": [
+            40,
+            52
+          ]
+        },
+        {
+          "helmet": [
+            40,
+            23
+          ],
+          "armL": [
+            32,
+            33
+          ],
+          "armR": [
+            42,
+            33
+          ],
+          "back": [
+            28,
+            35
+          ],
+          "aura": [
+            40,
+            37
+          ],
+          "grip": [
+            48,
+            41
+          ],
+          "legs": [
+            40,
+            52
+          ]
+        },
+        {
+          "helmet": [
+            40,
+            23
+          ],
+          "armL": [
+            32,
+            33
+          ],
+          "armR": [
+            42,
+            33
+          ],
+          "back": [
+            28,
+            35
+          ],
+          "aura": [
+            40,
+            37
+          ],
+          "grip": [
+            48,
+            41
+          ],
+          "legs": [
+            40,
+            52
+          ]
+        },
+        {
+          "helmet": [
+            40,
+            23
+          ],
+          "armL": [
+            32,
+            33
+          ],
+          "armR": [
+            42,
+            33
+          ],
+          "back": [
+            28,
+            35
+          ],
+          "aura": [
+            40,
+            37
+          ],
+          "grip": [
+            48,
+            41
+          ],
+          "legs": [
+            40,
+            52
+          ]
+        },
+        {
+          "helmet": [
+            40,
+            24
+          ],
+          "armL": [
+            32,
+            34
+          ],
+          "armR": [
+            42,
+            34
+          ],
+          "back": [
+            28,
+            36
+          ],
+          "aura": [
+            40,
+            38
+          ],
+          "grip": [
+            48,
+            42
+          ],
+          "legs": [
+            40,
+            52
+          ]
+        },
+        {
+          "helmet": [
+            40,
+            24
+          ],
+          "armL": [
+            32,
+            34
+          ],
+          "armR": [
+            42,
+            34
+          ],
+          "back": [
+            28,
+            36
+          ],
+          "aura": [
+            40,
+            38
+          ],
+          "grip": [
+            48,
+            42
+          ],
+          "legs": [
+            40,
+            52
+          ]
+        }
+      ]
+    },
+    "hero/diver_e_idle.png": {
+      "file": "hero/diver_e_idle.png",
+      "name": "Hero Diver East Idle (Side Profile Breathing, 80x80)",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 6,
+      "fps": 6,
+      "loop": true,
+      "durations": [
+        160,
+        160,
+        160,
+        160,
+        160,
+        160
+      ],
+      "anchor": [
+        40,
+        72
+      ],
+      "slots": [
+        {
+          "helmet": [
+            40,
+            24
+          ],
+          "armL": [
+            32,
+            34
+          ],
+          "armR": [
+            42,
+            34
+          ],
+          "back": [
+            28,
+            36
+          ],
+          "aura": [
+            40,
+            38
+          ],
+          "grip": [
+            48,
+            42
+          ],
+          "legs": [
+            40,
+            52
+          ]
+        },
+        {
+          "helmet": [
+            40,
+            23
+          ],
+          "armL": [
+            32,
+            33
+          ],
+          "armR": [
+            42,
+            33
+          ],
+          "back": [
+            28,
+            35
+          ],
+          "aura": [
+            40,
+            37
+          ],
+          "grip": [
+            48,
+            41
+          ],
+          "legs": [
+            40,
+            52
+          ]
+        },
+        {
+          "helmet": [
+            40,
+            23
+          ],
+          "armL": [
+            32,
+            33
+          ],
+          "armR": [
+            42,
+            33
+          ],
+          "back": [
+            28,
+            35
+          ],
+          "aura": [
+            40,
+            37
+          ],
+          "grip": [
+            48,
+            41
+          ],
+          "legs": [
+            40,
+            52
+          ]
+        },
+        {
+          "helmet": [
+            40,
+            23
+          ],
+          "armL": [
+            32,
+            33
+          ],
+          "armR": [
+            42,
+            33
+          ],
+          "back": [
+            28,
+            35
+          ],
+          "aura": [
+            40,
+            37
+          ],
+          "grip": [
+            48,
+            41
+          ],
+          "legs": [
+            40,
+            52
+          ]
+        },
+        {
+          "helmet": [
+            40,
+            24
+          ],
+          "armL": [
+            32,
+            34
+          ],
+          "armR": [
+            42,
+            34
+          ],
+          "back": [
+            28,
+            36
+          ],
+          "aura": [
+            40,
+            38
+          ],
+          "grip": [
+            48,
+            42
+          ],
+          "legs": [
+            40,
+            52
+          ]
+        },
+        {
+          "helmet": [
+            40,
+            24
+          ],
+          "armL": [
+            32,
+            34
+          ],
+          "armR": [
+            42,
+            34
+          ],
+          "back": [
+            28,
+            36
+          ],
+          "aura": [
+            40,
+            38
+          ],
+          "grip": [
+            48,
+            42
+          ],
+          "legs": [
+            40,
+            52
+          ]
+        }
+      ]
+    },
+    "hero/diver_n_idle.png": {
+      "file": "hero/diver_n_idle.png",
+      "name": "Hero Diver North Idle (Back Breathing, 80x80)",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 6,
+      "fps": 6,
+      "loop": true,
+      "durations": [
+        160,
+        160,
+        160,
+        160,
+        160,
+        160
+      ],
+      "anchor": [
+        40,
+        72
+      ],
+      "slots": [
+        {
+          "helmet": [
+            40,
+            24
+          ],
+          "armL": [
+            32,
+            34
+          ],
+          "armR": [
+            42,
+            34
+          ],
+          "back": [
+            28,
+            36
+          ],
+          "aura": [
+            40,
+            38
+          ],
+          "grip": [
+            46,
+            44
+          ],
+          "legs": [
+            40,
+            52
+          ]
+        },
+        {
+          "helmet": [
+            40,
+            23
+          ],
+          "armL": [
+            32,
+            33
+          ],
+          "armR": [
+            42,
+            33
+          ],
+          "back": [
+            28,
+            35
+          ],
+          "aura": [
+            40,
+            37
+          ],
+          "grip": [
+            46,
+            43
+          ],
+          "legs": [
+            40,
+            52
+          ]
+        },
+        {
+          "helmet": [
+            40,
+            23
+          ],
+          "armL": [
+            32,
+            33
+          ],
+          "armR": [
+            42,
+            33
+          ],
+          "back": [
+            28,
+            35
+          ],
+          "aura": [
+            40,
+            37
+          ],
+          "grip": [
+            46,
+            43
+          ],
+          "legs": [
+            40,
+            52
+          ]
+        },
+        {
+          "helmet": [
+            40,
+            23
+          ],
+          "armL": [
+            32,
+            33
+          ],
+          "armR": [
+            42,
+            33
+          ],
+          "back": [
+            28,
+            35
+          ],
+          "aura": [
+            40,
+            37
+          ],
+          "grip": [
+            46,
+            43
+          ],
+          "legs": [
+            40,
+            52
+          ]
+        },
+        {
+          "helmet": [
+            40,
+            24
+          ],
+          "armL": [
+            32,
+            34
+          ],
+          "armR": [
+            42,
+            34
+          ],
+          "back": [
+            28,
+            36
+          ],
+          "aura": [
+            40,
+            38
+          ],
+          "grip": [
+            46,
+            44
+          ],
+          "legs": [
+            40,
+            52
+          ]
+        },
+        {
+          "helmet": [
+            40,
+            24
+          ],
+          "armL": [
+            32,
+            34
+          ],
+          "armR": [
+            42,
+            34
+          ],
+          "back": [
+            28,
+            36
+          ],
+          "aura": [
+            40,
+            38
+          ],
+          "grip": [
+            46,
+            44
+          ],
+          "legs": [
+            40,
+            52
+          ]
+        }
       ]
     }
   },

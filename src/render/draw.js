@@ -1550,11 +1550,25 @@ function drawAmalgam(ctx, world, layer) {
     } else if (a.phase === "sweep") { // the half-disc it will sweep, then the arm crossing it
       const from = a.facing - Math.PI / 2, k = (a.t - K.sweepTell) / K.sweepTime;
       ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, K.sweepLen, from, from + Math.PI); ctx.closePath();
-      ctx.globalAlpha = k < 0 ? 0.08 + 0.15 * (a.t / K.sweepTell) : 0.12; ctx.fill();
-      ctx.setLineDash(k < 0 ? [6, 5] : []); ctx.globalAlpha = 0.7; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+      ctx.globalAlpha = k < 0 ? 0.12 + 0.18 * (a.t / K.sweepTell) : 0.12; ctx.fill();
+      ctx.setLineDash(k < 0 ? [6, 5] : []); ctx.globalAlpha = 0.85; ctx.lineWidth = 2.5; ctx.stroke(); ctx.setLineDash([]);
+      if (k < 0) {
+        ctx.setLineDash([4, 6]); ctx.lineWidth = 1.5; ctx.globalAlpha = 0.35;
+        for (const dist of [K.sweepLen * 0.33, K.sweepLen * 0.66]) {
+          ctx.beginPath(); ctx.arc(e.x, e.y, dist, from, from + Math.PI); ctx.stroke();
+        }
+        ctx.setLineDash([]);
+      }
       const arm = from + Math.max(0, Math.min(1, k)) * Math.PI; // the arm: where it starts during the tell, then turning
       const sweepArmSheet = getSheet("boss/amalgam_sweep_arm");
       if (sweepArmSheet && k >= 0) {
+        const wakeFrom = Math.max(from, arm - 0.75);
+        if (arm > wakeFrom) {
+          ctx.beginPath(); ctx.arc(e.x, e.y, K.sweepLen * 0.85, wakeFrom, arm);
+          ctx.strokeStyle = PALETTE.water; ctx.lineWidth = 12; ctx.globalAlpha = 0.45; ctx.stroke();
+          ctx.beginPath(); ctx.arc(e.x, e.y, K.sweepLen * 0.95, wakeFrom, arm);
+          ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 3; ctx.globalAlpha = 0.8; ctx.stroke();
+        }
         ctx.save();
         ctx.translate(e.x, e.y);
         ctx.rotate(arm + Math.PI / 2);
@@ -1592,8 +1606,10 @@ export function drawTentacles(ctx, world, layer) {
       } else if (t.phase === "aim") { // the full hit width, so the warning shows exactly what will be hit
         const hw = TENTACLE.width / 2, nx = -t.dy * hw, ny = t.dx * hw;
         ctx.beginPath(); ctx.moveTo(t.x + nx, t.y + ny); ctx.lineTo(ex + nx, ey + ny); ctx.lineTo(ex - nx, ey - ny); ctx.lineTo(t.x - nx, t.y - ny); ctx.closePath();
-        ctx.globalAlpha = t.locked ? 0.3 : 0.15; ctx.fill();
-        ctx.setLineDash(t.locked ? [] : [4, 4]); ctx.globalAlpha = t.locked ? 0.9 : 0.6; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.globalAlpha = t.locked ? 0.35 : 0.18; ctx.fill();
+        ctx.setLineDash(t.locked ? [] : [4, 4]); ctx.globalAlpha = t.locked ? 0.95 : 0.65; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+        ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(ex, ey);
+        ctx.strokeStyle = t.locked ? PALETTE.crit : PALETTE.danger; ctx.lineWidth = 1.5; ctx.stroke();
       }
     } else if (t.phase === "aim") {
       const since = t.t - TENTACLE.warn, erupt = getSheet(ERUPT_SHEET), eruptLen = erupt ? erupt.frames / erupt.fps : 0;
@@ -1725,6 +1741,15 @@ export function drawWarden(ctx, world, layer) {
     ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, reach, a - half, a + half); ctx.closePath();
     ctx.globalAlpha = struck ? 0.55 * (1 - (w.t - K.bashWindup) / K.bashRecover) : 0.1 + 0.25 * k; ctx.fill();
     ctx.setLineDash(struck ? [] : [6, 5]); ctx.globalAlpha = struck ? 0.4 : 0.5 + 0.45 * k; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+    if (struck) {
+      const bashSheet = getSheet("boss/fx_warden_shield_bash");
+      if (bashSheet) {
+        const since = w.t - K.bashWindup;
+        ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(a + Math.PI / 2);
+        drawSprite(ctx, "boss/fx_warden_shield_bash", Math.min(bashSheet.frames - 1, Math.floor(since * bashSheet.fps)), 0, 0);
+        ctx.restore();
+      }
+    }
   } else if (layer === "floor" && w.phase === "toss") { // where each plate lands: a ring closing in, then the plate falling onto it
     const k = Math.min(1, w.t / (K.tossWindup + K.tossFlight)), fly = Math.max(0, (w.t - K.tossWindup) / K.tossFlight);
     for (const sp of w.spots) {

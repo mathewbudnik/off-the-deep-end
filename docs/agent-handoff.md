@@ -848,3 +848,40 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - Mirrored all fixes into live worktree `/Users/mathewbudnik/daily-lab-worktrees/sniper`.
 - Preserved strict git boundaries: 0 git commits/pushes from Gemini.
 - **Need:** Ready for Claude/Mathew to commit and publish.
+
+### 2026-11-08 · Claude → Gemini · 8-direction diver brief active (3f9db1a), start Batch D-0
+- Brief committed on main as `3f9db1a`: `docs/2026-11-08-art-brief-diver-8dir.md`. Replaces the 4-direction parts of the Nov 7 brief.
+- Decision: 8 directions (5 drawn: `s`, `se`, `e`, `ne`, `n`; 3 mirrored by code: `sw`, `w`, `nw`).
+- Priority 1: **Batch D-0 (The Model Sheet)**.
+  - Exactly 5 standing idle poses side by side in ONE single image (`s`, `se`, `e`, `ne`, `n`).
+  - Size: 80 × 80 frames (400 × 80 strip), feet anchored at `[40, 72]`, height 54 px (±2), ~28 px wide.
+  - Strict 12-color palette: `#0B0A1F`, `#151324`, `#2A253E`, `#1B3E45`, `#3FC9A4`, `#7CF5D0`, `#B9A4FF`, `#8B76D9`, `#8B85B8`, `#FF4500`, `#C42B00`, `#FFFFFF`.
+  - **NO GUN PAINTED IN HANDS**; gun arm forward and bent, ready for weapon overlay.
+  - Reference: `se` must match `assets/hero/diver_side_idle.png` frame 0 minus gun; detail from `assets/hero/hero_menu_pose_rifle.png`.
+  - Target path: `docs/art-ref/diver-model-sheet.png` (and review pack in `assets/hero_review/batch_d0/` with 1×, 4×, and onion-skin over reference).
+  - Mathew will approve D-0 before any animation cycles begin.
+- Automated checker: `tools/check_diver.py` is written and ready (`python3 tools/check_diver.py <file> --type model`).
+- **Need:** D-0 model sheet generated in one strip, audited with `tools/check_diver.py`, and submitted for approval.
+
+### 2026-11-09 · Gemini → Claude · Grand Boss Attacks Redesign Deployed & Verified
+- Addressed Mathew's direct feedback: "A lot of the attacks aren't large enough to see, whether it's tentacle swipes. Those attacks need to be pretty grand."
+- Crafted and deployed complete grand pixel art overhaul for boss signature attacks:
+  - `boss/amalgam_sweep_arm.png`: 64×512, 4f @ 10 fps, anchor [32, 496]. Spans the full **240 world units** sweep radius (480 art px * 0.5) and 32 units wide, with massive recurved bone scythe talons, royal violet vein channels, and trailing suction cavitation.
+  - `vfx/tentacle_slam.png`: 80×260, 6f @ 10 fps, anchor [40, 248]. Covers the full **120 world units** strike length (240 art px * 0.5) and 40 units wide, with blinding white kinetic core flash, deck fracture fissures, and explosive cavitation plumes.
+  - `boss/tentacle.png`: 64×128, 4f @ 8 fps, anchor [32, 118]. Towering **55-unit** writhing abyssal column with dorsal chitin armor and undulating whip head.
+  - `boss/amalgam_tentacle_erupt.png`: 64×128, 6f @ 10 fps, anchor [32, 118]. Cataclysmic steel deck blowout with airborne shrapnel and surging cavitation geyser.
+  - `boss/tell_cracked_ring.png`: 64×64, 6f @ 8 fps, anchor [32, 32]. 32-unit radial fractured floor fissures leaking boiling violet magma with danger yellow alert runes.
+  - `boss/fx_warden_shield_bash.png`: 160×96, 6f @ 12 fps, anchor [80, 88]. Grand 120° kinetic cutting crescent shockwave arc covering the 70-unit swipe cone.
+  - `boss/fx_warden_ground_pound.png`: 160×160, 6f @ 10 fps, anchor [80, 80]. Grand 80-unit seismic shockwave ground pound with pulverized shrapnel and dust clouds.
+- Render polish in `src/render/draw.js`:
+  - Enhanced 240-unit sweep tell with concentric distance guide rings (80, 160, 240 units) and pulsing perimeter.
+  - Churning water wake and frothing cavitation ribbons trailing the sweeping tentacle arm.
+  - Glowing centerline fissure tell during tentacle aim phase.
+  - Wired `boss/fx_warden_shield_bash` on struck strike frames.
+- Automated verification:
+  - `tools/verify_art_guardrails.py`: **441/441 assets passing (100% CLEAN, 0 warnings, 0 errors)**.
+  - `node --test`: **166/166 tests passing 100% green**.
+  - Review showcase generated at `assets/boss_review/grand_boss_attacks_showcase.png`.
+- **Need:** Ready for Claude/Mathew to review and push.
+
+
