@@ -11,14 +11,14 @@ import { REACTIONS } from "./reactions.js";
 import { rngFor, pick, shuffle } from "./rng.js";
 import { pickType } from "./waves.js";
 
-const idsOf = (tier) => AUGMENTS.filter((a) => a.tier === tier).map((a) => a.id);
+const idsOf = (tier) => AUGMENTS.filter((a) => a.tier === tier && !a.retired).map((a) => a.id);
 const level = (owned, id) => owned.get(id) || 0;
 
 // An item with `requires` is offered only once the build owns one of those ids (Hades-style prerequisites), so a status
 // payoff never shows up as a dead card before its starter.
 export function offerable(id, owned) {
   const a = getAugment(id);
-  return !!a && (!a.requires || a.requires.some((r) => level(owned, r) > 0));
+  return !!a && !a.retired && (!a.requires || a.requires.some((r) => level(owned, r) > 0)); // a retired card (R1) is never offered
 }
 
 // Ids that complete a reaction with an owned id, or share a non-kinetic element with one. Never an owned level-3 id.
@@ -30,7 +30,7 @@ export function linkedIds(owned) {
     const el = AUGMENT_ELEMENT_MAP[id];
     if (el && el !== ELEMENTS.KINETIC) for (const a of AUGMENTS) if (AUGMENT_ELEMENT_MAP[a.id] === el) out.add(a.id);
   }
-  for (const id of [...out]) if (!getAugment(id) || level(owned, id) >= 3) out.delete(id);
+  for (const id of [...out]) if (!getAugment(id) || getAugment(id).retired || level(owned, id) >= 3) out.delete(id);
   return out;
 }
 
@@ -40,7 +40,7 @@ export function counterIds(dayKey, layerIndex) {
   const out = new Set();
   for (const a of AUGMENTS) {
     const el = AUGMENT_ELEMENT_MAP[a.id];
-    if (el && calculateDamage(el, layer, 1).isStrong) out.add(a.id);
+    if (el && !a.retired && calculateDamage(el, layer, 1).isStrong) out.add(a.id);
   }
   return out;
 }

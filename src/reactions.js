@@ -29,7 +29,7 @@ export const REACTIONS = [
     { on: "onHit", effect: "firestorm", radius: 55, dmgMult: 3, dps: 8, dur: 3, chance: 0.2, colour: "#ff8c42" }),
   R("blood-bloom", "BLOOD BLOOM", "fountain-fangs", "pocket-boom",
     { on: "onKill", effect: "lifeNova", radius: 80, dmgMult: 3.5, heal: 4, chance: 0.3, colour: "#ff4d6d" }),
-  R("sugar-rush", "SUGAR RUSH", "rage-juice", "overcharged-spleen",
+  R("sugar-rush", "SUGAR RUSH", "rage-juice", "bullet-hose-gland", // R1: Overcharged Spleen folded into Rage Juice
     { on: "onHit", effect: "burst", n: 6, dmgMult: 1.5, chance: 0.2, colour: "#ffd166" }),
   R("soda-geyser", "SODA GEYSER", "fizzy-legs", "pocket-boom",
     { on: "onDash", effect: "nova", radius: 100, dmgMult: 4, colour: "#ffb3c1" }),
@@ -45,38 +45,42 @@ export const REACTIONS = [
     { on: "onDash", effect: "nova", radius: 140, dmgMult: 5, colour: "#ffd24a" }),
   R("phantom-quake", "PHANTOM QUAKE", "shadow-legion", "quake-boots",
     { on: "onDash", effect: "nova", radius: 120, dmgMult: 5, colour: "#ff9e6b" }),
-  R("napalm-pinata", "NAPALM PINATA", "pilot-light", "revenge-pinata",
+  R("napalm-pinata", "NAPALM PINATA", "smoldering-spit", "pocket-boom",
     { on: "onKill", effect: "firestorm", radius: 120, dmgMult: 5, dps: 18, dur: 4, chance: 0.4, colour: "#ff6a1a" }),
   R("thunder-crit", "THUNDER CRIT", "daisy-zapper", "lucky-tooth",
     { on: "onHit", effect: "lightning", n: 5, dmgMult: 3, chance: 0.2, colour: "#ffe066" }),
-  R("echo-storm", "ECHO STORM", "echo-of-violence", "chain-gang-grin",
+  R("echo-storm", "ECHO STORM", "echo-of-violence", "daisy-zapper",
     { on: "onHit", effect: "lightning", n: 6, dmgMult: 4, chance: 0.2, colour: "#a855f7" }),
 
   // ---- prismatics ----
-  R("kaleidoscope", "KALEIDOSCOPE", "prism-splitter", "ricochet-rapture",
+  R("kaleidoscope", "KALEIDOSCOPE", "frostbite-fang", "boing-bullets", // R1: Prism Splitter retired; its cryo element carries on
     { on: "onHit", effect: "burst", n: 10, dmgMult: 2, chance: 0.2, colour: "#ff9fb2" }),
-  R("pinball-apocalypse", "PINBALL APOCALYPSE", "ricochet-rapture", "volcano-burp",
-    { on: "onKill", effect: "nova", radius: 160, dmgMult: 6, chance: 0.4, colour: "#ff5a1f" }),
-  R("perfect-storm", "PERFECT STORM", "crit-cathedral", "skewer-storm",
-    { on: "onHit", effect: "beam", length: 420, dmgMult: 6, chance: 0.15, colour: "#ffe9b8" }),
-  R("last-stand", "LAST STAND", "last-gasp-glory", "phase-stomp",
+  // R1: the big reaction of a pair takes over from its small one once both cards are level 3 (the cards themselves merged the same way).
+  { ...R("pinball-apocalypse", "PINBALL APOCALYPSE", "boing-bullets", "pocket-boom",
+    { on: "onKill", effect: "nova", radius: 160, dmgMult: 6, chance: 0.4, colour: "#ff5a1f" }), minLevel: 3, supersedes: "pinball-blast" },
+  { ...R("perfect-storm", "PERFECT STORM", "lucky-tooth", "needle-nose",
+    { on: "onHit", effect: "beam", length: 420, dmgMult: 6, chance: 0.15, colour: "#ffe9b8" }), minLevel: 3, supersedes: "dead-eye" },
+  R("last-stand", "LAST STAND", "last-gasp-glory", "quake-boots",
     { on: "onDash", effect: "nova", radius: 180, dmgMult: 7, colour: "#ff2d2d" }),
 
   // ---- mythics ----
   R("absolute-zero", "ABSOLUTE ZERO", "frostbite-fang", "black-hole-burps",
     { on: "onKill", effect: "singularity", radius: 90, dur: 3, dps: 35, chance: 0.25, colour: "#c084fc" }),
-  R("event-horizon", "EVENT HORIZON", "black-hole-burps", "volcano-burp",
+  R("event-horizon", "EVENT HORIZON", "black-hole-burps", "pocket-boom",
     { on: "onKill", effect: "singularity", radius: 110, dur: 3, dps: 45, chance: 0.2, colour: "#a855f7" }),
-  R("eclipse", "ECLIPSE", "shadow-legion", "phase-stomp",
-    { on: "onDash", effect: "nova", radius: 220, dmgMult: 9, colour: "#b983ff" }),
-  R("golden-age", "GOLDEN AGE", "midas-apocalypse", "wrecking-skull",
+  { ...R("eclipse", "ECLIPSE", "shadow-legion", "quake-boots",
+    { on: "onDash", effect: "nova", radius: 220, dmgMult: 9, colour: "#b983ff" }), minLevel: 3, supersedes: "phantom-quake" },
+  R("golden-age", "GOLDEN AGE", "midas-apocalypse", "rage-juice",
     { on: "onKill", effect: "nova", radius: 130, dmgMult: 6, chance: 0.35, colour: "#ffc233" }),
   R("blood-opera", "BLOOD OPERA", "fountain-fangs", "immortal-meat-pact",
     { on: "onKill", effect: "lifeNova", radius: 140, dmgMult: 6, heal: 10, chance: 0.35, colour: "#ff3d6e" }),
 ];
 
+// owned: Map id -> level. A reaction with minLevel needs every card at that level; one that supersedes another replaces it when both are on.
 export function activeReactions(owned) {
-  return REACTIONS.filter((r) => r.needs.every((id) => owned.has(id)));
+  const on = REACTIONS.filter((r) => r.needs.every((id) => (owned.get(id) || 0) >= (r.minLevel ?? 1)));
+  const replaced = new Set(on.map((r) => r.supersedes).filter(Boolean));
+  return on.filter((r) => !replaced.has(r.id));
 }
 
 export function reachableReactions(ids) {

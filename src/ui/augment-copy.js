@@ -1,4 +1,4 @@
-import { getAugment, levelFactor, baseStats } from "../augments.js";
+import { getAugment, levelFactor, baseStats, hookAt, statsAt } from "../augments.js";
 import { healGap, CHAIN_RANGE, TRAIL_RADIUS, SPREAD_RANGE, AOE_HOOK, CHAIN_PROC, BLACK_HOLE_CAP, LAYER_STRONG, RUSH_WINDOW } from "../combat.js";
 import { SHIELD_REGROW, RECALL_TIME, RIFT_REACH } from "../world.js";
 import { STATUS, BASE_THRESHOLD } from "../status.js";
@@ -218,34 +218,37 @@ export const AUGMENT_COPY = {
 const num = (v, unit = "") => ({ v, unit }); // v: level -> number; unit: string or (last value) -> string
 const BASE_DAMAGE = baseStats().damage; // burn, streak and black-hole dps are written at base damage and scale with yours
 const round1 = (x) => Math.round(x * 10) / 10;
-const pctOf = (fn) => num((lvl) => round1(fn(levelFactor(lvl)) * 100), "%");
+const pctOf = (fn) => num((lvl) => round1(fn(levelFactor(lvl), lvl) * 100), "%"); // fn(factor, level)
+const at = (h, k) => (lvl) => hookAt(h, lvl)[k]; // a hook number at a level: its levels[] override (R1 merges), else as written
 const plural = (word, many) => (v) => ` ${v === 1 ? word : many}`;
 
+// k(level): the mod's value before the level factor (a stat card's statLevels, else the written number).
 const STAT_FORMAT = [
-  ["maxHp", (k) => ["+", num((lvl) => Math.round(k * levelFactor(lvl)), plural("heart", "hearts"))]],
-  ["damagePct", (k) => ["+", pctOf((f) => k * f), " damage"]],
-  ["fireRatePct", (k) => ["+", pctOf((f) => k * f), " fire rate"]],
-  ["crit", (k) => ["+", pctOf((f) => k * f), " crit"]],
-  ["critMult", (k) => ["+", pctOf((f) => k * f), " crit damage"]],
-  ["speedPct", (k) => ["+", pctOf((f) => k * f), " speed"]],
-  ["dashCdPct", (k) => ["-", pctOf((f) => k * f), " dash cooldown"]],
+  ["maxHp", (k) => ["+", num((lvl) => Math.round(k(lvl) * levelFactor(lvl)), plural("heart", "hearts"))]],
+  ["damagePct", (k) => ["+", pctOf((f, lvl) => k(lvl) * f), " damage"]],
+  ["fireRatePct", (k) => ["+", pctOf((f, lvl) => k(lvl) * f), " fire rate"]],
+  ["crit", (k) => ["+", pctOf((f, lvl) => k(lvl) * f), " crit"]],
+  ["critMult", (k) => ["+", pctOf((f, lvl) => k(lvl) * f), " crit damage"]],
+  ["speedPct", (k) => ["+", pctOf((f, lvl) => k(lvl) * f), " speed"]],
+  ["dashCdPct", (k) => ["-", pctOf((f, lvl) => k(lvl) * f), " dash cooldown"]],
 ];
-const statTokens = (mods) => STAT_FORMAT.filter(([k]) => mods?.[k]).map(([k, fmt], i) => [i ? ", " : "", ...fmt(mods[k])]).flat();
+const statTokens = (mods, card) => STAT_FORMAT.filter(([k]) => mods?.[k])
+  .map(([k, fmt], i) => [i ? ", " : "", ...fmt(card?.statLevels ? (lvl) => statsAt(card, lvl)[k] : () => mods[k])]).flat();
 const power = [{ ...pctOf((f) => f), prefix: ", power ", hideAt: 100 }]; // the level-only boost of fixed-count effects, hidden at plain Lv1
 
 const HOOK_FORMAT = {
-  chain: (h) => ["Hits arc to ", num(() => h.n, plural("foe", "foes")), " for ", pctOf((f) => h.dmgMult * f), " damage"],
-  pierce: (h) => ["Shots pass through ", num(() => h.n, plural("enemy", "enemies")), ...power],
-  bounce: (h) => ["Shots bounce ", num(() => h.n, plural("time", "times")), ...power],
+  chain: (h) => ["Hits arc to ", num(at(h, "n"), plural("foe", "foes")), " for ", pctOf((f, lvl) => at(h, "dmgMult")(lvl) * f), " damage"],
+  pierce: (h) => ["Shots pass through ", num(at(h, "n"), plural("enemy", "enemies")), ...power],
+  bounce: (h) => ["Shots bounce ", num(at(h, "n"), plural("time", "times")), ...power],
   split: (h) => ["Hits release ", num(() => h.n, plural("shard", "shards")), " for ", pctOf((f) => h.dmgMult * f), " damage"],
-  burn: (h) => ["Hits burn foes for ", pctOf((f) => h.dps * f / BASE_DAMAGE), ` of your damage per second over ${h.dur}s`],
+  burn: (h) => ["Hits burn foes for ", pctOf((f, lvl) => at(h, "dps")(lvl) * f / BASE_DAMAGE), ` of your damage per second over ${h.dur}s`],
   slow: (h) => ["Hits slow foes by ", pctOf((f) => Math.min(0.9, h.pct * f))],
   doubleHit: (h) => ["Every hit lands again for ", pctOf((f) => h.dmgMult * f), " damage"],
-  explode: (h) => ["Kills blast for ", pctOf((f) => h.dmgMult * f), " damage"],
+  explode: (h) => ["Kills blast ", num((lvl) => Math.round(at(h, "radius")(lvl) * AOE_HOOK), " wide"), " for ", pctOf((f, lvl) => at(h, "dmgMult")(lvl) * f), " damage"],
   heal: (h) => ["Every ", num((lvl) => Math.max(1, Math.round(h.every / levelFactor(lvl))), " kills"), ": +1 heart"],
   helper: (h) => [`${Math.round(h.chance * 100)}% of kills spawn a helper`, ...power],
   blackHole: (h) => [`${Math.round(h.chance * 100)}% of kills open a black hole for `, pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
-  shockwave: (h) => ["Dashing sends a shockwave for ", pctOf((f) => h.dmgMult * f), " damage"],
+  shockwave: (h) => ["Dashing sends a shockwave ", num((lvl) => Math.round(at(h, "radius")(lvl) * AOE_HOOK), " wide"), " for ", pctOf((f, lvl) => at(h, "dmgMult")(lvl) * f), " damage"],
   clones: (h) => ["Dashing leaves ", num(() => h.n, plural("clone", "clones")), ...power],
   rift: (h) => [`Dash again within ${h.window}s to rewind along your path, cutting foes for `, pctOf((f) => h.dmgMult * f), " damage"],
   bloodrush: (h) => ["Dashing cuts foes for ", pctOf((f) => h.dmgMult * f), ` damage; a dash kill refreshes your dash, ${h.chain} in a row`],
@@ -263,7 +266,7 @@ const HOOK_FORMAT = {
 const PER_UNIT = { kill: ["kill", "kills"], tier: ["tier survived", "tiers"], level: ["level", "levels"] };
 
 function tokens(a) {
-  if (a.kind === "stat") return statTokens(a.stats);
+  if (a.kind === "stat") return statTokens(a.stats, a);
   if (a.kind === "conditional") {
     const when = a.when === "hpFull" ? " at full health" : a.value === 1 ? " on your last heart" : ` at ${a.value} hearts or less`;
     return [...statTokens(a.mods), when];
@@ -307,12 +310,12 @@ const HOOK_STATS = {
   burn: (h) => [`Lasts ${h.dur}s`, "Burns don't stack: the hotter one wins", "Grows with your damage"],
   slow: (h) => [`Lasts ${h.dur}s`, "Slow caps at 90%"],
   doubleHit: () => ["Every dart hit"],
-  explode: (h) => [`Radius ${Math.round(h.radius * AOE_HOOK)}`, DART_KILLS],
+  explode: (h, lvl) => [`Radius ${Math.round(hookAt(h, lvl).radius * AOE_HOOK)}`, DART_KILLS],
   heal: (h, lvl) => [`At most once per ${round1(healGap(lvl))}s`, "Counts every kill"],
   helper: (h) => [`${h.n} helper, lasts ${h.dur}s`, DART_KILLS],
   blackHole: (h) => [h.r0 ? `Grows from radius ${h.r0} to ${h.radius} over ${h.dur}s` : `Radius ${h.radius}, lasts ${h.dur}s`, `At most ${BLACK_HOLE_CAP} at once`,
     ...(h.coreMult ? [`Holds foes in its core, which grinds ${h.coreMult}x`, "Never pulls or holds a boss"] : ["Pulls foes in"]), "Grows with your damage"],
-  shockwave: (h) => [`Radius ${Math.round(h.radius * AOE_HOOK)}`, `Every dash (cooldown ${DASH_CD}s)`],
+  shockwave: (h, lvl) => [`Radius ${Math.round(hookAt(h, lvl).radius * AOE_HOOK)}`, `Every dash (cooldown ${DASH_CD}s)`],
   clones: (h) => [`Lasts ${h.dur}s`, `Every dash (cooldown ${DASH_CD}s)`],
   trail: (h) => [`Lasts ${h.dur}s, ${TRAIL_RADIUS * 2} wide`, `Every dash (cooldown ${DASH_CD}s)`, "Grows with your damage"],
   build: (h) => [

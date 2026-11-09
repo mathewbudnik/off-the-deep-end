@@ -1,0 +1,84 @@
+// Slice R1 of docs/2026-11-09-item-rework-plan.md: one card per mechanic. Duplicates fold into their partner's levels;
+// retired cards stay readable as data but are never offered.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { AUGMENTS, getAugment, hookAt, statsAt, buildStats } from "../src/augments.js";
+import { offerable, reelOffers, podOffers, rewardOffers, linkedIds } from "../src/offers.js";
+import { REACTIONS, activeReactions } from "../src/reactions.js";
+import { composeShotSpec } from "../src/shots.js";
+import { buildDay } from "../src/daily.js";
+import { cardLine } from "../src/ui/augment-copy.js";
+
+export const RETIRED = ["chain-gang-grin", "skewer-storm", "ricochet-rapture", "pilot-light", "revenge-pinata", "volcano-burp", "phase-stomp",
+  "overcharged-spleen", "wrecking-skull", "crit-cathedral", "kill-spree-fever", "level-up-lunacy", "veterans-itch", "prism-splitter"];
+const hook = (id) => getAugment(id).hooks[0];
+
+test("retired cards stay readable as data (history, the archive, old saves)", () => {
+  for (const id of RETIRED) {
+    const a = getAugment(id);
+    assert.ok(a, id);
+    assert.equal(a.retired, true, id);
+  }
+  assert.equal(AUGMENTS.filter((a) => !a.retired).length, 51 - RETIRED.length);
+});
+
+test("no offer pool ever holds a retired card", () => {
+  const owned = new Map([["rusty-hook", 1], ["daisy-zapper", 1], ["needle-nose", 2]]);
+  for (const id of RETIRED) assert.equal(offerable(id, owned), false, id);
+  for (const id of RETIRED) assert.ok(!linkedIds(new Map([["echo-of-violence", 1], ["black-hole-burps", 1], ["shadow-legion", 1]])).has(id), id);
+  for (let d = 1; d <= 28; d++) {
+    const day = buildDay(`2026-11-${String(d).padStart(2, "0")}`);
+    for (let n = 1; n <= 5; n++) for (let roll = 0; roll < 3; roll++)
+      for (const id of reelOffers(day, [], n, new Map(), roll)) assert.ok(!RETIRED.includes(id), `reel ${n} on day ${d}: ${id}`);
+    for (let t = 1; t <= 5; t++) for (const id of podOffers(day, [], t, 0, new Map())) assert.ok(!RETIRED.includes(id), `pod: ${id}`);
+    for (const id of rewardOffers(day, [], "e1", new Map())) assert.ok(!RETIRED.includes(id), `reward: ${id}`);
+  }
+});
+
+test("merged cards grow through the absorbed cards' numbers by level", () => {
+  assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("needle-nose"), l).n), [1, 2, 3]);
+  assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("boing-bullets"), l).n), [1, 2, 3]);
+  assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("daisy-zapper"), l).n), [1, 2, 3]);
+  assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("smoldering-spit"), l).dps), [3, 5, 8]);
+  assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("pocket-boom"), l).radius), [40, 70, 110]);
+  assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("quake-boots"), l).radius), [80, 110, 140]);
+  assert.deepEqual([1, 2, 3].map((l) => statsAt(getAugment("rage-juice"), l).damagePct), [0.2, 0.35, 0.5]);
+  assert.deepEqual([1, 2, 3].map((l) => statsAt(getAugment("lucky-tooth"), l).crit), [0.12, 0.16, 0.2]);
+  assert.equal(hookAt(hook("frostbite-fang"), 3), hook("frostbite-fang"), "a card without levels is unchanged");
+});
+
+test("the levels reach the shot and the stats", () => {
+  assert.deepEqual([1, 2, 3].map((l) => composeShotSpec(new Map([["needle-nose", l]])).pierce), [1, 2, 3]);
+  assert.deepEqual([1, 2, 3].map((l) => composeShotSpec(new Map([["boing-bullets", l]])).bounce), [1, 2, 3]);
+  const dmg = (l) => buildStats(new Map([["rage-juice", l]]), 1).damage;
+  assert.ok(dmg(1) < dmg(2) && dmg(2) < dmg(3));
+  assert.equal(dmg(3), buildStats(new Map(), 1).damage * (1 + 0.5 * 2.2), "L3 reaches the old Wrecking Skull's top level");
+});
+
+test("cards show the next level's real numbers", () => {
+  assert.match(cardLine("needle-nose", 1), /1→2/);
+  assert.match(cardLine("pocket-boom", 2), /→/);
+  assert.match(cardLine("rage-juice", 1), /→/);
+});
+
+test("no reaction needs a retired card, and no two reactions share a pair at the same level", () => {
+  for (const r of REACTIONS) for (const id of r.needs) assert.ok(!RETIRED.includes(id), `${r.id} needs ${id}`);
+  const seen = new Map();
+  for (const r of REACTIONS) {
+    const key = [...r.needs].sort().join("+") + "@" + (r.minLevel ?? 1);
+    assert.ok(!seen.has(key), `${r.id} duplicates ${seen.get(key)}`);
+    seen.set(key, r.id);
+    assert.notEqual(r.needs[0], r.needs[1], r.id);
+  }
+});
+
+test("a pair's big reaction replaces its small one once both cards are level 3", () => {
+  const ids = (m) => activeReactions(m).map((r) => r.id);
+  const low = new Map([["boing-bullets", 2], ["pocket-boom", 3]]), top = new Map([["boing-bullets", 3], ["pocket-boom", 3]]);
+  assert.ok(ids(low).includes("pinball-blast") && !ids(low).includes("pinball-apocalypse"));
+  assert.ok(ids(top).includes("pinball-apocalypse") && !ids(top).includes("pinball-blast"));
+  for (const [small, big] of [["dead-eye", "perfect-storm"], ["phantom-quake", "eclipse"]]) {
+    const r = REACTIONS.find((x) => x.id === big);
+    assert.equal(r.minLevel, 3); assert.equal(r.supersedes, small);
+  }
+});

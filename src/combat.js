@@ -16,7 +16,7 @@
 // enemies, one shard each. Only full-proc source:"hit" events run onHit hooks, so secondary/augment/reaction
 // damage never re-triggers them. Hook damage numbers (dmgMult, dps, amount, heal, pct) scale by levelFactor
 // of the owning augment (reaction: max of its two levels). Counts stay fixed; helpers and clones remember f.
-import { getAugment, levelFactor, baseStats } from "./augments.js";
+import { getAugment, levelFactor, baseStats, hookAt } from "./augments.js";
 import { WORDS } from "./specimens.js";
 import { activeReactions } from "./reactions.js";
 import { xpForKill, levelFromXp } from "./progression.js";
@@ -201,7 +201,7 @@ const hooksOf = (owned, hook) => {
   const out = [];
   for (const [id, lvl] of owned) {
     const a = getAugment(id);
-    for (const h of (a && a.hooks) || []) if (h.hook === hook) out.push({ h, f: levelFactor(lvl), id });
+    for (const h of (a && a.hooks) || []) if (h.hook === hook) out.push({ h: hookAt(h, lvl), f: levelFactor(lvl), id });
   }
   return out;
 };

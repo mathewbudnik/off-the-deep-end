@@ -1,6 +1,6 @@
 // Shared weapon and projectile composition. This module has no world/combat dependencies.
 // A fired shot keeps the returned record frozen; only its position, velocity and collision state mutate.
-import { getAugment, levelFactor } from "./augments.js";
+import { getAugment, levelFactor, hookAt } from "./augments.js";
 import { rngFor } from "./rng.js";
 import * as M from "./dmath.js";
 
@@ -94,7 +94,7 @@ export function composeShotSpec(owned, base = BASE_SHOT) {
     const augment = getAugment(id);
     for (const hook of augment?.hooks || []) {
       if (hook.hook === "onHit" && ["pierce", "bounce", "split"].includes(hook.effect)) {
-        behaviors.push({ id, level, ...hook });
+        behaviors.push({ id, level, ...hookAt(hook, level) });
       }
     }
   }
