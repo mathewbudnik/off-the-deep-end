@@ -9,12 +9,24 @@ export const PRESSURE_COLOR = "#9FE8FF"; // DOSE's neutral pressure light: the b
 export const FAKE_RATE = 1 / 6;
 
 // Starting values from the research timing table; tune by playtest. open[] is BSL-1..3 (BSL-4 runs VAULT instead).
+// Every pace is the starter's full sequence, pull-and-hold included, at a shorter scale k (Mathew 2026-11-09: the first roll felt
+// great and later ones felt jarring, because the old fast and pod paces dropped the hold for a flick and cut the land, open and
+// tell beats to zero, so items popped in). No beat is ever zero; later rolls are quicker, not different. After Balatro, whose
+// later hands speed the same animation up rather than skip it. Fast paces merge the three carrier thunks into one.
+const CINEMATIC = { hold: true, holdMs: 1350, cracks: [0.33, 0.66], rattle: 400, thunkGap: 180, squash: 120, prompt: 300, build: 0, tell: 250, silence: 200, freeze: 100, burst: 400, shake: 4, land: 250, open: [300, 550, 900], rise: 600, settle: 200, stutter: 250, swap: 600 };
+const SCALED = ["rattle", "thunkGap", "prompt", "tell", "silence", "freeze", "burst", "land", "rise", "settle", "stutter", "swap"];
+function scaledPace(k, holdMs, { merge = false } = {}) {
+  const p = { ...CINEMATIC, holdMs, cracks: [0.5], open: CINEMATIC.open.map((ms) => Math.round(ms * k)), shake: k >= 0.7 ? 3 : 2 };
+  for (const key of SCALED) p[key] = Math.round(CINEMATIC[key] * k);
+  if (merge) p.thunkGap = 0;
+  return p;
+}
 export const PACES = {
-  cinematic: { hold: true, holdMs: 1350, cracks: [0.33, 0.66], rattle: 400, thunkGap: 180, squash: 120, prompt: 300, build: 0, tell: 250, silence: 200, freeze: 100, burst: 400, shake: 4, land: 250, open: [300, 550, 900], rise: 600, settle: 200, stutter: 250, swap: 600 },
-  brisk: { hold: true, holdMs: 800, cracks: [0.5], rattle: 400, thunkGap: 180, squash: 120, prompt: 300, build: 0, tell: 250, silence: 200, freeze: 100, burst: 400, shake: 4, land: 250, open: [300, 550, 900], rise: 600, settle: 200, stutter: 250, swap: 600 },
-  standard: { hold: false, holdMs: 0, cracks: [0.5], rattle: 250, thunkGap: 120, squash: 120, prompt: 150, build: 600, tell: 150, silence: 120, freeze: 66, burst: 300, shake: 3, land: 180, open: [150, 300, 600], rise: 400, settle: 150, stutter: 250, swap: 400 },
-  fast: { hold: false, holdMs: 0, cracks: [], rattle: 120, thunkGap: 0, squash: 150, prompt: 0, build: 250, tell: 100, silence: 40, freeze: 33, burst: 200, shake: 2, land: 120, open: [100, 200, 400], rise: 250, settle: 100, stutter: 200, swap: 300 },
-  pod: { hold: false, holdMs: 0, cracks: [], rattle: 120, thunkGap: 0, squash: 120, prompt: 0, build: 0, tell: 0, silence: 0, freeze: 33, burst: 160, shake: 2, land: 0, open: [0, 0, 0], rise: 200, settle: 80, stutter: 0, swap: 0 }, // items fan straight out of the burst (§6)
+  cinematic: CINEMATIC,
+  brisk: scaledPace(0.85, 950),
+  standard: scaledPace(0.7, 750),
+  fast: scaledPace(0.55, 600, { merge: true }),
+  pod: scaledPace(0.5, 500, { merge: true }), // mid-fight: the shortest, but still the whole pull, burst, land and open
 };
 
 // The BSL-4 vault: fixed at every pace and never hurried (§5).

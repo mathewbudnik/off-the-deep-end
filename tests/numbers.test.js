@@ -20,7 +20,7 @@ test("NumberPool spawns, ages out and merges rapid status ticks on one target", 
   pool.spawn({ targetId: 1, amount: 15, crit: false, source: "augment", tick: true, x: 5, y: 5 });
   assert.equal(pool.items.length, 1);
   assert.equal(pool.items[0].amount, 25);
-  pool.update(0.2);
+  pool.update(0.7); // past the 0.6 s merge window
   pool.spawn({ targetId: 1, amount: 5, crit: false, source: "augment", tick: true, x: 5, y: 5 });
   assert.equal(pool.items.length, 2);
   pool.spawn({ targetId: 2, amount: 5, crit: true, source: "hit", x: 5, y: 5 });
@@ -81,9 +81,10 @@ test("NumberPool caps at 12, dropping the oldest", () => {
 });
 
 import { showNumber } from "../src/render/numbers.js";
-test("showNumber floats only crits and reactions, and nothing with reduced effects", () => {
-  assert.equal(showNumber({ amount: 8, crit: false }), false); // plain hits and ticks are the clutter
-  assert.equal(showNumber({ amount: 8, crit: false, tick: true }), false);
+test("showNumber floats crits, reactions and damage-over-time ticks, and nothing with reduced effects", () => {
+  assert.equal(showNumber({ amount: 8, crit: false }), false); // plain hits are the clutter
+  assert.equal(showNumber({ amount: 8, crit: false, tick: true }), true); // a DoT shows as one rolling number per foe (2026-11-09)
+  assert.equal(showNumber({ amount: 8, crit: false, tick: true }, true), false);
   assert.equal(showNumber({ amount: 30, crit: true }), true);
   assert.equal(showNumber({ amount: 40, crit: false, reactionId: "steam" }), true);
   assert.equal(showNumber({ amount: 30, crit: true }, true), false);

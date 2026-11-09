@@ -37,7 +37,7 @@ On localhost, `?dev` opens the dev kit and `?sim` exposes `window.__game`. Neith
 3. `docs/2026-10-28-rarity-and-recognition-design.md` covers the Anomaly / specimen-file result screen.
 4. `docs/2026-11-02-build-variety-design.md` holds the build-variety slices: V1 (boss-floor adds), V2 (status buildup: rupture and toxin) and V2b (dash) are done; V3 (armour and shredder) is next.
 5. `docs/2026-11-03-element-families-design.md` is the next build-and-boss rework (draft): commitment-scaled boss layers, Cryo gets a role, Kinetic items amplify your family. Readability and item fixes from the 2026-11-03 playtest are done (`docs/cycles/2026-11-03-readability.md`).
-6. `docs/2026-11-09-daily-roguelite-quality-design.md` sets the direction (Mathew 2026-11-08): a daily roguelite for roguelike players, with many picks kept and items that change how you attack. Slices S1–S4 and S6 (element statuses, commitment curve) are done; S7 (featured items) and S8 (onboarding) are next. It supersedes 2b (visible items on the diver), which is no longer a priority.
+6. `docs/2026-11-09-daily-roguelite-quality-design.md` sets the direction (Mathew 2026-11-08): a daily roguelite for roguelike players, with many picks kept and items that change how you attack. Slices S1–S4, S6 (element statuses, commitment curve) and S6b (visible DoT, every dispensary roll paced like the first) are done; S7 (featured items) and S8 (onboarding) are next. It supersedes 2b (visible items on the diver), which is no longer a priority.
 
 Older docs and handoffs in `docs/` are history, not instructions.
 
