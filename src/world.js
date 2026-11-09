@@ -35,7 +35,7 @@
 import { ELEMENTS } from "./elements.js";
 import { rngFor } from "./rng.js";
 import { buildStats, getAugment } from "./augments.js";
-import { onDash, onDashThrough, onDashTrailStep, dashesThrough, resolveHit, applyDamage, tickEffects, tickPassives, steadyShot, mythicFx } from "./combat.js";
+import { onDash, onDashThrough, onDashTrailStep, onRecallArrival, dashesThrough, resolveHit, applyDamage, tickEffects, tickPassives, steadyShot, mythicFx } from "./combat.js";
 import { BASE_SHOT, WEAPONS, SHOT_CAPS, composeShotSpec, splitShotSpec, rangeMult } from "./shots.js";
 import { PROP_DEFS, propSchedule } from "./props.js";
 import { podOffers, rewardOffers } from "./offers.js";
@@ -337,7 +337,7 @@ export function handleLayerBreaks(world) {
 
 // Rewind Rift (Tracer's Recall): the recall replays the path swum since the rift opened, backwards, over RECALL_TIME with an ease in and
 // out (never a snap), cutting foes within RIFT_REACH of the diver's line. world.recall {path (latest first), lens, total, t}.
-export const RECALL_TIME = 0.35, RIFT_REACH = 14, RIFT_PATH_STEP = 6, RIFT_PATH_MAX = 200;
+export const RECALL_TIME = 0.55, RIFT_REACH = 36, RIFT_PATH_STEP = 6, RIFT_PATH_MAX = 200;
 function startRecall(world, rift) {
   const path = [...rift.path, { x: world.player.x, y: world.player.y }].reverse(), lens = [0];
   for (let i = 1; i < path.length; i++) lens.push(lens[i - 1] + M.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y));
@@ -409,7 +409,8 @@ function movePlayer(world, dt, input) {
     }
     // Continuous fire trail deposition along dash trajectory
     const dTrail = M.hypot(p.x - (world.dashLastTrailX ?? ox), p.y - (world.dashLastTrailY ?? oy));
-    if (dTrail >= 24) {
+    const trailSpacing = world.recall ? 14 : 24;
+    if (dTrail >= trailSpacing) {
       world.dashLastTrailX = p.x;
       world.dashLastTrailY = p.y;
       onDashTrailStep(world, p.x, p.y);
@@ -420,7 +421,13 @@ function movePlayer(world, dt, input) {
     p.y = Math.min(ARENA.h, Math.max(0, p.y + M.sin(vent.dir) * CHALLENGE_DEFS.vent.push * dt));
   }
   world.dashLeft = Math.max(0, world.dashLeft - dt);
-  if (world.recall && world.recall.t >= RECALL_TIME) { world.recall = null; world.dashLeft = 0; mythicFx(world, "fx/recall_arrive", p.x, p.y); } // after the sweep above, so the last stretch still cuts; no stray dash frame
+  if (world.recall && world.recall.t >= RECALL_TIME) {
+    const rx = p.x, ry = p.y;
+    world.recall = null;
+    world.dashLeft = 0;
+    mythicFx(world, "fx/recall_arrive", rx, ry);
+    onRecallArrival(world, rx, ry);
+  } // after the sweep above, so the last stretch still cuts; no stray dash frame
 }
 
 function moveEnemies(world, dt) {

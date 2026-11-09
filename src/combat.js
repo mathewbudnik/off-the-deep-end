@@ -349,7 +349,6 @@ export function onDash(world) {
         if (!world.recall) { world.rift = { x: player.x, y: player.y, until: world.t + h.window, path: [{ x: player.x, y: player.y }] }; mythicFx(world, "fx/rift_open", player.x, player.y); }
         break;
       case "bloodrush": { // bend the dash toward the nearest foe within snap that it is already aimed near
-        if (world.recall) break;
         const [fx, fy] = world.moveFacing || [0, -1];
         let best = null, bd = Infinity;
         for (const e of world.enemies) {
@@ -396,6 +395,8 @@ export const RUSH_COLOUR = "#FF2D55", RIFT_COLOUR = "#FFB36B";
 // The dash passed through `e` (world.js calls this once per foe per dash).
 export function onDashThrough(world, e) {
   const { owned, stats } = world;
+  const isRecall = !!world.recall;
+  let killedByDash = false;
   for (const { h, f, id } of hooksOf(owned, "onDash")) {
     if (h.effect === "dashRupture") {
       buildStatus(world, e, "rupture", h.amount * f);
@@ -403,29 +404,57 @@ export function onDashThrough(world, e) {
     } else if (h.effect === "shockwave") {
       const mult = id === "phase-stomp" ? 5 : 3;
       applyDamage(world, e, stats.damage * mult * f * DASH_THROUGH_SCALE, { source: "augment", dash: true, element: ELEMENTS.GRAVITY, bossDashMult: id === "phase-stomp" ? 3.0 : 2.5 });
-    } else if (h.effect === "rift" && world.recall) { // the rewind cuts what it passes
+    } else if (h.effect === "rift" && isRecall) { // the rewind cuts what it passes
       mythicFx(world, "fx/recall_cut", e.x, e.y);
-      applyDamage(world, e, stats.damage * h.dmgMult * f * (e.boss ? DASH_THROUGH_SCALE : 1), { source: "augment", dash: true, element: elementOf(id), bossDashMult: 2.5 });
+      const dmg = applyDamage(world, e, stats.damage * h.dmgMult * f * (e.boss ? DASH_THROUGH_SCALE : 1), { source: "augment", dash: true, element: elementOf(id), bossDashMult: 3.5 });
+      if (dmg && (e.hp <= 0 || e.dead)) killedByDash = true;
     } else if (h.effect === "bloodrush") {
       const [mx, my] = world.moveFacing || [0, -1];
       mythicFx(world, "fx/rush_slash", e.x, e.y, { angle: M.atan2(my, mx) });
-      applyDamage(world, e, stats.damage * h.dmgMult * f * (e.boss ? DASH_THROUGH_SCALE : 1), { source: "augment", dash: true, element: elementOf(id), bossDashMult: 2.5 });
+      const dmg = applyDamage(world, e, stats.damage * h.dmgMult * f * (e.boss ? DASH_THROUGH_SCALE : 1), { source: "augment", dash: true, element: elementOf(id), bossDashMult: 2.5 });
+      if (dmg && (e.hp <= 0 || e.dead)) killedByDash = true;
       if (e.boss) world.rushChain = h.chain; // a boss ends the chain
-      else if (e.dead && !world.rushReady && (world.rushChain ?? 0) < h.chain) {
-        world.rushChain = (world.rushChain ?? 0) + 1;
-        world.rushReady = true; world.rushUntil = world.t + RUSH_WINDOW; world.dashT = 0;
-        world.events.blasts?.push({ kind: "shock", x: e.x, y: e.y, r: 26, colour: RUSH_COLOUR });
-        mythicFx(world, "fx/rush_refresh", world.player.x, world.player.y);
-      }
     } else if (h.effect === "trail") {
-      applyBurn(e, perDamage(world, 15 * f), 2.5, { source: "augment", element: ELEMENTS.PLASMA, colour: "#FF6B35" });
+      applyBurn(e, perDamage(world, 15 * f * (isRecall ? 1.5 : 1)), 2.5, { source: "augment", element: ELEMENTS.PLASMA, colour: "#FF6B35" });
       if (e.boss) applyDamage(world, e, stats.damage * 2.5 * f * DASH_THROUGH_SCALE, { source: "augment", dash: true, element: ELEMENTS.PLASMA, bossDashMult: 2.0 });
+    }
+  }
+  if (isRecall && (owned.has("skid-marks") || owned.has("afterburner"))) {
+    // Rewind Rift actively burns foes cut when player has fire trail augments
+    const tf = levelFactor(owned.get("skid-marks") || 1);
+    applyBurn(e, perDamage(world, 20 * tf), 3.0, { source: "augment", element: ELEMENTS.PLASMA, colour: "#FF6B35" });
+  }
+  // Any dash cut kill (rift, rush, rupture) refreshes Bloodrush:
+  if (killedByDash && owned.has("bloodrush")) {
+    const br = getAugment("bloodrush")?.hooks?.[0];
+    if (br && !world.rushReady && (world.rushChain ?? 0) < br.chain) {
+      world.rushChain = (world.rushChain ?? 0) + 1;
+      world.rushReady = true; world.rushUntil = world.t + RUSH_WINDOW; world.dashT = 0;
+      world.events.blasts?.push({ kind: "shock", x: e.x, y: e.y, r: 26, colour: RUSH_COLOUR });
+      mythicFx(world, "fx/rush_refresh", world.player.x, world.player.y);
     }
   }
   for (const r of activeReactions(owned)) {
     if (r.id === "afterburner") {
       const f = Math.max(...r.needs.map((id) => levelFactor(owned.get(id))));
-      applyBurn(e, perDamage(world, 25 * f), 3, { source: "reaction", reactionId: "afterburner", colour: "#ff5a36" });
+      applyBurn(e, perDamage(world, 25 * f * (isRecall ? 1.5 : 1)), 3, { source: "reaction", reactionId: "afterburner", colour: "#ff5a36" });
+    }
+  }
+}
+
+// When the rewind snaps shut at the rift origin, trigger compounding dash arrival effects
+export function onRecallArrival(world, x, y) {
+  const { owned, stats } = world;
+  for (const { h, f, id } of hooksOf(owned, "onDash")) {
+    if (h.effect === "shockwave") {
+      const r = (h.radius || 32) * f * 1.35;
+      world.events.blasts?.push({ kind: "shock", x, y, r, colour: id === "phase-stomp" ? "#4D7BFF" : "#FFB36B", ring: true });
+      for (const e of world.enemies) {
+        if (!alive(e) || dist(e, x, y) > r + (e.radius || 0)) continue;
+        applyDamage(world, e, stats.damage * h.dmgMult * f * 1.5, { source: "augment", dash: true, element: elementOf(id) });
+      }
+    } else if (h.effect === "trail") {
+      world.effects.push({ kind: "zone", x, y, radius: TRAIL_RADIUS * 1.6, dps: perDamage(world, h.dps * f * 1.5), life: h.dur, acc: 0, source: "augment", element: elementOf(id), isTrail: true, colour: "#FF6B35" });
     }
   }
 }

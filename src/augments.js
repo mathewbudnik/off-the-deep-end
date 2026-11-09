@@ -100,7 +100,7 @@ export const AUGMENTS = [
 
   // Tracer's Recall (Mathew 2026-11-07): a dash leaves a rift; a second dash within window s rewinds the diver back along the path it swam,
   // over RECALL_TIME (world.js), cutting each foe it passes for dmgMult x your damage.
-  dash("rewind-rift", "Rewind Rift", "prismatic", "RR", "Dash again to rewind along your path", { effect: "rift", window: 3, dmgMult: 4 }),
+  dash("rewind-rift", "Rewind Rift", "prismatic", "RR", "Dash again to rewind along your path", { effect: "rift", window: 3, dmgMult: 8 }),
 
   // Stop to aim: standing still for `still` s turns every dart into a heavy round (Brotato/VS stand-still builds; Hunt: Showdown's steady aim).
   passive("deadeye-stance", "Deadeye Stance", "prismatic", "DS", "Stand still for heavy piercing shots", { effect: "steady", still: 0.4, dmgMult: 2.2, pierce: 3 }),
