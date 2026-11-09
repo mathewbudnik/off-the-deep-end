@@ -14,6 +14,7 @@ import { CHALLENGE_DEFS, EVENT_MAX, CANISTER_FADE } from "../challenges.js";
 import { POD, podPos, BREACH_WARN, ARRIVE_SECONDS } from "../pods.js";
 import { GRATE } from "../grates.js";
 import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
+import { LAYERS, counterElement } from "../elements.js";
 import { STATUS_KINDS, meterFrac } from "../status.js";
 import { buildElements, HOLE_CORE, RIFT_COLOUR, RUSH_COLOUR, ORBITER_R, ORBIT_COLOUR, steadyShot } from "../combat.js";
 import { drawLoop, vortexStage } from "./mythic-fx.js";
@@ -854,13 +855,9 @@ export function drawMeters(ctx, e) {
   }
 }
 
-// Each boss layer's colour: the boss bar segments and the specimen rings.
-export const LAYER_COLOURS = {
-  plating: PALETTE.element.radiation, // green corrosion weakness
-  barrier: PALETTE.element.nanites,   // purple nanites weakness
-  flesh: PALETTE.siren,               // siren red fire/plasma weakness
-  swarm: PALETTE.element.cryo,        // cryo blue shield/gravity weakness
-};
+// Each boss layer wears the colour of the element that breaks it (the one rule of the boss puzzle, design 2026-11-09 S1):
+// the boss bar segments, the specimen rings, the briefing tiles and the break title. Item cards show the same colour as a pip.
+export const LAYER_COLOURS = Object.fromEntries(Object.values(LAYERS).map((layer) => [layer, ELEMENT_COLOUR[counterElement(layer)]]));
 export const SPECIMEN_RING = 4; // units outside the hurtbox
 
 export function drawEnemy(ctx, world, e) {
@@ -1227,7 +1224,8 @@ export function cueText(world) {
   if (cue.kind !== "floor") return null;
   const big = world.tier >= FINAL_TIER ? "BOSS" : `DEPTH ${world.tier}`;
   const third = Math.min(2, Math.max(0, Math.floor(((cue.total - cue.left) / cue.total) * 3)));
-  return { big, small: String(3 - third) };
+  const spec = world.challenges?.[world.tier - 1]?.[0]; // the floor's event names the floor (design 2026-11-09 S4)
+  return { big, small: String(3 - third), ...(spec && CHALLENGE_DEFS[spec.type] ? { event: CHALLENGE_DEFS[spec.type].label, eventType: spec.type } : {}) };
 }
 
 // A stamp that scales in over its first third and fades out; age/life in seconds.
@@ -1443,6 +1441,10 @@ function drawCueCard(ctx, world, view) {
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.font = font(48); outlined(ctx, text.big, HUD_W / 2, HUD_H * 0.3, PALETTE.crit, 48);
   if (!boss) { ctx.font = font(64); outlined(ctx, text.small, HUD_W / 2, HUD_H * 0.42, PALETTE.crit, 64); }
+  if (!boss && text.event) { // this floor's event, under the count: the floor is themed from its first second
+    eventIcon(ctx, text.eventType, HUD_W / 2, HUD_H * 0.6, 28); // below the diver, who stands at screen centre
+    ctx.font = font(18); outlined(ctx, `THIS DEPTH: ${text.event}`, HUD_W / 2, HUD_H * 0.6 + 26, GOLD, 18);
+  }
   // Floors 1-5 show no portrait (the briefing keeps the boss secret). The boss floor reveals it in full,
   // above the title (its feet at CUE_PORTRAIT_Y) so it never covers the diver at screen centre.
   const sheet = boss && getSheet(name);
