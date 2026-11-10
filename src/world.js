@@ -146,7 +146,7 @@ export function createWorld(day, owned, rng) {
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [], grate: [], mythic: [] },
-    vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, frenzyT: 0, frenzyRegen: 0, pactUsed: 0, challenge: null, challenges: challengeSchedule(day.seedKey),
+    vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, eventsWon: 0, heartsLost: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, frenzyT: 0, frenzyRegen: 0, pactUsed: 0, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null,
     nextId: 1, spawnAcc: 0, lungerAcc: 0, specialAcc: 0, fireT: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
   };
@@ -638,7 +638,7 @@ function hurtPlayer(world, hearts, from) {
     world.events.blasts.push({ kind: "bubble", x: p.x, y: p.y, r: 26, colour: BUBBLE_COLOUR });
     return;
   }
-  p.hp -= hearts;
+  p.hp -= hearts; world.heartsLost += hearts; // career feats (career.js): a bubble-absorbed hit costs none
   world.iframes = HURT_IFRAMES;
   if (p.hp <= 0 && pactLeft(world) > 0) startFrenzy(world);
   world.lastHurtT = world.t; p.hurtT = 0; p.lastHitHearts = hearts;

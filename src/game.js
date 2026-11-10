@@ -7,7 +7,7 @@
 //   endless --boss dies--> finalChoice --chooseEndless(true)--> reward --takeReward(id|null)--> endless (healed REWARD_HEAL hearts).
 // A world cue (floor card, event card, clear breather: world.state "cue") keeps game.state at "fight"/"endless", so step keeps running it; only a finished clear cue (tierClear) moves the game to "reel".
 // The attempt is spent in release(), before the first fight. The run keeps the key it was created with.
-// result = { key, build: id[], tierReached, cleared, clearTime?, endless?: { tier, bosses }, reactions: name[], reactionIds: id[], layersBroken: 0..3, cracked: (depth|null)[3], firstPick: id|null, path: pickLog[], dive }
+// result = { key, build: id[], tierReached, cleared, clearTime?, endless?: { tier, bosses }, reactions: name[], reactionIds: id[], layersBroken: 0..3, cracked: (depth|null)[3], firstPick: id|null, path: pickLog[], dive, eventsWon, stats: { kills, time, weapon, levels, dashes, heartsLost } }
 import { buildDay, diveNumber } from "./daily.js";
 import { ALL_BOSS_LAYERS, bossForDay } from "./bosses.js";
 import { weaponForDay } from "./shots.js";
@@ -46,7 +46,8 @@ export function createGame(key, storage, { rngSeed, firstMeet: meet } = {}) {
       cracked: ALL_BOSS_LAYERS[bossForDay(key)].map((l) => w.crackedAt?.[l] ?? null), // per layer in boss order: the depth it first read VULNERABLE, or null
       path: w.pickLog.map((e) => ({ source: e.source, offers: [...e.offers], pick: e.pick })), dive: diveNumber(key),
     };
-    result.stats = { kills: w.kills, time: w.runTime, weapon: game.day.weapon ?? "dart", levels: Object.fromEntries(game.owned) }; // for the autopsy tiles and build strip
+    result.stats = { kills: w.kills, time: w.runTime, weapon: game.day.weapon ?? "dart", levels: Object.fromEntries(game.owned), dashes: w.dashCount, heartsLost: w.heartsLost }; // for the autopsy tiles and build strip; dashes and heartsLost feed career feats
+    result.eventsWon = w.eventsWon; // floor events won: a line on the career receipt (career.js)
     if (w.clearTime != null) result.clearTime = w.clearTime;
     if (w.endless) {
       result.endless = { tier: w.tier, bosses: w.bossesBeaten };

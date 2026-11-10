@@ -84,7 +84,8 @@ const toTutorial = () => { location.href = `${location.pathname}?${sim ? "sim&" 
 const needsTutorial = () => !practice && !tutorial && lab.getProfile().onboarded && !lab.getProfile().coached && game.state === "briefing";
 if (needsTutorial()) toTutorial();
 // Journey: a dive already on file (also from before history existed) is recorded; the day's rarity table loads in the background.
-if (game.result) { storage.recordDive(game.result); storage.logDiscoveries(game.result); }
+if (game.result && !practice && !tutorial) storage.awardDive(game.result); // records the dive, its discoveries and its Clearance (career.js), each once
+else if (game.result) { storage.recordDive(game.result); storage.logDiscoveries(game.result); }
 let rarity = null;
 if (!practice && !tutorial) loadRarity(key).then((t) => {
   rarity = t;
@@ -389,8 +390,7 @@ function fileResult(result) {
   if (practice || boardPractice) { result.practice = true; return; }
   const a = anomalyFor(result, rarity);
   if (a) { result.anomaly = a; storage.saveResult(key, result); }
-  storage.recordDive(result);
-  storage.logDiscoveries(result);
+  storage.awardDive(result); // history, discoveries and the dive's Clearance (career.js)
 }
 
 const transmit = () => shareCard(game.result, { subject: lab.getProfile().subject, table: rarity });

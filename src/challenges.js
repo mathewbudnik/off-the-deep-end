@@ -163,7 +163,7 @@ function finish(world, status) {
   else if (c.type === "collector") c.canisters = [];
   else if (c.type === "keepAway") world.vip = null;
   else if (c.type === "elite" && status === "failed") world.enemies = world.enemies.filter((e) => e.id !== c.eliteId); // failing costs only the reward
-  if (status === "won") payout(world, c);
+  if (status === "won") { world.eventsWon = (world.eventsWon || 0) + 1; payout(world, c); } // eventsWon: the career receipt (career.js)
   push(world, c.type, status, c.reward);
 }
 
