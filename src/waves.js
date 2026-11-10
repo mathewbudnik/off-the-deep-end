@@ -89,6 +89,7 @@
 //       density does nothing (solo bosses). Regular-floor spawn slope 0.42 -> 0.60, BOSS_HP_MULT 5.5 -> 6.2 (day's boss only).
 //       Merged with element statuses + LAYER_BREAK_HEAL 1 (probe: Jul days, 6 seeds): random 7.4% / synergy 32.8%, median clear 211 s.
 //       6.4 gave 33.0% / 215 s and 6.6 gave 29.8% / 217 s: boss hp barely moves synergy here, so 6.2 keeps the time margin.
+//       With the Scald Aura / Barnacle Orbit buffs (435cd97): random 8.5% / synergy 34.3%, median clear 210 s. Synergy margin is thin.
 //       Endless: the stronger merged cards let the mythic god build sit out a solo endless boss for ~3 minutes (656 s on day 6).
 //       Endless boss tiers now escalate after ENDLESS_GRACE_SECONDS 45 (finale keeps 90): god build 413-555 s.
 //       Speed/cap/doubling-rate tweaks and a lower endless boss hp did not move it (the stall, not the pressure, was the cause).

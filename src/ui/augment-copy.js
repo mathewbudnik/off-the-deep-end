@@ -197,7 +197,7 @@ export const AUGMENT_COPY = {
   },
   "barnacle-orbit": {
     headline: "Barnacles Circle You",
-    flavor: "Two passengers have refused to disembark.",
+    flavor: "Three passengers have refused to disembark.",
   },
   "deadeye-stance": {
     headline: "Stand Still To Aim",

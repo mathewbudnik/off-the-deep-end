@@ -565,7 +565,7 @@ export function tickPassives(world, dt) {
   }
   if (!aura) world.effects = world.effects.filter((fx) => fx.kind !== "aura"); // a pick can't drop an item, but a fresh world must not keep one
 }
-export const ORBITER_R = 9;
+export const ORBITER_R = 12; // was 9: a kiting diver rarely grazed a foe (2026-11-09)
 // The heavy round while the diver holds still (Deadeye Stance), or null: { dmgMult, pierce } at the item's level.
 export function steadyShot(world) {
   for (const { h, f } of hooksOf(world.owned, "passive")) {
