@@ -1,6 +1,6 @@
 // Shared weapon and projectile composition. This module has no world/combat dependencies.
 // A fired shot keeps the returned record frozen; only its position, velocity and collision state mutate.
-import { getAugment, levelFactor } from "./augments.js";
+import { getAugment, hookAt, factorFor } from "./augments.js";
 import { rngFor } from "./rng.js";
 import * as M from "./dmath.js";
 
@@ -94,18 +94,18 @@ export function composeShotSpec(owned, base = BASE_SHOT) {
     const augment = getAugment(id);
     for (const hook of augment?.hooks || []) {
       if (hook.hook === "onHit" && ["pierce", "bounce", "split"].includes(hook.effect)) {
-        behaviors.push({ id, level, ...hook });
+        behaviors.push({ id, level, f: factorFor(augment, level), ...hookAt(hook, level) });
       }
     }
   }
   behaviors.sort((a, b) => a.id.localeCompare(b.id) || a.effect.localeCompare(b.effect));
   const sum = (effect) => behaviors.filter((b) => b.effect === effect).reduce((n, b) => n + b.n, 0);
-  const maxFactor = behaviors.length ? Math.max(...behaviors.map((b) => levelFactor(b.level))) : 1;
+  const maxFactor = behaviors.length ? Math.max(...behaviors.map((b) => b.f)) : 1; // a merged card's levels are its counts, not power
   // Real follow-ups can miss unlike the old instant hits; 2.5x is the measured balance-suite compensation.
   const followupDamage = behaviors.length ? maxFactor * 2.5 : 1;
   const maxLevel = behaviors.length ? Math.max(...behaviors.map((b) => b.level)) : 1;
   const split = behaviors.filter((b) => b.effect === "split");
-  const splitDamageMult = split.length ? Math.max(...split.map((b) => b.dmgMult * levelFactor(b.level))) : 0;
+  const splitDamageMult = split.length ? Math.max(...split.map((b) => b.dmgMult * b.f)) : 0;
   return freeze({
     ...base,
     pierce: Math.min(SHOT_CAPS.pierce, base.pierce + sum("pierce")), // the gun's own pierce (the sniper's) plus items

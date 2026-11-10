@@ -206,6 +206,10 @@ export function fxEvents(fx, world) {
         const ang = Math.atan2(d.dy || 0, d.dx || 0);
         push(fx.shots, { sheet: "fx/fx_hydro_cavitation", x: d.x, y: d.y, angle: ang, age: 0, life: shotLife("fx/fx_hydro_cavitation") }, CAPS.shots);
       }
+      const shFizzy = world.owned?.has("fizzy-legs") && getSheet("fx/fx_fizzy_burst");
+      if (shFizzy) {
+        push(fx.shots, { sheet: "fx/fx_fizzy_burst", x: d.x, y: d.y, age: 0, life: shotLife("fx/fx_fizzy_burst") }, CAPS.shots);
+      }
     }
   }
   for (const h of ev.hurt ?? []) for (let i = 0; i < h.hearts; i++) push(fx.hearts, { slot: Math.max(0, h.left + i), age: 0, life: HEART_LIFE, dx: 6 + fx.rng() * 10 }, CAPS.hearts); // each lost heart cracks and flies off its HUD slot

@@ -16,7 +16,7 @@
 // enemies, one shard each. Only full-proc source:"hit" events run onHit hooks, so secondary/augment/reaction
 // damage never re-triggers them. Hook damage numbers (dmgMult, dps, amount, heal, pct) scale by levelFactor
 // of the owning augment (reaction: max of its two levels). Counts stay fixed; helpers and clones remember f.
-import { getAugment, levelFactor, baseStats } from "./augments.js";
+import { getAugment, levelFactor, baseStats, hookAt, factorFor } from "./augments.js";
 import { WORDS } from "./specimens.js";
 import { activeReactions } from "./reactions.js";
 import { xpForKill, levelFromXp } from "./progression.js";
@@ -239,6 +239,7 @@ function triggerStatus(world, t, kind, sprayed) {
   world.events.status?.push({ x: t.x, y: t.y, kind });
   for (const { h, f } of hooksOf(world.owned, "onStatus")) {
     if (h.effect === "spray" && kind === "rupture" && !sprayed) {
+      mythicFx(world, "fx/fx_popped_rivets", t.x, t.y);
       for (const o of nearby(world, t.x, t.y, h.radius, [t])) buildStatus(world, o, "rupture", h.amount * f, true);
     } else if (h.effect === "expose" && alive(t)) {
       t.status ??= {};
@@ -258,7 +259,7 @@ const hooksOf = (owned, hook) => {
   const out = [];
   for (const [id, lvl] of owned) {
     const a = getAugment(id);
-    for (const h of (a && a.hooks) || []) if (h.hook === hook) out.push({ h, f: levelFactor(lvl), id });
+    for (const h of (a && a.hooks) || []) if (h.hook === hook) out.push({ h: hookAt(h, lvl), f: factorFor(a, lvl), id });
   }
   return out;
 };
@@ -545,7 +546,10 @@ export function tickPassives(world, dt) {
     if (h.effect === "aura") {
       aura = world.effects.find((fx) => fx.kind === "aura");
       if (!aura) world.effects.push(aura = { kind: "aura", radius: h.radius, acc: 0, source: "augment", element: elementOf(id), colour: AURA_COLOUR });
-      aura.x = p.x; aura.y = p.y; aura.life = 1; aura.dps = perDamage(world, h.dps * f);
+      aura.x = p.x; aura.y = p.y; aura.life = 1; aura.dps = 0; // drawn only: the ring sets foes on fire instead (below)
+      // Foes in the ring catch fire and keep burning for h.linger s after leaving it (Mathew 2026-11-09: you have to see the
+      // scald working): they wear flames and float a rolling burn number, which a zone's plain damage never did.
+      for (const e of nearby(world, p.x, p.y, h.radius)) applyBurn(e, perDamage(world, h.dps * f), h.linger, { source: "augment", element: elementOf(id) });
     } else if (h.effect === "wake" && swimming) {
       const last = world.wakeAt ?? { x: Infinity, y: Infinity };
       if (M.hypot(p.x - last.x, p.y - last.y) < h.step) continue;
@@ -559,13 +563,14 @@ export function tickPassives(world, dt) {
           if (world.t - (e.orbitHitT ?? -Infinity) < h.gap) continue;
           e.orbitHitT = world.t;
           applyDamage(world, e, (world.stats?.damage ?? BASE_DAMAGE) * h.dmgMult * f, { source: "augment", element: elementOf(id) });
+          if (h.rupture) buildStatus(world, e, "rupture", h.rupture * f); // barnacles hook in: a foe that keeps touching them bursts
         }
       }
     }
   }
   if (!aura) world.effects = world.effects.filter((fx) => fx.kind !== "aura"); // a pick can't drop an item, but a fresh world must not keep one
 }
-export const ORBITER_R = 9;
+export const ORBITER_R = 12; // was 9: a kiting diver rarely grazed a foe (2026-11-09)
 // The heavy round while the diver holds still (Deadeye Stance), or null: { dmgMult, pierce } at the item's level.
 export function steadyShot(world) {
   for (const { h, f } of hooksOf(world.owned, "passive")) {

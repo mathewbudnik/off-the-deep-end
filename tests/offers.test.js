@@ -4,7 +4,7 @@ import { AUGMENTS, getAugment } from "../src/augments.js";
 import { buildDay } from "../src/daily.js";
 import { dayKey, mulberry } from "../src/rng.js";
 import { REACTIONS } from "../src/reactions.js";
-import { linkedIds, counterIds, reelOffers, podOffers, rewardOffers } from "../src/offers.js";
+import { linkedIds, counterIds, reelOffers, podOffers, rewardOffers, fitsReel } from "../src/offers.js";
 
 const keys = (n) => Array.from({ length: n }, (_, i) => dayKey(new Date(2026, 0, 1 + i)));
 const ownedOf = (picks) => { const m = new Map(); for (const id of picks) m.set(id, (m.get(id) || 0) + 1); return m; };
@@ -68,7 +68,7 @@ test("linkedIds: reaction partners and shared non-kinetic elements, never owned 
   const l3 = linkedIds(new Map([["boing-bullets", 3]]));
   assert.ok(!l3.has("boing-bullets"));
   assert.ok(l3.has("pocket-boom"));
-  assert.equal(linkedIds(new Map([["rage-juice", 1]])).has("overcharged-spleen"), true, "rage-juice reaction partner");
+  assert.equal(linkedIds(new Map([["rage-juice", 1]])).has("bullet-hose-gland"), true, "rage-juice reaction partner (sugar-rush)");
   assert.equal(linkedIds(new Map()).size, 0);
 });
 
@@ -111,7 +111,7 @@ test("counter guarantee on every path: reels 1, 2, 3 hold a counter for layers 0
       const picks = [day.draft[Math.floor(rnd() * 3)]];
       for (let n = 1; n <= 3; n++) {
         const owned = ownedOf(picks), tier = day.reelTiers[n - 1];
-        const counters = new Set([...counterIds(day.key, n - 1)].filter((id) => getAugment(id).tier === tier)); // same-rarity reels
+        const counters = new Set([...counterIds(day.key, n - 1)].filter((id) => fitsReel(id, tier))); // rarity is power: the reel's tier and below
         const o = reelOffers(day, picks, n, owned);
         if ([...counters].some((id) => (owned.get(id) || 0) < 3)) assert.ok(o.some((id) => counters.has(id)), `${key} reel ${n} lacks a counter`);
         if (o.length) picks.push(o[Math.floor(rnd() * o.length)]);
@@ -121,23 +121,23 @@ test("counter guarantee on every path: reels 1, 2, 3 hold a counter for layers 0
 });
 
 
-test("reel offers all share the day's rarity for that reel", () => {
+test("reel offers all fit the day's rarity for that reel (its tier and below; mythic reels only mythics)", () => {
   for (const key of keys(60)) {
     const day = buildDay(key);
     for (let n = 1; n <= 5; n++) {
       const offers = reelOffers(day, [day.draft[0]], n, ownedOf([day.draft[0]]));
       assert.ok(offers.length > 0, `${key} reel ${n}`);
-      for (const id of offers) assert.equal(getAugment(id).tier, day.reelTiers[n - 1], `${key} reel ${n}: ${id}`);
+      for (const id of offers) assert.ok(fitsReel(id, day.reelTiers[n - 1]), `${key} reel ${n}: ${id}`);
     }
   }
 });
 
-test("the counter guarantee holds within the reel's tier when that tier has a counter", () => {
+test("the counter guarantee holds within what the reel offers when it fits a counter", () => {
   for (const key of keys(60)) {
     const day = buildDay(key);
     for (let n = 1; n <= 3; n++) {
       const tier = day.reelTiers[n - 1];
-      const counters = [...counterIds(key, n - 1)].filter((id) => getAugment(id).tier === tier);
+      const counters = [...counterIds(key, n - 1)].filter((id) => fitsReel(id, tier));
       if (!counters.length) continue;
       const offers = reelOffers(day, [day.draft[0]], n, ownedOf([day.draft[0]]));
       assert.ok(offers.some((id) => counters.includes(id)), `${key} reel ${n} (${tier})`);
@@ -154,7 +154,7 @@ test("an exhausted tier offers fewer cards, never another tier", () => {
   assert.deepEqual(reelOffers(day, [], 1, owned), [one.id]);
 });
 
-test("a reel reroll is seeded, stays in the reel's tier and skips the cards just shown", () => {
+test("a reel reroll is seeded, fits the reel's tier and skips the cards just shown", () => {
   for (const key of keys(40)) {
     const day = buildDay(key), picks = [day.draft[0]], owned = ownedOf(picks);
     for (let n = 1; n <= 5; n++) {
@@ -162,7 +162,7 @@ test("a reel reroll is seeded, stays in the reel's tier and skips the cards just
       const again = reelOffers(day, picks, n, owned, 1, first);
       assert.deepEqual(again, reelOffers(day, picks, n, owned, 1, first), "deterministic");
       for (const id of again) {
-        assert.equal(getAugment(id).tier, day.reelTiers[n - 1], `${key} reel ${n} reroll: ${id}`);
+        assert.ok(fitsReel(id, day.reelTiers[n - 1]), `${key} reel ${n} reroll: ${id}`);
         assert.ok(!first.includes(id), `${key} reel ${n} reroll repeats ${id}`);
       }
     }

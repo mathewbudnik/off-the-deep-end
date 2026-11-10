@@ -1042,3 +1042,41 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
   - Review poster updated at `assets/item_review/gameplay_vfx_showcase.png` (1280x3702) covering all 25 combat VFX sheets.
 - **Git Boundaries**:
   - Committed and dual-pushed to `origin/main` and `origin/live`.
+
+### 2026-11-09 · Gemini · Combat VFX Master Quality Pass (Batches 1 & 2)
+- **User Feedback Addressed**:
+  - "Prism Split looks weird" -> Replaced with 6-axis crystalline cleavage detonation: hexagonal nucleus, electric cyan-white energy fracture, and 2 distinct sharp crystal child shards shearing outward with aerodynamic refraction wakes.
+  - "Volcano Burp is extremely low quality compared to other explosions" -> Rebuilt from ground up using multi-lobe volumetric clustering (12+ layered magma lobes, incandescent white/hi-orange cores, glowing fissure veins across basalt crust, and jagged basalt volcanic bombs hurled with smoke trails).
+  - "Get a little more quality out of Phase Stomp" -> Rebuilt into titanic 112px reality distortion shockwave: gravitational collapse singularity, octagonal dimensional wavefront, spatial distortion grid bars, and reality fracture lightning.
+  - "Pinata Burst just looks like some Christmas ornaments" -> Rebuilt into authentic celebratory party piñata blowout: tearing striped papier-mâché body, flying wrapped hard candies with twisted cellophane ends, curling crepe paper streamers, and fluttering rectangular confetti flakes.
+  - "Spore Contagion is very, very simple" -> Rebuilt into rich bio-mechanical / fungal cyst rupture: swollen pustule pod with infection veins bursting open, boiling volumetric radioactive green spore mist, and filamentous contagion pods swarming outwards.
+  - Upgraded Batch 1 explosions (`Pocket Boom`, `Meltdown Burst`, `Frost Shatter`) with volumetric clustering, 3D faceted crystal blowout, and nuclear fallout clouds.
+- **Verification**:
+  - `python3 tools/verify_art_guardrails.py`: 498/498 production assets audited 100% CLEAN (0 warnings, 0 errors, 100% binary alpha, 24-color palette).
+  - Test suites: 182/182 tests passing green.
+  - Master review poster re-rendered at `assets/item_review/gameplay_vfx_showcase.png` (1280x3702).
+  - Committed and dual-pushed to `origin/main` and `origin/live`.
+
+### 2026-11-09 · Claude (items R1) · R1 ready to merge, waiting on uncommitted edits in main
+- Branch `items/r1` (worktree `daily-lab-r1`, tip 36c29db) is main + 5 commits: item merges (51 -> 33 offered), rarity is power, retune. It already contains main up to 435cd97 (Scald/Barnacle buffs); balance test, full suite and verify_build pass.
+- Main can fast-forward to it, but this checkout has uncommitted edits in src/augments.js, src/combat.js, src/sim-version.js that R1 also changes. Whoever owns them: commit first, then `git merge items/r1` (expect conflicts in those files; restamp with `node tools/sim-version.mjs --write`). Please don't move main's ref under uncommitted work.
+- Balance notes for anyone touching items: synergy clear sits at ~34% (bound 35%). Boss HP barely moves it now; see the R1 entry in the src/waves.js ledger and docs/2026-11-09-item-r1-status.md.
+
+### 2026-11-09 · Gemini · In-World Combat VFX Suite Batch 3 (Movement & Specialized Combat Mechanics)
+- **Delivered Assets**:
+  1. `assets/fx/fx_barnacle_orbit.png` (96x24, 4 frames of 24x24 @ 10 fps, anchor [12, 12]): Armored deep-sea crustacean acorn barnacle spinning through the water with calcified shell plates, visceral aperture, and cavitation bubbles.
+  2. `assets/fx/fx_slip_wake.png` (128x32, 4 frames of 32x32 @ 12 fps, anchor [16, 16]): Stinging bioluminescent slipstream cavitation wake with venomous nematocysts.
+  3. `assets/fx/fx_scald_aura.png` (480x80, 6 frames of 80x80 @ 12 fps, anchor [40, 40]): Convective hydrothermal boiling vent ring with surging steam plumes and thermal billow lobes.
+  4. `assets/fx/fx_popped_rivets.png` (96x24, 4 frames of 24x24 @ 14 fps, anchor [12, 12]): Industrial sheared hull bolts with high-velocity friction streaks and metal sparks.
+  5. `assets/fx/fx_deadeye_reticle.png` (128x32, 4 frames of 32x32 @ 10 fps, anchor [16, 16]): Cassette-futurist CRT HUD brackets & lock-on crosshairs.
+  6. `assets/fx/fx_fizzy_burst.png` (128x32, 4 frames of 32x32 @ 12 fps, anchor [16, 16]): Hydrodynamic electrolyte bubble burst on dash recharge.
+- **In-Game Wiring**:
+  - `src/render/draw.js`: Connected `fx/fx_barnacle_orbit` to orbiting barnacles, `fx/fx_scald_aura` to scald aura, `fx/fx_slip_wake` to slip wake zones, `fx/fx_deadeye_reticle` to deadeye stance lock-on.
+  - `src/render/fx.js`: Connected `fx/fx_fizzy_burst` to dash recharge when Fizzy Legs is owned.
+  - `src/combat.js`: Connected `fx/fx_popped_rivets` to rupture spray triggers.
+  - `src/render/mythic-fx.js`: Registered all 6 sheets in `SHOTS`.
+  - `assets/manifest.json`: Registered all 6 production sheets.
+- **Verification**:
+  - `python3 tools/verify_art_guardrails.py`: 503/503 production assets audited 100% CLEAN (0 warnings, 0 errors, 100% binary alpha, 24-color palette).
+  - Test suites: 128/128 core render, fx, and sim tests passing green.
+  - Review poster updated at `assets/item_review/gameplay_vfx_showcase.png` (1280x4518).

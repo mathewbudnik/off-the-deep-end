@@ -30,8 +30,8 @@ test("buildStats", () => {
   assert.deepEqual(buildStats(new Map(), 1, ctx0), baseStats());
   const dmg = AUGMENTS.find((a) => a.kind === "stat" && a.stats.damagePct === 0.2 && Object.keys(a.stats).length === 1);
   near(buildStats(new Map([[dmg.id, 1]]), 1, ctx0).damage, 12);
-  near(buildStats(new Map([[dmg.id, 2]]), 1, ctx0).damage, 13.2);
-  near(buildStats(new Map([[dmg.id, 3]]), 1, ctx0).damage, 14.4);
+  near(buildStats(new Map([[dmg.id, 2]]), 1, ctx0).damage, 13.5); // R1: exact levels +20/35/50%, no level factor
+  near(buildStats(new Map([[dmg.id, 3]]), 1, ctx0).damage, 15);
   const kill = AUGMENTS.find((a) => a.kind === "scaling" && a.per === "kill" && a.mods.damagePct === 0.01);
   near(buildStats(new Map([[kill.id, 1]]), 1, { ...ctx0, kills: 50 }).damage, 15);
 });

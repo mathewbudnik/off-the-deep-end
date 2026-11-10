@@ -196,6 +196,48 @@ ITEMS = [
                 "fw": 48, "fh": 48, "n": 4
             },
         ]
+    },
+    {
+        "category": "BATCH 3: MOVEMENT ITEM SUITE & ADVANCED COMBAT VFX",
+        "color": (124, 245, 208, 255),
+        "entries": [
+            {
+                "name": "Barnacle Orbit - Armored Crustacean Projectile",
+                "sub": "Calcified 5-plate acorn barnacle spinning in orbit (24x24, 4 frames @ 10 fps)",
+                "file": "fx/fx_barnacle_orbit.png",
+                "fw": 24, "fh": 24, "n": 4
+            },
+            {
+                "name": "Slip Wake - Stinging Hydrodynamic Slipstream",
+                "sub": "Swirling cavitation wake with venomous stinging nematocysts (32x32, 4 frames @ 12 fps)",
+                "file": "fx/fx_slip_wake.png",
+                "fw": 32, "fh": 32, "n": 4
+            },
+            {
+                "name": "Scald Aura - Superheated Hydrothermal Vent Ring",
+                "sub": "Convective boiling vent ring with surging steam plumes (80x80, 6 frames @ 12 fps)",
+                "file": "fx/fx_scald_aura.png",
+                "fw": 80, "fh": 80, "n": 6
+            },
+            {
+                "name": "Popped Rivets - High-Velocity Hull Shrapnel",
+                "sub": "Industrial sheared bolts with incandescent friction streaks (24x24, 4 frames @ 14 fps)",
+                "file": "fx/fx_popped_rivets.png",
+                "fw": 24, "fh": 24, "n": 4
+            },
+            {
+                "name": "Deadeye Stance - Cassette HUD Targeting Reticle",
+                "sub": "Cassette-futurist CRT HUD brackets & lock-on crosshairs (32x32, 4 frames @ 10 fps)",
+                "file": "fx/fx_deadeye_reticle.png",
+                "fw": 32, "fh": 32, "n": 4
+            },
+            {
+                "name": "Fizzy Legs - Effervescent Bubble Burst",
+                "sub": "Hydrodynamic electrolyte bubble pop on dash recharge (32x32, 4 frames @ 12 fps)",
+                "file": "fx/fx_fizzy_burst.png",
+                "fw": 32, "fh": 32, "n": 4
+            },
+        ]
     }
 ]
 
@@ -221,7 +263,7 @@ def main():
     
     # Header Banner
     draw.rectangle([pad_x, 18, canvas_w - pad_x, 74], fill=PANEL_BG, outline=PANEL_BORDER, width=2)
-    draw.text((pad_x + 16, 26), "DAILY LAB // IN-WORLD COMBAT VFX MASTER SUITE (BATCHES 1 & 2)", fill=ACCENT_MINT)
+    draw.text((pad_x + 16, 26), "DAILY LAB // IN-WORLD COMBAT VFX MASTER SUITE (BATCHES 1, 2 & 3)", fill=ACCENT_MINT)
     draw.text((pad_x + 16, 48), "Authentic 16-Bit Gameplay & Movement Combat VFX // 24-Color Cassette-Futurist Palette // 100% Binary Alpha", fill=TEXT_SUB)
     
     curr_y = 96

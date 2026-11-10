@@ -20,6 +20,7 @@ import { createPerf, perfFrame, perfStats } from "./render/perf.js";
 import { REACTIONS } from "./reactions.js";
 import { showLab, showReel, ensureStyle, h, applyUiArt } from "./ui/lab.js";
 import { showDispensary } from "./ui/dispensary.js";
+import { reelCard } from "./offers.js";
 import { createDispenseAudio, createBuzz } from "./dispense-audio.js";
 import { createDoseMemory } from "./dose-brain.js";
 import { showResult } from "./ui/result.js";
@@ -299,7 +300,7 @@ function sync() {
     const views = getDispensaryViews();
     const rng = mulberry(hash(key + "|reel" + game.world.tier));
     screen = showDispensary(ui, {
-      offers: game.reelOffers,
+      offers: game.reelOffers.map((id) => reelCard(game.day, game.world.tier, id)), // rarity is power: shown at the reel's rarity and level gain
       kind: "reel",
       depth: game.world.tier,
       rng,
@@ -309,7 +310,7 @@ function sync() {
       layers: metBoss(),
       gun: game.world?.weapon ?? game.day.weapon,
       refills: game.rerolls,
-      reroll: () => { game.reroll(); return game.reelOffers; },
+      reroll: () => { game.reroll(); return game.reelOffers.map((id) => reelCard(game.day, game.world.tier, id)); },
       audio: dAudio,
       audioCtx: dCtx,
       buzz: doseBuzz,

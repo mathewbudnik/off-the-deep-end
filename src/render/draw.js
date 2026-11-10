@@ -507,17 +507,20 @@ function zoneFrame(world, c, sh) {
 // rising shimmer; wake: a fading cold streak where it swam.
 function drawPassiveZone(ctx, world, fx) {
   if (fx.kind === "aura") { // art hook fx/scald_aura: 96 px authored at 2x, scaled so its ring sits on the real radius
-    const as = getSheet("fx/scald_aura"), sprite = as && drawSprite(ctx, "fx/scald_aura", frameAt(as, world.t), fx.x, fx.y, { scale: fx.radius / (as.frameW * SPRITE_K / 2) });
+    const as = getSheet("fx/fx_scald_aura") || getSheet("fx/scald_aura");
+    const auraName = getSheet("fx/fx_scald_aura") ? "fx/fx_scald_aura" : "fx/scald_aura";
+    const sprite = as && drawSprite(ctx, auraName, frameAt(as, world.t), fx.x, fx.y, { scale: fx.radius / (as.frameW * SPRITE_K / 2) });
     ctx.save(); ctx.setLineDash([6, 5]); ctx.lineDashOffset = -world.t * 24;
     ctx.globalAlpha = 0.14; ctx.fillStyle = fx.colour; circle(ctx, fx.x, fx.y, fx.radius); if (!sprite) ctx.fill();
     ctx.globalAlpha = 0.7; ctx.strokeStyle = fx.colour; ctx.lineWidth = 2; ctx.stroke();
     ctx.restore();
     return;
   }
-  const k = Math.max(0, fx.life / (fx.maxLife || 1)), ws = getSheet("fx/slip_wake");
+  const k = Math.max(0, fx.life / (fx.maxLife || 1)), ws = getSheet("fx/fx_slip_wake") || getSheet("fx/slip_wake");
   if (ws) { // art hook fx/slip_wake: its frames run once over the patch's life, bright to broken
+    const wakeName = getSheet("fx/fx_slip_wake") ? "fx/fx_slip_wake" : "fx/slip_wake";
     const f = Math.min(ws.frames - 1, Math.floor((1 - k) * ws.frames));
-    if (drawSprite(ctx, "fx/slip_wake", f, fx.x, fx.y, { scale: (fx.radius * 2) / (ws.frameW * SPRITE_K), alpha: 0.5 + 0.5 * k })) { ctx.globalAlpha = 1; return; }
+    if (drawSprite(ctx, wakeName, f, fx.x, fx.y, { scale: (fx.radius * 2) / (ws.frameW * SPRITE_K), alpha: 0.5 + 0.5 * k })) { ctx.globalAlpha = 1; return; }
   }
   ctx.globalAlpha = 0.45 * k; ctx.fillStyle = fx.colour; circle(ctx, fx.x, fx.y, fx.radius * (0.6 + 0.4 * k)); ctx.fill();
   ctx.globalAlpha = 1;
@@ -525,21 +528,23 @@ function drawPassiveZone(ctx, world, fx) {
 
 // Barnacle Orbit's barnacles and Deadeye Stance's lock ring, drawn over the floor and under the diver.
 function drawPassives(ctx, world) {
-  const os = getSheet("fx/barnacle_orbiter"), hs = getSheet("fx/barnacle_hit");
+  const os = getSheet("fx/fx_barnacle_orbit") || getSheet("fx/barnacle_orbiter"), hs = getSheet("fx/barnacle_hit");
   if (hs) for (const e of world.enemies) { // a shell-chip burst on each foe a barnacle just struck
     const age = world.t - (e.orbitHitT ?? -Infinity);
     if (age >= 0 && age < hs.frames / hs.fps) drawSprite(ctx, "fx/barnacle_hit", frameAt(hs, age), e.x, e.y);
   }
   for (const o of world.orbiters ?? []) {
     ctx.globalAlpha = 1;
-    if (os && drawSprite(ctx, "fx/barnacle_orbiter", frameAt(os, world.t), o.x, o.y, { scale: (ORBITER_R * 2.4) / (os.frameW * SPRITE_K) })) continue;
+    const orbName = getSheet("fx/fx_barnacle_orbit") ? "fx/fx_barnacle_orbit" : "fx/barnacle_orbiter";
+    if (os && drawSprite(ctx, orbName, frameAt(os, world.t), o.x, o.y, { scale: (ORBITER_R * 2.4) / (os.frameW * SPRITE_K) })) continue;
     ctx.fillStyle = PALETTE.ink; circle(ctx, o.x, o.y, ORBITER_R + 1.5); ctx.fill();
     ctx.fillStyle = ORBIT_COLOUR; circle(ctx, o.x, o.y, ORBITER_R); ctx.fill();
     ctx.fillStyle = PALETTE.flash; circle(ctx, o.x - 2.5, o.y - 2.5, 2.2); ctx.fill();
   }
   const p = world.player;
-  const dr = getSheet("vfx/deadeye_ready");
-  if (p && p.hp > 0 && steadyShot(world) && !(dr && drawSprite(ctx, "vfx/deadeye_ready", frameAt(dr, world.t), p.x, p.y))) { // the stance is up: a tight white ring that pulses, so stopping reads as arming
+  const dr = getSheet("fx/fx_deadeye_reticle") || getSheet("vfx/deadeye_ready");
+  const reticleName = getSheet("fx/fx_deadeye_reticle") ? "fx/fx_deadeye_reticle" : "vfx/deadeye_ready";
+  if (p && p.hp > 0 && steadyShot(world) && !(dr && drawSprite(ctx, reticleName, frameAt(dr, world.t), p.x, p.y))) { // the stance is up: a tight white ring that pulses, so stopping reads as arming
     ctx.globalAlpha = 0.6 + 0.3 * Math.sin(world.t * 14); ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 2;
     circle(ctx, p.x, p.y, 16); ctx.stroke();
   }
@@ -924,7 +929,7 @@ export function drawStatusMarks(ctx, world, e, r) {
     const shRup = getSheet("fx/fx_status_rupture");
     if (shRup) {
       const frac = Math.min(1, e.meters.rupture.v / (e.meters.rupture.need || 100));
-      if (frac > 0.25) {
+      if (frac > 0) { // from the first hook in (2026-11-09: barnacle rupture has to read as it builds)
         drawSprite(ctx, "fx/fx_status_rupture", frameAt(shRup, t * 2 + seed), e.x, e.y, { scale: Math.max(0.6, r / 16), alpha: 0.4 + 0.6 * frac });
       }
     }

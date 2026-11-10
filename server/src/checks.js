@@ -6,7 +6,8 @@
 // Rules, in order: time alive fits in the wall time since the ticket, plus 5 s
 // of slack (wall_time); time alive covers the floors below the one reached, 25 s for each timed floor and nothing for a boss floor
 // (6 and the endless boss tiers end when the boss dies) (too_fast); every build id is a real augment (unknown_id) at level 1-3
-// (bad_level); the levels add up to no more than the picks in result.path plus 1 (too_many_levels).
+// (bad_level); the levels add up to no more than the picks in result.path plus 1, a reel pick counting 2 since a
+// higher-tier reel gives up to one extra level (rarity is power, src/offers.js offerGain) (too_many_levels).
 import { getAugment } from '../../src/augments.js';
 import { TIER_SECONDS, isBossTier } from '../../src/waves.js';
 
@@ -38,7 +39,8 @@ export function checkRun(run, now) {
     if (!Number.isInteger(lvl) || lvl < 1 || lvl > 3) return { ok: false, reason: 'bad_level' };
     total += lvl;
   }
-  const picks = r.path.filter((p) => p && p.pick != null).length;
-  if (total > picks + 1) return { ok: false, reason: 'too_many_levels' };
+  const picks = r.path.filter((p) => p && p.pick != null);
+  const most = picks.reduce((n, p) => n + (p.source === 'reel' ? 2 : 1), 0);
+  if (total > most + 1) return { ok: false, reason: 'too_many_levels' };
   return { ok: true };
 }

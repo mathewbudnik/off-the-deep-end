@@ -47,6 +47,12 @@ export const SHOTS = {
   "fx/fx_hydro_cavitation": { life: 0.22, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 16 * u, MINT, 1.5, 1 - u); } },
   "fx/fx_shield_pop": { life: 0.25, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 20 * u, MINT, 2.5, 1 - u); } },
   "fx/fx_desperado_surge": { life: 0.33, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 20 * u, RED, 2, 1 - u); } },
+  "fx/fx_barnacle_orbit": { life: 0.40, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 6, "#61799E", 0.9); } },
+  "fx/fx_slip_wake": { life: 0.33, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 16 * u, MINT, 2, 1 - u); } },
+  "fx/fx_scald_aura": { life: 0.50, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 40 * u, "#FF8A1A", 3, 1 - u); } },
+  "fx/fx_popped_rivets": { life: 0.28, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 4 * (1 - u), "#9A96BE", 0.9); } },
+  "fx/fx_deadeye_reticle": { life: 0.40, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 12, MINT, 2, 1 - u); } },
+  "fx/fx_fizzy_burst": { life: 0.33, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 10 * u, CRYO, 0.8 * (1 - u)); } },
 };
 
 // The life of a shot: the sheet's own length once it exists (frames / fps), else the placeholder's.

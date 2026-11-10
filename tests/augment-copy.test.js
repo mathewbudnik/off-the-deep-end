@@ -84,7 +84,7 @@ test("no headline talks about the old health bar", () => {
 test("cardLine: every item shows the numbers it really uses, current→next while levelling", async () => {
   const { cardLine } = await import("../src/ui/augment-copy.js");
   assert.equal(cardLine("rage-juice", 0), "+20% damage");
-  assert.equal(cardLine("rage-juice", 1), "Lv1→Lv2: +20→32% damage");
+  assert.equal(cardLine("rage-juice", 1), "Lv1→Lv2: +20→35% damage"); // R1: exact per-level numbers (absorbed Overcharged Spleen and Wrecking Skull)
   assert.equal(cardLine("beefcake-gland", 0), "A bubble blocks one hit of any size, then regrows after 8s");
   assert.equal(cardLine("beefcake-gland", 1), "Lv1→Lv2: A bubble blocks one hit of any size, then regrows after 8→6s");
   assert.equal(cardLine("immortal-meat-pact", 0), "A killing blow starts 5s unhurt at +200% damage, +1 heart a second. 1 save per run, +1 heart");

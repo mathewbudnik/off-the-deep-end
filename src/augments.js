@@ -20,12 +20,18 @@
 //   onHit : build{status,amount} (status buildup)   onKill: spread{share}   onStatus: spray{radius,amount} expose{mult,dur}
 //   passive (every frame, combat.js tickPassives): aura{radius,dps} wake{radius,dps,dur,step} orbit{n,r,spin,dmgMult,gap} steady{still,dmgMult,pierce}
 // requires: [ids]: only offered once one of them is owned (offers.js offerable; Hades-style prerequisites).
+// One card per mechanic (docs/2026-11-09-item-rework-plan.md, slice R1): a hook may carry levels: [L1, L2, L3] overrides (counts, radii,
+// base damage) and a stat card statLevels: [L1, L2, L3]; the level factor still multiplies damage-like numbers on top (hookAt, statsAt).
+// A retired card (retired: true, mergedInto: id) stays readable for history, saves and the archive, but is never offered.
 import { levelStats } from "./progression.js";
 
 export const TIERS = ["common", "rare", "prismatic", "mythic"];
 export const MAX_HEARTS = 10;
 export const LEVEL_FACTOR = [0, 1, 1.6, 2.2];
 export const levelFactor = (lvl) => LEVEL_FACTOR[Math.min(3, Math.max(1, lvl | 0))];
+// A merged card (R1) states every number it uses at every level, so the level factor never applies to it (factorFor): its L3 is
+// exactly the absorbed card's base numbers. Stacking the factor on top made merged cards outgrow what they replaced (2026-11-09).
+export const factorFor = (card, lvl) => (card?.statLevels || card?.hooks?.some((h) => h.levels) ? 1 : levelFactor(lvl));
 
 export function baseStats() {
   return { damage: 10, fireRate: 3, crit: 0.05, critMult: 2, maxHp: 5, speed: 140, dashCd: 1.6 };
@@ -47,14 +53,15 @@ const passive = (id, n, t, i, l, hook) => A(id, n, t, i, l, "passive", { hooks: 
 
 export const AUGMENTS = [
   // ---- common ----
-  stat("rage-juice", "Rage Juice", "common", "🧃", "+20% damage", { damagePct: 0.2 }),
+  { ...stat("rage-juice", "Rage Juice", "common", "🧃", "+20% damage", { damagePct: 0.2 }), statLevels: [{ damagePct: 0.2 }, { damagePct: 0.35 }, { damagePct: 0.5 }] }, // absorbs Overcharged Spleen, Wrecking Skull: L3 is Skull's base +50%
   A("beefcake-gland", "Beefcake Gland", "common", "🥩", "A bubble blocks one hit, then regrows", "shield"), // world.js SHIELD_REGROW: §12.4
   stat("fizzy-legs", "Fizzy Legs", "common", "🫧", "Dash recharges 15% faster", { dashCdPct: 0.15 }),
-  hit("daisy-zapper", "Daisy Zapper", "common", "⚡", "Hits arc to one nearby foe", { effect: "chain", n: 1, dmgMult: 0.5 }),
-  hit("needle-nose", "Needle Nose", "common", "📍", "Shots pass through one enemy", { effect: "pierce", n: 1 }),
-  hit("boing-bullets", "Boing Bullets", "common", "🏀", "Shots bounce off walls once", { effect: "bounce", n: 1 }),
-  hit("smoldering-spit", "Smoldering Spit", "common", "🔥", "Hits set foes on fire", { effect: "burn", dps: 3, dur: 3 }),
-  kill("pocket-boom", "Pocket Boom", "common", "💣", "Kills pop a small blast", { effect: "explode", radius: 40, dmgMult: 0.6 }),
+  hit("daisy-zapper", "Daisy Zapper", "common", "⚡", "Hits arc to one nearby foe", { effect: "chain", n: 1, dmgMult: 0.5, levels: [{ n: 1, dmgMult: 0.5 }, { n: 2, dmgMult: 0.55 }, { n: 3, dmgMult: 0.6 }] }), // absorbs Chain Gang Grin
+  hit("needle-nose", "Needle Nose", "common", "📍", "Shots pass through one enemy", { effect: "pierce", n: 1, levels: [{ n: 1 }, { n: 2 }, { n: 3 }] }), // absorbs Skewer Storm
+  hit("boing-bullets", "Boing Bullets", "common", "🏀", "Shots bounce off walls once", { effect: "bounce", n: 1, levels: [{ n: 1 }, { n: 2 }, { n: 3 }] }), // absorbs Ricochet Rapture
+  hit("smoldering-spit", "Smoldering Spit", "common", "🔥", "Hits set foes on fire", { effect: "burn", dps: 3, dur: 3, levels: [{ dps: 3, dur: 3 }, { dps: 5, dur: 3.5 }, { dps: 8, dur: 4 }] }), // absorbs Pilot Light: L3 is its base burn
+  kill("pocket-boom", "Pocket Boom", "common", "💣", "Kills pop a small blast", { effect: "explode", radius: 40, dmgMult: 0.6,
+    levels: [{ radius: 40, dmgMult: 0.6 }, { radius: 70, dmgMult: 1 }, { radius: 110, dmgMult: 2 }] }), // absorbs Revenge Pinata, Volcano Burp: L3 is Volcano's base blast
   dash("skid-marks", "Skid Marks", "common", "🛞", "Dashing leaves a burning streak", { effect: "trail", dps: 15, dur: 2 }),
   scale("bloodlust-meter", "Bloodlust Meter", "common", "🩸", "+1% damage per kill", "kill", { damagePct: 0.01 }, 150),
   // Low-heart payoffs are big on purpose (Mathew, 2026-11-01): at 1-2 hearts one heavy hit ends the run.
@@ -63,7 +70,7 @@ export const AUGMENTS = [
   // Status buildup (design 2026-11-02 V2, after Elden Ring). Icons are two-letter placeholders until the art lands.
   hit("rusty-hook", "Rusty Hook", "common", "RH", "Hits build rupture", { effect: "build", status: "rupture", amount: 50 }),
   hit("toxic-drool", "Toxic Drool", "common", "TD", "Hits build toxin", { effect: "build", status: "toxin", amount: 50 }),
-  passive("scald-aura", "Scald Aura", "common", "SA", "Foes near you scald", { effect: "aura", radius: 46, dps: 14 }), // swim close, let them come to you
+  passive("scald-aura", "Scald Aura", "common", "SA", "Foes near you catch fire", { effect: "aura", radius: 70, dps: 24, linger: 1 }), // swim close, let them come to you. Buffed 2026-11-09 (Mathew: weak): 46 only reached foes already touching you
 
   // ---- rare ----
   hit("prism-splitter", "Prism Splitter", "rare", "🔱", "Hits release two weak shards", { effect: "split", n: 2, dmgMult: 0.4 }),
@@ -72,18 +79,19 @@ export const AUGMENTS = [
   hit("pilot-light", "Pilot Light", "rare", "🕯️", "Hits ignite foes for heavy damage", { effect: "burn", dps: 8, dur: 4 }),
   stat("overcharged-spleen", "Overcharged Spleen", "rare", "🧪", "+30% damage, +10% fire rate", { damagePct: 0.3, fireRatePct: 0.1 }),
   stat("cheetah-glands", "Cheetah Glands", "rare", "🐆", "+20% speed, +10% fire rate", { speedPct: 0.2, fireRatePct: 0.1 }),
-  stat("lucky-tooth", "Lucky Tooth", "rare", "🍀", "+12% crit, crits hit harder", { crit: 0.12, critMult: 0.3 }),
+  { ...stat("lucky-tooth", "Lucky Tooth", "rare", "🍀", "+12% crit, crits hit harder", { crit: 0.12, critMult: 0.3 }),
+    statLevels: [{ crit: 0.12, critMult: 0.3 }, { crit: 0.16, critMult: 0.55 }, { crit: 0.2, critMult: 0.8 }] }, // absorbs Crit Cathedral: L3 is its base
   kill("revenge-pinata", "Revenge Pinata", "rare", "🪅", "Kills burst in a big blast", { effect: "explode", radius: 70, dmgMult: 1 }),
   kill("fountain-fangs", "Fountain Fangs", "rare", "🧛", "Every 8 kills: +1 heart", { effect: "heal", every: 8 }),
   kill("mini-me-maker", "Mini-Me Maker", "rare", "🤖", "Kills may spawn a helper", { effect: "helper", n: 1, dur: 8, chance: 0.15 }),
-  dash("quake-boots", "Quake Boots", "rare", "🥾", "Dashing sends out a shockwave", { effect: "shockwave", radius: 80, dmgMult: 3 }),
+  dash("quake-boots", "Quake Boots", "rare", "🥾", "Dashing sends out a shockwave", { effect: "shockwave", radius: 80, dmgMult: 3, levels: [{ radius: 80 }, { radius: 110 }, { radius: 140 }] }), // absorbs Phase Stomp (both x3)
   scale("veterans-itch", "Veteran's Itch", "rare", "🎖️", "+10% damage per tier survived", "tier", { damagePct: 0.1 }, 6),
   cond("glass-cannon-heart", "Glass Cannon Heart", "rare", "🔮", "+25% damage at full health", "hpFull", 1, { damagePct: 0.25 }),
 
   dash("barnacle-boots", "Barnacle Boots", "rare", "BB", "Dashing through foes builds rupture", { effect: "dashRupture", amount: 60 }),
   { ...kill("plague-pustule", "Plague Pustule", "rare", "PP", "Kills pass their buildup on", { effect: "spread", share: 0.6 }), requires: ["rusty-hook", "toxic-drool"] },
   passive("slip-wake", "Slip Wake", "rare", "SW", "Your swim path stings foes", { effect: "wake", radius: 16, dps: 16, dur: 1.6, step: 18 }), // circle them
-  passive("barnacle-orbit", "Barnacle Orbit", "rare", "BO", "Two barnacles circle you", { effect: "orbit", n: 2, r: 50, spin: 3.4, dmgMult: 1, gap: 0.45 }), // weave through packs
+  passive("barnacle-orbit", "Barnacle Orbit", "rare", "BO", "Barnacles circle you, build rupture", { effect: "orbit", n: 3, r: 56, spin: 3.4, dmgMult: 1.4, gap: 0.3, rupture: 25 }), // weave through packs. Buffed 2026-11-09 (Mathew: weak): was 2 small barnacles, x1, every 0.45 s
   { ...onStatus("popped-rivets", "Popped Rivets", "rare", "PR", "Ruptures fling rivets into nearby foes", { effect: "spray", radius: 60, amount: 40 }), requires: ["rusty-hook"] },
 
   // ---- prismatic ----
@@ -122,7 +130,22 @@ export const AUGMENTS = [
     { stats: { maxHp: 1 }, frenzy: { dur: 5, regenEvery: 1, mods: { damagePct: 2, fireRatePct: 0.5 } } }),
 ];
 
+// Retired by slice R1: each folded into the card that now grows through its numbers (null: retired outright, as split shots go
+// against the one-gun direction). Skid Marks and Last Gasp Glory retire in R2 and R4, once their replacements exist.
+export const MERGED_INTO = {
+  "chain-gang-grin": "daisy-zapper", "skewer-storm": "needle-nose", "ricochet-rapture": "boing-bullets", "pilot-light": "smoldering-spit",
+  "revenge-pinata": "pocket-boom", "volcano-burp": "pocket-boom", "phase-stomp": "quake-boots",
+  "overcharged-spleen": "rage-juice", "wrecking-skull": "rage-juice", "crit-cathedral": "lucky-tooth",
+  "kill-spree-fever": "bloodlust-meter", "level-up-lunacy": "bloodlust-meter", "veterans-itch": "bloodlust-meter", "prism-splitter": null,
+};
+for (const a of AUGMENTS) if (a.id in MERGED_INTO) Object.assign(a, { retired: true, mergedInto: MERGED_INTO[a.id] });
+
 const BY_ID = new Map(AUGMENTS.map((a) => [a.id, a]));
+const lvlIndex = (lvl) => Math.min(3, Math.max(1, lvl | 0)) - 1;
+// A hook's numbers at a level: its levels[] override (counts, radii, base damage), else the hook as written.
+export const hookAt = (h, lvl) => (h.levels ? { ...h, ...h.levels[lvlIndex(lvl)] } : h);
+// A card's stat mods at a level, before the level factor: statLevels[] if it has them, else its stats.
+export const statsAt = (a, lvl) => (a.statLevels ? a.statLevels[lvlIndex(lvl)] : a.stats);
 export const getAugment = (id) => BY_ID.get(id);
 
 const KEYS = ["damagePct", "fireRatePct", "crit", "critMult", "maxHp", "speedPct", "dashCdPct"];
@@ -141,8 +164,8 @@ export function buildStats(owned, playerLevel, ctx = {}) {
   for (const [id, lvl] of owned) {
     const a = BY_ID.get(id);
     if (!a) continue;
-    const f = levelFactor(lvl);
-    add(a.stats, f);
+    const f = factorFor(a, lvl);
+    add(statsAt(a, lvl), f);
     if (a.kind === "conditional") {
       if (a.when === "heartsAtMost" ? hearts <= a.value : hpFrac >= 1) add(a.mods, f);
     } else if (a.kind === "scaling") {
