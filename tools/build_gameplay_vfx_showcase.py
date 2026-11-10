@@ -238,6 +238,78 @@ ITEMS = [
                 "fw": 32, "fh": 32, "n": 4
             },
         ]
+    },
+    {
+        "category": "BATCH 4: MISSING ITEMS IN-GAME COMBAT SUITE & APPLIED ASSETS",
+        "color": (255, 64, 88, 255),
+        "entries": [
+            {
+                "name": "Rusty Hook - Barbed Harpoon Dart",
+                "sub": "Heavy rusted-iron harpoon dart with jagged flukes & arterial wake (24x10, 2 frames @ 16 fps)",
+                "file": "hero/shot_hook.png",
+                "fw": 24, "fh": 10, "n": 2
+            },
+            {
+                "name": "Rusty Hook - Arterial Rupture Laceration Strike",
+                "sub": "Twin kinetic hook gouges tearing flesh with arterial spalls (32x32, 4 frames @ 18 fps)",
+                "file": "fx/fx_hook_impact.png",
+                "fw": 32, "fh": 32, "n": 4
+            },
+            {
+                "name": "Toxic Drool - Viscous Venom Globule Dart",
+                "sub": "Bubbling radioactive emerald venom teardrop with viscous droplet wake (18x8, 2 frames @ 14 fps)",
+                "file": "hero/shot_drool.png",
+                "fw": 18, "fh": 8, "n": 2
+            },
+            {
+                "name": "Toxic Drool - Acidic Caustic Pool",
+                "sub": "Spreading boiling pool of caustic digestive acid (48x48, 6 frames @ 10 fps)",
+                "file": "fx/fx_toxic_drool.png",
+                "fw": 48, "fh": 48, "n": 6
+            },
+            {
+                "name": "Smoldering Spit - Incandescent Fire Dart",
+                "sub": "Blazing plasma spitfire bullet with solar corona & trailing embers (20x8, 2 frames @ 16 fps)",
+                "file": "hero/shot_spit.png",
+                "fw": 20, "fh": 8, "n": 2
+            },
+            {
+                "name": "Smoldering Spit - Incendiary Plasma Splash",
+                "sub": "Thermal plasma impact burst with splashing incendiary fire droplets (32x32, 4 frames @ 18 fps)",
+                "file": "fx/fx_spit_impact.png",
+                "fw": 32, "fh": 32, "n": 4
+            },
+            {
+                "name": "Frostbite Fang - Razor Cryo Icicle Dart",
+                "sub": "Faceted crystalline diamond-cut dart with sub-zero vapor trail (20x8, 2 frames @ 14 fps)",
+                "file": "hero/shot_frost.png",
+                "fw": 20, "fh": 8, "n": 2
+            },
+            {
+                "name": "Frostbite Fang - Crystalline Hoarfrost Shatter",
+                "sub": "Radiating razor cryo needle shards bursting radially on hit (32x32, 4 frames @ 18 fps)",
+                "file": "fx/fx_frost_impact.png",
+                "fw": 32, "fh": 32, "n": 4
+            },
+            {
+                "name": "Boing Bullets - Kinetic Rebounding Slug",
+                "sub": "Domed brass sabot projectile with cavitation rebound halo (16x8, 2 frames @ 14 fps)",
+                "file": "hero/shot_bounce.png",
+                "fw": 16, "fh": 8, "n": 2
+            },
+            {
+                "name": "Barnacle Boots - Scraping Rupture Gash",
+                "sub": "Calcified hull-scraping razor barnacle gash tearing through enemies (48x48, 4 frames @ 15 fps)",
+                "file": "fx/fx_barnacle_scrape.png",
+                "fw": 48, "fh": 48, "n": 4
+            },
+            {
+                "name": "Plague Pustule - Contagion Spore Detonation",
+                "sub": "Rupturing pustule cloud violently spreading status to nearby foes (48x48, 6 frames @ 12 fps)",
+                "file": "fx/fx_plague_burst.png",
+                "fw": 48, "fh": 48, "n": 6
+            },
+        ]
     }
 ]
 
@@ -263,7 +335,7 @@ def main():
     
     # Header Banner
     draw.rectangle([pad_x, 18, canvas_w - pad_x, 74], fill=PANEL_BG, outline=PANEL_BORDER, width=2)
-    draw.text((pad_x + 16, 26), "DAILY LAB // IN-WORLD COMBAT VFX MASTER SUITE (BATCHES 1, 2 & 3)", fill=ACCENT_MINT)
+    draw.text((pad_x + 16, 26), "DAILY LAB // IN-WORLD COMBAT VFX MASTER SUITE (BATCHES 1, 2, 3 & 4 COMPLETE)", fill=ACCENT_MINT)
     draw.text((pad_x + 16, 48), "Authentic 16-Bit Gameplay & Movement Combat VFX // 24-Color Cassette-Futurist Palette // 100% Binary Alpha", fill=TEXT_SUB)
     
     curr_y = 96

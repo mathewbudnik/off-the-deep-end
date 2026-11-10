@@ -2674,7 +2674,14 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
     if (q.spec?.weaponId === "plasma-pistol" && getSheet("hero/shot_plasma_pistol")) spriteName = "hero/shot_plasma_pistol";
     else if (q.spec?.weaponId === "plasma-rifle" && getSheet("hero/shot_plasma_rifle")) spriteName = "hero/shot_plasma_rifle";
     else if (q.spec?.weaponId === "trench-shotgun" && getSheet("hero/shot_trench_shotgun")) spriteName = "hero/shot_trench_shotgun";
-    if (q.spec?.pierce > 0 && getSheet("hero/shot_pierce")) spriteName = "hero/shot_pierce";
+    const dartAugs = [];
+    if (world.owned?.has("rusty-hook") && getSheet("hero/shot_hook")) dartAugs.push("hero/shot_hook");
+    if (world.owned?.has("toxic-drool") && getSheet("hero/shot_drool")) dartAugs.push("hero/shot_drool");
+    if (world.owned?.has("smoldering-spit") && getSheet("hero/shot_spit")) dartAugs.push("hero/shot_spit");
+    if (world.owned?.has("frostbite-fang") && getSheet("hero/shot_frost")) dartAugs.push("hero/shot_frost");
+    if ((q.spec?.bounce > 0 || world.owned?.has("boing-bullets")) && getSheet("hero/shot_bounce")) dartAugs.push("hero/shot_bounce");
+    if (q.spec?.pierce > 0 && getSheet("hero/shot_pierce")) dartAugs.push("hero/shot_pierce");
+    if (dartAugs.length) spriteName = dartAugs[(q.n ?? 0) % dartAugs.length];
     if (q.spec?.body === "shard" && getSheet("hero/shot_shard")) spriteName = "hero/shot_shard";
     if (q.spec?.heavy && getSheet("hero/shot_heavy")) spriteName = "hero/shot_heavy"; // Deadeye Stance's slug
     const sheet = getSheet(spriteName);

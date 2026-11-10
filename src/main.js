@@ -49,7 +49,7 @@ import { podPos } from "./pods.js";
 import { boltWindow } from "./shots.js";
 import { hash, mulberry } from "./rng.js";
 import { freezeForFrame, shakeFor, critShakeFor, shakeOffset, podFeel, shotKickFor } from "./render/feel.js";
-import { createMusic, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playLayerBreak, playPodWarn, playPodLand, playGrateThud, playGrateBurst, playShoot, playPropBreak, playWord, soundCues, playCue } from "./audio.js";
+import { createMusic, musicTrack, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playLayerBreak, playPodWarn, playPodLand, playGrateThud, playGrateBurst, playShoot, playPropBreak, playWord, soundCues, playCue } from "./audio.js";
 
 const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -237,6 +237,7 @@ let archiveTab = "reactions";
 let labView = practice || tutorial ? null : !lab.getProfile().onboarded && game.state === "briefing" ? "intake" : game.state === "briefing" || game.state === "locked" ? "home" : null;
 function sync() {
   music.setState(game.state);
+  music.setTrack(musicTrack(game.state, game.world));
   const want = labView ?? game.state;
   if (want === shown) return;
   if ((want === "home" || game.state === "briefing" || game.state === "lab") && !assetsReady) return;
@@ -318,6 +319,7 @@ function sync() {
       incDispensaryViews();
       game.takeReel(id);
       flashHero();
+      playCue("pick");
       sync();
     });
   } else if (shown === "pick") {
@@ -342,6 +344,7 @@ function sync() {
       incDispensaryViews();
       game.takePick(id);
       flashHero();
+      playCue("pick");
       sync();
     });
   } else if (shown === "reward") {
@@ -515,6 +518,7 @@ function frame(dt) {
   music.update(dt);
   const w = game.world;
   if (!w) return;
+  music.setTrack(musicTrack(game.state, w)); // a boss arriving or reaching its last layer changes the track mid-fight
   if (fxFor !== w) {
     freeze = { until: 0, lastAt: -1 };
     shake = null; lastHurtT = w.lastHurtT; lastCritShakeAt = -Infinity; lastShotN = w.shotN;

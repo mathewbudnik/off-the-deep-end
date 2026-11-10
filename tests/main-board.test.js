@@ -30,7 +30,7 @@ const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((r) =
 
 let instance = 0;
 async function boot(t, { boardUrl = "https://board.test", client = stubClient(), session = new Map(), blockSession = false, stored = {} } = {}) {
-  const state = { client, made: 0, music: { muted: false, setState() {}, update() {} } };
+  const state = { client, made: 0, music: { muted: false, setState() {}, setTrack() {}, update() {} } };
   const cv = new Element(), ui = new Element(), win = new EventTarget();
   Object.assign(win, { innerWidth: 360, innerHeight: 640, devicePixelRatio: 1 });
   const saved = new Map([["dailylab:profile", JSON.stringify({ subject: "0427", signature: null, onboarded: true, coached: true })], ...Object.entries(stored)]);
@@ -64,6 +64,7 @@ async function boot(t, { boardUrl = "https://board.test", client = stubClient(),
     [url("audio.js"), `export function createMusic() { return globalThis.__mainBoard.music; }
       ${["playHit", "playKill", "playCrit", "playHurt", "playBoom", "playStamp", "duck", "playReelTick", "playReelLock", "playDash", "playLayerBreak", "playPodWarn",
     "playPodLand", "playGrateThud", "playGrateBurst", "playShoot", "playPropBreak", "playWord", "playCue"].map((n) => `export const ${n} = () => {};`).join("\n")}
+      export const musicTrack = () => "audio/theme.m4a";
       export const soundCues = () => [];`],
     [url("render/draw.js"), `export * from ${JSON.stringify(url("render/draw.js?real"))};
       export function draw() {}
