@@ -156,3 +156,12 @@ test("a DoT number outlives a hit number, so a slow burn still reads", () => {
   pool.update(1.0);
   assert.deepEqual(pool.items.map((it) => it.targetId), [1]);
 });
+
+test("a rupture burst floats in rupture red with a RUPTURE tag", () => {
+  const pool = new NumberPool(mulberry(1));
+  pool.spawn({ targetId: 1, amount: 40, crit: false, source: "rupture", x: 5, y: 5, element: "kinetic" });
+  pool.update(0.5);
+  const r = recCtx(); pool.draw(r.ctx);
+  assert.deepEqual(r.fills.find(([t]) => t === "40"), ["40", PALETTE.status.rupture]);
+  assert.ok(r.fills.some(([t]) => t === "RUPTURE"));
+});

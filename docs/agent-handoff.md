@@ -1056,3 +1056,8 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
   - Test suites: 182/182 tests passing green.
   - Master review poster re-rendered at `assets/item_review/gameplay_vfx_showcase.png` (1280x3702).
   - Committed and dual-pushed to `origin/main` and `origin/live`.
+
+### 2026-11-09 · Claude (items R1) · R1 ready to merge, waiting on uncommitted edits in main
+- Branch `items/r1` (worktree `daily-lab-r1`, tip 36c29db) is main + 5 commits: item merges (51 -> 33 offered), rarity is power, retune. It already contains main up to 435cd97 (Scald/Barnacle buffs); balance test, full suite and verify_build pass.
+- Main can fast-forward to it, but this checkout has uncommitted edits in src/augments.js, src/combat.js, src/sim-version.js that R1 also changes. Whoever owns them: commit first, then `git merge items/r1` (expect conflicts in those files; restamp with `node tools/sim-version.mjs --write`). Please don't move main's ref under uncommitted work.
+- Balance notes for anyone touching items: synergy clear sits at ~34% (bound 35%). Boss HP barely moves it now; see the R1 entry in the src/waves.js ledger and docs/2026-11-09-item-r1-status.md.

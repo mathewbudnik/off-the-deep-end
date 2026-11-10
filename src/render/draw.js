@@ -924,7 +924,7 @@ export function drawStatusMarks(ctx, world, e, r) {
     const shRup = getSheet("fx/fx_status_rupture");
     if (shRup) {
       const frac = Math.min(1, e.meters.rupture.v / (e.meters.rupture.need || 100));
-      if (frac > 0.25) {
+      if (frac > 0) { // from the first hook in (2026-11-09: barnacle rupture has to read as it builds)
         drawSprite(ctx, "fx/fx_status_rupture", frameAt(shRup, t * 2 + seed), e.x, e.y, { scale: Math.max(0.6, r / 16), alpha: 0.4 + 0.6 * frac });
       }
     }

@@ -545,7 +545,10 @@ export function tickPassives(world, dt) {
     if (h.effect === "aura") {
       aura = world.effects.find((fx) => fx.kind === "aura");
       if (!aura) world.effects.push(aura = { kind: "aura", radius: h.radius, acc: 0, source: "augment", element: elementOf(id), colour: AURA_COLOUR });
-      aura.x = p.x; aura.y = p.y; aura.life = 1; aura.dps = perDamage(world, h.dps * f);
+      aura.x = p.x; aura.y = p.y; aura.life = 1; aura.dps = 0; // drawn only: the ring sets foes on fire instead (below)
+      // Foes in the ring catch fire and keep burning for h.linger s after leaving it (Mathew 2026-11-09: you have to see the
+      // scald working): they wear flames and float a rolling burn number, which a zone's plain damage never did.
+      for (const e of nearby(world, p.x, p.y, h.radius)) applyBurn(e, perDamage(world, h.dps * f), h.linger, { source: "augment", element: elementOf(id) });
     } else if (h.effect === "wake" && swimming) {
       const last = world.wakeAt ?? { x: Infinity, y: Infinity };
       if (M.hypot(p.x - last.x, p.y - last.y) < h.step) continue;
@@ -559,6 +562,7 @@ export function tickPassives(world, dt) {
           if (world.t - (e.orbitHitT ?? -Infinity) < h.gap) continue;
           e.orbitHitT = world.t;
           applyDamage(world, e, (world.stats?.damage ?? BASE_DAMAGE) * h.dmgMult * f, { source: "augment", element: elementOf(id) });
+          if (h.rupture) buildStatus(world, e, "rupture", h.rupture * f); // barnacles hook in: a foe that keeps touching them bursts
         }
       }
     }
