@@ -8,7 +8,8 @@ const { webModel } = await import("../src/ui/web.js");
 
 const R = REACTIONS[0];
 const [A, B] = R.needs;
-const other = Object.keys(AUGMENT_ELEMENT_MAP).find((id) => !R.needs.includes(id) && AUGMENT_ELEMENT_MAP[id] !== "kinetic");
+const other = Object.keys(AUGMENT_ELEMENT_MAP).find((id) => !R.needs.includes(id) && AUGMENT_ELEMENT_MAP[id] !== "kinetic"
+  && !REACTIONS.some((r) => r.needs.includes(id) && (r.needs.includes(A) || r.needs.includes(B)))); // no reaction with A or B
 const base = { key: "2026-01-05", build: [], tierReached: 3, cleared: false, reactions: [] };
 const entry = (offers, pick, source = "draft") => ({ source, offers, pick });
 
@@ -37,6 +38,15 @@ test("found reactions are named links; near misses are unnamed", () => {
   assert.equal(nl.length, 1);
   assert.equal(nl[0].name, undefined);
   assert.equal(near.links.filter((l) => l.kind === "reaction").length, 0);
+});
+
+test("an L3 upgrade shares its base's line: one near miss per pair, and the upgrade's name replaces the base's once found", () => {
+  const up = REACTIONS.find((r) => r.supersedes), old = REACTIONS.find((r) => r.id === up.supersedes);
+  const [x, y] = up.needs;
+  const near = webModel({ ...base, path: [entry([x, y], x)] });
+  assert.equal(near.links.filter((l) => l.kind === "nearMiss").length, 1);
+  const both = webModel({ ...base, reactions: [old.name, up.name], path: [entry([x], x), entry([y], y)] });
+  assert.deepEqual(both.links.filter((l) => l.kind === "reaction").map((l) => l.name), [up.name]);
 });
 
 test("undiscovered reactions never appear by name anywhere in the model", () => {

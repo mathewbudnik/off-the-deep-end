@@ -14,14 +14,19 @@ test("at least 15 reactions, each needing two distinct real augments", () => {
   }
 });
 
-test("ids unique, no two reactions share a pair", () => {
+test("ids unique, no two reactions share a pair (an L3 upgrade shares only the pair of the reaction it supersedes)", () => {
   assert.equal(new Set(REACTIONS.map((r) => r.id)).size, REACTIONS.length);
-  assert.equal(new Set(REACTIONS.map(pairKey)).size, REACTIONS.length);
+  const base = REACTIONS.filter((r) => !r.supersedes);
+  assert.equal(new Set(base.map(pairKey)).size, base.length);
+  for (const r of REACTIONS.filter((x) => x.supersedes)) {
+    const old = REACTIONS.find((x) => x.id === r.supersedes);
+    assert.ok(old && pairKey(old) === pairKey(r) && r.minLevel === 3, r.id);
+  }
 });
 
-test("every augment is in at most 3 reactions", () => {
+test("every augment is in at most 3 reactions (an L3 upgrade counts with its base)", () => {
   const count = new Map();
-  for (const r of REACTIONS) for (const id of r.needs) count.set(id, (count.get(id) || 0) + 1);
+  for (const r of REACTIONS.filter((x) => !x.supersedes)) for (const id of r.needs) count.set(id, (count.get(id) || 0) + 1);
   for (const [id, n] of count) assert.ok(n <= 3, `${id} appears in ${n}`);
 });
 
@@ -54,7 +59,9 @@ test("activeReactions returns exactly those with both augments owned", () => {
   assert.ok(got.includes(REACTIONS[0]));
   assert.ok(got.every((r) => r.needs.every((id) => id === a || id === b)));
   const all = new Map(AUGMENTS.map((x) => [x.id, 1]));
-  assert.equal(activeReactions(all).length, REACTIONS.length);
+  assert.equal(activeReactions(all).length, REACTIONS.filter((r) => !r.minLevel || r.minLevel <= 1).length);
+  const maxed = new Map(AUGMENTS.map((x) => [x.id, 3])); // every upgrade on, each replacing its base
+  assert.equal(activeReactions(maxed).length, REACTIONS.length - REACTIONS.filter((r) => r.supersedes).length);
 });
 
 test("reachableReactions counts reactions contained in an id set", () => {

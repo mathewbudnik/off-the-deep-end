@@ -27,7 +27,7 @@ export const REACTIONS = [
     { on: "onDash", effect: "firestorm", radius: 80, dmgMult: 3, dps: 10, dur: 3, colour: "#ff5a36" }),
   R("shish-kebab", "SHISH KEBAB", "needle-nose", "smoldering-spit",
     { on: "onHit", effect: "firestorm", radius: 55, dmgMult: 3, dps: 8, dur: 3, chance: 0.2, colour: "#ff8c42" }),
-  R("blood-bloom", "BLOOD BLOOM", "fountain-fangs", "pocket-boom",
+  R("blood-bloom", "BLOOD BLOOM", "fountain-fangs", "mini-me-maker", // R1: rehomed off Pocket Boom (max 3 reactions per card)
     { on: "onKill", effect: "lifeNova", radius: 80, dmgMult: 3.5, heal: 4, chance: 0.3, colour: "#ff4d6d" }),
   R("sugar-rush", "SUGAR RUSH", "rage-juice", "bullet-hose-gland", // R1: Overcharged Spleen folded into Rage Juice
     { on: "onHit", effect: "burst", n: 6, dmgMult: 1.5, chance: 0.2, colour: "#ffd166" }),
@@ -60,13 +60,13 @@ export const REACTIONS = [
     { on: "onKill", effect: "nova", radius: 160, dmgMult: 6, chance: 0.4, colour: "#ff5a1f" }), minLevel: 3, supersedes: "pinball-blast" },
   { ...R("perfect-storm", "PERFECT STORM", "lucky-tooth", "needle-nose",
     { on: "onHit", effect: "beam", length: 420, dmgMult: 6, chance: 0.15, colour: "#ffe9b8" }), minLevel: 3, supersedes: "dead-eye" },
-  R("last-stand", "LAST STAND", "last-gasp-glory", "quake-boots",
+  R("last-stand", "LAST STAND", "last-gasp-glory", "rewind-rift", // R1: rehomed off Quake Boots (max 3 per card)
     { on: "onDash", effect: "nova", radius: 180, dmgMult: 7, colour: "#ff2d2d" }),
 
   // ---- mythics ----
   R("absolute-zero", "ABSOLUTE ZERO", "frostbite-fang", "black-hole-burps",
     { on: "onKill", effect: "singularity", radius: 90, dur: 3, dps: 35, chance: 0.25, colour: "#c084fc" }),
-  R("event-horizon", "EVENT HORIZON", "black-hole-burps", "pocket-boom",
+  R("event-horizon", "EVENT HORIZON", "black-hole-burps", "bloodrush", // R1: rehomed off Pocket Boom (max 3 per card)
     { on: "onKill", effect: "singularity", radius: 110, dur: 3, dps: 45, chance: 0.2, colour: "#a855f7" }),
   { ...R("eclipse", "ECLIPSE", "shadow-legion", "quake-boots",
     { on: "onDash", effect: "nova", radius: 220, dmgMult: 9, colour: "#b983ff" }), minLevel: 3, supersedes: "phantom-quake" },

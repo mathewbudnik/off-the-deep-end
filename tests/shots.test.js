@@ -58,19 +58,22 @@ test("physical behaviors stack additively and commutatively with deterministic s
   assert.ok(Object.isFrozen(a.sources));
 });
 
-test("levels preserve counts, scale physical damage, and intensify the existing visual", () => {
-  for (const id of ["needle-nose", "boing-bullets", "prism-splitter"]) {
-    const one = composeShotSpec(owned([id, 1])), two = composeShotSpec(owned([id, 2])), three = composeShotSpec(owned([id, 3]));
-    assert.equal(two.secondaryDamageMult, 4);
-    assert.equal(three.secondaryDamageMult, 5.5);
-    assert.equal(two.secondaryDamageMult / one.secondaryDamageMult, 1.6);
-    assert.equal(three.secondaryDamageMult / one.secondaryDamageMult, 2.2);
-    assert.equal(two.pierce, one.pierce);
-    assert.equal(two.bounce, one.bounce);
-    assert.equal(two.split, one.split);
+test("R1 levels: needle-nose and boing-bullets add a pierce/bounce per level at the same damage; the visual still intensifies", () => {
+  for (const [id, k] of [["needle-nose", "pierce"], ["boing-bullets", "bounce"]]) {
+    const [one, two, three] = [1, 2, 3].map((l) => composeShotSpec(owned([id, l])));
+    assert.deepEqual([one[k], two[k], three[k]], [1, 2, 3]);
+    assert.equal(two.secondaryDamageMult, one.secondaryDamageMult);
+    assert.equal(three.secondaryDamageMult, one.secondaryDamageMult);
     assert.ok(two.visual.scale > one.visual.scale && three.visual.scale > two.visual.scale);
   }
-  assert.equal(composeShotSpec(owned(["prism-splitter", 2])).splitDamageMult, 0.6400000000000001);
+});
+
+test("retired prism-splitter keeps its factor levels (old runs still replay)", () => {
+  const [one, two, three] = [1, 2, 3].map((l) => composeShotSpec(owned(["prism-splitter", l])));
+  assert.equal(two.split, one.split);
+  assert.equal(two.secondaryDamageMult / one.secondaryDamageMult, 1.6);
+  assert.equal(three.secondaryDamageMult / one.secondaryDamageMult, 2.2);
+  assert.equal(two.splitDamageMult, 0.6400000000000001);
 });
 
 test("every existing augment pair at levels 1-3 composes finitely and deterministically", () => {
@@ -158,13 +161,13 @@ test("pierce plus split remains bounded and children never split again", () => {
 });
 
 for (const id of ["needle-nose", "boing-bullets"]) {
-  test(`${id}: physical level 2 deals more total damage than level 1`, () => {
+  test(`${id}: each level reaches one more foe in a line`, () => {
     const total = (level) => {
-      const w = projectileWorld(owned([id, level]), [enemy(1, 100, 100), enemy(2, 110, 170), enemy(3, 170, 110)]);
+      const w = projectileWorld(owned([id, level]), [enemy(1, 100, 100), enemy(2, 160, 100), enemy(3, 220, 100), enemy(4, 280, 100)]);
       launch(w, 0.5);
       return w.events.damage.reduce((sum, e) => sum + e.amount, 0);
     };
-    assert.ok(total(2) > total(1));
+    assert.ok(total(3) > total(2) && total(2) > total(1));
   });
 }
 

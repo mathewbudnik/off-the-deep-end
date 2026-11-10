@@ -48,7 +48,7 @@ import { cancelLens, tickLens } from "./lens.js";
 import { cancelEndlessBosses, tickEndlessBosses } from "./endless_boss_attacks.js";
 import { bossForDay, createBoss, mutationForDay, tickBoss } from "./bosses.js";
 import { SPECIMEN_HP, specimenLayer, specimenOrdinals } from "./specimens.js";
-import { ENEMY_TYPES, FINAL_TIER, OPENING_PACK, SPECIALS, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
+import { ENDLESS_GRACE_SECONDS, FINAL_GRACE_SECONDS, ENEMY_TYPES, FINAL_TIER, OPENING_PACK, SPECIALS, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
 import * as M from "./dmath.js";
 
 export const ARENA = { w: 450, h: 800 };
@@ -239,7 +239,7 @@ export function spawnPoint(world, edge, along, margin) {
   return { x, y };
 }
 
-const BOSS_HP_MULT = 4.9; // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 170-210 s
+const BOSS_HP_MULT = 6.2; // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 170-210 s
 
 // The strain of the next boss: the day's (bossForDay) on a daily run, the endless cycle of all seven after it.
 const ENDLESS_STRAINS = ["sentinel", "hive_mother", "prism_core", "dread_maw", "pyroclast", "vector", "rime_stalker"];
@@ -267,11 +267,11 @@ export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) 
 function spawnWave(world, dt) {
   const plan = world.plan, mix = plan.mix;
   const press = world.endless ? endlessPressure(world.endlessT) : { mult: 1, capBonus: 0, speedMult: 1 };
-  const esc = (isBossTier(world.tier) ? finalEscalation(world.tierT) : 1) * press.mult; // boss-tier time backstop
+  const esc = (isBossTier(world.tier) ? finalEscalation(world.tierT, world.endless ? ENDLESS_GRACE_SECONDS : FINAL_GRACE_SECONDS) : 1) * press.mult; // boss-tier time backstop
   world.cap = plan.cap + press.capBonus;
   // The stall backstop on a boss floor: the boss itself enrages and runs the diver down (the adds there are only a trickle).
   // Its own factor (e.enrage), so it stacks with the layer-break speed-up in speedMult instead of replacing it.
-  if (isBossTier(world.tier)) for (const e of world.enemies) if (e.type === "boss") e.enrage = Math.min(BOSS_ENRAGE_MAX, finalEscalation(world.tierT));
+  if (isBossTier(world.tier)) for (const e of world.enemies) if (e.type === "boss") e.enrage = Math.min(BOSS_ENRAGE_MAX, finalEscalation(world.tierT, world.endless ? ENDLESS_GRACE_SECONDS : FINAL_GRACE_SECONDS));
   world.spawnAcc += plan.spawnRate(world.tierT) * dt;
   while (world.spawnAcc >= 1) {
     world.spawnAcc -= 1;
