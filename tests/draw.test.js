@@ -389,9 +389,17 @@ test("the boss bar stays clear of the right 48 HUD units reserved for the mute b
   const w = make(), c = fakeCtx();
   spawnEnemy(w, "boss", 1, 1);
   draw(c, w, computeView(360, 640), null, null, null, { x: 200, y: 300 });
-  const bars = c.rec.rects.filter((r) => r.kind === "fill" && r.h === 8 && r.y === 58);
+  const bars = c.rec.rects.filter((r) => r.kind === "fill" && r.h === 8 && r.y === 66);
   assert.ok(bars.length >= 3);
   assert.ok(bars.every((r) => r.x + r.w <= 360 - 48 + 1e-9), JSON.stringify(bars));
+});
+
+test("the boss layer tiles sit below the FX and mute buttons (their bottom is ~49 units down)", () => {
+  const w = make(), c = fakeCtx();
+  draw(c, w, computeView(390, 844), null, null, null, { x: 200, y: 300 });
+  const tiles = c.rec.rects.filter((r) => r.kind === "fill" && r.w === 40 && r.h === 12);
+  assert.equal(tiles.length, 3);
+  assert.ok(tiles.every((r) => r.y >= 49), JSON.stringify(tiles));
 });
 
 test("heartSlots fills hp hearts of maxHp and never draws more than 10", () => {

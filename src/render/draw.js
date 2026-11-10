@@ -1371,13 +1371,13 @@ function drawCueCard(ctx, world, view) {
       // Depth vibration & station pressure shudder on deeper tiers
       const rumble = world.tier >= 3 ? Math.sin(world.t * 38) * ((world.tier - 2) * 0.75) : 0;
       
-      // 1. Destination Sector Header Bar
+      // 1. Destination Sector Header: the sector on one line, its depth under it, each shrunk to the card's width
       ctx.save();
-      ctx.font = font(13);
-      ctx.textAlign = "left"; ctx.textBaseline = "middle";
-      outlined(ctx, `DESCENDING: ${sec.name}`, cardX, cardY - 24, PALETTE.loot.rare, 13);
-      ctx.textAlign = "right";
-      outlined(ctx, sec.depth, cardX + cardW, cardY - 24, sec.col, 13);
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      const fitPx = (text, px) => { ctx.font = font(px); while (px > 8 && ctx.measureText(text).width > cardW + 8) ctx.font = font(--px); return px; };
+      const head = `DESCENDING: ${sec.name}`, headPx = fitPx(head, 13);
+      outlined(ctx, head, HUD_W / 2, cardY - 30, PALETTE.loot.rare, headPx);
+      outlined(ctx, sec.depth, HUD_W / 2, cardY - 14, sec.col, fitPx(sec.depth, 13));
       ctx.restore();
 
       // 2. Heavy Industrial Monitor Frame
@@ -1500,10 +1500,11 @@ function drawCueCard(ctx, world, view) {
 
       const statusA = (world.tier >= 3 && Math.sin(world.t * 8) > 0) ? 0.6 : 1.0;
       ctx.save();
-      ctx.font = font(11);
+      let statusPx = 11; ctx.font = font(statusPx);
+      while (statusPx > 7 && ctx.measureText(sec.status).width > cardW) ctx.font = font(--statusPx); // the longest status fits inside the footer bar
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.globalAlpha = statusA;
-      outlined(ctx, sec.status, cardX + cardW / 2 + rumble, cardY + cardH + 19, sec.col, 11);
+      outlined(ctx, sec.status, cardX + cardW / 2 + rumble, cardY + cardH + 19, sec.col, statusPx);
       ctx.restore();
 
       ctx.restore(); // end card
@@ -2367,7 +2368,7 @@ export function layerTiles(world) {
     return { layer, label: tone ? layer.toUpperCase() : "?", tone };
   });
 }
-const TILE_W = 40, TILE_H = 12, TILE_GAP = 3, TILE_Y = 27; // right of the hearts, below the centred clock
+const TILE_W = 40, TILE_H = 12, TILE_GAP = 3, TILE_Y = 50; // top right, below the FX and mute buttons (their bottom is ~49 css px: 12 + 34 + shadow)
 
 function drawLayerTiles(ctx, world) {
   const tiles = layerTiles(world);
@@ -2478,13 +2479,15 @@ function drawBreakShards(ctx, world) {
   ctx.restore();
 }
 
+const BOSS_BAR_Y = TILE_Y + TILE_H + 4; // the boss bar runs under the layer tiles
+
 // The layer now showing flashes under the boss bar, three blinks in its colour.
 function drawBreakName(ctx, world) {
   const bb = breakBeat(world);
   if (!bb || !bb.next || (bb.k * 3) % 1 > 0.7) return;
   ctx.save();
   ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(20);
-  outlined(ctx, bb.next.toUpperCase(), HUD_W / 2, 84, LAYER_COLOURS[bb.next] ?? TEXT, 20);
+  outlined(ctx, bb.next.toUpperCase(), HUD_W / 2, BOSS_BAR_Y + 26, LAYER_COLOURS[bb.next] ?? TEXT, 20);
   ctx.restore();
 }
 
@@ -2545,19 +2548,19 @@ function drawHud(ctx, world, fx) {
       const x = bossSegmentX(i, seg, gap);
       const lType = layers[i] || "flesh";
       const col = LAYER_COLOURS[lType] || PALETTE.mutant[5];
-      ctx.fillStyle = PALETTE.shade; ctx.fillRect(x, 58, seg, 8);
-      ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 1; ctx.strokeRect(x, 58, seg, 8);
+      ctx.fillStyle = PALETTE.shade; ctx.fillRect(x, BOSS_BAR_Y, seg, 8);
+      ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 1; ctx.strokeRect(x, BOSS_BAR_Y, seg, 8);
       if (i < cur) continue;
       const w = seg * (i === cur ? frac : 1);
       ctx.globalAlpha = i === cur ? 1 : 0.4;
       if (i === cur && ghost.lag > frac) {
         const gw = seg * ghost.lag;
         ctx.fillStyle = PALETTE.danger;
-        ctx.fillRect(x + w, 58, gw - w, 8);
+        ctx.fillRect(x + w, BOSS_BAR_Y, gw - w, 8);
       }
-      ctx.fillStyle = col; ctx.fillRect(x, 58, w, 8);
+      ctx.fillStyle = col; ctx.fillRect(x, BOSS_BAR_Y, w, 8);
       ctx.fillStyle = PALETTE.flash; ctx.globalAlpha = (i === cur ? 0.3 : 0.15);
-      ctx.fillRect(x, 58, w, 2);
+      ctx.fillRect(x, BOSS_BAR_Y, w, 2);
       ctx.globalAlpha = 1;
     }
   }

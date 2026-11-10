@@ -8,6 +8,7 @@ import { frameAt } from "./anim.js";
 const TAU = Math.PI * 2;
 const VIOLET = "#C084FC", GOLD = "#FFC233", RED = "#FF2D55", MEAT = "#FF3D6E", AMBER = "#FFB36B", ECHO = "#C06BFF", VOID = "#1A1033", SMOKE = "#3A3550";
 const CRYO = "#7FE6FF", MINT = "#7CF5D0", RAD = "#A8FF3E", BRASS = "#D2913C";
+const PLASMA = "#FF8A1A", FIRE = "#FF5A1F", RUPTURE = "#C2183A", ACID = "#D4FF5A"; // plasma and rupture match palette.js element/status colours
 const ring = (ctx, x, y, r, colour, width, alpha) => { ctx.globalAlpha = alpha; ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.beginPath(); ctx.arc(x, y, Math.max(0.1, r), 0, TAU); ctx.stroke(); };
 const disc = (ctx, x, y, r, colour, alpha) => { ctx.globalAlpha = alpha; ctx.fillStyle = colour; ctx.beginPath(); ctx.arc(x, y, Math.max(0.1, r), 0, TAU); ctx.fill(); };
 
