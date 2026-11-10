@@ -986,3 +986,33 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
   - Review poster generated at `assets/item_review/batch5_showcase.png`.
 - **Git Boundaries**:
   - Ready for deployment and sync to live server.
+
+### 2026-11-09 · Gemini · In-World Combat VFX Suite & User Feedback Adjustments
+- **User Feedback Addressed**:
+  1. *Paper-Doll Pieces Reverted*: The user disliked items cluttering the character sprite ("The paper doll hero pieces don't look very good"). Completely removed all 6 paper doll pieces from disk (`assets/hero/piece_*.png` for batch 5) and manifest. Diver sprite remains clean and athletic.
+  2. *Item Icons Reverted*: Restored all 6 batch 5 item icons back to their approved original versions (`bb67cb4~1`).
+  3. *In-World Combat VFX Mandate*: Shifted 100% of art focus to in-world combat visual effects for items that modify attacks, movement, and gameplay states.
+- **Delivered 14 In-World Combat VFX Assets (100% Binary Alpha, 24-Color Cassette-Futurist Palette, 1px Comic Contour)**:
+  1. `fx/fx_daisy_zapper.png`: 48×32 (4 frames @ 15 fps, anchor [24, 16]) - Jagged nanite discharge arc strip.
+  2. `fx/fx_zapper_impact.png`: 32×32 (4 frames @ 18 fps, anchor [16, 16]) - Electric ion starburst pop on chained targets.
+  3. `hero/shot_pierce.png`: 28×8 (2 frames @ 16 fps, anchor [14, 4]) - Needle-sharp sabot penetrator dart with cavitation wake.
+  4. `fx/fx_pierce_burst.png`: 32×32 (4 frames @ 20 fps, anchor [16, 16]) - Transverse punch-through exit shockwave with flying shell spalls.
+  5. `fx/fx_boing_bounce.png`: 32×32 (4 frames @ 20 fps, anchor [16, 16]) - Kinetic compression ring & radial rebound pop off walls.
+  6. `fx/fx_status_burn.png`: 32×32 (6 frames @ 12 fps, loop, anchor [16, 26]) - Licking 3-tongued plasma fire & rising embers.
+  7. `fx/fx_status_freeze.png`: 32×32 (4 frames @ 8 fps, loop, anchor [16, 16]) - Sharp geometric rime ice encrustation.
+  8. `fx/fx_frost_shatter.png`: 48×48 (6 frames @ 14 fps, anchor [24, 24]) - Cryo frost shatter 8-shard blowout on frozen kill.
+  9. `fx/fx_status_rupture.png`: 32×32 (4 frames @ 10 fps, loop, anchor [16, 16]) - Arterial fissure tear & bleed droplets.
+  10. `fx/fx_pocket_boom.png`: 64×64 (6 frames @ 12 fps, anchor [32, 32]) - Heavy frag grenade explosion with flying iron shrapnel.
+  11. `fx/fx_blood_siphon.png`: 32×32 (6 frames @ 14 fps, loop, anchor [16, 16]) - Undulating ruby arterial spirit orb arcing to player.
+  12. `fx/fx_meltdown_burst.png`: 64×64 (6 frames @ 12 fps, anchor [32, 32]) - Supercritical emerald detonation with ionizing radioactive cloud.
+  13. `fx/fx_bloodlust_aura.png`: 64×64 (4 frames @ 12 fps, loop, anchor [32, 32]) - Expanding crescent thorn berserker corona.
+  14. `fx/fx_glass_shimmer.png`: 48×48 (4 frames @ 8 fps, loop, anchor [24, 24]) - Rotating diamond lens glints for full-HP damage boost.
+- **Engine Integrations**:
+  - `src/render/draw.js`: Integrated status mark sprites in `drawStatusMarks`, sabot dart in `drawShots`, and aura effects in `drawPassives`.
+  - `src/render/fx.js`: Wired `fx_pocket_boom`, `fx_meltdown_burst`, `fx_status_rupture`, and `fx_zapper_impact`.
+  - `src/render/mythic-fx.js`: Registered placeholder hooks and lifetimes for all new combat shots.
+- **Verification & Review**:
+  - `python3 tools/verify_art_guardrails.py`: **487 / 487 assets passing 100% CLEAN (0 warnings, 0 errors)**.
+  - Test suites: **108 / 108 tests passing green**.
+  - Review showcase generated at `assets/item_review/gameplay_vfx_showcase.png`.
+  - Staged, committed, and dual-pushed to `origin/main` and `origin/live`.
