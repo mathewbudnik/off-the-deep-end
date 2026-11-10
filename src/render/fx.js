@@ -503,10 +503,16 @@ export function fxDraw(ctx, fx, world, layer, rect) {
           drawSprite(ctx, name, fFrame, b.x, b.y, { scale });
           drewSprite = true;
         }
-      } else if (b.kind === "shock" || b.kind === "bubble") {
+      } else if (b.kind === "shock" || b.kind === "bubble" || b.kind === "quake") {
         // Shockwave ripple ring (quake boots, dash shock, bubble pop)
+        const shQuake = getSheet("fx/fx_quake_slam");
         const shShock = getSheet("world/fx_shockwave_ring");
-        if (shShock) {
+        if (shQuake && (b.kind === "quake" || b.r >= 35)) {
+          const scale = Math.min(1.4, Math.max(0.5, (b.r * 1.5) / shQuake.frameW));
+          const qFrame = Math.min(shQuake.frames - 1, Math.floor(progress * shQuake.frames));
+          drawSprite(ctx, "fx/fx_quake_slam", qFrame, b.x, b.y, { scale });
+          drewSprite = true;
+        } else if (shShock) {
           const scale = Math.min(1.1, Math.max(0.5, (b.r * 1.3) / shShock.frameW));
           const sFrame = Math.min(shShock.frames - 1, Math.floor(progress * shShock.frames));
           drawSprite(ctx, "world/fx_shockwave_ring", sFrame, b.x, b.y, { scale });
