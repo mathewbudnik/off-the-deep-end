@@ -89,7 +89,7 @@ export function showDispensary(root, opts, onPick) {
 
   // ---- state ----
   const start = performance.now();
-  const pushMs = pod || reducedMotion ? 0 : pace === "cinematic" ? 800 : 400; // the camera leans in from the arena (§3)
+  const pushMs = reducedMotion ? 0 : pace === "cinematic" ? 800 : pod ? 300 : 400; // the camera leans in from the arena (§3); pods too, shorter, so the machine never pops in
   let phase = pushMs ? "approach" : "arrival", t0 = start + pushMs, beats = arrivalBeats(pace, carriers.length), fired = new Set();
   let pressure = 0, holding = false, holdSnd = null, cracked = 0, lastFrame = start;
   let trauma = 0, shards = [], sparks = [], puffs = [], ring = null, frozenUntil = 0;

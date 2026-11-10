@@ -860,6 +860,45 @@ export function drawMeters(ctx, e) {
 export const LAYER_COLOURS = Object.fromEntries(Object.values(LAYERS).map((layer) => [layer, ELEMENT_COLOUR[counterElement(layer)]]));
 export const SPECIMEN_RING = 4; // units outside the hurtbox
 
+// Damage over time you can see (Mathew 2026-11-09): every status wears its own shape on top of the body tint, so a burning,
+// poisoned or frozen foe reads at a glance and each one can show at once. Burn: three flickering flame tongues off its top.
+// Toxin: green bubbles rising off it and a drip below. Slow: four frost shards round it. Code-drawn, ink-outlined, from world.t.
+const FLAME = { tongues: 3, rise: 2.2 }, BUBBLES = 3, FROST = 4;
+export function drawStatusMarks(ctx, world, e, r) {
+  const st = e.status;
+  if (!st || e.dead || !(r > 0)) return;
+  const t = world.t || 0, seed = ((e.id ?? 0) * 1.7) % 1;
+  ctx.save();
+  ctx.lineWidth = 1; ctx.strokeStyle = PALETTE.ink; ctx.globalAlpha = 1;
+  if (st.burn) for (let i = 0; i < FLAME.tongues; i++) {
+    const x = e.x + (i - 1) * r * 0.5, base = e.y - r * 0.35;
+    const h = r * (0.75 + 0.35 * Math.sin(t * 17 + i * 2.1 + seed * 6)) * (i === 1 ? 1.3 : 1), w = r * 0.3;
+    const lean = Math.sin(t * 9 + i + seed * 4) * w * 0.5;
+    ctx.fillStyle = PALETTE.element.plasma;
+    ctx.beginPath(); ctx.moveTo(x - w, base); ctx.quadraticCurveTo(x - w, base - h * 0.6, x + lean, base - h); ctx.quadraticCurveTo(x + w, base - h * 0.6, x + w, base); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = PALETTE.crit;
+    ctx.beginPath(); ctx.moveTo(x - w * 0.45, base); ctx.quadraticCurveTo(x - w * 0.4, base - h * 0.4, x + lean * 0.6, base - h * 0.6); ctx.quadraticCurveTo(x + w * 0.4, base - h * 0.4, x + w * 0.45, base); ctx.closePath(); ctx.fill();
+  }
+  if (st.toxin) {
+    ctx.fillStyle = PALETTE.status.toxin;
+    for (let i = 0; i < BUBBLES; i++) {
+      const ph = (t * 1.1 + i / BUBBLES + seed) % 1, x = e.x + Math.sin(i * 2.4 + seed * 9) * r * 0.6, y = e.y - r * 0.2 - ph * r * 1.6;
+      ctx.globalAlpha = 1 - ph * 0.7; circle(ctx, x, y, 1.4 + ph * 1.6); ctx.fill(); ctx.stroke();
+    }
+    const dp = (t * 1.6 + seed) % 1;
+    ctx.globalAlpha = 1 - dp; circle(ctx, e.x + r * 0.3, e.y + r * 0.6 + dp * 6, 1.6); ctx.fill(); ctx.stroke();
+  }
+  if (st.slow) {
+    ctx.globalAlpha = 0.95; ctx.fillStyle = PALETTE.element.cryo;
+    for (let i = 0; i < FROST; i++) {
+      const a = (i / FROST) * Math.PI * 2 + Math.PI / 4 + Math.sin(t * 1.5 + seed) * 0.1, d = r + 2, s = 2.6;
+      const x = e.x + Math.cos(a) * d, y = e.y + Math.sin(a) * d;
+      ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s * 0.6, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s * 0.6, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 export function drawEnemy(ctx, world, e) {
   const def = ENEMY_TYPES[e.type];
   const special = !!(def.beam || def.ranged || def.burst);
@@ -983,6 +1022,7 @@ export function drawEnemy(ctx, world, e) {
     drawTinted(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, { flip: a.flip, scale, colour: def.colour, alpha: BORROWED_TINT });
   }
   ctx.restore();
+  drawStatusMarks(ctx, world, e, e.type === "boss" ? BOSS_BODY * 0.35 : e.radius * scale);
   if (e.specimen) {
     const shieldSheet = getSheet(`vfx/shield_${e.specimen}`);
     if (shieldSheet) {

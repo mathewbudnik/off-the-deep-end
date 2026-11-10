@@ -104,3 +104,21 @@ test("S6: each element's hit leaves its mark; kinetic, ticks and the arc itself 
     assert.equal(a.status.burn, undefined, JSON.stringify(meta));
   }
 });
+
+// --- DoT you can see (Mathew 2026-11-09) ---
+import { drawStatusMarks } from "../src/render/draw.js";
+import { PALETTE } from "../src/render/palette.js";
+const fillRecorder = () => {
+  const fills = [];
+  const ctx = new Proxy({ fills }, { get: (o, k) => (k in o ? o[k] : k === "fill" ? () => fills.push(ctx.fillStyle) : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+  return ctx;
+};
+test("a burning, poisoned or slowed foe wears flames, green bubbles or frost; a clean foe wears nothing", () => {
+  const marks = (status) => { const ctx = fillRecorder(); drawStatusMarks(ctx, { t: 1 }, { id: 3, x: 50, y: 50, radius: 8, status }, 8); return ctx.fills; };
+  assert.deepEqual(marks({}), []);
+  assert.ok(marks({ burn: { dps: 2, life: 1 } }).includes(PALETTE.element.plasma));
+  assert.ok(marks({ toxin: { dps: 2, life: 1 } }).includes(PALETTE.status.toxin));
+  assert.ok(marks({ slow: { pct: 0.2, life: 1 } }).includes(PALETTE.element.cryo));
+  const all = marks({ burn: { dps: 2, life: 1 }, toxin: { dps: 2, life: 1 }, slow: { pct: 0.2, life: 1 } });
+  for (const c of [PALETTE.element.plasma, PALETTE.status.toxin, PALETTE.element.cryo]) assert.ok(all.includes(c), "every status shows at once");
+});
