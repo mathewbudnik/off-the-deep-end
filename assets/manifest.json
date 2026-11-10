@@ -9473,84 +9473,6 @@
         8
       ]
     },
-    "hero/piece_barnacle-boots.png": {
-      "file": "hero/piece_barnacle-boots.png",
-      "name": "Barnacle Boots Razor Encrustation",
-      "frameW": 64,
-      "frameH": 64,
-      "frames": 2,
-      "fps": 4,
-      "loop": true,
-      "anchor": [
-        32,
-        53
-      ]
-    },
-    "hero/piece_quake-boots.png": {
-      "file": "hero/piece_quake-boots.png",
-      "name": "Quake Boots Hydraulic Pistons",
-      "frameW": 64,
-      "frameH": 64,
-      "frames": 2,
-      "fps": 4,
-      "loop": true,
-      "anchor": [
-        32,
-        53
-      ]
-    },
-    "hero/piece_toxic-drool.png": {
-      "file": "hero/piece_toxic-drool.png",
-      "name": "Toxic Drool Chemical Respirator",
-      "frameW": 64,
-      "frameH": 64,
-      "frames": 2,
-      "fps": 4,
-      "loop": true,
-      "anchor": [
-        32,
-        18
-      ]
-    },
-    "hero/piece_plague-pustule.png": {
-      "file": "hero/piece_plague-pustule.png",
-      "name": "Plague Pustule Incubator Bulb",
-      "frameW": 64,
-      "frameH": 64,
-      "frames": 2,
-      "fps": 4,
-      "loop": true,
-      "anchor": [
-        32,
-        30
-      ]
-    },
-    "hero/piece_popped-rivets.png": {
-      "file": "hero/piece_popped-rivets.png",
-      "name": "Popped Rivets Armored Buckler",
-      "frameW": 64,
-      "frameH": 64,
-      "frames": 2,
-      "fps": 4,
-      "loop": true,
-      "anchor": [
-        23,
-        33
-      ]
-    },
-    "hero/piece_meltdown-core.png": {
-      "file": "hero/piece_meltdown-core.png",
-      "name": "Meltdown Core Thermal Corona",
-      "frameW": 64,
-      "frameH": 64,
-      "frames": 2,
-      "fps": 6,
-      "loop": true,
-      "anchor": [
-        32,
-        33
-      ]
-    },
     "fx/fx_quake_slam.png": {
       "file": "fx/fx_quake_slam.png",
       "name": "Quake Boots Concussive Slam Shockwave",
@@ -9611,6 +9533,188 @@
       "frames": 5,
       "fps": 16,
       "loop": false,
+      "anchor": [
+        24,
+        24
+      ]
+    },
+    "fx/fx_daisy_zapper.png": {
+      "file": "fx/fx_daisy_zapper.png",
+      "name": "Daisy Zapper Nanite Arc",
+      "frameW": 48,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 15,
+      "loop": false,
+      "anchor": [
+        24,
+        16
+      ]
+    },
+    "fx/fx_zapper_impact.png": {
+      "file": "fx/fx_zapper_impact.png",
+      "name": "Daisy Zapper Ion Impact Pop",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 18,
+      "loop": false,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "hero/shot_pierce.png": {
+      "file": "hero/shot_pierce.png",
+      "name": "Needle Nose Sabot Penetrator",
+      "frameW": 28,
+      "frameH": 8,
+      "frames": 2,
+      "fps": 16,
+      "loop": true,
+      "anchor": [
+        14,
+        4
+      ]
+    },
+    "fx/fx_pierce_burst.png": {
+      "file": "fx/fx_pierce_burst.png",
+      "name": "Needle Nose Punch Through Shockwave",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 20,
+      "loop": false,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "fx/fx_boing_bounce.png": {
+      "file": "fx/fx_boing_bounce.png",
+      "name": "Boing Bullets Wall Ricochet Burst",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 20,
+      "loop": false,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "fx/fx_status_burn.png": {
+      "file": "fx/fx_status_burn.png",
+      "name": "Status Burn Plasma Flames",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 6,
+      "fps": 12,
+      "loop": true,
+      "anchor": [
+        16,
+        26
+      ]
+    },
+    "fx/fx_status_freeze.png": {
+      "file": "fx/fx_status_freeze.png",
+      "name": "Status Cryo Hoarfrost Encrustation",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "fx/fx_frost_shatter.png": {
+      "file": "fx/fx_frost_shatter.png",
+      "name": "Cryo Frost Shatter Blowout",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 6,
+      "fps": 14,
+      "loop": false,
+      "anchor": [
+        24,
+        24
+      ]
+    },
+    "fx/fx_status_rupture.png": {
+      "file": "fx/fx_status_rupture.png",
+      "name": "Status Rupture Arterial Tear",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 10,
+      "loop": true,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "fx/fx_pocket_boom.png": {
+      "file": "fx/fx_pocket_boom.png",
+      "name": "Pocket Boom Shrapnel Detonation",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 6,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        32,
+        32
+      ]
+    },
+    "fx/fx_blood_siphon.png": {
+      "file": "fx/fx_blood_siphon.png",
+      "name": "Fountain Fangs Vitality Siphon Spirit",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 6,
+      "fps": 14,
+      "loop": true,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "fx/fx_meltdown_burst.png": {
+      "file": "fx/fx_meltdown_burst.png",
+      "name": "Meltdown Core Supercritical Detonation",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 6,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        32,
+        32
+      ]
+    },
+    "fx/fx_bloodlust_aura.png": {
+      "file": "fx/fx_bloodlust_aura.png",
+      "name": "Bloodlust Meter Berserker Pulse Aura",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 12,
+      "loop": true,
+      "anchor": [
+        32,
+        32
+      ]
+    },
+    "fx/fx_glass_shimmer.png": {
+      "file": "fx/fx_glass_shimmer.png",
+      "name": "Glass Cannon Heart Crystal Shimmer",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
       "anchor": [
         24,
         24

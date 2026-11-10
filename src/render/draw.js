@@ -543,6 +543,22 @@ function drawPassives(ctx, world) {
     ctx.globalAlpha = 0.6 + 0.3 * Math.sin(world.t * 14); ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 2;
     circle(ctx, p.x, p.y, 16); ctx.stroke();
   }
+  if (p && p.hp > 0 && world.owned?.has("bloodlust-meter")) {
+    const shAura = getSheet("fx/fx_bloodlust_aura");
+    if (shAura) {
+      const kills = world.killCount || 0;
+      const frac = Math.min(1, kills / 50);
+      if (frac > 0.15) {
+        drawSprite(ctx, "fx/fx_bloodlust_aura", frameAt(shAura, world.t), p.x, p.y, { scale: 0.9 + 0.3 * frac, alpha: 0.4 + 0.5 * frac });
+      }
+    }
+  }
+  if (p && p.hp > 0 && world.owned?.has("glass-cannon-heart") && p.hp >= (p.maxHp ?? 5)) {
+    const shGlass = getSheet("fx/fx_glass_shimmer");
+    if (shGlass) {
+      drawSprite(ctx, "fx/fx_glass_shimmer", frameAt(shGlass, world.t), p.x, p.y, { scale: 1.0, alpha: 0.85 });
+    }
+  }
   ctx.globalAlpha = 1;
 }
 
@@ -870,14 +886,19 @@ export function drawStatusMarks(ctx, world, e, r) {
   const t = world.t || 0, seed = ((e.id ?? 0) * 1.7) % 1;
   ctx.save();
   ctx.lineWidth = 1; ctx.strokeStyle = PALETTE.ink; ctx.globalAlpha = 1;
-  if (st.burn) for (let i = 0; i < FLAME.tongues; i++) {
-    const x = e.x + (i - 1) * r * 0.5, base = e.y - r * 0.35;
-    const h = r * (0.75 + 0.35 * Math.sin(t * 17 + i * 2.1 + seed * 6)) * (i === 1 ? 1.3 : 1), w = r * 0.3;
-    const lean = Math.sin(t * 9 + i + seed * 4) * w * 0.5;
-    ctx.fillStyle = PALETTE.element.plasma;
-    ctx.beginPath(); ctx.moveTo(x - w, base); ctx.quadraticCurveTo(x - w, base - h * 0.6, x + lean, base - h); ctx.quadraticCurveTo(x + w, base - h * 0.6, x + w, base); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = PALETTE.crit;
-    ctx.beginPath(); ctx.moveTo(x - w * 0.45, base); ctx.quadraticCurveTo(x - w * 0.4, base - h * 0.4, x + lean * 0.6, base - h * 0.6); ctx.quadraticCurveTo(x + w * 0.4, base - h * 0.4, x + w * 0.45, base); ctx.closePath(); ctx.fill();
+  if (st.burn) {
+    const shBurn = getSheet("fx/fx_status_burn");
+    if (!(shBurn && drawSprite(ctx, "fx/fx_status_burn", frameAt(shBurn, t + seed), e.x, e.y - r * 0.4, { scale: Math.max(0.7, r / 16) }))) {
+      for (let i = 0; i < FLAME.tongues; i++) {
+        const x = e.x + (i - 1) * r * 0.5, base = e.y - r * 0.35;
+        const h = r * (0.75 + 0.35 * Math.sin(t * 17 + i * 2.1 + seed * 6)) * (i === 1 ? 1.3 : 1), w = r * 0.3;
+        const lean = Math.sin(t * 9 + i + seed * 4) * w * 0.5;
+        ctx.fillStyle = PALETTE.element.plasma;
+        ctx.beginPath(); ctx.moveTo(x - w, base); ctx.quadraticCurveTo(x - w, base - h * 0.6, x + lean, base - h); ctx.quadraticCurveTo(x + w, base - h * 0.6, x + w, base); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = PALETTE.crit;
+        ctx.beginPath(); ctx.moveTo(x - w * 0.45, base); ctx.quadraticCurveTo(x - w * 0.4, base - h * 0.4, x + lean * 0.6, base - h * 0.6); ctx.quadraticCurveTo(x + w * 0.4, base - h * 0.4, x + w * 0.45, base); ctx.closePath(); ctx.fill();
+      }
+    }
   }
   if (st.toxin) {
     ctx.fillStyle = PALETTE.status.toxin;
@@ -889,11 +910,23 @@ export function drawStatusMarks(ctx, world, e, r) {
     ctx.globalAlpha = 1 - dp; circle(ctx, e.x + r * 0.3, e.y + r * 0.6 + dp * 6, 1.6); ctx.fill(); ctx.stroke();
   }
   if (st.slow) {
-    ctx.globalAlpha = 0.95; ctx.fillStyle = PALETTE.element.cryo;
-    for (let i = 0; i < FROST; i++) {
-      const a = (i / FROST) * Math.PI * 2 + Math.PI / 4 + Math.sin(t * 1.5 + seed) * 0.1, d = r + 2, s = 2.6;
-      const x = e.x + Math.cos(a) * d, y = e.y + Math.sin(a) * d;
-      ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s * 0.6, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s * 0.6, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+    const shFreeze = getSheet("fx/fx_status_freeze");
+    if (!(shFreeze && drawSprite(ctx, "fx/fx_status_freeze", frameAt(shFreeze, t + seed), e.x, e.y, { scale: Math.max(0.7, r / 16) }))) {
+      ctx.globalAlpha = 0.95; ctx.fillStyle = PALETTE.element.cryo;
+      for (let i = 0; i < FROST; i++) {
+        const a = (i / FROST) * Math.PI * 2 + Math.PI / 4 + Math.sin(t * 1.5 + seed) * 0.1, d = r + 2, s = 2.6;
+        const x = e.x + Math.cos(a) * d, y = e.y + Math.sin(a) * d;
+        ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s * 0.6, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s * 0.6, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+    }
+  }
+  if (e.meters?.rupture?.v > 0) {
+    const shRup = getSheet("fx/fx_status_rupture");
+    if (shRup) {
+      const frac = Math.min(1, e.meters.rupture.v / (e.meters.rupture.need || 100));
+      if (frac > 0.25) {
+        drawSprite(ctx, "fx/fx_status_rupture", frameAt(shRup, t * 2 + seed), e.x, e.y, { scale: Math.max(0.6, r / 16), alpha: 0.4 + 0.6 * frac });
+      }
     }
   }
   ctx.restore();
@@ -2632,6 +2665,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
     if (q.spec?.weaponId === "plasma-pistol" && getSheet("hero/shot_plasma_pistol")) spriteName = "hero/shot_plasma_pistol";
     else if (q.spec?.weaponId === "plasma-rifle" && getSheet("hero/shot_plasma_rifle")) spriteName = "hero/shot_plasma_rifle";
     else if (q.spec?.weaponId === "trench-shotgun" && getSheet("hero/shot_trench_shotgun")) spriteName = "hero/shot_trench_shotgun";
+    if (q.spec?.pierce > 0 && getSheet("hero/shot_pierce")) spriteName = "hero/shot_pierce";
     if (q.spec?.heavy && getSheet("hero/shot_heavy")) spriteName = "hero/shot_heavy"; // Deadeye Stance's slug
     const sheet = getSheet(spriteName);
     ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(Math.atan2(q.vy, q.vx));
