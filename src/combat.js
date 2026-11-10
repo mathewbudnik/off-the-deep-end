@@ -239,6 +239,7 @@ function triggerStatus(world, t, kind, sprayed) {
   world.events.status?.push({ x: t.x, y: t.y, kind });
   for (const { h, f } of hooksOf(world.owned, "onStatus")) {
     if (h.effect === "spray" && kind === "rupture" && !sprayed) {
+      mythicFx(world, "fx/fx_popped_rivets", t.x, t.y);
       for (const o of nearby(world, t.x, t.y, h.radius, [t])) buildStatus(world, o, "rupture", h.amount * f, true);
     } else if (h.effect === "expose" && alive(t)) {
       t.status ??= {};

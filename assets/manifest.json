@@ -9527,15 +9527,15 @@
     },
     "fx/fx_popped_rivets.png": {
       "file": "fx/fx_popped_rivets.png",
-      "name": "Popped Rivets High Velocity Shrapnel",
-      "frameW": 48,
-      "frameH": 48,
-      "frames": 5,
-      "fps": 16,
-      "loop": false,
+      "name": "Popped Rivets High-Velocity Shrapnel",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 4,
+      "fps": 14,
+      "loop": true,
       "anchor": [
-        24,
-        24
+        12,
+        12
       ]
     },
     "fx/fx_daisy_zapper.png": {
@@ -9861,6 +9861,71 @@
       "anchor": [
         24,
         24
+      ]
+    },
+    "fx/fx_barnacle_orbit.png": {
+      "file": "fx/fx_barnacle_orbit.png",
+      "name": "Barnacle Orbit Armored Crustacean Projectile",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 4,
+      "fps": 10,
+      "loop": true,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "fx/fx_slip_wake.png": {
+      "file": "fx/fx_slip_wake.png",
+      "name": "Slip Wake Stinging Slipstream Cavitation",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 12,
+      "loop": true,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "fx/fx_scald_aura.png": {
+      "file": "fx/fx_scald_aura.png",
+      "name": "Scald Aura Superheated Hydrothermal Vent Ring",
+      "frameW": 80,
+      "frameH": 80,
+      "frames": 6,
+      "fps": 12,
+      "loop": true,
+      "anchor": [
+        40,
+        40
+      ]
+    },
+    "fx/fx_deadeye_reticle.png": {
+      "file": "fx/fx_deadeye_reticle.png",
+      "name": "Deadeye Stance Cassette HUD Targeting Reticle",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 10,
+      "loop": true,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "fx/fx_fizzy_burst.png": {
+      "file": "fx/fx_fizzy_burst.png",
+      "name": "Fizzy Legs Hydrodynamic Bubble Burst",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        16,
+        16
       ]
     }
   },
