@@ -318,9 +318,19 @@ function onHitHook(world, atk, target, base, { h, f, id }) {
       break;
     }
     case "doubleHit": mythicFx(world, "fx/echo_hit", target.x, target.y, { id: target.id }); hitExtra(target, base * (h.dmgMult || 1) * f); break;
-    case "burn": if (alive(target)) applyBurn(target, perDamage(world, h.dps * f), h.dur, { source: "augment", element: ELEMENTS.PLASMA }); break;
-    case "slow": if (alive(target)) applySlow(target, Math.min(0.9, h.pct * f), h.dur); break;
-    case "build": buildStatus(world, target, h.status, h.amount * f); break;
+    case "burn":
+      mythicFx(world, "fx/fx_spit_impact", target.x, target.y);
+      if (alive(target)) applyBurn(target, perDamage(world, h.dps * f), h.dur, { source: "augment", element: ELEMENTS.PLASMA });
+      break;
+    case "slow":
+      mythicFx(world, "fx/fx_frost_impact", target.x, target.y);
+      if (alive(target)) applySlow(target, Math.min(0.9, h.pct * f), h.dur);
+      break;
+    case "build":
+      if (h.status === "rupture") mythicFx(world, "fx/fx_hook_impact", target.x, target.y);
+      else if (h.status === "toxin") mythicFx(world, "fx/fx_toxic_drool", target.x, target.y);
+      buildStatus(world, target, h.status, h.amount * f);
+      break;
   }
 }
 
@@ -370,6 +380,7 @@ export function onKill(world, enemy, source = "hit") {
         const to = enemy.meters && nearby(world, enemy.x, enemy.y, SPREAD_RANGE, [enemy])[0];
         if (to) {
           mythicFx(world, "fx/fx_spore_contagion", enemy.x, enemy.y);
+          mythicFx(world, "fx/fx_plague_burst", enemy.x, enemy.y);
           for (const [kind, m] of Object.entries(enemy.meters)) if (m.v > 0) buildStatus(world, to, kind, m.v * Math.min(1, h.share * f));
         }
         break;
@@ -465,6 +476,7 @@ export function onDashThrough(world, e) {
   let killedByDash = false;
   for (const { h, f, id } of hooksOf(owned, "onDash")) {
     if (h.effect === "dashRupture") {
+      mythicFx(world, "fx/fx_barnacle_scrape", e.x, e.y);
       buildStatus(world, e, "rupture", h.amount * f);
       if (e.boss) applyDamage(world, e, stats.damage * 3.5 * f * DASH_THROUGH_SCALE, { source: "augment", dash: true, element: ELEMENTS.KINETIC, bossDashMult: 2.5 });
     } else if (h.effect === "shockwave") {

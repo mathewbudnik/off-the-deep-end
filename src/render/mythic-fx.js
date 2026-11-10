@@ -53,6 +53,12 @@ export const SHOTS = {
   "fx/fx_popped_rivets": { life: 0.28, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 4 * (1 - u), "#9A96BE", 0.9); } },
   "fx/fx_deadeye_reticle": { life: 0.40, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 12, MINT, 2, 1 - u); } },
   "fx/fx_fizzy_burst": { life: 0.33, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 10 * u, CRYO, 0.8 * (1 - u)); } },
+  "fx/fx_barnacle_scrape": { life: 0.26, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 14 * (1 - u), "#61799E", 0.8); ring(ctx, s.x, s.y, 20 * u, RED, 2.5, 1 - u); } },
+  "fx/fx_toxic_drool": { life: 0.60, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 16 * (1 - u * 0.4), RAD, 0.7 * (1 - u)); ring(ctx, s.x, s.y, 20 * u, ACID, 2, 1 - u); } },
+  "fx/fx_plague_burst": { life: 0.50, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 24 * (1 - u), RAD, 0.8 * (1 - u)); ring(ctx, s.x, s.y, 28 * u, VIOLET, 2.5, 1 - u); } },
+  "fx/fx_hook_impact": { life: 0.22, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 14 * u, RED, 3, 1 - u); disc(ctx, s.x, s.y, 6 * (1 - u), RUPTURE, 0.9); } },
+  "fx/fx_spit_impact": { life: 0.22, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 16 * u, FIRE, 3, 1 - u); disc(ctx, s.x, s.y, 8 * (1 - u), PLASMA, 0.9); } },
+  "fx/fx_frost_impact": { life: 0.22, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 16 * u, CRYO, 2.5, 1 - u); disc(ctx, s.x, s.y, 6 * (1 - u), "#FFFFFF", 0.9); } },
 };
 
 // The life of a shot: the sheet's own length once it exists (frames / fps), else the placeholder's.

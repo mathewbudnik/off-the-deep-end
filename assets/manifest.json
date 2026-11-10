@@ -9927,6 +9927,110 @@
         16,
         16
       ]
+    },
+    "hero/shot_hook.png": {
+      "file": "hero/shot_hook.png",
+      "name": "Rusty Hook Barbed Harpoon Dart",
+      "frameW": 24,
+      "frameH": 10,
+      "frames": 2,
+      "fps": 16,
+      "loop": true,
+      "anchor": [
+        12,
+        5
+      ]
+    },
+    "fx/fx_hook_impact.png": {
+      "file": "fx/fx_hook_impact.png",
+      "name": "Rusty Hook Arterial Rupture Strike",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 18,
+      "loop": false,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "hero/shot_drool.png": {
+      "file": "hero/shot_drool.png",
+      "name": "Toxic Drool Viscous Venom Globule",
+      "frameW": 18,
+      "frameH": 8,
+      "frames": 2,
+      "fps": 14,
+      "loop": true,
+      "anchor": [
+        9,
+        4
+      ]
+    },
+    "hero/shot_spit.png": {
+      "file": "hero/shot_spit.png",
+      "name": "Smoldering Spit Incandescent Fire Dart",
+      "frameW": 20,
+      "frameH": 8,
+      "frames": 2,
+      "fps": 16,
+      "loop": true,
+      "anchor": [
+        10,
+        4
+      ]
+    },
+    "fx/fx_spit_impact.png": {
+      "file": "fx/fx_spit_impact.png",
+      "name": "Smoldering Spit Incendiary Plasma Splash",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 18,
+      "loop": false,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "hero/shot_frost.png": {
+      "file": "hero/shot_frost.png",
+      "name": "Frostbite Fang Razor Cryo Icicle Dart",
+      "frameW": 20,
+      "frameH": 8,
+      "frames": 2,
+      "fps": 14,
+      "loop": true,
+      "anchor": [
+        10,
+        4
+      ]
+    },
+    "fx/fx_frost_impact.png": {
+      "file": "fx/fx_frost_impact.png",
+      "name": "Frostbite Fang Crystalline Hoarfrost Shatter",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 18,
+      "loop": false,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "hero/shot_bounce.png": {
+      "file": "hero/shot_bounce.png",
+      "name": "Boing Bullets Kinetic Rebounding Slug",
+      "frameW": 16,
+      "frameH": 8,
+      "frames": 2,
+      "fps": 14,
+      "loop": true,
+      "anchor": [
+        8,
+        4
+      ]
     }
   },
   "hero/diver_side_idle": {

@@ -819,7 +819,12 @@ function stepShots(world, dt) {
         s.vx = ((next.x - s.x) / d) * speed; s.vy = ((next.y - s.y) / d) * speed;
         s.seekId = next.id;
         s.bounceLeft--;
-      } else if (s.pierceLeft > 0) { s.pierceLeft--; s.seekId = undefined; }
+        mythicFx(world, "fx/fx_boing_bounce", s.x, s.y);
+      } else if (s.pierceLeft > 0) {
+        s.pierceLeft--;
+        s.seekId = undefined;
+        mythicFx(world, "fx/fx_pierce_burst", s.x, s.y);
+      }
       else s.done = true;
       if (remaining <= 0) break;
     }
