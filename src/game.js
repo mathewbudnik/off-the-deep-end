@@ -12,7 +12,7 @@ import { buildDay, diveNumber } from "./daily.js";
 import { ALL_BOSS_LAYERS, bossForDay } from "./bosses.js";
 import { weaponForDay } from "./shots.js";
 import { FINAL_TIER } from "./waves.js";
-import { reelOffers, rewardOffers } from "./offers.js";
+import { reelOffers, rewardOffers, reelGain } from "./offers.js";
 import { hash, mulberry } from "./rng.js";
 import { REACTIONS } from "./reactions.js";
 import { createWorld, resumeEndless, startEndless, startTier, takePick, update } from "./world.js";
@@ -107,7 +107,7 @@ export function createGame(key, storage, { rngSeed, firstMeet: meet } = {}) {
 
   game.takeReel = (id) => {
     if (game.state !== "reel") return;
-    takePick(game.world, "reel", game.reelOffers, id);
+    takePick(game.world, "reel", game.reelOffers, id, id == null ? 1 : reelGain(game.day, game.world.tier, id)); // rarity is power
     game.reelOffers = [];
     startTier(game.world, game.world.tier + 1);
     game.state = "fight";

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   TIER_SECONDS, FINAL_TIER, BOSS_AT, BOSS_ADDS, SURGE_SECONDS, ENDLESS_HARD_AFTER, ENEMY_TYPES,
   tierPlan, bossWave, isBossTier, lungerFrom, endlessPressure, pickType, LUNGER_INTRO, LUNGER_SHARE,
+  finalEscalation, FINAL_GRACE_SECONDS, ENDLESS_GRACE_SECONDS,
 } from '../src/waves.js';
 import { PALETTE } from '../src/render/palette.js';
 import { rngFor } from '../src/rng.js';
@@ -79,7 +80,7 @@ test('lungers are their own channel: none before lungerFrom(key), a rate from it
 });
 
 test('lungers arrive at LUNGER_INTRO of their rate on their first tier, then full rate (cycle 5: one new threat at a time)', () => {
-  const base = (tier) => 1 + (tier < FINAL_TIER ? 0.42 : 0.35) * (tier - 1);
+  const base = (tier) => 1 + (tier < FINAL_TIER ? 0.60 : 0.35) * (tier - 1);
   const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
   for (const k of DAYS(30)) {
     const from = lungerFrom(k);
@@ -179,6 +180,14 @@ test('endlessPressure is flat before 180 s and doubles every 45 s after', () => 
   assert.deepEqual(endlessPressure(180), { mult: 1, capBonus: 0, speedMult: 1 });
   assert.equal(endlessPressure(225).mult, 2);
   assert.equal(endlessPressure(270).mult, 4);
+});
+
+test('stall backstop: the final boss escalates after its 90 s grace, endless bosses after a shorter one', () => {
+  assert.equal(FINAL_GRACE_SECONDS, 90);
+  assert.ok(ENDLESS_GRACE_SECONDS < FINAL_GRACE_SECONDS);
+  assert.equal(finalEscalation(TIER_SECONDS + FINAL_GRACE_SECONDS), 1);
+  assert.equal(finalEscalation(TIER_SECONDS + FINAL_GRACE_SECONDS + 16), 2);
+  assert.equal(finalEscalation(TIER_SECONDS + ENDLESS_GRACE_SECONDS + 16, ENDLESS_GRACE_SECONDS), 2);
 });
 
 test('speedMult is 1 before 180 s, rises after, and never exceeds 1.6', () => {

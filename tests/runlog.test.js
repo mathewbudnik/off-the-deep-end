@@ -63,7 +63,7 @@ function botRun(key, { rngSeed, dtAt = () => 1 / 20 } = {}) {
 }
 
 const live = botRun("2026-10-05"); // the live path: no rngSeed, the run rng comes from the key
-const endless = botRun("2026-10-21", { rngSeed: 0 * 7919 + 1, dtAt: (i) => 1 / 60 + (i % 7) * 1e-4 }); // harness seed 0 (seed 2 until element statuses, 2026-11-09; seed 4 until the movement items, 2026-11-08): a ~10-minute run deep into endless (a Lens day: 2026-10-18 was one before the 7-day rotation)
+const endless = botRun("2026-10-21", { rngSeed: 2 * 7919 + 1, dtAt: (i) => 1 / 60 + (i % 7) * 1e-4 }); // harness seed 2 since the R1 item merge (0 from element statuses, 2026-11-09; seed 4 until the movement items, 2026-11-08): a ~10-minute run deep into endless (a Lens day: 2026-10-18 was one before the 7-day rotation)
 
 test("a recorded bot run replays to the same result", () => {
   assert.equal(live.log.rngSeed, undefined);
@@ -76,7 +76,7 @@ test("picks, reels, rerolls, rewards and dying steps are all replayed", () => {
   for (const m of ["takePick", "takeReel", "reroll", "chooseEndless", "takeReward"]) assert.ok(has((e) => e[0] === "a" && e[1] === m), m);
   assert.ok(has((e) => e[0] === "s" && e.length === 3 && e[2] === null), "dying step");
   assert.ok(endless.game.result.endless, "the run reached endless");
-  assert.equal(endless.log.rngSeed, 1);
+  assert.equal(endless.log.rngSeed, 15839);
 });
 
 test("encode/decode round-trips exactly", () => {
