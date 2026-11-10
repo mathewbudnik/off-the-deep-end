@@ -69,7 +69,7 @@ test('the floor time counts main floors and endless floors', () => {
 });
 
 test('a run with fast endless bosses passes', () => {
-  const r = simulateRun('2026-10-24', 'firstCard', 2); // seed 2: seed 1's run died on the boss after the 2026-11-09 Scald and Barnacle buffs changed it
+  const r = simulateRun('2026-10-24', 'firstCard', 5); // re-searched after the 2026-11-09 Scald and Barnacle changes moved the earlier seeds' runs
   assert.ok(r.endlessTier > 16, `reached ${r.endlessTier}`);
   assert.deepEqual(checkRun(runOf(resultOf(r), r.session + r.endlessT + 60), NOW), { ok: true });
 });
