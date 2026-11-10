@@ -171,6 +171,9 @@ test("the bloom: once on layer 3 under a quarter of its hp, the walls close in a
   assert.ok(w.player.x >= r.x0 && w.player.y >= r.y0, "pushed inside the bloom");
   assert.equal(hp - w.player.hp, AMALGAM.bloomHearts, "caught as it rose");
   assert.deepEqual([r.x0, r.x1], [AMALGAM.bloomInset, ARENA.w - AMALGAM.bloomInset]);
+  b.boss.dead = true; update(w, DT, idle); // the Amalgam falls: its wall must not stay up into endless (Mathew 2026-11-09)
+  assert.equal(w.bloom, null, "the bloom goes with the boss");
+  assert.equal(bloomRect(w).x0, 0, "the whole arena is open again");
 });
 
 test("a layer break cancels every live tentacle", () => {

@@ -3,11 +3,12 @@
 //   2. Otherwise a shuffle bag of the layer's other moves: each comes up once per bag, and never the same move twice in a row.
 // st is the boss's own state ({ last, bag }); rng is its seeded rngFor stream, so a day plays the same for everyone,
 // while the range rules make the fight answer where the diver stands.
-export function pickMove(st, moves, dist, rng, { close = 0, far = Infinity, closeMove = null, farMove = null } = {}) {
+// bagClose: the close move also comes up from the bag (a boss that circles outside `close` would otherwise never use it).
+export function pickMove(st, moves, dist, rng, { close = 0, far = Infinity, closeMove = null, farMove = null, bagClose = false } = {}) {
   const ok = (m) => m && moves.includes(m) && m !== st.last;
   let next = dist <= close && ok(closeMove) ? closeMove : dist >= far && ok(farMove) ? farMove : null;
   if (!next) {
-    const pool = moves.filter((m) => m !== closeMove);
+    const pool = bagClose ? moves : moves.filter((m) => m !== closeMove);
     st.bag = (st.bag ?? []).filter((m) => pool.includes(m));
     if (!st.bag.length) st.bag = shuffle(pool, rng);
     let i = st.bag.findIndex((m) => m !== st.last);

@@ -2,7 +2,7 @@
 // its far move far, else a shuffle bag), has one new move, and one move that leaves it open (still and harmless to touch).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tickEndlessBosses, cancelEndlessBosses, startEndlessMove, endlessTune, ENDLESS_MOVES, DREAD_MAW, PYROCLAST, VECTOR, RIME_STALKER } from "../src/endless_boss_attacks.js";
+import { tickEndlessBosses, cancelEndlessBosses, startEndlessMove, endlessTune, ENDLESS_MOVES, LURCH, DREAD_MAW, PYROCLAST, VECTOR, RIME_STALKER } from "../src/endless_boss_attacks.js";
 import { createBoss, bossForDay } from "../src/bosses.js";
 
 const DT = 1 / 60;
@@ -84,8 +84,9 @@ test("Pyroclast: the vent spares the 90° behind it, then it overheats (the open
   const front = dummyWorld("pyroclast", 50), e = start(front, "vent");
   assert.equal(run(front, PYROCLAST.ventTell + PYROCLAST.ventTime * 0.5, (p) => { p.x = 200; p.y = 300; }), PYROCLAST.ventHearts);
   const back = dummyWorld("pyroclast", 50);
-  start(back, "vent"); // aimed up at the diver; then the diver slips round behind it
-  assert.equal(run(back, PYROCLAST.ventTell + PYROCLAST.ventTime * 0.5, (p) => { p.x = 200; p.y = 400; }), 0);
+  start(back, "vent"); // it tracks the diver until the tell's last LURCH.hold s; then the diver slips round behind it
+  run(back, PYROCLAST.ventTell - LURCH.hold + DT, (p) => { p.x = 200; p.y = 300; });
+  assert.equal(run(back, LURCH.hold + PYROCLAST.ventTime * 0.5, (p) => { p.x = bossOf(back).x; p.y = bossOf(back).y + 50; }), 0);
   run(front, PYROCLAST.ventTime);
   assert.equal(phaseOf(front), "overheated");
   assert.equal(e.contactHearts, 0);
@@ -114,8 +115,8 @@ test("Vector: artillery fires a fan of globs; the grid's wires hurt to cross, th
   start(a, "artillery");
   assert.equal(a.enemyShots.length, VECTOR.globs);
   const w = dummyWorld("vector", 100), e = start(w, "grid");
-  const wire = e.vector.wires[0];
-  assert.equal(run(w, VECTOR.gridTell + 0.2, (p) => { p.x = wire.x1 + 10; p.y = wire.y1; }), VECTOR.gridHearts);
+  const wire = e.vector.wires[0], on = { x: wire.x1 + (wire.x2 - wire.x1) * 0.2, y: wire.y1 + (wire.y2 - wire.y1) * 0.2 };
+  assert.equal(run(w, VECTOR.gridTell + 0.2, (p) => { p.x = on.x; p.y = on.y; }), VECTOR.gridHearts);
   run(w, VECTOR.gridTime, (p) => { p.x = 30; p.y = 30; });
   assert.equal(phaseOf(w), "reboot");
   assert.equal(e.contactHearts, 0);
@@ -125,9 +126,19 @@ test("Vector: the nova hurts inside novaR and nothing outside it", () => {
   const inside = dummyWorld("vector", VECTOR.novaR - 10);
   start(inside, "nova");
   assert.equal(run(inside, VECTOR.novaTell + VECTOR.novaTime), VECTOR.novaHearts);
-  const outside = dummyWorld("vector", VECTOR.novaR + 30);
-  start(outside, "nova");
-  assert.equal(run(outside, VECTOR.novaTell + VECTOR.novaTime), 0);
+  const outside = dummyWorld("vector", VECTOR.novaR + 30), e = start(outside, "nova");
+  run(outside, VECTOR.novaTell - LURCH.hold + DT, (p) => { p.x = 200; p.y = 300; });
+  assert.equal(run(outside, LURCH.hold + VECTOR.novaTime, (p) => { p.x = 200; p.y = e.y - VECTOR.novaR - 30; }), 0, "swimming out in the hold escapes");
+});
+
+test("a diver who stands still is hit by every boss's moves: the self-centred ones lurch in, the grid and marks land on the diver", () => {
+  for (const [strain, move, tell, hearts] of [["vector", "nova", VECTOR.novaTell + VECTOR.novaTime, VECTOR.novaHearts], ["pyroclast", "vent", PYROCLAST.ventTell + PYROCLAST.ventTime * 0.5, PYROCLAST.ventHearts],
+    ["rime_stalker", "scythe", RIME_STALKER.scytheTell + RIME_STALKER.scytheTime * 0.5, RIME_STALKER.scytheHearts], ["vector", "grid", VECTOR.gridTell + 0.2, VECTOR.gridHearts],
+    ["pyroclast", "geysers", PYROCLAST.geyserTell + 0.1, PYROCLAST.geyserHearts], ["rime_stalker", "spikes", RIME_STALKER.spikesTell + 0.1, RIME_STALKER.spikeHearts]]) {
+    const w = dummyWorld(strain, 125); // the strafe range: outside every close move's reach
+    start(w, move);
+    assert.ok(run(w, tell, (p) => { p.x = 200; p.y = 300; }) >= hearts, `${strain} ${move}`);
+  }
 });
 
 test("Rime Stalker: the blink reappears past the diver and cleaves back, then it is frozen (the opening)", () => {
