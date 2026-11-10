@@ -56,7 +56,7 @@ export const AUGMENTS = [
   { ...stat("rage-juice", "Rage Juice", "common", "🧃", "+20% damage", { damagePct: 0.2 }), statLevels: [{ damagePct: 0.2 }, { damagePct: 0.35 }, { damagePct: 0.5 }] }, // absorbs Overcharged Spleen, Wrecking Skull: L3 is Skull's base +50%
   A("beefcake-gland", "Beefcake Gland", "common", "🥩", "A bubble blocks one hit, then regrows", "shield"), // world.js SHIELD_REGROW: §12.4
   stat("fizzy-legs", "Fizzy Legs", "common", "🫧", "Dash recharges 15% faster", { dashCdPct: 0.15 }),
-  hit("daisy-zapper", "Daisy Zapper", "common", "⚡", "Hits arc to one nearby foe", { effect: "chain", n: 1, dmgMult: 0.5, levels: [{ n: 1, dmgMult: 0.5 }, { n: 2, dmgMult: 0.55 }, { n: 3, dmgMult: 0.6 }] }), // absorbs Chain Gang Grin
+  hit("daisy-zapper", "Daisy Zapper", "common", "⚡", "Hits arc to one nearby foe", { effect: "chain", n: 1, dmgMult: 0.5, levels: [{ n: 1, dmgMult: 0.5 }, { n: 2, dmgMult: 0.6 }, { n: 3, dmgMult: 0.75 }] }), // absorbs Chain Gang Grin. L2/L3 0.55/0.6 -> 0.6/0.75 (Mathew 2026-11-09)
   hit("needle-nose", "Needle Nose", "common", "📍", "Shots pass through one enemy", { effect: "pierce", n: 1, levels: [{ n: 1 }, { n: 2 }, { n: 3 }] }), // absorbs Skewer Storm
   hit("boing-bullets", "Boing Bullets", "common", "🏀", "Shots bounce off walls once", { effect: "bounce", n: 1, levels: [{ n: 1 }, { n: 2 }, { n: 3 }] }), // absorbs Ricochet Rapture
   hit("smoldering-spit", "Smoldering Spit", "common", "🔥", "Hits set foes on fire", { effect: "burn", dps: 3, dur: 3, levels: [{ dps: 3, dur: 3 }, { dps: 5, dur: 3.5 }, { dps: 8, dur: 4 }] }), // absorbs Pilot Light: L3 is its base burn

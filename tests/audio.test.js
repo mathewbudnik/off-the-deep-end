@@ -574,33 +574,26 @@ test("a track chosen before the first gesture is the one that starts", async () 
   });
 });
 
-test("a cue plays its loaded sting (ducking the music) and falls back to its synth phrase until then", async () => {
-  const { STINGS } = audioModule;
+test("reward cues play the dry lab phrases, never the jingle stings (Mathew 2026-11-09: cheesy)", async () => {
+  const { STINGS, CUE_PHRASES } = audioModule;
+  assert.deepEqual(STINGS, {}, "no jingle is loaded");
   const realFetch = globalThis.fetch, asked = [];
   globalThis.fetch = async (url) => { asked.push(url); return { ok: true, arrayBuffer: async () => new ArrayBuffer(8) }; };
   try {
     await withBrowser({ ctxState: "running", decode: true }, async ({ ctxs, fire }) => {
       const music = createMusic("audio/theme.m4a");
-      music.playCue("level");
       fire("pointerdown");
       await tick(); await tick();
-      assert.deepEqual(asked.sort(), Object.values(STINGS).sort(), "every sting is fetched once the context exists");
-      const oscs = ctxs[0].oscillators.length;
-      music.playCue("level");
-      assert.equal(ctxs[0].buffers.length, 1, "the sting plays as a buffer");
-      assert.equal(ctxs[0].oscillators.length, oscs, "and not as blips");
-      music.playCue("tell");
-      assert.ok(ctxs[0].oscillators.length > oscs, "a cue with no sting still plays its phrase");
-    });
-    await withBrowser({ ctxState: "running" }, async ({ ctxs, fire }) => {
-      const music = createMusic("audio/theme.m4a");
-      fire("pointerdown");
-      await tick(); await tick();
-      music.playCue("clear");
-      assert.equal(ctxs[0].buffers.length, 0, "an undecodable sting is skipped");
-      assert.equal(ctxs[0].oscillators.length, 4, "the clear phrase's four notes play instead");
+      assert.ok(!asked.some((u) => /sting/.test(u)), "no sting is fetched");
+      for (const cue of ["clear", "pick", "level"]) {
+        const before = ctxs[0].oscillators.length;
+        music.playCue(cue);
+        assert.equal(ctxs[0].oscillators.length - before, CUE_PHRASES[cue].length, `${cue} plays its phrase`);
+      }
+      assert.equal(ctxs[0].buffers.length, 0, "and no sampled sting");
     });
   } finally { globalThis.fetch = realFetch; }
+  for (const cue of ["clear", "pick", "level"]) assert.ok(CUE_PHRASES[cue].every((v) => Math.max(v.from, v.to) < 2000 && v.peak <= 0.12), `${cue} stays low and quiet`);
 });
 
 test("the code drum stands in for boss music only until a boss track plays (SND-3)", async () => {

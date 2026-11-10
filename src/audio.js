@@ -52,9 +52,10 @@ export function musicTrack(gameState, world) {
   return BOSS_TRACKS[boss.boss.strainId] ?? BOSS_ENDLESS_TRACK;
 }
 
-// Reward stings: short cuts of Mathew's Suno "Victory Jingle" (tools/cut_stings.py). A cue with a loaded sting plays it on the
-// effects bus and ducks the music under it; until it loads (or if it fails) the cue falls back to its synth phrase.
-export const STINGS = { clear: "audio/sting-clear.m4a", pick: "audio/sting-pick.m4a", level: "audio/sting-level.m4a" };
+// Reward stings: a cue with a loaded sting plays it on the effects bus and ducks the music under it; until it loads (or if it
+// fails) the cue falls back to its synth phrase. Empty since 2026-11-09: Mathew found the "Victory Jingle" cuts (audio/sting-*.m4a,
+// tools/cut_stings.py) cheesy, so clear, pick and level play the dry lab phrases in CUE_PHRASES instead.
+export const STINGS = {};
 export const STING_GAIN = 0.12; // x SFX_GAIN: a full-scale clip, so well under the blips' peaks
 
 let activeMusicInstance = null;
@@ -120,16 +121,19 @@ export function soundCues(memo, world, t) {
   return out;
 }
 export function playCue(name) { activeMusicInstance?.playCue?.(name); }
-// at: seconds after the cue starts. clear: a rising major arpeggio; tell: a rising alarm swell; level: two bright notes up a fifth;
+// at: seconds after the cue starts. Reward cues are the lab's machinery, never a jingle (Mathew 2026-11-09: the cheerful ones were
+// cheesy): clear: a hatch unlocking, a heavy clunk and a pressure release falling away; pick: a canister seating, a click and a
+// low thunk; level: two short low relay ticks. tell: a rising alarm swell;
 // beat: a soft double thump, the second quieter. kill (2.5 s, in step with draw.js killBeat): the impact, the burst as the body goes
 // (about 1.1 s in), then silence and the stamp's thud (about 1.75 s in); the music ducks out under all of it.
 // warning (2 s, in step with draw.js drawBossWarning): a low drone under a klaxon that sounds twice, the music dropping away under it.
 // entrance: the boss's impact and the shockwave's rush. drum: a low tom twice a second, the second quieter (silent under a boss track).
 export const CUE_PHRASES = {
-  clear: [{ type: "triangle", from: 523, to: 523, peak: 0.07, duration: 0.12 }, { type: "triangle", from: 659, to: 659, peak: 0.07, duration: 0.12, at: 0.09 },
-    { type: "triangle", from: 784, to: 784, peak: 0.08, duration: 0.14, at: 0.18 }, { type: "sine", from: 1047, to: 1047, peak: 0.06, duration: 0.3, at: 0.27 }],
+  clear: [{ type: "square", from: 110, to: 55, peak: 0.12, duration: 0.14 }, { type: "sawtooth", from: 1200, to: 180, peak: 0.035, duration: 0.55, at: 0.1 },
+    { type: "sine", from: 82, to: 82, peak: 0.06, duration: 0.5, at: 0.12 }],
+  pick: [{ type: "square", from: 1800, to: 1400, peak: 0.03, duration: 0.025 }, { type: "triangle", from: 150, to: 70, peak: 0.1, duration: 0.12, at: 0.03 }],
   tell: [{ type: "sawtooth", from: 220, to: 440, peak: 0.06, duration: 0.28 }],
-  level: [{ type: "sine", from: 880, to: 880, peak: 0.05, duration: 0.08 }, { type: "sine", from: 1319, to: 1319, peak: 0.05, duration: 0.14, at: 0.07 }],
+  level: [{ type: "square", from: 330, to: 300, peak: 0.03, duration: 0.04 }, { type: "square", from: 330, to: 300, peak: 0.025, duration: 0.04, at: 0.09 }],
   beat: [{ type: "sine", from: 70, to: 50, peak: 0.12, duration: 0.1 }, { type: "sine", from: 66, to: 48, peak: 0.08, duration: 0.1, at: 0.16 }],
   kill: [{ type: "sawtooth", from: 150, to: 40, peak: 0.2, duration: 0.5 }, { type: "sine", from: 1400, to: 700, peak: 0.05, duration: 0.6 },
     { type: "sawtooth", from: 320, to: 30, peak: 0.24, duration: 0.7, at: 1.12 }, { type: "triangle", from: 880, to: 1760, peak: 0.06, duration: 0.4, at: 1.12 },
