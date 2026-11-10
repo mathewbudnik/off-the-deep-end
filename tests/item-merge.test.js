@@ -104,11 +104,11 @@ test("a reel offers cards of its own rarity and below, never mythics outside myt
   }
 });
 
-test("a card from a higher reel arrives one level ahead (one extra level at most, for balance)", () => {
+test("a card two or more rarities below its reel arrives one level ahead (one extra level at most, for balance)", () => {
   assert.equal(offerGain("common", "common"), 1);
-  assert.equal(offerGain("common", "rare"), 2);
-  assert.equal(offerGain("common", "prismatic"), 2, "capped at one extra level: two inflated builds past the balance bounds");
-  assert.equal(offerGain("rare", "prismatic"), 2);
+  assert.equal(offerGain("common", "rare"), 1, "one rarity down: no extra level (balance, 2026-11-09)");
+  assert.equal(offerGain("common", "prismatic"), 2, "two rarities down: one extra level, never more");
+  assert.equal(offerGain("rare", "prismatic"), 1);
   assert.equal(offerGain("mythic", "mythic"), 1);
   const day = buildDay("2026-11-09");
   const w = createWorld(day, new Map(), mulberry(1));

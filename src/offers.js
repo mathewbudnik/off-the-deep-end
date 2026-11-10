@@ -24,7 +24,7 @@ export function fitsReel(id, reelTier) {
 
 // Levels a card gains when taken from a reel of rarity `reelTier`: 1, plus one per rarity step above the card's own.
 export const offerGain = (cardTier, reelTier) =>
-  !reelTier || reelTier === "mythic" || cardTier === "mythic" ? 1 : 1 + Math.min(1, Math.max(0, rank(reelTier) - rank(cardTier))); // at most one extra level: two inflated builds past the balance bounds (2026-11-09)
+  !reelTier || reelTier === "mythic" || cardTier === "mythic" ? 1 : rank(reelTier) - rank(cardTier) >= 2 ? 2 : 1; // one extra level, only two or more rarities down: a one-step gain put synergy over 35% once Scald/Barnacle got status buildup (2026-11-09)
 export const reelGain = (day, n, id) => offerGain(getAugment(id)?.tier, typeof n === "number" ? day.reelTiers?.[n - 1] : null);
 // A reel card for the screen: shown at the reel's rarity, with the levels taking it gives.
 export const reelCard = (day, n, id) => ({ id, tier: (typeof n === "number" && day.reelTiers?.[n - 1]) || getAugment(id).tier, gain: reelGain(day, n, id) });

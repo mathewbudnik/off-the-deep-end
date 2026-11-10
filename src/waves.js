@@ -90,6 +90,10 @@
 //       Merged with element statuses + LAYER_BREAK_HEAL 1 (probe: Jul days, 6 seeds): random 7.4% / synergy 32.8%, median clear 211 s.
 //       6.4 gave 33.0% / 215 s and 6.6 gave 29.8% / 217 s: boss hp barely moves synergy here, so 6.2 keeps the time margin.
 //       With the Scald Aura / Barnacle Orbit buffs (435cd97): random 8.5% / synergy 34.3%, median clear 210 s. Synergy margin is thin.
+//       Then Scald fire / Barnacle rupture buildup (b700140) put main at synergy 36.9% (6 seeds, Jul days; the test failed at 36.9%).
+//       Reaction hp cap 0.4/0.35/0.3/0.25, CHAIN_PROC 0.25 and boss 6.4/6.6 all stayed at 34-35% or broke the clear time / endless.
+//       Fix (offers.js offerGain): the extra level only when the card is two or more rarities below its reel (common in a prismatic reel).
+//       Random 6.7% / synergy 33.3%, median clear 214 s; synergy builds end at 13 levels (was 15). No extra level at all: 31.9% but 226 s.
 //       Endless: the stronger merged cards let the mythic god build sit out a solo endless boss for ~3 minutes (656 s on day 6).
 //       Endless boss tiers now escalate after ENDLESS_GRACE_SECONDS 45 (finale keeps 90): god build 413-555 s.
 //       Speed/cap/doubling-rate tweaks and a lower endless boss hp did not move it (the stall, not the pressure, was the cause).

@@ -9,7 +9,7 @@
     - Blood Bloom moved to fountain-fangs + mini-me-maker.
     - Event Horizon moved to black-hole-burps + bloodrush.
     - Last Stand moved to last-gasp-glory + rewind-rift.
-- Rarity is power (Hades): a reel offers its rarity and below (mythic reels stay mythic), and a card from a higher reel arrives one level ahead (capped at one extra level).
+- Rarity is power (Hades): a reel offers its rarity and below (mythic reels stay mythic). A card two or more rarities below its reel (a common in a prismatic reel) arrives one level ahead; one rarity down gives no extra level (narrowed for balance after the Scald/Barnacle status changes).
 - Card text and the DOSE screen show the reel's rarity and the level you'll reach.
 - The result web draws one line per reaction pair. Once an L3 upgrade fires, its name replaces the base reaction's.
 - Server level check: a reel pick may carry 2 levels (`too_many_levels` is now picks + reel picks + 1).
