@@ -53,7 +53,7 @@ test("onHit chain hits only nearby other enemies as augment events; hooks do not
   const t = enemy("a", 50, 0), near = enemy("b", 90, 0), far = enemy("c", 900, 0);
   const w = makeWorld({ owned: ["daisy-zapper"], enemies: [t, near, far], stats: { crit: 0 } });
   const evs = resolveHit(attackerOf(w), t, 10, w);
-  const aug = evs.filter((e) => e.source === "augment");
+  const aug = evs.filter((e) => e.source === "augment" && !e.mark); // e.mark: the nanite element's own arc (S6), not the hook
   assert.deepEqual(aug.map((e) => e.targetId), ["b"]);
   assert.equal(aug[0].amount, 5);
   assert.equal(evs.filter((e) => e.source === "hit").length, 1);

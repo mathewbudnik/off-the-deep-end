@@ -89,7 +89,7 @@ export function showDispensary(root, opts, onPick) {
 
   // ---- state ----
   const start = performance.now();
-  const pushMs = pod || reducedMotion ? 0 : pace === "cinematic" ? 800 : 400; // the camera leans in from the arena (§3)
+  const pushMs = reducedMotion ? 0 : pace === "cinematic" ? 800 : pod ? 300 : 400; // the camera leans in from the arena (§3); pods too, shorter, so the machine never pops in
   let phase = pushMs ? "approach" : "arrival", t0 = start + pushMs, beats = arrivalBeats(pace, carriers.length), fired = new Set();
   let pressure = 0, holding = false, holdSnd = null, cracked = 0, lastFrame = start;
   let trauma = 0, shards = [], sparks = [], puffs = [], ring = null, frozenUntil = 0;
@@ -1322,7 +1322,7 @@ export function showDispensary(root, opts, onPick) {
       }
 
       // 5. Combat Stats (y = dy + 91..104)
-      const stats = statLines(o.id, Math.min(3, haveLvl + 1), { layers: showLayers });
+      const stats = statLines(o.id, Math.min(3, haveLvl + 1), { layers: showLayers, gun: opts.gun, owned });
       if (stats.length > 0) {
         R(dx + 5, dy + 91, dw - 10, 1, STEEL);
         const s1 = stats[0] ? "• " + stats[0] : "";
@@ -1392,7 +1392,7 @@ export function showDispensary(root, opts, onPick) {
     }
 
     // Combat Stats
-    const stats = statLines(o.id, Math.min(3, haveLvl + 1), { layers: showLayers });
+    const stats = statLines(o.id, Math.min(3, haveLvl + 1), { layers: showLayers, gun: opts.gun, owned });
     R(mx + 8, my + 160, mw - 16, 1, STEEL);
     T("COMBAT MECHANICS & STATS:", mx + 12, my + 169, 7.5, FROST, "left");
     stats.slice(0, 3).forEach((s, idx) => {

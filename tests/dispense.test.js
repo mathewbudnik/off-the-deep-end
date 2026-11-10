@@ -11,7 +11,7 @@ test("dispensary pace: starter and depth 1 cinematic, depth 2 brisk, 3-4 standar
   assert.deepEqual([1, 2, 3, 4, 5].map((depth) => dispensePace({ kind: "reel", depth })), ["cinematic", "brisk", "standard", "standard", "fast"]);
   assert.equal(dispensePace({ kind: "reward", depth: 9 }), "fast");
   assert.equal(dispensePace({ kind: "pod", depth: 1 }), "pod");
-  assert.deepEqual(Object.keys(PACES).filter((k) => PACES[k].hold), ["cinematic", "brisk"]); // hold on the early floors only
+  assert.deepEqual(Object.keys(PACES).filter((k) => PACES[k].hold), Object.keys(PACES)); // every pace is pull-and-hold (2026-11-09)
 });
 
 test("dispensary fake-out: only ever one class up, never commons, pods or the starter, at about 1 in 6", () => {
@@ -48,13 +48,12 @@ test("dispensary arrival: three identical thunks on slow paces, one merged thunk
   assert.equal(arrivalBeats("cinematic").filter((b) => b.name === "thunk").length, 3);
   assert.equal(arrivalBeats("fast").filter((b) => b.name === "thunk").length, 1);
   assert.equal(arrivalBeats("pod", 1).filter((b) => b.name === "thunk").length, 1);
-  assert.deepEqual(buildBeats("cinematic"), []); // hold paces build live
-  assert.equal(buildBeats("standard")[0].dur, PACES.standard.build);
+  for (const pace of Object.keys(PACES)) assert.deepEqual(buildBeats(pace), [], `${pace}: every pace is pull-and-hold, built live`);
 });
 
 test("dispensary release: a BSL-1 opening gets faster pace by pace and stays inside each pace's budget", () => {
   const total = (pace) => phaseLength(arrivalBeats(pace, pace === "pod" ? 1 : 3)) + PACES[pace].holdMs + PACES[pace].build + phaseLength(releaseBeats(pace, "common"));
-  const budget = { cinematic: 5500, brisk: 4800, standard: 3000, fast: 1500, pod: 900 }; // research §4 totals plus the hold and prompt
+  const budget = { cinematic: 5500, brisk: 4500, standard: 3600, fast: 2600, pod: 2300 }; // every pace is the full sequence, scaled (2026-11-09)
   let prev = Infinity;
   for (const pace of ["cinematic", "brisk", "standard", "fast", "pod"]) {
     assert.ok(total(pace) <= budget[pace], `${pace} ${total(pace)}ms`);
@@ -128,4 +127,13 @@ test("dispensary offers: podOffers generates 3 items across depths, vault sequen
   assert.equal(nonMythicBeats.some((b) => b.name.startsWith("vault")), false);
   const mythicBeats = releaseBeats("pod", "mythic");
   assert.equal(mythicBeats.some((b) => b.name.startsWith("vault")), true);
+});
+
+test("every dispensary pace keeps the starter's whole sequence: a hold, and no beat cut to zero (2026-11-09)", () => {
+  for (const [name, p] of Object.entries(PACES)) {
+    assert.ok(p.hold && p.holdMs > 0, `${name} holds`);
+    for (const k of ["rattle", "tell", "silence", "freeze", "burst", "land", "rise", "settle"]) assert.ok(p[k] > 0, `${name}.${k}`);
+    assert.ok(p.open.every((ms) => ms > 0), `${name}.open`);
+    assert.ok(releaseBeats(name, "rare").map((b) => b.name).join() === releaseBeats("cinematic", "rare").map((b) => b.name).join(), `${name}: same beats as the starter`);
+  }
 });

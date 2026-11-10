@@ -161,7 +161,8 @@ const cueAt = (w, kind, total, elapsed) => { w.state = "cue"; w.cue = { kind, to
 test("cueText counts 3-2-1 over the floor card, says BOSS on floor 6, DEPTH CLEAR on a clear cue, null in a fight", () => {
   const w = skipCue(make()); startTier(w, 3); skipCue(w);
   assert.equal(cueText(w), null);
-  assert.deepEqual(cueText(cueAt(w, "floor", FLOOR_CARD_SECONDS, 0)), { big: "DEPTH 3", small: "3" });
+  const floor = cueText(cueAt(w, "floor", FLOOR_CARD_SECONDS, 0));
+  assert.equal(floor.big, "DEPTH 3"); assert.equal(floor.small, "3");
   assert.equal(cueText(cueAt(w, "floor", FLOOR_CARD_SECONDS, FLOOR_CARD_SECONDS * 0.5)).small, "2");
   assert.equal(cueText(cueAt(w, "floor", FLOOR_CARD_SECONDS, FLOOR_CARD_SECONDS * 0.9)).small, "1");
   const b = make(); startTier(b, 6);

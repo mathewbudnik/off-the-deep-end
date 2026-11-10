@@ -14,6 +14,7 @@ import { CHALLENGE_DEFS, EVENT_MAX, CANISTER_FADE } from "../challenges.js";
 import { POD, podPos, BREACH_WARN, ARRIVE_SECONDS } from "../pods.js";
 import { GRATE } from "../grates.js";
 import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
+import { LAYERS, counterElement } from "../elements.js";
 import { STATUS_KINDS, meterFrac } from "../status.js";
 import { buildElements, HOLE_CORE, RIFT_COLOUR, RUSH_COLOUR, ORBITER_R, ORBIT_COLOUR, steadyShot } from "../combat.js";
 import { drawLoop, vortexStage } from "./mythic-fx.js";
@@ -542,6 +543,22 @@ function drawPassives(ctx, world) {
     ctx.globalAlpha = 0.6 + 0.3 * Math.sin(world.t * 14); ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 2;
     circle(ctx, p.x, p.y, 16); ctx.stroke();
   }
+  if (p && p.hp > 0 && world.owned?.has("bloodlust-meter")) {
+    const shAura = getSheet("fx/fx_bloodlust_aura");
+    if (shAura) {
+      const kills = world.killCount || 0;
+      const frac = Math.min(1, kills / 50);
+      if (frac > 0.15) {
+        drawSprite(ctx, "fx/fx_bloodlust_aura", frameAt(shAura, world.t), p.x, p.y, { scale: 0.9 + 0.3 * frac, alpha: 0.4 + 0.5 * frac });
+      }
+    }
+  }
+  if (p && p.hp > 0 && world.owned?.has("glass-cannon-heart") && p.hp >= (p.maxHp ?? 5)) {
+    const shGlass = getSheet("fx/fx_glass_shimmer");
+    if (shGlass) {
+      drawSprite(ctx, "fx/fx_glass_shimmer", frameAt(shGlass, world.t), p.x, p.y, { scale: 1.0, alpha: 0.85 });
+    }
+  }
   ctx.globalAlpha = 1;
 }
 
@@ -854,14 +871,66 @@ export function drawMeters(ctx, e) {
   }
 }
 
-// Each boss layer's colour: the boss bar segments and the specimen rings.
-export const LAYER_COLOURS = {
-  plating: PALETTE.element.radiation, // green corrosion weakness
-  barrier: PALETTE.element.nanites,   // purple nanites weakness
-  flesh: PALETTE.siren,               // siren red fire/plasma weakness
-  swarm: PALETTE.element.cryo,        // cryo blue shield/gravity weakness
-};
+// Each boss layer wears the colour of the element that breaks it (the one rule of the boss puzzle, design 2026-11-09 S1):
+// the boss bar segments, the specimen rings, the briefing tiles and the break title. Item cards show the same colour as a pip.
+export const LAYER_COLOURS = Object.fromEntries(Object.values(LAYERS).map((layer) => [layer, ELEMENT_COLOUR[counterElement(layer)]]));
 export const SPECIMEN_RING = 4; // units outside the hurtbox
+
+// Damage over time you can see (Mathew 2026-11-09): every status wears its own shape on top of the body tint, so a burning,
+// poisoned or frozen foe reads at a glance and each one can show at once. Burn: three flickering flame tongues off its top.
+// Toxin: green bubbles rising off it and a drip below. Slow: four frost shards round it. Code-drawn, ink-outlined, from world.t.
+const FLAME = { tongues: 3, rise: 2.2 }, BUBBLES = 3, FROST = 4;
+export function drawStatusMarks(ctx, world, e, r) {
+  const st = e.status;
+  if (!st || e.dead || !(r > 0)) return;
+  const t = world.t || 0, seed = ((e.id ?? 0) * 1.7) % 1;
+  ctx.save();
+  ctx.lineWidth = 1; ctx.strokeStyle = PALETTE.ink; ctx.globalAlpha = 1;
+  if (st.burn) {
+    const shBurn = getSheet("fx/fx_status_burn");
+    if (!(shBurn && drawSprite(ctx, "fx/fx_status_burn", frameAt(shBurn, t + seed), e.x, e.y - r * 0.4, { scale: Math.max(0.7, r / 16) }))) {
+      for (let i = 0; i < FLAME.tongues; i++) {
+        const x = e.x + (i - 1) * r * 0.5, base = e.y - r * 0.35;
+        const h = r * (0.75 + 0.35 * Math.sin(t * 17 + i * 2.1 + seed * 6)) * (i === 1 ? 1.3 : 1), w = r * 0.3;
+        const lean = Math.sin(t * 9 + i + seed * 4) * w * 0.5;
+        ctx.fillStyle = PALETTE.element.plasma;
+        ctx.beginPath(); ctx.moveTo(x - w, base); ctx.quadraticCurveTo(x - w, base - h * 0.6, x + lean, base - h); ctx.quadraticCurveTo(x + w, base - h * 0.6, x + w, base); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = PALETTE.crit;
+        ctx.beginPath(); ctx.moveTo(x - w * 0.45, base); ctx.quadraticCurveTo(x - w * 0.4, base - h * 0.4, x + lean * 0.6, base - h * 0.6); ctx.quadraticCurveTo(x + w * 0.4, base - h * 0.4, x + w * 0.45, base); ctx.closePath(); ctx.fill();
+      }
+    }
+  }
+  if (st.toxin) {
+    ctx.fillStyle = PALETTE.status.toxin;
+    for (let i = 0; i < BUBBLES; i++) {
+      const ph = (t * 1.1 + i / BUBBLES + seed) % 1, x = e.x + Math.sin(i * 2.4 + seed * 9) * r * 0.6, y = e.y - r * 0.2 - ph * r * 1.6;
+      ctx.globalAlpha = 1 - ph * 0.7; circle(ctx, x, y, 1.4 + ph * 1.6); ctx.fill(); ctx.stroke();
+    }
+    const dp = (t * 1.6 + seed) % 1;
+    ctx.globalAlpha = 1 - dp; circle(ctx, e.x + r * 0.3, e.y + r * 0.6 + dp * 6, 1.6); ctx.fill(); ctx.stroke();
+  }
+  if (st.slow) {
+    const shFreeze = getSheet("fx/fx_status_freeze");
+    if (!(shFreeze && drawSprite(ctx, "fx/fx_status_freeze", frameAt(shFreeze, t + seed), e.x, e.y, { scale: Math.max(0.7, r / 16) }))) {
+      ctx.globalAlpha = 0.95; ctx.fillStyle = PALETTE.element.cryo;
+      for (let i = 0; i < FROST; i++) {
+        const a = (i / FROST) * Math.PI * 2 + Math.PI / 4 + Math.sin(t * 1.5 + seed) * 0.1, d = r + 2, s = 2.6;
+        const x = e.x + Math.cos(a) * d, y = e.y + Math.sin(a) * d;
+        ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s * 0.6, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s * 0.6, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+    }
+  }
+  if (e.meters?.rupture?.v > 0) {
+    const shRup = getSheet("fx/fx_status_rupture");
+    if (shRup) {
+      const frac = Math.min(1, e.meters.rupture.v / (e.meters.rupture.need || 100));
+      if (frac > 0.25) {
+        drawSprite(ctx, "fx/fx_status_rupture", frameAt(shRup, t * 2 + seed), e.x, e.y, { scale: Math.max(0.6, r / 16), alpha: 0.4 + 0.6 * frac });
+      }
+    }
+  }
+  ctx.restore();
+}
 
 export function drawEnemy(ctx, world, e) {
   const def = ENEMY_TYPES[e.type];
@@ -986,6 +1055,7 @@ export function drawEnemy(ctx, world, e) {
     drawTinted(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, { flip: a.flip, scale, colour: def.colour, alpha: BORROWED_TINT });
   }
   ctx.restore();
+  drawStatusMarks(ctx, world, e, e.type === "boss" ? BOSS_BODY * 0.35 : e.radius * scale);
   if (e.specimen) {
     const shieldSheet = getSheet(`vfx/shield_${e.specimen}`);
     if (shieldSheet) {
@@ -1227,7 +1297,8 @@ export function cueText(world) {
   if (cue.kind !== "floor") return null;
   const big = world.tier >= FINAL_TIER ? "BOSS" : `DEPTH ${world.tier}`;
   const third = Math.min(2, Math.max(0, Math.floor(((cue.total - cue.left) / cue.total) * 3)));
-  return { big, small: String(3 - third) };
+  const spec = world.challenges?.[world.tier - 1]?.[0]; // the floor's event names the floor (design 2026-11-09 S4)
+  return { big, small: String(3 - third), ...(spec && CHALLENGE_DEFS[spec.type] ? { event: CHALLENGE_DEFS[spec.type].label, eventType: spec.type } : {}) };
 }
 
 // A stamp that scales in over its first third and fades out; age/life in seconds.
@@ -1443,6 +1514,10 @@ function drawCueCard(ctx, world, view) {
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.font = font(48); outlined(ctx, text.big, HUD_W / 2, HUD_H * 0.3, PALETTE.crit, 48);
   if (!boss) { ctx.font = font(64); outlined(ctx, text.small, HUD_W / 2, HUD_H * 0.42, PALETTE.crit, 64); }
+  if (!boss && text.event) { // this floor's event, under the count: the floor is themed from its first second
+    eventIcon(ctx, text.eventType, HUD_W / 2, HUD_H * 0.6, 28); // below the diver, who stands at screen centre
+    ctx.font = font(18); outlined(ctx, `THIS DEPTH: ${text.event}`, HUD_W / 2, HUD_H * 0.6 + 26, GOLD, 18);
+  }
   // Floors 1-5 show no portrait (the briefing keeps the boss secret). The boss floor reveals it in full,
   // above the title (its feet at CUE_PORTRAIT_Y) so it never covers the diver at screen centre.
   const sheet = boss && getSheet(name);
@@ -2003,8 +2078,12 @@ const FURY_SHEET = "vfx/fury";
 export function drawFury(ctx, world) {
   const p = world.player;
   if (!lowHeartActive(world.owned, p.hp)) return;
-  const sheet = getSheet(FURY_SHEET);
-  if (sheet) { drawSprite(ctx, FURY_SHEET, frameAt(sheet, world.t), p.x, p.y - 4, { scale: 1.35 }); return; }
+  const sheet = getSheet("fx/fx_desperado_surge") || getSheet(FURY_SHEET);
+  if (sheet) {
+    const name = getSheet("fx/fx_desperado_surge") ? "fx/fx_desperado_surge" : FURY_SHEET;
+    drawSprite(ctx, name, frameAt(sheet, world.t), p.x, p.y - 4, { scale: 1.35 });
+    return;
+  }
   const pulse = 0.5 + 0.5 * Math.sin((world.t || 0) * Math.PI * 4);
   ctx.save();
   ctx.strokeStyle = PALETTE.heart.full;
@@ -2590,6 +2669,8 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
     if (q.spec?.weaponId === "plasma-pistol" && getSheet("hero/shot_plasma_pistol")) spriteName = "hero/shot_plasma_pistol";
     else if (q.spec?.weaponId === "plasma-rifle" && getSheet("hero/shot_plasma_rifle")) spriteName = "hero/shot_plasma_rifle";
     else if (q.spec?.weaponId === "trench-shotgun" && getSheet("hero/shot_trench_shotgun")) spriteName = "hero/shot_trench_shotgun";
+    if (q.spec?.pierce > 0 && getSheet("hero/shot_pierce")) spriteName = "hero/shot_pierce";
+    if (q.spec?.body === "shard" && getSheet("hero/shot_shard")) spriteName = "hero/shot_shard";
     if (q.spec?.heavy && getSheet("hero/shot_heavy")) spriteName = "hero/shot_heavy"; // Deadeye Stance's slug
     const sheet = getSheet(spriteName);
     ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(Math.atan2(q.vy, q.vx));

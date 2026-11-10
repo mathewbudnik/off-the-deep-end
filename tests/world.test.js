@@ -805,6 +805,7 @@ test("takePick refreshes stats", () => {
 
 // --- Task 11: the boss puzzle ---
 import { bossLayerMultiplier, buildElements } from "../src/combat.js";
+import { AUGMENT_ELEMENT_MAP } from "../src/elements.js";
 
 const bossWorld = (owned) => {
   const w = god(make(owned ?? new Map()));
@@ -826,13 +827,15 @@ test("boss spawns with today's strain layers", () => {
   assert.equal(boss.maxHp, boss.boss.maxHp);
 });
 
-test("a counter element deals 3x the damage of a non-counter", () => {
+test("the commitment curve: a counter layer's multiplier grows with the counter items owned (S6)", () => {
   const layer = BOSS_LAYERS[bossForDay("2026-10-24")][0];
   const strong = { plating: "radiation", barrier: "nanites", flesh: "plasma", swarm: "gravity" }[layer];
   const weak = strong === "plasma" ? "cryo" : "plasma";
-  assert.deepEqual(bossLayerMultiplier(new Set([strong]), layer), { mult: 1.5, tone: "strong", element: strong });
+  assert.deepEqual(bossLayerMultiplier(new Set([strong]), layer), { mult: 1.0, tone: "strong", element: strong, n: 1 });
   assert.equal(bossLayerMultiplier(new Set([weak]), layer).mult, 0.5);
-  assert.equal(bossLayerMultiplier(new Set([strong]), layer).mult / bossLayerMultiplier(new Set(), layer).mult, 3);
+  const items = Object.keys(AUGMENT_ELEMENT_MAP).filter((id) => AUGMENT_ELEMENT_MAP[id] === strong);
+  const mults = [0, 1, 2, 3, 4].map((n) => bossLayerMultiplier(new Map(items.slice(0, n).map((id) => [id, 1])), layer).mult);
+  assert.deepEqual(mults, [0.5, 1.0, 1.4, 1.8, 2.0]);
   assert.deepEqual([...buildElements(new Map([["smoldering-spit", 1], ["rage-juice", 1]]))], ["plasma"]);
 });
 
@@ -886,14 +889,14 @@ test("final layer break kills the boss and clears the run", () => {
   assert.equal(w.state, "finalClear");
 });
 
-test("strong path: a radiation build deals 1.5x to a plating layer with tone strong and the element", () => {
-  const { w, boss } = bossWorld(new Map([["overcharged-spleen", 1]]));
+test("strong path: a two-item radiation build deals 1.4x to a plating layer with tone strong and the element", () => {
+  const { w, boss } = bossWorld(new Map([["overcharged-spleen", 1], ["toxic-drool", 1]]));
   boss.boss.layer = "plating";
   const before = boss.boss.hp;
   applyDamage(w, boss, 10, { source: "hit" });
-  assert.equal(before - boss.boss.hp, 15);
+  assert.equal(before - boss.boss.hp, 14);
   const ev = w.events.damage.at(-1);
   assert.equal(ev.tone, "strong");
   assert.equal(ev.element, "radiation");
-  assert.equal(ev.amount, 15);
+  assert.equal(ev.amount, 14);
 });

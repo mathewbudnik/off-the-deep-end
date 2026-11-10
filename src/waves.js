@@ -78,14 +78,19 @@
 //       207.0 s, augments 10. 4.9 held but put synergy at 29.8%; 4.8 broke synergy and clear time on seeds 13-18.
 //   dmath swap (sim on exact-op sin/cos/atan2/pow, last-bit differences only, max pow error 1e-15): median clear 208.5 -> 210.75 s (bound 210), reshuffled runs.
 //       BOSS_HP_MULT 5.0 -> 4.9: median 208.1 s, all bounds hold; benchmark kills 9286 -> 10037 (10/10 tier 3+).
+//   Solo bosses, movement items (5f2a245) and element statuses on every hit (71f5ee4): synergy 33.0 / 33.0 / 30.6% (bound 30),
+//       median clear 207 / 202 / 203 s. Not the solo boss: the old grunt trickle put synergy at 39% (its kills feed on-kill items).
+//       BOSS_HP_MULT 4.9 -> 5.5 (the day's boss only; endless bosses keep 4.9: at 5.5 a god build outlived 600 s of endless) and
+//       world.js LAYER_BREAK_HEAL 2 -> 1 (2026-11-09): synergy 27.2 / 27.4 / 27.0%, random 8.9 / 10.2 /
+//       8.3%, median clear 211 / 205 / 210 s, augments 10 on seeds 1-6 / 7-12 / 13-18.
 //   R1 item merge + rarity is power (2026-11-09; 51 cards -> 33 offered, exact per-level numbers, a higher-tier reel gives +1 level).
-//       Untuned (2 seeds): random 15.6% / synergy ~44%, median clear 213 s (base main: 9.4 / 27.8%, 209 s). No single part explains it:
-//       ablating each part alone leaves synergy at 39-47%. Damage multipliers do nothing (whole-heart damage) and boss-floor density
-//       does nothing (solo bosses). Regular-floor spawn slope 0.42 -> 0.60 and BOSS_HP_MULT 4.9 -> 6.2 (6.0 left synergy at 35.7%).
-//       Full balance test passes; probe (Jul days, 6 seeds): random 11.1% / synergy 34.4%, median clear 219 s. Margins are thin on both
-//       synergy and time, which boss hp trades against each other; R2 retunes anyway.
+//       Untuned on the pre-element-status main (2 seeds): random 15.6% / synergy ~44% (that main: 9.4 / 27.8%). No single part explains
+//       it: ablating each part alone leaves synergy at 39-47%. Damage multipliers do nothing (whole-heart damage) and boss-floor
+//       density does nothing (solo bosses). Regular-floor spawn slope 0.42 -> 0.60, BOSS_HP_MULT 5.5 -> 6.2 (day's boss only).
+//       Merged with element statuses + LAYER_BREAK_HEAL 1 (probe: Jul days, 6 seeds): random 7.4% / synergy 32.8%, median clear 211 s.
+//       6.4 gave 33.0% / 215 s and 6.6 gave 29.8% / 217 s: boss hp barely moves synergy here, so 6.2 keeps the time margin.
 //       Endless: the stronger merged cards let the mythic god build sit out a solo endless boss for ~3 minutes (656 s on day 6).
-//       Endless boss tiers now escalate after ENDLESS_GRACE_SECONDS 45 (finale keeps 90): god build 415-564 s (main 404-583 s).
+//       Endless boss tiers now escalate after ENDLESS_GRACE_SECONDS 45 (finale keeps 90): god build 413-555 s.
 //       Speed/cap/doubling-rate tweaks and a lower endless boss hp did not move it (the stall, not the pressure, was the cause).
 // Waves: tier plans, boss waves and endless pressure. Pure data plus rate functions.
 //

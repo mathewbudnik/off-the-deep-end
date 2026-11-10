@@ -239,7 +239,9 @@ export function spawnPoint(world, edge, along, margin) {
   return { x, y };
 }
 
-const BOSS_HP_MULT = 6.2; // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 170-210 s
+// balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 170-220 s. The day's boss only: endless bosses stay at
+// 4.9 so the endless clock (and a god build's death before 600 s) is unchanged by daily-boss tuning.
+const BOSS_HP_MULT = 6.2, ENDLESS_BOSS_HP_MULT = 4.9;
 
 // The strain of the next boss: the day's (bossForDay) on a daily run, the endless cycle of all seven after it.
 const ENDLESS_STRAINS = ["sentinel", "hive_mother", "prism_core", "dread_maw", "pyroclast", "vector", "rime_stalker"];
@@ -252,7 +254,7 @@ export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) 
   const hp = def.hp * hpMult;
   const e = { id: world.nextId++, type, x, y, hp, maxHp: hp, radius: def.radius, xp: def.xp, status: {}, dmg: def.damage * dmgMult, dmgMult, speedMult: world.endless ? endlessPressure(world.endlessT).speedMult : 1, fireT: def.fireEvery || 0 };
   if (type === "boss") { // 3 layers of today's strain, each hpMult x its share; hp/maxHp mirror the current layer (see applyDamage)
-    e.boss = createBoss(bossStrain(world), 1, hpMult * BOSS_HP_MULT);
+    e.boss = createBoss(bossStrain(world), 1, hpMult * (world.endless ? ENDLESS_BOSS_HP_MULT : BOSS_HP_MULT));
     if (!world.endless) e.boss.mutation = mutationForDay(world.day.key); // the day's twist; endless bosses have none
     e.hp = e.boss.hp; e.maxHp = e.boss.maxHp;
   }
@@ -319,7 +321,7 @@ function shockwave(world, boss) {
 // Each new layerBreak event (pushed by combat) starts the break's beat (a BREAK_SECONDS cue; world.breakFx is for drawing only), heals
 // LAYER_BREAK_HEAL hearts and sends in BREAK_ADDS grunts once the beat ends (the break reads first, the pressure second), so each new phase
 // opens with pressure and kills to feed on (Hades' Megaera summons at each phase; design 2026-11-02 §2).
-export const LAYER_BREAK_HEAL = 2, BREAK_ADDS = 4;
+export const LAYER_BREAK_HEAL = 1, BREAK_ADDS = 4;
 export function handleLayerBreaks(world) {
   for (const ev of world.events.layerBreak) {
     if (ev.handled) continue;
@@ -743,6 +745,7 @@ function bounceTarget(world, s) {
 // Children acquire targets at the impact but only fly and collide on the next simulation step.
 function queueSplitChildren(world, s, pending) {
   if (!s.spec.split) return;
+  mythicFx(world, "fx/fx_prism_split", s.x, s.y);
   const childSpec = splitShotSpec(s.spec);
   const targets = world.enemies
     .filter((e) => alive(e) && !s.hitIds.has(e.id) && dist(s, e) <= s.spec.splitRange + e.radius)

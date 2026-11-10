@@ -117,7 +117,7 @@ test("main pauses simulation after a real projectile boss hit while audio, FX an
   const boss = spawnEnemy(w, "boss", 1, 1);
   boss.x = 100; boss.y = 100;
   const marked = spawnEnemy(w, "swarmer", 1, 1); marked.x = 300; marked.y = 500;
-  applyDamage(w, marked, 1, { source: "hit", crit: true }); // only crits and reactions float a number (showNumber)
+  applyDamage(w, marked, 1, { source: "hit", crit: true });
   w.shots.push({ x: 100, y: 100, vx: 520, vy: 0, life: 1 });
   const x = w.player.x;
   app.tick(10_010);
@@ -125,7 +125,7 @@ test("main pauses simulation after a real projectile boss hit while audio, FX an
   assert.ok(w.player.x > x, "movement input reaches the real simulation");
   assert.equal(w.events.damage.length, 0, "main drains damage after consumers read it");
   const [, , , pool, fx] = app.renders.at(-1);
-  assert.ok(!pool.items.some((n) => n.targetId === boss.id), "a plain hit floats no number");
+  assert.ok(pool.items.some((n) => n.targetId === boss.id && n.kind === "normal"), "a plain hit floats a number too (2026-11-09)");
   assert.ok(pool.items.some((n) => n.targetId === marked.id && n.kind === "crit"), "damage still reaches the numbers before being drained");
   const paused = w.t, pausedX = w.player.x, fxTime = fx.t, age = pool.items[0].age;
   const reads = app.input.reads, frames = app.renders.length, music = app.musicUpdates.length;

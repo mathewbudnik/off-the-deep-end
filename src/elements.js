@@ -41,6 +41,9 @@ export function calculateDamage(element, layer, baseDamage) {
   };
 }
 
+// The element that is strong against a layer (plasma > flesh, radiation > plating, nanites > barrier, gravity > swarm).
+export const counterElement = (layer) => Object.keys(MULTIPLIERS).find((el) => MULTIPLIERS[el][layer] > 1) ?? null;
+
 export const STATUS_PAYLOADS = Object.freeze({
   plasma: Object.freeze({
     dps: 6.0,                // 6 damage per second

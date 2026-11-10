@@ -1,5 +1,6 @@
-import { getAugment, levelFactor, baseStats, hookAt, statsAt, factorFor } from "../augments.js";
-import { healGap, CHAIN_RANGE, TRAIL_RADIUS, SPREAD_RANGE, AOE_HOOK, CHAIN_PROC, BLACK_HOLE_CAP, LAYER_STRONG, RUSH_WINDOW } from "../combat.js";
+import { getAugment, levelFactor, baseStats, buildStats, hookAt, statsAt, factorFor } from "../augments.js";
+import { WEAPONS, WEAPON_NAMES } from "../shots.js";
+import { healGap, CHAIN_RANGE, TRAIL_RADIUS, SPREAD_RANGE, AOE_HOOK, CHAIN_PROC, BLACK_HOLE_CAP, LAYER_CURVE, ELEMENT_STATUS, RUSH_WINDOW } from "../combat.js";
 import { SHIELD_REGROW, RECALL_TIME, RIFT_REACH } from "../world.js";
 import { STATUS, BASE_THRESHOLD } from "../status.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENTS, LAYERS, calculateDamage } from "../elements.js";
@@ -339,14 +340,42 @@ const HOOK_STATS = {
   steady: () => ["Moving or dashing breaks the stance", "Every dart while you hold still"],
   bloodrush: (h) => [`Use a refreshed dash within ${RUSH_WINDOW}s`, `Aimed near a foe within ${h.snap}, the dash bends to it`, "Cutting a boss ends the chain"],
 };
+// What every hit of the item's element does (combat.js ELEMENT_STATUS, design S6), one line each, read from the constants.
+const ELEMENT_MARK = {
+  plasma: () => `Plasma hits burn ${ELEMENT_STATUS.plasma.share * 100}%/s for ${ELEMENT_STATUS.plasma.dur}s`,
+  nanites: () => `Nanite hits arc ${ELEMENT_STATUS.nanites.share * 100}% to a 2nd foe`,
+  gravity: () => `Gravity hits tug foes ${ELEMENT_STATUS.gravity.pull} closer`,
+  cryo: () => `Cryo hits slow ${ELEMENT_STATUS.cryo.pct * 100}% for ${ELEMENT_STATUS.cryo.dur}s`,
+  radiation: () => `Radiation hits add ${ELEMENT_STATUS.radiation.amount} toxin`,
+};
 const strongLayer = (el) => Object.values(LAYERS).find((layer) => calculateDamage(el, layer, 1).isStrong);
 
+// What a stat item does to today's gun, in real numbers (design 2026-11-09 S2: the sniper lives on fire rate, the rifle on damage,
+// so the card says it in the gun's own terms). From the items already owned to the same set with this one at `level`. Facts only.
+const fmt = (n) => (Math.round(n * 10) / 10).toString();
+export function gunLines(id, level, gun, owned = new Map()) {
+  const a = getAugment(id), w = WEAPONS[gun];
+  if (!a?.stats || !w) return [];
+  const word = WEAPON_NAMES[gun].split(" ").pop(), name = word[0] + word.slice(1).toLowerCase(); // "Sniper": the card line fits 36 characters
+  const before = buildStats(owned, 1), after = buildStats(new Map([...owned, [id, level]]), 1), out = [];
+  const unit = (w.count ?? 1) > 1 ? "dmg/pellet" : "dmg/shot";
+  if (a.stats.damagePct) out.push(`${name}: ${fmt(before.damage * (w.damageMult ?? 1))} → ${fmt(after.damage * (w.damageMult ?? 1))} ${unit}`);
+  if (a.stats.fireRatePct) {
+    const r0 = before.fireRate * (w.rateMult ?? 1), r1 = after.fireRate * (w.rateMult ?? 1);
+    out.push(r0 < 1 ? `${name}: 1 shot/${(1 / r0).toFixed(2)}s → ${(1 / r1).toFixed(2)}s` : `${name}: ${fmt(r0)} → ${fmt(r1)} shots/s`);
+  }
+  if (a.stats.crit || a.stats.critMult) out.push(`${name}: crit ${Math.round(before.crit * 100)}% → ${Math.round(after.crit * 100)}%, x${fmt(before.critMult)} → x${fmt(after.critMult)}`);
+  return out;
+}
+
 // layers: false leaves out the element-against-layer line until the player has met a boss (flow design §3).
-export function statLines(id, level = 1, { layers = true } = {}) {
-  const a = getAugment(id), out = [];
+// gun (a WEAPONS id) and owned add the stat item's effect on today's gun as the first lines.
+export function statLines(id, level = 1, { layers = true, gun = null, owned } = {}) {
+  const a = getAugment(id), out = gun ? gunLines(id, level, gun, owned) : [];
   for (const h of a.hooks || []) out.push(...(HOOK_STATS[h.effect]?.(h, level) ?? []));
   if (a.requires) out.push(`Offered once you own ${a.requires.map((r) => getAugment(r).name).join(" or ")}`);
   const el = AUGMENT_ELEMENT_MAP[id], layer = layers && el && el !== ELEMENTS.KINETIC && strongLayer(el);
-  if (layer) out.push(`${cap(el)}: x${LAYER_STRONG} damage to ${cap(layer)} layers`);
+  if (el && ELEMENT_MARK[el]) out.push(ELEMENT_MARK[el]());
+  if (layer) out.push(`${cap(layer)} x${LAYER_CURVE[1]}→x${LAYER_CURVE.at(-1)} at 1→${LAYER_CURVE.length - 1} ${cap(el)}`); // the commitment curve: more items of this element, more damage to that layer
   return out;
 }

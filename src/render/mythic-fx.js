@@ -7,6 +7,7 @@ import { frameAt } from "./anim.js";
 
 const TAU = Math.PI * 2;
 const VIOLET = "#C084FC", GOLD = "#FFC233", RED = "#FF2D55", MEAT = "#FF3D6E", AMBER = "#FFB36B", ECHO = "#C06BFF", VOID = "#1A1033", SMOKE = "#3A3550";
+const CRYO = "#7FE6FF", MINT = "#7CF5D0", RAD = "#A8FF3E", BRASS = "#D2913C";
 const ring = (ctx, x, y, r, colour, width, alpha) => { ctx.globalAlpha = alpha; ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.beginPath(); ctx.arc(x, y, Math.max(0.1, r), 0, TAU); ctx.stroke(); };
 const disc = (ctx, x, y, r, colour, alpha) => { ctx.globalAlpha = alpha; ctx.fillStyle = colour; ctx.beginPath(); ctx.arc(x, y, Math.max(0.1, r), 0, TAU); ctx.fill(); };
 
@@ -28,6 +29,24 @@ export const SHOTS = {
   "fx/recall_arrive": { life: 0.5, x2: true, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 36 * (1 - u) + 4, AMBER, 4, 1 - u * 0.5); disc(ctx, s.x, s.y, 16 * u, AMBER, 0.7 * (1 - u)); } },
   "fx/sniper_impact": { life: 0.22, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 7 * (1 - u), "#F2F7F0", 0.9 * (1 - u)); ring(ctx, s.x, s.y, 4 + 14 * u, "#F2F7F0", 2, 1 - u); } }, // the bolt sniper's round landing (weapon, not mythic)
   "fx/recall_cut": { life: 0.35, x2: true, ph: (ctx, s, u) => { ctx.globalAlpha = 1 - u; ctx.strokeStyle = AMBER; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(s.x - 14, s.y - 14); ctx.lineTo(s.x + 14, s.y + 14); ctx.moveTo(s.x + 14, s.y - 14); ctx.lineTo(s.x - 14, s.y + 14); ctx.stroke(); } },
+  "fx/fx_daisy_zapper": { life: 0.26, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 16 * u, VIOLET, 2, 1 - u); } },
+  "fx/fx_zapper_impact": { life: 0.22, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 6 * (1 - u), VIOLET, 0.9); ring(ctx, s.x, s.y, 12 * u, "#FFFFFF", 1.5, 1 - u); } },
+  "fx/fx_pierce_burst": { life: 0.20, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 14 * u, MINT, 2, 1 - u); } },
+  "fx/fx_boing_bounce": { life: 0.20, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 12 * u, BRASS, 2, 1 - u); } },
+  "fx/fx_frost_shatter": { life: 0.42, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 22 * u, CRYO, 3, 1 - u); disc(ctx, s.x, s.y, 8 * (1 - u), CRYO, 0.8); } },
+  "fx/fx_pocket_boom": { life: 0.50, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 24 * (1 - u), "#FF8A1A", 0.8); ring(ctx, s.x, s.y, 32 * u, "#FFE03A", 3, 1 - u); } },
+  "fx/fx_blood_siphon": { life: 0.42, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 5 * (1 - u * 0.5), RED, 0.9); ring(ctx, s.x, s.y, 10 * u, MEAT, 1.5, 1 - u); } },
+  "fx/fx_meltdown_burst": { life: 0.50, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 28 * (1 - u), RAD, 0.6); ring(ctx, s.x, s.y, 36 * u, RAD, 3, 1 - u); } },
+  "fx/fx_prism_split": { life: 0.20, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 14 * u, CRYO, 2, 1 - u); disc(ctx, s.x, s.y, 5 * (1 - u), MINT, 0.8); } },
+  "fx/fx_volcano_burp": { life: 0.50, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 42 * (1 - u), "#FF8A1A", 0.75); ring(ctx, s.x, s.y, 50 * u, "#FFE03A", 4, 1 - u); } },
+  "fx/fx_phase_stomp": { life: 0.50, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 56 * u, MINT, 4, 1 - u); ring(ctx, s.x, s.y, 28 * (1 - u), CRYO, 2, 0.7); } },
+  "fx/fx_pinata_burst": { life: 0.33, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 26 * (1 - u), RED, 0.8); ring(ctx, s.x, s.y, 32 * u, GOLD, 3, 1 - u); } },
+  "fx/fx_lucky_tooth_flare": { life: 0.25, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 12 * u, GOLD, 2, 1 - u); disc(ctx, s.x, s.y, 4 * (1 - u), GOLD, 0.9); } },
+  "fx/fx_spore_contagion": { life: 0.35, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 20 * u, RAD, 2.5, 1 - u); disc(ctx, s.x, s.y, 8 * (1 - u), VIOLET, 0.6); } },
+  "fx/fx_chain_gang_surge": { life: 0.25, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 22 * u, VIOLET, 2.5, 1 - u); } },
+  "fx/fx_hydro_cavitation": { life: 0.22, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 16 * u, MINT, 1.5, 1 - u); } },
+  "fx/fx_shield_pop": { life: 0.25, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 20 * u, MINT, 2.5, 1 - u); } },
+  "fx/fx_desperado_surge": { life: 0.33, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 20 * u, RED, 2, 1 - u); } },
 };
 
 // The life of a shot: the sheet's own length once it exists (frames / fps), else the placeholder's.
