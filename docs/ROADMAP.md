@@ -64,6 +64,8 @@ Phases run in order. Inside a phase, slices can run in parallel when they don't 
 
 **Detailed design:** `docs/2026-11-09-lab-career-design.md` (receipt lines, level curve, the feat list, suit ramps, data, build slices C1–C6).
 
+**Built so far:** C1 (2026-11-10): `src/career.js` scoring, the result's `eventsWon` / `stats.dashes` / `stats.heartsLost`, `storage.awardDive` and the history backfill. Nothing shows on screen until C2.
+
 **Naming:** the run already has in-run XP (`src/progression.js`). The career currency is **Clearance**: you earn Clearance points, and they raise your Clearance level. Never call it plain "XP" in code or on screen.
 
 **1.1 Clearance (career XP).** Every dive earns points, shown on the result screen as an itemised lab receipt (Hades' end-of-run tally, Vampire Survivors' results).
