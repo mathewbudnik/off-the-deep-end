@@ -63,7 +63,7 @@ export const AUGMENTS = [
   // Status buildup (design 2026-11-02 V2, after Elden Ring). Icons are two-letter placeholders until the art lands.
   hit("rusty-hook", "Rusty Hook", "common", "RH", "Hits build rupture", { effect: "build", status: "rupture", amount: 50 }),
   hit("toxic-drool", "Toxic Drool", "common", "TD", "Hits build toxin", { effect: "build", status: "toxin", amount: 50 }),
-  passive("scald-aura", "Scald Aura", "common", "SA", "Foes near you scald", { effect: "aura", radius: 46, dps: 14 }), // swim close, let them come to you
+  passive("scald-aura", "Scald Aura", "common", "SA", "Foes near you scald", { effect: "aura", radius: 70, dps: 24 }), // swim close, let them come to you. Buffed 2026-11-09 (Mathew: weak): 46 only reached foes already touching you
 
   // ---- rare ----
   hit("prism-splitter", "Prism Splitter", "rare", "🔱", "Hits release two weak shards", { effect: "split", n: 2, dmgMult: 0.4 }),
@@ -83,7 +83,7 @@ export const AUGMENTS = [
   dash("barnacle-boots", "Barnacle Boots", "rare", "BB", "Dashing through foes builds rupture", { effect: "dashRupture", amount: 60 }),
   { ...kill("plague-pustule", "Plague Pustule", "rare", "PP", "Kills pass their buildup on", { effect: "spread", share: 0.6 }), requires: ["rusty-hook", "toxic-drool"] },
   passive("slip-wake", "Slip Wake", "rare", "SW", "Your swim path stings foes", { effect: "wake", radius: 16, dps: 16, dur: 1.6, step: 18 }), // circle them
-  passive("barnacle-orbit", "Barnacle Orbit", "rare", "BO", "Two barnacles circle you", { effect: "orbit", n: 2, r: 50, spin: 3.4, dmgMult: 1, gap: 0.45 }), // weave through packs
+  passive("barnacle-orbit", "Barnacle Orbit", "rare", "BO", "Three barnacles circle you", { effect: "orbit", n: 3, r: 56, spin: 3.4, dmgMult: 1.4, gap: 0.3 }), // weave through packs. Buffed 2026-11-09 (Mathew: weak): was 2 small barnacles, x1, every 0.45 s
   { ...onStatus("popped-rivets", "Popped Rivets", "rare", "PR", "Ruptures fling rivets into nearby foes", { effect: "spray", radius: 60, amount: 40 }), requires: ["rusty-hook"] },
 
   // ---- prismatic ----
