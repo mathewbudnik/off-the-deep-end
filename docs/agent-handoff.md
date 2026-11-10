@@ -1042,3 +1042,17 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
   - Review poster updated at `assets/item_review/gameplay_vfx_showcase.png` (1280x3702) covering all 25 combat VFX sheets.
 - **Git Boundaries**:
   - Committed and dual-pushed to `origin/main` and `origin/live`.
+
+### 2026-11-09 · Gemini · Combat VFX Master Quality Pass (Batches 1 & 2)
+- **User Feedback Addressed**:
+  - "Prism Split looks weird" -> Replaced with 6-axis crystalline cleavage detonation: hexagonal nucleus, electric cyan-white energy fracture, and 2 distinct sharp crystal child shards shearing outward with aerodynamic refraction wakes.
+  - "Volcano Burp is extremely low quality compared to other explosions" -> Rebuilt from ground up using multi-lobe volumetric clustering (12+ layered magma lobes, incandescent white/hi-orange cores, glowing fissure veins across basalt crust, and jagged basalt volcanic bombs hurled with smoke trails).
+  - "Get a little more quality out of Phase Stomp" -> Rebuilt into titanic 112px reality distortion shockwave: gravitational collapse singularity, octagonal dimensional wavefront, spatial distortion grid bars, and reality fracture lightning.
+  - "Pinata Burst just looks like some Christmas ornaments" -> Rebuilt into authentic celebratory party piñata blowout: tearing striped papier-mâché body, flying wrapped hard candies with twisted cellophane ends, curling crepe paper streamers, and fluttering rectangular confetti flakes.
+  - "Spore Contagion is very, very simple" -> Rebuilt into rich bio-mechanical / fungal cyst rupture: swollen pustule pod with infection veins bursting open, boiling volumetric radioactive green spore mist, and filamentous contagion pods swarming outwards.
+  - Upgraded Batch 1 explosions (`Pocket Boom`, `Meltdown Burst`, `Frost Shatter`) with volumetric clustering, 3D faceted crystal blowout, and nuclear fallout clouds.
+- **Verification**:
+  - `python3 tools/verify_art_guardrails.py`: 498/498 production assets audited 100% CLEAN (0 warnings, 0 errors, 100% binary alpha, 24-color palette).
+  - Test suites: 182/182 tests passing green.
+  - Master review poster re-rendered at `assets/item_review/gameplay_vfx_showcase.png` (1280x3702).
+  - Committed and dual-pushed to `origin/main` and `origin/live`.
