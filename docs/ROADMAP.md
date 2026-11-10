@@ -62,6 +62,8 @@ Phases run in order. Inside a phase, slices can run in parallel when they don't 
 
 ### Phase 1 · The lab career (a reason to come back)
 
+**Detailed design:** `docs/2026-11-09-lab-career-design.md` (receipt lines, level curve, the feat list, suit ramps, data, build slices C1–C6).
+
 **Naming:** the run already has in-run XP (`src/progression.js`). The career currency is **Clearance**: you earn Clearance points, and they raise your Clearance level. Never call it plain "XP" in code or on screen.
 
 **1.1 Clearance (career XP).** Every dive earns points, shown on the result screen as an itemised lab receipt (Hades' end-of-run tally, Vampire Survivors' results).
@@ -77,7 +79,7 @@ Phases run in order. Inside a phase, slices can run in parallel when they don't 
 | Streak bonus | +2% per streak day, capped at +20% |
 
 - A death on floor 4 pays about 50; a clear about 200.
-- The ranked daily pays in full. Practice pays discoveries only, so nobody grinds practice for levels.
+- The ranked daily pays in full. Practice pays nothing for now (it records no discoveries today), so nobody grinds practice for levels.
 - Level `n` needs `100 + 25 × (n − 1)` more points than the last. Level 10 takes about two weeks, level 30 about three months, level 50 about seven.
 - Points are computed from the run result by one pure function (`career.js`), and again on the server from the verified run, so a title on the board can't be forged.
 
@@ -174,7 +176,7 @@ Every new enemy, boss attack and item gets its Bestiary or Archive page in the s
 ## 6. Calls made here that Mathew should playtest or overrule
 
 - Career points are called Clearance, not XP.
-- Practice pays discoveries only.
+- Practice pays nothing for now.
 - Skins are suit colourways first (code-made), other cosmetics later.
 - Feat titles are hidden until earned; rank titles are visible.
 - Hazard levels live in practice and a weekly board, never the daily.
