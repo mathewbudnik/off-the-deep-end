@@ -744,6 +744,7 @@ function bounceTarget(world, s) {
 // Children acquire targets at the impact but only fly and collide on the next simulation step.
 function queueSplitChildren(world, s, pending) {
   if (!s.spec.split) return;
+  mythicFx(world, "fx/fx_prism_split", s.x, s.y);
   const childSpec = splitShotSpec(s.spec);
   const targets = world.enemies
     .filter((e) => alive(e) && !s.hitIds.has(e.id) && dist(s, e) <= s.spec.splitRange + e.radius)

@@ -1016,3 +1016,29 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
   - Test suites: **108 / 108 tests passing green**.
   - Review showcase generated at `assets/item_review/gameplay_vfx_showcase.png`.
   - Staged, committed, and dual-pushed to `origin/main` and `origin/live`.
+
+### 2026-11-09 · Gemini · In-World Combat VFX Suite Batch 2
+- **Delivered 11 New In-World Combat VFX Sheets (100% Binary Alpha, 24-Color Cassette-Futurist Palette, 1px Comic Contour)**:
+  1. `hero/shot_shard.png`: 16×8 (2 frames @ 14 fps, anchor [8, 4]) — Prism Splitter crystal child shard projectile.
+  2. `fx/fx_prism_split.png`: 32×32 (4 frames @ 20 fps, anchor [16, 16]) — Prism Splitter impact fracture detonation.
+  3. `fx/fx_volcano_burp.png`: 96×96 (6 frames @ 12 fps, anchor [48, 48]) — Volcano Burp colossal magma & volcanic bomb explosion.
+  4. `fx/fx_phase_stomp.png`: 112×112 (6 frames @ 12 fps, anchor [56, 56]) — Phase Stomp titanic reality-warp shockwave.
+  5. `fx/fx_pinata_burst.png`: 64×64 (5 frames @ 15 fps, anchor [32, 32]) — Revenge Pinata confetti & candy-shrapnel blast.
+  6. `fx/fx_lucky_tooth_flare.png`: 32×32 (4 frames @ 16 fps, anchor [16, 16]) — Lucky Tooth golden crit 4-leaf clover starburst flare.
+  7. `fx/fx_spore_contagion.png`: 48×48 (5 frames @ 14 fps, anchor [24, 24]) — Plague Pustule contagion spore swarm on kill meter transfer.
+  8. `fx/fx_chain_gang_surge.png`: 48×48 (4 frames @ 16 fps, anchor [24, 24]) — Chain Gang Grin 3-way nanite storm discharge nexus.
+  9. `fx/fx_hydro_cavitation.png`: 48×32 (4 frames @ 18 fps, anchor [24, 16]) — Cheetah Glands / Fizzy Legs dual hydro jet cavitation wake on dash.
+  10. `fx/fx_shield_pop.png`: 48×48 (4 frames @ 16 fps, anchor [24, 24]) — Beefcake Gland biomechanical bubble rupture & droplet pop.
+  11. `fx/fx_desperado_surge.png`: 48×48 (4 frames @ 12 fps, looping, anchor [24, 24]) — Desperado Dose / Last Gasp biometric adrenaline pulse corona.
+- **Engine Integrations**:
+  - `src/render/draw.js`: Added `hero/shot_shard` rendering in `drawShots` and `fx/fx_desperado_surge` in `drawFury`.
+  - `src/render/fx.js`: Wired `fx_volcano_burp`, `fx_pinata_burst`, `fx_phase_stomp`, `fx_shield_pop`, `fx_lucky_tooth_flare`, and `fx_hydro_cavitation`.
+  - `src/render/mythic-fx.js`: Registered placeholder hooks and lifetimes for all new combat shots.
+  - `src/world.js`: Dispatches `fx/fx_prism_split` upon projectile split.
+  - `src/combat.js`: Dispatches `fx/fx_chain_gang_surge` on chain arc nexus, `fx/fx_spore_contagion` on plague transfer.
+- **Verification & Review**:
+  - `python3 tools/verify_art_guardrails.py`: **498 / 498 assets passing 100% CLEAN (0 warnings, 0 errors)**.
+  - Test suites: **162 / 162 tests passing green**.
+  - Review poster updated at `assets/item_review/gameplay_vfx_showcase.png` (1280x3702) covering all 25 combat VFX sheets.
+- **Git Boundaries**:
+  - Committed and dual-pushed to `origin/main` and `origin/live`.

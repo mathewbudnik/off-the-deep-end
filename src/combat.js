@@ -310,7 +310,12 @@ function onHitHook(world, atk, target, base, { h, f, id }) {
   const dmg = base * (h.dmgMult || 1) * f;
   const hitExtra = (t, amount) => applyDamage(world, t, amount, { source: "augment", element: elementOf(id) });
   switch (h.effect) {
-    case "chain": for (const t of nearby(world, target.x, target.y, CHAIN_RANGE, [target]).slice(0, h.n)) { arcFx(world, target.x, target.y, t); hitExtra(t, dmg); } break;
+    case "chain": {
+      const targets = nearby(world, target.x, target.y, CHAIN_RANGE, [target]).slice(0, h.n);
+      if (targets.length) mythicFx(world, "fx/fx_chain_gang_surge", target.x, target.y);
+      for (const t of targets) { arcFx(world, target.x, target.y, t); hitExtra(t, dmg); }
+      break;
+    }
     case "doubleHit": mythicFx(world, "fx/echo_hit", target.x, target.y, { id: target.id }); hitExtra(target, base * (h.dmgMult || 1) * f); break;
     case "burn": if (alive(target)) applyBurn(target, perDamage(world, h.dps * f), h.dur, { source: "augment", element: ELEMENTS.PLASMA }); break;
     case "slow": if (alive(target)) applySlow(target, Math.min(0.9, h.pct * f), h.dur); break;
@@ -362,7 +367,10 @@ export function onKill(world, enemy, source = "hit") {
       }
       case "spread": { // Plague Pustule: the dying foe's status meters pass to the nearest foe
         const to = enemy.meters && nearby(world, enemy.x, enemy.y, SPREAD_RANGE, [enemy])[0];
-        if (to) for (const [kind, m] of Object.entries(enemy.meters)) if (m.v > 0) buildStatus(world, to, kind, m.v * Math.min(1, h.share * f));
+        if (to) {
+          mythicFx(world, "fx/fx_spore_contagion", enemy.x, enemy.y);
+          for (const [kind, m] of Object.entries(enemy.meters)) if (m.v > 0) buildStatus(world, to, kind, m.v * Math.min(1, h.share * f));
+        }
         break;
       }
       case "helper":

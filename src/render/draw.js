@@ -2078,8 +2078,12 @@ const FURY_SHEET = "vfx/fury";
 export function drawFury(ctx, world) {
   const p = world.player;
   if (!lowHeartActive(world.owned, p.hp)) return;
-  const sheet = getSheet(FURY_SHEET);
-  if (sheet) { drawSprite(ctx, FURY_SHEET, frameAt(sheet, world.t), p.x, p.y - 4, { scale: 1.35 }); return; }
+  const sheet = getSheet("fx/fx_desperado_surge") || getSheet(FURY_SHEET);
+  if (sheet) {
+    const name = getSheet("fx/fx_desperado_surge") ? "fx/fx_desperado_surge" : FURY_SHEET;
+    drawSprite(ctx, name, frameAt(sheet, world.t), p.x, p.y - 4, { scale: 1.35 });
+    return;
+  }
   const pulse = 0.5 + 0.5 * Math.sin((world.t || 0) * Math.PI * 4);
   ctx.save();
   ctx.strokeStyle = PALETTE.heart.full;
@@ -2666,6 +2670,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
     else if (q.spec?.weaponId === "plasma-rifle" && getSheet("hero/shot_plasma_rifle")) spriteName = "hero/shot_plasma_rifle";
     else if (q.spec?.weaponId === "trench-shotgun" && getSheet("hero/shot_trench_shotgun")) spriteName = "hero/shot_trench_shotgun";
     if (q.spec?.pierce > 0 && getSheet("hero/shot_pierce")) spriteName = "hero/shot_pierce";
+    if (q.spec?.body === "shard" && getSheet("hero/shot_shard")) spriteName = "hero/shot_shard";
     if (q.spec?.heavy && getSheet("hero/shot_heavy")) spriteName = "hero/shot_heavy"; // Deadeye Stance's slug
     const sheet = getSheet(spriteName);
     ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(Math.atan2(q.vy, q.vx));

@@ -173,6 +173,10 @@ export function fxEvents(fx, world) {
   // The damage events stay for main.js (numbers), so only read them here. None in reduced-effects mode: the CRIT! number is enough.
   if (!fx.low) for (const d of ev.damage ?? []) {
     if (!d.crit || !okXY(d)) continue;
+    const shTooth = getSheet("fx/fx_lucky_tooth_flare");
+    if (shTooth) {
+      push(fx.shots, { sheet: "fx/fx_lucky_tooth_flare", x: d.x, y: d.y, age: 0, life: shotLife("fx/fx_lucky_tooth_flare") }, CAPS.shots);
+    }
     for (let i = 0; i < CRIT_SPARKS; i++) { const a = fx.rng() * TAU, s = 60 + fx.rng() * 60; push(fx.parts, { x: d.x, y: d.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, age: 0, life: 0.25, r: 1.2 + fx.rng(), colour: PALETTE.crit }, CAPS.parts); }
   }
   // Element hits look like their element (design 2026-11-09 S3): every non-kinetic item hit throws its element's signature,
@@ -194,7 +198,16 @@ export function fxEvents(fx, world) {
   if (ev.words) ev.words.length = 0;
   ev.cleared.forEach((c, i) => { if (okXY(c)) push(fx.goo, { x: c.x, y: c.y, type: c.type, wait: i * Math.min(GOO_STAGGER, GOO_BUDGET / ev.cleared.length) }, CAPS.goo); }); // type: the ghost sprite and the goo colour
   ev.cleared.length = 0;
-  for (const d of ev.dash) if (okXY(d)) scatter(fx, d.x, d.y, 40, 90);
+  for (const d of ev.dash) {
+    if (okXY(d)) {
+      scatter(fx, d.x, d.y, 40, 90);
+      const shHydro = getSheet("fx/fx_hydro_cavitation");
+      if (shHydro) {
+        const ang = Math.atan2(d.dy || 0, d.dx || 0);
+        push(fx.shots, { sheet: "fx/fx_hydro_cavitation", x: d.x, y: d.y, angle: ang, age: 0, life: shotLife("fx/fx_hydro_cavitation") }, CAPS.shots);
+      }
+    }
+  }
   for (const h of ev.hurt ?? []) for (let i = 0; i < h.hearts; i++) push(fx.hearts, { slot: Math.max(0, h.left + i), age: 0, life: HEART_LIFE, dx: 6 + fx.rng() * 10 }, CAPS.hearts); // each lost heart cracks and flies off its HUD slot
   if (ev.hurt) ev.hurt.length = 0;
   ev.kills.length = 0;
@@ -475,12 +488,23 @@ export function fxDraw(ctx, fx, world, layer, rect) {
       let drewSprite = false;
 
       if (b.kind === "blast") {
-        // Heavy fire explosion + expanding shockwave ring (Pocket Boom, explosive props)
+        // Heavy fire explosion + expanding shockwave ring (Volcano Burp, Pocket Boom, Pinata, explosive props)
         // Scaled cleanly so mobile screens aren't completely occluded
+        const shVolcano = b.r >= 90 && getSheet("fx/fx_volcano_burp");
+        const shPinata = (b.colour === PALETTE.loot?.rare || b.r === 70) && getSheet("fx/fx_pinata_burst");
         const shPocket = getSheet("fx/fx_pocket_boom");
         const shFire = getSheet("world/fx_explosion_fire");
         const shShock = getSheet("world/fx_shockwave_ring");
-        if (shPocket) {
+        if (shVolcano) {
+          const fFrame = Math.min(shVolcano.frames - 1, Math.floor(progress * shVolcano.frames));
+          const scale = Math.min(1.4, Math.max(0.6, (b.r * 1.35) / shVolcano.frameW));
+          drawSprite(ctx, "fx/fx_volcano_burp", fFrame, b.x, b.y, { scale });
+          drewSprite = true;
+        } else if (shPinata) {
+          const fFrame = Math.min(shPinata.frames - 1, Math.floor(progress * shPinata.frames));
+          drawSprite(ctx, "fx/fx_pinata_burst", fFrame, b.x, b.y, { scale: 1.15 });
+          drewSprite = true;
+        } else if (shPocket) {
           const fFrame = Math.min(shPocket.frames - 1, Math.floor(progress * shPocket.frames));
           const scale = Math.min(1.2, Math.max(0.5, (b.r * 1.35) / shPocket.frameW));
           drawSprite(ctx, "fx/fx_pocket_boom", fFrame, b.x, b.y, { scale });
@@ -527,10 +551,21 @@ export function fxDraw(ctx, fx, world, layer, rect) {
           drewSprite = true;
         }
       } else if (b.kind === "shock" || b.kind === "bubble" || b.kind === "quake") {
-        // Shockwave ripple ring (quake boots, dash shock, bubble pop)
+        // Shockwave ripple ring (phase stomp, quake boots, dash shock, bubble pop)
+        const shPhase = b.r >= 100 && getSheet("fx/fx_phase_stomp");
+        const shShieldPop = b.kind === "bubble" && getSheet("fx/fx_shield_pop");
         const shQuake = getSheet("fx/fx_quake_slam");
         const shShock = getSheet("world/fx_shockwave_ring");
-        if (shQuake && (b.kind === "quake" || b.r >= 35)) {
+        if (shPhase) {
+          const scale = Math.min(1.5, Math.max(0.6, (b.r * 1.4) / shPhase.frameW));
+          const pFrame = Math.min(shPhase.frames - 1, Math.floor(progress * shPhase.frames));
+          drawSprite(ctx, "fx/fx_phase_stomp", pFrame, b.x, b.y, { scale });
+          drewSprite = true;
+        } else if (shShieldPop) {
+          const pFrame = Math.min(shShieldPop.frames - 1, Math.floor(progress * shShieldPop.frames));
+          drawSprite(ctx, "fx/fx_shield_pop", pFrame, b.x, b.y, { scale: 1.1 });
+          drewSprite = true;
+        } else if (shQuake && (b.kind === "quake" || b.r >= 35)) {
           const scale = Math.min(1.4, Math.max(0.5, (b.r * 1.5) / shQuake.frameW));
           const qFrame = Math.min(shQuake.frames - 1, Math.floor(progress * shQuake.frames));
           drawSprite(ctx, "fx/fx_quake_slam", qFrame, b.x, b.y, { scale });

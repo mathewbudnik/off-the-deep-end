@@ -37,6 +37,16 @@ export const SHOTS = {
   "fx/fx_pocket_boom": { life: 0.50, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 24 * (1 - u), "#FF8A1A", 0.8); ring(ctx, s.x, s.y, 32 * u, "#FFE03A", 3, 1 - u); } },
   "fx/fx_blood_siphon": { life: 0.42, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 5 * (1 - u * 0.5), RED, 0.9); ring(ctx, s.x, s.y, 10 * u, MEAT, 1.5, 1 - u); } },
   "fx/fx_meltdown_burst": { life: 0.50, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 28 * (1 - u), RAD, 0.6); ring(ctx, s.x, s.y, 36 * u, RAD, 3, 1 - u); } },
+  "fx/fx_prism_split": { life: 0.20, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 14 * u, CRYO, 2, 1 - u); disc(ctx, s.x, s.y, 5 * (1 - u), MINT, 0.8); } },
+  "fx/fx_volcano_burp": { life: 0.50, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 42 * (1 - u), "#FF8A1A", 0.75); ring(ctx, s.x, s.y, 50 * u, "#FFE03A", 4, 1 - u); } },
+  "fx/fx_phase_stomp": { life: 0.50, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 56 * u, MINT, 4, 1 - u); ring(ctx, s.x, s.y, 28 * (1 - u), CRYO, 2, 0.7); } },
+  "fx/fx_pinata_burst": { life: 0.33, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 26 * (1 - u), RED, 0.8); ring(ctx, s.x, s.y, 32 * u, GOLD, 3, 1 - u); } },
+  "fx/fx_lucky_tooth_flare": { life: 0.25, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 12 * u, GOLD, 2, 1 - u); disc(ctx, s.x, s.y, 4 * (1 - u), GOLD, 0.9); } },
+  "fx/fx_spore_contagion": { life: 0.35, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 20 * u, RAD, 2.5, 1 - u); disc(ctx, s.x, s.y, 8 * (1 - u), VIOLET, 0.6); } },
+  "fx/fx_chain_gang_surge": { life: 0.25, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 22 * u, VIOLET, 2.5, 1 - u); } },
+  "fx/fx_hydro_cavitation": { life: 0.22, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 16 * u, MINT, 1.5, 1 - u); } },
+  "fx/fx_shield_pop": { life: 0.25, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 20 * u, MINT, 2.5, 1 - u); } },
+  "fx/fx_desperado_surge": { life: 0.33, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 20 * u, RED, 2, 1 - u); } },
 };
 
 // The life of a shot: the sheet's own length once it exists (frames / fps), else the placeholder's.

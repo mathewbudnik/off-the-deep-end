@@ -9719,6 +9719,149 @@
         24,
         24
       ]
+    },
+    "hero/shot_shard.png": {
+      "file": "hero/shot_shard.png",
+      "name": "Prism Splitter Crystal Shard",
+      "frameW": 16,
+      "frameH": 8,
+      "frames": 2,
+      "fps": 14,
+      "loop": true,
+      "anchor": [
+        8,
+        4
+      ]
+    },
+    "fx/fx_prism_split.png": {
+      "file": "fx/fx_prism_split.png",
+      "name": "Prism Splitter Fracture Detonation",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 20,
+      "loop": false,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "fx/fx_volcano_burp.png": {
+      "file": "fx/fx_volcano_burp.png",
+      "name": "Volcano Burp Colossal Magma Explosion",
+      "frameW": 96,
+      "frameH": 96,
+      "frames": 6,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        48,
+        48
+      ]
+    },
+    "fx/fx_phase_stomp.png": {
+      "file": "fx/fx_phase_stomp.png",
+      "name": "Phase Stomp Grand Warp Shockwave",
+      "frameW": 112,
+      "frameH": 112,
+      "frames": 6,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        56,
+        56
+      ]
+    },
+    "fx/fx_pinata_burst.png": {
+      "file": "fx/fx_pinata_burst.png",
+      "name": "Revenge Pinata Confetti Shrapnel Blast",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 5,
+      "fps": 15,
+      "loop": false,
+      "anchor": [
+        32,
+        32
+      ]
+    },
+    "fx/fx_lucky_tooth_flare.png": {
+      "file": "fx/fx_lucky_tooth_flare.png",
+      "name": "Lucky Tooth Golden Crit Flare",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 16,
+      "loop": false,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "fx/fx_spore_contagion.png": {
+      "file": "fx/fx_spore_contagion.png",
+      "name": "Plague Pustule Contagion Spore Cloud",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 5,
+      "fps": 14,
+      "loop": false,
+      "anchor": [
+        24,
+        24
+      ]
+    },
+    "fx/fx_chain_gang_surge.png": {
+      "file": "fx/fx_chain_gang_surge.png",
+      "name": "Chain Gang Grin Multi-Arc Storm Nexus",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 16,
+      "loop": false,
+      "anchor": [
+        24,
+        24
+      ]
+    },
+    "fx/fx_hydro_cavitation.png": {
+      "file": "fx/fx_hydro_cavitation.png",
+      "name": "Cheetah Glands Hydro Cavitation Jet",
+      "frameW": 48,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 18,
+      "loop": false,
+      "anchor": [
+        24,
+        16
+      ]
+    },
+    "fx/fx_shield_pop.png": {
+      "file": "fx/fx_shield_pop.png",
+      "name": "Beefcake Gland Bubble Rupture Pop",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 16,
+      "loop": false,
+      "anchor": [
+        24,
+        24
+      ]
+    },
+    "fx/fx_desperado_surge.png": {
+      "file": "fx/fx_desperado_surge.png",
+      "name": "Desperado Dose Biometric Surge Pulse",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 12,
+      "loop": true,
+      "anchor": [
+        24,
+        24
+      ]
     }
   },
   "hero/diver_side_idle": {
