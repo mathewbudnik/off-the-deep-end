@@ -13,6 +13,8 @@ import { SUITS, getSuit, recolourPixels } from "../src/suits.js";
 import { ensureLabType } from "../src/ui/lab-type.css.js";
 import { showCount, showPause, pauseButton } from "../src/ui/pause.js";
 import { buildModel } from "../src/pause.js";
+import { showSettings } from "../src/ui/settings.js";
+import { DEFAULTS as SETTINGS } from "../src/settings.js";
 
 const ui = document.getElementById("ui");
 const view = new URLSearchParams(location.search).get("view");
@@ -113,7 +115,17 @@ const RENDER = {
   "pause-sheet"() {
     arena();
     showPause(ui, { title: "Dive 045 · lab depth 4", items: buildModel(new Map([["daisy-zapper", 2], ["pocket-boom", 1], ["rage-juice", 3], ["needle-nose", 1], ["frostbite-fang", 1]])),
-      extras: [{ label: () => "sound: on", onClick() {} }, { label: () => "effects: full", onClick() {} }] }, {});
+      extras: [{ label: () => "sound: on", onClick() {} }, { label: () => "settings", onClick() {} }] }, {});
+  },
+  "settings-home"() {
+    const history = Array.from({ length: 9 }, (_, i) => ({ key: day(i + 1), cleared: i % 2 === 0, tierReached: 5 }));
+    showHome(ui, homeModel({ todayKey: day(10), history, profile, now: new Date(Date.UTC(2026, 11, 10, 16)), title: "FIELD DIVER" }), { weapon: "pistol", todayKey: day(10), onSettings() {}, onCareer() {}, onDive() {}, onStats() {}, onNotebook() {} });
+    showSettings(ui, { ...SETTINGS, music: 0.6, shake: 0.4, haptics: false }, { onClose() {}, onCredits() {} });
+  },
+  "settings-pause"() {
+    arena();
+    showPause(ui, { title: "Dive 045 · lab depth 4", items: buildModel(new Map([["daisy-zapper", 2], ["rage-juice", 3]])), extras: [{ label: () => "sound: on", onClick() {} }, { label: () => "settings", onClick() {} }] }, {});
+    showSettings(ui, { ...SETTINGS }, { onClose() {} });
   },
   "resume-count"() {
     arena();

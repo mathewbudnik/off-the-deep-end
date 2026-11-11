@@ -44,6 +44,8 @@ import { showBriefing } from "./ui/briefing.js";
 import { showFinalChoice } from "./ui/final.js";
 import { buildModel, countLeft, createPause, pausable, pause, resume, tickPause } from "./pause.js";
 import { pauseButton, showCount, showPause } from "./ui/pause.js";
+import { hapticsOn, loadSettings, musicGain, setSetting, sfxGain, shakeScale } from "./settings.js";
+import { maintenancePanel, showSettings } from "./ui/settings.js";
 import { PALETTE } from "./render/palette.js";
 import { FONT } from "./render/type.js";
 import { applySuit, loadAssets, settleOrTimeout } from "./render/assets.js";
@@ -110,6 +112,10 @@ function reelOpts(offers, rerolls = 0) {
   return { layers: metBoss(), note: kind && REEL_NOTES[kind] };
 }
 const music = createMusic("audio/theme.m4a");
+// Settings (polish P2): local to the device, never part of a run.
+let prefStore = null;
+try { prefStore = window.localStorage; } catch { prefStore = null; }
+const settings = loadSettings(prefStore);
 
 function getDispensaryViews() {
   try { return Number(localStorage.getItem("dispensary.views") || 0); } catch { return 0; }
@@ -124,10 +130,10 @@ function incDispensaryViews() {
 
 let dispensaryAudio = null, dispensaryCtx = null;
 const doseMemory = createDoseMemory();
-const doseBuzz = createBuzz(() => !matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+const doseBuzz = createBuzz(() => hapticsOn(settings, !!matchMedia?.("(prefers-reduced-motion: reduce)").matches));
 
 function getDispensaryAudio() {
-  if (music.muted) return { audio: null, audioCtx: null };
+  if (musicGain(settings) === 0 && sfxGain(settings) === 0) return { audio: null, audioCtx: null };
   if (!dispensaryAudio) {
     try {
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -135,6 +141,7 @@ function getDispensaryAudio() {
         dispensaryCtx = new Ctx();
         try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
         dispensaryAudio = createDispenseAudio(dispensaryCtx);
+        dispensaryAudio.setMix({ music: musicGain(settings), sfx: sfxGain(settings) });
       }
     } catch {}
   }
@@ -173,55 +180,32 @@ style.textContent = `
   color:${PALETTE.crit};paint-order:stroke fill;-webkit-text-stroke:6px ${PALETTE.ink};text-shadow:3px 3px 0 ${PALETTE.ink};letter-spacing:.04em;pointer-events:none;animation:dl-banner 1.5s ease-out forwards}
 @keyframes dl-banner{0%{transform:scale(.6);opacity:0}12%{transform:scale(1.15);opacity:1}25%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}
 .dl.dl-final{justify-content:center;align-items:center;gap:12px;background:${PALETTE.term.panel}D9}
-.dl-final .dl-btn{min-width:220px}
-.dl-mute-btn{position:absolute;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:999;min-width:32px;min-height:32px;pointer-events:auto;
-  background:${PALETTE.term.panel}D9;color:${PALETTE.hero.hi};border:3px solid ${PALETTE.hero.main};
-  border-radius:0;font:400 17px ${FONT};padding:4px 8px;cursor:pointer;line-height:1.2;
-  box-shadow:3px 3px 0 ${PALETTE.ink};user-select:none;-webkit-user-select:none;transition:opacity .2s,background .2s}
-.dl-mute-btn:hover{background:${PALETTE.term.screen};border-color:${PALETTE.hero.hi}}
-.dl-fx-btn{right:calc(64px + env(safe-area-inset-right))}`;
+.dl-final .dl-btn{min-width:220px}`;
 document.head.appendChild(style);
 ensureStyle();
 
-const muteBtn = document.createElement("button");
-muteBtn.className = "dl-mute-btn";
-muteBtn.setAttribute("aria-label", "Toggle music mute");
-function updateMuteBtn() {
-  muteBtn.textContent = music.muted ? "♪✕" : "♪";
-  muteBtn.title = music.muted ? "Unmute music" : "Mute music";
-  muteBtn.style.opacity = music.muted ? "0.45" : "0.9";
-}
-muteBtn.addEventListener("click", (e) => {
-  e.stopPropagation();
-  music.toggleMute();
-  updateMuteBtn();
-});
-updateMuteBtn();
-(cv.parentElement || document.body).appendChild(muteBtn);
-
-// "Reduce effects": no damage numbers and a bare kill pop (fx.low). The player's choice is saved; a slow machine
-// (render/perf.js) switches it on for the session without saving, and the button shows it.
-const FX_KEY = "dl-reduce-fx";
-let reduceFx = (() => { try { return window.localStorage.getItem(FX_KEY) === "true"; } catch { return false; } })();
+// "Reduce effects" (settings.reduceFx): no damage numbers and a bare kill pop (fx.low). A slow machine (render/perf.js)
+// switches it on for the session without saving.
+let reduceFx = settings.reduceFx;
 const perf = createPerf();
 let meter = false; // the dev kit's frame meter
-const fxBtn = document.createElement("button");
-fxBtn.className = "dl-mute-btn dl-fx-btn";
-fxBtn.setAttribute("aria-label", "Toggle reduced effects");
-function updateFxBtn() {
-  fxBtn.textContent = reduceFx ? "FX-" : "FX";
-  fxBtn.title = reduceFx ? "Effects reduced: tap for full effects" : "Reduce effects";
-  fxBtn.style.opacity = reduceFx ? "0.45" : "0.9";
+function applySettings() {
+  music.setMix?.({ music: settings.music, sfx: settings.sfx, muted: settings.muted }); // (a test stand-in may have no mixer)
+  dispensaryAudio?.setMix({ music: musicGain(settings), sfx: sfxGain(settings) });
+  readInput.leftHanded = settings.leftHanded;
   document.documentElement?.classList?.toggle("dl-calm", reduceFx); // lab.js: stills every card finish and motion
 }
-fxBtn.addEventListener("click", (e) => {
-  e.stopPropagation();
-  reduceFx = !reduceFx;
-  try { window.localStorage.setItem(FX_KEY, reduceFx ? "true" : "false"); } catch {}
-  updateFxBtn();
-});
-updateFxBtn();
-(cv.parentElement || document.body).appendChild(fxBtn);
+function changeSetting(k, v) {
+  setSetting(prefStore, settings, k, v);
+  if (k === "reduceFx") reduceFx = settings.reduceFx;
+  applySettings();
+}
+let settingsSheet = null;
+function openSettings() {
+  if (settingsSheet) return;
+  settingsSheet = showSettings(ui, settings, { onChange: changeSetting, onClose: () => { settingsSheet?.destroy(); settingsSheet = null; } });
+}
+applySettings();
 
 // ---- pause (docs/2026-11-11-polish-audit.md P1): a paused fight takes no steps; resuming counts 3-2-1 first ----
 const pz = createPause();
@@ -237,13 +221,14 @@ function openPause() {
   pauseSheet = showPause(ui, { title: practice || boardPractice ? "Practice · unranked" : tutorial ? "Orientation" : `Dive ${String(diveNumber(key)).padStart(3, "0")} · lab depth ${game.world?.tier ?? 1}`,
     items: buildModel(game.owned), leaveLabel: leave ? "leave practice" : null,
     extras: [
-      { label: () => (music.muted ? "sound: off" : "sound: on"), onClick: () => { music.toggleMute(); updateMuteBtn(); } },
-      { label: () => (reduceFx ? "effects: reduced" : "effects: full"), onClick: () => fxBtn.click() },
+      { label: () => (settings.muted ? "sound: off" : "sound: on"), onClick: () => changeSetting("muted", !settings.muted) },
+      { label: () => "settings", onClick: openSettings },
     ] }, { onResume: closePause, onLeave: leave });
 }
 function closePause() {
   if (!pauseSheet) return;
   pauseSheet.destroy(); pauseSheet = null;
+  settingsSheet?.destroy(); settingsSheet = null;
   resume(pz, performance.now() / 1000);
   pauseCount = showCount(ui);
 }
@@ -256,8 +241,8 @@ function pauseTick(nowMs) {
 }
 function syncPause() { // the pause button only in a running fight; the sheet never outlives one
   const fighting = pausable(shown);
+  settingsSheet?.destroy(); settingsSheet = null; // a sheet never outlives the screen it opened over
   pauseBtn.style.display = fighting ? "flex" : "none";
-  muteBtn.style.display = fxBtn.style.display = fighting ? "none" : ""; // they sat on the HUD's layer slots; the sheet has both
   if (!fighting) { pauseSheet?.destroy(); pauseSheet = null; pauseCount?.destroy(); pauseCount = null; pz.paused = false; pz.resumeAt = null; }
 }
 document.addEventListener?.("visibilitychange", () => { if (document.visibilityState === "hidden") openPause(); }); // a call or a locked phone
@@ -492,6 +477,7 @@ function showLabHome() {
     onCareer: () => { labView = "career"; sync(); },
     onNotebook: () => { labView = "archive"; sync(); },
     onHowTo: toTutorial, // replays the orientation tank
+    onSettings: openSettings,
     onPractice: () => { location.href = `${location.pathname}?${sim ? "sim&" : ""}practice=${practiceKey(Math.random)}`; },
     onTransmit: transmit, onBoard: client ? () => { labView = "board"; sync(); } : undefined,
     todayKey: key, onDayRollover: () => location.reload(),
@@ -658,7 +644,7 @@ function frame(dt) {
   hints.poke(); // a toast held by a boss attack shows once it ends
   fxEvents(fx, w);
   w.events.heal.length = 0;
-  for (const ev of w.events.damage) if (showNumber(ev, reduceFx)) pool.spawn(ev);
+  for (const ev of w.events.damage) if (settings.numbers && showNumber(ev, reduceFx)) pool.spawn(ev);
   w.events.damage.length = 0;
   w.events.layerBreak.length = 0;
   if (!tutorial) for (const k of w.events.hint) hints.push(k); // the tank has its own notes
@@ -668,8 +654,9 @@ function frame(dt) {
   fxUpdate(fx, ["clear", "kill", "break"].includes(w.cue?.kind) ? dt * 0.35 : dt, w); // the floor-clear breather, the boss-kill beat and a layer break slow time
   if (w.events.firstReaction) { showBanner(w.events.firstReaction); w.events.firstReaction = null; }
   if (w.events.challenge) { w.hud = { since: w.t, kind: w.events.challenge.status }; w.events.challenge = null; }
-  const off = shake && shakeOffset(shake, now, shakeRng);
-  if (shake && !off) shake = null;
+  const raw = shake && shakeOffset(shake, now, shakeRng), k = shakeScale(settings);
+  const off = raw && k > 0 ? { x: raw.x * k, y: raw.y * k } : null; // the shake setting scales every shake; the rng is drawn either way
+  if (shake && !raw) shake = null;
   updateCamera(cam, w, dt, view);
   draw(ctx, w, view, pool, fx, off, entranceCam(cam, w, view)); // the boss's entrance pans to it and back
   if (tut) placeNote(w);
@@ -695,7 +682,7 @@ function startLoop() {
   looping = true;
   last = performance.now();
   const tick = (now) => {
-    if (perfFrame(perf, now - last) && !reduceFx) { reduceFx = true; updateFxBtn(); } // a struggling machine sheds effects
+    if (perfFrame(perf, now - last) && !reduceFx) { reduceFx = true; applySettings(); } // a struggling machine sheds effects (this session only)
     frame(pauseTick(now) ? Math.min(0.05, (now - last) / 1000) : 0);
     last = now;
     requestAnimationFrame(tick);

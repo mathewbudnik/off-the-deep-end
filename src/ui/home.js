@@ -12,6 +12,7 @@ import { createScene } from "./scene.js";
 import { CRT, INK, PAPER } from "./lab-type.css.js";
 import { formatTime } from "./lab.js";
 import { labDepth } from "../depth.js";
+import { maintenancePanel } from "./settings.js";
 
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 export const ROMAN = ["I", "II", "III", "IV", "V"];
@@ -113,7 +114,7 @@ export function buildLine(build) {
   return `BUILD ${build.hash}${when}`;
 }
 
-// handlers: { build, onCareer, weapon, todayKey, onDive, onNotebook, onStats, onPractice, onHowTo, onTransmit, onOpenFile, onDayRollover, printFile, onBoard? }
+// handlers: { build, onSettings, onCareer, weapon, todayKey, onDive, onNotebook, onStats, onPractice, onHowTo, onTransmit, onOpenFile, onDayRollover, printFile, onBoard? }
 export function showHome(root, model, h = {}) {
   ensureCss();
   const m = model;
@@ -142,6 +143,7 @@ export function showHome(root, model, h = {}) {
   place(el("div", "", "PRACTICE", `${stencil};text-align:center;font-size:12px;letter-spacing:.06em;color:#F4E04D;opacity:${m.after ? 0.85 : 0.5}`), { x: 300, y: 404, w: 100 });
   if (!m.after) place(el("div", "", "after today's dive", `${hand};text-align:center;font-size:12px;line-height:12px;color:#F4E04D;opacity:.7`), { x: 314, y: 422, w: 76 });
 
+  if (h.onSettings) place(maintenancePanel(h.onSettings), { x: 318, y: 10, w: 62, h: 54 }); // the wall panel: settings (polish P2)
   if (h.onBoard) { // the daily board's page; only offered with the board on
     const b = el("button", "", "board", `${type};padding:0 14px;height:44px;background:transparent;border:0;color:#C9B8FF;font-size:15px;text-decoration:underline;opacity:.85`);
     b.setAttribute("aria-label", "Daily board");

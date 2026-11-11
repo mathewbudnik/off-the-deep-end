@@ -1145,6 +1145,19 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - Not touched: no new game action, no sim change, no SIM_VERSION change.
 - Review views: `pause-sheet`, `resume-count`.
 
+### 2026-11-11 · Claude · Polish P2: settings (docs/2026-11-11-polish-audit.md)
+- `src/settings.js`: music and effects volume, all sound off, screen shake, vibration, damage numbers, reduced effects and left-handed. Saved under `dailylab:settings`; the old `dailylab:muted` and `dl-reduce-fx` switches carry over once.
+- `src/ui/settings.js`: the form (sliders and the intake's tick boxes) and the SETTINGS wall panel on home (top right). The pause sheet opens the same form.
+- The floating ♪ and FX buttons are gone from every screen.
+- Wiring:
+  - `audio.js` `setMix` and `dispense-audio.js` `setMix` scale the music and effects buses.
+  - `createBuzz` follows the vibration setting.
+  - The shake setting scales every shake offset (the seeded rng is drawn either way).
+  - Damage numbers have their own switch.
+  - `input.js` `onStickSide` mirrors the swim half for left-handed players.
+- Not touched: no sim change, no SIM_VERSION change.
+- Review views: `settings-home`, `settings-pause`.
+
 ### 2026-11-10 · Claude · Diver wardrobe K1–K2: eight suits on the Clearance track, skin plumbing (docs/2026-11-10-diver-skins-design.md)
 - Mathew's final wardrobe, in his rank order:
   - BURN TEAM C5, TAGGED C10, FIELD MEDIC C15, CIRCUIT C20, PIT CREW C25, BONE WHITE C30, CHROME C40, GLITCH C50 (`src/suits.js`).

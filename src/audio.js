@@ -177,10 +177,11 @@ export function createMusic(src = "audio/theme.m4a") {
   let applied = -1; // last gain/volume written, to skip redundant writes
   let appliedSfx = -1;
 
-  const level = () => (muted ? 0 : Math.max(0, Math.min(1, duckedLevel(currentVol, duckT, duckDepth, duckSeconds))));
+  let mixMusic = 1, mixSfx = 1; // the player's volume settings (settings.js), on top of the mix
+  const level = () => (muted ? 0 : Math.max(0, Math.min(1, mixMusic * duckedLevel(currentVol, duckT, duckDepth, duckSeconds))));
 
   function applyGain(force = false) {
-    const sfxLevel = muted ? 0 : SFX_GAIN;
+    const sfxLevel = muted ? 0 : SFX_GAIN * mixSfx;
     if (sfxBus && audioCtx && (force || sfxLevel !== appliedSfx)) {
       try { sfxBus.gain.setValueAtTime(sfxLevel, audioCtx.currentTime); } catch {}
       appliedSfx = sfxLevel;
@@ -316,6 +317,14 @@ export function createMusic(src = "audio/theme.m4a") {
 
     get muted() {
       return muted;
+    },
+
+    // Volume settings: music and effects as 0..1 multipliers, and the all-off switch (saved by settings.js, not here).
+    setMix({ music = mixMusic, sfx = mixSfx, muted: m = muted } = {}) {
+      mixMusic = Math.max(0, Math.min(1, music));
+      mixSfx = Math.max(0, Math.min(1, sfx));
+      if (m !== muted) { muted = m; writeMuted(muted); if (!muted) onVisible(); }
+      applyGain(true);
     },
 
     duck(depth = 0.5, seconds = 0.25) {

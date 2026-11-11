@@ -1,0 +1,117 @@
+// The settings sheet (docs/2026-11-11-polish-audit.md P2): a lab form on the clipboard, opened from home's maintenance panel
+// and from the pause sheet. Sliders for levels, ticked boxes for switches (the intake form's boxes), every change applied at once.
+//   settingsRows(settings) -> [{ key, label, kind: "slider" | "box", value, text }] (pure, tested)
+//   showSettings(root, settings, { onChange(key, value), onClose, onCredits? }) -> { destroy }
+//   maintenancePanel(onOpen) -> the wall panel on home that opens it
+import { ensureLabType, INK, PAPER } from "./lab-type.css.js";
+
+const ROWS = [
+  ["music", "Music", "slider"],
+  ["sfx", "Effects volume", "slider"],
+  ["muted", "All sound off", "box"],
+  ["shake", "Screen shake", "slider"],
+  ["haptics", "Vibration", "box"],
+  ["numbers", "Damage numbers", "box"],
+  ["reduceFx", "Reduced effects", "box"],
+  ["leftHanded", "Left-handed (swim right, dash left)", "box"],
+];
+
+export function settingsRows(s) {
+  return ROWS.map(([key, label, kind]) => ({ key, label, kind, value: s[key], text: kind === "slider" ? `${Math.round(s[key] * 100)}%` : s[key] ? "ON" : "OFF" }));
+}
+
+const CSS = `
+.st-wrap{position:fixed;inset:0;z-index:1001;display:flex;align-items:center;justify-content:center;background:#07060FB8;animation:st-dim .16s ease-out both}
+@keyframes st-dim{from{opacity:0}}
+.st-sheet{position:relative;box-sizing:border-box;width:min(340px,calc(100vw - 28px));max-height:calc(100vh - 40px);overflow-y:auto;background-color:${PAPER.form};
+  background-image:radial-gradient(#7A6A2010 1px,transparent 1px);background-size:4px 4px;color:#1A1626;box-shadow:3px 6px 0 #07060F99;padding:18px 18px 14px;
+  font-family:'Special Elite',monospace;font-size:13px;line-height:1.35;transform:rotate(.5deg);animation:st-in .2s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes st-in{from{transform:translateY(40px) rotate(-2deg);opacity:0}}
+.st-lbl{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;color:#2A4A9A;text-transform:uppercase}
+.st-head{font-family:'Allerta Stencil',monospace;font-size:22px;letter-spacing:.04em;color:#2A4A9A;margin:2px 0 10px}
+.st-row{border:1.5px solid #2A4A9A;margin-top:-1.5px;padding:7px 8px;display:flex;align-items:center;gap:10px;min-height:30px}
+.st-row label{flex:1}
+.st-val{font-family:'IBM Plex Mono',monospace;font-size:12px;color:#2A4A9A;min-width:38px;text-align:right}
+.st-range{-webkit-appearance:none;appearance:none;width:120px;height:20px;background:transparent;margin:0}
+.st-range::-webkit-slider-runnable-track{height:4px;background:#2A4A9A}
+.st-range::-moz-range-track{height:4px;background:#2A4A9A}
+.st-range::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:22px;margin-top:-9px;background:${INK.red};border:2px solid #1A1626;border-radius:0}
+.st-range::-moz-range-thumb{width:14px;height:20px;background:${INK.red};border:2px solid #1A1626;border-radius:0}
+.st-box{position:relative;width:26px;height:26px;flex:none;border:1.5px solid #2A4A9A;background:transparent;padding:0;cursor:pointer}
+.st-box::before{content:"";position:absolute;inset:-9px}
+.st-box.on::after{content:"";position:absolute;left:8px;top:1px;width:7px;height:15px;border:solid ${INK.blue};border-width:0 3px 3px 0;transform:rotate(40deg);animation:st-tick .14s ease-out both}
+@keyframes st-tick{from{transform:rotate(40deg) scale(1.6);opacity:0}}
+.st-foot{margin-top:12px;display:flex;gap:10px;align-items:center}
+.st-done{flex:1;min-height:46px;border:0;background:${INK.green};color:${PAPER.form};font-family:'Allerta Stencil',monospace;font-size:16px;letter-spacing:.08em;box-shadow:2px 3px 0 #07060F80;cursor:pointer}
+.st-done:active{transform:translate(1px,2px);box-shadow:1px 1px 0 #07060F80}
+.st-link{min-height:44px;background:transparent;border:0;color:#2A4A9A;font-family:'Special Elite',monospace;font-size:13px;text-decoration:underline;cursor:pointer}
+.st-panel{position:absolute;box-sizing:border-box;padding:0;border:2px solid #07060F;background:linear-gradient(#5A5578,#3A3560);box-shadow:inset 0 0 0 2px #8A86A855,2px 3px 0 #07060F;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}
+.st-panel:active{transform:translate(1px,2px)}
+.st-panel i{display:block;width:22px;height:4px;background:#F4E04D;box-shadow:0 0 6px #F4E04D88}
+.st-panel i:nth-child(2){width:14px;background:#7CF5D0;box-shadow:0 0 6px #7CF5D088}
+.st-panel span{font-family:'Allerta Stencil',monospace;font-size:11px;letter-spacing:.08em;color:#F4F1E8}
+@media (prefers-reduced-motion: reduce){.st-wrap,.st-sheet,.st-box.on::after{animation:none}}`;
+let styled = false;
+function ensureCss() { if (styled) return; styled = true; ensureLabType(); const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+export function showSettings(root, settings, { onChange, onClose, onCredits } = {}) {
+  ensureCss();
+  const wrap = el("div", "st-wrap");
+  wrap.setAttribute("role", "dialog");
+  wrap.setAttribute("aria-label", "Settings");
+  const sheet = el("div", "st-sheet");
+  sheet.append(el("div", "st-lbl", "Station 4 · form 07 · maintenance"), el("div", "st-head", "SUBJECT PREFERENCES"));
+  for (const r of settingsRows(settings)) {
+    const row = el("div", "st-row");
+    const id = `st-${r.key}`;
+    const label = el("label", "", r.label);
+    label.htmlFor = id;
+    if (r.kind === "slider") {
+      const val = el("span", "st-val", r.text);
+      const range = el("input", "st-range");
+      Object.assign(range, { type: "range", min: "0", max: "100", step: "5", value: String(Math.round(r.value * 100)), id });
+      range.addEventListener("input", () => { const v = Number(range.value) / 100; onChange?.(r.key, v); val.textContent = `${Math.round(v * 100)}%`; });
+      row.append(label, range, val);
+    } else {
+      const box = el("button", "st-box" + (r.value ? " on" : ""));
+      box.id = id;
+      box.setAttribute("role", "checkbox");
+      box.setAttribute("aria-checked", String(!!r.value));
+      box.addEventListener("click", () => {
+        const on = !box.classList.contains("on");
+        box.classList.toggle("on", on);
+        box.setAttribute("aria-checked", String(on));
+        onChange?.(r.key, on);
+      });
+      row.append(label, box);
+    }
+    sheet.append(row);
+  }
+  const foot = el("div", "st-foot");
+  const done = el("button", "st-done", "FILE AND CLOSE");
+  done.addEventListener("click", () => onClose?.());
+  foot.append(done);
+  if (onCredits) { const c = el("button", "st-link", "credits"); c.addEventListener("click", () => onCredits()); foot.append(c); }
+  sheet.append(foot);
+  wrap.append(sheet);
+  wrap.addEventListener("click", (e) => { if (e.target === wrap) onClose?.(); });
+  root.appendChild(wrap);
+  return { destroy: () => wrap.remove() };
+}
+
+export function maintenancePanel(onOpen, label = "SETTINGS", aria = "Settings") {
+  ensureCss();
+  const b = el("button", "st-panel");
+  b.setAttribute("aria-label", aria);
+  b.append(el("i"), el("i"), el("span", "", label));
+  b.addEventListener("click", (e) => { e.stopPropagation(); onOpen(); });
+  return b;
+}

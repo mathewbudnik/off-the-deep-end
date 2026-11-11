@@ -166,9 +166,12 @@ export function createDispenseAudio(ctx) {
   }
 
   // Ducks the music bus to `db` over `secs` from time t (the silence beat goes to about -30 dB).
-  function duck(t, db, secs = 0.05) { music.gain.setTargetAtTime(0.35 * 10 ** (db / 20), t, secs / 3); }
+  let musicBase = 0.35;
+  function duck(t, db, secs = 0.05) { music.gain.setTargetAtTime(musicBase * 10 ** (db / 20), t, secs / 3); }
 
-  return { ...cues, voice, hum, hold, duck, music };
+  // The player's volume settings (settings.js): effects and voice follow the effects slider, the machine's music the music slider.
+  const setMix = ({ music: m = 1, sfx: f = 1 } = {}) => { sfx.gain.value = 0.9 * f; musicBase = 0.35 * m; music.gain.value = musicBase; };
+  return { ...cues, voice, hum, hold, duck, music, setMix };
 }
 
 // Android/Chromium haptics (design §10). A no-op without navigator.vibrate, when muted, or under reduced motion.
