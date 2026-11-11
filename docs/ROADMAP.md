@@ -158,6 +158,7 @@ Every new enemy, boss attack and item gets its Bestiary or Archive page in the s
 **5.2 Weekly Breach.** One fixed hard run per week with its own board, at a set Hazard level with a twist (one item family only, or no rerolls). The daily board stays one clean mode.
 
 **5.3 Records.** Personal bests per gun and per boss strain, shown on the Career screen.
+Pulled forward for playtests (2026-11-10, `docs/2026-11-10-board-views-design.md`): the board page has TODAY, ALL TIME (each player's best run, `GET /board/all-time`, `/players/:name/best`) and MINE (this device's dives, best first). Per-gun and per-strain bests are still open.
 
 ### Phase 6 · Ship basics
 

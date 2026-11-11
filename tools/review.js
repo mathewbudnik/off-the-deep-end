@@ -22,6 +22,7 @@ const death = (n, o = {}) => ({ key: day(n), dive: n, tierReached: 4, cleared: f
   stats: { kills: 96, time: 104, weapon: "pistol", levels: { "daisy-zapper": 2, "pocket-boom": 1, "rage-juice": 1, "needle-nose": 1 }, dashes: 14, heartsLost: 5 }, ...o });
 const clear = (n, o = {}) => ({ key: day(n), dive: n, tierReached: 6, cleared: true, clearTime: 203, layersBroken: 3, cracked: [2, 4, 6], eventsWon: 2, build: BUILD, reactionIds: ["pinball-blast"], reactions: ["PINBALL BLAST"], path: [],
   stats: { kills: 214, time: 203, weapon: "pistol", levels: Object.fromEntries(BUILD.map((id) => [id, 2])), dashes: 22, heartsLost: 3 }, ...o });
+const tabButton = (label) => [...document.querySelectorAll(".bd-tabs button")].find((b) => b.textContent === label);
 const profile = { subject: "4821", signature: null, onboarded: true, coached: true };
 
 const RENDER = {
@@ -85,6 +86,19 @@ const RENDER = {
     showBoard(ui, { rows: [row(1, "Ace", 9, 301, "CHIEF OF THE DEEP", "gold"), row(2, "mara", 6, 188, "RUSH ORDER", "strain-vector"), row(3, "Deepwell", 6, 204, "SENIOR DIVER", "bone"),
       row(4, "kit_", 6, 219, "STEADY HANDS", "navy"), row(5, "Brine", 5, 131, "FIELD DIVER", "hazard"), row(6, "newfish", 3, 82, "INTERN", "mint")],
       mine: row(412, "Mat", 4, 104, "LAB TECH", "hazard"), onBack() {} });
+  },
+  "board-alltime"() {
+    const row = (position, username, day, tier, timeAlive, title, suit, killed = tier >= 6) => ({ position, username, day, tier, killed, timeAlive, clearTime: killed ? timeAlive : null, title, suit });
+    const v = showBoard(ui, { rows: [], onBack() {}, onTab() {} });
+    tabButton("ALL TIME").click();
+    v.set({ rows: [row(1, "Ace", "2026-11-04", 11, 512, "CHIEF OF THE DEEP", "gold"), row(2, "Deepwell", "2026-11-07", 9, 433, "SENIOR DIVER", "bone"),
+      row(3, "mara", "2026-11-02", 6, 171, "RUSH ORDER", "strain-vector"), row(4, "kit_", "2026-11-09", 6, 199, "STEADY HANDS", "navy"), row(5, "Brine", "2026-11-05", 5, 160, "FIELD DIVER", "hazard")],
+      mine: row(23, "Mat", "2026-11-08", 6, 241, "LAB TECH", "hazard") });
+  },
+  "board-mine"() {
+    const dive = (d, tierReached, time, kills, cleared = false, endlessTier = null) => ({ key: `2026-11-${String(d).padStart(2, "0")}`, tierReached, time, kills, cleared, clearTime: cleared ? time : null, endlessTier });
+    showBoard(ui, { rows: [], onBack() {}, history: [dive(3, 2, 61, 24), dive(4, 4, 150, 88), dive(5, 6, 262, 201, true), dive(6, 3, 104, 51), dive(7, 6, 330, 266, true, 8), dive(8, 5, 189, 140), dive(9, 4, 132, 97)] });
+    tabButton("MINE").click();
   },
   async sharecard() {
     ensureLabType(); // the card's fonts

@@ -42,14 +42,42 @@ route('GET', '/days/:day/board', async ({ env, params, url }) => {
   const { results } = await env.DB.prepare(
     `SELECT a.username, a.clearance, a.feats, a.title, a.suit, r.tier, r.killed, r.tiebreak, r.time_alive, r.clear_time, r.build FROM runs r JOIN accounts a ON a.id = r.account_id
      WHERE r.day = ? AND ${COUNTED} ORDER BY ${BOARD_ORDER} LIMIT ?`).bind(params.day, limit).all();
-  // Competition ranking, matching /rank: rows are sorted best first, so a row's position is 1 + the rows before it unless it ties the previous row.
+  return numbered(results);
+});
+
+// Competition ranking, matching /rank: rows are sorted best first, so a row's position is 1 + the rows before it unless it ties the previous row.
+function numbered(results, extra = () => ({})) {
   let pos = 0, prev = null;
   return results.map((r, i) => {
     const same = prev && prev.tier === r.tier && prev.killed === r.killed && prev.tiebreak === r.tiebreak;
     if (!same) pos = i + 1;
     prev = r;
-    return rowOf(r, pos);
+    return { ...rowOf(r, pos), ...extra(r) };
   });
+}
+
+// All time (docs/2026-11-10-board-views-design.md): each account's best counted run over every day, as `r`, so COUNTED and BOARD_ORDER apply.
+const BEST = `WITH ranked AS (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY r.account_id ORDER BY ${BOARD_ORDER}) AS nth FROM runs r WHERE ${COUNTED}),
+  best AS (SELECT * FROM ranked WHERE nth = 1)`;
+const BEST_ROW = 'a.username, a.clearance, a.feats, a.title, a.suit, r.day, r.tier, r.killed, r.tiebreak, r.time_alive, r.clear_time, r.build';
+const withDay = (r) => ({ day: r.day });
+
+route('GET', '/board/all-time', async ({ env, url }) => {
+  const raw = Number(url.searchParams.get('limit'));
+  const limit = url.searchParams.get('limit') === null || !Number.isFinite(raw) ? 50 : Math.min(100, Math.max(1, Math.trunc(raw)));
+  const { results } = await env.DB.prepare(
+    `${BEST} SELECT ${BEST_ROW} FROM best r JOIN accounts a ON a.id = r.account_id ORDER BY ${BOARD_ORDER} LIMIT ?`).bind(limit).all();
+  return numbered(results, withDay);
+});
+
+route('GET', '/players/:name/best', async ({ env, params }) => {
+  const r = await env.DB.prepare(
+    `${BEST} SELECT ${BEST_ROW} FROM best r JOIN accounts a ON a.id = r.account_id WHERE a.username_lc = ?`).bind(params.name.toLowerCase()).first();
+  if (!r) return json({ error: 'not_found' }, 404);
+  const { n } = await env.DB.prepare(
+    `${BEST} SELECT COUNT(*) AS n FROM best r WHERE r.tier > ? OR (r.tier = ? AND (r.killed > ? OR (r.killed = ? AND r.tiebreak > ?)))`)
+    .bind(r.tier, r.tier, r.killed, r.killed, r.tiebreak).first();
+  return { ...rowOf(r, 1 + n), ...withDay(r) };
 });
 
 route('GET', '/players', async ({ env, url }) => {

@@ -1080,3 +1080,49 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
   - `python3 tools/verify_art_guardrails.py`: 503/503 production assets audited 100% CLEAN (0 warnings, 0 errors, 100% binary alpha, 24-color palette).
   - Test suites: 128/128 core render, fx, and sim tests passing green.
   - Review poster updated at `assets/item_review/gameplay_vfx_showcase.png` (1280x4518).
+
+### 2026-11-09 · Claude (items R1) · R1 balance fix landed on main (de9cfad)
+- main (R1 + b700140 Scald fire / Barnacle rupture) failed the balance test at 36.9% synergy. Fix in src/offers.js offerGain: a reel card arrives a level ahead only when it is two or more rarities below the reel. Balance test passes (synergy ~33%, median clear 214 s); verify-board fixture seed re-picked.
+- SIM_VERSION is stale on main on purpose: this checkout had uncommitted sim edits (augments, boss_moves, tentacles, endless_boss_attacks...). Whoever commits them: run `node tools/sim-version.mjs --write` with that commit.
+- Still red on main, not from R1: 10 `draw survives enemies reaching a standing diver` tests (depths 2-6) fail in the full `node --test` run but pass alone; they started with dad921a (combat sprites & VFX suite).
+
+### 2026-11-09 · Claude · Overall roadmap: docs/ROADMAP.md (read before any new work)
+- Mathew asked for one roadmap every agent follows. It sets 10 principles (the daily stays fair: unlocks are never power; every dive pays out; no hints; ...) and 7 phases: 0 stabilise (green main, R2-R5, S7, S8, colour-blind symbols, diver art), 1 lab career (Clearance points, titles, suit skins, career screen, synced save), 2 Archive depth + Bestiary, 3 run decisions (section doors, contaminated doses, a spend stop), 4 breadth (biomes, enemies, items), 5 mastery (Hazard levels, weekly board), 6 ship basics.
+- CLAUDE.md now points at it. Each slice still gets its own short design doc before code. All calls in it are provisional until Mathew playtests.
+
+### 2026-11-09 · Claude · Lab career design: docs/2026-11-09-lab-career-design.md (roadmap Phase 1)
+- Clearance points per dive (receipt on the result screen), levels to 50, rank and feat titles, suit colour swaps done in code (five exact mint colours), Career screen, server award on finish. Build slices C1-C6; C1-C5 work offline. Nothing is built yet.
+
+### 2026-11-10 · Claude · Career C1 on main (8b37f81): Clearance scoring and storage
+- `src/career.js` (pure): `clearanceFor(result, { streak, newEntries })`, `levelFor(total)`. `storage.awardDive(result)` replaces the recordDive + logDiscoveries pair in main.js and pays once per day key; `storage.getCareer()` reads the level. Results now carry `eventsWon`, `stats.dashes`, `stats.heartsLost` (sim sources changed: SIM_VERSION e4ac431d7d8b). Next: C2, the receipt on the result screen.
+- Red on main before C1 and not from it: `endless still ends` fails (god build lives 608 s on 2026-10-02). It started with the boss fixes around e9ec9c2 / 0f13ae2.
+
+### 2026-11-10 · Claude · Career C2 on main (3d299b7): the Clearance receipt on the autopsy report
+- `result.js` `receiptModel(award)` and a "clearance" reveal step before the close; `showResult` takes `career` (storage.awardDive's answer). Checked at phone size in the browser. Next: C3 (titles, feats). The `endless still ends` balance test is still red on main (not from the career work).
+
+### 2026-11-10 · Claude · Career C3 on main (26c5b5e): titles and feats
+- `src/feats.js`: `rankTitle(level)`, `FEATS` (19), `featsFor(result, history, discoveries)`, `featBoard(earned)`. `storage.awardDive` now also returns `feats` and `rankTitle`; `getCareer()` returns the earned feats. `node tools/feat_rates.mjs` prints how often the bots earn each feat. Next: C4 (suit recolour), C5 (Career screen, where a title is picked and worn).
+- Follow-up, not done: the Archive's mutations tab still lists the 18 retired items, so it can never read complete (the ARCHIVIST feat ignores retired items). `src/ui/archive.js` `catalogue`.
+
+### 2026-11-10 · Claude · Career C4 on main (c7e63d4): suits
+- `src/suits.js`: `SUITS` (14), `suitUnlocked`, `suitRamp`, `recolourPixels`. `assets.js` `applySuit(ramp)` redraws `hero/hero_s0_*`, `hero/diver_*`, `hero/hero_menu_pose*` in the worn suit's colours (call it again after `storage.setSuit`). Seen on the home screen in the browser; not seen mid-run. No picker yet: C5.
+- For Gemini: new diver art must keep the suit on the five mint colours (#7CF5D0, #3FC9A4, #1B3E45, #D9FFF3, #E8FFFA) or within 40 RGB of them, or suits won't recolour it. Four old unused sheets (hero_s0_armed_*, hero_s0_sheet_4f) don't.
+
+### 2026-11-10 · Claude · Career C5 on main (9d8a942): the personnel file
+- `src/ui/career.js` `careerModel` / `showCareer` (labView "career", opened by tapping the plate under the tank). `storage.setTitle`, and `getCareer()` now returns `titles` and `title`. Checked at phone size in the browser: title and suit taps work and persist.
+- Career C1-C5 are done and work offline. Left: C6 (server award, board rows with title and suit, `/me` sync) and the share card. The `endless still ends` balance test is still red on main (not from the career work).
+
+### 2026-11-10 · Claude · Career C6 on main (1515c61): the career on the board server; main pushed to origin main + live at 4e46c8d earlier
+- `server/src/career.js`: `awardRun` (called by the finish route when the run passes), `revokeRun` (admin verdict that rejects), `GET /me`, `POST /me/wear`, `wornBy` for board rows. One unlock rule for client and server: `feats.js` `unlocksFor`. Client: `board.js` `me()` / `wear()`, `storage.adoptCareer`, suit chip and title on board rows.
+- NOT deployed. The board is off (`BOARD_URL` empty). Before a Worker with this code runs against an existing D1 database: `wrangler d1 execute daily-lab-board --remote --file migrations/2026-11-10-career.sql` (server/README.md).
+- Career C1-C6 are done. Left: title and suit on the share card. `endless still ends` is still red on main (not from the career work).
+
+### 2026-11-10 · Claude · Review gallery on main: review.html (Mathew wants to review changes without playing)
+- `review.html` lists every changed screen, drawn by the game's own code on fixtures; `review.html?view=<id>` is one at phone size. Views: `tools/review-views.mjs`; renderers: `tools/review.js`.
+- To make a page for Mathew: `node tools/serve.mjs`, `node tools/review_shots.mjs <dir>`, `node tools/review_page.mjs <dir> <out.html>`, publish the file. Every slice that changes a screen adds a view (ROADMAP §5).
+- Rough edges the first gallery showed: a long autopsy report (reactions + level-up + feats) scrolls; Quarantine Yellow and Vector Lime look alike, Gold Leaf and Hive Amber too; long titles are cut off on board rows.
+
+### 2026-11-10 · Claude · The board is live for playtests; board views (TODAY · ALL TIME · MINE)
+- Deployed by hand (server/README.md "Playtest deploy"): the game at https://daily-lab.pages.dev, the board Worker at https://daily-lab-board.dailylab.workers.dev, D1 `daily-lab-board`. `BOARD_URL` is set; `tools/stage_pages.mjs` packs the game for Pages. The promote workflow is still off (`BOARD_LIVE` unset).
+- Board views (`docs/2026-11-10-board-views-design.md`): `GET /board/all-time`, `GET /players/:name/best`; `src/ui/board.js` tabs and `mineModel`; review views `board-alltime`, `board-mine`.
+- `endless still ends` is still the one red test on main (not from this work).

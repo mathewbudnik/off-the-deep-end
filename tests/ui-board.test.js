@@ -207,3 +207,42 @@ test("a board row shows the worn title and a chip in the suit's colour; a row wi
   assert.match(first.textContent, /#1 Ace .*STEADY HANDS/);
   assert.deepEqual(second.children.map((c) => c.className), ["bd-who"]);
 });
+
+// Board views (docs/2026-11-10-board-views-design.md): TODAY, ALL TIME, MINE.
+test("mineModel: the best dive by the board's rank key, then every dive newest first", async () => {
+  const { mineModel } = await import("../src/ui/board.js");
+  const h = [
+    { key: "2026-11-03", tierReached: 4, time: 200, clearTime: null, kills: 90, cleared: false, endlessTier: null },
+    { key: "2026-11-04", tierReached: 6, time: 260, clearTime: 250, kills: 210, cleared: true, endlessTier: null },
+    { key: "2026-11-05", tierReached: 6, time: 300, clearTime: 280, kills: 260, cleared: true, endlessTier: 8 },
+    { key: "2026-11-06", tierReached: 6, time: 140, clearTime: 130, kills: 150, cleared: true, endlessTier: null },
+  ];
+  const m = mineModel(h);
+  assert.deepEqual(m.best, { text: "5 Nov · 6/6 +2 · 5:00", sub: "260 kills" });
+  assert.deepEqual(m.rows.map((r) => `${r.text} | ${r.sub}`), ["6 Nov · 6/6 · 2:20 | 150 kills", "5 Nov · 6/6 +2 · 5:00 | 260 kills", "4 Nov · 6/6 · 4:20 | 210 kills", "3 Nov · 4/6 · 3:20 | 90 kills"]);
+  assert.deepEqual(mineModel([]), { best: null, rows: [] });
+});
+
+test("the board page switches between TODAY, ALL TIME and MINE", async (t) => {
+  withDom(t);
+  const { showBoard } = await import("../src/ui/board.js");
+  const root = new El("main");
+  const asked = [];
+  const history = [{ key: "2026-11-04", tierReached: 3, time: 95, clearTime: null, kills: 40, cleared: false, endlessTier: null }];
+  const v = showBoard(root, { rows: [{ position: 1, username: "Ann", tier: 6, killed: true, timeAlive: 300, clearTime: 300 }], history, onTab: (tab) => asked.push(tab) });
+  const tab = (label) => all(root).find((e) => e.tagName === "button" && e.text === label);
+  assert.match(root.textContent, /TODAY/);
+  tab("ALL TIME").listeners.click();
+  assert.deepEqual(asked, ["alltime"]);
+  assert.match(root.textContent, /loading/);
+  v.set({ rows: [{ position: 1, username: "Ann", day: "2026-11-02", tier: 6, killed: true, timeAlive: 250, clearTime: 250 }] });
+  assert.match(root.textContent, /#1 Ann · 6\/6 · 4:10 2 NOV/);
+  tab("MINE").listeners.click();
+  assert.deepEqual(asked, ["alltime"]);  // MINE is this device's history: no call
+  assert.match(root.textContent, /BEST/);
+  assert.match(root.textContent, /4 Nov · 3\/6 · 1:35 40 kills/);
+  const empty = new El("main");
+  showBoard(empty, { rows: [], history: [] });
+  all(empty).find((e) => e.tagName === "button" && e.text === "MINE").listeners.click();
+  assert.match(empty.textContent, /no dives on this device yet/);
+});

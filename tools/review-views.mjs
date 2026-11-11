@@ -8,16 +8,19 @@ export const VIEWS = [
   { id: "file-veteran", title: "Personnel file, veteran", note: "Deep Navy worn, a feat title worn, four suits issued." },
   { id: "suits", title: "All 14 suits", note: "The diver's sheet recoloured in code. Seven unlock by level, seven by strain feat." },
   { id: "home", title: "Home with the worn title", note: "The title sits under the tank plate; tapping the plate opens the file." },
-  { id: "board", title: "Board rows", note: "Suit chip and title on each row (the board server is still off in the live game)." },
+  { id: "board", title: "Board: TODAY", note: "The day's board, with your row pinned under the list. It starts empty at the ET rollover." },
+  { id: "board-alltime", title: "Board: ALL TIME", note: "Each player's best run over every day, with the day it was set." },
+  { id: "board-mine", title: "Board: MINE", note: "This device's dives: the best one, then every dive newest first. Guests see it too." },
   { id: "sharecard", title: "Share card", note: "The worn title beside the subject number." },
 ];
 
 // The slice under review: the page heading and what changed (tools/review_page.mjs).
 export const REVIEW = {
-  title: "Lab Career Review",
-  slice: "Roadmap Phase 1 · career slices C1 to C6, the share card, and the rough-edge fixes",
+  title: "Board Views Review",
+  slice: "Board views (docs/2026-11-10-board-views-design.md): TODAY, ALL TIME and MINE, plus the career screens",
   summary: "Every screen below is the game's own code drawing fixture data, photographed at phone size. Nothing here is a mock-up.",
   changes: [
+    "The board page has three tabs: TODAY (resets each day), ALL TIME (each player's best) and MINE (your own dives).",
     "Every ranked dive now ends with a Clearance receipt and a level bar.",
     "Levels issue rank titles; 19 feats are recorded the first time they are earned.",
     "A personnel file opens from the plate under the tank: pick a title and a suit.",

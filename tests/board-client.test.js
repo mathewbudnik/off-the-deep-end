@@ -240,3 +240,17 @@ test("me and wear: authed calls for the career; null without an account, offline
   assert.deepEqual(sent.map((c) => [c.method, c.url]), [["GET", "/me"], ["POST", "/me/wear"], ["POST", "/me/wear"]]);
   assert.ok(sent.every((c) => /^Bearer acc1\.[0-9a-f]{64}$/.test(c.headers.authorization)));
 });
+
+test("allTime and best read the all-time board and a player's best, or null", async () => {
+  const row = { position: 2, username: "Mat", day: "2026-11-04", tier: 6, killed: true, timeAlive: 250, clearTime: 250 };
+  let status = 200;
+  const f = fakeFetch((c) => (status !== 200 ? reply(status, { error: "not_found" }) : c.url.startsWith("/players") ? reply(200, row) : reply(200, [row])));
+  const client = createBoardClient({ base: BASE, fetch: f, store: memStore() });
+  assert.deepEqual(await client.allTime(20), [row]);
+  assert.equal(f.calls[0].url, "/board/all-time?limit=20");
+  assert.deepEqual(await client.best("Mat"), row);
+  assert.equal(f.calls[1].url, "/players/Mat/best");
+  status = 404;
+  assert.equal(await client.best("Ghost"), null);
+  assert.equal(await client.allTime(), null);
+});

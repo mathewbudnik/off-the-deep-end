@@ -482,14 +482,20 @@ function rankProps() {
 function openClaim(done) {
   showClaim(ui, (name) => client.claim(name), (claimed) => { if (claimed) done?.(); });
 }
+// TODAY is the day's board; ALL TIME is each player's best (docs/2026-11-10-board-views-design.md); MINE is this device's history.
 function openBoard() {
-  const view = showBoard(ui, { rows: null, onBack: () => { labView = "home"; sync(); },
-    onSearch: (q) => client.search(q), onPlayer: (name) => client.player(name, key) });
+  const rowsFor = (tab) => (tab === "today" ? client.board(key, 50) : client.allTime(50));
+  const rowOf = (name, tab) => (tab === "today" ? client.player(name, key) : client.best(name));
+  const view = showBoard(ui, { rows: null, history: lab.history(), onBack: () => { labView = "home"; sync(); },
+    onTab: (tab) => load(tab), onSearch: (q) => client.search(q), onPlayer: rowOf });
   const me = client.account()?.username;
-  client.board(key, 50).then(async (rows) => {
-    const mine = me ? rows?.find((r) => r.username === me) ?? await client.player(me, key) : null;
-    view.set({ rows, mine, failed: !rows });
-  }).catch(() => view.set({ rows: null, failed: true }));
+  function load(tab) {
+    rowsFor(tab).then(async (rows) => {
+      const mine = me ? rows?.find((r) => r.username === me) ?? await rowOf(me, tab) : null;
+      if (view.tab() === tab) view.set({ rows, mine, failed: !rows });
+    }).catch(() => { if (view.tab() === tab) view.set({ rows: null, failed: true }); });
+  }
+  load("today");
   return view;
 }
 
