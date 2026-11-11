@@ -87,14 +87,16 @@ test("cardLine: every item shows the numbers it really uses, current→next whil
   assert.equal(cardLine("rage-juice", 1), "Lv1→Lv2: +20→35% damage"); // R1: exact per-level numbers (absorbed Overcharged Spleen and Wrecking Skull)
   assert.equal(cardLine("beefcake-gland", 0), "A bubble blocks one hit of any size, then regrows after 8s");
   assert.equal(cardLine("beefcake-gland", 1), "Lv1→Lv2: A bubble blocks one hit of any size, then regrows after 8→6s");
-  assert.equal(cardLine("immortal-meat-pact", 0), "A killing blow starts 5s unhurt at +200% damage, +1 heart a second. 1 save per run, +1 heart");
+  // Playtest 2026-11-10: "it doesn't tell you what's going on". The rule leads with what happens and names every frenzy number.
+  assert.equal(cardLine("immortal-meat-pact", 0), "Survive a killing blow: 5s unhurt, +200% damage, +50% fire rate, +1 heart a second. 1 save per run, +1 heart");
   assert.equal(cardLine("overcharged-spleen", 0), "+30% damage, +10% fire rate");
   assert.equal(cardLine("fizzy-legs", 0), "-15% dash cooldown");
   // the condition stays visible, and its numbers level too
   assert.equal(cardLine("desperado-dose", 1), "Lv1→Lv2: +100→160% damage, +30→48% fire rate at 2 hearts or less");
   // the playtest reports: heal thresholds, per-kill scaling, capped slow
-  assert.match(cardLine("fountain-fangs", 0), /Every 8 kills: \+1 heart/);
   assert.match(cardLine("fountain-fangs", 2), /Every 5→4 kills/);
+  assert.equal(cardLine("fountain-fangs", 0), "Every 8 kills, at most once per 8s: +1 heart");
+  assert.equal(cardLine("fountain-fangs", 1), "Lv1→Lv2: Every 8→5 kills, at most once per 8→5s: +1 heart"); // the cooldown upgrade shows too
   assert.match(cardLine("bloodlust-meter", 1), /\+1→1\.6% damage per kill/);
   assert.match(cardLine("frostbite-fang", 2), /56→77%/);
   // a level-3 item has no next level

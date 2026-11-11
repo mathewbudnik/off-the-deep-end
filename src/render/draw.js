@@ -17,7 +17,7 @@ import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
 import { LAYERS, counterElement } from "../elements.js";
 import { STATUS_KINDS, meterFrac } from "../status.js";
 import { buildElements, HOLE_CORE, RIFT_COLOUR, RUSH_COLOUR, ORBITER_R, ORBIT_COLOUR, steadyShot } from "../combat.js";
-import { drawLoop, vortexStage } from "./mythic-fx.js";
+import { drawLoop, vortexLook } from "./mythic-fx.js";
 import { PROP_DEFS } from "../props.js";
 import { BOSS_LAYERS, ALL_BOSS_LAYERS, EPITHETS, bossForDay } from "../bosses.js";
 import { STRAIN_NAMES } from "../ui/result.js";
@@ -183,7 +183,8 @@ export function drawEffects(ctx, world) {
     } else if (fx.kind === "blackHole") {
       const shHole = getSheet("world/fx_black_hole") ?? getSheet("vfx/fx_black_hole");
       const r = fx.radius || 40;
-      if (fx.coreMult && drawLoop(ctx, vortexStage(r), fx.x, fx.y, world.t, { scale: 2 })) { // Burps' gut vortex stages (art brief §3.1)
+      const look = fx.coreMult ? vortexLook(r) : null; // Burps' gut vortex stages (art brief §3.1), at the hole's real radius
+      if (look && drawLoop(ctx, look.sheet, fx.x, fx.y, world.t, { scale: look.scale, alpha: look.alpha })) {
       } else if (shHole) {
         const scale = Math.max(0.6, (r * 2) / ((shHole.frameW || 64) * SPRITE_K)); // the swirl spans the hole's real radius (it was drawn at half)
         const name = getSheet("world/fx_black_hole") ? "world/fx_black_hole" : "vfx/fx_black_hole";

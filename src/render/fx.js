@@ -33,6 +33,29 @@ const cap = (a, n) => { if (a.length > n) a.splice(0, a.length - n); };
 const okXY = (e) => e && Number.isFinite(e.x) && Number.isFinite(e.y);
 const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); };
 
+// Area hits (blasts, reactions, shockwaves) drawn at their real size (playtest 2026-11-10: "the animation for its damage is so small
+// compared to the range"). Every one of these sheets' art reaches its frame edge, and drawSprite draws frameW * SPRITE_K * scale wide,
+// so the scale below shows radius b.r.
+// No cap: a big hit looks big, because it is. Returns [{ name, scale }] in draw order, [] when no sheet is loaded (the placeholder
+// ring, already drawn at b.r, takes over). getSheet(name) -> { frameW } | null.
+export function blastSprites(b, getSheet) {
+  const at = (name) => { const sh = getSheet(name); return sh ? [{ name, scale: (2 * b.r) / (sh.frameW * SPRITE_K) }] : []; };
+  const first = (...names) => { for (const n of names) { const s = at(n); if (s.length) return s; } return []; };
+  if (b.kind === "blast") {
+    if (b.r >= 90) { const v = at("fx/fx_volcano_burp"); if (v.length) return v; }
+    if (b.colour === PALETTE.loot?.rare) { const p = at("fx/fx_pinata_burst"); if (p.length) return p; }
+    const pocket = at("fx/fx_pocket_boom");
+    return pocket.length ? pocket : [...at("world/fx_shockwave_ring"), ...at("world/fx_explosion_fire")];
+  }
+  if (b.kind === "reaction") return [...at("world/fx_shockwave_ring"), ...first("world/fx_explosion_plasma", "world/fx_explosion_fire")];
+  if (b.kind === "shock" || b.kind === "quake") {
+    if (b.r >= 100) { const p = at("fx/fx_phase_stomp"); if (p.length) return p; }
+    if (b.kind === "quake" || b.r >= 35) { const q = at("fx/fx_quake_slam"); if (q.length) return q; }
+    return at("world/fx_shockwave_ring");
+  }
+  return [];
+}
+
 export function createFx(seed) {
   const rng = mulberry(typeof seed === "string" ? hash(seed) : seed >>> 0), r = (a, b) => a + (b - a) * rng();
   const fx = { seed, rng, t: 0, stepT: 0, bubbleT: 0, tankT: 0, sparkT: r(2, 4), sigT: 0, ripples: [], bubbles: [], bursts: [], goo: [], parts: [], sparks: [], leakParts: [], stains: [], hearts: [], blasts: [], arcs: [], breaks: [], words: [], shots: [], echoT: new Map(), elementT: new Map() };
@@ -491,42 +514,13 @@ export function fxDraw(ctx, fx, world, layer, rect) {
       const progress = Math.min(1, Math.max(0, b.age / b.life));
       let drewSprite = false;
 
-      if (b.kind === "blast") {
-        // Heavy fire explosion + expanding shockwave ring (Volcano Burp, Pocket Boom, Pinata, explosive props)
-        // Scaled cleanly so mobile screens aren't completely occluded
-        const shVolcano = b.r >= 90 && getSheet("fx/fx_volcano_burp");
-        const shPinata = (b.colour === PALETTE.loot?.rare || b.r === 70) && getSheet("fx/fx_pinata_burst");
-        const shPocket = getSheet("fx/fx_pocket_boom");
-        const shFire = getSheet("world/fx_explosion_fire");
-        const shShock = getSheet("world/fx_shockwave_ring");
-        if (shVolcano) {
-          const fFrame = Math.min(shVolcano.frames - 1, Math.floor(progress * shVolcano.frames));
-          const scale = Math.min(1.4, Math.max(0.6, (b.r * 1.35) / shVolcano.frameW));
-          drawSprite(ctx, "fx/fx_volcano_burp", fFrame, b.x, b.y, { scale });
-          drewSprite = true;
-        } else if (shPinata) {
-          const fFrame = Math.min(shPinata.frames - 1, Math.floor(progress * shPinata.frames));
-          drawSprite(ctx, "fx/fx_pinata_burst", fFrame, b.x, b.y, { scale: 1.15 });
-          drewSprite = true;
-        } else if (shPocket) {
-          const fFrame = Math.min(shPocket.frames - 1, Math.floor(progress * shPocket.frames));
-          const scale = Math.min(1.2, Math.max(0.5, (b.r * 1.35) / shPocket.frameW));
-          drawSprite(ctx, "fx/fx_pocket_boom", fFrame, b.x, b.y, { scale });
-          drewSprite = true;
-        } else {
-          const scale = Math.min(1.0, Math.max(0.5, (b.r * 1.25) / (shFire?.frameW || 80)));
-          if (shShock) {
-            const sFrame = Math.min(shShock.frames - 1, Math.floor(progress * shShock.frames));
-            const shockScale = Math.min(1.1, Math.max(0.5, (b.r * 1.3) / shShock.frameW));
-            drawSprite(ctx, "world/fx_shockwave_ring", sFrame, b.x, b.y, { scale: shockScale });
-          }
-          if (shFire) {
-            const fFrame = Math.min(shFire.frames - 1, Math.floor(progress * shFire.frames));
-            drawSprite(ctx, "world/fx_explosion_fire", fFrame, b.x, b.y, { scale });
-            drewSprite = true;
-          }
-        }
-      } else if (b.kind === "status") {
+      const sprites = blastSprites(b, getSheet);
+      for (const { name, scale } of sprites) {
+        const sh = getSheet(name);
+        drawSprite(ctx, name, Math.min(sh.frames - 1, Math.floor(progress * sh.frames)), b.x, b.y, { scale });
+      }
+      if (sprites.length) drewSprite = true;
+      else if (b.kind === "status") {
         const shRupture = (b.r >= 20 || b.colour === PALETTE.status?.rupture) && getSheet("fx/fx_status_rupture");
         const shMeltdown = (b.colour === PALETTE.status?.toxin) && getSheet("fx/fx_meltdown_burst");
         if (shRupture) {
@@ -538,46 +532,11 @@ export function fxDraw(ctx, fx, world, layer, rect) {
           drawSprite(ctx, "fx/fx_meltdown_burst", f, b.x, b.y, { scale: 0.95 });
           drewSprite = true;
         }
-      } else if (b.kind === "reaction") {
-        // Elemental plasma burst + shockwave
-        const shPlas = getSheet("world/fx_explosion_plasma") ?? getSheet("world/fx_explosion_fire");
-        const shShock = getSheet("world/fx_shockwave_ring");
-        const scale = Math.min(1.0, Math.max(0.5, (b.r * 1.25) / (shPlas?.frameW || 80)));
-        if (shShock) {
-          const sFrame = Math.min(shShock.frames - 1, Math.floor(progress * shShock.frames));
-          const shockScale = Math.min(1.1, Math.max(0.5, (b.r * 1.3) / shShock.frameW));
-          drawSprite(ctx, "world/fx_shockwave_ring", sFrame, b.x, b.y, { scale: shockScale });
-        }
-        if (shPlas) {
-          const name = getSheet("world/fx_explosion_plasma") ? "world/fx_explosion_plasma" : "world/fx_explosion_fire";
-          const fFrame = Math.min(shPlas.frames - 1, Math.floor(progress * shPlas.frames));
-          drawSprite(ctx, name, fFrame, b.x, b.y, { scale });
-          drewSprite = true;
-        }
-      } else if (b.kind === "shock" || b.kind === "bubble" || b.kind === "quake") {
-        // Shockwave ripple ring (phase stomp, quake boots, dash shock, bubble pop)
-        const shPhase = b.r >= 100 && getSheet("fx/fx_phase_stomp");
-        const shShieldPop = b.kind === "bubble" && getSheet("fx/fx_shield_pop");
-        const shQuake = getSheet("fx/fx_quake_slam");
-        const shShock = getSheet("world/fx_shockwave_ring");
-        if (shPhase) {
-          const scale = Math.min(1.5, Math.max(0.6, (b.r * 1.4) / shPhase.frameW));
-          const pFrame = Math.min(shPhase.frames - 1, Math.floor(progress * shPhase.frames));
-          drawSprite(ctx, "fx/fx_phase_stomp", pFrame, b.x, b.y, { scale });
-          drewSprite = true;
-        } else if (shShieldPop) {
+      } else if (b.kind === "bubble") {
+        const shShieldPop = getSheet("fx/fx_shield_pop");
+        if (shShieldPop) {
           const pFrame = Math.min(shShieldPop.frames - 1, Math.floor(progress * shShieldPop.frames));
           drawSprite(ctx, "fx/fx_shield_pop", pFrame, b.x, b.y, { scale: 1.1 });
-          drewSprite = true;
-        } else if (shQuake && (b.kind === "quake" || b.r >= 35)) {
-          const scale = Math.min(1.4, Math.max(0.5, (b.r * 1.5) / shQuake.frameW));
-          const qFrame = Math.min(shQuake.frames - 1, Math.floor(progress * shQuake.frames));
-          drawSprite(ctx, "fx/fx_quake_slam", qFrame, b.x, b.y, { scale });
-          drewSprite = true;
-        } else if (shShock) {
-          const scale = Math.min(1.1, Math.max(0.5, (b.r * 1.3) / shShock.frameW));
-          const sFrame = Math.min(shShock.frames - 1, Math.floor(progress * shShock.frames));
-          drawSprite(ctx, "world/fx_shockwave_ring", sFrame, b.x, b.y, { scale });
           drewSprite = true;
         }
       } else if (b.kind === "pop") {

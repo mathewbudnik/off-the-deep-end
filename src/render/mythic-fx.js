@@ -2,7 +2,7 @@
 // A hook draws its sprite once the sheet is in assets/manifest.json, else the placeholder shape here. The sim only pushes
 // world.events.mythic {sheet, x, y, angle?, r?, id?}; fx.js turns each into a shot {sheet, x, y, angle, r, age, life} and
 // draws it with drawShot. x2: the sheet is authored at 1 art px per world unit and drawn at 2x (the brief's big area effects).
-import { getSheet, drawSprite } from "./assets.js";
+import { getSheet, drawSprite, SPRITE_K } from "./assets.js";
 import { frameAt } from "./anim.js";
 
 const TAU = Math.PI * 2;
@@ -94,3 +94,11 @@ export function drawLoop(ctx, sheet, x, y, t, { scale = 1, angle = 0, frame = nu
 // Black Hole Burps' stage sheets: each drawn for one radius (brief §3.1), picked by the live radius and never scaled.
 export const VORTEX_STAGES = [{ sheet: "fx/gut_vortex_s", upTo: 60 }, { sheet: "fx/gut_vortex_m", upTo: 90 }, { sheet: "fx/gut_vortex_l", upTo: Infinity }];
 export const vortexStage = (r) => VORTEX_STAGES.find((s) => r <= s.upTo).sheet;
+// The vortex at the hole's real radius (it was a fixed scale 2, up to 37% past it), see-through so the foes it holds stay readable
+// (playtest 2026-11-10: "too big, it blocks too much of the screen"). The code-drawn core ring stays opaque: it marks the real hold.
+// -> { sheet, scale, alpha }, or null when the stage's sheet isn't loaded. getSheet(name) -> { frameW } | null.
+export const HOLE_ALPHA = 0.55;
+export function vortexLook(r, sheetOf = getSheet) {
+  const sheet = vortexStage(r), sh = sheetOf(sheet);
+  return sh ? { sheet, scale: (2 * r) / (sh.frameW * SPRITE_K), alpha: HOLE_ALPHA } : null;
+}

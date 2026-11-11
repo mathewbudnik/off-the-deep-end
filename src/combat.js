@@ -36,7 +36,9 @@ export const TRAIL_RADIUS = 24, SPREAD_RANGE = 120; // shown on cards (ui/augmen
 // On-kill heals (lifeNova reaction, heal-on-kill augments) share one cooldown of fight time.
 export const KILL_HEAL_GAP = 8;
 // A heal-on-kill item's own cooldown shrinks with its level, or upgrades did nothing once kills came fast (playtest 2026-11-03).
-export const healGap = (lvl) => KILL_HEAL_GAP / Math.sqrt(levelFactor(lvl));
+// 8 / 5 / 3 s (playtest 2026-11-10: each level should clearly cut it; the square-root curve gave 8 / 6.3 / 5.4).
+export const HEAL_GAPS = [KILL_HEAL_GAP, 5, 3];
+export const healGap = (lvl) => HEAL_GAPS[Math.min(3, Math.max(1, lvl | 0)) - 1];
 // One reaction hit does at most this share of a normal enemy's max hp (bosses are exempt).
 export const REACTION_HP_CAP = 0.5;
 // At most this many black holes (augment or reaction) at once; a kill while the cap is full opens none. Mathew 2026-10-28: holes chained into screen wipes.

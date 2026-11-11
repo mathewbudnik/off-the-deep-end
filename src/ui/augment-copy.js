@@ -246,7 +246,7 @@ const HOOK_FORMAT = {
   slow: (h) => ["Hits slow foes by ", pctOf((f) => Math.min(0.9, h.pct * f))],
   doubleHit: (h) => ["Every hit lands again for ", pctOf((f) => h.dmgMult * f), " damage"],
   explode: (h) => ["Kills blast ", num((lvl) => Math.round(at(h, "radius")(lvl) * AOE_HOOK), " wide"), " for ", pctOf((f, lvl) => at(h, "dmgMult")(lvl) * f), " damage"],
-  heal: (h) => ["Every ", num((lvl) => Math.max(1, Math.round(h.every / levelFactor(lvl))), " kills"), ": +1 heart"],
+  heal: (h) => ["Every ", num((lvl) => Math.max(1, Math.round(h.every / levelFactor(lvl))), " kills"), ", at most once per ", num((lvl) => healGap(lvl), "s"), ": +1 heart"],
   helper: (h) => [`${Math.round(h.chance * 100)}% of kills spawn a helper`, ...power],
   blackHole: (h) => [`${Math.round(h.chance * 100)}% of kills open a black hole for `, pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
   shockwave: (h) => ["Dashing sends a shockwave ", num((lvl) => Math.round(at(h, "radius")(lvl) * AOE_HOOK), " wide"), " for ", pctOf((f, lvl) => at(h, "dmgMult")(lvl) * f), " damage"],
@@ -276,8 +276,9 @@ function tokens(a) {
     return [...statTokens(a.mods), when];
   }
   if (a.kind === "shield") return ["A bubble blocks one hit of any size, then regrows after ", num((lvl) => SHIELD_REGROW[lvl - 1], "s")];
-  if (a.kind === "lastStand") return ["A killing blow starts ", num(() => a.frenzy.dur, "s"), " unhurt at +",
-    num(() => Math.round(a.frenzy.mods.damagePct * 100), "% damage"), ", +1 heart a second. ", num((lvl) => lvl, plural("save", "saves")), " per run, ", ...statTokens(a.stats)];
+  if (a.kind === "lastStand") return ["Survive a killing blow: ", num(() => a.frenzy.dur, "s"), " unhurt, +",
+    num(() => Math.round(a.frenzy.mods.damagePct * 100), "% damage"), ", +", num(() => Math.round(a.frenzy.mods.fireRatePct * 100), "% fire rate"),
+    ", +1 heart a second. ", num((lvl) => lvl, plural("save", "saves")), " per run, ", ...statTokens(a.stats)];
   if (a.kind === "scaling") return [...statTokens(a.mods), ` per ${PER_UNIT[a.per][0]} (up to ${a.cap} ${PER_UNIT[a.per][1]})`];
   const hooks = a.hooks.flatMap((h, i) => [i ? ", " : "", ...HOOK_FORMAT[h.effect](h)]);
   return a.stats ? [...hooks, ", ", ...statTokens(a.stats)] : hooks;
