@@ -8,6 +8,7 @@ import { BOARD_URL } from "./board-config.js";
 import { createBoardClient } from "./board.js";
 import { askTicket, loadRunId, reloadOnce, saveRunId, trackRankedRun } from "./ranked.js";
 import { createGame } from "./game.js";
+import { diveNumber } from "./daily.js";
 import { SIM_VERSION } from "./sim-version.js";
 import { encodeLog, recordGame } from "./runlog.js";
 import { createStorage } from "./storage.js";
@@ -41,6 +42,8 @@ import { isPracticeKey, practiceKey } from "./practice.js";
 import { ensureLabType } from "./ui/lab-type.css.js";
 import { showBriefing } from "./ui/briefing.js";
 import { showFinalChoice } from "./ui/final.js";
+import { buildModel, countLeft, createPause, pausable, pause, resume, tickPause } from "./pause.js";
+import { pauseButton, showCount, showPause } from "./ui/pause.js";
 import { PALETTE } from "./render/palette.js";
 import { FONT } from "./render/type.js";
 import { applySuit, loadAssets, settleOrTimeout } from "./render/assets.js";
@@ -220,6 +223,49 @@ fxBtn.addEventListener("click", (e) => {
 updateFxBtn();
 (cv.parentElement || document.body).appendChild(fxBtn);
 
+// ---- pause (docs/2026-11-11-polish-audit.md P1): a paused fight takes no steps; resuming counts 3-2-1 first ----
+const pz = createPause();
+let pauseSheet = null, pauseCount = null;
+const pauseBtn = pauseButton(() => (pauseSheet ? closePause() : openPause()));
+pauseBtn.style.display = "none";
+(cv.parentElement || document.body).appendChild(pauseBtn);
+function openPause() {
+  if (!pausable(game.state) || pauseSheet) return;
+  pause(pz);
+  pauseCount?.destroy(); pauseCount = null;
+  const leave = practice || boardPractice ? toLab : null; // the ranked daily has no leave: closing the app abandons it, as before
+  pauseSheet = showPause(ui, { title: practice || boardPractice ? "Practice · unranked" : tutorial ? "Orientation" : `Dive ${String(diveNumber(key)).padStart(3, "0")} · lab depth ${game.world?.tier ?? 1}`,
+    items: buildModel(game.owned), leaveLabel: leave ? "leave practice" : null,
+    extras: [
+      { label: () => (music.muted ? "sound: off" : "sound: on"), onClick: () => { music.toggleMute(); updateMuteBtn(); } },
+      { label: () => (reduceFx ? "effects: reduced" : "effects: full"), onClick: () => fxBtn.click() },
+    ] }, { onResume: closePause, onLeave: leave });
+}
+function closePause() {
+  if (!pauseSheet) return;
+  pauseSheet.destroy(); pauseSheet = null;
+  resume(pz, performance.now() / 1000);
+  pauseCount = showCount(ui);
+}
+// Paused frames still draw (the arena stays on screen), with no step and no effect time.
+function pauseTick(nowMs) {
+  const s = nowMs / 1000, run = tickPause(pz, s);
+  pauseCount?.set(countLeft(pz, s));
+  if (run && pauseCount) { pauseCount.destroy(); pauseCount = null; }
+  return run;
+}
+function syncPause() { // the pause button only in a running fight; the sheet never outlives one
+  const fighting = pausable(shown);
+  pauseBtn.style.display = fighting ? "flex" : "none";
+  muteBtn.style.display = fxBtn.style.display = fighting ? "none" : ""; // they sat on the HUD's layer slots; the sheet has both
+  if (!fighting) { pauseSheet?.destroy(); pauseSheet = null; pauseCount?.destroy(); pauseCount = null; pz.paused = false; pz.resumeAt = null; }
+}
+document.addEventListener?.("visibilitychange", () => { if (document.visibilityState === "hidden") openPause(); }); // a call or a locked phone
+window.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" && e.key !== "p" && e.key !== "P") return;
+  if (pauseSheet) closePause(); else openPause();
+});
+
 // Top safe-area inset in CSS px, read once through a hidden probe (0 where env() is unsupported or there is no DOM).
 const topInset = (() => {
   try {
@@ -265,6 +311,7 @@ function sync() {
   screen?.destroy();
   screen = null;
   readInput.enabled = shown === "fight" || shown === "endless";
+  syncPause();
   if (!readInput.enabled) hints.clear(); // a fight hint never lingers into a menu or the result
   if (shown === "intake" || shown === "howto") {
     const p = lab.getProfile();
@@ -649,7 +696,7 @@ function startLoop() {
   last = performance.now();
   const tick = (now) => {
     if (perfFrame(perf, now - last) && !reduceFx) { reduceFx = true; updateFxBtn(); } // a struggling machine sheds effects
-    frame(Math.min(0.05, (now - last) / 1000));
+    frame(pauseTick(now) ? Math.min(0.05, (now - last) / 1000) : 0);
     last = now;
     requestAnimationFrame(tick);
   };

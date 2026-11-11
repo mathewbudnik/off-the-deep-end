@@ -11,6 +11,8 @@ export const VIEWS = [
   { id: "board", title: "Board: TODAY", note: "The day's board, with your row pinned under the list. It starts empty at the ET rollover." },
   { id: "board-alltime", title: "Board: ALL TIME", note: "Each player's best run over every day, with the day it was set." },
   { id: "board-mine", title: "Board: MINE", note: "This device's dives: the best one, then every dive newest first. Guests see it too." },
+  { id: "pause-sheet", title: "Pause sheet", note: "Polish P1. The pause button (top right in a fight) opens this over the frozen arena: RESUME, the build with each item's numbers at its level, and the sound and effects switches. The ranked daily has no leave; practice does." },
+  { id: "resume-count", title: "Resume count", note: "Polish P1. RESUME counts 3-2-1 before the fight runs again; the phone locking or the app going to the background pauses by itself." },
   { id: "sharecard", title: "Share card", note: "The worn title beside the subject number." },
 ];
 

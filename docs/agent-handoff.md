@@ -1134,3 +1134,13 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - Bug (Mathew): pulling FLUSH on the opening draft (and endless rewards) spent a flush and redrew nothing. Cause: `dispensary.js` gave every non-pod screen 2 flushes (`opts.refills ?? 2`), but only the reel passed a `reroll`.
 - Fix: `game.reroll()` also works in `lab` (the draft, `daily.js` `buildDraft(key, roll, skip)`) and `reward` (`offers.js` `rewardOffers(..., roll, skip)`), spending from the same `REROLLS` (2 per run). Seeded on their own labels (`draft|r1`, `reward…|r1`); the unrerolled draft is unchanged. The dispensary shows no flush without a reroll and refunds a refused one. Replays: the `reroll` action was already logged; `tests/runlog.test.js` covers a draft reroll.
 - Live board: the Worker must be redeployed with the new SIM_VERSION together with the Pages deploy (server/README.md "Playtest deploy").
+
+### 2026-11-11 · Claude · Polish P1: pause and auto-pause (docs/2026-11-11-polish-audit.md)
+- What changed:
+  - A pause button (top right, two CSS bars) shows only in a running fight or endless. The floating ♪ and FX buttons hide there, because they covered the HUD's layer slots.
+  - The pause sheet (`src/ui/pause.js`) has RESUME, the build with each item's rule at its level (`pause.js` `buildModel`), and sound and effects switches. LEAVE appears only in practice.
+  - RESUME counts 3-2-1 on the wall clock before steps start again.
+  - The page going hidden (a call, a locked phone) pauses by itself. Esc or P toggles the pause on desktop.
+- How it works: `main.js` `startLoop` passes `frame(0)` while `tickPause` says no, so a paused fight takes no step. That leaves the run, the replay log and `runTime` untouched; `tests/pause.test.js` replays a paused run against an unpaused one.
+- Not touched: no new game action, no sim change, no SIM_VERSION change.
+- Review views: `pause-sheet`, `resume-count`.

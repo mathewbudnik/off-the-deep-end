@@ -42,6 +42,7 @@ The run is already good: a seeded daily, items that change how you attack, a bos
 | Biomes, second look for the arena | **missing** |
 | Harder modes after a clear | **missing** |
 | Settings screen, colour-blind cue, cloud save | **missing** (only mute and reduce-effects switches) |
+| Pause, screen transitions, UI sound, a living home and autopsy | **missing** (polish audit 2026-11-11, Phase 0b) |
 
 ## 4. The plan
 
@@ -59,6 +60,27 @@ Phases run in order. Inside a phase, slices can run in parallel when they don't 
 | 0.6 Diver art | 8-direction diver approved and live (`2026-11-08-art-brief-diver-8dir.md`) | `check_diver.py` passes, Mathew approves |
 
 0.5 sits here because the core puzzle is "match the colour", which shuts out colour-blind players today.
+
+### Phase 0b · Polish pass (feel and front door)
+
+**Detailed design:** `docs/2026-11-11-polish-audit.md` (provisional). It plays every screen against Hades, Dead Cells, Balatro and Vampire Survivors and ranks the gaps for a phone playtester. Mathew (2026-11-11): the menus feel flat, settings are missing, and the board is hard to find; amplify everything, then clean up. It runs alongside Phase 0, because none of it touches the sim, offers or balance. Pause and settings are pulled forward from Phase 6.
+
+| Slice | What | Done when |
+| --- | --- | --- |
+| P1 Pause | Pause button, auto-pause when the phone sleeps, 3-2-1 resume, a sheet with the build and LEAVE | a paused replay matches an unpaused one; `runTime` stops while paused |
+| P2 Settings | Music and SFX volume, haptics, shake, reduce effects, damage numbers, left-handed; the floating ♪ and FX buttons go | every setting reaches its consumer and survives a reload |
+| P3 Board doors | The after-dive monitor opens the board; the autopsy gets a tappable placing; a BOARD plate on home | a tester reaches the board from the autopsy in one tap |
+| P4 Shutter, press and sound kit | One screen transition, press feedback and UI sounds on every lab button, count-ups | every `src/ui` button goes through `press` (scan test) |
+| P5 Living autopsy | The receipt counts up; "terminated by"; a damage-by-item table; the board placing | a tester can say what killed them and which item carried the run |
+| P6 Living home | The diver idles and reacts to taps, lights and hum, a suit-issued beat | Mathew's phone call |
+| P7 Living intake | The form slides in, ticks fill, the pen follows, ADMITTED slams, the carbon tears off | Mathew's phone call |
+| P8 Briefing as a dossier | The briefing in the lab's paper style, with today's top 3 in the empty half | no text under 11 px; the layers stay "?" |
+| P9 Cleanup sweep | FL1 binned as FL2 on stats, "1 days", "DOUBLE-CLICK" on a phone, the hidden teaser, one player-facing word per thing | a copy test for the retired words |
+| P10 Credits and accessibility basics | Credits, text size, flashing off (pairs with 0.5) | font licences listed; flashing off removes flashes |
+
+Suggested order: P1, then P2 and P3, then P4 and P5, then P6–P8. P9 can go alongside anything, and P10 must land before release.
+
+**Built so far:** P1 (2026-11-11): `src/pause.js`, `src/ui/pause.js`, the pause button and auto-pause in `main.js`.
 
 ### Phase 1 · The lab career (a reason to come back)
 
@@ -162,11 +184,11 @@ Pulled forward for playtests (2026-11-10, `docs/2026-11-10-board-views-design.md
 
 ### Phase 6 · Ship basics
 
-- **Settings screen:** music and effects volume, haptics, reduced motion, colour-blind symbols always on, left-handed layout.
+- **Settings screen:** music and effects volume, haptics, reduced motion, colour-blind symbols always on, left-handed layout. Pulled forward as Phase 0b P2 (with pause, P1); what stays here is syncing settings to the account (1.5).
 - **Install and offline:** installable to the home screen; the daily plays offline and uploads the run later.
 - **Performance:** steady frame rate on a mid-range phone in a floor-5 surge (`src/render/perf.js` budget test).
 - **Funnel numbers:** how many first-time players finish orientation, reach floor 3, come back on day 2 and day 7. No personal data.
-- **Accessibility pass:** text size, contrast, screen-shake switch.
+- **Accessibility pass:** text size, contrast, screen-shake switch. Text size, flashing and the shake switch go first in Phase 0b (P2, P10).
 
 ## 5. How agents use this page
 
@@ -186,3 +208,6 @@ Pulled forward for playtests (2026-11-10, `docs/2026-11-10-board-views-design.md
 - Hazard levels live in practice and a weekly board, never the daily.
 - Section doors are the same two doors for everyone each day.
 - No spendable currency until playtests ask for one.
+- Pausing is allowed in the ranked daily: the ranked time is simulation time, so a pause changes nothing (Spelunky 2's daily allows it).
+- After the dive, the home monitor opens the board, not personal stats.
+- Player-facing words: **item** (not mutation) and **floor** (not tier).

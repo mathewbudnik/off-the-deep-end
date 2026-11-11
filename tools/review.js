@@ -11,6 +11,8 @@ import { showHome, homeModel } from "../src/ui/home.js";
 import { cardModel, drawShareCard } from "../src/ui/sharecard.js";
 import { SUITS, suitRamp, recolourPixels } from "../src/suits.js";
 import { ensureLabType } from "../src/ui/lab-type.css.js";
+import { showCount, showPause, pauseButton } from "../src/ui/pause.js";
+import { buildModel } from "../src/pause.js";
 
 const ui = document.getElementById("ui");
 const view = new URLSearchParams(location.search).get("view");
@@ -24,6 +26,14 @@ const clear = (n, o = {}) => ({ key: day(n), dive: n, tierReached: 6, cleared: t
   stats: { kills: 214, time: 203, weapon: "pistol", levels: Object.fromEntries(BUILD.map((id) => [id, 2])), dashes: 22, heartsLost: 3 }, ...o });
 const tabButton = (label) => [...document.querySelectorAll(".bd-tabs button")].find((b) => b.textContent === label);
 const profile = { subject: "4821", signature: null, onboarded: true, coached: true };
+
+// A stand-in for the frozen arena under an overlay: the floor colour, a grid, and the pause button where the fight shows it.
+function arena() {
+  const a = document.createElement("div");
+  a.style.cssText = "position:fixed;inset:0;background:#2A2458;background-image:linear-gradient(#3A347066 1px,transparent 1px),linear-gradient(90deg,#3A347066 1px,transparent 1px);background-size:48px 48px";
+  ui.appendChild(a);
+  ui.appendChild(pauseButton(() => {}));
+}
 
 const RENDER = {
   "receipt-death"() {
@@ -99,6 +109,15 @@ const RENDER = {
     const dive = (d, tierReached, time, kills, cleared = false, endlessTier = null) => ({ key: `2026-11-${String(d).padStart(2, "0")}`, tierReached, time, kills, cleared, clearTime: cleared ? time : null, endlessTier });
     showBoard(ui, { rows: [], onBack() {}, history: [dive(3, 2, 61, 24), dive(4, 4, 150, 88), dive(5, 6, 262, 201, true), dive(6, 3, 104, 51), dive(7, 6, 330, 266, true, 8), dive(8, 5, 189, 140), dive(9, 4, 132, 97)] });
     tabButton("MINE").click();
+  },
+  "pause-sheet"() {
+    arena();
+    showPause(ui, { title: "Dive 045 · lab depth 4", items: buildModel(new Map([["daisy-zapper", 2], ["pocket-boom", 1], ["rage-juice", 3], ["needle-nose", 1], ["frostbite-fang", 1]])),
+      extras: [{ label: () => "sound: on", onClick() {} }, { label: () => "effects: full", onClick() {} }] }, {});
+  },
+  "resume-count"() {
+    arena();
+    showCount(ui).set(2);
   },
   async sharecard() {
     ensureLabType(); // the card's fonts
