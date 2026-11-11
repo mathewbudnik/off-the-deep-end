@@ -2121,6 +2121,24 @@ function drawHeld(ctx, world, fx, r) {
   }
 }
 
+// The dash cooldown (Enter the Gungeon's reload bar: it sits by the character, so the eyes never leave the fight). A thin mint bar under
+// the diver's feet fills over the cooldown and is gone once the dash is ready, so its absence is the "ready" signal. Drawing only.
+// dashMeter(world) -> { k } (0 just dashed .. 1 nearly ready), or null when the dash is ready or the diver is down.
+export function dashMeter(world) {
+  if (!(world.dashT > 0) || !(world.player?.hp > 0)) return null;
+  const cd = world.stats?.dashCd ?? baseStats().dashCd;
+  return { k: Math.min(1, Math.max(0, 1 - world.dashT / cd)) };
+}
+const DASH_BAR_W = 24, DASH_BAR_H = 3, DASH_BAR_Y = 19; // under the feet (the sprite's anchor is 14 below the centre, hero.js FEET)
+export function drawDashMeter(ctx, world) {
+  const m = dashMeter(world);
+  if (!m) return;
+  const p = world.player, x = p.x - DASH_BAR_W / 2, y = p.y + DASH_BAR_Y;
+  ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - 1, y - 1, DASH_BAR_W + 2, DASH_BAR_H + 2);
+  ctx.fillStyle = PALETTE.hero.shade; ctx.globalAlpha = 0.35; ctx.fillRect(x, y, DASH_BAR_W, DASH_BAR_H); ctx.globalAlpha = 1;
+  ctx.fillStyle = PALETTE.hero.main; ctx.fillRect(x, y, DASH_BAR_W * m.k, DASH_BAR_H);
+}
+
 // Immortal Meat Pact's Fight For Your Life (art hook hero/meat_frenzy): a red heartbeat ring around the diver, a countdown arc
 // and the words over its head, for as long as the frenzy lasts.
 export function drawFrenzy(ctx, world) {
@@ -2746,6 +2764,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
     }
   }
   drawHero(ctx, world);
+  drawDashMeter(ctx, world);
   drawBubble(ctx, world);
   drawFury(ctx, world);
   drawFrenzy(ctx, world);
