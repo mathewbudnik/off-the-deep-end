@@ -216,6 +216,7 @@ const reducedMotion = () => !!globalThis.matchMedia?.("(prefers-reduced-motion: 
 if (document.body?.addEventListener) installPress(document.body, { onPress: () => { playUi("press"); doseBuzz([6]); } });
 
 // ---- pause (docs/2026-11-11-polish-audit.md P1): a paused fight takes no steps; resuming counts 3-2-1 first ----
+let homeSuit = null; // the suit home last showed: a change plays the tank's SUIT ISSUED beat (polish P6)
 let tally = createTally(); // polish P5: what the autopsy names as the killer and the damage table, reset with each new world
 
 const pz = createPause();
@@ -484,7 +485,10 @@ function showLabHome() {
     anomaly: game.result?.anomaly ?? null, spent: game.state === "locked" || game.state === "result", now: new Date(), title: storage.getCareer().title });
   const printed = !storage.hintSeen("file:" + key);
   if (model.after && model.file) storage.markHint("file:" + key);
+  const suit = storage.getCareer().suit, suitIssued = homeSuit != null && suit !== homeSuit, firstShow = homeSuit == null;
+  homeSuit = suit;
   return showHome(ui, model, {
+    reduced: reducedMotion(), firstShow, suitIssued, onGlass: () => { playUi("clunk"); doseBuzz([12]); }, // the living home (polish P6)
     weapon: game.day.weapon, printFile: printed,
     onDive: () => diveAsked(() => { labView = null; sync(); }),
     onOpenFile: () => { labView = "report"; sync(); },

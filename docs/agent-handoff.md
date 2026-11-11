@@ -1203,3 +1203,13 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
   - Nothing is added to the stored result. A file reopened later (after a reload) has no tally and shows neither.
 - Deferred: per-item damage needs an item id on damage events, which is a sim change and a Worker redeploy.
 - Tests: `tests/postmortem.test.js`, two new tests in `tests/result.test.js`. Review views: `result-death-killer`, `result-damage-table`, `result-clear` (plays live).
+
+### 2026-11-11 · Claude · Polish P6: the living home (docs/2026-11-11-polish-audit.md)
+- `home.js` (new handlers: `reduced`, `firstShow`, `suitIssued`, `onGlass`; `homeModel` unchanged):
+  - the diver breathes in the tank (`hm-idle`);
+  - a tap on the glass turns it toward the tap, makes it flinch and bursts five bubbles from the spot; main plays a thunk and a short buzz;
+  - the strip light catches now and then (`hm-flicker`), the console glows, DAILY LAB settles in on the first home of the session;
+  - when the worn suit changed since home was last shown, a light sweeps the tank and it reads SUIT ISSUED.
+  - Reduced motion: none of `HOME_MOTION`'s classes; the glance and the SUIT ISSUED text stay.
+- Deferred: the blink and the 8-direction look need an idle sheet (art), and the lab hum needs a sound loop; the music already plays on home.
+- Tests: `tests/home-motion.test.js`. Review views: `home-living`, `home-glass-tap`.

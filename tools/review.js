@@ -168,6 +168,16 @@ const RENDER = {
     rows[20] = row(21, "Mat", 4, 104, "LAB TECH", "burn-team");
     showBoard(ui, { rows, mine: rows[20], onBack() {}, onStats() {} });
   },
+  "home-living"() {
+    const history = Array.from({ length: 9 }, (_, i) => ({ key: day(i + 1), cleared: i % 2 === 0, tierReached: 5 }));
+    showHome(ui, homeModel({ todayKey: day(10), history, profile, now: new Date(Date.UTC(2026, 11, 10, 16)), title: "FIELD DIVER" }), { weapon: "pistol", todayKey: day(10), firstShow: true, suitIssued: true, onSettings() {}, onCareer() {}, onDive() {}, onStats() {}, onNotebook() {} });
+  },
+  "home-glass-tap"() {
+    const history = Array.from({ length: 3 }, (_, i) => ({ key: day(i + 7), cleared: false, tierReached: 4 }));
+    showHome(ui, homeModel({ todayKey: day(10), history, profile, now: new Date(Date.UTC(2026, 11, 10, 16)) }), { weapon: "pistol", todayKey: day(10), onSettings() {}, onCareer() {}, onDive() {}, onStats() {}, onNotebook() {} });
+    const glass = document.querySelector(".hm-glass"); // a tap on the left of the glass: the diver turns and flinches, bubbles burst
+    if (glass) setTimeout(() => { const r = glass.getBoundingClientRect(); glass.dispatchEvent(new MouseEvent("click", { clientX: r.left + r.width * 0.2, clientY: r.top + r.height * 0.55, bubbles: true })); document.querySelectorAll(".hm-pop").forEach((b) => { b.style.animationPlayState = "paused"; b.style.animationDelay = "-0.35s"; }); }, 100);
+  },
   "shutter-midframe"() {
     const history = Array.from({ length: 9 }, (_, i) => ({ key: day(i + 1), cleared: i % 2 === 0, tierReached: 5 }));
     showHome(ui, homeModel({ todayKey: day(10), history, profile, now: new Date(Date.UTC(2026, 11, 10, 16)), title: "FIELD DIVER" }), { weapon: "pistol", todayKey: day(10), onSettings() {}, onCareer() {}, onDive() {}, onStats() {}, onNotebook() {} });

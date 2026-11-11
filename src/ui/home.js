@@ -65,7 +65,26 @@ const CSS = `
 .hm-tx::after{content:"";position:absolute;inset:-14px -8px}
 .hm-tx:active{background:${CRT};color:#06140F}
 .hm-crt{text-shadow:0 0 6px #5BE38A99}
-.hm-nixie{text-shadow:0 0 6px #FF8A1A,0 0 14px #FF8A1A88}`;
+.hm-nixie{text-shadow:0 0 6px #FF8A1A,0 0 14px #FF8A1A88}
+.hm-idle{animation:hm-breathe 2.6s ease-in-out infinite}
+@keyframes hm-breathe{0%,100%{translate:0 0;scale:1 1}50%{translate:0 -3px;scale:1 1.015}}
+.hm-diver{transition:transform .18s}
+.hm-flinch{animation:hm-flinch .32s ease-out}
+@keyframes hm-flinch{0%{translate:0 0}20%{translate:-4px 2px}45%{translate:3px -1px}70%{translate:-2px 1px}100%{translate:0 0}}
+.hm-pop{position:absolute;border:2px solid #9FF5DCCC;border-radius:50%;pointer-events:none;animation:hm-pop .9s ease-out both}
+@keyframes hm-pop{from{transform:translate(0,0) scale(.6);opacity:1}to{transform:translate(var(--dx),-90px) scale(1.1);opacity:0}}
+.hm-flicker{position:absolute;inset:0;pointer-events:none;background:#07060F;opacity:0;animation:hm-flicker 9s steps(1) infinite}
+@keyframes hm-flicker{0%,61%,63%,64.5%,100%{opacity:0}61.5%{opacity:.22}63.5%{opacity:.12}}
+.hm-glow{animation:hm-glow 3.4s ease-in-out infinite}
+@keyframes hm-glow{50%{text-shadow:0 0 10px #5BE38ACC,0 0 18px #5BE38A55}}
+.hm-settle{animation:hm-settle .7s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes hm-settle{from{translate:0 -60px;opacity:0}60%{opacity:1}}
+.hm-issued{position:absolute;pointer-events:none;background:linear-gradient(180deg,transparent,#7CF5D088 45%,#F4F1E8CC 50%,#7CF5D088 55%,transparent);animation:hm-sweep 1.1s ease-in-out both}
+@keyframes hm-sweep{from{background-position:0 -340px}to{background-position:0 340px}}
+.hm-issued-tag{animation:hm-tag 1.6s ease-out both}
+@keyframes hm-tag{0%{opacity:0}15%,75%{opacity:1}100%{opacity:0}}`;
+// The home's animation classes (polish P6); a reduced-motion home uses none of them.
+export const HOME_MOTION = ["hm-idle", "hm-flicker", "hm-glow", "hm-settle", "hm-issued", "hm-bubble"];
 let styled = false;
 function ensureCss() { if (styled) return; styled = true; const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
 
@@ -97,8 +116,8 @@ function tally(n) {
   return box;
 }
 
-function diver(weapon) {
-  const d = el("div", "", null, "image-rendering:pixelated;background-repeat:no-repeat;filter:drop-shadow(0 0 10px #7CF5D066)");
+function diver(weapon, still) {
+  const d = el("div", still ? "hm-diver" : "hm-diver hm-idle", null, "image-rendering:pixelated;background-repeat:no-repeat;filter:drop-shadow(0 0 10px #7CF5D066)");
   d.setAttribute("role", "img");
   d.setAttribute("aria-label", "The diver inside the containment tank");
   const sh = getSheet(`hero/hero_menu_pose_${weapon}`) ?? getSheet(`hero/hero_s0_stand_${weapon}`) ?? getSheet("hero/hero_s0_stand");
@@ -114,7 +133,7 @@ export function buildLine(build) {
   return `BUILD ${build.hash}${when}`;
 }
 
-// handlers: { build, onSettings, onCareer, weapon, todayKey, onDive, onNotebook, onStats, onPractice, onHowTo, onTransmit, onOpenFile, onDayRollover, printFile, onBoard? }
+// handlers: { reduced (no motion), firstShow (the title settles in), suitIssued (the tank sweeps and says so), onGlass (a tap on the tank glass: sound and buzz), build, onSettings, onCareer, weapon, todayKey, onDive, onNotebook, onStats, onPractice, onHowTo, onTransmit, onOpenFile, onDayRollover, printFile, onBoard? }
 export function showHome(root, model, h = {}) {
   ensureCss();
   const m = model;
@@ -122,7 +141,9 @@ export function showHome(root, model, h = {}) {
   const { place } = scene;
   const stencil = "font-family:'Allerta Stencil',monospace", type = "font-family:'Special Elite',monospace", crt = "font-family:VT323,monospace", hand = "font-family:'Gochi Hand',cursive";
 
-  place(el("div", "", "DAILY LAB", `${stencil};text-align:center;font-size:50px;line-height:1;letter-spacing:.06em;color:#F4F1E8;opacity:.88;text-shadow:2px 3px 0 #07060F`), { x: 0, y: 76, w: 390, rot: -1.5 });
+  const still = !!h.reduced;
+  if (!still) place(el("div", "hm-flicker"), { x: 0, y: 0, w: 390, h: 844 }); // the strip light catching now and then (Hades' House: the room is never still)
+  place(el("div", h.firstShow && !still ? "hm-settle" : "", "DAILY LAB", `${stencil};text-align:center;font-size:50px;line-height:1;letter-spacing:.06em;color:#F4F1E8;opacity:.88;text-shadow:2px 3px 0 #07060F`), { x: 0, y: 76, w: 390, rot: -1.5 });
   place(el("div", "", "Station 4 · deep containment · one dive a day", `${type};text-align:center;font-size:13px;color:#C9B8FF;opacity:.8`), { x: 0, y: 138, w: 390 }); // below the tilted title
 
   if (buildLine(h.build)) place(el("div", "hm-build", buildLine(h.build), `${crt};font-size:13px;line-height:1;color:#C9B8FF;opacity:.7`), { x: 10, y: h.onBoard ? 66 : 8 }); // which build this is (playtest); under the BOARD plate when there is one
@@ -169,10 +190,31 @@ export function showHome(root, model, h = {}) {
   if (!m.after) {
     for (let i = 0; i < 6; i++) {
       const r = 5 + ((i * 3) % 6);
-      place(el("div", "hm-bubble", null, `width:${r}px;height:${r}px;animation-duration:${3 + (i % 3)}s;animation-delay:-${(i * 0.7).toFixed(1)}s`), { x: 158 + ((i * 17) % 70), y: 500 });
+      if (!still) place(el("div", "hm-bubble", null, `width:${r}px;height:${r}px;animation-duration:${3 + (i % 3)}s;animation-delay:-${(i * 0.7).toFixed(1)}s`), { x: 158 + ((i * 17) % 70), y: 500 });
     }
-    place(diver(h.weapon ?? "dart"), { x: 143, y: 416, w: 104, h: 104 });
-    const con = el("div", "hm-crt", null, `${crt};font-size:18px;line-height:19px;color:${CRT}`);
+    const d = place(diver(h.weapon ?? "dart", still), { x: 143, y: 416, w: 104, h: 104 });
+    // Tapping the glass: the diver looks toward the tap and flinches; bubbles burst from the tap (Hades' House: stations react).
+    d.addEventListener("animationend", (ev) => { if (ev.animationName === "hm-flinch") d.classList.remove("hm-flinch"); }); // back to breathing
+    const glass = el("button", "lab-hit hm-glass");
+    glass.setAttribute("aria-label", "Tap the tank glass");
+    glass.addEventListener("click", (e) => {
+      const rect = glass.getBoundingClientRect?.(), w = rect?.width || 170;
+      const fx = rect && e.clientX != null ? (e.clientX - rect.left) / w : 0.5, fy = rect && e.clientY != null ? (e.clientY - rect.top) / (rect.height || 330) : 0.6;
+      d.style.transform = fx < 0.5 ? "scaleX(-1)" : ""; // the menu pose faces right
+      h.onGlass?.();
+      if (still) return;
+      d.classList.remove("hm-flinch"); void d.offsetWidth; d.classList.add("hm-flinch");
+      for (let i = 0; i < 5; i++) {
+        const r = 4 + i * 2;
+        place(el("div", "hm-pop", null, `width:${r}px;height:${r}px;--dx:${(i - 2) * 9}px;animation-delay:${(i * 0.05).toFixed(2)}s`), { x: 110 + fx * 170 - r / 2, y: 170 + fy * 330 }).addEventListener?.("animationend", (ev) => ev.target.remove());
+      }
+    });
+    place(glass, { x: 110, y: 170, w: 170, h: 330 });
+    if (h.suitIssued) { // the suit changed since home was last seen: a light sweeps the tank and the plate says so
+      place(el("div", still ? "" : "hm-issued", null), { x: 120, y: 160, w: 150, h: 360 });
+      place(el("div", still ? "" : "hm-issued-tag", "SUIT ISSUED", `${stencil};text-align:center;font-size:13px;letter-spacing:.1em;color:#7CF5D0;text-shadow:0 0 8px #7CF5D0`), { x: 120, y: 392, w: 150 });
+    }
+    const con = el("div", still ? "hm-crt" : "hm-crt hm-glow", null, `${crt};font-size:18px;line-height:19px;color:${CRT}`);
     con.append(`> DIVE ${pad3(m.dive)} · ${m.dateLabel}`, el("br"), "> SPECIMEN: CONTAINED", el("br"), "> ATTEMPTS LEFT: 1 ", el("span", "hm-cursor"));
     place(con, { x: 22, y: 730, w: 190 });
     place(el("div", "", "RELEASE SUBJECT", `${stencil};text-align:center;font-size:13px;letter-spacing:.1em;color:#F4E04D`), { x: 226, y: 676, w: 156 });
