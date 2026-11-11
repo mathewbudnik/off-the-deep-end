@@ -243,7 +243,7 @@ function signature(strokes) {
 // onClaim(done): a guest's "Claim a name" button; the caller opens the claim sheet and calls done() after a successful claim.
 // The line that closes the file (cycle 8; Wordle's result card shows the streak and the time to the next puzzle). UI clock only.
 // The Clearance receipt (career design §5) from storage.awardDive's answer, or null without one (practice).
-// rows: lines that paid, plus DEPTH REACHED always. bar: the level the dive ends in, filled from..to (0..1); a level-up fills from empty.
+// rows: lines that paid, plus DEPTH REACHED always. notes: a new rank title and each feat first met on this dive. bar: the level the dive ends in, filled from..to (0..1); a level-up fills from empty.
 export function receiptModel(award) {
   if (!award) return null;
   const { receipt, before, after } = award;
@@ -252,7 +252,8 @@ export function receiptModel(award) {
     ? { label: `STREAK · DAY ${l.count}`, count: `+${Math.round(Math.min(POINTS.streakCap, l.count * POINTS.streakDay) * 100)}%`, points: l.points }
     : { label: l.label, count: String(l.count), points: l.points }));
   const levelUp = after.level > before.level;
-  return { rows, total: receipt.total, levelUp, stamp: levelUp ? `CLEARANCE ${after.level} GRANTED` : null,
+  const notes = [...(award.rankTitle ? [`TITLE ISSUED · ${award.rankTitle}`] : []), ...(award.feats ?? []).map((f) => `FEAT RECORDED · ${f.title}`)];
+  return { rows, total: receipt.total, levelUp, notes, stamp: levelUp ? `CLEARANCE ${after.level} GRANTED` : null,
     bar: { level: after.level, from: levelUp ? 0 : pct(before), to: pct(after), text: after.need ? `${after.into} / ${after.need}` : `${after.into} over` } };
 }
 
@@ -340,6 +341,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     bar.append(el("span", "rp-level", `CLEARANCE ${cm.bar.level}`), track, el("span", "", cm.bar.text));
     s.appendChild(bar);
     if (cm.stamp) s.appendChild(el("div", "rp-grant", cm.stamp, `margin:10px auto 6px;width:max-content;padding:1px 8px;border:3px solid ${INK.green};color:${INK.green};font-size:15px`));
+    for (const n of cm.notes) s.appendChild(el("div", "rp-note", n, `margin-top:3px;font-family:'Allerta Stencil',monospace;font-size:12px;letter-spacing:.08em;color:${INK.green}`));
   }
 
   const close = step("close");

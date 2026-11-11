@@ -245,3 +245,13 @@ test("the receipt is its own step before the close, shows every row and the tota
   showResult(none, lossResult).destroy();
   assert.ok(!all(none).some((e) => e.step === "clearance"));
 });
+
+test("the receipt names a new rank title and each feat first met on the dive", async (t) => {
+  const { receiptModel, showResult, El, all } = await resultDom(t);
+  const award = { ...awardOf(lossResult, {}, 500), rankTitle: "LAB TECH", feats: [{ id: "steady-hands", title: "STEADY HANDS" }] };
+  assert.deepEqual(receiptModel(award).notes, ["TITLE ISSUED · LAB TECH", "FEAT RECORDED · STEADY HANDS"]);
+  assert.deepEqual(receiptModel(awardOf(lossResult, {}, 500)).notes, []);
+  const root = new El("main");
+  showResult(root, lossResult, { career: award, reveal: false }).destroy();
+  assert.deepEqual(all(root).filter((e) => e.className === "rp-note").map((e) => e.textContent), ["TITLE ISSUED · LAB TECH", "FEAT RECORDED · STEADY HANDS"]);
+});

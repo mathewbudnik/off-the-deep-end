@@ -76,10 +76,10 @@ These double as the achievement list. Each is a pure test on one dive's result, 
 | `steady-hands` | STEADY HANDS | clear without dashing | `stats.dashes` (new) |
 | `untouched` | UNTOUCHED | clear without losing a heart | `stats.heartsLost` (new) |
 | `by-the-book` | BY THE BOOK | break all three layers while each read VULNERABLE | `cracked` |
-| `purist` | PURIST | clear with every item from one element | `build` + `elements.js` |
+| `purist` | PURIST | clear with 3 or more element items, all of one element (kinetic items are neutral) | `build` + `elements.js` |
 | `minimalist` | MINIMALIST | clear with 5 items or fewer | `build` |
-| `chain-reaction` | CATALYST | fire 4 different reactions in one dive | `reactionIds` |
-| `deep-end` | DEEP END | reach endless floor 15 | `endless.tier` |
+| `chain-reaction` | CATALYST | fire 9 different reactions in one dive | `reactionIds` |
+| `deep-end` | DEEP END | reach endless floor 20 | `endless.tier` |
 | `speed-file` | RUSH ORDER | clear in under 185 s | `clearTime` |
 | `regular` | REGULAR | 7-day streak | history |
 | `fixture` | FIXTURE | 30-day streak | history |
@@ -88,7 +88,7 @@ These double as the achievement list. Each is a pure test on one dive's result, 
 
 - The Career screen shows the count ("FEATS 3 of 19") and a "?" row for each unearned feat. No name, no condition (principle 5). Players learn them from each other's titles on the board.
 - A feat earned shows once on the result screen as a stamped line: "FEAT RECORDED · STEADY HANDS".
-- Thresholds (185 s, floor 15, 5 items) are first guesses. Before shipping, run the bots over 90 days and set each so the synergy bot earns it on roughly 2–10% of dives; a feat no bot ever earns needs a human check.
+- Thresholds were set from the bots on 2026-11-10 (`node tools/feat_rates.mjs`, synergy bot, 180 dives): RUSH ORDER 8%, CATALYST 6% (4 reactions was 69%), DEEP END 4% (floor 15 was 28%). BY THE BOOK is the easy one at 21%. STEADY HANDS, UNTOUCHED, PURIST and MINIMALIST are 0% for the bots, which always dash, get hit and take every pod; they need a human check.
 
 ## 4. Suits
 
