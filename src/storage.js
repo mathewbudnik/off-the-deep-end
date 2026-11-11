@@ -2,7 +2,7 @@ import { bossForDay } from "./bosses.js";
 import { hash, mulberry } from "./rng.js";
 import { clearanceFor, levelFor } from "./career.js";
 import { streak } from "./journey.js";
-import { featsFor, featTitle, rankTitle } from "./feats.js";
+import { RANK_TITLES, featsFor, featTitle, rankTitle } from "./feats.js";
 import { SUITS, getSuit, suitUnlocked } from "./suits.js";
 
 // Attempt storage: one attempt per day. Backed by a localStorage-like object, falling back to memory
@@ -125,7 +125,16 @@ export function createStorage(backend) {
     if (!c.backfilled || !c.featsBackfilled) write("career", backfillFeats(backfill(c, null), null));
     const lv = levelFor(c.total);
     const suit = c.suit && suitUnlocked(getSuit(c.suit), lv.level, c.feats) ? getSuit(c.suit).id : "mint"; // a suit lost with its feat (playtest reset) falls back
-    return { total: c.total, ...lv, rankTitle: rankTitle(lv.level), feats: { ...c.feats }, suit, suits: SUITS.filter((s) => suitUnlocked(s, lv.level, c.feats)).map((s) => s.id) };
+    // Titles that can be worn: every rank title reached, then every feat title earned. The worn one defaults to the current rank title.
+    const titles = [...RANK_TITLES.filter(([at]) => lv.level >= at).map(([, t]) => t), ...Object.keys(c.feats).map(featTitle).filter(Boolean)];
+    return { total: c.total, ...lv, rankTitle: rankTitle(lv.level), feats: { ...c.feats }, suit, suits: SUITS.filter((s) => suitUnlocked(s, lv.level, c.feats)).map((s) => s.id),
+      titles, title: titles.includes(c.title) ? c.title : rankTitle(lv.level) };
+  }
+  // Wears a title the career has earned; false (and nothing changes) otherwise.
+  function setTitle(text) {
+    if (!getCareer().titles.includes(text)) return false;
+    write("career", { ...career(), title: text });
+    return true;
   }
 
   // Wears a suit the career has unlocked; false (and nothing changes) for a locked or unknown one.
@@ -154,6 +163,7 @@ export function createStorage(backend) {
     awardDive,
     getCareer,
     setSuit,
+    setTitle,
     hintSeen,
     markHint,
     getAttempt: read,

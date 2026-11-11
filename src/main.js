@@ -24,6 +24,7 @@ import { reelCard } from "./offers.js";
 import { createDispenseAudio, createBuzz } from "./dispense-audio.js";
 import { createDoseMemory } from "./dose-brain.js";
 import { showResult } from "./ui/result.js";
+import { careerModel, showCareer } from "./ui/career.js";
 import { resultRankLine, showBoard } from "./ui/board.js";
 import { showClaim } from "./ui/claim.js";
 import { shareCard } from "./ui/sharecard.js";
@@ -266,6 +267,13 @@ function sync() {
   } else if (shown === "stats") {
     const goHome = () => { labView = "home"; sync(); };
     screen = showStats(ui, statsModel(storage.history(), key, storage.getProfile().subject), { onLab: goHome, onShare: game.result ? transmit : null, onNotebook: () => { labView = "archive"; sync(); } });
+  } else if (shown === "career") {
+    const redraw = () => { shown = null; sync(); };
+    screen = showCareer(ui, careerModel(storage.getCareer(), storage.history(), storage.getProfile().subject), {
+      onTitle: (text) => { if (storage.setTitle(text)) redraw(); },
+      onSuit: (id) => { if (storage.setSuit(id)) applySuit(suitRamp(id)).then(redraw); }, // the diver's sheets are redrawn before the file is
+      onBack: () => { labView = "home"; sync(); },
+    });
   } else if (shown === "archive") {
     screen = showArchive(ui, archiveModel(storage.discoveries(), archiveTab, rarity), { onTab: (t) => { archiveTab = t; shown = null; sync(); }, onBack: () => { labView = "home"; sync(); } });
   } else if (shown === "board") {
@@ -408,7 +416,7 @@ function showReport() {
 
 function showLabHome() {
   const model = homeModel({ todayKey: key, history: storage.history(), profile: storage.getProfile(), result: game.result,
-    anomaly: game.result?.anomaly ?? null, spent: game.state === "locked" || game.state === "result", now: new Date() });
+    anomaly: game.result?.anomaly ?? null, spent: game.state === "locked" || game.state === "result", now: new Date(), title: storage.getCareer().title });
   const printed = !storage.hintSeen("file:" + key);
   if (model.after && model.file) storage.markHint("file:" + key);
   return showHome(ui, model, {
@@ -416,6 +424,7 @@ function showLabHome() {
     onDive: () => diveAsked(() => { labView = null; sync(); }),
     onOpenFile: () => { labView = "report"; sync(); },
     onStats: () => { labView = "stats"; sync(); },
+    onCareer: () => { labView = "career"; sync(); },
     onNotebook: () => { labView = "archive"; sync(); },
     onHowTo: toTutorial, // replays the orientation tank
     onPractice: () => { location.href = `${location.pathname}?${sim ? "sim&" : ""}practice=${practiceKey(Math.random)}`; },

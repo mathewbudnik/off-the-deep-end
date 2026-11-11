@@ -31,14 +31,14 @@ export function outcomeLine(result) {
   return `${result.cleared ? "NEUTRALISED" : "TERMINATED"} · LAB DEPTH ${labDepth(result)}`;
 }
 
-export function homeModel({ todayKey, history, profile, result = null, anomaly = null, spent = false, now }) {
+export function homeModel({ todayKey, history, profile, result = null, anomaly = null, spent = false, now, title = null }) {
   const after = history.some((r) => r.key === todayKey) || spent;
   const days = streak(history, todayKey);
   const tomorrow = BOSS_LAYERS[bossForDay(nextKey(todayKey))][0];
   const [, m, d] = todayKey.split("-");
   const dive = diveNumber(todayKey);
   return {
-    after, subject: profile.subject, streakDays: days, tally: days, dive,
+    after, subject: profile.subject, title, streakDays: days, tally: days, dive,
     dateLabel: `${d} ${MONTHS[Number(m) - 1]}`,
     outcomeLine: after ? outcomeLine(result) : null,
     countdown: countdownLabel(msUntilNextDay(now)),
@@ -105,7 +105,7 @@ function diver(weapon) {
   return d;
 }
 
-// handlers: { weapon, todayKey, onDive, onNotebook, onStats, onPractice, onHowTo, onTransmit, onOpenFile, onDayRollover, printFile, onBoard? }
+// handlers: { onCareer, weapon, todayKey, onDive, onNotebook, onStats, onPractice, onHowTo, onTransmit, onOpenFile, onDayRollover, printFile, onBoard? }
 export function showHome(root, model, h = {}) {
   ensureCss();
   const m = model;
@@ -119,6 +119,8 @@ export function showHome(root, model, h = {}) {
   place(tally(m.tally), { x: 152, y: 222 });
   place(el("div", "", m.streakDays === 1 ? "1 day" : `${m.streakDays} days`, `${hand};font-size:17px;color:#F4F1E8;opacity:.75`), { x: 238, y: 216, rot: -6 });
   place(el("div", "", m.after ? `${m.subject} · FILED` : `SUBJECT ${m.subject}`, `${crt};text-align:center;font-size:17px;line-height:16px;color:#7CF5D0`), { x: 148, y: 535, w: 92 });
+  if (m.title) place(el("div", "hm-title", m.title, `${stencil};text-align:center;font-size:11px;letter-spacing:.1em;color:#F4F1E8;opacity:.8`), { x: 95, y: 560, w: 200 }); // the worn title (career)
+  if (h.onCareer) place(hit("Personnel file: clearance, title and suit", h.onCareer), { x: 130, y: 524, w: 130, h: 54 });
 
   place(hit("Lab notebook", h.onNotebook), { x: 18, y: 286, w: 74, h: 110 });
   place(el("div", "", "notebook", `${type};padding:2px 8px;background:#F4F1E8E6;color:#07060F;font-size:13px`), { x: 18, y: 402, rot: -4 });
