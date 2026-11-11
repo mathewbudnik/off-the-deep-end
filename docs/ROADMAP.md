@@ -64,7 +64,7 @@ Phases run in order. Inside a phase, slices can run in parallel when they don't 
 
 **Detailed design:** `docs/2026-11-09-lab-career-design.md` (receipt lines, level curve, the feat list, suit ramps, data, build slices C1–C6).
 
-**Built so far:** C1 (2026-11-10): `src/career.js` scoring, the result's `eventsWon` / `stats.dashes` / `stats.heartsLost`, `storage.awardDive` and the history backfill. C2 (2026-11-10): the Clearance receipt, level bar and level-up stamp on the autopsy report (`src/ui/result.js` `receiptModel`). Next: C3, titles and feats.
+**Built so far:** C1 (2026-11-10): `src/career.js` scoring, the result's `eventsWon` / `stats.dashes` / `stats.heartsLost`, `storage.awardDive` and the history backfill. C2 (2026-11-10): the Clearance receipt, level bar and level-up stamp on the autopsy report (`src/ui/result.js` `receiptModel`). C3 (2026-11-10): rank titles and 19 feats (`src/feats.js`), recorded by `storage.awardDive` and named on the receipt. Next: C4, suits.
 
 **Naming:** the run already has in-run XP (`src/progression.js`). The career currency is **Clearance**: you earn Clearance points, and they raise your Clearance level. Never call it plain "XP" in code or on screen.
 
