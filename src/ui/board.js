@@ -26,6 +26,7 @@ function rowEl(r, cls = "bd-row") {
   if (under) e.appendChild(h("span", "bd-title", under));
   return e;
 }
+const isMe = (r, mine) => !!mine && r.username === mine.username && r.position === mine.position;
 const rowText = (r) => `#${r.position} ${r.username} · ${depthOf(r.tier)} · ${formatTime(r.timeAlive)}`;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const dayLabel = (key) => { const [, m, d] = key.split("-"); return `${Number(d)} ${MONTHS[Number(m) - 1]}`; };
@@ -63,6 +64,9 @@ const CSS = `
 .bd-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:3px}
 .bd-row{font-size:18px;padding:5px 8px;background:var(--panel);border-left:4px solid var(--common);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bd-row.mine{border-left-color:var(--accent);color:var(--accent)}
+.bd-row.bd-flash{animation:bd-flash 1.2s ease-out 2}
+@keyframes bd-flash{0%,60%{background:var(--accent);color:var(--ink)}100%{background:var(--panel)}}
+@media (prefers-reduced-motion: reduce){.bd-row.bd-flash{animation:none}}
 .bd-suit{display:inline-block;width:10px;height:14px;margin-right:6px;vertical-align:-1px;border:1px solid #07060F}
 .bd-title{display:block;margin:1px 0 0 17px;font-size:12px;letter-spacing:.08em;color:var(--dim);white-space:normal} /* its own line: a long title is never cut off */
 .bd-q{box-sizing:border-box;width:100%;min-height:44px;padding:0 10px;font:inherit;color:var(--fg);background:var(--panel);border:3px solid var(--common);border-radius:0;-webkit-text-stroke:0;text-shadow:none;user-select:text;-webkit-user-select:text}
@@ -72,13 +76,15 @@ const CSS = `
 .bd-tabs{display:flex;gap:6px}
 .bd-tabs .dl-btn{flex:1;padding:0 4px;font-size:16px;opacity:.6}
 .bd-tabs .dl-btn.on{opacity:1;border-color:var(--accent)}
+.bd-foot{display:flex;gap:8px}
+.bd-foot .dl-btn{flex:1}
 .bd-head{font-size:12px;letter-spacing:.08em;color:var(--dim);margin-top:4px}`;
 let styled = false;
 
 // onSearch(q) -> Promise<usernames | null>; onPlayer(name, tab) -> Promise<row | null> (that player's row for today, or their all-time best).
 // onTab("today" | "alltime") asks for that board; the caller answers with set(). MINE draws `history` and makes no call.
 const TABS = [["today", "TODAY"], ["alltime", "ALL TIME"], ["mine", "MINE"]];
-export function showBoard(root, { rows, mine = null, failed = false, history = [], onTab, onSearch, onPlayer, onBack } = {}) {
+export function showBoard(root, { rows, mine = null, failed = false, history = [], onTab, onSearch, onPlayer, onBack, onStats } = {}) {
   ensureStyle();
   if (!styled && document.head) { styled = true; const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
   const page = h("div", "dl bd-page");
@@ -95,6 +101,8 @@ export function showBoard(root, { rows, mine = null, failed = false, history = [
   q.setAttribute("maxlength", "16");
   const back = h("button", "dl-btn alt", "Back");
   back.addEventListener("click", () => onBack?.());
+  const records = onStats ? h("button", "dl-btn alt", "My records") : null; // the lab's stats screen, whose monitor door the board took (polish P3)
+  records?.addEventListener("click", () => onStats());
   let seq = 0, gone = false, tab = "today";
   const title = h("div", "dl-title", "TODAY");
   const tabs = h("div", "bd-tabs");
@@ -132,7 +140,9 @@ export function showBoard(root, { rows, mine = null, failed = false, history = [
       return b;
     }));
   });
-  page.append(title, tabs, list, pinned, q, names, found, back);
+  const foot = h("div", "bd-foot");
+  foot.append(...[records, back].filter(Boolean));
+  page.append(title, tabs, list, pinned, q, names, found, foot);
   root.appendChild(page);
 
   const diveEl = (d, cls) => { const e = h("div", cls); e.append(h("span", "bd-who", d.text), h("span", "bd-title", d.sub)); return e; };
@@ -145,10 +155,13 @@ export function showBoard(root, { rows, mine = null, failed = false, history = [
   }
   function set({ rows, mine = null, failed = false }) {
     if (tab === "mine") return;
+    let meEl = null;
     if (!rows) list.replaceChildren(h("div", "bd-note", failed ? "board unavailable" : "loading"));
     else if (!rows.length) list.replaceChildren(h("div", "bd-note", tab === "today" ? "no runs yet today" : "no runs yet"));
-    else list.replaceChildren(...rows.map((r) => rowEl(r)));
-    pinned.replaceChildren(...(mine ? [rowEl(mine, "bd-row mine")] : []));
+    else list.replaceChildren(...rows.map((r) => (isMe(r, mine) ? (meEl = rowEl(r, "bd-row mine bd-flash")) : rowEl(r))));
+    const inList = !!rows?.some((r) => isMe(r, mine));
+    pinned.replaceChildren(...(mine && !inList ? [rowEl(mine, "bd-row mine")] : [])); // your place, pinned under the list when it is below the top rows
+    if (inList) meEl?.scrollIntoView?.({ block: "center" }); // opened from the autopsy: land on your row (polish P3)
   }
   set({ rows, mine, failed });
   return { set, tab: () => tab, destroy: () => { gone = true; page.remove(); } };

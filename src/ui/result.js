@@ -243,6 +243,7 @@ function signature(strokes) {
 // opts: { subject, signature, discoveries, table, onShare, onBack, onReset, transmit = true, share = defaultShare, rankLine, onClaim }
 // rankLine: a promise of { text, top, guest } (ui/board.js resultRankLine) for the daily board's line; absent with the board off.
 // The line is re-read once after recheckMs (r.recheck), so a verdict that arrives late still shows.
+// onBoard(): the daily board's page (polish P3): a BOARD button by TRANSMIT, and the placing line opens it too.
 // onClaim(done): a guest's "Claim a name" button; the caller opens the claim sheet and calls done() after a successful claim.
 // The line that closes the file (cycle 8; Wordle's result card shows the streak and the time to the next puzzle). UI clock only.
 // The Clearance receipt (career design §5) from storage.awardDive's answer, or null without one (practice).
@@ -269,7 +270,7 @@ export const nextLine = (days, ms) => `streak ${days} day${days === 1 ? "" : "s"
 
 // streakDays: the daily streak including today, or null (practice, the come-back-tomorrow view) for no line.
 // reveal: false shows the whole file at once (a returning view of a file already read).
-export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare, streakDays = null, reveal = true, career = null, rankLine = null, onClaim = null, recheckMs = 3000 } = {}) {
+export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare, streakDays = null, reveal = true, career = null, rankLine = null, onClaim = null, onBoard = null, recheckMs = 3000 } = {}) {
   ensureCss();
   const m = reportModel(result, { subject, discoveries, table });
   const scene = createScene(root, { art: "ui/scenes/desk.png", label: "Autopsy report" });
@@ -364,7 +365,8 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     close.appendChild(slot);
     Promise.resolve(rankLine).then((r) => {
       if (!alive || !r) return;
-      const first = el("div", "", r.text);
+      const first = el(onBoard ? "button" : "div", onBoard ? "rp-rankbtn" : "", r.text, onBoard ? `display:block;width:100%;min-height:30px;padding:2px 6px;text-align:left;background:transparent;border:2px solid ${INK.purple};color:${INK.purple};font-family:'Special Elite',monospace;font-size:12px;cursor:pointer;transform:rotate(-.6deg)` : "");
+      if (onBoard) { first.setAttribute("aria-label", `${r.text}. Open the daily board`); first.addEventListener("click", onBoard); }
       slot.appendChild(first);
       if (r.recheck) recheck = setTimeout(() => { if (alive) first.textContent = r.recheck(); }, recheckMs);
       if (r.top) slot.appendChild(el("div", "", r.top, "color:#6B6480"));
@@ -409,6 +411,12 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
       return outcome;
     });
     acts.appendChild(tx);
+  }
+  if (onBoard) {
+    const bd = el("button", "rp-act", "BOARD", `border:3px solid ${INK.purple};color:${INK.purple};font-family:'Allerta Stencil',monospace;font-size:16px;letter-spacing:.1em;transform:rotate(1deg)`);
+    bd.setAttribute("aria-label", "Open the daily board");
+    bd.addEventListener("click", onBoard);
+    acts.appendChild(bd);
   }
   if (onBack) {
     const back = el("button", "rp-act", "back to lab", "border:2px dashed #6B6480;color:#4A4360;font-family:'Special Elite',monospace;font-size:14px");

@@ -15,6 +15,9 @@ export const VIEWS = [
   { id: "resume-count", title: "Resume count", note: "Polish P1. RESUME counts 3-2-1 before the fight runs again; the phone locking or the app going to the background pauses by itself." },
   { id: "settings-home", title: "Settings from home", note: "Polish P2. The SETTINGS wall panel (top right of the lab, where the floating sound and FX buttons were) opens a lab form: music and effects volume, all sound off, screen shake, vibration, damage numbers, reduced effects, left-handed." },
   { id: "settings-pause", title: "Settings from pause", note: "Polish P2. The same form over the pause sheet; changes apply at once and survive a reload." },
+  { id: "home-after-board", title: "Home after the dive, board on", note: "Polish P3. The TODAY'S SUBJECTS monitor now opens the daily board and shows today's top three on its screen; a BOARD plate (top left) is the board's door before the dive too." },
+  { id: "result-with-rank", title: "Autopsy with the board", note: "Polish P3. The placing is a stamped line that opens the board, and a BOARD button sits beside TRANSMIT." },
+  { id: "board-landed", title: "Board opened on your row", note: "Polish P3. Opened from the autopsy, the board scrolls to your row and flashes it; a row below the list stays pinned. MY RECORDS opens the lab's stats." },
   { id: "sharecard", title: "Share card", note: "The worn title beside the subject number." },
 ];
 

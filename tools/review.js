@@ -127,6 +127,26 @@ const RENDER = {
     showPause(ui, { title: "Dive 045 · lab depth 4", items: buildModel(new Map([["daisy-zapper", 2], ["rage-juice", 3]])), extras: [{ label: () => "sound: on", onClick() {} }, { label: () => "settings", onClick() {} }] }, {});
     showSettings(ui, { ...SETTINGS }, { onClose() {} });
   },
+  "home-after-board"() {
+    const history = Array.from({ length: 10 }, (_, i) => ({ key: day(i + 1), cleared: i % 2 === 0, tierReached: 5 }));
+    const rows = [{ position: 1, username: "Ace", tier: 9 }, { position: 2, username: "mara", tier: 6 }, { position: 3, username: "Deepwell", tier: 6 }];
+    showHome(ui, homeModel({ todayKey: day(10), history, profile, result: death(10), now: new Date(Date.UTC(2026, 11, 10, 16)), title: "FIELD DIVER" }),
+      { weapon: "pistol", todayKey: day(10), onBoard() {}, onSettings() {}, boardTop: Promise.resolve(rows), onCareer() {}, onStats() {}, onNotebook() {} });
+  },
+  "result-with-rank"() {
+    const s = createStorage(memory());
+    const r = death(4);
+    showResult(ui, r, { subject: "4821", career: s.awardDive(r), reveal: false, streakDays: 4, onBack() {}, onBoard() {}, transmit: true,
+      rankLine: Promise.resolve({ text: "Top 30% today · #412 of 1,380 so far", top: "#1 Ace · 6/6 +3 · 5:01", guest: false }) });
+    const sheet = document.querySelector(".rp-sheet");
+    if (sheet) setTimeout(() => { sheet.scrollTop = sheet.scrollHeight; }, 50);
+  },
+  "board-landed"() {
+    const row = (position, username, tier, timeAlive, title, suit, killed = tier >= 6) => ({ position, username, tier, killed, timeAlive, clearTime: killed ? timeAlive : null, title, suit });
+    const rows = Array.from({ length: 30 }, (_, i) => row(i + 1, ["Ace", "mara", "Deepwell", "kit_", "Brine", "newfish"][i % 6] + (i > 5 ? i : ""), Math.max(2, 9 - Math.floor(i / 4)), 300 - i * 6, "FIELD DIVER", "mint"));
+    rows[20] = row(21, "Mat", 4, 104, "LAB TECH", "burn-team");
+    showBoard(ui, { rows, mine: rows[20], onBack() {}, onStats() {} });
+  },
   "resume-count"() {
     arena();
     showCount(ui).set(2);

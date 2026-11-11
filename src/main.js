@@ -457,7 +457,7 @@ function showReport() {
   const p = lab.getProfile();
   if (practice || boardPractice) return showResult(ui, game.result, { subject: p.subject, signature: p.signature, transmit: false, onBack: toLab });
   return showResult(ui, game.result, { subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, share: transmit, onReset, onBack: () => { labView = "home"; sync(); },
-    streakDays: streak(storage.history(), key), career: award, ...rankProps() });
+    streakDays: streak(storage.history(), key), career: award, onBoard: client ? openBoardPage : null, ...rankProps() });
 }
 
 let build = null;
@@ -477,9 +477,10 @@ function showLabHome() {
     onCareer: () => { labView = "career"; sync(); },
     onNotebook: () => { labView = "archive"; sync(); },
     onHowTo: toTutorial, // replays the orientation tank
-    onSettings: openSettings,
     onPractice: () => { location.href = `${location.pathname}?${sim ? "sim&" : ""}practice=${practiceKey(Math.random)}`; },
-    onTransmit: transmit, onBoard: client ? () => { labView = "board"; sync(); } : undefined,
+    onSettings: openSettings,
+    onTransmit: transmit, onBoard: client ? openBoardPage : undefined,
+    boardTop: client && model.after ? client.board(key, 3).catch(() => null) : null, // the monitor's top three (polish P3)
     todayKey: key, onDayRollover: () => location.reload(),
   });
 }
@@ -519,11 +520,12 @@ function rankProps() {
 function openClaim(done) {
   showClaim(ui, (name) => client.claim(name), (claimed) => { if (claimed) done?.(); });
 }
+function openBoardPage() { labView = "board"; sync(); }
 // TODAY is the day's board; ALL TIME is each player's best (docs/2026-11-10-board-views-design.md); MINE is this device's history.
 function openBoard() {
   const rowsFor = (tab) => (tab === "today" ? client.board(key, 50) : client.allTime(50));
   const rowOf = (name, tab) => (tab === "today" ? client.player(name, key) : client.best(name));
-  const view = showBoard(ui, { rows: null, history: lab.history(), onBack: () => { labView = "home"; sync(); },
+  const view = showBoard(ui, { rows: null, history: lab.history(), onBack: () => { labView = "home"; sync(); }, onStats: () => { labView = "stats"; sync(); },
     onTab: (tab) => load(tab), onSearch: (q) => client.search(q), onPlayer: rowOf });
   const me = client.account()?.username;
   function load(tab) {

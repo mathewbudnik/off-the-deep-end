@@ -125,7 +125,7 @@ export function showHome(root, model, h = {}) {
   place(el("div", "", "DAILY LAB", `${stencil};text-align:center;font-size:50px;line-height:1;letter-spacing:.06em;color:#F4F1E8;opacity:.88;text-shadow:2px 3px 0 #07060F`), { x: 0, y: 76, w: 390, rot: -1.5 });
   place(el("div", "", "Station 4 · deep containment · one dive a day", `${type};text-align:center;font-size:13px;color:#C9B8FF;opacity:.8`), { x: 0, y: 138, w: 390 }); // below the tilted title
 
-  if (buildLine(h.build)) place(el("div", "hm-build", buildLine(h.build), `${crt};font-size:13px;line-height:1;color:#C9B8FF;opacity:.7`), { x: 10, y: 8 }); // which build this is (playtest)
+  if (buildLine(h.build)) place(el("div", "hm-build", buildLine(h.build), `${crt};font-size:13px;line-height:1;color:#C9B8FF;opacity:.7`), { x: 10, y: h.onBoard ? 66 : 8 }); // which build this is (playtest); under the BOARD plate when there is one
   place(tally(m.tally), { x: 152, y: 222 });
   place(el("div", "", m.streakDays === 1 ? "1 day" : `${m.streakDays} days`, `${hand};font-size:17px;color:#F4F1E8;opacity:.75`), { x: 238, y: 216, rot: -6 });
   place(el("div", "", m.after ? `${m.subject} · FILED` : `SUBJECT ${m.subject}`, `${crt};text-align:center;font-size:17px;line-height:16px;color:#7CF5D0`), { x: 148, y: 535, w: 92 });
@@ -135,7 +135,17 @@ export function showHome(root, model, h = {}) {
   place(hit("Lab notebook", h.onNotebook), { x: 18, y: 286, w: 74, h: 110 });
   place(el("div", "", "notebook", `${type};padding:2px 8px;background:#F4F1E8E6;color:#07060F;font-size:13px`), { x: 18, y: 402, rot: -4 });
 
-  place(hit(m.after ? "Stats: how today's subjects did" : "Stats", h.onStats), { x: 294, y: 290, w: 84, h: 92 });
+  // After the dive the monitor is the daily board's door when the board is on (polish P3); the records stay a tap away on the board page.
+  const monitorBoard = m.after && h.onBoard;
+  place(hit(monitorBoard ? "Daily board: today's subjects" : m.after ? "Stats: how today's subjects did" : "Stats", monitorBoard ? h.onBoard : h.onStats), { x: 294, y: 290, w: 84, h: 92 });
+  if (monitorBoard && h.boardTop) {
+    const crtTop = place(el("div", "hm-crt hm-top", null, `${crt};font-size:13px;line-height:13px;color:${CRT};background:#06140FEE;padding:3px 4px;box-sizing:border-box;pointer-events:none;overflow:hidden;white-space:nowrap;display:none`), { x: 296, y: 296, w: 78, h: 50 });
+    Promise.resolve(h.boardTop).then((rows) => {
+      if (!rows?.length || !crtTop.isConnected) return;
+      crtTop.replaceChildren(...rows.slice(0, 3).map((r) => el("div", "", topRow(r))));
+      crtTop.style.display = "";
+    }).catch(() => {});
+  }
   place(el("div", "", m.after ? "TODAY'S SUBJECTS" : "STATS", `${stencil};text-align:center;font-size:${m.after ? 10 : 14}px;letter-spacing:.06em;color:#F4F1E8;opacity:.8`), { x: 290, y: m.after ? 272 : 270, w: 96 });
   if (m.after) place(el("div", "", "▲YOU", `${crt};font-size:15px;line-height:14px;color:#7CF5D0`), { x: 322, y: 348 });
 
@@ -144,12 +154,7 @@ export function showHome(root, model, h = {}) {
   if (!m.after) place(el("div", "", "after today's dive", `${hand};text-align:center;font-size:12px;line-height:12px;color:#F4E04D;opacity:.7`), { x: 314, y: 422, w: 76 });
 
   if (h.onSettings) place(maintenancePanel(h.onSettings), { x: 318, y: 10, w: 62, h: 54 }); // the wall panel: settings (polish P2)
-  if (h.onBoard) { // the daily board's page; only offered with the board on
-    const b = el("button", "", "board", `${type};padding:0 14px;height:44px;background:transparent;border:0;color:#C9B8FF;font-size:15px;text-decoration:underline;opacity:.85`);
-    b.setAttribute("aria-label", "Daily board");
-    b.addEventListener("click", h.onBoard);
-    place(b, { x: 6, y: 14 });
-  }
+  if (h.onBoard) place(boardPlate(h.onBoard), { x: 10, y: 10, w: 62, h: 54 }); // the daily board's door, the twin of the SETTINGS panel (polish P3)
 
   // Both states watch the calendar: after the dive the countdown runs; before it, DIVE must never start yesterday's dive.
   let clock = null, rolled = false;
@@ -205,3 +210,8 @@ export function showHome(root, model, h = {}) {
 }
 
 const pad3 = (n) => String(n ?? 0).padStart(3, "0");
+
+// A board row on the monitor's 78 px screen: "1 Ace 6/6".
+export const topRow = (r) => `${r.position} ${String(r.username).slice(0, 7)} ${r.tier > 6 ? "6+" + (r.tier - 6) : r.tier + "/6"}`;
+
+const boardPlate = (onBoard) => maintenancePanel(onBoard, "BOARD", "Daily board");

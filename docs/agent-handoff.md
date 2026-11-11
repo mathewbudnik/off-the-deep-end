@@ -1170,3 +1170,14 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
   - The receipt says "SUIT ISSUED".
   - Tests: `tests/skins.test.js`, `tests/suits.test.js`.
 - Not touched: combat, world, offers or draw. No sim change, no SIM_VERSION change.
+
+### 2026-11-11 · Claude · Polish P3: board doors (docs/2026-11-11-polish-audit.md)
+- Home:
+  - A BOARD plate (top left, the twin of SETTINGS) replaces the underlined "board" link.
+  - After the dive, the TODAY'S SUBJECTS monitor opens the board and shows today's top three on its screen (`home.js` `topRow`, `client.board(key, 3)`).
+  - With the board off, nothing changes: the monitor opens stats.
+- Autopsy: a BOARD button beside TRANSMIT, and the placing line is a stamped button that opens the board (`result.js` `onBoard`).
+- Board:
+  - Your row in the list flashes and is scrolled to. It is pinned below only when it isn't in the list.
+  - MY RECORDS opens the lab's stats, whose monitor door the board took.
+- Tests: `tests/board-doors.test.js`. Review views: `home-after-board`, `result-with-rank`, `board-landed`.
