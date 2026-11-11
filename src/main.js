@@ -44,8 +44,9 @@ import { showBriefing } from "./ui/briefing.js";
 import { showFinalChoice } from "./ui/final.js";
 import { buildModel, countLeft, createPause, pausable, pause, resume, tickPause } from "./pause.js";
 import { pauseButton, showCount, showPause } from "./ui/pause.js";
-import { hapticsOn, loadSettings, musicGain, setSetting, sfxGain, shakeScale } from "./settings.js";
+import { flashOn, hapticsOn, loadSettings, musicGain, setSetting, sfxGain, shakeScale } from "./settings.js";
 import { maintenancePanel, showSettings } from "./ui/settings.js";
+import { showCredits } from "./ui/credits.js";
 import { installPress, shutter, shuttered } from "./ui/fx.js";
 import { createTally, damageRows, killerOf, tallyFrame } from "./postmortem.js";
 import { bossForDay } from "./bosses.js";
@@ -197,6 +198,7 @@ function applySettings() {
   dispensaryAudio?.setMix({ music: musicGain(settings), sfx: sfxGain(settings) });
   readInput.leftHanded = settings.leftHanded;
   document.documentElement?.classList?.toggle("dl-calm", reduceFx); // lab.js: stills every card finish and motion
+  document.documentElement?.classList?.toggle("dl-large", settings.largeText); // paper text x1.15 (polish P10)
 }
 function changeSetting(k, v) {
   setSetting(prefStore, settings, k, v);
@@ -207,7 +209,13 @@ let settingsSheet = null;
 function openSettings() {
   if (settingsSheet) return;
   playUi("open");
-  settingsSheet = showSettings(ui, settings, { onChange: changeSetting, onClose: () => { playUi("close"); settingsSheet?.destroy(); settingsSheet = null; } });
+  settingsSheet = showSettings(ui, settings, { onChange: changeSetting, onClose: () => { playUi("close"); settingsSheet?.destroy(); settingsSheet = null; }, onCredits: openCredits });
+}
+let creditsSheet = null;
+function openCredits() { // over the settings sheet; BACK returns to it (polish P10)
+  if (creditsSheet) return;
+  playUi("page");
+  creditsSheet = showCredits(ui, { onClose: () => { playUi("close"); creditsSheet?.destroy(); creditsSheet = null; } });
 }
 applySettings();
 
@@ -241,6 +249,7 @@ function closePause() {
   if (!pauseSheet) return;
   pauseSheet.destroy(); pauseSheet = null;
   settingsSheet?.destroy(); settingsSheet = null;
+  creditsSheet?.destroy(); creditsSheet = null;
   playUi("close");
   resume(pz, performance.now() / 1000);
   pauseCount = showCount(ui);
@@ -668,6 +677,7 @@ function frame(dt) {
   else if (w.events.damage.some((ev) => ev.amount > 0 && !ev.tick)) playHit();
   if (!tutorial) for (const k of fightHints(w)) hints.push(k); // read before fxEvents drains the status events and before layerBreak is cleared
   hints.poke(); // a toast held by a boss attack shows once it ends
+  fx.noFlash = !flashOn(settings); // no full-screen white flashes, no white kill pops (polish P10); before the events become FX
   fxEvents(fx, w);
   w.events.heal.length = 0;
   for (const ev of w.events.damage) if (settings.numbers && showNumber(ev, reduceFx)) pool.spawn(ev);

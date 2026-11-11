@@ -112,7 +112,7 @@ export function fxEvents(fx, world) {
   // fx.low ("reduce effects", set by the player or by a slow machine): a kill is just the pop and a few specks.
   for (const k of ev.kills) {
     if (!okXY(k)) continue;
-    push(fx.blasts, { kind: "pop", x: k.x, y: k.y, r: k.elite ? 34 : 18, colour: PALETTE.flash, age: 0, life: POP_LIFE }, CAPS.blasts); // a white pop on every kill
+    if (!fx.noFlash) push(fx.blasts, { kind: "pop", x: k.x, y: k.y, r: k.elite ? 34 : 18, colour: PALETTE.flash, age: 0, life: POP_LIFE }, CAPS.blasts); // a white pop on every kill; flashing off skips it (polish P10)
     const colour = gooColour(k.type), specks = fx.low ? 3 : 6;
     for (let i = 0; i < specks; i++) { // goo burst in the enemy's own colour
       const a = (i / specks) * TAU + fx.rng() * 0.6, s = 35 + fx.rng() * 45;

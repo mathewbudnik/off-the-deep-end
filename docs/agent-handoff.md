@@ -1240,3 +1240,11 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - The DEV tab (playtest builds) sits mid-left instead of over the archive's back button.
 - Tests: `tests/copy.test.js`, plus updates in journey, stats, ui-text and augment-copy tests. Review view: `stats-fl1`.
 
+### 2026-11-11 · Claude · Polish P10: credits and accessibility basics (docs/2026-11-11-polish-audit.md)
+- `src/ui/credits.js`: the credits sheet, opened from the settings sheet's "credits" link (BACK returns to settings). Design credit, the tools (Claude Code, Gemini, Suno, synthesised effects), and the five typefaces with their licences. Wording is provisional; the design credit says "Mathew".
+- `settings.js` gained `flashing` (default on) and `largeText` (default off); the settings sheet lists both.
+  - Flashing off: `main.js` sets `fx.noFlash`; `fx.js` skips the white kill pop and `draw.js` skips the two full-screen white fills (the death flash and a boss's burst). Sprite hit flashes stay.
+  - Larger paper text: `html.dl-large` zooms the children of the autopsy, briefing, intake, settings and pause sheets by 1.15.
+- `lab-type.css.js` exports `FONT_FAMILIES` so the credits test can check every face is listed with its licence file.
+- Tests: `tests/access.test.js`. Review views: `credits`, `settings-large-text`.
+- That completes polish P1–P10. Nothing is pushed; each slice waits on a phone playtest.

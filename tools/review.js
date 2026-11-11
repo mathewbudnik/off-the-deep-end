@@ -16,6 +16,7 @@ import { buildModel } from "../src/pause.js";
 import { shutter, SHUTTER_MS } from "../src/ui/fx.js";
 import { showSettings } from "../src/ui/settings.js";
 import { showIntake } from "../src/ui/intake.js";
+import { showCredits } from "../src/ui/credits.js";
 import { showStats, statsModel } from "../src/ui/stats.js";
 import { showBriefing } from "../src/ui/briefing.js";
 import { buildDay } from "../src/daily.js";
@@ -202,6 +203,18 @@ const RENDER = {
     const tiers = [1, 3, 6, 2, 4, 1, 5, 6, 3, 1];
     const history = tiers.map((t, i) => ({ key: day(i + 1), dive: i + 1, tierReached: t, cleared: t === 6 && i % 2 === 0, clearTime: 190, weapon: "pistol", kills: 80 }));
     showStats(ui, statsModel(history, day(10), "4821"), { onLab() {}, onNotebook() {} });
+  },
+  "credits"() {
+    const history = Array.from({ length: 9 }, (_, i) => ({ key: day(i + 1), cleared: i % 2 === 0, tierReached: 5 }));
+    showHome(ui, homeModel({ todayKey: day(10), history, profile, now: new Date(Date.UTC(2026, 11, 10, 16)), title: "FIELD DIVER" }), { weapon: "pistol", todayKey: day(10), onSettings() {}, onCareer() {}, onDive() {}, onStats() {}, onNotebook() {} });
+    showCredits(ui, { onClose() {} });
+  },
+  "settings-large-text"() {
+    document.documentElement.classList.add("dl-large"); // what the Larger paper text box does
+    const s = createStorage(memory());
+    const r = death(5);
+    showResult(ui, r, { subject: "4821", career: s.awardDive(r), reveal: false, streakDays: 5, onBack() {}, transmit: true });
+    showSettings(ui, { ...SETTINGS, largeText: true, flashing: false }, { onClose() {}, onCredits() {} });
   },
   "shutter-midframe"() {
     const history = Array.from({ length: 9 }, (_, i) => ({ key: day(i + 1), cleared: i % 2 === 0, tierReached: 5 }));

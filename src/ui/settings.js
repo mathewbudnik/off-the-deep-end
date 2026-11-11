@@ -14,6 +14,8 @@ const ROWS = [
   ["numbers", "Damage numbers", "box"],
   ["reduceFx", "Reduced effects", "box"],
   ["leftHanded", "Left-handed (swim right, dash left)", "box"],
+  ["flashing", "Screen flashes", "box"],
+  ["largeText", "Larger paper text", "box"],
 ];
 
 export function settingsRows(s) {
@@ -51,9 +53,14 @@ const CSS = `
 .st-panel i{display:block;width:22px;height:4px;background:#F4E04D;box-shadow:0 0 6px #F4E04D88}
 .st-panel i:nth-child(2){width:14px;background:#7CF5D0;box-shadow:0 0 6px #7CF5D088}
 .st-panel span{font-family:'Allerta Stencil',monospace;font-size:11px;letter-spacing:.08em;color:#F4F1E8}
+html.dl-large :is(.rp-sheet,.bf-sheet,.st-sheet,.ps-sheet,.in-form)>*{zoom:1.15}
+html.dl-large :is(.bf-sheet){overflow-y:auto}
+.cr-sec{margin-top:10px}
+.cr-row{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dotted #2A4A9A55;padding:2px 0}
+.cr-row span:last-child{text-align:right;color:#4A4360}
 @media (prefers-reduced-motion: reduce){.st-wrap,.st-sheet,.st-box.on::after{animation:none}}`;
 let styled = false;
-function ensureCss() { if (styled) return; styled = true; ensureLabType(); const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
+export function ensureCss() { if (styled) return; styled = true; ensureLabType(); const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);

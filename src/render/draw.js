@@ -2793,7 +2793,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
     const d = deathPose(world.deathT);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = PALETTE.world.abyss; ctx.globalAlpha = d.screen; ctx.fillRect(0, 0, view.cw, view.ch);
-    ctx.fillStyle = PALETTE.flash; ctx.globalAlpha = d.white * 0.5; ctx.fillRect(0, 0, view.cw, view.ch);
+    if (!fx?.noFlash) { ctx.fillStyle = PALETTE.flash; ctx.globalAlpha = d.white * 0.5; ctx.fillRect(0, 0, view.cw, view.ch); } // flashing off (settings, polish P10)
     ctx.globalAlpha = 1;
   }
 }
@@ -2850,7 +2850,7 @@ function drawScreen(ctx, world, view, cam, fx) {
   drawEdgePulse(ctx, world, view);
   drawCueCard(ctx, world, view);
   drawBossWarning(ctx, world, view);
-  drawKillStamp(ctx, world, view);
+  drawKillStamp(ctx, world, view, fx);
   drawDeathStamp(ctx, world);
   ctx.restore();
 }
@@ -2916,12 +2916,12 @@ function drawBossFall(ctx, world) {
 }
 
 // Screen space: the burst's white flash, then the dim and the NEUTRALISED stamp in the autopsy's green ink.
-function drawKillStamp(ctx, world, view) {
+function drawKillStamp(ctx, world, view, fx) {
   const kb = killBeat(world);
   if (!kb) return;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (kb.phase === "burst") { ctx.globalAlpha = Math.max(0, 0.8 - kb.burst * 2.4); ctx.fillStyle = PALETTE.flash; ctx.fillRect(0, 0, view.cw, view.ch); }
+  if (kb.phase === "burst" && !fx?.noFlash) { ctx.globalAlpha = Math.max(0, 0.8 - kb.burst * 2.4); ctx.fillStyle = PALETTE.flash; ctx.fillRect(0, 0, view.cw, view.ch); }
   if (kb.phase === "stamp") { ctx.globalAlpha = 0.45 * kb.stamp; ctx.fillStyle = PALETTE.ink; ctx.fillRect(0, 0, view.cw, view.ch); }
   ctx.restore();
   if (kb.phase === "stamp") inkStamp(ctx, "NEUTRALISED", INK.green, kb.stamp);

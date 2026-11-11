@@ -16,6 +16,8 @@ export const DEFAULTS = Object.freeze({
   reduceFx: false, // no damage numbers, a bare kill pop, still card finishes (the old FX- button)
   numbers: true, // damage numbers (Vampire Survivors' switch)
   leftHanded: false, // swim on the right, dash on the left
+  flashing: true, // full-screen white flashes (a death, a boss's burst) and the white pop on kills (polish P10)
+  largeText: false, // paper text x1.15 on the autopsy, briefing, intake, settings and pause sheets (polish P10)
 });
 
 const KINDS = Object.fromEntries(Object.entries(DEFAULTS).map(([k, v]) => [k, typeof v]));
@@ -56,5 +58,6 @@ export function setSetting(store, s, key, value) {
 export const shakeScale = (s) => clamp01(s.shake);
 export const hapticsOn = (s, reducedMotion = false) => s.haptics && !reducedMotion;
 export const numbersOn = (s) => s.numbers && !s.reduceFx;
+export const flashOn = (s) => s.flashing !== false;
 export const musicGain = (s) => (s.muted ? 0 : clamp01(s.music));
 export const sfxGain = (s) => (s.muted ? 0 : clamp01(s.sfx));
