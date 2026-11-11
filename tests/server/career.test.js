@@ -96,16 +96,16 @@ test('POST /me/wear: only an earned title or an issued suit; the board row shows
   const wear = (body, auth = a.auth) => post(e, '/me/wear', auth, body);
   assert.equal((await wear({ title: 'ON FILE' }, null)).status, 401);
   assert.equal((await wear({})).status, 400);
-  assert.deepEqual([(await wear({ title: 'CHIEF OF THE DEEP' })).status, (await wear({ suit: 'gold' })).status, (await wear({ suit: 'nope' })).status], [400, 400, 400]);
+  assert.deepEqual([(await wear({ title: 'CHIEF OF THE DEEP' })).status, (await wear({ suit: 'glitch' })).status, (await wear({ suit: 'nope' })).status], [400, 400, 400]);
   assert.deepEqual(await (await wear({ title: 'ON FILE' })).json(), { title: 'ON FILE', suit: 'mint' });
   const [row] = await get(e, '/days/2026-11-05/board');
   assert.deepEqual([row.username, row.title, row.suit], ['Mat', 'ON FILE', 'mint']);
   assert.equal((await get(e, '/players/Mat/days/2026-11-05')).title, 'ON FILE');
-  // Enough Clearance for level 5 issues HAZARD ORANGE; a suit set in the row by hand without the level falls back to mint on the board.
+  // Enough Clearance for level 5 issues BURN TEAM; a suit set in the row by hand without the level falls back to mint on the board.
   await e.DB.prepare('UPDATE accounts SET clearance = ? WHERE id = ?').bind(550, a.id).run();
-  assert.deepEqual(await (await wear({ suit: 'hazard' })).json(), { title: 'ON FILE', suit: 'hazard' });
+  assert.deepEqual(await (await wear({ suit: 'burn-team' })).json(), { title: 'ON FILE', suit: 'burn-team' });
   assert.equal(levelFor(550).level, 5);
-  await e.DB.prepare("UPDATE accounts SET clearance = 0, suit = 'gold', title = 'CHIEF OF THE DEEP' WHERE id = ?").bind(a.id).run();
+  await e.DB.prepare("UPDATE accounts SET clearance = 0, suit = 'glitch', title = 'CHIEF OF THE DEEP' WHERE id = ?").bind(a.id).run();
   const [forged] = await get(e, '/days/2026-11-05/board');
   assert.deepEqual([forged.title, forged.suit], ['INTERN', 'mint']);
 });

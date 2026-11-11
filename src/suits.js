@@ -1,7 +1,14 @@
-// Suits (docs/2026-11-09-lab-career-design.md §4): looks only. The hero is always the containment-suit diver; a suit swaps the
-// suit's five colours and nothing else. No DOM; not a sim file.
-//   SUITS: [{ id, name, level? | feat?, ramp: { main, shade, deep, hi, glint } }]   level: the Clearance level that issues it; feat: the feat that does.
+// Suits (docs/2026-11-09-lab-career-design.md §4, docs/2026-11-10-diver-skins-design.md "The final wardrobe"): looks only.
+// The hero is always the containment-suit diver. No DOM; not a sim file.
+//   SUITS: [{ id, name, level? | feat?, ramp, chip: [colour, colour], skin?: true, line? }]
+//     level: the Clearance level that issues it; feat: the feat that does. ramp: { main, shade, deep, hi, glint }, the five suit
+//     colours the diver's sheets are recoloured to. chip: the two colours of its swatch (picker, board row).
+//     skin: a wardrobe suit with its own drawn sheets (hero/skins/<id>/diver_<dir>_<anim>); until all of them are approved it is
+//     worn as its ramp. line: Dr. V's note in the personnel file.
 //   suitUnlocked(suit, level, feats) -> bool      suitRamp(id) -> the ramp (mint for an unknown id)
+//   SKIN_SHEETS: the 20 diver sheets a skin repaints.   skinSheet(id, base) -> the skin's name for a base sheet.
+//   skinReady(suit, lookup) -> bool: every skin sheet and its base sheet are registered and approved, with the base's frames,
+//     frame size and anchor. lookup(name) -> manifest entry or null.
 //   recolourPixels(rgba, ramp) -> changed pixel count. Rewrites, in place, every pixel within NEAR of a mint suit colour to the
 //     same place on `ramp`, keeping its offset from that colour (so anti-aliased edges keep their shading). Mint in, mint out.
 import { BOSS_LAYERS } from "./bosses.js";
@@ -18,19 +25,37 @@ const STRAIN_SUITS = { // each strain's own colour, issued by its feat (feats.js
   pyroclast: ["PYRO EMBER", "#F2502A", "#BF3414", "#3D1208"], vector: ["VECTOR LIME", "#B6F04A", "#86BD2A", "#2A3D0E"],
   rime_stalker: ["RIME BLUE", "#8FD8FF", "#5FA8D9", "#1B3347"],
 };
+// The final wardrobe (Mathew, 2026-11-10): eight suits on the Clearance track, the coolest issued last.
+const WARDROBE = [
+  ["burn-team", "BURN TEAM", 5, ramp("#6A4030", "#4A2A20", "#1E1210"), ["#4A4248", "#FF7A2E"], "Fire suppression. The scorching was not part of the issue."],
+  ["tagged", "TAGGED", 10, ramp("#3A2A4A", "#281C34", "#120C18"), ["#2E2C36", "#FF3DA8"], "Came back from a dive covered in paint. Source of the paint: not established."],
+  ["field-medic", "FIELD MEDIC", 15, ramp("#F4F5F8", "#BCC2CC", "#3A4150"), ["#F2F3F5", "#E0303C"], "Medical cover. Does not entitle the wearer to sick leave."],
+  ["circuit", "CIRCUIT", 20, ramp("#1F7A4A", "#135434", "#0C2A1C"), ["#1F7A4A", "#E0A040"], "The suit runs its own diagnostics. It does not share them."],
+  ["pit-crew", "PIT CREW", 25, ramp("#2B4ACF", "#1E3494", "#101A4A"), ["#E23B2E", "#2B4ACF"], "Fastest turnaround in the lab. The number was already painted on."],
+  ["bone-white", "BONE WHITE", 30, ramp("#DCCFA8", "#A89C7A", "#3A3428"), ["#34322E", "#F2EEE2"], "Night shift. The lights are for us, not for you."],
+  ["chrome", "CHROME", 40, ramp("#C4CCD8", "#7A8498", "#20242E"), ["#EAF4FF", "#5A6478"], "Polished to regulation. Fingerprints are logged."],
+  ["glitch", "GLITCH", 50, ramp("#6AF0A0", "#3AB070", "#14402A"), ["#FF28C8", "#00E6FF"], "Failed every inspection. Keeps coming back to the rack."],
+].map(([id, name, level, r, chip, line]) => ({ id, name, level, ramp: r, chip, skin: true, line }));
+const swatch = (r) => [r.main, r.shade];
 export const SUITS = [
-  { id: "mint", name: "STANDARD ISSUE", level: 1, ramp: MINT },
-  { id: "hazard", name: "HAZARD ORANGE", level: 5, ramp: ramp("#FF9A3D", "#D96A1F", "#4A2410") },
-  { id: "navy", name: "DEEP NAVY", level: 10, ramp: ramp("#5B8CFF", "#3A5FCC", "#16224A") },
-  { id: "quarantine", name: "QUARANTINE YELLOW", level: 15, ramp: ramp("#F2F0A0", "#C4C06A", "#45431C") }, // a pale lemon: pure yellow is the danger tells', and a lime read as Vector Lime
-  { id: "bone", name: "BONE WHITE", level: 20, ramp: ramp("#E8E4D8", "#B8B2A2", "#3A3832") },
-  { id: "rust", name: "DECOMMISSIONED", level: 35, ramp: ramp("#B5654A", "#8A4632", "#33180F") },
-  { id: "gold", name: "GOLD LEAF", level: 50, ramp: ramp("#E9C46A", "#BF9A3E", "#40300E") }, // a paler metal gold: pure gold sat on the danger yellow
-  ...Object.keys(BOSS_LAYERS).map((s) => ({ id: `strain-${s}`, name: STRAIN_SUITS[s][0], feat: `strain-${s}`, ramp: ramp(...STRAIN_SUITS[s].slice(1)) })),
+  { id: "mint", name: "STANDARD ISSUE", level: 1, ramp: MINT, chip: swatch(MINT) },
+  ...WARDROBE,
+  ...Object.keys(BOSS_LAYERS).map((s) => { const r = ramp(...STRAIN_SUITS[s].slice(1)); return { id: `strain-${s}`, name: STRAIN_SUITS[s][0], feat: `strain-${s}`, ramp: r, chip: swatch(r) }; }),
 ];
 export const getSuit = (id) => SUITS.find((s) => s.id === id) ?? SUITS[0];
 export const suitRamp = (id) => getSuit(id).ramp;
 export const suitUnlocked = (suit, level, feats = {}) => (suit.feat ? !!feats[suit.feat] : level >= suit.level);
+
+export const SKIN_SHEETS = ["s", "se", "e", "ne", "n"].flatMap((d) => ["idle", "run", "dash", "hit"].map((a) => `hero/diver_${d}_${a}`));
+export const skinSheet = (id, base) => `hero/skins/${id}/${base.slice("hero/".length)}`;
+const sameFrames = (a, b) => a.frames === b.frames && a.frameW === b.frameW && a.frameH === b.frameH && a.anchor?.[0] === b.anchor?.[0] && a.anchor?.[1] === b.anchor?.[1];
+export function skinReady(suit, lookup) {
+  if (!suit?.skin) return false;
+  return SKIN_SHEETS.every((base) => {
+    const b = lookup(base), s = lookup(skinSheet(suit.id, base));
+    return !!(b?.approved && s?.approved && sameFrames(b, s));
+  });
+}
 
 const KEYS = ["main", "shade", "deep", "hi", "glint"];
 const FROM = KEYS.map((k) => rgb(MINT[k]));

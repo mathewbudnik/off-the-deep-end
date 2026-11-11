@@ -1144,3 +1144,16 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - How it works: `main.js` `startLoop` passes `frame(0)` while `tickPause` says no, so a paused fight takes no step. That leaves the run, the replay log and `runTime` untouched; `tests/pause.test.js` replays a paused run against an unpaused one.
 - Not touched: no new game action, no sim change, no SIM_VERSION change.
 - Review views: `pause-sheet`, `resume-count`.
+
+### 2026-11-10 · Claude · Diver wardrobe K1–K2: eight suits on the Clearance track, skin plumbing (docs/2026-11-10-diver-skins-design.md)
+- Mathew's final wardrobe, in his rank order:
+  - BURN TEAM C5, TAGGED C10, FIELD MEDIC C15, CIRCUIT C20, PIT CREW C25, BONE WHITE C30, CHROME C40, GLITCH C50 (`src/suits.js`).
+  - The six flat level colourways (hazard, navy, quarantine, bone, rust, gold) are retired; a worn one falls back to mint (`unlocksFor`).
+  - The strain colourways stay.
+- Skins: `assets.js` `applySuit(suit)` (it now takes the suit, not a ramp). It loads a suit's `hero/skins/<id>/diver_<dir>_<anim>` sheets only when worn, and only once all 20 and their bases are approved (`suits.js` `skinReady`). Otherwise it uses the flat fallback ramp.
+- UI and tests:
+  - The personnel file has the wardrobe row, the strain colours and Dr. V's line.
+  - The board row has a two-colour swatch.
+  - The receipt says "SUIT ISSUED".
+  - Tests: `tests/skins.test.js`, `tests/suits.test.js`.
+- Not touched: combat, world, offers or draw. No sim change, no SIM_VERSION change.

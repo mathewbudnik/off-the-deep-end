@@ -47,7 +47,7 @@ import { pauseButton, showCount, showPause } from "./ui/pause.js";
 import { PALETTE } from "./render/palette.js";
 import { FONT } from "./render/type.js";
 import { applySuit, loadAssets, settleOrTimeout } from "./render/assets.js";
-import { suitRamp } from "./suits.js";
+import { getSuit } from "./suits.js";
 import { createFx, fxEvents, fxUpdate } from "./render/fx.js";
 import { canvasRatio, createCamera, updateCamera, worldToScreen } from "./render/camera.js";
 import { podPos } from "./pods.js";
@@ -148,14 +148,14 @@ client?.me?.()?.then((remote) => { // (a client without the career calls is left
   const before = storage.getCareer().suit;
   if (!storage.adoptCareer(remote)) return;
   const c = storage.getCareer();
-  if (c.suit !== before) applySuit(suitRamp(c.suit)).then(() => { shown = null; sync(); });
+  if (c.suit !== before) applySuit(getSuit(c.suit)).then(() => { shown = null; sync(); });
   // What this device wears goes to the board as soon as the server has unlocked it there too.
   const title = c.title !== remote.title && remote.titles?.includes(c.title) ? c.title : undefined, suit = c.suit !== remote.suit && remote.suits?.includes(c.suit) ? c.suit : undefined;
   if (title !== undefined || suit !== undefined) client.wear({ title, suit });
 });
 let assetsReady = false;
 // The worn suit (career): the diver's sheets are redrawn in its colours before the first screen.
-settleOrTimeout(loadAssets().then(() => applySuit(suitRamp(lab.getCareer().suit))).then(() => applyUiArt()), 1500).then(() => { assetsReady = true; sync(); });
+settleOrTimeout(loadAssets().then(() => applySuit(getSuit(lab.getCareer().suit))).then(() => applyUiArt()), 1500).then(() => { assetsReady = true; sync(); });
 // iOS Safari ignores touch-action for pinch and still rubber-bands the page: swallow both, except inside screens that scroll.
 const SCROLLERS = ".dl-draft, .dl-scroll, .rp-sheet";
 document.addEventListener?.("gesturestart", (e) => e.preventDefault(), { passive: false });
@@ -328,7 +328,7 @@ function sync() {
     const redraw = () => { shown = null; sync(); };
     screen = showCareer(ui, careerModel(storage.getCareer(), storage.history(), storage.getProfile().subject), {
       onTitle: (text) => { if (storage.setTitle(text)) { client?.wear?.({ title: text }); redraw(); } }, // the board wears it too, once the server has unlocked it
-      onSuit: (id) => { if (storage.setSuit(id)) { client?.wear?.({ suit: id }); applySuit(suitRamp(id)).then(redraw); } }, // the diver's sheets are redrawn before the file is
+      onSuit: (id) => { if (storage.setSuit(id)) { client?.wear?.({ suit: id }); applySuit(getSuit(id)).then(redraw); } }, // the diver's sheets are redrawn before the file is
       onBack: () => { labView = "home"; sync(); },
     });
   } else if (shown === "archive") {

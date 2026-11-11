@@ -1,9 +1,11 @@
 // Optional sprite sheets (art-spec section 9). Everything here is best-effort: a missing manifest, image or
 // marker sheet leaves that sprite out of the registry and the caller draws its fallback shape.
 // Nothing touches the DOM, Image or fetch at import time.
-import { MINT, recolourPixels } from "../suits.js";
+import { MINT, SKIN_SHEETS, recolourPixels, skinReady, skinSheet } from "../suits.js";
 const KEYS = { helmet: [255, 0, 0], armL: [0, 255, 0], armR: [0, 0, 255], back: [255, 255, 0], legs: [0, 255, 255], aura: [255, 0, 255], grip: [255, 128, 0] }; // grip: where the gun's handle sits (8-dir diver)
 const sheets = new Map();
+const skins = new Map(); // hero/skins/<id>/... manifest entries: loaded only when that suit is worn (applySuit)
+let assetBase = "assets/", assetBust = "";
 
 const pos = (n) => Number.isFinite(n) && n > 0;
 
@@ -73,6 +75,8 @@ export async function loadAssets(base = "assets/") {
     const res = await fetch(base + "manifest.json" + bust);
     if (!res.ok) return;
     const manifest = parseManifest(await res.json());
+    assetBase = base; assetBust = bust;
+    for (const [name, sheet] of manifest) if (name.startsWith("hero/skins/")) { skins.set(name, sheet); manifest.delete(name); }
     await Promise.all([...manifest].map(async ([name, sheet]) => {
       try {
         const img = await loadImage(base + sheet.file + bust);
@@ -89,28 +93,42 @@ export async function loadAssets(base = "assets/") {
 
 export const getSheet = (name) => sheets.get(name) || null;
 
-// The worn suit (suits.js): the diver's own sheets are redrawn in the suit's colours; every reader of getSheet(...).img gets them.
-// Mint restores the art as loaded. Browser only. Returns a promise that settles when the recoloured images are ready.
+// The worn suit (suits.js), applied to every reader of getSheet(...).img. A wardrobe suit whose drawn sheets are all approved
+// (suits.js skinReady) swaps the diver's 20 base sheets for its own, loaded now and only for this suit; every other diver
+// sheet, and every sheet of a suit without approved art, is redrawn in the suit's colours (the ramp). Mint restores the art as
+// loaded. The swap needs no DOM; the recolour is browser only. Returns a promise that settles when the images are ready.
 export const SUIT_SHEETS = /^hero\/(hero_s0_|diver_|hero_menu_pose)/;
-export function applySuit(ramp) {
-  if (typeof document === "undefined") return Promise.resolve();
-  return Promise.all([...sheets].filter(([name]) => SUIT_SHEETS.test(name)).map(([, s]) => new Promise((done) => {
+const lookup = (name) => sheets.get(name) ?? skins.get(name) ?? null;
+const skinImages = new Map(); // skin sheet name -> loaded image
+export function applySuit(suit) {
+  const ramp = suit?.ramp ?? MINT;
+  const drawn = skinReady(suit, lookup) ? new Set(SKIN_SHEETS) : new Set();
+  return Promise.all([...sheets].filter(([name]) => SUIT_SHEETS.test(name)).map(async ([name, s]) => {
     s.art ??= s.img; // the art as loaded
-    if (ramp === MINT) { s.img = s.art; return done(); }
-    try {
-      const c = document.createElement("canvas");
-      c.width = s.art.width; c.height = s.art.height;
-      const g = c.getContext("2d");
-      g.drawImage(s.art, 0, 0);
-      const px = g.getImageData(0, 0, c.width, c.height);
-      recolourPixels(px.data, ramp);
-      g.putImageData(px, 0, 0);
-      const img = new Image(); // an image, not the canvas: the lab screens use img.src as a CSS background
-      img.onload = () => { s.img = img; done(); };
-      img.onerror = () => done();
-      img.src = c.toDataURL("image/png");
-    } catch { done(); } // a tainted canvas or no 2d context: keep the art as loaded
-  })));
+    if (drawn.has(name)) {
+      const skinName = skinSheet(suit.id, name);
+      if (!skinImages.has(skinName)) skinImages.set(skinName, await loadImage(assetBase + skins.get(skinName).file + assetBust));
+      s.img = skinImages.get(skinName) ?? s.art;
+      return;
+    }
+    if (ramp === MINT) { s.img = s.art; return; }
+    if (typeof document === "undefined") { s.img = s.art; return; } // no canvas to recolour with: the art as loaded
+    await new Promise((done) => {
+      try {
+        const c = document.createElement("canvas");
+        c.width = s.art.width; c.height = s.art.height;
+        const g = c.getContext("2d");
+        g.drawImage(s.art, 0, 0);
+        const px = g.getImageData(0, 0, c.width, c.height);
+        recolourPixels(px.data, ramp);
+        g.putImageData(px, 0, 0);
+        const img = new Image(); // an image, not the canvas: the lab screens use img.src as a CSS background
+        img.onload = () => { s.img = img; done(); };
+        img.onerror = () => done();
+        img.src = c.toDataURL("image/png");
+      } catch { done(); } // a tainted canvas or no 2d context: keep the art as loaded
+    });
+  }));
 }
 
 // Loaded sheet names starting with prefix, sorted (so callers can discover variants, e.g. "world/floor_").

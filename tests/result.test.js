@@ -246,12 +246,22 @@ test("the receipt is its own step before the close, shows every row and the tota
   assert.ok(!all(none).some((e) => e.step === "clearance"));
 });
 
-test("the receipt names a new rank title and each feat first met on the dive", async (t) => {
+test("the receipt names each suit issued on the dive: by the level crossed, or by its feat", async () => {
+  const { receiptModel } = await import("../src/ui/result.js");
+  const lv = (level) => ({ level, into: 0, need: 100 });
+  const award = (from, to, feats = []) => ({ receipt: { lines: [], total: 0 }, before: lv(from), after: lv(to), feats });
+  assert.deepEqual(receiptModel(award(4, 5)).notes, ["SUIT ISSUED · BURN TEAM"]);
+  assert.deepEqual(receiptModel(award(9, 16)).notes, ["SUIT ISSUED · TAGGED", "SUIT ISSUED · FIELD MEDIC"]);
+  assert.deepEqual(receiptModel(award(5, 6)).notes, []);
+  assert.deepEqual(receiptModel(award(7, 7, [{ id: "strain-vector", title: "VECTOR BREAKER" }])).notes, ["FEAT RECORDED · VECTOR BREAKER", "SUIT ISSUED · VECTOR LIME"]);
+});
+
+test("the receipt names a new rank title, each feat first met and the suit issued at that level", async (t) => {
   const { receiptModel, showResult, El, all } = await resultDom(t);
   const award = { ...awardOf(lossResult, {}, 500), rankTitle: "LAB TECH", feats: [{ id: "steady-hands", title: "STEADY HANDS" }] };
-  assert.deepEqual(receiptModel(award).notes, ["TITLE ISSUED · LAB TECH", "FEAT RECORDED · STEADY HANDS"]);
-  assert.deepEqual(receiptModel(awardOf(lossResult, {}, 500)).notes, []);
+  assert.deepEqual(receiptModel(award).notes, ["TITLE ISSUED · LAB TECH", "FEAT RECORDED · STEADY HANDS", "SUIT ISSUED · BURN TEAM"]);
+  assert.deepEqual(receiptModel(awardOf(lossResult, {}, 500)).notes, ["SUIT ISSUED · BURN TEAM"], "the dive crosses Clearance 5");
   const root = new El("main");
   showResult(root, lossResult, { career: award, reveal: false }).destroy();
-  assert.deepEqual(all(root).filter((e) => e.className === "rp-note").map((e) => e.textContent), ["TITLE ISSUED · LAB TECH", "FEAT RECORDED · STEADY HANDS"]);
+  assert.deepEqual(all(root).filter((e) => e.className === "rp-note").map((e) => e.textContent), ["TITLE ISSUED · LAB TECH", "FEAT RECORDED · STEADY HANDS", "SUIT ISSUED · BURN TEAM"]);
 });

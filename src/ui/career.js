@@ -3,6 +3,7 @@
 //   careerModel(career, history, subject) -> model (pure, tested). career is storage.getCareer().
 //   showCareer(root, model, { onTitle(text), onSuit(id), onBack }) -> { destroy }
 // No hints: an unearned feat is "?", and a suit issued by a feat is "?" until it is; suits issued by level show the level.
+// Suits come in two rows: the wardrobe (standard issue and the suits on the Clearance track) and the strain colours (feats).
 import { getAugment } from "../augments.js";
 import { MAX_LEVEL } from "../career.js";
 import { RANK_TITLES, featBoard } from "../feats.js";
@@ -36,8 +37,9 @@ export function careerModel(career, history, subject) {
     titles: career.titles.map((text) => ({ text, worn: text === career.title })),
     suits: SUITS.map((s) => {
       const unlocked = career.suits.includes(s.id);
-      return unlocked ? { id: s.id, name: s.name, unlocked, worn: s.id === career.suit, colour: s.ramp.main, shade: s.ramp.shade }
-        : { id: s.level ? s.id : null, name: s.level ? s.name : "?", unlocked, worn: false, colour: null, shade: null, lock: s.level ? `C${s.level}` : "?" }; // a feat-issued suit gives nothing away, not even its id
+      const row = s.feat ? "strain" : "wardrobe";
+      return unlocked ? { id: s.id, name: s.name, row, unlocked, worn: s.id === career.suit, colour: s.chip[0], shade: s.chip[1], line: s.line ?? null }
+        : { id: s.level ? s.id : null, name: s.level ? s.name : "?", row, unlocked, worn: false, colour: null, shade: null, line: null, lock: s.level ? `C${s.level}` : "?" }; // a feat-issued suit gives nothing away, not even its id
     }),
     feats, featCount: `${feats.filter((f) => f.earned).length} of ${feats.length}`,
     stats: [["Dives on file", String(history.length)], ["Specimens down", String(history.filter((r) => r.cleared).length)],
@@ -58,6 +60,7 @@ const CSS = `
 .cr-suit.locked{border-style:dashed;border-color:#B9B2C8}
 .cr-suit.on{outline:3px solid ${INK.green};outline-offset:2px}
 .cr-suit i{position:absolute;inset:3px;display:block}
+.cr-suit.big{width:44px;height:52px}
 .cr-back{margin-top:8px;height:44px;flex:none;background:transparent;border:2px dashed #6B6480;color:#4A4360;font-family:'Special Elite',monospace;font-size:14px}
 .cr-chip:active,.cr-back:active,.cr-suit:active{background:#2A23400F}`;
 let styled = false;
@@ -103,16 +106,21 @@ export function showCareer(root, m, h = {}) {
   sheet.appendChild(titles);
 
   sheet.appendChild(el("div", "cr-h", "SUIT ISSUE"));
-  const suits = el("div", "", null, "margin-top:6px;display:flex;flex-wrap:wrap;gap:7px"); // seven to a row
+  const suits = el("div", "", null, "margin-top:6px;display:flex;flex-wrap:wrap;gap:7px"); // the wardrobe: five to a row
+  const strains = el("div", "", null, "margin-top:6px;display:flex;flex-wrap:wrap;gap:7px"); // the strain colours: seven to a row
   for (const s of m.suits) {
-    const b = el("button", "cr-suit" + (s.unlocked ? "" : " locked") + (s.worn ? " on" : ""), s.unlocked ? null : s.lock);
+    const b = el("button", "cr-suit" + (s.row === "wardrobe" ? " big" : "") + (s.unlocked ? "" : " locked") + (s.worn ? " on" : ""), s.unlocked ? null : s.lock);
     b.setAttribute("aria-label", s.unlocked ? `${s.name}${s.worn ? ", worn" : ""}` : s.lock === "?" ? "Not issued" : `${s.name}, issued at Clearance ${s.lock.slice(1)}`);
     b.title = s.name;
-    if (s.unlocked) { b.appendChild(el("i", "", null, `background:linear-gradient(180deg,${s.colour} 0 62%,${s.shade} 62% 100%)`)); if (!s.worn && h.onSuit) b.addEventListener("click", () => h.onSuit(s.id)); }
+    const swatch = s.row === "wardrobe" ? `linear-gradient(135deg,${s.colour} 0 55%,${s.shade} 55% 100%)` : `linear-gradient(180deg,${s.colour} 0 62%,${s.shade} 62% 100%)`;
+    if (s.unlocked) { b.appendChild(el("i", "", null, `background:${swatch}`)); if (!s.worn && h.onSuit) b.addEventListener("click", () => h.onSuit(s.id)); }
     else b.disabled = true;
-    suits.appendChild(b);
+    (s.row === "wardrobe" ? suits : strains).appendChild(b);
   }
-  sheet.append(suits, el("div", "cr-suitname", m.suits.find((s) => s.worn)?.name ?? "", "margin-top:4px;font-size:12px;letter-spacing:.06em"));
+  const worn = m.suits.find((s) => s.worn);
+  sheet.append(suits, el("div", "cr-suitname", worn?.name ?? "", "margin-top:4px;font-size:12px;letter-spacing:.06em"));
+  if (worn?.line) sheet.appendChild(el("div", "cr-suitline", worn.line, "font-size:11px;color:#6B6480"));
+  sheet.append(el("div", "cr-h", "STRAIN COLOURS"), strains);
 
   sheet.appendChild(el("div", "cr-h", `FEATS ON RECORD (${m.featCount})`));
   const feats = el("div", "cr-feats", null, "margin-top:4px;display:flex;flex-wrap:wrap;gap:4px 10px");

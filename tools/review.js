@@ -9,7 +9,7 @@ import { careerModel, showCareer } from "../src/ui/career.js";
 import { showBoard } from "../src/ui/board.js";
 import { showHome, homeModel } from "../src/ui/home.js";
 import { cardModel, drawShareCard } from "../src/ui/sharecard.js";
-import { SUITS, suitRamp, recolourPixels } from "../src/suits.js";
+import { SUITS, getSuit, recolourPixels } from "../src/suits.js";
 import { ensureLabType } from "../src/ui/lab-type.css.js";
 import { showCount, showPause, pauseButton } from "../src/ui/pause.js";
 import { buildModel } from "../src/pause.js";
@@ -58,8 +58,8 @@ const RENDER = {
   async "file-veteran"() {
     const s = createStorage(memory());
     for (let n = 1; n <= 24; n++) s.awardDive(n % 5 === 0 ? death(n) : clear(n, n === 12 ? { stats: { ...clear(n).stats, dashes: 0 } } : {}));
-    s.setSuit("navy"); s.setTitle("STEADY HANDS");
-    await applySuit(suitRamp("navy"));
+    s.setSuit("field-medic"); s.setTitle("STEADY HANDS");
+    await applySuit(getSuit("field-medic"));
     showCareer(ui, careerModel(s.getCareer(), s.history(), "4821"), {});
   },
   suits() {
@@ -80,7 +80,7 @@ const RENDER = {
       const label = document.createElement("div");
       label.textContent = suit.name;
       const lock = document.createElement("div");
-      lock.textContent = suit.feat ? "strain feat" : `Clearance ${suit.level}`;
+      lock.textContent = (suit.feat ? "strain feat" : `Clearance ${suit.level}`) + (suit.skin ? " · flat until its art lands" : "");
       lock.style.color = "#8A86A8";
       cell.append(c, label, lock);
       grid.appendChild(cell);
@@ -93,17 +93,17 @@ const RENDER = {
   },
   board() {
     const row = (position, username, tier, timeAlive, title, suit, killed = tier >= 6) => ({ position, username, tier, killed, timeAlive, clearTime: killed ? timeAlive : null, title, suit });
-    showBoard(ui, { rows: [row(1, "Ace", 9, 301, "CHIEF OF THE DEEP", "gold"), row(2, "mara", 6, 188, "RUSH ORDER", "strain-vector"), row(3, "Deepwell", 6, 204, "SENIOR DIVER", "bone"),
-      row(4, "kit_", 6, 219, "STEADY HANDS", "navy"), row(5, "Brine", 5, 131, "FIELD DIVER", "hazard"), row(6, "newfish", 3, 82, "INTERN", "mint")],
-      mine: row(412, "Mat", 4, 104, "LAB TECH", "hazard"), onBack() {} });
+    showBoard(ui, { rows: [row(1, "Ace", 9, 301, "CHIEF OF THE DEEP", "glitch"), row(2, "mara", 6, 188, "RUSH ORDER", "strain-vector"), row(3, "Deepwell", 6, 204, "SENIOR DIVER", "bone-white"),
+      row(4, "kit_", 6, 219, "STEADY HANDS", "tagged"), row(5, "Brine", 5, 131, "FIELD DIVER", "burn-team"), row(6, "newfish", 3, 82, "INTERN", "mint")],
+      mine: row(412, "Mat", 4, 104, "LAB TECH", "burn-team"), onBack() {} });
   },
   "board-alltime"() {
     const row = (position, username, day, tier, timeAlive, title, suit, killed = tier >= 6) => ({ position, username, day, tier, killed, timeAlive, clearTime: killed ? timeAlive : null, title, suit });
     const v = showBoard(ui, { rows: [], onBack() {}, onTab() {} });
     tabButton("ALL TIME").click();
-    v.set({ rows: [row(1, "Ace", "2026-11-04", 11, 512, "CHIEF OF THE DEEP", "gold"), row(2, "Deepwell", "2026-11-07", 9, 433, "SENIOR DIVER", "bone"),
-      row(3, "mara", "2026-11-02", 6, 171, "RUSH ORDER", "strain-vector"), row(4, "kit_", "2026-11-09", 6, 199, "STEADY HANDS", "navy"), row(5, "Brine", "2026-11-05", 5, 160, "FIELD DIVER", "hazard")],
-      mine: row(23, "Mat", "2026-11-08", 6, 241, "LAB TECH", "hazard") });
+    v.set({ rows: [row(1, "Ace", "2026-11-04", 11, 512, "CHIEF OF THE DEEP", "chrome"), row(2, "Deepwell", "2026-11-07", 9, 433, "SENIOR DIVER", "bone-white"),
+      row(3, "mara", "2026-11-02", 6, 171, "RUSH ORDER", "strain-vector"), row(4, "kit_", "2026-11-09", 6, 199, "STEADY HANDS", "pit-crew"), row(5, "Brine", "2026-11-05", 5, 160, "FIELD DIVER", "burn-team")],
+      mine: row(23, "Mat", "2026-11-08", 6, 241, "LAB TECH", "burn-team") });
   },
   "board-mine"() {
     const dive = (d, tierReached, time, kills, cleared = false, endlessTier = null) => ({ key: `2026-11-${String(d).padStart(2, "0")}`, tierReached, time, kills, cleared, clearTime: cleared ? time : null, endlessTier });

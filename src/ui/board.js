@@ -3,7 +3,7 @@
 //   resultRankLine(client, result, runId) -> Promise<{ text, top, guest } | null>   (null: nothing to say, no call made without a client)
 //   mineModel(history) -> { best, rows }                 (MINE: this device's dives, docs/2026-11-10-board-views-design.md)
 //   showBoard(root, { rows, mine, failed, history, onTab, onSearch, onPlayer, onBack }) -> { set({ rows, mine, failed }), tab(), destroy }
-import { suitRamp } from "../suits.js";
+import { getSuit } from "../suits.js";
 import { depthOf, labDepth } from "../depth.js";
 import { compareRank, rankOf, rankOfResult } from "../rank.js";
 import { ensureStyle, formatTime, h } from "./lab.js";
@@ -17,10 +17,10 @@ export function rankLine({ ranked, rank, verdict = null }) {
 }
 
 export const topLine = (top) => (top ? `#1 ${top.username} · ${depthOf(top.tier)} · ${formatTime(top.timeAlive)}` : "");
-// A board row: the suit's colour as a chip, the placing, and the worn title after it (career). rowText is the plain line.
+// A board row: the suit's two chip colours as a swatch, the placing, and the worn title after it (career). rowText is the plain line.
 function rowEl(r, cls = "bd-row") {
   const e = h("div", cls);
-  if (r.suit) { const chip = h("span", "bd-suit"); chip.style.background = suitRamp(r.suit).main; chip.setAttribute("aria-hidden", "true"); e.appendChild(chip); }
+  if (r.suit) { const chip = h("span", "bd-suit"); const [a, b] = getSuit(r.suit).chip; chip.style.background = `linear-gradient(135deg,${a} 0 55%,${b} 55% 100%)`; chip.setAttribute("aria-hidden", "true"); e.appendChild(chip); }
   e.appendChild(h("span", "bd-who", rowText(r)));
   const under = [r.day && dayLabel(r.day).toUpperCase(), r.title].filter(Boolean).join(" · "); // an all-time row's day sits with the title
   if (under) e.appendChild(h("span", "bd-title", under));

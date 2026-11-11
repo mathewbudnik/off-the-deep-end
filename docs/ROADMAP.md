@@ -114,6 +114,7 @@ Suggested order: P1, then P2 and P3, then P4 and P5, then P6–P8. P9 can go alo
 
 **1.3 Skins.** Looks only (principle 1). The hero is always the containment-suit diver; skins change the suit, never the character.
 - **First set: suit colourways**, made by swapping the mint colour ramp in code. No new art needed. Hazard Orange (level 5), Deep Navy (10), Quarantine Yellow (15), Bone White (20), Gold Leaf (50), plus one colourway per boss strain for killing it 5 times.
+- **Second set: patterned suits** (provisional, `docs/2026-11-10-diver-skins-design.md`, slices K1–K5). Themed repaints of the 5-direction diver sheets inside the same silhouette, keeping the visor's shape and reusing the base slots. They are worn through the same `suit` id and picked in a PATTERNS row of the personnel file. K1–K2 built 2026-11-10: the wardrobe suits are issued on the Clearance track and worn in flat fallback colours, and each swaps to its own drawn sheets once they are approved. The art (K3+) waits for 0.6. Final wardrobe (Mathew, 2026-11-10), on the Clearance track in his rank order: GLITCH (C50), CHROME (C40), BONE WHITE (C30), PIT CREW (C25), CIRCUIT (C20), FIELD MEDIC (C15), TAGGED (C10), BURN TEAM (C5). They replace the flat level colourways; the strain colourways stay (design, "The final wardrobe"; mock-up `docs/art-ref/2026-11-10-wardrobe-final-mockup.png`). Not started.
 - **Later sets** (need Gemini): dart trails, helmet decals, a death animation, a board name frame.
 - The board and share card show your suit, so skins are seen by other players.
 
@@ -204,6 +205,7 @@ Pulled forward for playtests (2026-11-10, `docs/2026-11-10-board-views-design.md
 - Career points are called Clearance, not XP.
 - Practice pays nothing for now.
 - Skins are suit colourways first (code-made), other cosmetics later.
+- Patterned suits are repaints inside the diver's silhouette, never stats; the visor keeps its shape but may change colour; a skin and a colourway are one choice; each suit is built on its own idea (logo, pattern, material, livery, light, paint).
 - Feat titles are hidden until earned; rank titles are visible.
 - Hazard levels live in practice and a weekly board, never the daily.
 - Section doors are the same two doors for everyone each day.

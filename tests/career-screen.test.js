@@ -29,15 +29,16 @@ test("storage: only an earned title can be worn; the default follows the rank", 
 
 test("careerModel: level, bar, the next rank, titles, suits and the service record", () => {
   const s = veteran();
-  s.setSuit("navy");
+  s.setSuit("tagged");
   const c = s.getCareer(), m = careerModel(c, s.history(), "4821");
   assert.equal(m.header, "SUBJECT 4821");
   assert.equal(m.level, c.level);
   assert.equal(m.bar.text, `${c.into} / ${c.need}`);
   assert.equal(m.nextRank, "NEXT RANK · SENIOR DIVER AT CLEARANCE 20");
   assert.deepEqual(m.titles.filter((t) => t.worn).map((t) => t.text), ["FIELD DIVER"]);
-  assert.deepEqual(m.suits.filter((x) => x.unlocked).map((x) => x.id), ["mint", "hazard", "navy"]);
-  assert.deepEqual(m.suits.filter((x) => x.worn).map((x) => x.name), ["DEEP NAVY"]);
+  assert.deepEqual(m.suits.filter((x) => x.unlocked).map((x) => x.id), ["mint", "burn-team", "tagged"]);
+  assert.deepEqual(m.suits.filter((x) => x.worn).map((x) => x.name), ["TAGGED"]);
+  assert.equal(m.suits.find((x) => x.worn).line, SUITS.find((x) => x.id === "tagged").line, "Dr. V's line for the worn suit");
   assert.equal(m.featCount, "2 of 19");
   assert.deepEqual(Object.fromEntries(m.stats), { "Dives on file": "9", "Specimens down": "9", "Deepest floor": "9", "Confirmed kills": "900", "Longest streak": "9 days", "Most issued": "DAISY ZAPPER · 9" });
 });
@@ -79,11 +80,12 @@ test("the screen: tapping a title or an issued suit calls its handler; locked su
   assert.equal(chips.length, 5);
   chips.find((c) => c.text === "REGULAR").listeners.click();
   assert.equal(chips.find((c) => c.className === "cr-chip on").listeners.click, undefined, "the worn title is not a button to press");
-  assert.equal(suits.length, 14);
+  assert.equal(suits.length, 16);
   suits[1].listeners.click();
-  assert.equal(suits.filter((b) => b.disabled).length, 11);
+  assert.equal(suits.filter((b) => b.disabled).length, 13);
+  assert.equal(suits.filter((b) => b.className.includes("big")).length, 9, "standard issue and the wardrobe are the big tiles");
   all(root).find((e) => e.className === "cr-back").listeners.click();
-  assert.deepEqual(calls, [["title", "REGULAR"], ["suit", "hazard"], ["back"]]);
+  assert.deepEqual(calls, [["title", "REGULAR"], ["suit", "burn-team"], ["back"]]);
   const text = root.textContent;
   for (const f of FEATS) if (!["first-file", "regular"].includes(f.id)) assert.ok(!text.includes(f.title), f.title);
   assert.ok(text.includes("FEATS ON RECORD (2 of 19)"));
@@ -93,15 +95,15 @@ test("adoptCareer: a second device takes the server's larger total and feats; a 
   const fresh = createStorage(memory());
   assert.equal(fresh.adoptCareer(null), false);
   assert.equal(fresh.adoptCareer({ clearance: "lots" }), false);
-  assert.equal(fresh.adoptCareer({ clearance: 1800, feats: { "first-file": "2026-09-01", "not-a-feat": "2026-09-01" }, title: "ON FILE", suit: "navy", chosen: { title: "ON FILE", suit: "navy" } }), true);
+  assert.equal(fresh.adoptCareer({ clearance: 1800, feats: { "first-file": "2026-09-01", "not-a-feat": "2026-09-01" }, title: "ON FILE", suit: "tagged", chosen: { title: "ON FILE", suit: "tagged" } }), true);
   const c = fresh.getCareer();
-  assert.deepEqual([c.total, c.level, c.title, c.suit], [1800, 10, "ON FILE", "navy"]);
+  assert.deepEqual([c.total, c.level, c.title, c.suit], [1800, 10, "ON FILE", "tagged"]);
   assert.deepEqual(c.feats, { "first-file": "2026-09-01" });
   const s = veteran(), before = s.getCareer();
-  s.setSuit("hazard");
+  s.setSuit("burn-team");
   assert.equal(s.adoptCareer({ clearance: 5, feats: { regular: "2026-08-01" }, title: "INTERN", suit: "mint", chosen: { title: null, suit: null } }), true);
   const after = s.getCareer();
   assert.equal(after.total, before.total, "the larger total stays");
   assert.equal(after.feats.regular, "2026-08-01", "the earlier day is kept");
-  assert.deepEqual([after.title, after.suit], [before.title, "hazard"], "what this device already wears stays");
+  assert.deepEqual([after.title, after.suit], [before.title, "burn-team"], "what this device already wears stays");
 });
