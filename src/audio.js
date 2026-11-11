@@ -83,6 +83,18 @@ export function playHurt() { activeMusicInstance?.playHurt(); }
 // A blast or reaction: a low boom that briefly ducks the music under it.
 export function playBoom() { activeMusicInstance?.playBoom(); }
 export function playStamp() { activeMusicInstance?.playStamp?.(); }
+// UI sounds (polish P4): synthesised like the hits, on the effects bus, so the effects volume and mute cover them.
+//   press: a button going down; open / close: a sheet or screen; page: a tab or page; tick: a count rolling; clunk: the shutter.
+export const UI_SOUNDS = {
+  press: [{ type: "square", from: 1400, to: 900, peak: 0.035, duration: 0.025 }],
+  open: [{ type: "triangle", from: 300, to: 620, peak: 0.07, duration: 0.09 }],
+  close: [{ type: "triangle", from: 560, to: 260, peak: 0.06, duration: 0.08 }],
+  page: [{ type: "sawtooth", from: 2200, to: 1200, peak: 0.02, duration: 0.04 }, { type: "sawtooth", from: 1800, to: 1000, peak: 0.015, duration: 0.03, at: 0.03 }],
+  tick: [{ type: "square", from: 1900, to: 1900, peak: 0.025, duration: 0.018 }],
+  clunk: [{ type: "square", from: 120, to: 48, peak: 0.12, duration: 0.12 }, { type: "triangle", from: 900, to: 400, peak: 0.03, duration: 0.05, at: 0.2 }],
+  stamp: [{ type: "square", from: 95, to: 42, peak: 0.14, duration: 0.11 }],
+};
+export function playUi(name) { activeMusicInstance?.playUi?.(name); }
 export function playDash() { activeMusicInstance?.playDash?.(); }
 export function playLayerBreak() { activeMusicInstance?.playLayerBreak?.(); }
 export function playPodWarn() { activeMusicInstance?.playPodWarn?.(); }
@@ -372,6 +384,7 @@ export function createMusic(src = "audio/theme.m4a") {
     playCrit() { this.blip({ type: "sine", from: 740, to: 1480, peak: 0.07, duration: 0.09 }); },
     playBoom() { this.blip({ type: "sawtooth", from: 160, to: 38, peak: 0.12, duration: 0.22, force: true }); this.duck(0.5, 0.3); }, // force: never swallowed by the blip throttle
     playStamp() { this.blip({ type: "square", from: 95, to: 42, peak: 0.14, duration: 0.11, force: true }); }, // a rubber stamp landing on paper
+    playUi(name) { for (const v of UI_SOUNDS[name] ?? []) this.blip({ ...v, force: true }); },
     playDash() { this.blip({ type: "sine", from: 280, to: 120, peak: 0.14, duration: 0.16, force: true }); }, // water surge whoosh
     playPodWarn() { this.blip({ type: "sawtooth", from: 62, to: 44, peak: 0.1, duration: 0.5, force: true }); }, // the wall groaning under the pod
     playPodLand() { this.blip({ type: "sine", from: 110, to: 36, peak: 0.18, duration: 0.24, force: true }); }, // a heavy hull thump on the deck

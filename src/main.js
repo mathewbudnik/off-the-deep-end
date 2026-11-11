@@ -46,6 +46,7 @@ import { buildModel, countLeft, createPause, pausable, pause, resume, tickPause 
 import { pauseButton, showCount, showPause } from "./ui/pause.js";
 import { hapticsOn, loadSettings, musicGain, setSetting, sfxGain, shakeScale } from "./settings.js";
 import { maintenancePanel, showSettings } from "./ui/settings.js";
+import { installPress, shutter, shuttered } from "./ui/fx.js";
 import { PALETTE } from "./render/palette.js";
 import { FONT } from "./render/type.js";
 import { applySuit, loadAssets, settleOrTimeout } from "./render/assets.js";
@@ -56,7 +57,7 @@ import { podPos } from "./pods.js";
 import { boltWindow } from "./shots.js";
 import { hash, mulberry } from "./rng.js";
 import { freezeForFrame, shakeFor, critShakeFor, shakeOffset, podFeel, shotKickFor } from "./render/feel.js";
-import { createMusic, musicTrack, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playLayerBreak, playPodWarn, playPodLand, playGrateThud, playGrateBurst, playShoot, playPropBreak, playWord, soundCues, playCue } from "./audio.js";
+import { createMusic, musicTrack, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playLayerBreak, playPodWarn, playPodLand, playGrateThud, playGrateBurst, playShoot, playPropBreak, playWord, soundCues, playCue, playUi } from "./audio.js";
 
 const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -203,9 +204,14 @@ function changeSetting(k, v) {
 let settingsSheet = null;
 function openSettings() {
   if (settingsSheet) return;
-  settingsSheet = showSettings(ui, settings, { onChange: changeSetting, onClose: () => { settingsSheet?.destroy(); settingsSheet = null; } });
+  playUi("open");
+  settingsSheet = showSettings(ui, settings, { onChange: changeSetting, onClose: () => { playUi("close"); settingsSheet?.destroy(); settingsSheet = null; } });
 }
 applySettings();
+
+// ---- the UI kit's feel (polish P4): every lab button presses in with a click and a tick of vibration ----
+const reducedMotion = () => !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+if (document.body?.addEventListener) installPress(document.body, { onPress: () => { playUi("press"); doseBuzz([6]); } });
 
 // ---- pause (docs/2026-11-11-polish-audit.md P1): a paused fight takes no steps; resuming counts 3-2-1 first ----
 const pz = createPause();
@@ -216,6 +222,7 @@ pauseBtn.style.display = "none";
 function openPause() {
   if (!pausable(game.state) || pauseSheet) return;
   pause(pz);
+  playUi("open");
   pauseCount?.destroy(); pauseCount = null;
   const leave = practice || boardPractice ? toLab : null; // the ranked daily has no leave: closing the app abandons it, as before
   pauseSheet = showPause(ui, { title: practice || boardPractice ? "Practice · unranked" : tutorial ? "Orientation" : `Dive ${String(diveNumber(key)).padStart(3, "0")} · lab depth ${game.world?.tier ?? 1}`,
@@ -229,6 +236,7 @@ function closePause() {
   if (!pauseSheet) return;
   pauseSheet.destroy(); pauseSheet = null;
   settingsSheet?.destroy(); settingsSheet = null;
+  playUi("close");
   resume(pz, performance.now() / 1000);
   pauseCount = showCount(ui);
 }
@@ -292,6 +300,7 @@ function sync() {
     loader.style.opacity = "0";
     setTimeout(() => loader.remove(), 300);
   }
+  const prevShown = shown;
   shown = want;
   screen?.destroy();
   screen = null;
@@ -317,7 +326,7 @@ function sync() {
       onBack: () => { labView = "home"; sync(); },
     });
   } else if (shown === "archive") {
-    screen = showArchive(ui, archiveModel(storage.discoveries(), archiveTab, rarity), { onTab: (t) => { archiveTab = t; shown = null; sync(); }, onBack: () => { labView = "home"; sync(); } });
+    screen = showArchive(ui, archiveModel(storage.discoveries(), archiveTab, rarity), { onTab: (t) => { archiveTab = t; playUi("page"); shown = null; sync(); }, onBack: () => { labView = "home"; sync(); } });
   } else if (shown === "board") {
     screen = openBoard();
   } else if (shown === "report") {
@@ -437,6 +446,7 @@ function sync() {
   } else if (shown === "locked") {
     screen = showLocked();
   }
+  if (shuttered(prevShown, want)) shutter(document.body, { reduced: reducedMotion(), onClunk: () => playUi("clunk") }); // the new screen is already built under it (polish P4)
 }
 
 // A finished run gets its Anomaly (when today's table loaded) and goes into the history and discoveries, once.

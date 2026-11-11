@@ -13,6 +13,7 @@ import { SUITS, getSuit, recolourPixels } from "../src/suits.js";
 import { ensureLabType } from "../src/ui/lab-type.css.js";
 import { showCount, showPause, pauseButton } from "../src/ui/pause.js";
 import { buildModel } from "../src/pause.js";
+import { shutter, SHUTTER_MS } from "../src/ui/fx.js";
 import { showSettings } from "../src/ui/settings.js";
 import { DEFAULTS as SETTINGS } from "../src/settings.js";
 
@@ -146,6 +147,12 @@ const RENDER = {
     const rows = Array.from({ length: 30 }, (_, i) => row(i + 1, ["Ace", "mara", "Deepwell", "kit_", "Brine", "newfish"][i % 6] + (i > 5 ? i : ""), Math.max(2, 9 - Math.floor(i / 4)), 300 - i * 6, "FIELD DIVER", "mint"));
     rows[20] = row(21, "Mat", 4, 104, "LAB TECH", "burn-team");
     showBoard(ui, { rows, mine: rows[20], onBack() {}, onStats() {} });
+  },
+  "shutter-midframe"() {
+    const history = Array.from({ length: 9 }, (_, i) => ({ key: day(i + 1), cleared: i % 2 === 0, tierReached: 5 }));
+    showHome(ui, homeModel({ todayKey: day(10), history, profile, now: new Date(Date.UTC(2026, 11, 10, 16)), title: "FIELD DIVER" }), { weapon: "pistol", todayKey: day(10), onSettings() {}, onCareer() {}, onDive() {}, onStats() {}, onNotebook() {} });
+    const { el } = shutter(document.body); // held halfway up so the photo shows the blind and its hazard edge
+    if (el) { el.remove = () => {}; el.style.animationPlayState = "paused"; el.style.animationDelay = `-${Math.round(SHUTTER_MS * 0.62)}ms`; }
   },
   "resume-count"() {
     arena();

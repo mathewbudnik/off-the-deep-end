@@ -1181,3 +1181,13 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
   - Your row in the list flashes and is scrolled to. It is pinned below only when it isn't in the list.
   - MY RECORDS opens the lab's stats, whose monitor door the board took.
 - Tests: `tests/board-doors.test.js`. Review views: `home-after-board`, `result-with-rank`, `board-landed`.
+
+### 2026-11-11 · Claude · Polish P4: UI kit feel (docs/2026-11-11-polish-audit.md)
+- `src/ui/fx.js`:
+  - `shutter`: a metal blind with a hazard edge that drops over a lab screen change and lifts off the new screen (260 ms, a clunk). It runs only between lab screens (`shuttered`); the fight, the dispensary and the death beat keep their own entrances. Reduced motion skips it.
+  - `installPress`: every button under `document.body` presses in, clicks and buzzes once (capture phase, so no screen has to opt in).
+  - `countUp` / `countValue`: eased count-ups that land exactly; used from P5.
+- `audio.js`: `UI_SOUNDS` (press, open, close, page, tick, clunk, stamp) and `playUi(name)` on the effects bus, so the volume settings apply.
+- `main.js`: the press kit, the shutter in `sync`, open and close sounds on the pause and settings sheets, a page sound on archive tabs.
+- Tests: `tests/ui-fx.test.js`; the audio stubs in `tests/main-board.test.js` and `tests/main-feel.test.js` gained `playUi`. Review view: `shutter-midframe`.
+- Not touched: no sim change, no SIM_VERSION change.

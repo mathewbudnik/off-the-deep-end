@@ -18,6 +18,7 @@ export const VIEWS = [
   { id: "home-after-board", title: "Home after the dive, board on", note: "Polish P3. The TODAY'S SUBJECTS monitor now opens the daily board and shows today's top three on its screen; a BOARD plate (top left) is the board's door before the dive too." },
   { id: "result-with-rank", title: "Autopsy with the board", note: "Polish P3. The placing is a stamped line that opens the board, and a BOARD button sits beside TRANSMIT." },
   { id: "board-landed", title: "Board opened on your row", note: "Polish P3. Opened from the autopsy, the board scrolls to your row and flashes it; a row below the list stays pinned. MY RECORDS opens the lab's stats." },
+  { id: "shutter-midframe", title: "Screen shutter, halfway", note: "Polish P4. Every change between lab screens drops a metal blind with a clunk and lifts it off the new screen (about a quarter second). Every lab button now presses in with a click and a tick of vibration; sheets open and close with a sound.", flag: "Held halfway for the photo. Reduced motion skips the shutter." },
   { id: "sharecard", title: "Share card", note: "The worn title beside the subject number." },
 ];
 
