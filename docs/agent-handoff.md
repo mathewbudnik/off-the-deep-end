@@ -1230,3 +1230,13 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
   - the first-dive SPECIMEN FILE fold, the class names the tests read, and "nothing gives the answer" are unchanged. No type under 11 px.
 - Tests: `tests/briefing.test.js` (text order updated for the dossier header and stamp; two new tests). Review view: `briefing-dossier`.
 
+### 2026-11-11 · Claude · Polish P9: cleanup sweep (docs/2026-11-11-polish-audit.md §3.4)
+- A floor-1 death files as FL1: `journey.js` `depthCounts` and `stats.js` gained an `f1` bucket and an FL1 row.
+- "1 day" (not "1 days") for the personnel file's longest streak.
+- The dispensary says "TAP TWICE TO TAKE" (was DOUBLE-CLICK); behaviour unchanged.
+- After the dive the "tmrw:" teaser sits clear of the specimen paper.
+- One word per thing on screen: items (the intake, the autopsy's ITEMS LOGGED, the share text's "Build: n items", the archive's items tab and ITEM label). `tests/copy.test.js` greps `src/ui` sentence strings for "mutation".
+  - The audit proposed "floor" for depth; that was wrong. Mathew chose "Tier" on 2026-11-02 and `tests/tier-words.test.js` holds it, so tier stays.
+- The DEV tab (playtest builds) sits mid-left instead of over the archive's back button.
+- Tests: `tests/copy.test.js`, plus updates in journey, stats, ui-text and augment-copy tests. Review view: `stats-fl1`.
+

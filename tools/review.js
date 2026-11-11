@@ -16,6 +16,7 @@ import { buildModel } from "../src/pause.js";
 import { shutter, SHUTTER_MS } from "../src/ui/fx.js";
 import { showSettings } from "../src/ui/settings.js";
 import { showIntake } from "../src/ui/intake.js";
+import { showStats, statsModel } from "../src/ui/stats.js";
 import { showBriefing } from "../src/ui/briefing.js";
 import { buildDay } from "../src/daily.js";
 import { DEFAULTS as SETTINGS } from "../src/settings.js";
@@ -196,6 +197,11 @@ const RENDER = {
   "briefing-dossier"() {
     const rows = [{ position: 1, username: "Ace", tier: 9 }, { position: 2, username: "maraschino", tier: 6 }, { position: 3, username: "Deepwell", tier: 5 }];
     showBriefing(ui, buildDay(day(10)), () => {}, { streakDays: 5, boardTop: Promise.resolve(rows) });
+  },
+  "stats-fl1"() {
+    const tiers = [1, 3, 6, 2, 4, 1, 5, 6, 3, 1];
+    const history = tiers.map((t, i) => ({ key: day(i + 1), dive: i + 1, tierReached: t, cleared: t === 6 && i % 2 === 0, clearTime: 190, weapon: "pistol", kills: 80 }));
+    showStats(ui, statsModel(history, day(10), "4821"), { onLab() {}, onNotebook() {} });
   },
   "shutter-midframe"() {
     const history = Array.from({ length: 9 }, (_, i) => ({ key: day(i + 1), cleared: i % 2 === 0, tierReached: 5 }));

@@ -32,7 +32,8 @@ test("last28 ends on today and marks dived/missed", () => {
 
 test("depthCounts buckets deaths by floor, boss and clears", () => {
   const h = [{ key: "a", tierReached: 2 }, { key: "b", tierReached: 4 }, { key: "c", tierReached: 6 }, { key: "d", tierReached: 6, cleared: true }];
-  assert.deepEqual(depthCounts(h), { f2: 1, f3: 0, f4: 1, f5: 0, boss: 1, clear: 1 });
+  assert.deepEqual(depthCounts(h), { f1: 0, f2: 1, f3: 0, f4: 1, f5: 0, boss: 1, clear: 1 });
+  assert.equal(depthCounts([{ key: "e", tierReached: 1 }, { key: "f" }]).f1, 2, "a floor-1 death is FL1, not FL2 (polish P9)");
 });
 
 test("specimenRecord counts met and down per strain", () => {

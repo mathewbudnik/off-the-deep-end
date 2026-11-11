@@ -378,7 +378,7 @@ None of them touch the sim, offers or balance. Order is the rank in §1, but P4 
 ### P9 · Cleanup sweep
 - **What:** the §3.4 list.
   - FL1 bucket, "1 days", the tap copy, the teaser position and the DEV overlap.
-  - One player-facing name per thing. Proposed: **item** on cards, the archive and the autopsy, and **floor** for depth. "Mutation" stays only as the strain's daily twist, if anywhere.
+  - One player-facing name per thing. Proposed: **item** on cards, the archive and the autopsy. "Mutation" stays only as the strain's daily twist, if anywhere. A stage of the run stays **Tier** (Mathew's call, 2026-11-02, held by `tests/tier-words.test.js`); an earlier draft of this line said "floor", which was wrong.
 - **Tests:** a copy test greps `src/ui` for the retired words, and stats has an FL1 row.
 - **Review view:** `stats-fl1`.
 

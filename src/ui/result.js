@@ -82,7 +82,7 @@ export function shareText(result) {
   const line = a ? `\nAnomaly class ${["I", "II", "III", "IV", "V"][a.cls - 1]} · 1 in ${a.oneIn.toLocaleString("en-US")}` : "";
   if (result.cleared) return solvedText(result) + line;
   const n = result.build.length;
-  return `DAILY LAB #${result.dive ?? result.key} · LAB DEPTH ${labDepth(result)}\n${floorBar(result.tierReached)}  terminated${result.cracked ? "\n" + crackLine(result.cracked) : ""}\nBuild: ${n ? `${n} mutation${n === 1 ? "" : "s"}` : "no mutations"}${line}`;
+  return `DAILY LAB #${result.dive ?? result.key} · LAB DEPTH ${labDepth(result)}\n${floorBar(result.tierReached)}  terminated${result.cracked ? "\n" + crackLine(result.cracked) : ""}\nBuild: ${n ? `${n} item${n === 1 ? "" : "s"}` : "no items"}${line}`;
 }
 
 // Each boss layer with the drafted elements that beat it (empty: the layer resisted the whole build).
@@ -315,7 +315,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
 
   const build = m.mutations.length || m.reactions.length ? step("build", () => playReelLock(0)) : null;
   if (m.mutations.length) {
-    build.appendChild(el("div", "rp-h", `MUTATIONS LOGGED (${m.mutations.length})`));
+    build.appendChild(el("div", "rp-h", `ITEMS LOGGED (${m.mutations.length})`));
     const row = el("div", "", null, "margin-top:5px;display:flex;flex-wrap:wrap;gap:3px");
     m.mutations.forEach((id, i) => {
       const a = getAugment(id); if (!a) return;

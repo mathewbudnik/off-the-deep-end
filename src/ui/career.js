@@ -44,7 +44,7 @@ export function careerModel(career, history, subject) {
     feats, featCount: `${feats.filter((f) => f.earned).length} of ${feats.length}`,
     stats: [["Dives on file", String(history.length)], ["Specimens down", String(history.filter((r) => r.cleared).length)],
       ["Deepest floor", history.length ? String(Math.max(...history.map((r) => r.endlessTier ?? r.tierReached ?? 1))) : "--"],
-      ["Confirmed kills", String(history.reduce((s, r) => s + (r.kills ?? 0), 0))], ["Longest streak", `${longestStreak(history)} days`], ["Most issued", favourite(history)]],
+      ["Confirmed kills", String(history.reduce((s, r) => s + (r.kills ?? 0), 0))], ["Longest streak", `${longestStreak(history)} day${longestStreak(history) === 1 ? "" : "s"}`], ["Most issued", favourite(history)]],
   };
 }
 

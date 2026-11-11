@@ -26,6 +26,7 @@ export const VIEWS = [
   { id: "intake-ticking", title: "Intake: the form arrives", note: "Polish P7. Plays live: the form slides out of the tray and each arrangement line ticks itself in turn (a tap ticks it now). ENTER waits for every tick and a signature." },
   { id: "intake-signed", title: "Intake: ADMITTED", note: "Polish P7. Signing with the pen following the finger; once the ink counts, ADMITTED slams down with a sound and a buzz and the SIGN HERE flag peels off. ENTER tears the copy off.", flag: "The pen is held down mid-stroke for the photo." },
   { id: "briefing-dossier", title: "Briefing: the specimen dossier", note: "Polish P8. The briefing is a document on the desk: the dive, the subject facing the CLASSIFIED specimen, the strain, its three hidden layers, the reels, the gun card pinned on, and below them today's top three and your streak. A stamp sound on open." },
+  { id: "stats-fl1", title: "Stats: an FL1 row", note: "Polish P9. A floor-1 death now files as FL1 (it was binned with FL2 while the autopsy said depth 1), today's FL1 marked." },
   { id: "shutter-midframe", title: "Screen shutter, halfway", note: "Polish P4. Every change between lab screens drops a metal blind with a clunk and lifts it off the new screen (about a quarter second). Every lab button now presses in with a click and a tick of vibration; sheets open and close with a sound.", flag: "Held halfway for the photo. Reduced motion skips the shutter." },
   { id: "sharecard", title: "Share card", note: "The worn title beside the subject number." },
 ];

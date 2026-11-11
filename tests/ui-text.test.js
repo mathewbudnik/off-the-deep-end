@@ -61,7 +61,7 @@ test("a v1 attempt record without v still locks the day", () => {
 test("shareText for a death leads with Lab depth and shows no time", () => {
   const t = shareText({ key: "2026-10-24", build: ["rage-juice"], tierReached: 3, cleared: false });
   assert.ok(t.startsWith("DAILY LAB #2026-10-24 · LAB DEPTH 3/6\n■■■□□□  terminated\n"));
-  assert.ok(t.endsWith("\nBuild: 1 mutation"));
+  assert.ok(t.endsWith("\nBuild: 1 item"));
   assert.ok(!/\d:\d\d/.test(t));
   assert.ok(!/\p{Extended_Pictographic}/u.test(t), "no emoji");
 });
@@ -77,7 +77,7 @@ test("cardText has own name and line, never another augment or a reaction name",
 });
 
 test("shareText with an empty build says (none)", () => {
-  assert.ok(shareText({ key: "2026-10-24", build: [], tierReached: 1, cleared: false }).endsWith("Build: no mutations"));
+  assert.ok(shareText({ key: "2026-10-24", build: [], tierReached: 1, cleared: false }).endsWith("Build: no items"));
 });
 
 test("defaultShare: cancel is silent, errors fall back to the clipboard, total failure is reported", async () => {

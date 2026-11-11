@@ -29,3 +29,10 @@ test("peak Anomaly and rarest find come from the filed anomalies", () => {
   assert.equal(m.highlights.peakAnomaly, "CLASS IV · DIVE 014");
   assert.equal(m.highlights.rarestFind, "EVENT HORIZON · 2%");
 });
+
+test("a floor-1 death has its own FL1 row, as the autopsy says (polish P9)", () => {
+  const m = statsModel([{ key: "2026-10-28", cleared: false, tierReached: 1, weapon: "dart" }], "2026-10-28", "0427");
+  assert.deepEqual(m.depth.map((d) => d.label), ["FL1", "FL2", "FL3", "FL4", "FL5", "BOSS", "CLEAR"]);
+  assert.equal(m.depth.find((d) => d.today).label, "FL1");
+  assert.equal(m.depth[0].count, 1);
+});

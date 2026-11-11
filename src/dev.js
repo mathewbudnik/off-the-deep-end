@@ -58,7 +58,7 @@ function challengeSpec(world, type) {
 }
 
 const CSS = `
-.dl-devbtn{position:fixed;bottom:calc(6px + env(safe-area-inset-bottom));left:6px;z-index:60;pointer-events:auto;font:700 11px system-ui,sans-serif;padding:4px 8px;border-radius:6px;cursor:pointer;
+.dl-devbtn{position:fixed;top:46%;left:0;z-index:60;pointer-events:auto;font:700 11px system-ui,sans-serif;padding:4px 8px;border-radius:6px;cursor:pointer;
   background:#0E0C26;color:#C9B8FF;border:1px solid #C9B8FF88}
 .dl.dl-dev{position:fixed;inset:auto 0 0 0;z-index:59;max-height:58vh;overflow-y:auto;overflow-x:hidden;padding-top:6px;animation:none;font-size:12px}
 .dl-dev[hidden]{display:none}

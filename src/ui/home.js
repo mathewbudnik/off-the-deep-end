@@ -246,7 +246,7 @@ export function showHome(root, model, h = {}) {
       paper.append(el("span", "", f.fact ?? m.outcomeLine, "margin-top:4px;color:#6B6480"));
       place(paper, { x: 262, y: 660, w: 120, h: 176, rot: h.printFile ? 0 : 1.2 });
     }
-    place(el("div", "", m.teaser, `${hand};font-size:12px;line-height:12px;color:#3A2A00`), { x: 208, y: 808, w: 60, rot: 8 });
+    place(el("div", "", m.teaser, `${hand};font-size:12px;line-height:12px;color:#3A2A00`), { x: 200, y: 806, w: 58, rot: 8 }); // clear of the specimen paper (x 262 on)
   }
   return { destroy() { clearInterval(timer); globalThis.document?.removeEventListener?.("visibilitychange", onWake); globalThis.window?.removeEventListener?.("focus", onWake); scene.destroy(); } };
 }

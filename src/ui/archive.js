@@ -16,6 +16,7 @@ import { INK } from "./lab-type.css.js";
 
 export const JARS_PER_PAGE = 12; // three shelves of four
 export const TABS = ["reactions", "mutations", "specimens", "guns"];
+const TAB_LABEL = { mutations: "items" }; // the player-facing word (polish P9); the key stays for saved views
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const TRIGGER = { onKill: "Kills", onHit: "Hits", onDash: "Dashes" };
 const EFFECT = { nova: "set off a blast.", firestorm: "leave fire behind.", lifeNova: "burst into healing.", burst: "burst into shards.", lightning: "throw chain lightning.",
@@ -103,7 +104,7 @@ export function showArchive(root, m, h = {}) {
   place(el("div", "", `${m.found} of ${m.total} catalogued`, "font-family:'Special Elite',monospace;font-size:12px;line-height:14px;color:#C9B8FF"), { x: 22, y: 96 });
   const tabs = el("div", "", null, "display:flex;gap:8px");
   TABS.forEach((t, i) => {
-    const b = el("button", "ar-tape" + (t === m.tab ? "" : " off"), t, `transform:rotate(${[-2, 1, -1, 2][i]}deg)`);
+    const b = el("button", "ar-tape" + (t === m.tab ? "" : " off"), TAB_LABEL[t] ?? t, `transform:rotate(${[-2, 1, -1, 2][i]}deg)`);
     b.setAttribute("aria-pressed", String(t === m.tab));
     b.addEventListener("click", () => h.onTab?.(t));
     tabs.appendChild(b);
@@ -126,7 +127,7 @@ export function showArchive(root, m, h = {}) {
     tag?.remove(); tag = null;
     const t = el("div", "ar-tag");
     t.append(el("div", "", null, "position:absolute;left:22px;top:82px;width:14px;height:14px;border-radius:50%;background:#15133A;box-shadow:inset 0 0 0 2px #8A6E44"),
-      el("div", "", `${{ reactions: "REACTION", mutations: "MUTATION", specimens: "SPECIMEN", guns: "GUN" }[m.tab]} ${j.code}`, "font-size:11px;letter-spacing:.1em;color:#5A4A30"),
+      el("div", "", `${{ reactions: "REACTION", mutations: "ITEM", specimens: "SPECIMEN", guns: "GUN" }[m.tab]} ${j.code}`, "font-size:11px;letter-spacing:.1em;color:#5A4A30"),
       el("div", "", j.name, "margin-top:3px;font-size:20px;line-height:1.1"));
     if (j.recipe) t.appendChild(el("div", "", j.recipe, "margin-top:6px"));
     t.appendChild(el("div", "", j.effect, j.recipe ? "" : "margin-top:6px"));

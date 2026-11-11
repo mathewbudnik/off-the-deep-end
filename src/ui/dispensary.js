@@ -1340,7 +1340,7 @@ export function showDispensary(root, opts, onPick) {
 
       // 6. Action Bar (y = dy + 107..118)
       const pulse = Math.floor(now / 350) % 2 === 0;
-      T("DOUBLE-CLICK TO TAKE", dx + 6, dy + 115, 7, pulse ? PEACH : PEACH_LO, "left");
+      T("TAP TWICE TO TAKE", dx + 6, dy + 115, 7, pulse ? PEACH : PEACH_LO, "left");
       const bx = dx + dw - 40, by = dy + 105, bw = 34, bh = 12;
       RR(bx, by, bw, bh, 2, BRASS);
       R(bx, by, bw, 1, BRASS_HI);
@@ -1419,7 +1419,7 @@ export function showDispensary(root, opts, onPick) {
 
     // Bottom dismiss & take prompt
     const pulse = Math.floor(now / 300) % 2 === 0;
-    T("RELEASE TO RETURN • DOUBLE-CLICK ITEM TO TAKE", mx + mw / 2, my + mh - 8, 7.5, pulse ? CREAM : CREAM_SH, "center");
+    T("RELEASE TO RETURN • TAP ITEM TWICE TO TAKE", mx + mw / 2, my + mh - 8, 7.5, pulse ? CREAM : CREAM_SH, "center");
   }
 
   // The label rail (DX-10): a prescription label prints out for the item you inspect (fallback when !hasFront).
