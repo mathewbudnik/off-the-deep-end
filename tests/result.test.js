@@ -201,3 +201,47 @@ test("a practice dive reads as practice, with no dive number", () => {
   assert.equal(m.header.dive, null);
   assert.equal(m.header.label, "Practice dive");
 });
+
+// Career C2 (design 2026-11-09 lab career §5): the Clearance receipt on the report.
+const { clearanceFor, levelFor } = await import("../src/career.js");
+const awardOf = (result, opts, had) => { const receipt = clearanceFor(result, opts); return { receipt, before: levelFor(had), after: levelFor(had + receipt.total), awarded: true }; };
+
+test("receiptModel: the lines that paid, the streak as a percentage, and the bar for the level the dive ends in", async () => {
+  const { receiptModel } = await import("../src/ui/result.js");
+  assert.equal(receiptModel(null), null);
+  const m = receiptModel(awardOf({ tierReached: 4, cleared: false, layersBroken: 0, eventsWon: 1 }, { streak: 6, newEntries: 1 }, 975 + 28)); // level 7, 28 in
+  assert.deepEqual(m.rows, [
+    { label: "DEPTH REACHED", count: "4", points: 40 }, { label: "FLOOR EVENTS WON", count: "1", points: 10 },
+    { label: "NEW TO THE ARCHIVE", count: "1", points: 25 }, { label: "STREAK · DAY 6", count: "+12%", points: 9 }]);
+  assert.equal(m.total, 84);
+  assert.deepEqual(m.bar, { level: 7, from: 28 / 250, to: 112 / 250, text: "112 / 250" });
+  assert.equal(m.levelUp, false);
+  assert.equal(m.stamp, null);
+});
+
+test("receiptModel: a level-up stamps the new level and fills its bar from empty; the cap shows a full bar", async () => {
+  const { receiptModel } = await import("../src/ui/result.js");
+  const up = receiptModel(awardOf({ tierReached: 2 }, {}, 90)); // 90 + 20 = 110: level 2, 10 in
+  assert.equal(up.stamp, "CLEARANCE 2 GRANTED");
+  assert.deepEqual(up.bar, { level: 2, from: 0, to: 10 / 125, text: "10 / 125" });
+  const top = receiptModel(awardOf({ tierReached: 2 }, {}, 36000));
+  assert.deepEqual([top.bar.level, top.bar.from, top.bar.to, top.stamp], [50, 1, 1, null]);
+  const reopened = receiptModel({ ...awardOf({ tierReached: 2 }, {}, 90), before: levelFor(110), awarded: false }); // storage.awardDive on a day already paid
+  assert.deepEqual([reopened.stamp, reopened.bar.from, reopened.bar.to], [null, 10 / 125, 10 / 125]);
+});
+
+test("the receipt is its own step before the close, shows every row and the total, and is absent without a career", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const { showResult, El, all } = await resultDom(t);
+  const root = new El("main");
+  const view = showResult(root, lossResult, { career: awardOf(lossResult, { streak: 2 }, 90) });
+  const steps = all(root).filter((e) => e.className === "rp-step");
+  assert.deepEqual(steps.map((s) => s.step).slice(-2), ["clearance", "close"]);
+  const text = steps.at(-2).textContent;
+  for (const want of ["CLEARANCE RECEIPT", "DEPTH REACHED", "LAYERS BROKEN", "STREAK · DAY 2", "+78", "GRANTED"]) assert.ok(text.includes(want), want);
+  assert.ok(!text.includes("ENDLESS"), "lines that paid nothing are left out");
+  view.destroy();
+  const none = new El("main");
+  showResult(none, lossResult).destroy();
+  assert.ok(!all(none).some((e) => e.step === "clearance"));
+});

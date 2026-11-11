@@ -84,7 +84,8 @@ const toTutorial = () => { location.href = `${location.pathname}?${sim ? "sim&" 
 const needsTutorial = () => !practice && !tutorial && lab.getProfile().onboarded && !lab.getProfile().coached && game.state === "briefing";
 if (needsTutorial()) toTutorial();
 // Journey: a dive already on file (also from before history existed) is recorded; the day's rarity table loads in the background.
-if (game.result && !practice && !tutorial) storage.awardDive(game.result); // records the dive, its discoveries and its Clearance (career.js), each once
+let award = null; // the dive's Clearance (storage.awardDive's answer), for the result screen's receipt
+if (game.result && !practice && !tutorial) award = storage.awardDive(game.result); // records the dive, its discoveries and its Clearance (career.js), each once
 else if (game.result) { storage.recordDive(game.result); storage.logDiscoveries(game.result); }
 let rarity = null;
 if (!practice && !tutorial) loadRarity(key).then((t) => {
@@ -387,10 +388,10 @@ let filed = false;
 function fileResult(result) {
   if (filed || !result) return;
   filed = true;
-  if (practice || boardPractice) { result.practice = true; return; }
+  if (practice || boardPractice) { result.practice = true; award = null; return; }
   const a = anomalyFor(result, rarity);
   if (a) { result.anomaly = a; storage.saveResult(key, result); }
-  storage.awardDive(result); // history, discoveries and the dive's Clearance (career.js)
+  award = storage.awardDive(result); // history, discoveries and the dive's Clearance (career.js)
 }
 
 const transmit = () => shareCard(game.result, { subject: lab.getProfile().subject, table: rarity });
@@ -400,7 +401,7 @@ function showReport() {
   const p = lab.getProfile();
   if (practice || boardPractice) return showResult(ui, game.result, { subject: p.subject, signature: p.signature, transmit: false, onBack: toLab });
   return showResult(ui, game.result, { subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, share: transmit, onReset, onBack: () => { labView = "home"; sync(); },
-    streakDays: streak(storage.history(), key), ...rankProps() });
+    streakDays: streak(storage.history(), key), career: award, ...rankProps() });
 }
 
 function showLabHome() {
@@ -477,7 +478,7 @@ function flashHero() { if (game.world) game.world.pickFlashAt = wallSeconds(); }
 const onReset = PLAYTEST ? () => { storage.clearAttempt(key); location.reload(); } : undefined;
 
 function showLocked() {
-  if (game.result) return showResult(ui, game.result, { note: "Come back tomorrow", onReset, reveal: false }); // a file already read: shown whole
+  if (game.result) return showResult(ui, game.result, { note: "Come back tomorrow", onReset, reveal: false, career: award }); // a file already read: shown whole
   const box = h("div", "dl");
   box.style.justifyContent = "center";
   box.append(h("div", "dl-title", "Come back tomorrow"), h("div", "dl-hint", "Today's run was abandoned."));

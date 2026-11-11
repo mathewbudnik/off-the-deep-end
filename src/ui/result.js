@@ -17,6 +17,7 @@ import { bindTransmit } from "./transmit.js";
 import { msUntilNextDay } from "../journey.js";
 import { countdownLabel } from "./home.js";
 import { labDepth } from "../depth.js";
+import { POINTS } from "../career.js";
 
 export { formatTime };
 
@@ -186,6 +187,10 @@ const CSS = `
 .rp-act{flex:1;height:46px;display:flex;align-items:center;justify-content:center;background:transparent}
 .rp-act:active{background:#2A23400F}
 .rp-step .rp-sticker{animation:rp-slap .16s ease-out both}
+.rp-grant{font-family:'Allerta Stencil',monospace;letter-spacing:.08em;animation:rp-grant .18s 1.1s ease-out both}
+@keyframes rp-grant{from{transform:rotate(-3deg) scale(1.6);opacity:0}to{transform:rotate(-3deg) scale(1);opacity:.85}}
+@keyframes rp-fill{from{width:var(--from)}to{width:var(--to)}}
+.rp-fill{height:100%;width:var(--to);animation:rp-fill .9s .25s ease-out both}
 @keyframes rp-slap{from{scale:1.5;opacity:0}to{scale:1;opacity:1}}
 .rp-sticker{padding:2px;background:#FFFFFF;box-shadow:1px 2px 0 #07060F33}
 .rp-sticker .dl-ic.s1{width:24px;height:24px;border-width:2px}.rp-sticker .dl-ic.s1 img{width:18px;height:18px}`; // nine stickers fit one row
@@ -237,13 +242,27 @@ function signature(strokes) {
 // The line is re-read once after recheckMs (r.recheck), so a verdict that arrives late still shows.
 // onClaim(done): a guest's "Claim a name" button; the caller opens the claim sheet and calls done() after a successful claim.
 // The line that closes the file (cycle 8; Wordle's result card shows the streak and the time to the next puzzle). UI clock only.
+// The Clearance receipt (career design §5) from storage.awardDive's answer, or null without one (practice).
+// rows: lines that paid, plus DEPTH REACHED always. bar: the level the dive ends in, filled from..to (0..1); a level-up fills from empty.
+export function receiptModel(award) {
+  if (!award) return null;
+  const { receipt, before, after } = award;
+  const pct = (v) => (v.need ? Math.min(1, v.into / v.need) : 1);
+  const rows = receipt.lines.filter((l) => l.points > 0 || l.id === "depth").map((l) => (l.id === "streak"
+    ? { label: `STREAK · DAY ${l.count}`, count: `+${Math.round(Math.min(POINTS.streakCap, l.count * POINTS.streakDay) * 100)}%`, points: l.points }
+    : { label: l.label, count: String(l.count), points: l.points }));
+  const levelUp = after.level > before.level;
+  return { rows, total: receipt.total, levelUp, stamp: levelUp ? `CLEARANCE ${after.level} GRANTED` : null,
+    bar: { level: after.level, from: levelUp ? 0 : pct(before), to: pct(after), text: after.need ? `${after.into} / ${after.need}` : `${after.into} over` } };
+}
+
 export const REVEAL_SECONDS = 0.6; // between steps of the file when the player doesn't tap
 const VERDICT_FIELDS = new Set(["Lab depth", "Outcome"]); // on the first step; every other field folds into the full file
 export const nextLine = (days, ms) => `streak ${days} day${days === 1 ? "" : "s"} · next specimen in ${countdownLabel(ms)}`;
 
 // streakDays: the daily streak including today, or null (practice, the come-back-tomorrow view) for no line.
 // reveal: false shows the whole file at once (a returning view of a file already read).
-export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare, streakDays = null, reveal = true, rankLine = null, onClaim = null, recheckMs = 3000 } = {}) {
+export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare, streakDays = null, reveal = true, career = null, rankLine = null, onClaim = null, recheckMs = 3000 } = {}) {
   ensureCss();
   const m = reportModel(result, { subject, discoveries, table });
   const scene = createScene(root, { art: "ui/scenes/desk.png", label: "Autopsy report" });
@@ -305,6 +324,22 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
       list.appendChild(line);
     }
     build.appendChild(list);
+  }
+
+  const cm = receiptModel(career);
+  if (cm) { // the dive's Clearance receipt (career design §5): every dive pays out
+    const s = step("clearance", () => playReelTick(1, cm.levelUp));
+    s.appendChild(el("div", "rp-h", "CLEARANCE RECEIPT"));
+    for (const r of cm.rows) { const row = el("div", "rp-row"); row.append(el("span", "", r.label), el("span", "rp-lead"), el("span", "", r.count, "min-width:34px;text-align:right"), el("span", "", String(r.points), "min-width:38px;text-align:right")); s.appendChild(row); }
+    const sum = el("div", "rp-row", null, "margin-top:2px;justify-content:flex-end;font-size:16px");
+    sum.appendChild(el("span", "rp-total", `+${cm.total}`, "border-top:2px solid #2A2340;min-width:60px;text-align:right"));
+    s.appendChild(sum);
+    const bar = el("div", "", null, "margin-top:4px;display:flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.06em");
+    const track = el("div", "", null, `flex:1;height:10px;border:2px solid #2A2340;--from:${(cm.bar.from * 100).toFixed(1)}%;--to:${(cm.bar.to * 100).toFixed(1)}%`);
+    track.appendChild(el("div", "rp-fill", null, `background:${INK.green}`));
+    bar.append(el("span", "rp-level", `CLEARANCE ${cm.bar.level}`), track, el("span", "", cm.bar.text));
+    s.appendChild(bar);
+    if (cm.stamp) s.appendChild(el("div", "rp-grant", cm.stamp, `margin:10px auto 6px;width:max-content;padding:1px 8px;border:3px solid ${INK.green};color:${INK.green};font-size:15px`));
   }
 
   const close = step("close");
