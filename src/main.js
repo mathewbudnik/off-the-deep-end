@@ -424,6 +424,9 @@ function showReport() {
     streakDays: streak(storage.history(), key), career: award, ...rankProps() });
 }
 
+let build = null;
+fetch("__build").then((r) => (r.ok ? r.json() : null)).then((b) => { if (b?.hash) { build = b; if (shown === "home") { shown = null; sync(); } } }).catch(() => {});
+
 function showLabHome() {
   const model = homeModel({ todayKey: key, history: storage.history(), profile: storage.getProfile(), result: game.result,
     anomaly: game.result?.anomaly ?? null, spent: game.state === "locked" || game.state === "result", now: new Date(), title: storage.getCareer().title });
@@ -433,6 +436,7 @@ function showLabHome() {
     weapon: game.day.weapon, printFile: printed,
     onDive: () => diveAsked(() => { labView = null; sync(); }),
     onOpenFile: () => { labView = "report"; sync(); },
+    build, // the local server's last commit, when it says (a static host does not)
     onStats: () => { labView = "stats"; sync(); },
     onCareer: () => { labView = "career"; sync(); },
     onNotebook: () => { labView = "archive"; sync(); },

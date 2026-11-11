@@ -55,3 +55,13 @@ test("rollover is detected from the day key, however late the tick lands (review
   assert.equal(dayRolledOver("2026-10-28", new Date("2026-10-29T04:00:25Z")), true); // a tick 25 s after midnight
   assert.equal(dayRolledOver("2026-10-28", new Date("2026-10-29T11:00:00Z")), true); // a phone woken in the morning
 });
+
+test("buildLine: the commit and its local time, or nothing without a build", async () => {
+  const { buildLine } = await import("../src/ui/home.js");
+  assert.equal(buildLine(null), null);
+  assert.equal(buildLine({}), null);
+  assert.equal(buildLine({ hash: "1849e98" }), "BUILD 1849e98");
+  const t = new Date(2026, 10, 10, 21, 5);
+  assert.equal(buildLine({ hash: "1849e98", time: t.toISOString() }), "BUILD 1849e98 · 10 NOV 21:05");
+  assert.equal(buildLine({ hash: "1849e98", time: "junk" }), "BUILD 1849e98");
+});

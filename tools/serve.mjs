@@ -5,6 +5,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -100,6 +101,14 @@ function saveCapture(req, res) {
 const server = http.createServer((req, res) => {
   if (req.method === "POST" && req.url.startsWith("/__capture")) { saveCapture(req, res); return; }
   const urlPath = req.url.split("?")[0];
+  // The build being served: the checkout's last commit, read on every request (the home screen's build stamp, src/ui/home.js).
+  if (urlPath === "/__build") {
+    let body = "{}";
+    try { const [hash, time] = execFileSync("git", ["log", "-1", "--format=%h|%cI"], { cwd: ROOT, encoding: "utf8" }).trim().split("|"); body = JSON.stringify({ hash, time }); } catch { /* not a git checkout: no stamp */ }
+    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" });
+    res.end(body);
+    return;
+  }
   let filePath = path.join(ROOT, urlPath === "/" ? "index.html" : urlPath);
 
   // Security check: ensure inside ROOT
