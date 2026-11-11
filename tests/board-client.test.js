@@ -226,3 +226,17 @@ test("player(name, day) is one player's row for the day, or null when none or of
   status = 0;
   assert.equal(await client.player("Mat", "2026-11-05"), null);
 });
+
+test("me and wear: authed calls for the career; null without an account, offline or when the server refuses", async () => {
+  const guest = createBoardClient({ base: BASE, fetch: fakeFetch(() => reply(200, {})), store: memStore() });
+  assert.equal(await guest.me(), null);
+  assert.equal(await guest.wear({ suit: "navy" }), null);
+  const { client, fetch } = await claimed((c) => (c.url === "/me" ? reply(200, { clearance: 550, title: "LAB TECH" })
+    : c.url === "/me/wear" && c.body.suit === "gold" ? reply(400, { error: "locked" }) : reply(200, { title: "LAB TECH", suit: c.body.suit })));
+  assert.deepEqual(await client.me(), { clearance: 550, title: "LAB TECH" });
+  assert.deepEqual(await client.wear({ suit: "hazard" }), { title: "LAB TECH", suit: "hazard" });
+  assert.equal(await client.wear({ suit: "gold" }), null);
+  const sent = fetch.calls.filter((c) => c.url.startsWith("/me"));
+  assert.deepEqual(sent.map((c) => [c.method, c.url]), [["GET", "/me"], ["POST", "/me/wear"], ["POST", "/me/wear"]]);
+  assert.ok(sent.every((c) => /^Bearer acc1\.[0-9a-f]{64}$/.test(c.headers.authorization)));
+});

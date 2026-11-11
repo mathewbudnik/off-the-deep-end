@@ -88,3 +88,20 @@ test("the screen: tapping a title or an issued suit calls its handler; locked su
   for (const f of FEATS) if (!["first-file", "regular"].includes(f.id)) assert.ok(!text.includes(f.title), f.title);
   assert.ok(text.includes("FEATS ON RECORD (2 of 19)"));
 });
+
+test("adoptCareer: a second device takes the server's larger total and feats; a smaller one changes nothing; junk is ignored", () => {
+  const fresh = createStorage(memory());
+  assert.equal(fresh.adoptCareer(null), false);
+  assert.equal(fresh.adoptCareer({ clearance: "lots" }), false);
+  assert.equal(fresh.adoptCareer({ clearance: 1800, feats: { "first-file": "2026-09-01", "not-a-feat": "2026-09-01" }, title: "ON FILE", suit: "navy", chosen: { title: "ON FILE", suit: "navy" } }), true);
+  const c = fresh.getCareer();
+  assert.deepEqual([c.total, c.level, c.title, c.suit], [1800, 10, "ON FILE", "navy"]);
+  assert.deepEqual(c.feats, { "first-file": "2026-09-01" });
+  const s = veteran(), before = s.getCareer();
+  s.setSuit("hazard");
+  assert.equal(s.adoptCareer({ clearance: 5, feats: { regular: "2026-08-01" }, title: "INTERN", suit: "mint", chosen: { title: null, suit: null } }), true);
+  const after = s.getCareer();
+  assert.equal(after.total, before.total, "the larger total stays");
+  assert.equal(after.feats.regular, "2026-08-01", "the earlier day is kept");
+  assert.deepEqual([after.title, after.suit], [before.title, "hazard"], "what this device already wears stays");
+});

@@ -86,7 +86,7 @@ test('the board orders by tier, killed, tiebreak, numbers positions, parses buil
   await seed(e, 'Low', { tier: 2, tiebreak: 10 });
   const rows = await (await get(e, `/days/${DAY}/board`)).json();
   assert.deepEqual(rows.map((r) => [r.position, r.username]), [[1, 'Fast'], [2, 'Slow'], [3, 'Dead'], [4, 'Low']]);
-  assert.deepEqual(rows[1], { position: 2, username: 'Slow', tier: 6, killed: true, timeAlive: -90, clearTime: 55, build: [1, 2] });
+  assert.deepEqual(rows[1], { position: 2, username: 'Slow', title: 'INTERN', suit: 'mint', tier: 6, killed: true, timeAlive: -90, clearTime: 55, build: [1, 2] });
   assert.deepEqual(rows[0].build, { a: 1 });
   assert.equal((await (await get(e, `/days/${DAY}/board?limit=2`)).json()).length, 2);
   assert.equal((await (await get(e, `/days/${DAY}/board?limit=0`)).json()).length, 1);
@@ -114,7 +114,7 @@ test('a player day returns that row with its position, or 404', async () => {
   const e = env(); await ten(e);
   const r = await get(e, `/players/PLAYER2/days/${DAY}`);
   assert.equal(r.status, 200);
-  assert.deepEqual(await r.json(), { position: 3, username: 'player2', tier: 8, killed: false, timeAlive: 100, clearTime: null, build: { a: 1 } });
+  assert.deepEqual(await r.json(), { position: 3, username: 'player2', title: 'INTERN', suit: 'mint', tier: 8, killed: false, timeAlive: 100, clearTime: null, build: { a: 1 } });
   assert.equal((await get(e, `/players/nobody/days/${DAY}`)).status, 404);
   assert.equal((await get(e, `/players/player2/days/2026-11-04`)).status, 404);
 });

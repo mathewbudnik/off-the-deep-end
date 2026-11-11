@@ -2,7 +2,7 @@
 // suit on the board can't be forged from local storage.
 //   awardRun(env, run, result)  after a finish that passed: adds the run's Clearance and first-earned feats to its account, once.
 //   revokeRun(env, runId)       when a run is rejected later (admin verdict): takes them back.
-//   GET /me                     the account's career: { username, clearance, level, into, need, title, suit, titles, suits, feats }
+//   GET /me                     the account's career: { username, clearance, level, into, need, title, suit, titles, suits, feats, chosen }
 //   POST /me/wear { title?, suit? }   wears an earned title / an issued suit; 400 for one the career hasn't unlocked.
 // Honesty is the board's own: every run passes the cheap checks (checks.js) and top runs are replayed. The fields only the client
 // knows (events won, dashes, hearts lost, reactions) are clamped here, not proven.
@@ -78,7 +78,8 @@ route('GET', '/me', async ({ request, env }) => {
   if (!acc) return json({ error: 'unauthorized' }, 401);
   const a = await careerRow(env, acc.id), feats = parse(a.feats, {});
   const u = unlocksFor(a.clearance ?? 0, feats, { title: a.title, suit: a.suit });
-  return { username: a.username, clearance: a.clearance ?? 0, level: u.level, into: u.into, need: u.need, title: u.title, suit: u.suit, titles: u.titles, suits: u.suits, feats };
+  return { username: a.username, clearance: a.clearance ?? 0, level: u.level, into: u.into, need: u.need, title: u.title, suit: u.suit, titles: u.titles, suits: u.suits, feats,
+    chosen: { title: a.title ?? null, suit: a.suit ?? null } }; // what the player picked (null: never picked, so the title follows the rank)
 });
 
 route('POST', '/me/wear', async ({ request, env }) => {

@@ -133,7 +133,7 @@ export function createStorage(backend) {
     const c = career();
     c.total = Math.max(c.total, remote.clearance);
     for (const [id, dayKey] of Object.entries(remote.feats ?? {})) if (featTitle(id) && (!c.feats[id] || dayKey < c.feats[id])) c.feats[id] = dayKey;
-    c.title ??= remote.title ?? undefined; c.suit ??= remote.suit ?? undefined;
+    c.title ??= remote.chosen?.title ?? undefined; c.suit ??= remote.chosen?.suit ?? undefined; // only what was picked: a default title must keep following the rank
     write("career", c);
     return true;
   }

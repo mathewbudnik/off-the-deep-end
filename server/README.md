@@ -17,6 +17,10 @@ sim code (`../../src/clock.js`, `rank.js`, ...) by relative path and wrangler bu
 
 Nothing here deploys; deploying is a separate step.
 
+**Career columns (2026-11-10).** `schema.sql` has them for a new database. On a database created before that date, run once, before deploying a Worker with `src/career.js`:
+
+    wrangler d1 execute daily-lab-board --remote --file migrations/2026-11-10-career.sql
+
 ## Going live (Mathew, once)
 
 `.github/workflows/promote-live.yml` moves `main` to `live`: at once when the sim is unchanged, at the ET rollover (with a Worker

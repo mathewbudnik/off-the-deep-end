@@ -8,8 +8,9 @@ export const BOARD_ORDER = 'r.tier DESC, r.killed DESC, r.tiebreak DESC, r.id'; 
 const invalid = () => json({ error: 'invalid' }, 400);
 
 const parseBuild = (s) => { try { return JSON.parse(s); } catch { return null; } };
+// title and suit are the career's, checked against its unlocks (career.js wornBy).
 const rowOf = (r, position) => ({
-  position, username: r.username, ...wornBy(r), // title and suit: the career's, checked against its unlocks (career.js) tier: r.tier, killed: !!r.killed, timeAlive: r.time_alive, clearTime: r.clear_time, build: parseBuild(r.build),
+  position, username: r.username, ...wornBy(r), tier: r.tier, killed: !!r.killed, timeAlive: r.time_alive, clearTime: r.clear_time, build: parseBuild(r.build),
 });
 
 // 1 + the number of counted runs on the day ranking strictly higher than (tier, killed, tiebreak).

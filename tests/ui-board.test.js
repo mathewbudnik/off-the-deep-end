@@ -193,3 +193,17 @@ test("a result reopened after a reload still gets the ranked line (the runId is 
   assert.equal(loadRunId(blocked, "d"), null);
   assert.equal(loadRunId(undefined, "d"), null);
 });
+
+test("a board row shows the worn title and a chip in the suit's colour; a row without them is the plain line", async (t) => {
+  withDom(t);
+  const { showBoard } = await import("../src/ui/board.js");
+  const { suitRamp } = await import("../src/suits.js");
+  const root = new El("main");
+  showBoard(root, { rows: [{ position: 1, username: "Ace", tier: 6, killed: true, timeAlive: 190, clearTime: 190, title: "STEADY HANDS", suit: "navy" },
+    { position: 2, username: "Old", tier: 3, killed: false, timeAlive: 80, clearTime: null }] });
+  const [first, second] = all(root).filter((e) => e.className === "bd-row");
+  assert.deepEqual(first.children.map((c) => c.className), ["bd-suit", "bd-who", "bd-title"]);
+  assert.equal(first.children[0].style.background, suitRamp("navy").main);
+  assert.match(first.textContent, /#1 Ace .*STEADY HANDS/);
+  assert.deepEqual(second.children.map((c) => c.className), ["bd-who"]);
+});
