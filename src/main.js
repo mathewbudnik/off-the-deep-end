@@ -414,7 +414,7 @@ function fileResult(result) {
   award = storage.awardDive(result); // history, discoveries and the dive's Clearance (career.js)
 }
 
-const transmit = () => shareCard(game.result, { subject: lab.getProfile().subject, table: rarity });
+const transmit = () => shareCard(game.result, { subject: lab.getProfile().subject, table: rarity, title: lab.getCareer().title });
 const toLab = () => { location.href = location.pathname + (sim ? "?sim" : ""); }; // leaves practice for the real lab
 
 function showReport() {

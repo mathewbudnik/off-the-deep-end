@@ -16,7 +16,7 @@ const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "
 const ROMAN = ["I", "II", "III", "IV", "V"];
 const INKC = "#1A1626", PAPERC = "#F2EFE6", RED = "#C0283E", GREEN = "#2F7A4E";
 
-export function cardModel(result, { subject, table = null }) {
+export function cardModel(result, { subject, table = null, title = null }) { // title: the worn career title, shown beside the subject number
   const st = result.stats ?? {};
   const [y, m, d] = result.key.split("-");
   const dive = String(result.dive ?? 0).padStart(3, "0");
@@ -27,7 +27,7 @@ export function cardModel(result, { subject, table = null }) {
   const ids = result.reactionIds ?? [];
   const els = [...new Set(result.build.map((id) => AUGMENT_ELEMENT_MAP[id]).filter((el) => el && el !== ELEMENTS.KINETIC))];
   return {
-    dive, date: `${Number(d)} ${MONTHS[Number(m) - 1]} ${y}`, subject,
+    dive, date: `${Number(d)} ${MONTHS[Number(m) - 1]} ${y}`, subject, who: title ? `SUBJECT ${subject} · ${title}` : `SUBJECT ${subject}`,
     cls: a ? `${a.name.toUpperCase()} ${ROMAN[a.cls - 1]}` : null, oneIn: a?.oneIn ?? null,
     serial: `SPEC-${dive}-${subject}${a ? "-" + ROMAN[a.cls - 1] : ""}`,
     stamp: result.cleared ? "NEUTRALISED" : "TERMINATED",
@@ -85,11 +85,11 @@ export function drawShareCard(ctx, m, { silhouette } = {}) {
   ctx.fillRect(L, 109, W, 2);
   let y = 136;
   if (m.cls) {
-    text(`SUBJECT ${m.subject} CLASSIFIED AS`, L, y, VT(21)); y += 44;
+    text(`${m.who} CLASSIFIED AS`, L, y, VT(21)); y += 44;
     text(m.cls, L, y, ST(46)); y += 26;
     text(`rarer than 1 in ${m.oneIn.toLocaleString("en-US")} subjects`, L, y, VT(23)); y += 16;
   } else {
-    text(`SUBJECT ${m.subject}`, L, y, VT(21)); y += 44;
+    text(m.who, L, y, VT(21)); y += 44;
     text(m.stamp === "NEUTRALISED" ? "SPECIMEN DOWN" : "ON FILE", L, y, ST(40)); y += 26;
   }
   // photo box with the silhouette edged in the build's colours, and the outcome stamp on the photo
@@ -165,8 +165,8 @@ export async function renderCardBlob(model) {
 
 // The image goes through the share sheet when the browser can share files, else the text version is shared or copied;
 // if even that fails, the image is downloaded.
-export async function shareCard(result, { subject, table = null, nav = globalThis.navigator, render = renderCardBlob, textShare = defaultShare } = {}) {
-  const model = cardModel(result, { subject, table });
+export async function shareCard(result, { subject, table = null, title = null, nav = globalThis.navigator, render = renderCardBlob, textShare = defaultShare } = {}) {
+  const model = cardModel(result, { subject, table, title });
   const text = shareText(result);
   let blob = null;
   try { blob = await render(model); } catch { blob = null; }

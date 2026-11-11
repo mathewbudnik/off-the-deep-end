@@ -1,0 +1,126 @@
+// Review gallery (review.html): each changed screen rendered by the game's own code on fixture data, so a slice can be
+// reviewed without playing to it. review.html lists every view; review.html?view=<id> renders one at phone size.
+// tools/review_shots.mjs screenshots each view with headless Chrome. Dev tool only: nothing in the game imports this.
+import { VIEWS } from "./review-views.mjs";
+import { loadAssets, applySuit, getSheet } from "../src/render/assets.js";
+import { createStorage } from "../src/storage.js";
+import { showResult } from "../src/ui/result.js";
+import { careerModel, showCareer } from "../src/ui/career.js";
+import { showBoard } from "../src/ui/board.js";
+import { showHome, homeModel } from "../src/ui/home.js";
+import { cardModel, drawShareCard } from "../src/ui/sharecard.js";
+import { SUITS, suitRamp, recolourPixels } from "../src/suits.js";
+import { ensureLabType } from "../src/ui/lab-type.css.js";
+
+const ui = document.getElementById("ui");
+const view = new URLSearchParams(location.search).get("view");
+const shot = new URLSearchParams(location.search).get("shot"); // one view in a phone-sized frame at 2x, for tools/review_shots.mjs
+const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; };
+const day = (n) => new Date(Date.UTC(2026, 11, n)).toISOString().slice(0, 10); // December 2026
+const BUILD = ["daisy-zapper", "pocket-boom", "rage-juice", "needle-nose", "frostbite-fang", "toxic-drool"];
+const death = (n, o = {}) => ({ key: day(n), dive: n, tierReached: 4, cleared: false, layersBroken: 0, cracked: [2, null, null], eventsWon: 1, build: BUILD.slice(0, 4), reactionIds: [], path: [],
+  stats: { kills: 96, time: 104, weapon: "pistol", levels: { "daisy-zapper": 2, "pocket-boom": 1, "rage-juice": 1, "needle-nose": 1 }, dashes: 14, heartsLost: 5 }, ...o });
+const clear = (n, o = {}) => ({ key: day(n), dive: n, tierReached: 6, cleared: true, clearTime: 203, layersBroken: 3, cracked: [2, 4, 6], eventsWon: 2, build: BUILD, reactionIds: ["pinball-blast"], reactions: ["PINBALL BLAST"], path: [],
+  stats: { kills: 214, time: 203, weapon: "pistol", levels: Object.fromEntries(BUILD.map((id) => [id, 2])), dashes: 22, heartsLost: 3 }, ...o });
+const profile = { subject: "4821", signature: null, onboarded: true, coached: true };
+
+const RENDER = {
+  "receipt-death"() {
+    const s = createStorage(memory());
+    for (let n = 1; n <= 3; n++) s.awardDive(death(n, { eventsWon: 0 }));
+    const r = death(4);
+    showResult(ui, r, { subject: "4821", career: s.awardDive(r), reveal: false, streakDays: 4, onBack() {} });
+  },
+  "receipt-levelup"() {
+    const s = createStorage(memory());
+    let n = 1;
+    while (s.getCareer().total < 330) s.awardDive(death(n++, { eventsWon: 0 }));
+    const r = clear(n);
+    showResult(ui, r, { subject: "4821", career: s.awardDive(r), reveal: false, streakDays: n, onBack() {} });
+    const sheet = document.querySelector(".rp-sheet"); // a long report scrolls: show the end, where the receipt is
+    if (sheet) sheet.scrollTop = sheet.scrollHeight;
+  },
+  "file-new"() {
+    const s = createStorage(memory());
+    showCareer(ui, careerModel(s.getCareer(), s.history(), "0007"), {});
+  },
+  async "file-veteran"() {
+    const s = createStorage(memory());
+    for (let n = 1; n <= 24; n++) s.awardDive(n % 5 === 0 ? death(n) : clear(n, n === 12 ? { stats: { ...clear(n).stats, dashes: 0 } } : {}));
+    s.setSuit("navy"); s.setTitle("STEADY HANDS");
+    await applySuit(suitRamp("navy"));
+    showCareer(ui, careerModel(s.getCareer(), s.history(), "4821"), {});
+  },
+  suits() {
+    const sh = getSheet("hero/hero_s0_stand") ?? getSheet("hero/hero_s0_idle"), art = sh?.art ?? sh?.img;
+    const grid = document.createElement("div");
+    grid.style.cssText = "position:fixed;inset:0;padding:18px 10px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px 6px;align-content:start;background:#15133A;font:11px ui-monospace,monospace;color:#F4F1E8;text-align:center";
+    for (const suit of SUITS) {
+      const cell = document.createElement("div"), c = document.createElement("canvas");
+      c.width = sh?.frameW ?? 64; c.height = sh?.frameH ?? 64;
+      c.style.cssText = "width:96px;height:96px;image-rendering:pixelated;background:#0B0A1F;border:1px solid #3A3570";
+      if (art) {
+        const g = c.getContext("2d");
+        g.drawImage(art, 0, 0, c.width, c.height, 0, 0, c.width, c.height);
+        const px = g.getImageData(0, 0, c.width, c.height);
+        recolourPixels(px.data, suit.ramp);
+        g.putImageData(px, 0, 0);
+      }
+      const label = document.createElement("div");
+      label.textContent = suit.name;
+      const lock = document.createElement("div");
+      lock.textContent = suit.feat ? "strain feat" : `Clearance ${suit.level}`;
+      lock.style.color = "#8A86A8";
+      cell.append(c, label, lock);
+      grid.appendChild(cell);
+    }
+    ui.appendChild(grid);
+  },
+  home() {
+    const history = Array.from({ length: 9 }, (_, i) => ({ key: day(i + 1), cleared: i % 2 === 0, tierReached: 5 }));
+    showHome(ui, homeModel({ todayKey: day(10), history, profile, now: new Date(Date.UTC(2026, 11, 10, 16)), title: "FIELD DIVER" }), { weapon: "pistol", todayKey: day(10), onCareer() {}, onDive() {}, onStats() {}, onNotebook() {} });
+  },
+  board() {
+    const row = (position, username, tier, timeAlive, title, suit, killed = tier >= 6) => ({ position, username, tier, killed, timeAlive, clearTime: killed ? timeAlive : null, title, suit });
+    showBoard(ui, { rows: [row(1, "Ace", 9, 301, "CHIEF OF THE DEEP", "gold"), row(2, "mara", 6, 188, "RUSH ORDER", "strain-vector"), row(3, "Deepwell", 6, 204, "SENIOR DIVER", "bone"),
+      row(4, "kit_", 6, 219, "STEADY HANDS", "navy"), row(5, "Brine", 5, 131, "FIELD DIVER", "hazard"), row(6, "newfish", 3, 82, "INTERN", "mint")],
+      mine: row(412, "Mat", 4, 104, "LAB TECH", "hazard"), onBack() {} });
+  },
+  async sharecard() {
+    ensureLabType(); // the card's fonts
+    await Promise.all(['26px "Allerta Stencil"', "20px VT323"].map((f) => document.fonts?.load(f).catch(() => null)));
+    const c = document.createElement("canvas");
+    c.width = 1080; c.height = 1350;
+    c.style.cssText = "position:fixed;left:0;top:60px;width:390px;height:487px";
+    const ctx = c.getContext("2d");
+    ctx.scale(2, 2);
+    const img = await new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = "assets/ui/scenes/silhouette.png"; });
+    drawShareCard(ctx, cardModel(clear(24), { subject: "4821", title: "FIELD DIVER" }), { silhouette: img });
+    ui.appendChild(c);
+  },
+};
+
+if (shot) {
+  const f = document.createElement("iframe");
+  f.src = `review.html?view=${encodeURIComponent(shot)}`;
+  f.style.cssText = "position:fixed;left:0;top:0;width:390px;height:844px;border:0;transform:scale(2);transform-origin:0 0";
+  document.body.style.overflow = "hidden";
+  ui.appendChild(f);
+} else if (!view) {
+  const index = document.createElement("div");
+  index.className = "rv-index";
+  for (const v of VIEWS) {
+    const card = document.createElement("div");
+    card.className = "rv-card";
+    card.innerHTML = `<h2></h2><p></p><div class="rv-frame"><iframe loading="lazy"></iframe></div><a>open at full size</a>`;
+    card.querySelector("h2").textContent = v.title;
+    card.querySelector("p").textContent = v.note;
+    card.querySelector("iframe").src = card.querySelector("a").href = `review.html?view=${v.id}`;
+    index.appendChild(card);
+  }
+  ui.appendChild(index);
+} else {
+  await loadAssets();
+  try { await RENDER[view]?.(); } catch (e) { ui.textContent = `review view "${view}" failed: ${e?.message ?? e}`; console.error(e); }
+  document.body.dataset.ready = "1";
+}
