@@ -8,7 +8,7 @@
 // A world cue (floor card, event card, clear breather: world.state "cue") keeps game.state at "fight"/"endless", so step keeps running it; only a finished clear cue (tierClear) moves the game to "reel".
 // The attempt is spent in release(), before the first fight. The run keeps the key it was created with.
 // result = { key, build: id[], tierReached, cleared, clearTime?, endless?: { tier, bosses }, reactions: name[], reactionIds: id[], layersBroken: 0..3, cracked: (depth|null)[3], firstPick: id|null, path: pickLog[], dive, eventsWon, stats: { kills, time, weapon, levels, dashes, heartsLost } }
-import { buildDay, diveNumber } from "./daily.js";
+import { buildDay, buildDraft, diveNumber } from "./daily.js";
 import { ALL_BOSS_LAYERS, bossForDay } from "./bosses.js";
 import { weaponForDay } from "./shots.js";
 import { FINAL_TIER } from "./waves.js";
@@ -18,7 +18,7 @@ import { REACTIONS } from "./reactions.js";
 import { createWorld, resumeEndless, startEndless, startTier, takePick, update } from "./world.js";
 
 const REWARD_HEAL = 2; // hearts
-export const REROLLS = 2; // reel rerolls per run (League Arena style: a reroll stays in the reel's rarity)
+export const REROLLS = 2; // rerolls per run, one pool for the opening draft, the reels and endless rewards (League Arena style: a reel reroll stays in the reel's rarity)
 export const PICK_GRACE = 1.5; // seconds of i-frames after a mid-fight pick, so the diver is not hit before reorienting
 export const DEATH_SECONDS = 2; // the death plays out (flash, sink, then the TERMINATED stamp at hero.js DEATH_STAMP_AT) before the autopsy
 
@@ -95,14 +95,26 @@ export function createGame(key, storage, { rngSeed, firstMeet: meet } = {}) {
     game.state = game.resumeState;
   };
 
-  // Spends a reroll on the open reel: new seeded cards in the same tier, never the ones just shown.
-  // Returns false (and spends nothing) outside a reel, with none left, or when the tier has nothing else to offer.
+  // Spends a reroll on the open opening draft, reel or endless reward: new seeded cards, never the ones just shown (a reel stays in its tier).
+  // Returns false (and spends nothing) anywhere else, with none left, or when there is nothing else to offer.
+  // reelRoll counts the rerolls on the open offer; it starts at 0 for the draft and is reset when a reel or a reward opens.
   game.reroll = () => {
-    if (game.state !== "reel" || game.rerolls <= 0) return false;
-    const w = game.world, next = reelOffers(game.day, w.picks, w.tier, game.owned, game.reelRoll + 1, game.reelOffers);
-    if (!next.length) return false;
-    game.rerolls--; game.reelRoll++;
-    game.reelOffers = next;
+    if (game.rerolls <= 0) return false;
+    const w = game.world, roll = game.reelRoll + 1;
+    if (game.state === "lab") {
+      const next = buildDraft(key, roll, game.day.draft);
+      if (next.every((id, i) => id === game.day.draft[i])) return false;
+      game.day.draft = next;
+    } else if (game.state === "reel") {
+      const next = reelOffers(game.day, w.picks, w.tier, game.owned, roll, game.reelOffers);
+      if (!next.length) return false;
+      game.reelOffers = next;
+    } else if (game.state === "reward") {
+      const next = rewardOffers(game.day, w.picks, "e" + w.bossesBeaten, game.owned, roll, game.rewardOffers);
+      if (!next.length) return false;
+      game.rewardOffers = next;
+    } else return false;
+    game.rerolls--; game.reelRoll = roll;
     return true;
   };
 
@@ -118,7 +130,7 @@ export function createGame(key, storage, { rngSeed, firstMeet: meet } = {}) {
     if (game.state !== "finalChoice") return;
     const w = game.world;
     if (!go) finish(true);
-    else if (w.endless) { game.rewardOffers = rewardOffers(game.day, w.picks, "e" + w.bossesBeaten, game.owned); game.state = "reward"; }
+    else if (w.endless) { game.reelRoll = 0; game.rewardOffers = rewardOffers(game.day, w.picks, "e" + w.bossesBeaten, game.owned); game.state = "reward"; }
     else { startEndless(w); game.state = "endless"; }
   };
 

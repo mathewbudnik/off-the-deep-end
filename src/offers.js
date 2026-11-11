@@ -116,7 +116,8 @@ export function podOffers(day, picks, tier, podIndex, owned) {
 }
 
 // Endless boss reward `k` (last-floor weights).
-export function rewardOffers(day, picks, k, owned) {
-  const rng = rngFor(day.seedKey, "reward" + k + "|" + picks);
-  return build(rng, weightsFor(4), owned);
+// A reroll (roll 1, 2, ...) redraws from its own seed without the `skip` cards just shown.
+export function rewardOffers(day, picks, k, owned, roll = 0, skip = []) {
+  const rng = rngFor(day.seedKey, "reward" + k + "|" + picks + (roll ? "|r" + roll : ""));
+  return build(rng, weightsFor(4), owned, null, null, skip);
 }

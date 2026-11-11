@@ -142,3 +142,25 @@ test("an endless run's encoded log stays under its size ceiling", () => {
   console.log(`encoded endless log: ${bytes} bytes, ${endless.log.entries.length} entries, ${(endless.game.world.runTime).toFixed(0)} s`);
   assert.ok(bytes < CEILING, `${bytes} >= ${CEILING}`);
 });
+
+// A flush on the opening draft (one reroll pool per run, 2026-11-10) is logged between dive and release and replays to the same run.
+test("a run that rerolls its opening draft replays to the same result", () => {
+  const key = "2026-10-05";
+  const game = createGame(key, createStorage());
+  const rec = recordGame(game, { simVersion: "test" });
+  game.dive();
+  assert.equal(game.reroll(), true);
+  game.release(game.day.draft[2]);
+  for (let i = 0; i < 4000 && game.state !== "result"; i++) {
+    if (game.state === "reel") game.takeReel(game.reelOffers[0]);
+    else if (game.state === "pick") game.takePick(game.world.pendingPick.offers[0] ?? null);
+    else if (game.state === "finalChoice") game.chooseEndless(false);
+    else game.step(1 / 20, { mx: 1, my: 0, dash: false });
+  }
+  const log = rec.log();
+  assert.deepEqual(log.entries.slice(0, 3).map((e) => e.slice(0, 2)), [["a", "dive"], ["a", "reroll"], ["a", "release"]]);
+  const r = replayLog(log);
+  assert.deepEqual(r.game.day.draft, game.day.draft);
+  assert.deepEqual(r.game.world.picks, game.world.picks);
+  assert.deepEqual(r.result, game.result);
+});

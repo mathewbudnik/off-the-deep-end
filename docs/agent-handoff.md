@@ -1126,3 +1126,11 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - Deployed by hand (server/README.md "Playtest deploy"): the game at https://daily-lab.pages.dev, the board Worker at https://daily-lab-board.dailylab.workers.dev, D1 `daily-lab-board`. `BOARD_URL` is set; `tools/stage_pages.mjs` packs the game for Pages. The promote workflow is still off (`BOARD_LIVE` unset).
 - Board views (`docs/2026-11-10-board-views-design.md`): `GET /board/all-time`, `GET /players/:name/best`; `src/ui/board.js` tabs and `mineModel`; review views `board-alltime`, `board-mine`.
 - `endless still ends` is still the one red test on main (not from this work).
+
+### 2026-11-10 · Claude · Dash cooldown bar under the diver
+- `src/render/draw.js` `dashMeter` / `drawDashMeter`: a thin mint bar under the diver's feet fills over `stats.dashCd` while `world.dashT > 0` and is gone once the dash is ready (Enter the Gungeon's reload bar). Drawing only; SIM_VERSION unchanged. Tests: `tests/dash-meter.test.js`. Seen in the browser at phone size; no review view (the gallery has no fight screens yet).
+
+### 2026-11-10 · Claude · FLUSH works on the opening draft and rewards: one seeded reroll pool per run (SIM_VERSION 7d3c9d2fb17d)
+- Bug (Mathew): pulling FLUSH on the opening draft (and endless rewards) spent a flush and redrew nothing. Cause: `dispensary.js` gave every non-pod screen 2 flushes (`opts.refills ?? 2`), but only the reel passed a `reroll`.
+- Fix: `game.reroll()` also works in `lab` (the draft, `daily.js` `buildDraft(key, roll, skip)`) and `reward` (`offers.js` `rewardOffers(..., roll, skip)`), spending from the same `REROLLS` (2 per run). Seeded on their own labels (`draft|r1`, `reward…|r1`); the unrerolled draft is unchanged. The dispensary shows no flush without a reroll and refunds a refused one. Replays: the `reroll` action was already logged; `tests/runlog.test.js` covers a draft reroll.
+- Live board: the Worker must be redeployed with the new SIM_VERSION together with the Pages deploy (server/README.md "Playtest deploy").

@@ -299,6 +299,8 @@ function sync() {
     screen = showDispensary(ui, {
       offers: game.day.draft,
       kind: "starter",
+      refills: game.rerolls, // one pool of rerolls per run: a flush here leaves fewer for the reels (game.js REROLLS)
+      reroll: () => (game.reroll() ? game.day.draft : null),
       depth: 1,
       rng,
       memory: doseMemory,
@@ -332,7 +334,7 @@ function sync() {
       layers: metBoss(),
       gun: game.world?.weapon ?? game.day.weapon,
       refills: game.rerolls,
-      reroll: () => { game.reroll(); return game.reelOffers.map((id) => reelCard(game.day, game.world.tier, id)); },
+      reroll: () => (game.reroll() ? game.reelOffers.map((id) => reelCard(game.day, game.world.tier, id)) : null),
       audio: dAudio,
       audioCtx: dCtx,
       buzz: doseBuzz,
@@ -376,6 +378,8 @@ function sync() {
     screen = showDispensary(ui, {
       offers: game.rewardOffers,
       kind: "reward",
+      refills: game.rerolls,
+      reroll: () => (game.reroll() ? game.rewardOffers : null),
       depth: game.world?.tier ?? FINAL_TIER,
       rng,
       memory: doseMemory,

@@ -424,3 +424,39 @@ test("reel rerolls: REROLLS per run, each one redraws in tier, none left means n
   assert.equal(g.state, "fight");
   assert.equal(g.reroll(), false, "no reroll outside a reel");
 });
+
+// One pool of REROLLS per run (Mathew 2026-11-10: the FLUSH on the opening draft and on rewards spent a flush and redrew nothing).
+test("a reroll on the opening draft redraws it, seeded, and spends from the run's pool", async () => {
+  const { REROLLS } = await import("../src/game.js");
+  const { DRAFT_BRANCHES } = await import("../src/daily.js");
+  const { counterIds } = await import("../src/offers.js");
+  const a = createGame(KEY, createStorage()), b = createGame(KEY, createStorage());
+  a.dive(); b.dive();
+  const first = [...a.day.draft];
+  assert.equal(a.reroll(), true);
+  assert.equal(a.rerolls, REROLLS - 1);
+  assert.equal(a.state, "lab");
+  assert.notDeepEqual(a.day.draft, first);
+  a.day.draft.forEach((id, i) => assert.ok(DRAFT_BRANCHES[i].includes(id) || (i === 0 && counterIds(KEY, 0).has(id)), `${id} in branch ${i}`));
+  assert.ok(a.day.draft.some((id) => counterIds(KEY, 0).has(id)), "still holds a counter for the first layer");
+  assert.equal(b.reroll(), true);
+  assert.deepEqual(b.day.draft, a.day.draft, "seeded: the same day and the same flush give the same cards");
+  a.release(a.day.draft[1]);
+  assert.equal(a.world.picks[0], a.day.draft[1]);
+  playTo(a, "reel");
+  assert.equal(a.rerolls, REROLLS - 1, "the reels see what is left");
+});
+
+test("a reroll on an endless reward redraws it, seeded, without the cards just shown", () => {
+  const g = started();
+  playToEndlessBossClear(g);
+  g.chooseEndless(true);
+  assert.equal(g.state, "reward");
+  const before = [...g.rewardOffers], left = g.rerolls;
+  assert.equal(g.reroll(), true);
+  assert.equal(g.rerolls, left - 1);
+  assert.equal(g.state, "reward");
+  for (const id of g.rewardOffers) assert.ok(!before.includes(id), id);
+  g.takeReward(g.rewardOffers[0]);
+  assert.equal(g.state, "endless");
+});

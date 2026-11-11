@@ -35,12 +35,14 @@ export function weightsFor(i) {
 }
 
 // The opening draft; if it has no counter for boss layer 0, the element card becomes a seeded counter (common ones first).
-function buildDraft(key) {
-  const rng = rngFor(key, "draft");
-  const draft = DRAFT_BRANCHES.map((branch) => pick(rng, branch));
+// A reroll (roll 1, 2, ...) redraws from its own seed without the `skip` cards just shown, where a branch has others to give.
+export function buildDraft(key, roll = 0, skip = []) {
+  const rng = rngFor(key, roll ? "draft|r" + roll : "draft");
+  const fresh = (ids) => { const left = ids.filter((id) => !skip.includes(id)); return left.length ? left : ids; };
+  const draft = DRAFT_BRANCHES.map((branch) => pick(rng, fresh(branch)));
   const counters = counterIds(key, 0);
   if (!draft.some((id) => counters.has(id))) {
-    const all = [...DRAFT_BRANCHES[0], ...counters].filter((id) => counters.has(id) && offerable(id, new Map())); // never a payoff before its starter
+    const all = fresh([...DRAFT_BRANCHES[0], ...counters].filter((id) => counters.has(id) && offerable(id, new Map()))); // never a payoff before its starter
     const commons = all.filter((id) => getAugment(id).tier === "common");
     draft[0] = pick(rng, commons.length ? commons : all);
   }

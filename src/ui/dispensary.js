@@ -40,7 +40,7 @@ export function showDispensary(root, opts, onPick) {
   const mem = opts.memory ?? createDoseMemory();
   const pod = kind === "pod", pace = dispensePace({ kind, depth }), P = PACES[pace];
   const band = doseBand(depth), health = stationHealth(depth);
-  const refillsMax = pod ? 0 : opts.refills ?? 2;
+  const refillsMax = pod || !opts.reroll ? 0 : opts.refills ?? 2; // no reroll to call: no flush lights, the cover stays shut
   let lastClickedItem = -1, lastClickTime = 0;
   let holdingInspect = false, holdingItemIndex = -1;
   let offers, tier, cls, plan, carriers, canHurry;
@@ -235,7 +235,7 @@ export function showDispensary(root, opts, onPick) {
   function finishFlush() {
     flushing = null;
     const list = opts.reroll?.();
-    if (!list) return;
+    if (!list) { refills++; return; } // refused (nothing else to offer): the flush is given back, never eaten
     load(list);
     pressure = 0; cracked = 0; lightTier = null; containerTier = plan.startTier; shards = []; sparks = []; ring = null;
     handle = 0; locked = false; idleSaid = false; lastInput = performance.now();
