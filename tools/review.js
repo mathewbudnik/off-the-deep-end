@@ -16,6 +16,8 @@ import { buildModel } from "../src/pause.js";
 import { shutter, SHUTTER_MS } from "../src/ui/fx.js";
 import { showSettings } from "../src/ui/settings.js";
 import { showIntake } from "../src/ui/intake.js";
+import { showBriefing } from "../src/ui/briefing.js";
+import { buildDay } from "../src/daily.js";
 import { DEFAULTS as SETTINGS } from "../src/settings.js";
 
 const ui = document.getElementById("ui");
@@ -190,6 +192,10 @@ const RENDER = {
       svg.dispatchEvent(new PointerEvent("pointerdown", at(14, 62)));
       for (const [x, y] of [[40, 30], [62, 66], [88, 24], [112, 58], [140, 34], [168, 62], [196, 40], [226, 52]]) svg.dispatchEvent(new PointerEvent("pointermove", at(x, y)));
     }, 200);
+  },
+  "briefing-dossier"() {
+    const rows = [{ position: 1, username: "Ace", tier: 9 }, { position: 2, username: "maraschino", tier: 6 }, { position: 3, username: "Deepwell", tier: 5 }];
+    showBriefing(ui, buildDay(day(10)), () => {}, { streakDays: 5, boardTop: Promise.resolve(rows) });
   },
   "shutter-midframe"() {
     const history = Array.from({ length: 9 }, (_, i) => ({ key: day(i + 1), cleared: i % 2 === 0, tierReached: 5 }));

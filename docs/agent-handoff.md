@@ -1223,3 +1223,10 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
   - Read-only (how to?) and reduced motion: no `INTAKE_MOTION` class, every line already ticked, ENTER straight through.
 - Tests: three new tests in `tests/intake.test.js`. Review views: `intake-ticking` (plays live), `intake-signed`.
 
+### 2026-11-11 · Claude · Polish P8: the briefing as a dossier (docs/2026-11-11-polish-audit.md)
+- `briefing.js` now draws a paper dossier on the desk scene (`createScene`, desk art and clip) instead of the terminal card:
+  - the dive, the subject facing the "?" specimen under a CLASSIFIED stamp, the strain name, the three "?" layer slots, the reel pips, and the gun card pinned on with a red pin;
+  - new options: `streakDays` (main passes the streak this dive makes), `boardTop` (today's top three, board on, ranked daily only) and `onOpen` (main plays the stamp);
+  - the first-dive SPECIMEN FILE fold, the class names the tests read, and "nothing gives the answer" are unchanged. No type under 11 px.
+- Tests: `tests/briefing.test.js` (text order updated for the dossier header and stamp; two new tests). Review view: `briefing-dossier`.
+

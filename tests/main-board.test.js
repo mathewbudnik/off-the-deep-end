@@ -99,7 +99,8 @@ async function boot(t, { boardUrl = "https://board.test", client = stubClient(),
       if (wait) await new Promise((r) => setTimeout(r, wait));
       await settle();
       if (reloads.length) return;
-      ui.children.at(-1).children.at(-1).dispatchEvent(new Event("click"));
+      const find = (el) => (el.className === "bf-go" ? el : (el.children ?? []).map(find).find(Boolean));
+      find(ui.children.at(-1)).dispatchEvent(new Event("click")); // the briefing dossier's DIVE (polish P8)
       state.release(new Map());
     },
   };

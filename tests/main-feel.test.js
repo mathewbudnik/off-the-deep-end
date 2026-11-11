@@ -94,8 +94,8 @@ async function boot(t, sim = false) {
   } finally { hooks.deregister(); }
   const home = ui.children.at(-1); // the lab home: its DIVE button opens the briefing
   home.children.find((c) => c.className === "lab-stage").children.find((c) => c.textContent === "DIVE").dispatchEvent(new Event("click"));
-  const box = ui.children.at(-1); // the briefing placeholder: tapping its button dives into the lab
-  box.children.at(-1).dispatchEvent(new Event("click"));
+  const find = (el) => (el.className === "bf-go" ? el : (el.children ?? []).map(find).find(Boolean));
+  find(ui.children.at(-1)).dispatchEvent(new Event("click")); // the briefing dossier's DIVE (polish P8) dives into the lab
   state.release(new Map()); skipCue(state.game.world); // Normal lab release starts the actual RAF loop.
   return {
     game: state.game, input, musicUpdates, renders, sounds, motion,
