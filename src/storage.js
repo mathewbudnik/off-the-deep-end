@@ -2,8 +2,7 @@ import { bossForDay } from "./bosses.js";
 import { hash, mulberry } from "./rng.js";
 import { clearanceFor, levelFor } from "./career.js";
 import { streak } from "./journey.js";
-import { RANK_TITLES, featsFor, featTitle, rankTitle } from "./feats.js";
-import { SUITS, getSuit, suitUnlocked } from "./suits.js";
+import { featsFor, featTitle, rankTitle, unlocksFor } from "./feats.js";
 
 // Attempt storage: one attempt per day. Backed by a localStorage-like object, falling back to memory
 // whenever the backend is missing or throws (private mode, blocked storage, quota).
@@ -123,12 +122,20 @@ export function createStorage(backend) {
   function getCareer() {
     const c = career();
     if (!c.backfilled || !c.featsBackfilled) write("career", backfillFeats(backfill(c, null), null));
-    const lv = levelFor(c.total);
-    const suit = c.suit && suitUnlocked(getSuit(c.suit), lv.level, c.feats) ? getSuit(c.suit).id : "mint"; // a suit lost with its feat (playtest reset) falls back
-    // Titles that can be worn: every rank title reached, then every feat title earned. The worn one defaults to the current rank title.
-    const titles = [...RANK_TITLES.filter(([at]) => lv.level >= at).map(([, t]) => t), ...Object.keys(c.feats).map(featTitle).filter(Boolean)];
-    return { total: c.total, ...lv, rankTitle: rankTitle(lv.level), feats: { ...c.feats }, suit, suits: SUITS.filter((s) => suitUnlocked(s, lv.level, c.feats)).map((s) => s.id),
-      titles, title: titles.includes(c.title) ? c.title : rankTitle(lv.level) };
+    // A title or suit lost with its feat (a playtest reset) falls back to the rank title and mint (feats.js unlocksFor).
+    return { total: c.total, feats: { ...c.feats }, ...unlocksFor(c.total, c.feats, c) };
+  }
+  // A career from the board server (GET /me), for a second device: the larger total wins, feats are merged (the earlier day kept),
+  // and the server's worn title and suit are adopted where this device has none. The board itself only ever shows the server's.
+  function adoptCareer(remote) {
+    if (!remote || !Number.isFinite(remote.clearance)) return false;
+    getCareer(); // backfill first
+    const c = career();
+    c.total = Math.max(c.total, remote.clearance);
+    for (const [id, dayKey] of Object.entries(remote.feats ?? {})) if (featTitle(id) && (!c.feats[id] || dayKey < c.feats[id])) c.feats[id] = dayKey;
+    c.title ??= remote.title ?? undefined; c.suit ??= remote.suit ?? undefined;
+    write("career", c);
+    return true;
   }
   // Wears a title the career has earned; false (and nothing changes) otherwise.
   function setTitle(text) {
@@ -164,6 +171,7 @@ export function createStorage(backend) {
     getCareer,
     setSuit,
     setTitle,
+    adoptCareer,
     hintSeen,
     markHint,
     getAttempt: read,

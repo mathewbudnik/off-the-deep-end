@@ -8,6 +8,7 @@
 //        verified or rejected has its chunks deleted (nothing replays it again); a review run keeps them.
 //   POST /admin/days/:day/close   started runs (no finish) become abandoned, ranked at their last checkpoint; the day is marked closed;
 //        then the chunks of every run outside the day's top 200 are deleted (only top runs are ever replayed).
+import { revokeRun } from './career.js';
 import { route, json } from './router.js';
 import { COUNTED, BOARD_ORDER } from './board.js';
 import { gunzip } from './chunks.js';
@@ -68,6 +69,7 @@ route('POST', '/admin/runs/:id/verdict', admin(async ({ request, env, params }) 
   const stmts = [env.DB.prepare('UPDATE runs SET status = ?, reason = ? WHERE id = ?').bind(status, reason, params.id)];
   if (status !== 'review') stmts.push(env.DB.prepare('DELETE FROM run_chunks WHERE run_id = ?').bind(params.id));
   await env.DB.batch(stmts);
+  if (status === 'rejected') await revokeRun(env, params.id);  // a rejected run pays nothing (career.js)
   return { status };
 }));
 

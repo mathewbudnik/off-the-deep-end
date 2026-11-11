@@ -2,6 +2,7 @@
 //   rankLine({ ranked, rank, verdict }) -> string       topLine(top) -> "#1 name · 6/6 · 5:00"
 //   resultRankLine(client, result, runId) -> Promise<{ text, top, guest } | null>   (null: nothing to say, no call made without a client)
 //   showBoard(root, { rows, mine, failed, onSearch, onPlayer, onBack }) -> { set({ rows, mine, failed }), destroy }
+import { suitRamp } from "../suits.js";
 import { depthOf } from "../depth.js";
 import { rankOfResult } from "../rank.js";
 import { ensureStyle, formatTime, h } from "./lab.js";
@@ -15,6 +16,14 @@ export function rankLine({ ranked, rank, verdict = null }) {
 }
 
 export const topLine = (top) => (top ? `#1 ${top.username} · ${depthOf(top.tier)} · ${formatTime(top.timeAlive)}` : "");
+// A board row: the suit's colour as a chip, the placing, and the worn title after it (career). rowText is the plain line.
+function rowEl(r, cls = "bd-row") {
+  const e = h("div", cls);
+  if (r.suit) { const chip = h("span", "bd-suit"); chip.style.background = suitRamp(r.suit).main; chip.setAttribute("aria-hidden", "true"); e.appendChild(chip); }
+  e.appendChild(h("span", "bd-who", rowText(r)));
+  if (r.title) e.appendChild(h("span", "bd-title", r.title));
+  return e;
+}
 const rowText = (r) => `#${r.position} ${r.username} · ${depthOf(r.tier)} · ${formatTime(r.timeAlive)}`;
 
 // The result screen's line. A guest (no account) sees what the run would have placed; a player whose run was ranked (runId) sees the
@@ -37,6 +46,8 @@ const CSS = `
 .bd-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:3px}
 .bd-row{font-size:18px;padding:5px 8px;background:var(--panel);border-left:4px solid var(--common);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bd-row.mine{border-left-color:var(--accent);color:var(--accent)}
+.bd-suit{display:inline-block;width:10px;height:14px;margin-right:6px;vertical-align:-1px;border:1px solid #07060F}
+.bd-title{margin-left:8px;font-size:12px;letter-spacing:.08em;color:var(--dim)}
 .bd-q{box-sizing:border-box;width:100%;min-height:44px;padding:0 10px;font:inherit;color:var(--fg);background:var(--panel);border:3px solid var(--common);border-radius:0;-webkit-text-stroke:0;text-shadow:none;user-select:text;-webkit-user-select:text}
 .bd-names{display:flex;flex-wrap:wrap;gap:6px}
 .bd-names .dl-btn{min-height:44px;padding:0 12px;font-size:18px}
@@ -76,7 +87,7 @@ export function showBoard(root, { rows, mine = null, failed = false, onSearch, o
         const row = await onPlayer?.(n).catch(() => null);
         if (gone) return;
         found.className = row ? "bd-row" : "bd-note";
-        found.textContent = row ? rowText(row) : `${n}: no run today`;
+        found.textContent = row ? `${rowText(row)}${row.title ? " · " + row.title : ""}` : `${n}: no run today`;
       });
       return b;
     }));
@@ -87,8 +98,8 @@ export function showBoard(root, { rows, mine = null, failed = false, onSearch, o
   function set({ rows, mine = null, failed = false }) {
     if (!rows) list.replaceChildren(h("div", "bd-note", failed ? "board unavailable" : "loading"));
     else if (!rows.length) list.replaceChildren(h("div", "bd-note", "no runs yet today"));
-    else list.replaceChildren(...rows.map((r) => h("div", "bd-row", rowText(r))));
-    pinned.replaceChildren(...(mine ? [h("div", "bd-row mine", rowText(mine))] : []));
+    else list.replaceChildren(...rows.map((r) => rowEl(r)));
+    pinned.replaceChildren(...(mine ? [rowEl(mine, "bd-row mine")] : []));
   }
   set({ rows, mine, failed });
   return { set, destroy: () => { gone = true; page.remove(); } };

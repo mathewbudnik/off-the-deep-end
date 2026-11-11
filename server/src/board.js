@@ -1,6 +1,7 @@
 // Board reads: rank for a finished score, the day's board, player search and a player's day. All of them leave out rejected runs
 // (which keep their claimed rank columns) and started runs with no checkpoint yet (tier NULL). Rank order is tier, killed, tiebreak, higher first.
 import { route, json } from './router.js';
+import { wornBy } from './career.js';
 
 export const COUNTED = "r.status <> 'rejected' AND r.tier IS NOT NULL";
 export const BOARD_ORDER = 'r.tier DESC, r.killed DESC, r.tiebreak DESC, r.id';  // the board's row order (admin.js lists the top runs the same way)
@@ -8,7 +9,7 @@ const invalid = () => json({ error: 'invalid' }, 400);
 
 const parseBuild = (s) => { try { return JSON.parse(s); } catch { return null; } };
 const rowOf = (r, position) => ({
-  position, username: r.username, tier: r.tier, killed: !!r.killed, timeAlive: r.time_alive, clearTime: r.clear_time, build: parseBuild(r.build),
+  position, username: r.username, ...wornBy(r), // title and suit: the career's, checked against its unlocks (career.js) tier: r.tier, killed: !!r.killed, timeAlive: r.time_alive, clearTime: r.clear_time, build: parseBuild(r.build),
 });
 
 // 1 + the number of counted runs on the day ranking strictly higher than (tier, killed, tiebreak).
@@ -38,7 +39,7 @@ route('GET', '/days/:day/board', async ({ env, params, url }) => {
   const raw = Number(url.searchParams.get('limit'));
   const limit = url.searchParams.get('limit') === null || !Number.isFinite(raw) ? 50 : Math.min(100, Math.max(1, Math.trunc(raw)));
   const { results } = await env.DB.prepare(
-    `SELECT a.username, r.tier, r.killed, r.tiebreak, r.time_alive, r.clear_time, r.build FROM runs r JOIN accounts a ON a.id = r.account_id
+    `SELECT a.username, a.clearance, a.feats, a.title, a.suit, r.tier, r.killed, r.tiebreak, r.time_alive, r.clear_time, r.build FROM runs r JOIN accounts a ON a.id = r.account_id
      WHERE r.day = ? AND ${COUNTED} ORDER BY ${BOARD_ORDER} LIMIT ?`).bind(params.day, limit).all();
   // Competition ranking, matching /rank: rows are sorted best first, so a row's position is 1 + the rows before it unless it ties the previous row.
   let pos = 0, prev = null;
@@ -60,7 +61,7 @@ route('GET', '/players', async ({ env, url }) => {
 
 route('GET', '/players/:name/days/:day', async ({ env, params }) => {
   const r = await env.DB.prepare(
-    `SELECT a.username, r.tier, r.killed, r.tiebreak, r.time_alive, r.clear_time, r.build FROM runs r JOIN accounts a ON a.id = r.account_id
+    `SELECT a.username, a.clearance, a.feats, a.title, a.suit, r.tier, r.killed, r.tiebreak, r.time_alive, r.clear_time, r.build FROM runs r JOIN accounts a ON a.id = r.account_id
      WHERE a.username_lc = ? AND r.day = ? AND ${COUNTED}`).bind(params.name.toLowerCase(), params.day).first();
   if (!r) return json({ error: 'not_found' }, 404);
   return rowOf(r, await positionOf(env, params.day, r.tier, r.killed, r.tiebreak));

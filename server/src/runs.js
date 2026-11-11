@@ -18,6 +18,7 @@ import { getAugment } from '../../src/augments.js';
 import { boardDayKey } from '../../src/clock.js';
 import { decodeLog } from '../../src/runlog.js';
 import { rankOf, rankOfResult } from '../../src/rank.js';
+import { awardRun } from './career.js';
 
 route('POST', '/runs/start', async ({ request, env, now }) => {
   if (!env.SIM_VERSION) return json({ error: 'unavailable' }, 503);  // unset until the promote workflow runs
@@ -156,5 +157,6 @@ route('POST', '/runs/:id/finish', async (ctx) => {
   const done = had === 'same' ? await update.run() : await storeWith(env, o, update);
   if (!done) return await storedChunk(env, run.id, body.seq, bytes) === 'same' ? json({ error: 'closed' }, 409) : conflict();  // a concurrent post took the seq
   if (done.meta.changes === 0) return json({ error: 'closed' }, 409);  // a concurrent finish won
+  if (verdict.ok) await awardRun(env, run, result);  // the career: Clearance and feats for a passed run (career.js)
   return verdictOf(status, verdict.reason);
 });

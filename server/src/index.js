@@ -5,6 +5,7 @@ import './accounts.js';
 import './runs.js';
 import './board.js';
 import './admin.js';
+import './career.js';
 
 export { handle };
 export default { fetch: (request, env) => handle(request, env) };

@@ -9,6 +9,8 @@ import { AUGMENT_ELEMENT_MAP, ELEMENTS } from "./elements.js";
 import { streak } from "./journey.js";
 import { REACTIONS } from "./reactions.js";
 import { WEAPON_IDS } from "./shots.js";
+import { levelFor } from "./career.js";
+import { SUITS, getSuit, suitUnlocked } from "./suits.js";
 
 export const RANK_TITLES = [[1, "INTERN"], [5, "LAB TECH"], [10, "FIELD DIVER"], [20, "SENIOR DIVER"], [35, "CONTAINMENT LEAD"], [50, "CHIEF OF THE DEEP"]];
 export const rankTitle = (level) => RANK_TITLES.findLast(([at]) => level >= at)[1];
@@ -51,3 +53,13 @@ export const featsFor = (result, history = [], discoveries = []) => FEATS.filter
 
 // earned: { featId: dayKey }.
 export const featBoard = (earned = {}) => FEATS.map((f) => (earned[f.id] ? { earned: true, id: f.id, title: f.title, day: earned[f.id] } : { earned: false, title: "?" }));
+
+// What a career of `total` Clearance and `feats` ({ featId: dayKey }) may wear, shared by the client (storage.js) and the board server:
+// the level, every rank title reached then every feat title earned, the suits issued, and the worn title and suit
+// (`title` / `suit` as asked for when earned, else the current rank title and mint).
+export function unlocksFor(total, feats = {}, { title = null, suit = null } = {}) {
+  const lv = levelFor(total);
+  const titles = [...RANK_TITLES.filter(([at]) => lv.level >= at).map(([, t]) => t), ...Object.keys(feats).map(featTitle).filter(Boolean)];
+  const suits = SUITS.filter((s) => suitUnlocked(s, lv.level, feats)).map((s) => s.id);
+  return { ...lv, rankTitle: rankTitle(lv.level), titles, suits, title: titles.includes(title) ? title : rankTitle(lv.level), suit: suits.includes(suit) ? getSuit(suit).id : "mint" };
+}

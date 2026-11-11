@@ -140,6 +140,11 @@ function getDispensaryAudio() {
 
 // Optional art: sprites appear as they load; UI frame/button/tile art is applied once all sheets are in.
 // The lab (first screen) is built only after assets settle (max 1.5 s) so its card icons are the pixel art, not emoji.
+// A second device picks the career up from the board account (server/src/career.js); the worn suit is redrawn if it changed.
+client?.me().then((remote) => {
+  const before = storage.getCareer().suit;
+  if (storage.adoptCareer(remote) && storage.getCareer().suit !== before) applySuit(suitRamp(storage.getCareer().suit)).then(() => { shown = null; sync(); });
+});
 let assetsReady = false;
 // The worn suit (career): the diver's sheets are redrawn in its colours before the first screen.
 settleOrTimeout(loadAssets().then(() => applySuit(suitRamp(lab.getCareer().suit))).then(() => applyUiArt()), 1500).then(() => { assetsReady = true; sync(); });
@@ -270,8 +275,8 @@ function sync() {
   } else if (shown === "career") {
     const redraw = () => { shown = null; sync(); };
     screen = showCareer(ui, careerModel(storage.getCareer(), storage.history(), storage.getProfile().subject), {
-      onTitle: (text) => { if (storage.setTitle(text)) redraw(); },
-      onSuit: (id) => { if (storage.setSuit(id)) applySuit(suitRamp(id)).then(redraw); }, // the diver's sheets are redrawn before the file is
+      onTitle: (text) => { if (storage.setTitle(text)) { client?.wear({ title: text }); redraw(); } }, // the board wears it too, once the server has unlocked it
+      onSuit: (id) => { if (storage.setSuit(id)) { client?.wear({ suit: id }); applySuit(suitRamp(id)).then(redraw); } }, // the diver's sheets are redrawn before the file is
       onBack: () => { labView = "home"; sync(); },
     });
   } else if (shown === "archive") {
