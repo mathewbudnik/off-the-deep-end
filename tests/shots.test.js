@@ -46,11 +46,11 @@ test("the base weapon is a complete, deeply frozen straight-dart record", () => 
 });
 
 test("physical behaviors stack additively and commutatively with deterministic sources", () => {
-  const entries = [["needle-nose", 1], ["skewer-storm", 1], ["boing-bullets", 1], ["ricochet-rapture", 1], ["prism-splitter", 1]];
+  const entries = [["skewer-storm", 1], ["boing-bullets", 1], ["ricochet-rapture", 1], ["prism-splitter", 1]];
   const a = composeShotSpec(owned(...entries));
   const b = composeShotSpec(owned(...entries.toReversed()));
   assert.deepEqual(a, b);
-  assert.equal(a.pierce, 4);
+  assert.equal(a.pierce, 3);
   assert.equal(a.bounce, 4);
   assert.equal(a.split, 2);
   assert.deepEqual(a.sources.map((s) => s.id), [...a.sources.map((s) => s.id)].sort());
@@ -58,8 +58,8 @@ test("physical behaviors stack additively and commutatively with deterministic s
   assert.ok(Object.isFrozen(a.sources));
 });
 
-test("R1 levels: needle-nose and boing-bullets add a pierce/bounce per level at the same damage; the visual still intensifies", () => {
-  for (const [id, k] of [["needle-nose", "pierce"], ["boing-bullets", "bounce"]]) {
+test("R1 levels: boing-bullets adds a bounce per level at the same damage; the visual still intensifies", () => {
+  for (const [id, k] of [["boing-bullets", "bounce"]]) {
     const [one, two, three] = [1, 2, 3].map((l) => composeShotSpec(owned([id, l])));
     assert.deepEqual([one[k], two[k], three[k]], [1, 2, 3]);
     assert.equal(two.secondaryDamageMult, one.secondaryDamageMult);
@@ -94,23 +94,22 @@ test("every existing augment pair at levels 1-3 composes finitely and determinis
 });
 
 test("auto-fired shots carry the world's immutable composed record", () => {
-  const w = projectileWorld(owned("needle-nose"), [enemy(1, 400, 600)]);
+  const w = projectileWorld(owned("skewer-storm"), [enemy(1, 400, 600)]);
   w.fireT = 1 / w.stats.fireRate;
   update(w, 0, idle);
   assert.equal(w.shots.length, 1);
   assert.equal(w.shots[0].spec, w.shotSpec);
   assert.ok(Object.isFrozen(w.shots[0].spec));
-  assert.equal(w.shots[0].spec.pierce, 1);
+  assert.equal(w.shots[0].spec.pierce, 3);
 });
 
 test("pierce physically continues through distinct enemies in sweep order", () => {
-  const w = projectileWorld(owned("needle-nose"), [enemy(1, 100, 100), enemy(2, 170, 100), enemy(3, 250, 100)]);
+  const w = projectileWorld(owned(["skewer-storm", 1]), [enemy(1, 100, 100), enemy(2, 170, 100), enemy(3, 250, 100), enemy(4, 330, 100), enemy(5, 410, 100)]);
   launch(w, 0.5);
   const hits = w.events.damage.filter((e) => ["hit", "augment"].includes(e.source) && !e.mark); // not the nanite arc (S6)
-  assert.deepEqual(hits.map((e) => e.targetId), [1, 2]);
+  assert.deepEqual(hits.map((e) => e.targetId), [1, 2, 3], "in sweep order, each once");
   assert.equal(hits[0].source, "hit");
   assert.equal(hits[1].source, "augment");
-  assert.equal(w.shots.length, 0);
 });
 
 test("a piercing projectile cannot hit the same enemy twice", () => {
@@ -151,8 +150,8 @@ test("split creates deferred real children with reduced, non-recursing proc meta
 });
 
 test("pierce plus split remains bounded and children never split again", () => {
-  const w = projectileWorld(owned("needle-nose", "prism-splitter"), [enemy(1, 100, 100), enemy(2, 180, 100), enemy(3, 110, 170), enemy(4, 180, 170)]);
-  launch(w, 0.35);
+  const w = projectileWorld(owned("prism-splitter"), [enemy(1, 100, 100), enemy(2, 180, 100), enemy(3, 110, 170), enemy(4, 180, 170)]);
+  launch(w, 0.35, { ...w.shotSpec, pierce: 1 }); // a one-pierce dart: no live card pierces once since Needle Nose became a lance
   assert.ok(w.shots.length > 0 && w.shots.length <= 4);
   assert.ok(w.shots.every((s) => s.spec.proc.generation === 1 && s.spec.split === 0));
   for (let i = 0; i < 20; i++) update(w, 1 / 60, idle);
@@ -160,7 +159,7 @@ test("pierce plus split remains bounded and children never split again", () => {
   assert.ok(w.events.damage.length <= 6);
 });
 
-for (const id of ["needle-nose", "boing-bullets"]) {
+for (const id of ["boing-bullets"]) {
   test(`${id}: each level reaches one more foe in a line`, () => {
     const total = (level) => {
       const w = projectileWorld(owned([id, level]), [enemy(1, 100, 100), enemy(2, 160, 100), enemy(3, 220, 100), enemy(4, 280, 100)]);
@@ -172,7 +171,7 @@ for (const id of ["needle-nose", "boing-bullets"]) {
 }
 
 test("identical physical projectile builds stay in lockstep", () => {
-  const build = owned("needle-nose", "boing-bullets", "prism-splitter");
+  const build = owned("skewer-storm", "boing-bullets", "prism-splitter");
   const make = () => projectileWorld(build, [enemy(1, 100, 100), enemy(2, 180, 100), enemy(3, 110, 170), enemy(4, 190, 170)]);
   const a = make(), b = make();
   launch(a, 0); launch(b, 0);
@@ -194,7 +193,7 @@ test("splitShotSpec caps generation and strips every physical trigger", () => {
 
 // Mathew 2026-11-03: "going through enemies takes priority, so those don't combine". A dart with both bounces first, then pierces.
 test("pierce and bounce combine: the dart bounces to a nearby enemy first, then pierces on", () => {
-  const w = projectileWorld(owned("needle-nose", "boing-bullets"), [enemy(1, 100, 100), enemy(2, 110, 170), enemy(3, 400, 100)]);
+  const w = projectileWorld(owned("skewer-storm", "boing-bullets"), [enemy(1, 100, 100), enemy(2, 110, 170), enemy(3, 400, 100)]);
   launch(w, 0.2);
   update(w, 0.2, idle);
   const ids = w.events.damage.filter((e) => ["hit", "augment"].includes(e.source)).map((e) => e.targetId);

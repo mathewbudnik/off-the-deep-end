@@ -12,13 +12,13 @@
 //   | lastStand {frenzy:{dur, regenEvery, mods}} (world.js: a killing blow starts Fight For Your Life instead; ctx.frenzy adds mods)
 //
 // Hook effect vocabulary (for combat.js):
-//   onHit : chain{n,dmgMult} pierce{n} bounce{n} split{n,dmgMult} burn{dps,dur} slow{pct,dur} doubleHit{dmgMult}
+//   onHit : chain{n,dmgMult} pierce{n} lance{reach,width,dmgMult} bounce{n} split{n,dmgMult} burn{dps,dur} slow{pct,dur} doubleHit{dmgMult}
 //   onKill: explode{radius,dmgMult} heal{every} (+1 heart every N kills) helper{n,dur} blackHole{radius,dur,dps,r0?,coreMult?,pull?} (r0: grows to radius; coreMult: holds the core)
 //   onDash: shockwave{radius,dmgMult} clones{n,dur} trail{dps,dur} dashRupture{amount} (each foe the dash passes through)
 //           rift{window,dmgMult} (the next dash rewinds along your path) bloodrush{dmgMult,chain,snap} (dash kills refresh the dash)
 //   burn, trail and blackHole dps are written at base damage (10); combat.js scales them with the build's damage
 //   onHit : build{status,amount} (status buildup)   onKill: spread{share}   onStatus: spray{radius,amount} expose{mult,dur}
-//   passive (every frame, combat.js tickPassives): aura{radius,dps} wake{radius,dps,dur,step} orbit{n,r,spin,dmgMult,gap} steady{still,dmgMult,pierce}
+//   passive (every frame, combat.js tickPassives): aura{radius,dps} wake{radius,dps,dur,step} orbit{n,r,spin,dmgMult,gap} steady{still,dmgMult,beam,reach,width}
 // requires: [ids]: only offered once one of them is owned (offers.js offerable; Hades-style prerequisites).
 // One card per mechanic (docs/2026-11-09-item-rework-plan.md, slice R1): a hook may carry levels: [L1, L2, L3] overrides (counts, radii,
 // base damage) and a stat card statLevels: [L1, L2, L3]; the level factor still multiplies damage-like numbers on top (hookAt, statsAt).
@@ -57,7 +57,7 @@ export const AUGMENTS = [
   A("beefcake-gland", "Beefcake Gland", "common", "🥩", "A bubble blocks one hit, then regrows", "shield"), // world.js SHIELD_REGROW: §12.4
   stat("fizzy-legs", "Fizzy Legs", "common", "🫧", "Dash recharges 15% faster", { dashCdPct: 0.15 }),
   hit("daisy-zapper", "Daisy Zapper", "common", "⚡", "Hits arc to one nearby foe", { effect: "chain", n: 1, dmgMult: 0.5, levels: [{ n: 1, dmgMult: 0.5 }, { n: 2, dmgMult: 0.6 }, { n: 3, dmgMult: 0.75 }] }), // absorbs Chain Gang Grin. L2/L3 0.55/0.6 -> 0.6/0.75 (Mathew 2026-11-09)
-  hit("needle-nose", "Needle Nose", "common", "📍", "Shots pass through one enemy", { effect: "pierce", n: 1, levels: [{ n: 1 }, { n: 2 }, { n: 3 }] }), // absorbs Skewer Storm
+  hit("needle-nose", "Needle Nose", "common", "📍", "Shots fire a flicker lance", { effect: "lance", reach: 160, width: 4, dmgMult: 1, levels: [{ reach: 160, width: 4 }, { reach: 200, width: 6 }, { reach: 240, width: 8 }] }), // absorbs Skewer Storm. Was pierce 1/2/3 (docs/2026-11-10-beam-items-design.md)
   hit("boing-bullets", "Boing Bullets", "common", "🏀", "Shots bounce off walls once", { effect: "bounce", n: 1, levels: [{ n: 1 }, { n: 2 }, { n: 3 }] }), // absorbs Ricochet Rapture
   hit("smoldering-spit", "Smoldering Spit", "common", "🔥", "Hits set foes on fire", { effect: "burn", dps: 3, dur: 3, levels: [{ dps: 3, dur: 3 }, { dps: 5, dur: 3.5 }, { dps: 8, dur: 4 }] }), // absorbs Pilot Light: L3 is its base burn
   kill("pocket-boom", "Pocket Boom", "common", "💣", "Kills pop a small blast", { effect: "explode", radius: 40, dmgMult: 0.6,
@@ -111,7 +111,7 @@ export const AUGMENTS = [
   dash("rewind-rift", "Rewind Rift", "prismatic", "RR", "Dash again to rewind along your path", { effect: "rift", window: 3, dmgMult: 8 }),
 
   // Stop to aim: standing still for `still` s turns every dart into a heavy round (Brotato/VS stand-still builds; Hunt: Showdown's steady aim).
-  passive("deadeye-stance", "Deadeye Stance", "prismatic", "DS", "Stand still for heavy piercing shots", { effect: "steady", still: 0.4, dmgMult: 2.2, pierce: 3 }),
+  passive("deadeye-stance", "Deadeye Stance", "prismatic", "DS", "Stand still for heavy shots and a beam", { effect: "steady", still: 0.4, dmgMult: 2.2, beam: 0.8, reach: 360, width: 10 }), // was pierce 3 (docs/2026-11-10-beam-items-design.md)
   { ...onStatus("meltdown-core", "Meltdown Core", "prismatic", "MC", "Status triggers leave foes exposed", { effect: "expose", mult: 0.3, dur: 3 }), requires: ["rusty-hook", "toxic-drool"] },
 
   // ---- mythic ----

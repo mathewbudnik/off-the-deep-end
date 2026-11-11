@@ -32,6 +32,8 @@ export const SHOTS = {
   "fx/recall_cut": { life: 0.35, x2: true, ph: (ctx, s, u) => { ctx.globalAlpha = 1 - u; ctx.strokeStyle = AMBER; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(s.x - 14, s.y - 14); ctx.lineTo(s.x + 14, s.y + 14); ctx.moveTo(s.x + 14, s.y - 14); ctx.lineTo(s.x - 14, s.y + 14); ctx.stroke(); } },
   "fx/fx_daisy_zapper": { life: 0.26, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 16 * u, VIOLET, 2, 1 - u); } },
   "fx/fx_zapper_impact": { life: 0.22, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 6 * (1 - u), VIOLET, 0.9); ring(ctx, s.x, s.y, 12 * u, "#FFFFFF", 1.5, 1 - u); } },
+  // Needle Nose's flicker lance (combat.js fireLance): its hit line, s.r long and s.w wide, flickering out.
+  "fx/needle_lance": { life: 0.1, ph: (ctx, s, u) => { ctx.translate(s.x, s.y); ctx.rotate(s.angle ?? 0); ctx.globalAlpha = (1 - u) * (u < 0.5 ? 1 : 0.5); ctx.strokeStyle = MINT; ctx.lineWidth = s.w ?? 4; ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(s.r ?? 160, 0); ctx.stroke(); ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = 1; ctx.stroke(); } },
   "fx/fx_pierce_burst": { life: 0.20, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 14 * u, MINT, 2, 1 - u); } },
   "fx/fx_boing_bounce": { life: 0.20, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 12 * u, BRASS, 2, 1 - u); } },
   "fx/fx_frost_shatter": { life: 0.42, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 22 * u, CRYO, 3, 1 - u); disc(ctx, s.x, s.y, 8 * (1 - u), CRYO, 0.8); } },

@@ -585,12 +585,57 @@ export function tickPassives(world, dt) {
   if (!aura) world.effects = world.effects.filter((fx) => fx.kind !== "aura"); // a pick can't drop an item, but a fresh world must not keep one
 }
 export const ORBITER_R = 12; // was 9: a kiting diver rarely grazed a foe (2026-11-09)
-// The heavy round while the diver holds still (Deadeye Stance), or null: { dmgMult, pierce } at the item's level.
+// The heavy round while the diver holds still (Deadeye Stance), or null: { dmgMult } at the item's level.
 export function steadyShot(world) {
   for (const { h, f } of hooksOf(world.owned, "passive")) {
-    if (h.effect === "steady" && (world.player.stillT ?? 0) >= h.still) return { dmgMult: h.dmgMult * f, pierce: h.pierce };
+    if (h.effect === "steady" && (world.player.stillT ?? 0) >= h.still) return { dmgMult: h.dmgMult * f };
   }
   return null;
+}
+
+// Lances and beams (docs/2026-11-10-beam-items-design.md; Nuclear Throne's laser guns, Enter the Gungeon's beams): the piercing
+// items draw the line they hit along. foesOnLine: living foes whose body touches the segment from (x, y) along the unit (ux, uy).
+export function foesOnLine(world, x, y, ux, uy, reach, width) {
+  return world.enemies.filter((e) => {
+    if (!alive(e)) return false;
+    const px = e.x - x, py = e.y - y, along = px * ux + py * uy;
+    return along >= -e.radius && along <= reach + e.radius && Math.abs(px * uy - py * ux) <= e.radius + width / 2;
+  });
+}
+// The gun's damage per second on one foe with every pellet landing: the beam is measured against it.
+export const gunDps = (world, spec) => world.stats.damage * spec.damageMult * Math.max(1, spec.count | 0) * world.stats.fireRate * (spec.rateMult ?? 1);
+
+// Needle Nose: every trigger also fires an instant lance along the aim. Each foe on it except the aim target (the dart's) takes
+// dmgMult x the shot's damage. The lance never procs: on-hit items stay on the dart.
+export function fireLance(world, spec) {
+  for (const { h, id } of hooksOf(world.owned, "onHit")) {
+    if (h.effect !== "lance") continue;
+    const p = world.player, [ux, uy] = world.facing;
+    mythicFx(world, "fx/needle_lance", p.x, p.y, { angle: M.atan2(uy, ux), r: h.reach, w: h.width });
+    for (const e of foesOnLine(world, p.x, p.y, ux, uy, h.reach, h.width)) {
+      if (e.id !== world.aimId) applyDamage(world, e, world.stats.damage * spec.damageMult * h.dmgMult, { source: "augment", element: elementOf(id) });
+    }
+  }
+}
+
+// Deadeye Stance's beam: while the diver holds still, a beam turns toward the aim at BEAM_TURN and every BEAM_TICK burns each foe on
+// it for beam x the gun's damage per second (times the level factor). world.beam is null when off, else { x, y, a, reach, width }.
+export const BEAM_TICK = 0.1, BEAM_TURN = 3 * Math.PI;
+export function tickBeam(world, dt, spec) {
+  const steady = hooksOf(world.owned, "passive").find(({ h }) => h.effect === "steady" && h.beam);
+  const p = world.player;
+  if (!steady || (p.stillT ?? 0) < steady.h.still || world.aimId == null) { world.beam = null; return; }
+  const { h, f, id } = steady, want = M.atan2(world.facing[1], world.facing[0]);
+  const b = (world.beam ??= { a: want, acc: 0 });
+  const d = M.atan2(M.sin(want - b.a), M.cos(want - b.a));
+  b.a += Math.max(-BEAM_TURN * dt, Math.min(BEAM_TURN * dt, d));
+  Object.assign(b, { x: p.x, y: p.y, reach: h.reach, width: h.width });
+  b.acc += dt;
+  while (b.acc >= BEAM_TICK) {
+    b.acc -= BEAM_TICK;
+    const dmg = gunDps(world, spec) * h.beam * f * BEAM_TICK;
+    for (const e of foesOnLine(world, p.x, p.y, M.cos(b.a), M.sin(b.a), h.reach, h.width)) applyDamage(world, e, dmg, { source: "augment", element: elementOf(id), tick: true });
+  }
 }
 
 export function tickEffects(world, dt) {

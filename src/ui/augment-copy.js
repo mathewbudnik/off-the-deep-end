@@ -240,6 +240,7 @@ const power = [{ ...pctOf((f) => f), prefix: ", power ", hideAt: 100 }]; // the 
 const HOOK_FORMAT = {
   chain: (h) => ["Hits arc to ", num(at(h, "n"), plural("foe", "foes")), " for ", pctOf((f, lvl) => at(h, "dmgMult")(lvl) * f), " damage"],
   pierce: (h) => ["Shots pass through ", num(at(h, "n"), plural("enemy", "enemies")), ...power],
+  lance: (h) => ["Each shot fires a lance ", num(at(h, "reach"), " long"), " that hits every foe on it for ", pctOf(() => h.dmgMult), " damage"],
   bounce: (h) => ["Shots bounce ", num(at(h, "n"), plural("time", "times")), ...power],
   split: (h) => ["Hits release ", num(() => h.n, plural("shard", "shards")), " for ", pctOf((f) => h.dmgMult * f), " damage"],
   burn: (h) => ["Hits burn foes for ", pctOf((f, lvl) => at(h, "dps")(lvl) * f / BASE_DAMAGE), ` of your damage per second over ${h.dur}s`],
@@ -262,7 +263,7 @@ const HOOK_FORMAT = {
   aura: (h) => ["Foes near you take ", pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
   wake: (h) => ["Your swim path stings foes for ", pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
   orbit: (h) => [`${h.n} barnacles circle you, hitting for `, pctOf((f) => h.dmgMult * f), " damage"],
-  steady: (h) => [`Stand still ${h.still}s: darts deal `, pctOf((f) => h.dmgMult * f), ` damage and pierce ${h.pierce} more`],
+  steady: (h) => [`Stand still ${h.still}s: `, pctOf((f) => h.dmgMult * f), " dart damage, and a beam hits all foes on it for ", pctOf((f) => h.beam * f), " of gun DPS"],
 };
 const PER_UNIT = { kill: ["kill", "kills"], tier: ["tier survived", "tiers"], level: ["level", "levels"] };
 
@@ -312,6 +313,7 @@ const DART_KILLS = `Dart kills always, other kills ${Math.round(CHAIN_PROC * 100
 const HOOK_STATS = {
   chain: () => [`Reach ${CHAIN_RANGE}`, "Triggers on dart hits"],
   pierce: () => ["Each dart, every shot"],
+  lance: (h, lvl) => [`Width ${hookAt(h, lvl).width}`, "Never triggers on-hit items"],
   bounce: () => ["Bounces to the nearest foe"],
   split: () => ["Triggers on dart hits"],
   burn: (h) => [`Lasts ${h.dur}s`, "Burns don't stack: the hotter one wins", "Grows with your damage"],
@@ -338,7 +340,7 @@ const HOOK_STATS = {
   aura: (h) => [`Radius ${h.radius}`, "Always on, moves with you", "Grows with your damage"],
   wake: (h) => [`Lasts ${h.dur}s where you swam`, "Only while swimming", "Grows with your damage"],
   orbit: (h) => [`Radius ${h.r}`, `Hits each foe at most every ${h.gap}s`],
-  steady: () => ["Moving or dashing breaks the stance", "Every dart while you hold still"],
+  steady: (h) => ["Moving or dashing breaks the stance", `Beam reach ${h.reach}, width ${h.width}`],
   bloodrush: (h) => [`Use a refreshed dash within ${RUSH_WINDOW}s`, `Aimed near a foe within ${h.snap}, the dash bends to it`, "Cutting a boss ends the chain"],
 };
 // What every hit of the item's element does (combat.js ELEMENT_STATUS, design S6), one line each, read from the constants.

@@ -32,9 +32,12 @@ const level = (owned, id) => owned.get(id) || 0;
 
 // An item with `requires` is offered only once the build owns one of those ids (Hades-style prerequisites), so a status
 // payoff never shows up as a dead card before its starter.
+// Bounce or lasers, never both (Mathew 2026-11-10: both on one gun is chaos): owning a card on one side shuts the other side's cards.
+export const EXCLUSIVE = [["boing-bullets"], ["needle-nose", "deadeye-stance"]];
+const shut = (id, owned) => EXCLUSIVE.some((side, i) => side.includes(id) && EXCLUSIVE[1 - i].some((o) => level(owned, o) > 0));
 export function offerable(id, owned) {
   const a = getAugment(id);
-  return !!a && !a.retired && (!a.requires || a.requires.some((r) => level(owned, r) > 0)); // a retired card (R1) is never offered
+  return !!a && !a.retired && !shut(id, owned) && (!a.requires || a.requires.some((r) => level(owned, r) > 0)); // a retired card (R1) is never offered
 }
 
 // Ids that complete a reaction with an owned id, or share a non-kinetic element with one. Never an owned level-3 id.

@@ -35,8 +35,8 @@
 import { ELEMENTS } from "./elements.js";
 import { rngFor } from "./rng.js";
 import { buildStats, getAugment } from "./augments.js";
-import { onDash, onDashThrough, onDashTrailStep, onRecallArrival, dashesThrough, resolveHit, applyDamage, tickEffects, tickPassives, steadyShot, mythicFx } from "./combat.js";
-import { BASE_SHOT, WEAPONS, SHOT_CAPS, composeShotSpec, splitShotSpec, rangeMult } from "./shots.js";
+import { onDash, onDashThrough, onDashTrailStep, onRecallArrival, dashesThrough, resolveHit, applyDamage, tickEffects, tickPassives, steadyShot, mythicFx, fireLance, tickBeam } from "./combat.js";
+import { BASE_SHOT, WEAPONS, composeShotSpec, splitShotSpec, rangeMult } from "./shots.js";
 import { PROP_DEFS, propSchedule } from "./props.js";
 import { podOffers, rewardOffers } from "./offers.js";
 import { endlessPod, landPod, podSchedule, tickPod } from "./pods.js";
@@ -854,12 +854,12 @@ function autoFire(world, dt) {
     if (!world.enemies.some(alive) || world.shots.length >= MAX_PLAYER_SHOTS) break;
     world.fireT -= interval;
     // One trigger: count projectiles in an even fan around the aim (plus the rifle's deterministic sway), all sharing this dart index.
-    const heavy = steadyShot(world); // Deadeye Stance: held still, every dart this trigger is a heavy piercing round
+    const heavy = steadyShot(world); // Deadeye Stance: held still, every dart this trigger is a heavy round (its beam: combat.js tickBeam)
     const n = Math.max(1, spec.count | 0), aim = M.atan2(world.facing[1], world.facing[0]) + (spec.sway ? M.sin(world.shotN * 2.3) * spec.sway : 0);
     let fired = false;
     for (let i = 0; i < n && world.shots.length < MAX_PLAYER_SHOTS; i++) {
       const procs = i === 0 && world.shotN % (spec.procEvery || 1) === 0, a = aim + (n > 1 ? (i / (n - 1) - 0.5) * spec.spread : 0), plain = procs ? spec : world.pelletSpec;
-      const s = heavy ? { ...plain, damageMult: plain.damageMult * heavy.dmgMult, pierce: Math.min(SHOT_CAPS.pierce, plain.pierce + heavy.pierce), width: plain.width * 1.6, length: plain.length * 1.4, heavy: true } : plain;
+      const s = heavy ? { ...plain, damageMult: plain.damageMult * heavy.dmgMult, width: plain.width * 1.6, length: plain.length * 1.4, heavy: true } : plain;
       const [ux, uy] = n === 1 && !spec.sway ? world.facing : [M.cos(a), M.sin(a)]; // a lone straight dart flies exactly along the aim
       const shot = { x: p.x, y: p.y, ox: p.x, oy: p.y, vx: ux * s.speed, vy: uy * s.speed, spec: s }; // ox, oy: where it left, for rangeMult
       shot.n = world.shotN; // dart index, so its element in resolveHit is exact
@@ -867,8 +867,9 @@ function autoFire(world, dt) {
       world.shots.push(shot);
       fired ||= !shot.done;
     }
-    if (fired) { world.shotN++; world.lastShotT = world.t; }
+    if (fired) { fireLance(world, spec); world.shotN++; world.lastShotT = world.t; }
   }
+  tickBeam(world, dt, spec);
 }
 
 // Helpers orbit the player; clones stand still. Both shoot the nearest enemy.

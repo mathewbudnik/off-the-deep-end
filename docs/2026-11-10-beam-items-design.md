@@ -1,5 +1,7 @@
 # Penetration items become beams (design, provisional)
 
+**Built 2026-11-10** (see "As built" at the end; it supersedes the proposal where they differ).
+
 Mathew, 2026-11-10: "the penetration [items] aren't very strong right now … Triple penetration should have a thicker constant beam,
 the thinner penetration item a thinner or flickering beam … more rewarding for the player to use." Nothing here is built; every
 number is provisional until he playtests it, and the balance gates apply unloosened.
@@ -46,3 +48,23 @@ Deadeye Stance (stand still for piercing shots) keeps its own pierce; with a bea
    benchmark.
 
 Card text shows the real numbers ("Shots also fire a lance: 120 reach, 50% damage to every foe on it").
+
+## As built (2026-11-10)
+
+Skewer Storm turned out to be retired (merged into Needle Nose by R1), so the two live pierce cards are Needle Nose and
+Deadeye Stance ("stand still for heavy piercing shots", pierce 3). They became:
+
+- **Needle Nose: flicker lance** (`combat.js fireLance`). Every trigger fires an instant lance along the aim: reach 160 / 200 / 240,
+  width 4 / 6 / 8 by level. Every foe on it except the dart's target takes 100% of the shot's damage, with no procs. The dart
+  itself no longer pierces. Drawn as `fx/needle_lance` (mint line, white core, 0.1 s flicker).
+- **Deadeye Stance: constant beam** (`combat.js tickBeam`). After holding still 0.4 s, darts stay heavy (220% × level factor)
+  but lose their pierce. A beam (reach 360, width 10) turns toward the aim at up to 540°/s and ticks every 0.1 s on every foe on
+  it, for 80% × level factor of the gun's damage per second (`gunDps`). It never procs. Drawn like the eel's laser
+  (aura, beam, core, end flare), but in the diver's mint, never the enemy's red (Mathew: "distinguishable from the enemy laser").
+- **Bounce or lasers** (`offers.js EXCLUSIVE`, Mathew: both at once "would be pretty chaotic"). Owning Boing Bullets shuts
+  Needle Nose and Deadeye Stance out of every offer, and the reverse. The two lasers go together.
+- Retired Skewer Storm keeps its pierce 3, so old runs still replay.
+
+Tests: `tests/lance-beam.test.js`. `verify_build.mjs`: all gates passed (10/10 seeds reach tier 3+).
+Phone playtest target: a Needle Nose L3 run in a corridor of swarmers, and a Deadeye build parked at a choke point. Is the beam
+worth standing still for? Can you tell its colour from the eel's?

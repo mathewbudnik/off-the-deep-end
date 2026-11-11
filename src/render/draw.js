@@ -2140,6 +2140,21 @@ export function drawDashMeter(ctx, world) {
   ctx.fillStyle = PALETTE.hero.main; ctx.fillRect(x, y, DASH_BAR_W * m.k, DASH_BAR_H);
 }
 
+// Deadeye Stance's beam (combat.js tickBeam): the eel laser's layers (aura, beam, core, end flare) in the diver's mint, never the
+// enemy's red, so whose laser it is reads at a glance. The aura is the hit width.
+export function drawBeam(ctx, world) {
+  const b = world.beam;
+  if (!b) return;
+  const x0 = b.x + Math.cos(b.a) * 6, y0 = b.y + Math.sin(b.a) * 6, x1 = b.x + Math.cos(b.a) * b.reach, y1 = b.y + Math.sin(b.a) * b.reach;
+  const line = (colour, width, alpha) => { ctx.globalAlpha = alpha; ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
+  ctx.save(); ctx.lineCap = "round";
+  line(PALETTE.hero.shade, b.width, 0.3 + 0.15 * Math.sin(world.t * 60));
+  line(PALETTE.hero.main, b.width * 0.55, 0.75);
+  line(PALETTE.hero.hi, Math.max(1.5, b.width * 0.2), 1);
+  ctx.globalAlpha = 1; ctx.fillStyle = PALETTE.hero.hi; circle(ctx, x1, y1, b.width * 0.35); ctx.fill();
+  ctx.restore();
+}
+
 // Immortal Meat Pact's Fight For Your Life (art hook hero/meat_frenzy): a red heartbeat ring around the diver, a countdown arc
 // and the words over its head, for as long as the frenzy lasts.
 export function drawFrenzy(ctx, world) {
@@ -2764,6 +2779,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
       ctx.fillStyle = PALETTE.hero.hi; circle(ctx, h.x, h.y, 4); ctx.fill();
     }
   }
+  drawBeam(ctx, world);
   drawHero(ctx, world);
   drawDashMeter(ctx, world);
   drawBubble(ctx, world);
