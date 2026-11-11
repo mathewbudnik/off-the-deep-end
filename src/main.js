@@ -42,7 +42,8 @@ import { showBriefing } from "./ui/briefing.js";
 import { showFinalChoice } from "./ui/final.js";
 import { PALETTE } from "./render/palette.js";
 import { FONT } from "./render/type.js";
-import { loadAssets, settleOrTimeout } from "./render/assets.js";
+import { applySuit, loadAssets, settleOrTimeout } from "./render/assets.js";
+import { suitRamp } from "./suits.js";
 import { createFx, fxEvents, fxUpdate } from "./render/fx.js";
 import { canvasRatio, createCamera, updateCamera, worldToScreen } from "./render/camera.js";
 import { podPos } from "./pods.js";
@@ -139,7 +140,8 @@ function getDispensaryAudio() {
 // Optional art: sprites appear as they load; UI frame/button/tile art is applied once all sheets are in.
 // The lab (first screen) is built only after assets settle (max 1.5 s) so its card icons are the pixel art, not emoji.
 let assetsReady = false;
-settleOrTimeout(loadAssets().then(() => applyUiArt()), 1500).then(() => { assetsReady = true; sync(); });
+// The worn suit (career): the diver's sheets are redrawn in its colours before the first screen.
+settleOrTimeout(loadAssets().then(() => applySuit(suitRamp(lab.getCareer().suit))).then(() => applyUiArt()), 1500).then(() => { assetsReady = true; sync(); });
 // iOS Safari ignores touch-action for pinch and still rubber-bands the page: swallow both, except inside screens that scroll.
 const SCROLLERS = ".dl-draft, .dl-scroll, .rp-sheet";
 document.addEventListener?.("gesturestart", (e) => e.preventDefault(), { passive: false });

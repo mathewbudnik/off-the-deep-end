@@ -1,6 +1,7 @@
 // Optional sprite sheets (art-spec section 9). Everything here is best-effort: a missing manifest, image or
 // marker sheet leaves that sprite out of the registry and the caller draws its fallback shape.
 // Nothing touches the DOM, Image or fetch at import time.
+import { MINT, recolourPixels } from "../suits.js";
 const KEYS = { helmet: [255, 0, 0], armL: [0, 255, 0], armR: [0, 0, 255], back: [255, 255, 0], legs: [0, 255, 255], aura: [255, 0, 255], grip: [255, 128, 0] }; // grip: where the gun's handle sits (8-dir diver)
 const sheets = new Map();
 
@@ -87,6 +88,30 @@ export async function loadAssets(base = "assets/") {
 }
 
 export const getSheet = (name) => sheets.get(name) || null;
+
+// The worn suit (suits.js): the diver's own sheets are redrawn in the suit's colours; every reader of getSheet(...).img gets them.
+// Mint restores the art as loaded. Browser only. Returns a promise that settles when the recoloured images are ready.
+export const SUIT_SHEETS = /^hero\/(hero_s0_|diver_|hero_menu_pose)/;
+export function applySuit(ramp) {
+  if (typeof document === "undefined") return Promise.resolve();
+  return Promise.all([...sheets].filter(([name]) => SUIT_SHEETS.test(name)).map(([, s]) => new Promise((done) => {
+    s.art ??= s.img; // the art as loaded
+    if (ramp === MINT) { s.img = s.art; return done(); }
+    try {
+      const c = document.createElement("canvas");
+      c.width = s.art.width; c.height = s.art.height;
+      const g = c.getContext("2d");
+      g.drawImage(s.art, 0, 0);
+      const px = g.getImageData(0, 0, c.width, c.height);
+      recolourPixels(px.data, ramp);
+      g.putImageData(px, 0, 0);
+      const img = new Image(); // an image, not the canvas: the lab screens use img.src as a CSS background
+      img.onload = () => { s.img = img; done(); };
+      img.onerror = () => done();
+      img.src = c.toDataURL("image/png");
+    } catch { done(); } // a tainted canvas or no 2d context: keep the art as loaded
+  })));
+}
 
 // Loaded sheet names starting with prefix, sorted (so callers can discover variants, e.g. "world/floor_").
 export const sheetNames = (prefix) => [...sheets.keys()].filter((n) => n.startsWith(prefix)).sort();

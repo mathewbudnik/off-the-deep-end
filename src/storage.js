@@ -3,6 +3,7 @@ import { hash, mulberry } from "./rng.js";
 import { clearanceFor, levelFor } from "./career.js";
 import { streak } from "./journey.js";
 import { featsFor, featTitle, rankTitle } from "./feats.js";
+import { SUITS, getSuit, suitUnlocked } from "./suits.js";
 
 // Attempt storage: one attempt per day. Backed by a localStorage-like object, falling back to memory
 // whenever the backend is missing or throws (private mode, blocked storage, quota).
@@ -123,7 +124,15 @@ export function createStorage(backend) {
     const c = career();
     if (!c.backfilled || !c.featsBackfilled) write("career", backfillFeats(backfill(c, null), null));
     const lv = levelFor(c.total);
-    return { total: c.total, ...lv, rankTitle: rankTitle(lv.level), feats: { ...c.feats } };
+    const suit = c.suit && suitUnlocked(getSuit(c.suit), lv.level, c.feats) ? getSuit(c.suit).id : "mint"; // a suit lost with its feat (playtest reset) falls back
+    return { total: c.total, ...lv, rankTitle: rankTitle(lv.level), feats: { ...c.feats }, suit, suits: SUITS.filter((s) => suitUnlocked(s, lv.level, c.feats)).map((s) => s.id) };
+  }
+
+  // Wears a suit the career has unlocked; false (and nothing changes) for a locked or unknown one.
+  function setSuit(id) {
+    if (!getCareer().suits.includes(id)) return false;
+    write("career", { ...career(), suit: id });
+    return true;
   }
 
   // Hints: "hint:<kind>" -> true. No `started` check; storage that throws just means the hint shows again (memory still stops a repeat this session).
@@ -144,6 +153,7 @@ export function createStorage(backend) {
     logDiscoveries,
     awardDive,
     getCareer,
+    setSuit,
     hintSeen,
     markHint,
     getAttempt: read,

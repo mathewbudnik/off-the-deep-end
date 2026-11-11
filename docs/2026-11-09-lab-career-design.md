@@ -100,6 +100,7 @@ The hero sheets use a fixed palette. The suit is exactly these colours (measured
 - It covers every hero sheet family: `hero/hero_s0_*`, `hero/diver_*`, the stage layers, the death beat.
 - The code-drawn fallback and `PALETTE.hero` users read the worn ramp too.
 - Mint stays the default, so nothing changes for a player who never opens the picker.
+- As built (C4, `src/suits.js`, `assets.js` `applySuit`): a pixel within 40 RGB of a mint suit colour moves to the same place on the new ramp and keeps its offset, so soft edges on the menu art recolour too. Sheets recoloured: `hero/hero_s0_*`, `hero/diver_*`, `hero/hero_menu_pose*`. Guns, shots, clones and item pieces keep their colours. The code-drawn fallback shapes still use mint.
 
 ### 4.2 First set
 
@@ -108,10 +109,10 @@ The hero sheets use a fixed palette. The suit is exactly these colours (measured
 | `mint` | STANDARD ISSUE | start | `#7CF5D0` / `#3FC9A4` / `#1B3E45` |
 | `hazard` | HAZARD ORANGE | level 5 | `#FF9A3D` / `#D96A1F` / `#4A2410` |
 | `navy` | DEEP NAVY | level 10 | `#5B8CFF` / `#3A5FCC` / `#16224A` |
-| `quarantine` | QUARANTINE YELLOW | level 15 | `#F4E04D` / `#C9B02A` / `#4A3F12` |
+| `quarantine` | QUARANTINE YELLOW | level 15 | `#CFEA6A` / `#9DBB3A` / `#343F12` (shifted toward lime, off the danger yellow) |
 | `bone` | BONE WHITE | level 20 | `#E8E4D8` / `#B8B2A2` / `#3A3832` |
 | `rust` | DECOMMISSIONED | level 35 | `#B5654A` / `#8A4632` / `#33180F` |
-| `gold` | GOLD LEAF | level 50 | `#FFD24A` / `#D9A21F` / `#4A3508` |
+| `gold` | GOLD LEAF | level 50 | `#E9C46A` / `#BF9A3E` / `#40300E` (a paler metal gold; pure gold sat on the danger yellow) |
 | `strain-<id>` (×7) | the strain's colour | that strain's feat | from the strain's layer colours |
 
 - Highlight and glint are the main colour lightened 70% and 85%.
