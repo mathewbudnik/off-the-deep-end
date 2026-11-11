@@ -47,7 +47,7 @@ const CSS = `
 .bd-row{font-size:18px;padding:5px 8px;background:var(--panel);border-left:4px solid var(--common);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bd-row.mine{border-left-color:var(--accent);color:var(--accent)}
 .bd-suit{display:inline-block;width:10px;height:14px;margin-right:6px;vertical-align:-1px;border:1px solid #07060F}
-.bd-title{margin-left:8px;font-size:12px;letter-spacing:.08em;color:var(--dim)}
+.bd-title{display:block;margin:1px 0 0 17px;font-size:12px;letter-spacing:.08em;color:var(--dim);white-space:normal} /* its own line: a long title is never cut off */
 .bd-q{box-sizing:border-box;width:100%;min-height:44px;padding:0 10px;font:inherit;color:var(--fg);background:var(--panel);border:3px solid var(--common);border-radius:0;-webkit-text-stroke:0;text-shadow:none;user-select:text;-webkit-user-select:text}
 .bd-names{display:flex;flex-wrap:wrap;gap:6px}
 .bd-names .dl-btn{min-height:44px;padding:0 12px;font-size:18px}

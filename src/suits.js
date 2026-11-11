@@ -13,16 +13,16 @@ const ramp = (main, shade, deep) => ({ main, shade, deep, hi: lighten(main, 0.7)
 
 export const MINT = { main: "#7CF5D0", shade: "#3FC9A4", deep: "#1B3E45", hi: "#D9FFF3", glint: "#E8FFFA" }; // the art's own suit colours (palette.js hero)
 const STRAIN_SUITS = { // each strain's own colour, issued by its feat (feats.js strain-<id>)
-  sentinel: ["SENTINEL STEEL", "#9FB4C8", "#6F859B", "#232C36"], hive_mother: ["HIVE AMBER", "#E8A33D", "#B87720", "#3D2A0C"],
+  sentinel: ["SENTINEL STEEL", "#9FB4C8", "#6F859B", "#232C36"], hive_mother: ["HIVE ROSE", "#F27DB8", "#C2558C", "#3D1630"],
   prism_core: ["PRISM VIOLET", "#B983FF", "#8B5FD9", "#2B1D4A"], dread_maw: ["MAW CRIMSON", "#E8556B", "#B5384C", "#3D1219"],
-  pyroclast: ["PYRO EMBER", "#FF6A3D", "#CC4420", "#40150A"], vector: ["VECTOR LIME", "#B6F04A", "#86BD2A", "#2A3D0E"],
+  pyroclast: ["PYRO EMBER", "#F2502A", "#BF3414", "#3D1208"], vector: ["VECTOR LIME", "#B6F04A", "#86BD2A", "#2A3D0E"],
   rime_stalker: ["RIME BLUE", "#8FD8FF", "#5FA8D9", "#1B3347"],
 };
 export const SUITS = [
   { id: "mint", name: "STANDARD ISSUE", level: 1, ramp: MINT },
   { id: "hazard", name: "HAZARD ORANGE", level: 5, ramp: ramp("#FF9A3D", "#D96A1F", "#4A2410") },
   { id: "navy", name: "DEEP NAVY", level: 10, ramp: ramp("#5B8CFF", "#3A5FCC", "#16224A") },
-  { id: "quarantine", name: "QUARANTINE YELLOW", level: 15, ramp: ramp("#CFEA6A", "#9DBB3A", "#343F12") }, // toward lime: the danger tells own pure yellow
+  { id: "quarantine", name: "QUARANTINE YELLOW", level: 15, ramp: ramp("#F2F0A0", "#C4C06A", "#45431C") }, // a pale lemon: pure yellow is the danger tells', and a lime read as Vector Lime
   { id: "bone", name: "BONE WHITE", level: 20, ramp: ramp("#E8E4D8", "#B8B2A2", "#3A3832") },
   { id: "rust", name: "DECOMMISSIONED", level: 35, ramp: ramp("#B5654A", "#8A4632", "#33180F") },
   { id: "gold", name: "GOLD LEAF", level: 50, ramp: ramp("#E9C46A", "#BF9A3E", "#40300E") }, // a paler metal gold: pure gold sat on the danger yellow

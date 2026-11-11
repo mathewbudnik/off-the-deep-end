@@ -109,7 +109,7 @@ The hero sheets use a fixed palette. The suit is exactly these colours (measured
 | `mint` | STANDARD ISSUE | start | `#7CF5D0` / `#3FC9A4` / `#1B3E45` |
 | `hazard` | HAZARD ORANGE | level 5 | `#FF9A3D` / `#D96A1F` / `#4A2410` |
 | `navy` | DEEP NAVY | level 10 | `#5B8CFF` / `#3A5FCC` / `#16224A` |
-| `quarantine` | QUARANTINE YELLOW | level 15 | `#CFEA6A` / `#9DBB3A` / `#343F12` (shifted toward lime, off the danger yellow) |
+| `quarantine` | QUARANTINE YELLOW | level 15 | `#F2F0A0` / `#C4C06A` / `#45431C` (a pale lemon: off the danger yellow, and not a lime like the Vector suit) |
 | `bone` | BONE WHITE | level 20 | `#E8E4D8` / `#B8B2A2` / `#3A3832` |
 | `rust` | DECOMMISSIONED | level 35 | `#B5654A` / `#8A4632` / `#33180F` |
 | `gold` | GOLD LEAF | level 50 | `#E9C46A` / `#BF9A3E` / `#40300E` (a paler metal gold; pure gold sat on the danger yellow) |
@@ -117,6 +117,7 @@ The hero sheets use a fixed palette. The suit is exactly these colours (measured
 
 - Highlight and glint are the main colour lightened 70% and 85%.
 - Every ramp must pass two checks: contrast against the floor at least as high as mint's, and no clash with the danger yellow tells (QUARANTINE YELLOW is the risk; if it fails, shift it toward lime).
+- Every pair of suits is at least 45 RGB apart (a test). After the first review gallery, Hive became HIVE ROSE and Pyro a deeper vermilion, because amber, gold and orange read alike on a phone.
 - Later sets need Gemini and a brief: dart trails, helmet decals, a death animation, a board name frame.
 
 ## 5. Screens

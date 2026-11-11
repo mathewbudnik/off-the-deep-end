@@ -189,6 +189,8 @@ const CSS = `
 .rp-step .rp-sticker{animation:rp-slap .16s ease-out both}
 .rp-grant{font-family:'Allerta Stencil',monospace;letter-spacing:.08em;animation:rp-grant .18s 1.1s ease-out both}
 @keyframes rp-grant{from{transform:rotate(-3deg) scale(1.6);opacity:0}to{transform:rotate(-3deg) scale(1);opacity:.85}}
+.rp-receipt .rp-row{font-size:12px;line-height:1.25}
+.rp-notes{margin-top:3px;display:flex;flex-wrap:wrap;gap:1px 12px;font-family:'Allerta Stencil',monospace;font-size:12px;letter-spacing:.08em}
 @keyframes rp-fill{from{width:var(--from)}to{width:var(--to)}}
 .rp-fill{height:100%;width:var(--to);animation:rp-fill .9s .25s ease-out both}
 @keyframes rp-slap{from{scale:1.5;opacity:0}to{scale:1;opacity:1}}
@@ -330,18 +332,23 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   const cm = receiptModel(career);
   if (cm) { // the dive's Clearance receipt (career design §5): every dive pays out
     const s = step("clearance", () => playReelTick(1, cm.levelUp));
-    s.appendChild(el("div", "rp-h", "CLEARANCE RECEIPT"));
-    for (const r of cm.rows) { const row = el("div", "rp-row"); row.append(el("span", "", r.label), el("span", "rp-lead"), el("span", "", r.count, "min-width:34px;text-align:right"), el("span", "", String(r.points), "min-width:38px;text-align:right")); s.appendChild(row); }
+    const box = s.appendChild(el("div", "rp-receipt")); // tighter rows than the report's: the receipt is the last thing on a full sheet
+    box.appendChild(el("div", "rp-h", "CLEARANCE RECEIPT"));
+    for (const r of cm.rows) { const row = el("div", "rp-row"); row.append(el("span", "", r.label), el("span", "rp-lead"), el("span", "", r.count, "min-width:34px;text-align:right"), el("span", "", String(r.points), "min-width:38px;text-align:right")); box.appendChild(row); }
     const sum = el("div", "rp-row", null, "margin-top:2px;justify-content:flex-end;font-size:16px");
     sum.appendChild(el("span", "rp-total", `+${cm.total}`, "border-top:2px solid #2A2340;min-width:60px;text-align:right"));
-    s.appendChild(sum);
+    box.appendChild(sum);
     const bar = el("div", "", null, "margin-top:4px;display:flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.06em");
     const track = el("div", "", null, `flex:1;height:10px;border:2px solid #2A2340;--from:${(cm.bar.from * 100).toFixed(1)}%;--to:${(cm.bar.to * 100).toFixed(1)}%`);
     track.appendChild(el("div", "rp-fill", null, `background:${INK.green}`));
     bar.append(el("span", "rp-level", `CLEARANCE ${cm.bar.level}`), track, el("span", "", cm.bar.text));
-    s.appendChild(bar);
-    if (cm.stamp) s.appendChild(el("div", "rp-grant", cm.stamp, `margin:10px auto 6px;width:max-content;padding:1px 8px;border:3px solid ${INK.green};color:${INK.green};font-size:15px`));
-    for (const n of cm.notes) s.appendChild(el("div", "rp-note", n, `margin-top:3px;font-family:'Allerta Stencil',monospace;font-size:12px;letter-spacing:.08em;color:${INK.green}`));
+    box.appendChild(bar);
+    if (cm.stamp) box.appendChild(el("div", "rp-grant", cm.stamp, `margin:7px auto 4px;width:max-content;padding:1px 8px;border:3px solid ${INK.green};color:${INK.green};font-size:15px`));
+    if (cm.notes.length) { // side by side where they fit, so three notes don't cost three lines
+      const notes = el("div", "rp-notes", null, `color:${INK.green}`);
+      for (const n of cm.notes) notes.appendChild(el("div", "rp-note", n));
+      box.appendChild(notes);
+    }
   }
 
   const close = step("close");
@@ -415,6 +422,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   const showNext = () => {
     const s = steps[next++];
     s.style.display = "";
+    s.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); // a long report: follow the reveal instead of hiding the end below the fold
     s.sound?.();
     timer = next < steps.length ? setTimeout(showNext, REVEAL_SECONDS * 1000) : null;
   };

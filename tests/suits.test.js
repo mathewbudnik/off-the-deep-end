@@ -33,6 +33,13 @@ test("no suit's main colour sits on the danger yellow", () => {
   for (const s of SUITS) assert.ok(Math.hypot(...rgb(s.ramp.main).map((v, i) => v - danger[i])) > 40, s.id);
 });
 
+test("no two suits look alike: every pair of main colours is at least 45 RGB apart", () => {
+  for (let i = 0; i < SUITS.length; i++) for (let j = i + 1; j < SUITS.length; j++) {
+    const a = rgb(SUITS[i].ramp.main), b = rgb(SUITS[j].ramp.main);
+    assert.ok(Math.hypot(...a.map((v, k) => v - b[k])) >= 45, `${SUITS[i].id} and ${SUITS[j].id}`);
+  }
+});
+
 test("unlocks: by level or by feat", () => {
   assert.equal(suitUnlocked(getSuit("hazard"), 4), false);
   assert.equal(suitUnlocked(getSuit("hazard"), 5), true);
