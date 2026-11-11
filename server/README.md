@@ -21,6 +21,19 @@ Nothing here deploys; deploying is a separate step.
 
     wrangler d1 execute daily-lab-board --remote --file migrations/2026-11-10-career.sql
 
+## Playtest deploy (live since 2026-11-10)
+
+The board runs at `https://daily-lab-board.dailylab.workers.dev` (D1 `daily-lab-board`, `ADMIN_TOKEN` kept in `~/.daily-lab-admin-token`
+on Mathew's Mac) and the game at `https://daily-lab.pages.dev`, both deployed by hand, not by the promote workflow below.
+
+- **Game changed:** `node tools/stage_pages.mjs`, then from any folder outside the repo (wrangler 4.160 otherwise writes a
+  `wrangler.jsonc` and a `package.json` dependency into the repo root):
+  `npx wrangler pages deploy ~/daily-lab/.pages-dist --project-name daily-lab --branch main --commit-dirty=true`
+- **Sim changed** (`node tools/sim-version.mjs` prints a new version): redeploy the Worker as well, from `server/`:
+  `npx wrangler deploy --var SIM_VERSION:$(node ../tools/sim-version.mjs)`. Until then, games on the new sim are told to reload.
+- **See the scores:** Cloudflare dashboard, Storage & Databases, D1, `daily-lab-board` (table viewer and SQL console), or
+  `npx wrangler d1 execute daily-lab-board --remote --command "SELECT a.username, r.day, r.tier, r.killed, r.status FROM runs r JOIN accounts a ON a.id = r.account_id ORDER BY r.id DESC LIMIT 20"`
+
 ## Going live (Mathew, once)
 
 `.github/workflows/promote-live.yml` moves `main` to `live`: at once when the sim is unchanged, at the ET rollover (with a Worker

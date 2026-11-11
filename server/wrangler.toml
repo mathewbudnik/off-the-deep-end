@@ -4,7 +4,7 @@ compatibility_date = "2026-01-01"
 
 [vars]
 # Pages origin allowed by CORS. Mathew sets this to the real site origin.
-ORIGIN = "https://example.pages.dev"
+ORIGIN = "https://daily-lab.pages.dev"
 REPLAY_PROVEN = "false"
 # The live sim version; the promote workflow fills it per deploy.
 SIM_VERSION = ""
@@ -15,4 +15,4 @@ SIM_VERSION = ""
 binding = "DB"
 database_name = "daily-lab-board"
 # Placeholder: paste the id printed by `wrangler d1 create daily-lab-board`.
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "f903f9f0-1f28-4883-8cf4-cb0ea9fb8016"

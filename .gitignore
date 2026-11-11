@@ -4,3 +4,13 @@ audio/theme.wav
 # Claude Code worktrees (isolated working copies; never commit their contents)
 .claude/worktrees/
 captures/
+
+# Cloudflare Pages staging (tools/stage_pages.mjs)
+.pages-dist/
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
