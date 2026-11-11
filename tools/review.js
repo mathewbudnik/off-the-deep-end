@@ -15,6 +15,7 @@ import { showCount, showPause, pauseButton } from "../src/ui/pause.js";
 import { buildModel } from "../src/pause.js";
 import { shutter, SHUTTER_MS } from "../src/ui/fx.js";
 import { showSettings } from "../src/ui/settings.js";
+import { showIntake } from "../src/ui/intake.js";
 import { DEFAULTS as SETTINGS } from "../src/settings.js";
 
 const ui = document.getElementById("ui");
@@ -177,6 +178,18 @@ const RENDER = {
     showHome(ui, homeModel({ todayKey: day(10), history, profile, now: new Date(Date.UTC(2026, 11, 10, 16)) }), { weapon: "pistol", todayKey: day(10), onSettings() {}, onCareer() {}, onDive() {}, onStats() {}, onNotebook() {} });
     const glass = document.querySelector(".hm-glass"); // a tap on the left of the glass: the diver turns and flinches, bubbles burst
     if (glass) setTimeout(() => { const r = glass.getBoundingClientRect(); glass.dispatchEvent(new MouseEvent("click", { clientX: r.left + r.width * 0.2, clientY: r.top + r.height * 0.55, bubbles: true })); document.querySelectorAll(".hm-pop").forEach((b) => { b.style.animationPlayState = "paused"; b.style.animationDelay = "-0.35s"; }); }, 100);
+  },
+  "intake-ticking"() {
+    showIntake(ui, { subject: "4821", date: "11 NOV" }, {}); // plays live: the form slides in and the lines tick in turn
+  },
+  "intake-signed"() {
+    showIntake(ui, { subject: "4821", date: "11 NOV" }, {});
+    setTimeout(() => { // a signature drawn through the real pointer handlers; the stamp slams and the flag peels
+      const svg = document.querySelector(".in-form svg"), r = svg.getBoundingClientRect();
+      const at = (x, y) => ({ clientX: r.left + (x / 252) * r.width, clientY: r.top + (y / 92) * r.height, pointerId: 1, bubbles: true });
+      svg.dispatchEvent(new PointerEvent("pointerdown", at(14, 62)));
+      for (const [x, y] of [[40, 30], [62, 66], [88, 24], [112, 58], [140, 34], [168, 62], [196, 40], [226, 52]]) svg.dispatchEvent(new PointerEvent("pointermove", at(x, y)));
+    }, 200);
   },
   "shutter-midframe"() {
     const history = Array.from({ length: 9 }, (_, i) => ({ key: day(i + 1), cleared: i % 2 === 0, tierReached: 5 }));

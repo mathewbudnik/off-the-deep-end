@@ -1213,3 +1213,13 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
   - Reduced motion: none of `HOME_MOTION`'s classes; the glance and the SUIT ISSUED text stay.
 - Deferred: the blink and the 8-direction look need an idle sheet (art), and the lab hum needs a sound loop; the music already plays on home.
 - Tests: `tests/home-motion.test.js`. Review views: `home-living`, `home-glass-tap`.
+
+### 2026-11-11 · Claude · Polish P7: the living intake (docs/2026-11-11-polish-audit.md)
+- `intake.js` (new options: `reduced`; handlers `onStamp`, `onTick`; `isSigned` unchanged):
+  - the form slides out of the tray; each arrangement line ticks itself in turn (`TICK_MS`), a tap ticks a line at once, and ENTER shows only once every line is ticked and the signature counts;
+  - a code-drawn pen follows the finger while signing;
+  - ADMITTED slams down once per signature (main plays the stamp and a buzz) and the SIGN HERE flag peels off; CLEAR lifts both;
+  - ENTER tears the copy off (`TEAR_MS`) before `onDone`, and the lab's shutter takes over.
+  - Read-only (how to?) and reduced motion: no `INTAKE_MOTION` class, every line already ticked, ENTER straight through.
+- Tests: three new tests in `tests/intake.test.js`. Review views: `intake-ticking` (plays live), `intake-signed`.
+
