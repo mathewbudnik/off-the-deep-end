@@ -19,6 +19,7 @@ import { countdownLabel } from "./home.js";
 import { labDepth } from "../depth.js";
 import { POINTS } from "../career.js";
 import { SUITS } from "../suits.js";
+import { countUp } from "./fx.js";
 
 export { formatTime };
 
@@ -264,13 +265,15 @@ export function receiptModel(award) {
     bar: { level: after.level, from: levelUp ? 0 : pct(before), to: pct(after), text: after.need ? `${after.into} / ${after.need}` : `${after.into} over` } };
 }
 
+export const RECEIPT_ROW_MS = 110; // between receipt lines as they tick in
+const reducedMotion = () => !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 export const REVEAL_SECONDS = 0.6; // between steps of the file when the player doesn't tap
 const VERDICT_FIELDS = new Set(["Lab depth", "Outcome"]); // on the first step; every other field folds into the full file
 export const nextLine = (days, ms) => `streak ${days} day${days === 1 ? "" : "s"} · next specimen in ${countdownLabel(ms)}`;
 
 // streakDays: the daily streak including today, or null (practice, the come-back-tomorrow view) for no line.
 // reveal: false shows the whole file at once (a returning view of a file already read).
-export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare, streakDays = null, reveal = true, career = null, rankLine = null, onClaim = null, onBoard = null, recheckMs = 3000 } = {}) {
+export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare, streakDays = null, reveal = true, career = null, rankLine = null, onClaim = null, onBoard = null, recheckMs = 3000, postmortem = null } = {}) {
   ensureCss();
   const m = reportModel(result, { subject, discoveries, table });
   const scene = createScene(root, { art: "ui/scenes/desk.png", label: "Autopsy report" });
@@ -295,6 +298,13 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   const fields = el("div", "", null, "margin-top:8px;display:flex;flex-direction:column;gap:2px");
   for (const [k, v] of m.fields.filter(([k]) => VERDICT_FIELDS.has(k))) { const r = el("div", "rp-row", null, "font-size:18px"); r.append(el("span", "", k), el("span", "rp-lead"), el("span", "", v)); fields.appendChild(r); }
   verdict.appendChild(fields);
+  const killer = !result.cleared && postmortem?.killer; // Dead Cells names what killed you (polish P5)
+  if (killer) {
+    const kl = el("div", "rp-killer", null, "margin-top:6px;display:flex;align-items:center;gap:8px;font-size:13px");
+    const pic = el("div", "rp-kpic", null, `flex:none;width:34px;height:34px;border:2px solid #2A2340;background:#E9E4F2 url(assets/${killer.sprite}) 0 0/auto 100% no-repeat;image-rendering:pixelated`);
+    kl.append(pic, el("span", "", `Terminated by ${killer.boss ? m.strain : killer.name} · lab depth ${killer.depth}`));
+    verdict.appendChild(kl);
+  }
 
   m.layers.forEach((l, i) => {
     const s = step("layer", () => playReelTick((i + 1) / m.layers.length, l.state === "countered"));
@@ -335,13 +345,25 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   }
 
   const cm = receiptModel(career);
+  const receiptTimers = [];
+  let finishReceipt = () => {}, receiptDone = false;
   if (cm) { // the dive's Clearance receipt (career design §5): every dive pays out
     const s = step("clearance", () => playReelTick(1, cm.levelUp));
     const box = s.appendChild(el("div", "rp-receipt")); // tighter rows than the report's: the receipt is the last thing on a full sheet
     box.appendChild(el("div", "rp-h", "CLEARANCE RECEIPT"));
-    for (const r of cm.rows) { const row = el("div", "rp-row"); row.append(el("span", "", r.label), el("span", "rp-lead"), el("span", "", r.count, "min-width:34px;text-align:right"), el("span", "", String(r.points), "min-width:38px;text-align:right")); box.appendChild(row); }
+    const rowEls = cm.rows.map((r) => { const row = el("div", "rp-row"); row.append(el("span", "", r.label), el("span", "rp-lead"), el("span", "", r.count, "min-width:34px;text-align:right"), el("span", "", String(r.points), "min-width:38px;text-align:right")); box.appendChild(row); return row; });
     const sum = el("div", "rp-row", null, "margin-top:2px;justify-content:flex-end;font-size:16px");
-    sum.appendChild(el("span", "rp-total", `+${cm.total}`, "border-top:2px solid #2A2340;min-width:60px;text-align:right"));
+    const totalEl = sum.appendChild(el("span", "rp-total", `+${cm.total}`, "border-top:2px solid #2A2340;min-width:60px;text-align:right"));
+    // Balatro's count-up (polish P5): the lines tick in one by one with a rising tick, then the total rolls up.
+    s.sound = () => {
+      if (!reveal || reducedMotion()) { playReelTick(1, cm.levelUp); return; }
+      s.hold = RECEIPT_ROW_MS * rowEls.length + 600;
+      rowEls.forEach((r) => { r.style.visibility = "hidden"; });
+      totalEl.textContent = "+0";
+      rowEls.forEach((r, i) => receiptTimers.push(setTimeout(() => { r.style.visibility = ""; playReelTick((i + 1) / rowEls.length, false); }, RECEIPT_ROW_MS * i)));
+      receiptTimers.push(setTimeout(() => { countUp(totalEl, 0, cm.total, { ms: 500, format: (v) => `+${receiptDone ? cm.total : Math.round(v)}` }).then(() => { if (cm.levelUp && !receiptDone) playStamp(); }); }, RECEIPT_ROW_MS * rowEls.length));
+    };
+    finishReceipt = () => { receiptDone = true; receiptTimers.forEach(clearTimeout); receiptTimers.length = 0; rowEls.forEach((r) => { r.style.visibility = ""; }); totalEl.textContent = `+${cm.total}`; };
     box.appendChild(sum);
     const bar = el("div", "", null, "margin-top:4px;display:flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.06em");
     const track = el("div", "", null, `flex:1;height:10px;border:2px solid #2A2340;--from:${(cm.bar.from * 100).toFixed(1)}%;--to:${(cm.bar.to * 100).toFixed(1)}%`);
@@ -390,6 +412,16 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   const rest = el("div", "", null, "margin-top:4px;display:flex;flex-direction:column;gap:2px");
   for (const [k, v] of m.fields.filter(([k]) => !VERDICT_FIELDS.has(k))) { const r = el("div", "rp-row"); r.append(el("span", "", k), el("span", "rp-lead"), el("span", "", v)); rest.appendChild(r); }
   file.appendChild(rest);
+  if (postmortem?.rows?.length) { // Vampire Survivors' weapon table (polish P5): where the run's damage came from
+    file.appendChild(el("div", "rp-h", "DAMAGE BY SOURCE"));
+    for (const r of postmortem.rows) {
+      const row = el("div", "rp-row rp-dmg", null, "gap:6px;font-size:12px;align-items:center");
+      const bar = el("div", "", null, "flex:1;height:7px;border:1.5px solid #2A2340");
+      bar.appendChild(el("div", "", null, `height:100%;width:${(r.share * 100).toFixed(1)}%;background:${INK.purple}`));
+      row.append(el("span", "", r.label, "min-width:112px"), bar, el("span", "", `${Math.round(r.share * 100)}%`, "min-width:34px;text-align:right"));
+      file.appendChild(row);
+    }
+  }
   if (m.anomaly) {
     const a = el("div", "", null, "margin-top:10px;display:flex;align-items:center;gap:12px");
     a.append(el("div", "", `${m.anomaly.name} · ${m.anomaly.cls}`, `flex:none;white-space:nowrap;padding:3px 10px;border:3px double ${INK.purple};color:${INK.purple};font-family:'Allerta Stencil',monospace;font-size:17px;letter-spacing:.06em;transform:rotate(-4deg)`));
@@ -436,13 +468,13 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     s.style.display = "";
     s.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); // a long report: follow the reveal instead of hiding the end below the fold
     s.sound?.();
-    timer = next < steps.length ? setTimeout(showNext, REVEAL_SECONDS * 1000) : null;
+    timer = next < steps.length ? setTimeout(showNext, s.hold ?? REVEAL_SECONDS * 1000) : null; // the receipt holds the file while it counts
   };
-  const showAll = () => { clearTimeout(timer); timer = null; while (next < steps.length) steps[next++].style.display = ""; };
+  const showAll = () => { clearTimeout(timer); timer = null; while (next < steps.length) steps[next++].style.display = ""; finishReceipt(); };
   if (reveal) { sheet.addEventListener("click", showAll); showNext(); } else steps[0].sound();
 
   // The clip and the red pen sit above the paper.
   const topArt = el("div", "", null, "pointer-events:none;background:url(assets/ui/scenes/desk_top.png) 0 0/390px 844px no-repeat;image-rendering:pixelated");
   scene.place(topArt, { x: 0, y: 0, w: 390, h: 844 });
-  return { destroy: () => { alive = false; clearTimeout(recheck); clearInterval(tick); clearTimeout(timer); scene.destroy(); } };
+  return { destroy: () => { alive = false; clearTimeout(recheck); clearInterval(tick); clearTimeout(timer); receiptTimers.forEach(clearTimeout); scene.destroy(); } };
 }

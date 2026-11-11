@@ -80,7 +80,7 @@ Phases run in order. Inside a phase, slices can run in parallel when they don't 
 
 Suggested order: P1, then P2 and P3, then P4 and P5, then P6–P8. P9 can go alongside anything, and P10 must land before release.
 
-**Built so far:** P1 (2026-11-11): `src/pause.js`, `src/ui/pause.js`, the pause button and auto-pause in `main.js`. P2 (2026-11-11): `src/settings.js`, `src/ui/settings.js`, the SETTINGS wall panel on home; the floating ♪ and FX buttons are gone. P3 (2026-11-11): the BOARD plate, the after-dive monitor and the autopsy's BOARD button open the board on your row. P4 (2026-11-11): `src/ui/fx.js` (screen shutter, press kit, count-up) and `audio.js` `UI_SOUNDS` / `playUi`; every lab button clicks, every lab screen change runs the shutter.
+**Built so far:** P1 (2026-11-11): `src/pause.js`, `src/ui/pause.js`, the pause button and auto-pause in `main.js`. P2 (2026-11-11): `src/settings.js`, `src/ui/settings.js`, the SETTINGS wall panel on home; the floating ♪ and FX buttons are gone. P3 (2026-11-11): the BOARD plate, the after-dive monitor and the autopsy's BOARD button open the board on your row. P4 (2026-11-11): `src/ui/fx.js` (screen shutter, press kit, count-up) and `audio.js` `UI_SOUNDS` / `playUi`; every lab button clicks, every lab screen change runs the shutter. P5 (2026-11-11): the living autopsy: "Terminated by" with the killer's sprite, DAMAGE BY SOURCE in the full file (`src/postmortem.js`, tallied in `main.js`), and the Clearance receipt ticks in and rolls its total. Per-item damage waits on an item id in damage events (a sim change).
 
 ### Phase 1 · The lab career (a reason to come back)
 

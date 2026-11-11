@@ -265,3 +265,61 @@ test("the receipt names a new rank title, each feat first met and the suit issue
   showResult(root, lossResult, { career: award, reveal: false }).destroy();
   assert.deepEqual(all(root).filter((e) => e.className === "rp-note").map((e) => e.textContent), ["TITLE ISSUED · LAB TECH", "FEAT RECORDED · STEADY HANDS", "SUIT ISSUED · BURN TEAM"]);
 });
+
+// Polish P5: the living autopsy.
+const pm = { killer: { name: "LUNGER", sprite: "mutants/lunger_idle.png", depth: 5 }, rows: [{ id: "weapon", label: "DART GUN", amount: 900, share: 0.75 }, { id: "items", label: "Items", amount: 300, share: 0.25 }] };
+
+test("a death names its killer on the verdict and the full file lists the damage by source", async (t) => {
+  const { showResult, El, all } = await resultDom(t);
+  const stored = JSON.stringify(lossResult);
+  const root = new El("main");
+  showResult(root, lossResult, { reveal: false, postmortem: pm }).destroy();
+  const text = root.textContent;
+  assert.match(text, /Terminated by LUNGER · lab depth 5/);
+  assert.ok(all(root).some((e) => e.className === "rp-kpic"), "the killer's sprite");
+  assert.match(text, /DAMAGE BY SOURCE/);
+  assert.equal(all(root).filter((e) => e.className === "rp-row rp-dmg").length, 2);
+  assert.match(text, /75%/);
+  assert.equal(JSON.stringify(lossResult), stored, "the result itself is untouched");
+  const boss = new El("main");
+  showResult(boss, lossResult, { reveal: false, postmortem: { ...pm, killer: { boss: true, name: null, sprite: "x", depth: 6 } } }).destroy();
+  assert.match(boss.textContent, /Terminated by THE [A-Z ]+ · lab depth 6/, "the boss goes by its strain name");
+  const won = new El("main");
+  showResult(won, { ...lossResult, cleared: true, layersBroken: 3 }, { reveal: false, postmortem: pm }).destroy();
+  assert.doesNotMatch(won.textContent, /Terminated by/, "a clear has no killer");
+  const old = new El("main");
+  showResult(old, lossResult, { reveal: false }).destroy();
+  assert.doesNotMatch(old.textContent, /Terminated by|DAMAGE BY SOURCE/, "a file reopened without the fight's tally shows neither");
+});
+
+test("the receipt ticks in line by line, a tap lands it at once, and reduced motion shows it whole", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const { showResult, REVEAL_SECONDS, RECEIPT_ROW_MS, El, all } = await resultDom(t);
+  const career = awardOf(lossResult, { streak: 2 }, 90);
+  const play = () => {
+    const root = new El("main");
+    const view = showResult(root, lossResult, { career });
+    const steps = all(root).filter((e) => e.className === "rp-step");
+    const rows = () => all(steps.find((s) => s.step === "clearance")).filter((e) => e.className === "rp-row" && e.children.length === 4);
+    const total = () => all(root).find((e) => e.className === "rp-total").text;
+    return { root, view, steps, rows, total };
+  };
+  const a = play();
+  for (let i = 0; i < a.steps.length - 2; i++) t.mock.timers.tick(REVEAL_SECONDS * 1000); // up to the receipt
+  assert.ok(a.rows().length >= 2);
+  assert.equal(a.rows().filter((r) => r.style.visibility === "hidden").length, a.rows().length - 1, "the first line is in, the rest wait");
+  assert.equal(a.total(), "+0");
+  t.mock.timers.tick(RECEIPT_ROW_MS + 1);
+  assert.equal(a.rows().filter((r) => r.style.visibility === "hidden").length, a.rows().length - 2, "one line at a time");
+  all(a.root).find((e) => e.className === "rp-sheet").listeners.click();
+  assert.ok(a.rows().every((r) => r.style.visibility === ""));
+  assert.equal(a.total(), `+${career.receipt.total}`, "a tap lands the total");
+  a.view.destroy();
+  globalThis.matchMedia = () => ({ matches: true });
+  t.after(() => { delete globalThis.matchMedia; });
+  const b = play();
+  for (let i = 0; i < b.steps.length - 2; i++) t.mock.timers.tick(REVEAL_SECONDS * 1000);
+  assert.ok(b.rows().every((r) => r.style.visibility !== "hidden"), "reduced motion: no tick-in");
+  assert.equal(b.total(), `+${career.receipt.total}`);
+  b.view.destroy();
+});

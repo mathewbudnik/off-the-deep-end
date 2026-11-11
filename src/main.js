@@ -47,6 +47,8 @@ import { pauseButton, showCount, showPause } from "./ui/pause.js";
 import { hapticsOn, loadSettings, musicGain, setSetting, sfxGain, shakeScale } from "./settings.js";
 import { maintenancePanel, showSettings } from "./ui/settings.js";
 import { installPress, shutter, shuttered } from "./ui/fx.js";
+import { createTally, damageRows, killerOf, tallyFrame } from "./postmortem.js";
+import { bossForDay } from "./bosses.js";
 import { PALETTE } from "./render/palette.js";
 import { FONT } from "./render/type.js";
 import { applySuit, loadAssets, settleOrTimeout } from "./render/assets.js";
@@ -214,6 +216,8 @@ const reducedMotion = () => !!globalThis.matchMedia?.("(prefers-reduced-motion: 
 if (document.body?.addEventListener) installPress(document.body, { onPress: () => { playUi("press"); doseBuzz([6]); } });
 
 // ---- pause (docs/2026-11-11-polish-audit.md P1): a paused fight takes no steps; resuming counts 3-2-1 first ----
+let tally = createTally(); // polish P5: what the autopsy names as the killer and the damage table, reset with each new world
+
 const pz = createPause();
 let pauseSheet = null, pauseCount = null;
 const pauseBtn = pauseButton(() => (pauseSheet ? closePause() : openPause()));
@@ -463,11 +467,13 @@ function fileResult(result) {
 const transmit = () => shareCard(game.result, { subject: lab.getProfile().subject, table: rarity, title: lab.getCareer().title });
 const toLab = () => { location.href = location.pathname + (sim ? "?sim" : ""); }; // leaves practice for the real lab
 
+const postmortem = () => ({ killer: killerOf(tally, bossForDay(key)), rows: damageRows(tally, game.result?.stats?.weapon) });
+
 function showReport() {
   const p = lab.getProfile();
   if (practice || boardPractice) return showResult(ui, game.result, { subject: p.subject, signature: p.signature, transmit: false, onBack: toLab });
   return showResult(ui, game.result, { subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, share: transmit, onReset, onBack: () => { labView = "home"; sync(); },
-    streakDays: streak(storage.history(), key), career: award, onBoard: client ? openBoardPage : null, ...rankProps() });
+    streakDays: streak(storage.history(), key), career: award, onBoard: client ? openBoardPage : null, postmortem: postmortem(), ...rankProps() });
 }
 
 let build = null;
@@ -606,12 +612,14 @@ function frame(dt) {
     pool = new NumberPool(mulberry(hash(w.day.seedKey + "|numbers")));
     fx = createFx(hash(w.day.seedKey + "|fx")); cam = createCamera(w); shakeRng = mulberry(hash(w.day.seedKey + "|shake")); fxFor = w;
     cueMemo = {};
+    tally = createTally();
   }
   const now = performance.now() / 1000;
   if (tut && dt > 0) tut = tutorialTick(tut, game, dt); // the script runs before the step, in every state (it watches pick and reel too)
   if (dt > 0 && (sim || now >= freeze.until) && (game.state === "fight" || game.state === "endless")) game.step(dt, readInput());
   else if (dt > 0 && game.state === "dying") game.step(dt, null);
   if (game.state === "dying") deathBeat(w);
+  tallyFrame(tally, w); // the autopsy's killer and damage table (polish P5), read before anything drains
   freeze = freezeForFrame(freeze, w.events.kills, w.events.damage, w.enemies, now, w.events.layerBreak, w.events.hurt); // read before FX and number drains
   lastHurtT = w.lastHurtT; // Player damage never shakes the screen; token stays consumed.
   const sk = shakeFor(w.events.kills, w.events.layerBreak);

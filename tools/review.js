@@ -23,6 +23,9 @@ const shot = new URLSearchParams(location.search).get("shot"); // one view in a 
 const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; };
 const day = (n) => new Date(Date.UTC(2026, 11, n)).toISOString().slice(0, 10); // December 2026
 const BUILD = ["daisy-zapper", "pocket-boom", "rage-juice", "needle-nose", "frostbite-fang", "toxic-drool"];
+const POSTMORTEM = { killer: { name: "LUNGER", sprite: "mutants/lunger_idle.png", depth: 4 }, rows: [
+  { id: "weapon", label: "PLASMA PISTOL", amount: 9120, share: 0.52 }, { id: "items", label: "Items", amount: 4910, share: 0.28 },
+  { id: "reactions", label: "Reactions", amount: 2280, share: 0.13 }, { id: "status", label: "Burns and toxins", amount: 1230, share: 0.07 }] };
 const death = (n, o = {}) => ({ key: day(n), dive: n, tierReached: 4, cleared: false, layersBroken: 0, cracked: [2, null, null], eventsWon: 1, build: BUILD.slice(0, 4), reactionIds: [], path: [],
   stats: { kills: 96, time: 104, weapon: "pistol", levels: { "daisy-zapper": 2, "pocket-boom": 1, "rage-juice": 1, "needle-nose": 1 }, dashes: 14, heartsLost: 5 }, ...o });
 const clear = (n, o = {}) => ({ key: day(n), dive: n, tierReached: 6, cleared: true, clearTime: 203, layersBroken: 3, cracked: [2, 4, 6], eventsWon: 2, build: BUILD, reactionIds: ["pinball-blast"], reactions: ["PINBALL BLAST"], path: [],
@@ -141,6 +144,23 @@ const RENDER = {
       rankLine: Promise.resolve({ text: "Top 30% today · #412 of 1,380 so far", top: "#1 Ace · 6/6 +3 · 5:01", guest: false }) });
     const sheet = document.querySelector(".rp-sheet");
     if (sheet) setTimeout(() => { sheet.scrollTop = sheet.scrollHeight; }, 50);
+  },
+  "result-death-killer"() {
+    const s = createStorage(memory());
+    const r = death(5);
+    showResult(ui, r, { subject: "4821", career: s.awardDive(r), reveal: false, streakDays: 5, onBack() {}, transmit: true, postmortem: POSTMORTEM });
+  },
+  "result-damage-table"() {
+    const s = createStorage(memory());
+    const r = death(6, { tierReached: 6, layersBroken: 1 });
+    showResult(ui, r, { subject: "4821", career: s.awardDive(r), reveal: false, onBack() {}, transmit: true, postmortem: { ...POSTMORTEM, killer: { boss: true, name: null, sprite: "mutants/boss_rime_stalker_idle.png", depth: 6 } } });
+    const file = document.querySelector(".rp-file");
+    if (file) { file.open = true; setTimeout(() => file.scrollIntoView({ block: "end" }), 50); }
+  },
+  "result-clear"() {
+    const s = createStorage(memory());
+    const r = clear(7);
+    showResult(ui, r, { subject: "4821", career: s.awardDive(r), streakDays: 7, onBack() {}, transmit: true, postmortem: POSTMORTEM }); // reveals live: the receipt ticks in
   },
   "board-landed"() {
     const row = (position, username, tier, timeAlive, title, suit, killed = tier >= 6) => ({ position, username, tier, killed, timeAlive, clearTime: killed ? timeAlive : null, title, suit });

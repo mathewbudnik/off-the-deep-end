@@ -1191,3 +1191,15 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - `main.js`: the press kit, the shutter in `sync`, open and close sounds on the pause and settings sheets, a page sound on archive tabs.
 - Tests: `tests/ui-fx.test.js`; the audio stubs in `tests/main-board.test.js` and `tests/main-feel.test.js` gained `playUi`. Review view: `shutter-midframe`.
 - Not touched: no sim change, no SIM_VERSION change.
+
+### 2026-11-11 · Claude · Polish P5: the living autopsy (docs/2026-11-11-polish-audit.md)
+- `src/postmortem.js` (not a sim file; SIM_VERSION unchanged): `main.js` tallies `events.damage` and `events.hurt` every frame before they drain.
+  - Damage is bucketed by source: the gun (`ev.gun`), items, reactions, burns and toxins (status), lab events (pods and challenges).
+  - The killer is the live enemy whose edge was nearest the diver on the last hurt (provisional: hurt events carry no source). Bosses go by their strain name.
+- `result.js`, new `postmortem` option:
+  - a death shows "Terminated by NAME · lab depth N" with the enemy's idle sprite under the verdict (Dead Cells);
+  - the full file has DAMAGE BY SOURCE with share bars (Vampire Survivors);
+  - the Clearance receipt ticks in line by line with a rising tick, then the total rolls up (`fx.js` `countUp`), and a level-up stamps after it (Balatro). A tap lands it at once; reduced motion shows it whole.
+  - Nothing is added to the stored result. A file reopened later (after a reload) has no tally and shows neither.
+- Deferred: per-item damage needs an item id on damage events, which is a sim change and a Worker redeploy.
+- Tests: `tests/postmortem.test.js`, two new tests in `tests/result.test.js`. Review views: `result-death-killer`, `result-damage-table`, `result-clear` (plays live).
