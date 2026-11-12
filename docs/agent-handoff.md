@@ -1268,3 +1268,11 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 ### 2026-11-11 · Claude · The paper screens show the new diver holding the day's gun
 - `heroPortrait(weapon)` in `src/render/hero.js` draws the fight's diver (east idle, the gun in the raised hand) with `drawHero` onto a canvas and returns a cropped PNG data URL, or null before the approved sheet loads.
 - The home tank (`home.js`), the briefing's SUBJECT card (`briefing.js`) and the personnel-file photo (`career.js`, which now gets `weapon: game.day?.weapon` from `main.js`) use it, falling back to the old `hero_menu_pose_*` art. The hologram decoy in `draw.js` now uses `diver_e_idle` too. The autopsy report shows only the specimen. Test: `tests/hero-portrait.test.js`. Review views: `home`, `briefing-dossier`, `file-new`.
+
+### 2026-11-11 · Claude · Item pass I1–I3 reviewed and finished (docs/2026-11-11-item-pass-design.md)
+- **Context:** the item-pass agent ran out of tokens after committing I1+I2 (0f511e0), I2b+I2c (fbfcb95) and I3 (b0d13df) with no handoff entry. Mathew asked for a review and to finish it.
+- **Review:** the three commits pass `verify_build.mjs` (all gates; 10/10, 4881 kills on the benchmark). Code read for the Fizzy Legs dash bank, the Quake Boots end slam (`onDashEnd`), the Barnacle Boots cut, Midas gild/shatter, the Rage Juice and Battle Scars hooks (`heartsLost`, `lastHurtT`) and the Bloodrush chain levels and ramp; no bugs found.
+- **Finished:** the Bloodrush cut's rising pitch (the doc's one "not built" item). `src/audio.js` `rushCutPitch` / `playRushCut`; the `fx/rush_cut` event carries `link`; `main.js` plays one cut a frame. SIM_VERSION restamped (combat.js changed; no gameplay change, the benchmark is identical).
+- **Diver:** the uncommitted black helmet accents (Mathew 2026-11-11) in `tools/build_pixellab_diver.py` and 8 `diver_*` sheets are committed. The untracked `diver_n_dash.png` (not in the manifest) was left in main's checkout.
+- **Art still missing for the pass:** `icons/icon_battle-scars` (the card has no icon), and `fx/gild_on`, `fx/gild_shard`, `fx/rush_cut` still draw code placeholders. Gemini prompts were given to Mathew in chat.
+- Tests: `tests/audio.test.js`, `tests/dash-mythics.test.js`.

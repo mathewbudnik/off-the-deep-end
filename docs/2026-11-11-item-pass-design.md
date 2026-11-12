@@ -142,4 +142,4 @@ Fizzy Legs and Barnacle Boots were raised a second time: Fizzy's recharge cut is
 - **Removed:** the old `fx/rush_trail` sprite. It read as a red blob over the diver.
 - **Captures:** `captures/itempass/rush-*.png`, drawn by the game's own draw code from a staged chain.
 - **Measured:** about 5.9 mean tier with aimed dashes (was 5.82); Shadow Legion is 8.8. The bot's dash timing, not the cut damage, limits it: raising the cut from ×3 to ×4 barely moved it, and ×4/6/8 broke the endless bound, so the cut stays ×3/4.8/6.6. **Bloodrush's power is left to the playtest.** If it is still weak in hand, the next lever is gun fire rate during a chain.
-- **Not built:** the cut's pitch rising per link (sound).
+- **Sound (built 2026-11-11, second pass):** each cut is a short sawtooth slice, `RUSH_PITCH_STEP` (2) semitones higher per link already cut, capped at `RUSH_PITCH_TOP` (8) links (`rushCutPitch`, `playRushCut` in `src/audio.js`). The cut event carries `link`; `main.js` plays one cut a frame, at the highest link.

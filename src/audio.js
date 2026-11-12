@@ -96,6 +96,11 @@ export const UI_SOUNDS = {
 };
 export function playUi(name) { activeMusicInstance?.playUi?.(name); }
 export function playDash() { activeMusicInstance?.playDash?.(); }
+// Bloodrush's cut (item pass I3, Katana Zero's chained kills): RUSH_PITCH_STEP semitones higher per link already cut, capped at
+// RUSH_PITCH_TOP links (Bloodrush L3's chain), so a long chain is heard climbing.
+export const RUSH_PITCH_STEP = 2, RUSH_PITCH_TOP = 8;
+export const rushCutPitch = (link) => 520 * 2 ** (Math.min(Math.max(0, link ?? 0), RUSH_PITCH_TOP) * RUSH_PITCH_STEP / 12);
+export function playRushCut(link) { activeMusicInstance?.playRushCut?.(link); }
 export function playLayerBreak() { activeMusicInstance?.playLayerBreak?.(); }
 export function playPodWarn() { activeMusicInstance?.playPodWarn?.(); }
 export function playPodLand() { activeMusicInstance?.playPodLand?.(); }
@@ -386,6 +391,7 @@ export function createMusic(src = "audio/theme.m4a") {
     playStamp() { this.blip({ type: "square", from: 95, to: 42, peak: 0.14, duration: 0.11, force: true }); }, // a rubber stamp landing on paper
     playUi(name) { for (const v of UI_SOUNDS[name] ?? []) this.blip({ ...v, force: true }); },
     playDash() { this.blip({ type: "sine", from: 280, to: 120, peak: 0.14, duration: 0.16, force: true }); }, // water surge whoosh
+    playRushCut(link) { const f = rushCutPitch(link); this.blip({ type: "sawtooth", from: f, to: f * 0.6, peak: 0.09, duration: 0.08, force: true }); }, // a short bright slice
     playPodWarn() { this.blip({ type: "sawtooth", from: 62, to: 44, peak: 0.1, duration: 0.5, force: true }); }, // the wall groaning under the pod
     playPodLand() { this.blip({ type: "sine", from: 110, to: 36, peak: 0.18, duration: 0.24, force: true }); }, // a heavy hull thump on the deck
     playGrateThud() { this.blip({ type: "square", from: 70, to: 38, peak: 0.1, duration: 0.22, force: true }); }, // something heavy hitting a floor grate from below (C-04)

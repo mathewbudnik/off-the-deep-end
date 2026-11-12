@@ -60,7 +60,7 @@ import { podPos } from "./pods.js";
 import { boltWindow } from "./shots.js";
 import { hash, mulberry } from "./rng.js";
 import { freezeForFrame, shakeFor, critShakeFor, shakeOffset, podFeel, shotKickFor } from "./render/feel.js";
-import { createMusic, musicTrack, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playLayerBreak, playPodWarn, playPodLand, playGrateThud, playGrateBurst, playShoot, playPropBreak, playWord, soundCues, playCue, playUi } from "./audio.js";
+import { createMusic, musicTrack, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playRushCut, playLayerBreak, playPodWarn, playPodLand, playGrateThud, playGrateBurst, playShoot, playPropBreak, playWord, soundCues, playCue, playUi } from "./audio.js";
 
 const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -669,6 +669,8 @@ function frame(dt) {
   }
   for (const c of soundCues(cueMemo, w, now)) playCue(c); // tier-clear sting, boss wind-up, level-up, last-heart heartbeat
   if (w.events.dash?.length) playDash();
+  const cuts = (w.events.mythic ?? []).filter((m) => m.sheet === "fx/rush_cut"); // Bloodrush: one cut sound a frame, a step higher per link
+  if (cuts.length) playRushCut(Math.max(...cuts.map((m) => m.link ?? 0)));
   if (w.events.blasts?.some((b) => b.kind !== "arc")) playBoom(); // area hits boom (and duck the music) before the blips
   if (w.events.props?.length) for (const p of w.events.props) playPropBreak(p.type);
   if (w.events.words?.length) for (const wd of w.events.words) playWord(wd.tone);

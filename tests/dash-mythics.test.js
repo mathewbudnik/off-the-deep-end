@@ -133,3 +133,16 @@ test("bloodrush: each link already in the chain cuts RUSH_RAMP harder", () => {
   };
   assert.ok(Math.abs(cut(2) / cut(0) - (1 + 2 * RUSH_RAMP)) < 1e-9);
 });
+
+test("bloodrush: each cut tells the sound which link of the chain it is (0 outside a rush)", () => {
+  const link = (rushing, chain) => {
+    const w = quiet(new Map([["bloodrush", 1]]));
+    Object.assign(w, { rushing, rushChain: chain });
+    const e = victim(w); e.hp = e.maxHp = 1e6;
+    onDashThrough(w, e);
+    return w.events.mythic.find((m) => m.sheet === "fx/rush_cut").link;
+  };
+  assert.equal(link(false, 3), 0);
+  assert.equal(link(true, 0), 0);
+  assert.equal(link(true, 3), 3);
+});

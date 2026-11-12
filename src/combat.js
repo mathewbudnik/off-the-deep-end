@@ -537,8 +537,9 @@ export function onDashThrough(world, e) {
     } else if (h.effect === "bloodrush") {
       const [mx, my] = world.moveFacing || [0, -1];
       mythicFx(world, "fx/rush_slash", e.x, e.y, { angle: M.atan2(my, mx) });
-      mythicFx(world, "fx/rush_cut", e.x, e.y, { angle: M.atan2(my, mx) }); // item pass I3: a big code-drawn X over the small slash sprite
-      const ramp = 1 + RUSH_RAMP * (world.rushing ? world.rushChain ?? 0 : 0); // each link already cut adds RUSH_RAMP (item pass I3)
+      const link = world.rushing ? world.rushChain ?? 0 : 0; // links already cut in this chain (item pass I3)
+      mythicFx(world, "fx/rush_cut", e.x, e.y, { angle: M.atan2(my, mx), link }); // a big code-drawn X over the small slash sprite; link pitches its sound
+      const ramp = 1 + RUSH_RAMP * link; // each link already cut adds RUSH_RAMP
       const dmg = applyDamage(world, e, stats.damage * h.dmgMult * ramp * f * (e.boss ? DASH_THROUGH_SCALE : 1), { source: "augment", dash: true, element: elementOf(id), bossDashMult: 2.5 });
       if (dmg && (e.hp <= 0 || e.dead)) killedByDash = true;
       if (e.boss && !world.rushBossUsed) { world.rushBossUsed = true; killedByDash = true; } // a boss cut refreshes once per chain (item pass I3; it used to end the chain)

@@ -62,7 +62,7 @@ async function boot(t, { boardUrl = "https://board.test", client = stubClient(),
       export function createBoardClient(opts) { globalThis.__mainBoard.made++; globalThis.__mainBoard.opts = opts; return globalThis.__mainBoard.client; }`],
     [url("input.js"), "export function createInput() { return Object.assign(() => ({ mx: 0, my: 0, dash: false }), {}); }"],
     [url("audio.js"), `export function createMusic() { return globalThis.__mainBoard.music; }
-      ${["playHit", "playKill", "playCrit", "playHurt", "playBoom", "playStamp", "duck", "playReelTick", "playReelLock", "playDash", "playLayerBreak", "playPodWarn",
+      ${["playHit", "playKill", "playCrit", "playHurt", "playBoom", "playStamp", "duck", "playReelTick", "playReelLock", "playDash", "playRushCut", "playLayerBreak", "playPodWarn",
     "playPodLand", "playGrateThud", "playGrateBurst", "playShoot", "playPropBreak", "playWord", "playCue", "playUi"].map((n) => `export const ${n} = () => {};`).join("\n")}
       export const musicTrack = () => "audio/theme.m4a";
       export const soundCues = () => [];`],

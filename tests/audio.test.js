@@ -627,3 +627,12 @@ test("music: home, the lab and a spent day play Deep Sonar; a run plays the dive
   assert.equal(musicTrack("fight", { tier: 1, endless: false, enemies: [] }), audioModule.MUSIC_DIVE, "depth 1 dives");
   assert.equal(musicTrack("result", { tier: 2, endless: false, enemies: [] }), MUSIC_THEME, "surfacing early");
 });
+
+test("the Bloodrush cut rises a step per chain link and stops climbing at the longest chain", () => {
+  const { rushCutPitch, RUSH_PITCH_STEP, RUSH_PITCH_TOP } = audioModule;
+  assert.ok(rushCutPitch(1) > rushCutPitch(0));
+  assert.ok(Math.abs(rushCutPitch(1) / rushCutPitch(0) - 2 ** (RUSH_PITCH_STEP / 12)) < 1e-9);
+  assert.equal(rushCutPitch(RUSH_PITCH_TOP + 4), rushCutPitch(RUSH_PITCH_TOP));
+  assert.equal(rushCutPitch(undefined), rushCutPitch(0));
+  assert.doesNotThrow(() => audioModule.playRushCut(3)); // no context in Node: a no-op
+});

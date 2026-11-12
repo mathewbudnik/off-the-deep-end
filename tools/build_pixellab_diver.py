@@ -45,6 +45,9 @@ H = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
 DEEP, SHADE, MAIN, HI = H("#1B3E45"), H("#3FC9A4"), H("#7CF5D0"), H("#D9FFF3")  # src/suits.js MINT ramp
 MID = H("#2E8C7A")  # between DEEP and SHADE, for the darker olive and yellow shadows
 GREY_LIFT, GREY_TINT, GREY_HUE = 1.14, 0.11, 0.5
+HEAD = 0.36  # the top of the body counted as helmet, for the black accents
+FACE_PAD = 3
+BLACK = [H("#1A1D22"), H("#262A31"), H("#353B44"), H("#4C535E")]  # helmet accents and earmuffs (Mathew 2026-11-11), above the outline's value
 LAV_HUE = 0.71  # the old mint diver's lavender (#8B76D9, #B9A4FF)
 
 # (dir, anim): (frames, fps, loop)
@@ -101,12 +104,47 @@ def drop_specks(px, w, h):
 WISP = {("e", "idle", 0): 64}  # raw x from which pixels are erased; east idle frame 0 has a grey wisp floating off the hand
 
 
+def is_lens(r, g, b):
+    h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+    return (h < 0.03 or h > 0.95) and s > 0.6 and v > 0.5
+
+
+def accent(r, g, b):
+    """Helmet hardware (the front mount, the band over the ear, the earmuffs): grey in the raw art -> tactical black."""
+    h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+    if 0.11 <= v < 0.95 and s < 0.45 and (0.5 <= h <= 0.75 or s < 0.1):
+        return BLACK[max(0, min(3, int((v - 0.11) / 0.7 * 4)))]
+    return None
+
+
 def clean(im):
     px = im.load()
+    bb = im.split()[3].point(lambda a: 255 if a >= 128 else 0).getbbox()
+    head = bb[1] + round((bb[3] - bb[1]) * HEAD) if bb else 0
+    # The face (lenses and respirator) keeps its lavender: a box from the red lenses, widened, down to the head line.
+    red = {(x, y) for y in range(bb[1] if bb else 0, head) for x in range(im.width) if px[x, y][3] >= 128 and is_lens(*px[x, y][:3])}
+    lens = []  # the eyes are red blobs of 4+ pixels; the pack's 1-2 pixel lights are not
+    while red:
+        blob, q = [], [red.pop()]
+        while q:
+            cx, cy = q.pop()
+            blob.append((cx, cy))
+            for n in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                if n in red:
+                    red.discard(n)
+                    q.append(n)
+        if len(blob) >= 4:
+            lens += blob
+    face = (min(x for x, _ in lens) - FACE_PAD, min(y for _, y in lens) - FACE_PAD, max(x for x, _ in lens) + FACE_PAD) if lens else None
     for y in range(im.height):
         for x in range(im.width):
             r, g, b, a = px[x, y]
-            px[x, y] = (*recolour(r, g, b), 255) if a >= 128 else (0, 0, 0, 0)
+            if a < 128:
+                px[x, y] = (0, 0, 0, 0)
+                continue
+            on_face = face and face[0] <= x <= face[2] and y >= face[1]
+            black = accent(r, g, b) if y < head and not on_face else None
+            px[x, y] = (*(black or recolour(r, g, b)), 255)
     return im, drop_specks(px, im.width, im.height)
 
 
