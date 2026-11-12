@@ -38,11 +38,13 @@ export function waiverState({ ticks, strokes, readOnly = false }) {
 export const countLine = (count) => (count == null || !Number.isFinite(count) ? null : count.toLocaleString("en-US"));
 
 const CSS = `
-.in-form{background-color:${PAPER.report};background-image:radial-gradient(#7A6A2010 1px,transparent 1px);background-size:4px 4px;box-shadow:2px 4px 0 #07060F80;
-  box-sizing:border-box;padding:22px 18px 16px;font-family:'Special Elite',monospace;color:#1A1626;font-size:12.5px;line-height:1.45}
-.in-lbl{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.06em;color:#2A4A9A;text-transform:uppercase}
+.in-form{box-sizing:border-box;padding:14px 14px 12px;font-family:'Special Elite',monospace;color:#1A1626;font-size:12.5px;line-height:1.45}
+.in-lbl{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.06em;color:#4A2E08;text-transform:uppercase}
+.in-panel{margin-top:10px;padding:6px 8px 10px;border:16px solid transparent;border-image:url(assets/ui/parts/intake_panel.png) 20 fill / 16px stretch;image-rendering:pixelated;color:#E8E2CC}
+.in-panel .in-lbl{color:#E0A82E}
+.in-panel .in-tick{border-color:#E0A82E}
 .in-trow{display:flex;align-items:flex-start;gap:8px;width:100%;margin-top:7px;padding:0;border:0;background:transparent;text-align:left;font:inherit;color:inherit}
-.in-tick{position:relative;flex:none;width:16px;height:16px;margin-top:1px;border:1.5px solid #2A4A9A;box-sizing:border-box}
+.in-tick{position:relative;flex:none;width:16px;height:16px;margin-top:1px;border:1.5px solid #4A2E08;box-sizing:border-box}
 .in-check{position:absolute;left:3px;top:0;width:5px;height:9px;border:solid ${INK.red};border-width:0 2px 2px 0;transform:rotate(40deg)}
 .in-pop{animation:in-pop .16s ease-out both}
 @keyframes in-pop{from{transform:rotate(40deg) scale(1.8);opacity:0}}
@@ -53,8 +55,9 @@ const CSS = `
 .in-tear{animation:in-tear .34s ease-in both}
 @keyframes in-tear{to{translate:30px 420px;rotate:9deg}}
 .in-pen{position:absolute;width:6px;height:64px;pointer-events:none;background:linear-gradient(#2A4A9A 0 78%,#C9C3D6 78% 92%,#1A1626 92%);transform-origin:50% 100%;transform:translate(-3px,-64px) rotate(28deg);box-shadow:2px 3px 0 #07060F55;display:none}
-.in-enter{border:0;padding:9px 14px;background:${INK.green};color:${PAPER.report};font-family:'Allerta Stencil',monospace;font-size:14px;letter-spacing:.06em;white-space:nowrap;box-shadow:2px 3px 0 #07060F80}
-.in-clear{background:transparent;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.1em;color:#2A4A9A;padding:2px 4px;border:1px solid #2A4A9A88}`;
+.in-enter{display:block;width:100%;height:84px;border:0;padding:0 0 4px;background:url(assets/ui/parts/dive_bar_up.png) center/276px 84px no-repeat;image-rendering:pixelated;color:#FFE8EC;font-family:'Allerta Stencil',monospace;font-size:19px;letter-spacing:.14em;white-space:nowrap;text-shadow:2px 2px 0 #5A0F1F}
+.in-enter:active{background-image:url(assets/ui/parts/dive_bar_down.png);padding-top:4px}
+.in-clear{background:transparent;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.1em;color:#4A2E08;padding:2px 4px;border:1px solid #4A2E0888}`;
 // The intake's motion classes; read-only and reduced-motion forms use none of them.
 export const INTAKE_MOTION = ["in-slide", "in-pop", "in-peel", "in-tear"];
 export const TEAR_MS = 340;
@@ -76,16 +79,18 @@ export function showIntake(root, { date, count = null, signature = null, readOnl
   const scene = createScene(root, { art: "ui/scenes/intake_desk.png", label: "Diver release" });
   const still = readOnly || reduced, timers = [];
   const form = el("div", still ? "in-form" : "in-form in-slide");
-  scene.place(form, { x: 30, y: 60, w: 290, h: 744, rot: -0.8 });
+  scene.place(form, { x: 18, y: 54, w: 354, h: 758 }); // the amber clipboard's face (ui/scenes/intake_desk.png, Gemini 2026-11-11)
   // Two set lines, the company then the form number, so no "·" ever starts or ends a line.
   const header = el("div", "in-lbl");
   const [company, ...form7] = WAIVER.header.split(" · ");
   header.append(el("div", "", company, "white-space:nowrap"), el("div", "", form7.join(" · "), "white-space:nowrap"));
-  form.append(header, el("div", "", WAIVER.title, "margin-top:4px;font-family:'Allerta Stencil',monospace;font-size:20px;letter-spacing:.02em;white-space:nowrap;color:#2A4A9A"));
+  form.append(header, el("div", "", WAIVER.title, "margin-top:4px;font-family:'Allerta Stencil',monospace;font-size:20px;letter-spacing:.02em;white-space:nowrap;color:#1A1626"));
   form.appendChild(el("div", "", WAIVER.job, "margin-top:10px"));
 
   const ticks = WAIVER.ticks.map(() => false);
-  form.appendChild(el("div", "in-lbl", WAIVER.tickLabel, "margin-top:14px"));
+  const panel = el("div", "in-panel"); // the release's terms sit in the dark inset panel
+  form.appendChild(panel);
+  panel.appendChild(el("div", "in-lbl", WAIVER.tickLabel));
   const boxes = WAIVER.ticks.map((line, i) => {
     const b = el("button", "in-trow");
     b.setAttribute("role", "checkbox");
@@ -93,7 +98,7 @@ export function showIntake(root, { date, count = null, signature = null, readOnl
     b.append(box, el("span", "", line));
     if (readOnly) b.disabled = true;
     else b.addEventListener("click", () => { ticks[i] = !ticks[i]; if (ticks[i]) { popped = i; h.onTick?.(); } refresh(); });
-    form.appendChild(b);
+    panel.appendChild(b);
     return { b, box };
   });
 
@@ -102,21 +107,21 @@ export function showIntake(root, { date, count = null, signature = null, readOnl
   if (shown !== null) form.append(el("div", "in-lbl", WAIVER.countLabel, "margin-top:14px"), el("div", "", shown, "font-family:'Allerta Stencil',monospace;font-size:20px"));
 
   // The signature box: finger strokes become ink.
-  const sigWrap = el("div", "", null, "position:absolute;left:18px;right:18px;bottom:74px");
+  const sigWrap = el("div", "", null, "position:absolute;left:14px;right:14px;bottom:104px");
   sigWrap.appendChild(el("div", "in-lbl", WAIVER.sigLabel));
-  const pad = el("div", "", null, `position:relative;margin-top:4px;height:96px;border:1.5px solid #2A4A9A;background:#FBF1C4`);
+  const pad = el("div", "", null, `position:relative;margin-top:4px;height:96px;box-sizing:border-box;border:14px solid transparent;border-image:url(assets/ui/parts/sig_plate.png) 18 fill / 14px stretch;image-rendering:pixelated`); // the steel signature plate
   const svg = document.createElementNS(SVG, "svg");
-  svg.setAttribute("width", SIG_W); svg.setAttribute("height", SIG_H); svg.setAttribute("viewBox", `0 0 ${SIG_W} ${SIG_H}`);
+  svg.setAttribute("width", SIG_W); svg.setAttribute("height", SIG_H); svg.setAttribute("viewBox", `0 0 ${SIG_W} ${SIG_H}`); svg.setAttribute("preserveAspectRatio", "none"); // ink lands under the finger at any box size
   svg.setAttribute("role", "img"); svg.setAttribute("aria-label", readOnly ? "Your signature" : "Signature area. Draw your signature with your finger.");
-  svg.style.cssText = `position:absolute;left:0;top:0;touch-action:none;${readOnly ? "" : "cursor:crosshair"}`;
+  svg.style.cssText = `position:absolute;left:-14px;top:-14px;width:calc(100% + 28px);height:calc(100% + 28px);touch-action:none;${readOnly ? "" : "cursor:crosshair"}`;
   const ink = document.createElementNS(SVG, "path");
   ink.setAttribute("fill", "none"); ink.setAttribute("stroke", INK.blue); ink.setAttribute("stroke-width", "3"); ink.setAttribute("stroke-linecap", "round"); ink.setAttribute("stroke-linejoin", "round");
   svg.appendChild(ink);
-  const cue = el("div", "", "tick each box first", `position:absolute;left:10px;top:8px;pointer-events:none;font-family:'Gochi Hand',cursive;font-size:18px;color:${INK.red}`);
-  const hint = el("div", "", null, `position:absolute;left:10px;bottom:8px;display:none;align-items:center;gap:6px;pointer-events:none;font-family:'Gochi Hand',cursive;font-size:18px;color:${INK.red}`);
+  const cue = el("div", "", "tick each box first", `position:absolute;left:0;top:-4px;pointer-events:none;font-family:'Gochi Hand',cursive;font-size:18px;color:${INK.red}`);
+  const hint = el("div", "", null, `position:absolute;left:84px;bottom:-2px;display:none;align-items:center;gap:6px;pointer-events:none;font-family:'Gochi Hand',cursive;font-size:18px;color:${INK.red}`);
   hint.append(el("span", "", "✕", "font-family:'IBM Plex Mono',monospace;font-size:18px"), "sign here");
   const pen = el("div", "in-pen");
-  pad.append(svg, pen, cue, hint, el("div", "", null, "position:absolute;left:8px;right:8px;bottom:22px;border-bottom:1px dashed #2A4A9A88;pointer-events:none"));
+  pad.append(svg, pen, cue, hint);
   const row = el("div", "", null, "margin-top:5px;display:flex;justify-content:flex-end;align-items:center;gap:12px");
   const clear = el("button", "in-clear", "CLEAR");
   clear.setAttribute("aria-label", "Clear the signature");
@@ -124,9 +129,9 @@ export function showIntake(root, { date, count = null, signature = null, readOnl
   sigWrap.append(pad, row);
   form.appendChild(sigWrap);
 
-  const foot = el("div", "", null, "position:absolute;left:18px;right:18px;bottom:16px");
+  const foot = el("div", "", null, "position:absolute;left:14px;right:14px;bottom:8px");
   const enter = el("button", "in-enter", readOnly ? "BACK TO LAB" : "BEGIN DIVE");
-  foot.append(enter, el("div", "", WAIVER.footer, "margin-top:8px;font-family:'IBM Plex Mono',monospace;font-size:8.5px;line-height:1.3;color:#9A96BE"));
+  foot.append(enter, el("div", "", WAIVER.footer, "margin-top:2px;font-family:'IBM Plex Mono',monospace;font-size:8.5px;line-height:1.3;color:#4A2E08;opacity:.7"));
   form.appendChild(foot);
 
   let strokes = signature ? signature.map((s) => s.map((p) => [...p])) : [], drawing = false, popped = -1, leaving = false;
@@ -142,8 +147,6 @@ export function showIntake(root, { date, count = null, signature = null, readOnl
     });
     const locked = !st.padEnabled && !readOnly;
     pad.style.opacity = locked ? ".55" : "1";
-    pad.style.background = locked ? "#CFC9B4" : "#FBF1C4";
-    pad.style.borderColor = locked ? "#2A4A9A66" : "#2A4A9A";
     svg.style.cursor = readOnly ? "" : locked ? "default" : "crosshair";
     if (locked) pad.setAttribute("aria-disabled", "true"); else pad.removeAttribute("aria-disabled");
     svg.setAttribute("aria-label", readOnly ? "Your signature" : locked ? "Signature area, locked until every box is ticked." : "Signature area. Draw your signature with your finger.");
@@ -177,6 +180,5 @@ export function showIntake(root, { date, count = null, signature = null, readOnl
   refresh();
   if (!readOnly) scene.place(flag, { x: 14, y: 642, w: 92, h: 28, rot: -4 });
 
-  scene.place(el("div", "", null, "pointer-events:none;background:url(assets/ui/scenes/intake_top.png) 0 0/390px 844px no-repeat;image-rendering:pixelated"), { x: 0, y: 0, w: 390, h: 844 });
   return { destroy: () => { timers.forEach(clearTimeout); scene.destroy(); } };
 }
