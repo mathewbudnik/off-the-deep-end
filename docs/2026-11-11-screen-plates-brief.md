@@ -135,4 +135,8 @@ The mock-ups were drawn from old screenshots. Their text is checked against `doc
 | Intake sticky "you'll be fine. probably. — Dr. V" | Left off: a note from Vey on the topside contract gives the twist away |
 | Console "SPECIMEN: CONTAINED", "ATTEMPTS LEFT: 1", "CLEARANCE RECEIPT", "DEATH DEBRIEF" | As written, with live numbers (done: the console's second line) |
 
-Open: the debrief after a cleared run (the mock-up only shows a death).
+After a cleared run (Mathew 2026-11-11, "use your best judgement"): the debrief is titled FIELD DEBRIEF, stamped STRAIN DESTROYED, and Vey writes "Closer than anyone has come. Tomorrow, then. — Dr. V" (honest on its face; she still wants you back down there).
+
+## Built (2026-11-11)
+
+Gemini delivered full plates and a magenta parts sheet instead of the sprites above. `tools/build_screen_plates.py` and `tools/build_ui_parts.py` crop, key and scale them (raw files in `assets/ui/review/plates_raw/`). The DIVE button is cut from the after-dive plate; the debrief's arcade keys are the plate's own grey keys, lit by a colour layer.
