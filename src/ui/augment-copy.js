@@ -1,6 +1,6 @@
 import { getAugment, levelFactor, baseStats, buildStats, hookAt, statsAt, factorFor } from "../augments.js";
 import { WEAPONS, WEAPON_NAMES } from "../shots.js";
-import { healGap, CHAIN_RANGE, TRAIL_RADIUS, SPREAD_RANGE, AOE_HOOK, CHAIN_PROC, BLACK_HOLE_CAP, LAYER_CURVE, ELEMENT_STATUS, RUSH_WINDOW, QUAKE_PASS, GILD_SHARD_RANGE } from "../combat.js";
+import { healGap, CHAIN_RANGE, TRAIL_RADIUS, SPREAD_RANGE, AOE_HOOK, CHAIN_PROC, BLACK_HOLE_CAP, LAYER_CURVE, ELEMENT_STATUS, RUSH_WINDOW, RUSH_RAMP, QUAKE_PASS, GILD_SHARD_RANGE } from "../combat.js";
 import { SHIELD_REGROW, RECALL_TIME, RIFT_REACH } from "../world.js";
 import { STATUS, BASE_THRESHOLD } from "../status.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENTS, LAYERS, calculateDamage } from "../elements.js";
@@ -260,7 +260,7 @@ const HOOK_FORMAT = {
   shockwave: (h) => ["Your dash ends in a slam ", num((lvl) => Math.round(at(h, "radius")(lvl) * AOE_HOOK), " wide"), " for ", pctOf((f, lvl) => at(h, "dmgMult")(lvl) * f), " damage"],
   clones: (h) => ["Dashing leaves ", num(() => h.n, plural("clone", "clones")), ...power],
   rift: (h) => [`Dash again within ${h.window}s to rewind along your path, cutting foes for `, pctOf((f) => h.dmgMult * f), " damage"],
-  bloodrush: (h) => ["Dashing cuts foes for ", pctOf((f) => h.dmgMult * f), ` damage; a dash kill refreshes your dash, ${h.chain} in a row`],
+  bloodrush: (h) => ["Dashing cuts foes for ", pctOf((f, lvl) => at(h, "dmgMult")(lvl) * f), " damage; a dash kill refreshes your dash, ", num(at(h, "chain"), " in a row")],
   trail: (h) => ["Dashing leaves a burning streak for ", pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
   dashRupture: (h) => ["Dashing through foes cuts each for ", pctOf((f, lvl) => at(h, "cut")(lvl) * f), " damage and builds ", num((lvl) => Math.round(at(h, "amount")(lvl) * FACTOR(lvl)), " rupture")],
   build: (h) => ["Hits build ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), ` ${h.status}`)], // what a full meter does: statLines
@@ -354,7 +354,7 @@ const HOOK_STATS = {
   wake: (h) => [`Lasts ${h.dur}s where you swam`, "Only while swimming", "Grows with your damage"],
   orbit: (h) => [`Radius ${h.r}`, `Hits each foe at most every ${h.gap}s`],
   steady: (h) => ["Moving or dashing breaks the stance", `Beam reach ${h.reach}, width ${h.width}`],
-  bloodrush: (h) => [`Use a refreshed dash within ${RUSH_WINDOW}s`, `Aimed near a foe within ${h.snap}, the dash bends to it`, "Cutting a boss ends the chain"],
+  bloodrush: (h) => [`Use a refreshed dash within ${RUSH_WINDOW}s`, `Aimed near a foe within ${h.snap}, the dash bends to it`, "Cutting a boss refreshes it once per chain", `Each link in a chain cuts ${Math.round(RUSH_RAMP * 100)}% harder`],
 };
 // What every hit of the item's element does (combat.js ELEMENT_STATUS, design S6), one line each, read from the constants.
 const ELEMENT_MARK = {

@@ -16,7 +16,7 @@ import { GRATE } from "../grates.js";
 import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
 import { LAYERS, counterElement } from "../elements.js";
 import { STATUS_KINDS, meterFrac } from "../status.js";
-import { buildElements, HOLE_CORE, RIFT_COLOUR, RUSH_COLOUR, ORBITER_R, ORBIT_COLOUR, steadyShot } from "../combat.js";
+import { buildElements, HOLE_CORE, RIFT_COLOUR, RUSH_COLOUR, RUSH_WINDOW, ORBITER_R, ORBIT_COLOUR, steadyShot } from "../combat.js";
 import { drawLoop, vortexLook } from "./mythic-fx.js";
 import { PROP_DEFS } from "../props.js";
 import { BOSS_LAYERS, ALL_BOSS_LAYERS, EPITHETS, bossForDay } from "../bosses.js";
@@ -2176,6 +2176,68 @@ export function drawFrenzy(ctx, world) {
   ctx.restore();
 }
 
+// Bloodrush (item pass I3; Mathew 2026-11-11: "make the dash pop... it's hard to see those sprites"). Code-drawn first, sized for a phone,
+// with the sprites kept underneath:
+// - the blade line: a tapered streak along the whole dash, white core on a red glow, fading from the tail over RUSH_FADE s
+//   (Ghostrunner's and Hades' dash-strike read as one line);
+// - afterimages: RUSH_GHOSTS red diver silhouettes left along the path (Celeste's and Katana Zero's dash ghosts);
+// - the old fx/rush_trail sprite is no longer drawn (playtest: a red blob over the diver); the blade line replaces it;
+// - ready: a thick pulsing ring, the chain count as a big "x2", and a reticle on the foe the next dash would bend to (Katana Zero and
+//   Hotline Miami both mark the next target).
+// The path is drawing state only, kept per world here; the sim never reads it.
+export const RUSH_FADE = 0.3, RUSH_GHOSTS = 4;
+const rushPaths = new WeakMap();
+export function rushPath(world) {
+  let r = rushPaths.get(world);
+  if (!r) rushPaths.set(world, (r = { pts: [], endT: -Infinity, was: false }));
+  const p = world.player, now = world.dashLeft > 0 && !world.recall;
+  if (now && !r.was) r.pts = [];
+  if (now) { const q = r.pts.at(-1); if (!q || Math.hypot(q.x - p.x, q.y - p.y) > 2) r.pts.push({ x: p.x, y: p.y - 4 }); r.endT = world.t; }
+  r.was = now;
+  return r;
+}
+function drawRush(ctx, world, p, rec) {
+  const r = rushPath(world), fade = world.dashLeft > 0 ? 0 : (world.t - r.endT) / RUSH_FADE;
+  if (!rec && r.pts.length > 1 && fade < 1) {
+    const n = r.pts.length, a = 1 - Math.max(0, fade);
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    for (let i = 1; i < n; i++) { // tapered: thin and faint at the tail, full at the head
+      const k = i / (n - 1), q0 = r.pts[i - 1], q1 = r.pts[i];
+      for (const [w, c, al] of [[14 * k + 2, RUSH_COLOUR, 0.4], [4 * k + 1, PALETTE.flash, 0.95]]) {
+        ctx.globalAlpha = al * a * k; ctx.strokeStyle = c; ctx.lineWidth = w;
+        ctx.beginPath(); ctx.moveTo(q0.x, q0.y); ctx.lineTo(q1.x, q1.y); ctx.stroke();
+      }
+    }
+    for (let g = 1; g <= RUSH_GHOSTS; g++) { // afterimages, oldest faintest
+      const q = r.pts[Math.floor((n - 1) * (1 - g / (RUSH_GHOSTS + 1)))];
+      ctx.globalAlpha = (0.55 - g * 0.1) * a; ctx.fillStyle = RUSH_COLOUR;
+      ctx.beginPath(); ctx.ellipse(q.x, q.y + 3, 6, 9, 0, 0, Math.PI * 2); ctx.fill();
+      circle(ctx, q.x, q.y - 9, 5); ctx.fill();
+    }
+  }
+  if (world.rushReady && world.t <= world.rushUntil) {
+    const beat = 1 + 0.12 * Math.sin(world.t * 20), since = world.t - (world.rushUntil - RUSH_WINDOW);
+    ctx.strokeStyle = RUSH_COLOUR;
+    ctx.globalAlpha = 0.22; ctx.lineWidth = 8; circle(ctx, p.x, p.y - 4, 28 * beat); ctx.stroke(); // a glow outside the diver, never over it
+    ctx.globalAlpha = 1; ctx.lineWidth = 3; circle(ctx, p.x, p.y - 4, 28 * beat); ctx.stroke();
+    drawLoop(ctx, "vfx/rush_ready", p.x, p.y - 4, world.t);
+    const pop = 1 + 0.6 * Math.max(0, 1 - since / 0.2); // the count pops as the dash refreshes
+    ctx.globalAlpha = 1; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(Math.round(18 * pop));
+    outlined(ctx, `x${(world.rushChain ?? 0) + 1}`, p.x, p.y - 44, RUSH_COLOUR, Math.round(18 * pop));
+    const snap = getAugment("bloodrush").hooks[0].snap;
+    let best = null, bd = snap;
+    for (const e of world.enemies) { if (e.dead || e.hp <= 0 || e.boss) continue; const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < bd) { bd = d; best = e; } }
+    if (best) { // the reticle: four corner ticks closing on the next target
+      const R = (best.radius || 10) + 8 + 4 * Math.sin(world.t * 12);
+      ctx.lineWidth = 2.5; ctx.globalAlpha = 0.95; ctx.strokeStyle = RUSH_COLOUR; // outlined() left the ink stroke on
+      for (let i = 0; i < 4; i++) {
+        const a0 = i * Math.PI / 2 + Math.PI / 4;
+        ctx.beginPath(); ctx.arc(best.x, best.y, R, a0 - 0.35, a0 + 0.35); ctx.stroke();
+      }
+    }
+  }
+}
+
 // Rewind Rift and Bloodrush (art hooks fx/rift_portal, fx/recall_ghost, fx/rush_ready). Placeholder shapes:
 // - the rift: a turning ring where the dash began, its rim counting down the window, and a faint dashed line along the path the recall will retrace;
 // - the recall: a bright line along the path still to rewind and fading ghost circles behind the diver (Tracer's Recall, not a snap);
@@ -2222,20 +2284,7 @@ export function drawDashMythics(ctx, world) {
       ctx.globalAlpha = 0.6 - k * 0.1; ctx.fillStyle = RIFT_COLOUR; circle(ctx, q.x, q.y - 4, 16); ctx.fill();
     }
   }
-  if (world.owned.has("bloodrush") && world.dashLeft > 0 && !rec) { // fx/rush_trail behind the dashing diver
-    const [fx, fy] = world.moveFacing || [0, -1];
-    if (!drawLoop(ctx, "fx/rush_trail", p.x - fx * 10, p.y - 4 - fy * 10, world.t, { angle: Math.atan2(fy, fx) })) {
-      ctx.globalAlpha = 0.6; ctx.strokeStyle = RUSH_COLOUR; ctx.lineWidth = 2;
-      for (const off of [-5, 0, 5]) { ctx.beginPath(); ctx.moveTo(p.x - fy * off - fx * 6, p.y - 4 + fx * off - fy * 6); ctx.lineTo(p.x - fy * off - fx * 26, p.y - 4 + fx * off - fy * 26); ctx.stroke(); }
-    }
-  }
-  if (world.rushReady && world.t <= world.rushUntil) {
-    const beat = 1 + 0.15 * Math.sin(world.t * 20);
-    ctx.globalAlpha = 0.9; ctx.strokeStyle = RUSH_COLOUR; ctx.lineWidth = 2.5;
-    if (!drawLoop(ctx, "vfx/rush_ready", p.x, p.y - 4, world.t)) { circle(ctx, p.x, p.y - 4, 22 * beat); ctx.stroke(); }
-    ctx.fillStyle = RUSH_COLOUR;
-    for (let i = 0; i < (world.rushChain ?? 0); i++) { ctx.fillRect(p.x - 14 + i * 6, p.y - 34, 4, 4); }
-  }
+  if (world.owned.has("bloodrush")) drawRush(ctx, world, p, rec);
   ctx.restore();
 }
 
