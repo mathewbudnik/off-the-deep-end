@@ -123,12 +123,14 @@ export function heroFacing(world) {
   return { octant, ...dirOf(octant) };
 }
 
-// A direction not drawn yet borrows its nearest drawn neighbour (ne shows se until it lands); then today's sheets take over.
+// A direction not drawn yet borrows its nearest drawn neighbour (ne shows se until it lands), and the east-facing diver stands in for any aim
+// until its own direction is drawn; then today's sheets take over.
 // Only sheets marked "approved": true in the manifest count, so a fresh art drop never replaces the diver before review.
-const DIR_FALLBACK = { s: ["s", "se"], se: ["se", "e", "s"], e: ["e", "se"], ne: ["ne", "se", "e"], n: ["n", "ne"] };
+const DIR_FALLBACK = { s: ["s", "se", "e"], se: ["se", "e", "s"], e: ["e", "se"], ne: ["ne", "se", "e"], n: ["n", "ne", "se", "e"] }; // the east-facing diver is the last resort for every aim
 const DIVER_ANIM = { idle: "idle", walk: "run", dash: "dash", hit: "hit", death: "idle" };
+// The aim's own direction comes first: a dash or hit not drawn facing south shows the south idle, not the side-on slide.
 function diverSheet(anim, dir) {
-  for (const a of [DIVER_ANIM[anim] ?? "idle", "idle"]) for (const d of DIR_FALLBACK[dir]) if (getSheet(`hero/diver_${d}_${a}`)?.approved) return `hero/diver_${d}_${a}`;
+  for (const d of DIR_FALLBACK[dir]) for (const a of [DIVER_ANIM[anim] ?? "idle", "idle"]) if (getSheet(`hero/diver_${d}_${a}`)?.approved) return `hero/diver_${d}_${a}`;
   return null;
 }
 const AWAY = new Set(["n", "ne", "nw"]); // facing away from the camera: the gun is drawn behind the body
