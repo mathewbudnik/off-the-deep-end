@@ -219,7 +219,7 @@ export function showHome(root, model, h = {}) {
       place(el("div", still ? "" : "hm-issued-tag", "SUIT ISSUED", `${stencil};text-align:center;font-size:13px;letter-spacing:.1em;color:#7CF5D0;text-shadow:0 0 8px #7CF5D0`), { x: 120, y: 392, w: 150 });
     }
     const con = el("div", still ? "hm-crt" : "hm-crt hm-glow", null, `${crt};font-size:18px;line-height:18px;color:${CRT}`);
-    con.append(`> DIVE ${pad3(m.dive)} · ${m.dateLabel}`, el("br"), "> STRAIN: ACTIVE", el("br"), "> ATTEMPTS LEFT: 1 ", el("span", "hm-cursor"), el("br"), JOB_LINE);
+    con.append(`> DIVE ${pad3(m.dive)} · ${m.dateLabel}`, el("br"), "> SPECIMEN: CONTAINED", el("br"), "> ATTEMPTS LEFT: 1 ", el("span", "hm-cursor"), el("br"), JOB_LINE);
     place(con, { x: 22, y: 726, w: 190 });
     place(el("div", "", "TODAY'S DIVE", `${stencil};text-align:center;font-size:13px;letter-spacing:.1em;color:#F4E04D`), { x: 226, y: 676, w: 156 });
     const dive = el("button", "hm-dive", "DIVE", stencil);

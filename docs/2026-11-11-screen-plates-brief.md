@@ -120,3 +120,19 @@ Sprites:
 2. The autopsy and the debrief: plates 6 and 7.
 3. The dossier: plate 4.
 4. The intake: plate 5.
+
+## Copy for these screens (Mathew approved 2026-11-11)
+
+The mock-ups were drawn from old screenshots. Their text is checked against `docs/2026-11-07-world-premise.md`:
+
+| Mock-up text | Use |
+|---|---|
+| Home "SUBJECT 1101", dossier "SUBJECT vs SPECIMEN" | DIVER 1101, DIVER vs STRAIN (player-facing screens say diver) |
+| Home "RELEASE SUBJECT" | TODAY'S DIVE |
+| Intake "NEW SUBJECT INTAKE" and the 5 rules | Keep the diver release (the contract), in the yellow-clipboard look |
+| Autopsy "Subject 1101", "TERMINATED" | As in the mock-up: the autopsy is the lab's own report |
+| Debrief "Specimen is still in there. See you tomorrow. — Dr. V" | As in the mock-up (typo fixed): Vey's friendly line with a second meaning |
+| Intake sticky "you'll be fine. probably. — Dr. V" | Left off: a note from Vey on the topside contract gives the twist away |
+| Console "SPECIMEN: CONTAINED", "ATTEMPTS LEFT: 1", "CLEARANCE RECEIPT", "DEATH DEBRIEF" | As written, with live numbers (done: the console's second line) |
+
+Open: the debrief after a cleared run (the mock-up only shows a death).

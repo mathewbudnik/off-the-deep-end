@@ -6,8 +6,8 @@ const src = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8
 
 test("diver wording on the player's screens", () => {
   const home = src("src/ui/home.js");
-  for (const s of ["DIVER ", "TODAY'S DIVE", "> STRAIN: ACTIVE", "TODAY'S DIVERS", "Begin today's dive"]) assert.ok(home.includes(s), s);
-  for (const gone of ["SUBJECT ${", "RELEASE SUBJECT", "SPECIMEN: CONTAINED", "TODAY'S SUBJECTS", "Subject ${"]) assert.ok(!home.includes(gone), gone);
+  for (const s of ["DIVER ", "TODAY'S DIVE", "> SPECIMEN: CONTAINED", "TODAY'S DIVERS", "Begin today's dive"]) assert.ok(home.includes(s), s);
+  for (const gone of ["SUBJECT ${", "RELEASE SUBJECT", "TODAY'S SUBJECTS", "Subject ${"]) assert.ok(!home.includes(gone), gone);
 
   const briefing = src("src/ui/briefing.js");
   for (const s of ['"DIVER"', '"STRAIN"']) assert.ok(briefing.includes(s), s);
