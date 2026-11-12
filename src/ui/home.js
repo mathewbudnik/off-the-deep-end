@@ -195,7 +195,7 @@ export function showHome(root, model, h = {}) {
       const r = 5 + ((i * 3) % 6);
       if (!still) place(el("div", "hm-bubble", null, `width:${r}px;height:${r}px;animation-duration:${3 + (i % 3)}s;animation-delay:-${(i * 0.7).toFixed(1)}s`), { x: 158 + ((i * 17) % 70), y: 500 });
     }
-    const d = place(diver(h.weapon ?? "dart", still), { x: 143, y: 416, w: 104, h: 104 });
+    const d = place(diver(h.weapon ?? "pistol", still), { x: 143, y: 416, w: 104, h: 104 });
     // Tapping the glass: the diver looks toward the tap and flinches; bubbles burst from the tap (Hades' House: stations react).
     d.addEventListener("animationend", (ev) => { if (ev.animationName === "hm-flinch") d.classList.remove("hm-flinch"); }); // back to breathing
     const glass = el("button", "lab-hit hm-glass");

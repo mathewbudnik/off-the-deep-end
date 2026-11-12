@@ -31,11 +31,11 @@ export function tallyFrame(t, world) {
   if (best) t.killer = { type: best.type, elite: !!best.elite, specimen: best.specimen ?? null, depth: world.tier };
 }
 
-export function damageRows(t, weapon = "dart") {
+export function damageRows(t, weapon = "pistol") {
   const total = BUCKETS.reduce((s, b) => s + t.damage[b], 0);
   if (!total) return [];
   return BUCKETS.filter((b) => t.damage[b] > 0)
-    .map((b) => ({ id: b, label: b === "weapon" ? WEAPON_NAMES[weapon] ?? WEAPON_NAMES.dart : LABELS[b], amount: Math.round(t.damage[b]), share: t.damage[b] / total }))
+    .map((b) => ({ id: b, label: b === "weapon" ? WEAPON_NAMES[weapon] ?? WEAPON_NAMES.pistol : LABELS[b], amount: Math.round(t.damage[b]), share: t.damage[b] / total }))
     .sort((a, b) => b.amount - a.amount);
 }
 

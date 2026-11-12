@@ -18,9 +18,9 @@ const SECOND_OFFSET = [3, 2]; // world units, so a slot's second piece doesn't c
 const FALLBACK_BASE = { frameW: 64, frameH: 64, frames: 1, anchor: [32, 60] };
 const shotState = new WeakMap(); // World -> WeakMap<Player, last observed shotN>; never written onto the sim.
 const SHOT_WINDOW = 0.1;
-// Delivered dartgun's visible barrel edge/centre and frame-0 spark's first opaque pixel.
-// These artwork coordinates exclude transparent padding; update them if the art is replaced.
-const GUN_TIP = [22, 12], SPARK_LEAD = [4, 8];
+// The fallback gun (the plasma pistol: there is no dart gun, Mathew 2026-11-11): its muzzle pixel, and the frame-0 spark's first
+// opaque pixel. These artwork coordinates exclude transparent padding; update them if the art is replaced.
+const GUN_TIP = [43, 12], SPARK_LEAD = [4, 8];
 // Standing sheets with the Gun of the Day drawn in the hands: the muzzle pixel per gun (all frames), so no separate gun is drawn while idle.
 const STAND_MUZZLE = { pistol: [56, 47], rifle: [56, 52], shotgun: [56, 50], sniper: [80, 46] };
 
@@ -218,7 +218,7 @@ function drawWeapon(ctx, world, x, y, flip) {
   const { flash, recoil } = shotFlash(world);
   const held = world.shotSpec?.gun;
   const isSniper = world.weapon === "sniper" || held?.sprite?.includes("sniper");
-  const fallbackGun = isSniper ? "hero/hero_weapon_bolt_sniper" : "hero/hero_weapon_dartgun";
+  const fallbackGun = isSniper ? "hero/hero_weapon_bolt_sniper" : "hero/hero_weapon_plasma_pistol";
   const gunName = held && getSheet(held.sprite) ? held.sprite : (getSheet(fallbackGun) ? fallbackGun : (held?.sprite ?? fallbackGun));
   const gun = getSheet(gunName);
   const tip = gunName === held?.sprite ? held.tip : (isSniper ? [73, 10] : GUN_TIP);
@@ -376,7 +376,7 @@ export function drawHero(ctx, world) {
 // The diver holding the Gun of the Day for the paper screens (home tank, briefing, personnel file), drawn by drawHero
 // itself so it always matches the fight: east-facing, standing, the gun in the raised hand. Returns a PNG data URL
 // cropped to the drawing, or null before the approved diver sheet has loaded (callers keep their old art then).
-export function heroPortrait(weapon, px = 4) {
+export function heroPortrait(weapon = "pistol", px = 4) {
   if (!getSheet("hero/diver_e_idle")?.approved || typeof document === "undefined") return null;
   const c = document.createElement("canvas");
   c.width = c.height = 120 * px;

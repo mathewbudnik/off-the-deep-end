@@ -18,7 +18,7 @@ Mechanical clean-up only, as in docs/2026-11-08-art-brief-diver-8dir.md section 
   4. recolour (Mathew 2026-11-11: mint where it was yellow, lighter and greener overall, keep the detail):
      yellow and pale yellow -> the diver's mint ramp (the colours src/suits.js recolours, so wardrobe suits keep working),
      olive pack and belt    -> mint,
-     dark mask and joints   -> lavender, as on the old mint diver (Mathew: whimsical, still detailed),
+     dark mask and joints   -> the old mint diver's bright lavender ramp (Mathew: whimsical, still detailed),
      blue-grey armour       -> slate lifted and tinted toward teal.
      The dark outline, the red lenses and the rest are left as drawn.
 It then writes the sheets, per-frame slot points (the gun's grip is the front hand), and updates assets/manifest.json.
@@ -45,7 +45,7 @@ H = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
 DEEP, SHADE, MAIN, HI = H("#1B3E45"), H("#3FC9A4"), H("#7CF5D0"), H("#D9FFF3")  # src/suits.js MINT ramp
 MID = H("#2E8C7A")  # between DEEP and SHADE, for the darker olive and yellow shadows
 GREY_LIFT, GREY_TINT, GREY_HUE = 1.14, 0.11, 0.5
-LAV_HUE = 0.71  # the old mint diver's lavender (#8B76D9, #B9A4FF)
+LAV = [H("#5B4BA8"), H("#8B76D9"), H("#A592F0"), H("#B9A4FF")]  # the old mint diver's bright lavender (#8B76D9, #B9A4FF), dark to light
 
 # (dir, anim): (frames, fps, loop)
 SHEETS = {
@@ -66,7 +66,7 @@ def recolour(r, g, b):
     if 0.18 < h <= 0.34 and s > 0.15 and v > 0.25:  # olive pack and belt
         return MAIN if v >= 0.55 else (SHADE if v >= 0.45 else MID)
     if 0.11 <= v < 0.45 and s < 0.45 and (0.5 <= h <= 0.75 or s < 0.1):  # dark mask, joints and undersuit: the old diver's lavender
-        return tuple(round(c * 255) for c in colorsys.hsv_to_rgb(LAV_HUE, 0.45, min(1, v * 1.9 + 0.1)))
+        return LAV[min(3, int((v - 0.11) / 0.34 * 4))]
     if 0.18 <= v < 0.95 and s < 0.33 and (0.5 <= h <= 0.75 or s < 0.1):  # blue-grey armour: lighter, a touch of teal
         return tuple(round(c * 255) for c in colorsys.hsv_to_rgb(GREY_HUE, min(0.5, s * 0.6 + GREY_TINT), min(1, v * GREY_LIFT + 0.03)))
     return (r, g, b)

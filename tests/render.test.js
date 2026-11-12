@@ -557,13 +557,13 @@ test("drawHero loaded sheets preserve attachments, reverse only walks, and use o
     }
   });
   await heroAssets(t, [
-    { file: "hero/hero_weapon_dartgun.png", frameW: 24, frameH: 24, frames: 1, anchor: [6, 14], slots: [] },
+    { file: "hero/hero_weapon_plasma_pistol.png", frameW: 24, frameH: 24, frames: 1, anchor: [6, 14], slots: [] },
     { file: "hero/hero_muzzle_spark.png", frameW: 16, frameH: 16, frames: 2, fps: 12, anchor: [2, 8], slots: [] },
   ]);
   await t.test("optional gun and single-frame spark use manifest anchors and aim", () => {
     for (const [facing, x] of [[[1, 0], 108], [[-1, 0], 92], [[0, -1], 108]]) {
       const w = heroWorld({ facing }), idle = heroCanvas(); drawHero(idle, w);
-      const gun = imagesFor(idle, "hero_weapon_dartgun")[0];
+      const gun = imagesFor(idle, "hero_weapon_plasma_pistol")[0];
       assert.ok(gun);
       assert.deepEqual(gun.args.slice(5), [-3, -7, 12, 12]);
       near(gun.matrix[4], x); near(gun.matrix[5], 198);
@@ -585,12 +585,12 @@ test("drawHero loaded sheets preserve attachments, reverse only walks, and use o
       const px = dx + x * dw / sw, py = dy + y * dh / sh;
       return [m[0] * px + m[2] * py + m[4], m[1] * px + m[3] * py + m[5]];
     };
-    // Delivered PNG alpha: barrel ends at x=22, centred on y=12;
+    // Delivered PNG alpha: the plasma pistol (the fallback gun) ends at x=43, centred on y=12;
     // spark frame 0 first becomes opaque at (4, 8), inside its transparent padding.
     for (const facing of [[1, 0], [-1, 0], [0, -1], [0.6, 0.8]]) for (const t of [10, 10.05]) {
       const w = heroWorld({ facing, t, shotN: 1, lastShotT: 10 }), ctx = heroCanvas();
       drawHero(ctx, w);
-      const tip = artPoint(imagesFor(ctx, "hero_weapon_dartgun")[0], 22, 12);
+      const tip = artPoint(imagesFor(ctx, "hero_weapon_plasma_pistol")[0], 43, 12);
       const leadingSpark = artPoint(imagesFor(ctx, "hero_muzzle_spark")[0], 4, 8);
       near(leadingSpark[0], tip[0]); near(leadingSpark[1], tip[1]);
     }
@@ -600,7 +600,7 @@ test("drawHero loaded sheets preserve attachments, reverse only walks, and use o
 test("drawHero sprites share the pulse across body, stage, mutation glow, weapon and spark", async (t) => {
   const sheet = { frameW: 64, frameH: 64, frames: 1, fps: 1, anchor: [32, 60], slots: [] };
   await heroAssets(t, [
-    "hero_s0_idle", "stage1_back", "piece_boing-bullets", "piece_rage-juice", "hero_weapon_dartgun", "hero_muzzle_spark",
+    "hero_s0_idle", "stage1_back", "piece_boing-bullets", "piece_rage-juice", "hero_weapon_plasma_pistol", "hero_muzzle_spark",
   ].map((name) => ({ ...sheet, file: `hero/${name}.png` })));
   for (const [time, alpha] of [[0, 0.55], [0.125, 0.775], [0.25, 1]]) {
     const w = heroWorld({ t: time, iframes: 0.1, shotN: 1, lastShotT: time,
@@ -608,7 +608,7 @@ test("drawHero sprites share the pulse across body, stage, mutation glow, weapon
     const before = structuredClone(w), ctx = heroCanvas(); ctx.globalAlpha = 0.8;
     drawHero(ctx, w);
     assert.deepEqual(w, before);
-    for (const name of ["hero_s0_idle", "stage1_back", "hero_weapon_dartgun", "hero_muzzle_spark"]) {
+    for (const name of ["hero_s0_idle", "stage1_back", "hero_weapon_plasma_pistol", "hero_muzzle_spark"]) {
       const images = imagesFor(ctx, name); assert.equal(images.length, 1, name);
       near(images[0].alpha, 0.8 * alpha);
     }

@@ -197,7 +197,7 @@ const RENDER = {
   },
   "briefing-dossier"() {
     const rows = [{ position: 1, username: "Ace", tier: 9 }, { position: 2, username: "maraschino", tier: 6 }, { position: 3, username: "Deepwell", tier: 5 }];
-    showBriefing(ui, buildDay(day(10)), () => {}, { streakDays: 5, boardTop: Promise.resolve(rows) });
+    showBriefing(ui, { ...buildDay(day(10)), weapon: "pistol" }, () => {}, { streakDays: 5, boardTop: Promise.resolve(rows) });
   },
   "stats-fl1"() {
     const tiers = [1, 3, 6, 2, 4, 1, 5, 6, 3, 1];

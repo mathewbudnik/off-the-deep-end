@@ -44,14 +44,14 @@ const HEAD = "STATION 4 · SPECIMEN DOSSIERDIVE #8"; // polish P8: the briefing 
 test("briefing shows DIVE #n, subject vs ? specimen, the strain, three hidden layer tiles, the reel pips, the Gun of the Day, one button", (t) => {
   const { root } = setup(t, "2026-11-03");
   const strain = bossForDay("2026-11-03");
-  assert.equal(root.textContent, `${HEAD}SUBJECTVS?SPECIMENCLASSIFIED${STRAIN_NAMES[strain]}${TILES}REELSGUN OF THE DAYDART GUNSteady dartsDIVE`);
+  assert.equal(root.textContent, `${HEAD}SUBJECTVS?SPECIMENCLASSIFIED${STRAIN_NAMES[strain]}${TILES}REELSGUN OF THE DAYPLASMA PISTOLSlow, heavy plasma boltsDIVE`);
   assert.equal(root.all((e) => e.tagName === "button").length, 1);
   assert.equal(root.all((e) => e.tagName === "canvas" || e.tagName === "img").length, 0, "no boss picture");
 });
 
 test("the briefing never gives the answer: no layer name, no element, no WEAK TO, no emoji", (t) => {
   const { root } = setup(t, "2026-11-03");
-  const text = root.textContent;
+  const text = root.textContent.replace(/PLASMA PISTOL|plasma bolts/gi, ""); // the gun's own name is not a hint
   for (const word of ["WEAK TO", ...Object.values(LAYERS).map((l) => l.toUpperCase()), ...Object.values(ELEMENTS).filter((e) => e !== "kinetic").map((e) => e.toUpperCase())]) assert.ok(!text.includes(word), word);
   assert.doesNotMatch(text, /\p{Extended_Pictographic}/u);
 });
@@ -59,10 +59,10 @@ test("the briefing never gives the answer: no layer name, no element, no WEAK TO
 test("the first dive's briefing shows the name and the gun; SPECIMEN FILE opens the hidden tiles and reels", (t) => {
   const { root, taps } = setup(t, "2026-11-03", { firstDive: true });
   const strain = bossForDay("2026-11-03");
-  assert.equal(root.textContent, `${HEAD}SUBJECTVS?SPECIMENCLASSIFIED${STRAIN_NAMES[strain]}SPECIMEN FILEGUN OF THE DAYDART GUNSteady dartsDIVE`);
+  assert.equal(root.textContent, `${HEAD}SUBJECTVS?SPECIMENCLASSIFIED${STRAIN_NAMES[strain]}SPECIMEN FILEGUN OF THE DAYPLASMA PISTOLSlow, heavy plasma boltsDIVE`);
   const file = root.all((e) => e.tagName === "button" && e.textContent === "SPECIMEN FILE")[0];
   file.dispatchEvent(new Event("click"));
-  assert.equal(root.textContent, `${HEAD}SUBJECTVS?SPECIMENCLASSIFIED${STRAIN_NAMES[strain]}${TILES}REELSGUN OF THE DAYDART GUNSteady dartsDIVE`);
+  assert.equal(root.textContent, `${HEAD}SUBJECTVS?SPECIMENCLASSIFIED${STRAIN_NAMES[strain]}${TILES}REELSGUN OF THE DAYPLASMA PISTOLSlow, heavy plasma boltsDIVE`);
   assert.equal(root.all((e) => e.tagName === "button").length, 1, "only DIVE is left");
   assert.equal(taps.length, 0, "opening the file never starts the dive");
 });
@@ -100,7 +100,7 @@ test("gunCard isolates frame 0 of multi-frame weapon sprite sheets to prevent st
     ok: true,
     json: async () => [
       { file: "hero/hero_weapon_bolt_sniper.png", frameW: 76, frameH: 24, frames: 5 },
-      { file: "hero/hero_weapon_dartgun.png", frameW: 32, frameH: 24, frames: 1 }
+      { file: "hero/hero_weapon_plasma_pistol.png", frameW: 32, frameH: 24, frames: 1 }
     ]
   });
 
@@ -110,7 +110,7 @@ test("gunCard isolates frame 0 of multi-frame weapon sprite sheets to prevent st
       constructor() { this.width = 380; this.height = 24; }
       set src(v) {
         this._src = v;
-        if (v.includes("dartgun")) { this.width = 32; this.height = 24; }
+        if (v.includes("plasma_pistol")) { this.width = 32; this.height = 24; }
         if (this.onload) this.onload();
       }
       get src() { return this._src; }
@@ -125,11 +125,11 @@ test("gunCard isolates frame 0 of multi-frame weapon sprite sheets to prevent st
     assert.equal(icon.style.width, "114px", "frame 0 scaled proportionally to 36px height (76 * 1.5)");
     assert.equal(icon.style.backgroundSize, "570px 36px", "entire 5-frame sheet scaled so 1 frame = 114px");
 
-    const dartCard = gunCard("dart");
-    const dartIcon = dartCard.children.find((c) => c.className === "dl-brief-gun-icon");
-    assert.ok(dartIcon, "renders dart gun icon");
-    assert.equal(dartIcon.style.width, "48px", "dart scaled to 48px width");
-    assert.equal(dartIcon.style.backgroundSize, "48px 36px", "1-frame sheet scaled to 48px width");
+    const pistolCard = gunCard("pistol");
+    const pistolIcon = pistolCard.children.find((c) => c.className === "dl-brief-gun-icon");
+    assert.ok(pistolIcon, "renders the plasma pistol icon");
+    assert.equal(pistolIcon.style.width, "48px", "pistol scaled to 48px width");
+    assert.equal(pistolIcon.style.backgroundSize, "48px 36px", "1-frame sheet scaled to 48px width");
   } finally {
     if (prevFetch) globalThis.fetch = prevFetch; else delete globalThis.fetch;
     if (prevImg) Object.defineProperty(globalThis, "Image", prevImg); else delete globalThis.Image;

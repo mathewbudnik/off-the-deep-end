@@ -68,8 +68,8 @@ const CSS = `
 
 // The range guns state their real range numbers (cycle 2: shots.js rangeMult).
 const near = (f) => `x${f.at[0]} up close, x${f.at[1]} far`;
-export const GUN_LINE = { pistol: "Slow, heavy plasma bolts", rifle: `A fast stream: ${near(RIFLE_FALLOFF)}`, shotgun: `Six pellets: ${near(SHOTGUN_FALLOFF)}`, sniper: `One heavy round per bolt, through ${WEAPONS.sniper.pierce} foe`, dart: "Steady darts" };
-const GUN_SPRITE = { pistol: "hero/hero_weapon_plasma_pistol", rifle: "hero/hero_weapon_plasma_rifle", shotgun: "hero/hero_weapon_trench_shotgun", sniper: "hero/hero_weapon_bolt_sniper", dart: "hero/hero_weapon_dartgun" };
+export const GUN_LINE = { pistol: "Slow, heavy plasma bolts", rifle: `A fast stream: ${near(RIFLE_FALLOFF)}`, shotgun: `Six pellets: ${near(SHOTGUN_FALLOFF)}`, sniper: `One heavy round per bolt, through ${WEAPONS.sniper.pierce} foe` };
+const GUN_SPRITE = { pistol: "hero/hero_weapon_plasma_pistol", rifle: "hero/hero_weapon_plasma_rifle", shotgun: "hero/hero_weapon_trench_shotgun", sniper: "hero/hero_weapon_bolt_sniper" };
 
 // The diver holding the Gun of the Day as drawn in the fight, else the old menu pose or idle frame (blank until a sheet loads).
 function heroFrame(weapon) {
@@ -80,7 +80,7 @@ function heroFrame(weapon) {
   return d;
 }
 
-function gunCard(weapon = "dart") {
+function gunCard(weapon = "pistol") {
   const card = h("div", "dl-brief-gun"), sh = getSheet(GUN_SPRITE[weapon]);
   if (sh?.img?.src) {
     const fw = sh.frameW || 48, fh = sh.frameH || 24;
@@ -95,7 +95,7 @@ function gunCard(weapon = "dart") {
     card.appendChild(icon);
   }
   const t = h("div");
-  t.append(h("span", "", "GUN OF THE DAY"), h("b", "", WEAPON_NAMES[weapon] ?? WEAPON_NAMES.dart), h("span", "", GUN_LINE[weapon] ?? GUN_LINE.dart));
+  t.append(h("span", "", "GUN OF THE DAY"), h("b", "", WEAPON_NAMES[weapon] ?? WEAPON_NAMES.pistol), h("span", "", GUN_LINE[weapon] ?? GUN_LINE.pistol));
   card.appendChild(t);
   return card;
 }

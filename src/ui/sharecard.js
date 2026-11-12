@@ -34,7 +34,7 @@ export function cardModel(result, { subject, table = null, title = null }) { // 
     outcome: result.cleared && !result.endless ? "Specimen down" : `Lab depth ${labDepth(result)}`,
     layers: `${result.layersBroken ?? (result.cleared ? 3 : 0)} of 3`,
     time: formatTime(st.time ?? result.clearTime ?? 0),
-    gun: (WEAPON_NAMES[st.weapon] ?? WEAPON_NAMES.dart)[0] + (WEAPON_NAMES[st.weapon] ?? WEAPON_NAMES.dart).slice(1).toLowerCase(),
+    gun: (WEAPON_NAMES[st.weapon] ?? WEAPON_NAMES.pistol)[0] + (WEAPON_NAMES[st.weapon] ?? WEAPON_NAMES.pistol).slice(1).toLowerCase(),
     log, finds: ids.length, newFinds: table ? ids.filter((id) => foundByPct(id, table) < 5).length : 0,
     glow: (els.length ? els : ["nanites"]).slice(0, 2).map((el) => ELEMENT_COLOUR[el]), // the build's colours, never its names
   };

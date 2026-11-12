@@ -165,7 +165,7 @@ export function reportModel(result, { subject, table = null } = {}) {
       ["Time in water", formatTime(st.time ?? result.clearTime ?? 0)],
       ...(result.endless ? [["Endless survived", formatTime(result.endless.time ?? st.endlessTime ?? (st.time - (result.clearTime ?? 0)))]] : []),
       ["Confirmed kills", st.kills != null ? String(st.kills) : "–"],
-      ["Issued weapon", sentence(WEAPON_NAMES[st.weapon] ?? WEAPON_NAMES.dart)],
+      ["Issued weapon", sentence(WEAPON_NAMES[st.weapon] ?? WEAPON_NAMES.pistol)],
     ],
     layers: layerRows,
     margin,

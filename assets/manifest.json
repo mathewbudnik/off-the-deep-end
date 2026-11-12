@@ -1188,17 +1188,6 @@
       ],
       "fps": 10
     },
-    "hero/hero_weapon_dartgun.png": {
-      "file": "hero/hero_weapon_dartgun.png",
-      "name": "Hero Pneumatic Dart Launcher",
-      "frameW": 24,
-      "frameH": 24,
-      "frames": 1,
-      "anchor": [
-        6,
-        14
-      ]
-    },
     "hero/hero_muzzle_spark.png": {
       "file": "hero/hero_muzzle_spark.png",
       "name": "Hero Weapon Muzzle Spark",
