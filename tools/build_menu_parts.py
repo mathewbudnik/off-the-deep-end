@@ -56,6 +56,25 @@ def keyed(im):
     return out.crop(out.getbbox())
 
 
+def lit_like_the_room(im, plate_path, box, amount=0.45):
+    """The door was drawn under white light; the room is lit teal and dim. Multiply it toward the wall's own average colour
+    where it stands (amount 0..1) so it sits in the room's light instead of on top of it. Lamps keep their hue."""
+    wall = Image.open(plate_path).convert("RGB").crop(box)
+    n = wall.width * wall.height
+    avg = [sum(c) / n for c in zip(*wall.getdata())]
+    peak = max(avg)
+    k = [a / peak for a in avg]  # the light's colour, brightest channel 1
+    out = im.copy()
+    px = out.load()
+    for y in range(out.height):
+        for x in range(out.width):
+            r, g, b, a = px[x, y]
+            if a:
+                c = [round(v * (1 - amount + amount * kk) * 0.9) for v, kk in zip((r, g, b), k)]
+                px[x, y] = (*c, a)
+    return out
+
+
 def shrink(im, w, h):
     if w is None: w = max(1, round(im.width * h / im.height))
     if h is None: h = max(1, round(im.height * w / im.width))
@@ -89,6 +108,7 @@ if __name__ == "__main__":
     fw = max(f.width for f in frames)
     strip = Image.new("RGBA", (fw * 3, DOOR_H), (0, 0, 0, 0))
     for i, f in enumerate(frames): strip.alpha_composite(f, (i * fw + (fw - f.width) // 2, 0))
+    strip = lit_like_the_room(strip, OUT / "scenes/lab_scene.png", (296, 440, 390, 600))
     (OUT / "home").mkdir(exist_ok=True)
     strip.save(OUT / "home/practice_airlock.png")
     print("home/practice_airlock", strip.size)

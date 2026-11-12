@@ -26,8 +26,8 @@ export function ensureLabType() {
   s.textContent = LAB_FONTS_CSS + `
 .lab-scene{position:fixed;inset:0;background:${WALL};overflow:hidden;pointer-events:auto;z-index:5}
 .lab-overlay{background:transparent;pointer-events:none}
-.lab-fill{position:absolute;background-repeat:no-repeat;image-rendering:pixelated;pointer-events:none;filter:brightness(.35) saturate(.6)} /* dimmed: the detailed plates smear when their edge is stretched (Mathew 2026-11-11) */
-.lab-stage{position:absolute;width:390px;height:844px;transform-origin:0 0;overflow:hidden;image-rendering:pixelated;background-size:390px 844px;background-repeat:no-repeat}
+.lab-back{position:absolute;inset:-40px;background-size:cover;background-position:center;background-repeat:no-repeat;filter:blur(14px) brightness(.4) saturate(.8);pointer-events:none} /* the room out of focus past the stage's edges */
+.lab-stage{position:absolute;width:390px;height:844px;transform-origin:0 0;overflow:hidden;box-shadow:0 0 28px #000000B0;image-rendering:pixelated;background-size:390px 844px;background-repeat:no-repeat}
 .lab-stage button,.lab-stage a{cursor:pointer}
 .lab-hit{position:absolute;background:transparent;border:0;padding:0;margin:0}
 .lab-hit:focus-visible,.lab-stage button:focus-visible{outline:2px dashed ${CRT};outline-offset:2px}

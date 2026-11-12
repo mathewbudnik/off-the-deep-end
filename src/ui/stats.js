@@ -58,7 +58,7 @@ export function statsModel(history, todayKey, subject) {
 
 const CSS = `
 .st-glass{background:radial-gradient(ellipse at 50% 45%,#0B2A1C 0%,#06140F 70%,#030A07 100%);border-radius:16px;overflow:hidden}
-.st-ph{font-family:VT323,monospace;font-size:17px;line-height:18px;color:${CRT};text-shadow:0 0 5px #5BE38A88;padding:14px 14px 0 16px;position:absolute;inset:0;animation:st-flicker 4s steps(2) infinite}
+.st-ph{font-family:VT323,monospace;font-size:17px;line-height:18px;color:${CRT};text-shadow:0 0 5px #5BE38A88;padding:14px 14px 8px 16px;position:absolute;inset:0 0 40px 0;overflow-y:auto;scrollbar-width:none;animation:st-flicker 4s steps(2) infinite}
 @keyframes st-flicker{0%,100%{opacity:1}50%{opacity:.97}}
 .st-scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(180deg,#00000000 0 2px,#00000038 2px 3px)}
 .st-vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,#00000000 60%,#000000A0 100%)}
@@ -125,7 +125,7 @@ export function showStats(root, m, h = {}) {
   }
   const prompt = el("div", "", "> ", "margin-top:8px"); prompt.appendChild(el("span", "st-blink", " ", `background:${CRT};color:#06140F`)); add(prompt);
 
-  const cmds = el("div", "", null, "position:absolute;left:16px;right:14px;bottom:16px;display:flex;justify-content:space-between");
+  const cmds = el("div", "", null, `position:absolute;left:16px;right:14px;bottom:12px;display:flex;justify-content:space-between;font-family:VT323,monospace;font-size:17px;line-height:18px;color:${CRT};text-shadow:0 0 5px #5BE38A88`); // below the scrolling records, never over them
   const keys = { n: h.onNotebook, s: h.onShare, l: h.onLab };
   for (const [k, label, fn] of [["n", "[N] NOTEBOOK", h.onNotebook], ["s", "[S] SHARE", h.onShare], ["l", "[L] LAB", h.onLab]]) {
     const b = el("button", "st-cmd", label);
@@ -136,7 +136,7 @@ export function showStats(root, m, h = {}) {
     cmds.appendChild(b);
     keys[k] = fn;
   }
-  ph.appendChild(cmds);
+  glass.appendChild(cmds);
   const onKey = (e) => { const fn = keys[e.key?.toLowerCase()]; if (fn) { e.preventDefault(); fn(); } };
   globalThis.window?.addEventListener("keydown", onKey);
   return { destroy() { globalThis.window?.removeEventListener("keydown", onKey); scene.destroy(); } };

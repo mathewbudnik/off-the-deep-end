@@ -58,15 +58,12 @@ const CSS = `
 .hm-dive{border:0;padding:0;background:url(assets/ui/home/dive_button.png) 0 0/180px 93px no-repeat;image-rendering:pixelated;
   color:#FFE8EC;font-size:18px;letter-spacing:.06em;text-shadow:1px 2px 0 #5A0F1F;display:flex;align-items:center;justify-content:center}
 .hm-dive:active{background-position:-90px 0;padding-top:6px}
-.hm-door{background:url(assets/ui/home/practice_airlock.png) 0 0/264px 150px no-repeat!important;image-rendering:pixelated;border:0!important;opacity:1!important}
-.hm-door.open{background-position:-88px 0!important}
-.hm-door.open:active{background-position:-176px 0!important}
-.hm-file{border:0;padding:0;border-radius:50%;background:transparent;color:#FFE8EC;font-size:12px;letter-spacing:.08em;line-height:1.1;text-shadow:1px 2px 0 #5A0F1F;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.hm-file:active{transform:translateY(3px);filter:brightness(.85)}
-.hm-filed{animation:hm-filed 1.4s ease-out 2}
+.hm-door{background:url(assets/ui/home/practice_airlock.png) 0 0/300% 100% no-repeat!important;image-rendering:pixelated;border:0!important;opacity:1!important;filter:drop-shadow(3px 4px 0 #07060FB0)} /* lit like the room at build time; the shadow sets it into the wall */
+.hm-door.open{background-position:50% 0!important}
+.hm-door.open:active{background-position:100% 0!important}
+.hm-filed{animation:hm-filed 1.4s ease-out 2;border-radius:50%}
 @keyframes hm-filed{0%{box-shadow:0 0 0 0 #FF405800}30%{box-shadow:0 0 0 6px #FF4058AA,0 0 24px #FF4058}100%{box-shadow:0 0 0 14px #FF405800}}
 .hm-onplate{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
-  clip-path:polygon(0 0,100% 0,100% 92%,94% 100%,86% 93%,77% 100%,68% 94%,58% 100%,49% 93%,39% 100%,30% 94%,20% 100%,11% 93%,0 99%)}
 .hm-tx{position:relative;background:transparent;color:${CRT};border:1px solid ${CRT};font-size:18px;line-height:17px;padding:0 3px}
 .hm-tx::after{content:"";position:absolute;inset:-14px -8px}
 .hm-tx:active{background:${CRT};color:#06140F}
@@ -157,7 +154,7 @@ export function showHome(root, model, h = {}) {
   if (buildLine(h.build)) place(el("div", "hm-build", buildLine(h.build), `${crt};font-size:13px;line-height:1;color:#C9B8FF;opacity:.7`), { x: 6, y: h.onBoard ? 84 : 8 }); // which build this is (playtest); under the BOARD plate when there is one
   place(tally(m.tally), { x: 168, y: 214 });
   place(el("div", "", m.streakDays === 1 ? "1 day" : `${m.streakDays} days`, `${crt};text-align:center;font-size:20px;line-height:22px;color:#F4F1E8;opacity:.9`), { x: 244, y: 219, w: 68 });
-  place(el("div", "", m.after ? `${m.subject} · FILED` : `DIVER ${m.subject}`, `${crt};text-align:center;font-size:17px;line-height:16px;color:#7CF5D0`), { x: 140, y: 540, w: 112 });
+  place(el("div", "", m.after ? `${m.subject} · FILED` : `DIVER ${m.subject}`, `${crt};display:flex;align-items:center;justify-content:center;font-size:17px;line-height:1;color:#7CF5D0`), { x: 140, y: 545, w: 113, h: 15 }); // centred in the plate's dark slot (x 140-253, y 545-560)
   if (m.title) place(el("div", "hm-title", m.title, `${stencil};text-align:center;font-size:11px;letter-spacing:.1em;color:#F4F1E8;opacity:.8`), { x: 138, y: 572, w: 114 }); // the worn title (career)
   if (h.onCareer) place(hit("Personnel file: clearance, title and suit", h.onCareer), { x: 136, y: 536, w: 120, h: 56 });
 
@@ -232,7 +229,6 @@ export function showHome(root, model, h = {}) {
     dive.setAttribute("aria-label", "Begin today's dive");
     dive.addEventListener("click", () => h.onDive?.());
     place(dive, { x: 282, y: 720, w: 90, h: 90 });
-    place(hit("How to play", h.onHowTo), { x: 208, y: 806, w: 70, h: 38 }); // the plate's sticky note says "how to"
   } else {
     place(el("div", "", "NEXT DIVE", `${stencil};text-align:center;font-size:11px;letter-spacing:.1em;color:#F4F1E8;opacity:.75`), { x: 2, y: 228, w: 78 });
     clock = place(el("div", "hm-nixie", m.countdown, `${crt};text-align:center;font-size:30px;line-height:30px;letter-spacing:.04em;color:#FFB36B`), { x: 2, y: 244, w: 78 });
@@ -248,22 +244,23 @@ export function showHome(root, model, h = {}) {
     place(con, { x: 12, y: 720, w: 190 });
     if (m.file) { // the specimen file is the console's red button now (Mathew 2026-11-11: the paper didn't belong in the room)
       const f = m.file;
-      const open = el("button", "hm-file" + (h.printFile ? " hm-filed" : ""), null, stencil);
+      const open = el("button", "hm-dive" + (h.printFile ? " hm-filed" : ""), "OPEN", stencil);
       open.setAttribute("aria-label", `Open today's specimen file (${f.stamp})`);
       open.addEventListener("click", () => h.onOpenFile?.());
-      open.append(el("span", "", "SPECIMEN"), el("span", "", "FILE"), el("span", "", `${pad3(f.dive)}`, `${crt};font-size:15px;letter-spacing:.04em;margin-top:1px`));
+      place(el("div", "", "SPECIMEN FILE", `${stencil};text-align:center;font-size:13px;letter-spacing:.1em;color:#F4E04D`), { x: 262, y: 690, w: 128 }); // where TODAY'S DIVE stood
       place(open, { x: 282, y: 720, w: 90, h: 90 });
     }
     place(el("div", "", m.teaser, `${hand};font-size:13px;line-height:13px;color:#E0A82E;pointer-events:none`), { x: 66, y: 690, w: 96, rot: -3 }); // on the console's top, clear of its cables
   }
+  place(hit("How to play", h.onHowTo), { x: 204, y: 800, w: 74, h: 44 }); // the plate's sticky note says "how to", before and after the dive
   return { destroy() { clearInterval(timer); globalThis.document?.removeEventListener?.("visibilitychange", onWake); globalThis.window?.removeEventListener?.("focus", onWake); scene.destroy(); } };
 }
 
 const JOB_LINE = "> JOB: BRING BACK DR. VEY";
 // The tank's glass on the plate (ui/scenes/lab_scene.png, Gemini 2026-11-11): taps, pops and the suit sweep use it.
 const GLASS = { x: 112, y: 256, w: 178, h: 280 };
-// The practice airlock door (ui/home/practice_airlock.png: 3 frames of 99 x 168, locked, open, pressed), drawn at 88 x 150 by the right wall.
-const AIRLOCK = { x: 300, y: 446, w: 88, h: 150 };
+// The practice airlock door (ui/home/practice_airlock.png: 3 frames of 99 x 168, locked, open, pressed), drawn at 79 x 134 between the tank and the pipe stack, its foot on the floor line.
+const AIRLOCK = { x: 306, y: 462, w: 79, h: 134 };
 // A wall panel (settings, board) over the plate's own painted box: its label only, the box is the art.
 const onPlate = (b) => { b.className += " hm-onplate"; return b; };
 const pad3 = (n) => String(n ?? 0).padStart(3, "0");

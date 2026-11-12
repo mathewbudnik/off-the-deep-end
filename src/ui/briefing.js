@@ -124,7 +124,7 @@ export function showBriefing(root, day, onDive, { firstDive = false, streakDays 
   const sheet = h("div", "bf-sheet bf-in");
   scene.place(sheet, { x: 26, y: 86, w: 338, h: 576 }); // the dark board's face (ui/scenes/dossier.png, Gemini 2026-11-11)
   const head = h("div");
-  head.append(h("div", "bf-lbl", "STATION 4 · SPECIMEN DOSSIER"), h("div", "bf-dive", `DIVE #${diveNumber(day.key)}`));
+  head.append(h("div", "bf-lbl", "STATION 4 · SPECIMEN DOSSIER"), h("div", "bf-dive", diveNumber(day.key) >= 1 ? `DIVE #${diveNumber(day.key)}` : "PRACTICE"));
   const tiles = h("div", "dl-brief-tiles"), row = h("div");
   for (let i = 0; i < LAYER_COUNT; i++) row.appendChild(h("i", "", "?"));
   tiles.append(row, h("span", "", TILES_NOTE));

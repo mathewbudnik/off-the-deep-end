@@ -23,7 +23,7 @@ export function settingsRows(s) {
 }
 
 const CSS = `
-.st-wrap{position:fixed;inset:0;z-index:1001;display:flex;align-items:center;justify-content:center;background:#07060FB8;animation:st-dim .16s ease-out both}
+.st-wrap{position:fixed;inset:0;z-index:1001;pointer-events:auto;display:flex;align-items:center;justify-content:center;background:#07060FB8;animation:st-dim .16s ease-out both}
 @keyframes st-dim{from{opacity:0}}
 .st-sheet{position:relative;box-sizing:border-box;width:min(350px,calc(100vw - 20px));max-height:calc(100vh - 24px);overflow-y:auto;scrollbar-width:none;color:#1A1626;
   border-style:solid;border-width:58px 22px 30px;border-color:transparent;border-image:url(assets/ui/scenes/intake_desk.png) 58 22 30 fill / 58px 22px 30px stretch;image-rendering:pixelated;padding:16px 4px 4px;
@@ -31,8 +31,8 @@ const CSS = `
 @keyframes st-in{from{transform:translateY(40px);opacity:0}}
 .st-lbl{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;color:#4A2E08;text-transform:uppercase}
 .st-head{font-family:'Allerta Stencil',monospace;font-size:22px;letter-spacing:.03em;color:#1A1626;margin:2px 0 8px}
-.st-row{margin-top:4px;padding:6px 8px;display:flex;align-items:center;gap:8px;min-height:30px;background:#23272B;box-shadow:inset 0 0 0 2px #07060F,inset 0 3px 0 #3A4148;color:#E8E2CC} /* the form's dark metal row slots */
-.st-row label{flex:1}
+.st-sheet .st-row{margin-top:4px;padding:6px 8px;display:flex;align-items:center;gap:8px;min-height:30px;background:#23272B;box-shadow:inset 0 0 0 2px #07060F,inset 0 3px 0 #3A4148;color:#E8E2CC} /* the form's dark metal row slots */
+.st-sheet .st-row label{flex:1}
 .st-val{font-family:VT323,monospace;font-size:18px;color:#E0A82E;min-width:38px;text-align:right}
 .st-range{-webkit-appearance:none;appearance:none;width:110px;height:24px;background:transparent;margin:0;image-rendering:pixelated}
 .st-range::-webkit-slider-runnable-track{height:12px;background:url(assets/ui/prefs/slider_track.png) 0 0/100% 12px no-repeat}

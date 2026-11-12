@@ -7,7 +7,7 @@ import { ensureLabType, INK, PAPER } from "./lab-type.css.js";
 import { iconEl } from "./lab.js";
 
 const CSS = `
-.ps-wrap{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:#07060FB8;animation:ps-dim .16s ease-out both}
+.ps-wrap{position:fixed;inset:0;z-index:1000;pointer-events:auto;display:flex;align-items:center;justify-content:center;background:#07060FB8;animation:ps-dim .16s ease-out both}
 @keyframes ps-dim{from{opacity:0}}
 .ps-sheet{position:relative;box-sizing:border-box;width:min(340px,calc(100vw - 28px));max-height:calc(100vh - 56px);display:flex;flex-direction:column;
   background:${PAPER.report};color:#2A2340;box-shadow:3px 6px 0 #07060F99;padding:16px 16px 14px 26px;font-family:'Special Elite',monospace;font-size:13px;line-height:1.35;
