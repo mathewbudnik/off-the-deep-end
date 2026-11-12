@@ -9843,6 +9843,119 @@
         8,
         4
       ]
+    },
+    "ui/scenes/dossier.png": {
+      "file": "ui/scenes/dossier.png",
+      "name": "Lab scene: dossier",
+      "frameW": 390,
+      "frameH": 844,
+      "frames": 1
+    },
+    "ui/scenes/autopsy.png": {
+      "file": "ui/scenes/autopsy.png",
+      "name": "Lab scene: autopsy terminal",
+      "frameW": 390,
+      "frameH": 844,
+      "frames": 1
+    },
+    "ui/scenes/debrief.png": {
+      "file": "ui/scenes/debrief.png",
+      "name": "Lab scene: debrief console",
+      "frameW": 390,
+      "frameH": 844,
+      "frames": 1
+    },
+    "ui/home/dive_button.png": {
+      "file": "ui/home/dive_button.png",
+      "name": "Home: DIVE button",
+      "frameW": 90,
+      "frameH": 93,
+      "frames": 2,
+      "fps": 8
+    },
+    "ui/parts/dive_bar_down.png": {
+      "file": "ui/parts/dive_bar_down.png",
+      "name": "UI part: dive bar down",
+      "frameW": 315,
+      "frameH": 95,
+      "frames": 1
+    },
+    "ui/parts/dive_bar_up.png": {
+      "file": "ui/parts/dive_bar_up.png",
+      "name": "UI part: dive bar up",
+      "frameW": 315,
+      "frameH": 96,
+      "frames": 1
+    },
+    "ui/parts/file_btn_down.png": {
+      "file": "ui/parts/file_btn_down.png",
+      "name": "UI part: file btn down",
+      "frameW": 131,
+      "frameH": 60,
+      "frames": 1
+    },
+    "ui/parts/file_btn_lit.png": {
+      "file": "ui/parts/file_btn_lit.png",
+      "name": "UI part: file btn lit",
+      "frameW": 135,
+      "frameH": 62,
+      "frames": 1
+    },
+    "ui/parts/file_btn_lit_down.png": {
+      "file": "ui/parts/file_btn_lit_down.png",
+      "name": "UI part: file btn lit down",
+      "frameW": 135,
+      "frameH": 60,
+      "frames": 1
+    },
+    "ui/parts/file_btn_up.png": {
+      "file": "ui/parts/file_btn_up.png",
+      "name": "UI part: file btn up",
+      "frameW": 130,
+      "frameH": 62,
+      "frames": 1
+    },
+    "ui/parts/gun_card.png": {
+      "file": "ui/parts/gun_card.png",
+      "name": "UI part: gun card",
+      "frameW": 203,
+      "frameH": 142,
+      "frames": 1
+    },
+    "ui/parts/intake_panel.png": {
+      "file": "ui/parts/intake_panel.png",
+      "name": "UI part: intake panel",
+      "frameW": 203,
+      "frameH": 194,
+      "frames": 1
+    },
+    "ui/parts/lcd.png": {
+      "file": "ui/parts/lcd.png",
+      "name": "UI part: lcd",
+      "frameW": 225,
+      "frameH": 70,
+      "frames": 1
+    },
+    "ui/parts/polaroid.png": {
+      "file": "ui/parts/polaroid.png",
+      "name": "UI part: polaroid",
+      "frameW": 163,
+      "frameH": 190,
+      "frames": 1
+    },
+    "ui/parts/portrait_frame.png": {
+      "file": "ui/parts/portrait_frame.png",
+      "name": "UI part: portrait frame",
+      "frameW": 150,
+      "frameH": 141,
+      "frames": 1
+    },
+    "ui/parts/sig_plate.png": {
+      "file": "ui/parts/sig_plate.png",
+      "name": "UI part: sig plate",
+      "frameW": 233,
+      "frameH": 130,
+      "frames": 1
     }
   },
   "hero/diver_side_idle": {
