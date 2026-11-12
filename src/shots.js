@@ -63,7 +63,7 @@ export function rangeMult(spec, flown) {
 export const WEAPONS = freeze({
   dart: BASE_SHOT,
   pistol: { ...BASE_SHOT, weaponId: "plasma-pistol", rateMult: 1.6 / 3, damageMult: 2.4, speed: 360, length: 22, width: 9,
-    visual: { ...BASE_SHOT.visual, scale: 2.4 }, gun: { sprite: "hero/hero_weapon_plasma_pistol", tip: [43, 12], span: 34 } },
+    visual: { ...BASE_SHOT.visual, scale: 2.4 }, gun: { sprite: "hero/hero_weapon_plasma_pistol", tip: [55, 18], span: 34 } },
   rifle: { ...BASE_SHOT, weaponId: "plasma-rifle", rateMult: 5.5 / 3, damageMult: 0.6, procEvery: 2, speed: 560, length: 16, width: 5, sway: 6 * DEG, falloff: RIFLE_FALLOFF,
     visual: { ...BASE_SHOT.visual, scale: 1.2 }, gun: { sprite: "hero/hero_weapon_plasma_rifle", tip: [47, 12], span: 34 } },
   shotgun: { ...BASE_SHOT, weaponId: "trench-shotgun", rateMult: 1.3 / 3, damageMult: 0.95, count: 6, spread: 30 * DEG, speed: 450, range: 260, length: 12, width: 6, falloff: SHOTGUN_FALLOFF,

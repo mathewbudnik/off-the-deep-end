@@ -1871,13 +1871,13 @@
     },
     "hero/hero_weapon_plasma_pistol.png": {
       "file": "hero/hero_weapon_plasma_pistol.png",
-      "name": "Weapon: Dead Space Plasma Cutter",
-      "frameW": 44,
-      "frameH": 24,
+      "name": "Weapon: Plasma Pistol (Mathew, 2026-11-11)",
+      "frameW": 56,
+      "frameH": 34,
       "frames": 1,
       "anchor": [
-        12,
-        12
+        16,
+        18
       ]
     },
     "hero/hero_weapon_plasma_rifle.png": {
