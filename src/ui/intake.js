@@ -40,7 +40,7 @@ export const countLine = (count) => (count == null || !Number.isFinite(count) ? 
 const CSS = `
 .in-form{box-sizing:border-box;padding:14px 14px 12px;font-family:'Special Elite',monospace;color:#1A1626;font-size:12.5px;line-height:1.45}
 .in-lbl{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.06em;color:#4A2E08;text-transform:uppercase}
-.in-panel{margin-top:10px;padding:6px 8px 10px;border:16px solid transparent;border-image:url(assets/ui/parts/intake_panel.png) 20 fill / 16px stretch;image-rendering:pixelated;color:#E8E2CC}
+.in-panel{margin-top:10px;padding:6px 8px 8px;border:22px solid transparent;border-image:url(assets/ui/parts/intake_panel.png) 30 fill / 22px stretch;image-rendering:pixelated;color:#E8E2CC}
 .in-panel .in-lbl{color:#E0A82E}
 .in-panel .in-tick{border-color:#E0A82E}
 .in-trow{display:flex;align-items:flex-start;gap:8px;width:100%;margin-top:7px;padding:0;border:0;background:transparent;text-align:left;font:inherit;color:inherit}
