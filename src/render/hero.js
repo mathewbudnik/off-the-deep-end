@@ -6,7 +6,7 @@ import { PALETTE } from "./palette.js";
 import { getSheet, drawSprite, drawTinted } from "./assets.js";
 import { frameAt, heroAnim } from "./anim.js";
 import { OCTANTS, createFacing, dirOf, stepFacing } from "./facing.js";
-import { boltWindow } from "../shots.js";
+import { boltWindow, WEAPONS } from "../shots.js";
 
 export const SLOT_ORDER = ["back", "base", "legs", "armL", "aura", "armR", "helmet"];
 const SLOTS = SLOT_ORDER.filter((s) => s !== "base");
@@ -371,4 +371,30 @@ export function drawHero(ctx, world) {
     ctx.beginPath(); ctx.arc(p.x, p.y, 11, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
+}
+
+// The diver holding the Gun of the Day for the paper screens (home tank, briefing, personnel file), drawn by drawHero
+// itself so it always matches the fight: east-facing, standing, the gun in the raised hand. Returns a PNG data URL
+// cropped to the drawing, or null before the approved diver sheet has loaded (callers keep their old art then).
+export function heroPortrait(weapon, px = 4) {
+  if (!getSheet("hero/diver_e_idle")?.approved || typeof document === "undefined") return null;
+  const c = document.createElement("canvas");
+  c.width = c.height = 120 * px;
+  const ctx = c.getContext("2d");
+  if (!ctx) return null;
+  ctx.imageSmoothingEnabled = false;
+  ctx.scale(px, px);
+  const gun = WEAPONS[weapon]?.gun;
+  drawHero(ctx, { t: 0, owned: new Map(), weapon, shotSpec: gun ? { gun } : undefined, facing: [1, 0], moveFacing: [1, 0], iframes: 0,
+    dashLeft: 0, shotN: 0, lastShotT: -Infinity, player: { x: 50, y: 60, hp: 5, hurtT: Infinity, moving: false, backpedaling: false } });
+  const { data, width, height } = ctx.getImageData(0, 0, c.width, c.height);
+  let x0 = width, y0 = height, x1 = -1, y1 = -1;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3]) {
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (x1 < 0) return null;
+  const out = document.createElement("canvas");
+  out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
+  out.getContext("2d").drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+  return out.toDataURL();
 }

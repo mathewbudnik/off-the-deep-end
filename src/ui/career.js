@@ -9,6 +9,7 @@ import { MAX_LEVEL } from "../career.js";
 import { RANK_TITLES, featBoard } from "../feats.js";
 import { SUITS } from "../suits.js";
 import { getSheet } from "../render/assets.js";
+import { heroPortrait } from "../render/hero.js";
 import { createScene } from "./scene.js";
 import { INK, PAPER } from "./lab-type.css.js";
 
@@ -84,8 +85,10 @@ export function showCareer(root, m, h = {}) {
   const id = el("div", "", null, "margin-top:10px;display:flex;gap:12px;align-items:center");
   const photo = el("div", "cr-photo", null, "flex:none;width:76px;height:84px;background-color:#1B1830;border:3px solid #FFFFFF;box-shadow:1px 2px 0 #07060F33;image-rendering:pixelated;background-repeat:no-repeat;background-position:center 6px;transform:rotate(-2deg)");
   photo.setAttribute("role", "img"); photo.setAttribute("aria-label", "The diver in the issued suit");
-  const sh = getSheet("hero/hero_s0_stand") ?? getSheet("hero/hero_s0_idle");
-  if (sh?.img?.src) Object.assign(photo.style, { backgroundImage: `url(${sh.img.src})`, backgroundSize: `${(sh.img.width / sh.frameW) * 72}px 72px`, backgroundPosition: "2px 6px" });
+  const art = heroPortrait(h.weapon); // the diver as drawn in the fight, holding today's gun
+  const sh = art ? null : getSheet("hero/hero_s0_stand") ?? getSheet("hero/hero_s0_idle");
+  if (art) Object.assign(photo.style, { backgroundImage: `url(${art})`, backgroundSize: "contain", backgroundPosition: "center 70%" });
+  else if (sh?.img?.src) Object.assign(photo.style, { backgroundImage: `url(${sh.img.src})`, backgroundSize: `${(sh.img.width / sh.frameW) * 72}px 72px`, backgroundPosition: "2px 6px" });
   const who = el("div", "", null, "flex:1;min-width:0");
   who.append(el("div", "cr-level", `CLEARANCE ${m.level}`, "font-size:20px"), el("div", "cr-title", m.title, `font-family:'Allerta Stencil',monospace;font-size:14px;letter-spacing:.08em;color:${INK.green}`));
   const track = el("div", "", null, "margin-top:6px;height:10px;border:2px solid #2A2340");

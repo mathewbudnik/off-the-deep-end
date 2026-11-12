@@ -141,7 +141,7 @@ export function drawEffects(ctx, world) {
       ctx.restore();
 
       // 2. High-Tech Holographic Diver (Full 1.0x Scale Spartan Diver, not miniature 0.5x!)
-      const spriteToUse = getSheet("hero/hero_s0_idle_80") ? "hero/hero_s0_idle_80" : (getSheet("hero/hero_s0_idle") ? "hero/hero_s0_idle" : null);
+      const spriteToUse = getSheet("hero/diver_e_idle")?.approved ? "hero/diver_e_idle" : getSheet("hero/hero_s0_idle_80") ?"hero/hero_s0_idle_80" : (getSheet("hero/hero_s0_idle") ? "hero/hero_s0_idle" : null);
       
       ctx.save();
       const glitch = Math.sin(world.t * 22 + (fx.cloneId || 0)) > 0.95 ? (Math.sin(world.t * 70) * 3) : 0;

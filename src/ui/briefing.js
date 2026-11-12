@@ -10,6 +10,7 @@ import { STRAIN_NAMES } from "./result.js";
 import { ensureStyle, h } from "./lab.js";
 import { WEAPONS, WEAPON_NAMES, SHOTGUN_FALLOFF, RIFLE_FALLOFF } from "../shots.js";
 import { getSheet } from "../render/assets.js";
+import { heroPortrait } from "../render/hero.js";
 import { createScene } from "./scene.js";
 import { INK, PAPER } from "./lab-type.css.js";
 
@@ -70,9 +71,11 @@ const near = (f) => `x${f.at[0]} up close, x${f.at[1]} far`;
 export const GUN_LINE = { pistol: "Slow, heavy plasma bolts", rifle: `A fast stream: ${near(RIFLE_FALLOFF)}`, shotgun: `Six pellets: ${near(SHOTGUN_FALLOFF)}`, sniper: `One heavy round per bolt, through ${WEAPONS.sniper.pierce} foe`, dart: "Steady darts" };
 const GUN_SPRITE = { pistol: "hero/hero_weapon_plasma_pistol", rifle: "hero/hero_weapon_plasma_rifle", shotgun: "hero/hero_weapon_trench_shotgun", sniper: "hero/hero_weapon_bolt_sniper", dart: "hero/hero_weapon_dartgun" };
 
-// The diver holding the Gun of the Day (menu pose), else the first idle frame, as a scaled CSS sprite (blank until the sheet loads).
+// The diver holding the Gun of the Day as drawn in the fight, else the old menu pose or idle frame (blank until a sheet loads).
 function heroFrame(weapon) {
-  const d = h("div", "dl-brief-hero"), sh = getSheet(`hero/hero_menu_pose_${weapon}`) ?? getSheet("hero/hero_s0_idle");
+  const d = h("div", "dl-brief-hero"), art = heroPortrait(weapon);
+  if (art) { Object.assign(d.style, { backgroundImage: `url(${art})`, backgroundSize: "contain", backgroundPosition: "center bottom" }); return d; }
+  const sh = getSheet(`hero/hero_menu_pose_${weapon}`) ?? getSheet("hero/hero_s0_idle");
   if (sh?.img?.src) Object.assign(d.style, { backgroundImage: `url(${sh.img.src})`, backgroundSize: `${(sh.img.width / sh.frameW) * 96}px 96px` });
   return d;
 }

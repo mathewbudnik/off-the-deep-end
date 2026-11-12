@@ -339,6 +339,7 @@ function sync() {
       onTitle: (text) => { if (storage.setTitle(text)) { client?.wear?.({ title: text }); redraw(); } }, // the board wears it too, once the server has unlocked it
       onSuit: (id) => { if (storage.setSuit(id)) { client?.wear?.({ suit: id }); applySuit(getSuit(id)).then(redraw); } }, // the diver's sheets are redrawn before the file is
       onBack: () => { labView = "home"; sync(); },
+      weapon: game.day?.weapon,
     });
   } else if (shown === "archive") {
     screen = showArchive(ui, archiveModel(storage.discoveries(), archiveTab, rarity), { onTab: (t) => { archiveTab = t; playUi("page"); shown = null; sync(); }, onBack: () => { labView = "home"; sync(); } });

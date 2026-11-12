@@ -8,6 +8,7 @@ import { msUntilNextDay, nextKey, streak } from "../journey.js";
 import { boardDayKey } from "../clock.js";
 import { bindTransmit } from "./transmit.js";
 import { getSheet } from "../render/assets.js";
+import { heroPortrait } from "../render/hero.js";
 import { createScene } from "./scene.js";
 import { CRT, INK, PAPER } from "./lab-type.css.js";
 import { formatTime } from "./lab.js";
@@ -120,6 +121,8 @@ function diver(weapon, still) {
   const d = el("div", still ? "hm-diver" : "hm-diver hm-idle", null, "image-rendering:pixelated;background-repeat:no-repeat;filter:drop-shadow(0 0 10px #7CF5D066)");
   d.setAttribute("role", "img");
   d.setAttribute("aria-label", "The diver inside the containment tank");
+  const art = heroPortrait(weapon); // the diver as drawn in the fight, holding today's gun
+  if (art) { Object.assign(d.style, { backgroundImage: `url(${art})`, backgroundSize: "contain", backgroundPosition: "center bottom" }); return d; }
   const sh = getSheet(`hero/hero_menu_pose_${weapon}`) ?? getSheet(`hero/hero_s0_stand_${weapon}`) ?? getSheet("hero/hero_s0_stand");
   if (sh?.img?.src) Object.assign(d.style, { backgroundImage: `url(${sh.img.src})`, backgroundSize: `${(sh.img.width / sh.frameW) * 104}px 104px` });
   return d;
