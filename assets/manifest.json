@@ -10032,6 +10032,165 @@
         24,
         24
       ]
+    },
+    "ui/board/nav_down.png": {
+      "file": "ui/board/nav_down.png",
+      "name": "Menu part: nav down",
+      "frameW": 170,
+      "frameH": 48,
+      "frames": 1
+    },
+    "ui/board/nav_up.png": {
+      "file": "ui/board/nav_up.png",
+      "name": "Menu part: nav up",
+      "frameW": 170,
+      "frameH": 48,
+      "frames": 1
+    },
+    "ui/board/row_bar.png": {
+      "file": "ui/board/row_bar.png",
+      "name": "Menu part: row bar",
+      "frameW": 330,
+      "frameH": 20,
+      "frames": 1
+    },
+    "ui/board/tab_off.png": {
+      "file": "ui/board/tab_off.png",
+      "name": "Menu part: tab off",
+      "frameW": 118,
+      "frameH": 26,
+      "frames": 1
+    },
+    "ui/board/tab_on.png": {
+      "file": "ui/board/tab_on.png",
+      "name": "Menu part: tab on",
+      "frameW": 118,
+      "frameH": 28,
+      "frames": 1
+    },
+    "ui/personnel/bar_fill.png": {
+      "file": "ui/personnel/bar_fill.png",
+      "name": "Menu part: bar fill",
+      "frameW": 180,
+      "frameH": 29,
+      "frames": 1
+    },
+    "ui/personnel/bar_track.png": {
+      "file": "ui/personnel/bar_track.png",
+      "name": "Menu part: bar track",
+      "frameW": 180,
+      "frameH": 33,
+      "frames": 1
+    },
+    "ui/personnel/feat_locked.png": {
+      "file": "ui/personnel/feat_locked.png",
+      "name": "Menu part: feat locked",
+      "frameW": 14,
+      "frameH": 14,
+      "frames": 1
+    },
+    "ui/personnel/feat_on.png": {
+      "file": "ui/personnel/feat_on.png",
+      "name": "Menu part: feat on",
+      "frameW": 14,
+      "frameH": 14,
+      "frames": 1
+    },
+    "ui/personnel/slot_locked.png": {
+      "file": "ui/personnel/slot_locked.png",
+      "name": "Menu part: slot locked",
+      "frameW": 44,
+      "frameH": 44,
+      "frames": 1
+    },
+    "ui/personnel/slot_open.png": {
+      "file": "ui/personnel/slot_open.png",
+      "name": "Menu part: slot open",
+      "frameW": 44,
+      "frameH": 44,
+      "frames": 1
+    },
+    "ui/personnel/slot_selected.png": {
+      "file": "ui/personnel/slot_selected.png",
+      "name": "Menu part: slot selected",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 1
+    },
+    "ui/prefs/btn_save_down.png": {
+      "file": "ui/prefs/btn_save_down.png",
+      "name": "Menu part: btn save down",
+      "frameW": 200,
+      "frameH": 79,
+      "frames": 1
+    },
+    "ui/prefs/btn_save_up.png": {
+      "file": "ui/prefs/btn_save_up.png",
+      "name": "Menu part: btn save up",
+      "frameW": 200,
+      "frameH": 79,
+      "frames": 1
+    },
+    "ui/prefs/checkbox_off.png": {
+      "file": "ui/prefs/checkbox_off.png",
+      "name": "Menu part: checkbox off",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1
+    },
+    "ui/prefs/checkbox_on.png": {
+      "file": "ui/prefs/checkbox_on.png",
+      "name": "Menu part: checkbox on",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1
+    },
+    "ui/prefs/slider_knob_down.png": {
+      "file": "ui/prefs/slider_knob_down.png",
+      "name": "Menu part: slider knob down",
+      "frameW": 27,
+      "frameH": 20,
+      "frames": 1
+    },
+    "ui/prefs/slider_knob_up.png": {
+      "file": "ui/prefs/slider_knob_up.png",
+      "name": "Menu part: slider knob up",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 1
+    },
+    "ui/prefs/slider_track.png": {
+      "file": "ui/prefs/slider_track.png",
+      "name": "Menu part: slider track",
+      "frameW": 88,
+      "frameH": 12,
+      "frames": 1
+    },
+    "ui/scenes/board.png": {
+      "file": "ui/scenes/board.png",
+      "name": "Lab scene: board console",
+      "frameW": 390,
+      "frameH": 844,
+      "frames": 1
+    },
+    "ui/scenes/personnel.png": {
+      "file": "ui/scenes/personnel.png",
+      "name": "Lab scene: personnel file",
+      "frameW": 390,
+      "frameH": 844,
+      "frames": 1
+    },
+    "ui/home/practice_airlock.png": {
+      "file": "ui/home/practice_airlock.png",
+      "name": "Practice airlock door (locked, open, pressed)",
+      "frameW": 99,
+      "frameH": 168,
+      "frames": 3,
+      "fps": 4,
+      "anchor": [
+        49,
+        84
+      ]
     }
   },
   "hero/diver_side_idle": {

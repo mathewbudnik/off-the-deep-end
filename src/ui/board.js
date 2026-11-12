@@ -7,6 +7,7 @@ import { getSuit } from "../suits.js";
 import { depthOf, labDepth } from "../depth.js";
 import { compareRank, rankOf, rankOfResult } from "../rank.js";
 import { ensureStyle, formatTime, h } from "./lab.js";
+import { createScene } from "./scene.js";
 
 export function rankLine({ ranked, rank, verdict = null }) {
   if (verdict?.status === "rejected") return "this run couldn't be verified";
@@ -59,31 +60,33 @@ export async function resultRankLine(client, result, runId) {
 }
 
 const CSS = `
-.bd-page{position:fixed;inset:0;z-index:5;gap:8px;padding-top:calc(12px + env(safe-area-inset-top,0px))}
-.bd-page .dl-title{font-size:34px}
-.bd-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:3px}
-.bd-row{font-size:18px;padding:5px 8px;background:var(--panel);border-left:4px solid var(--common);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bd-row.mine{border-left-color:var(--accent);color:var(--accent)}
+.bd-page{position:fixed;inset:0;z-index:5;display:block;padding:0}
+.bd-title{font-family:'Allerta Stencil',monospace;font-size:28px;letter-spacing:.08em;text-align:center;color:#E0A82E;text-shadow:0 0 8px #E0A82E66,2px 2px 0 #07060F}
+.bd-screen{box-sizing:border-box;display:flex;flex-direction:column;gap:6px;padding:6px 6px 4px;font-family:VT323,monospace;color:#B8F2D6;text-shadow:0 0 4px #5FE0A855}
+.bd-list{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:3px}
+.bd-row{font-size:19px;line-height:1.05;padding:3px 8px;border-left:4px solid #3E6B5C;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bd-row.mine{border-left-color:#7CF5D0;color:#E8FFF6;background:url(assets/ui/board/row_bar.png) 0 0/100% 100% no-repeat;image-rendering:pixelated}
 .bd-row.bd-flash{animation:bd-flash 1.2s ease-out 2}
-@keyframes bd-flash{0%,60%{background:var(--accent);color:var(--ink)}100%{background:var(--panel)}}
+@keyframes bd-flash{0%,60%{filter:brightness(1.8)}100%{filter:none}}
 @media (prefers-reduced-motion: reduce){.bd-row.bd-flash{animation:none}}
 .bd-suit{display:inline-block;width:10px;height:14px;margin-right:6px;vertical-align:-1px;border:1px solid #07060F}
-.bd-title{display:block;margin:1px 0 0 17px;font-size:12px;letter-spacing:.08em;color:var(--dim);white-space:normal} /* its own line: a long title is never cut off */
-.bd-q{box-sizing:border-box;width:100%;min-height:44px;padding:0 10px;font:inherit;color:var(--fg);background:var(--panel);border:3px solid var(--common);border-radius:0;-webkit-text-stroke:0;text-shadow:none;user-select:text;-webkit-user-select:text}
+.bd-title-sub,.bd-row .bd-title{display:block;margin:1px 0 0 17px;font-size:15px;letter-spacing:.04em;color:#6FA892;white-space:normal;font-family:inherit;text-align:left;text-shadow:none} /* its own line: a long title is never cut off */
+.bd-q{box-sizing:border-box;width:100%;height:100%;padding:0 10px;font-family:VT323,monospace;font-size:20px;color:#B8F2D6;background:transparent;border:0;border-radius:0;outline:none;user-select:text;-webkit-user-select:text}
+.bd-q::placeholder{color:#6FA892}
 .bd-names{display:flex;flex-wrap:wrap;gap:6px}
-.bd-names .dl-btn{min-height:44px;padding:0 12px;font-size:18px}
-.bd-note{text-align:center;color:var(--dim);font-size:12px}
-.bd-tabs{display:flex;gap:6px}
-.bd-tabs .dl-btn{flex:1;padding:0 4px;font-size:16px;opacity:.6}
-.bd-tabs .dl-btn.on{opacity:1;border-color:var(--accent)}
-.bd-foot{display:flex;gap:8px}
-.bd-foot .dl-btn{flex:1}
-.bd-head{font-size:12px;letter-spacing:.08em;color:var(--dim);margin-top:4px}`;
+.bd-names .dl-btn{min-height:36px;padding:0 10px;font-family:VT323,monospace;font-size:19px;background:transparent;border:2px solid #3E6B5C;color:#B8F2D6;box-shadow:none}
+.bd-note{text-align:center;color:#6FA892;font-size:17px}
+.bd-page .dl-btn.bd-tab{box-sizing:border-box;min-height:0;border:0;border-image:none;box-shadow:none;padding:0;line-height:1;background:url(assets/ui/board/tab_off.png) 0 0/100% 100% no-repeat;image-rendering:pixelated;font-family:'Allerta Stencil',monospace;font-size:15px;letter-spacing:.08em;color:#9FB3AE;text-shadow:1px 1px 0 #07060F;cursor:pointer}
+.bd-page .dl-btn.bd-tab.on{background-image:url(assets/ui/board/tab_on.png);color:#FFD27A;text-shadow:0 0 6px #E0A82E88,1px 1px 0 #07060F}
+.bd-page .dl-btn.bd-key{min-height:0;border:0;border-image:none;box-shadow:none;padding:0;background:transparent;font-family:'Allerta Stencil',monospace;font-size:14px;letter-spacing:.06em;line-height:1.15;color:#E8F0EC;text-shadow:1px 1px 0 #07060F;cursor:pointer}
+.bd-page .dl-btn.bd-key:active,.bd-page .dl-btn.bd-tab:active{transform:translateY(2px);filter:brightness(.85)}
+.bd-head{font-family:'Allerta Stencil',monospace;font-size:11px;letter-spacing:.1em;color:#6FA892;margin-top:4px}`;
 let styled = false;
 
 // onSearch(q) -> Promise<usernames | null>; onPlayer(name, tab) -> Promise<row | null> (that player's row for today, or their all-time best).
 // onTab("today" | "alltime") asks for that board; the caller answers with set(). MINE draws `history` and makes no call.
 const TABS = [["today", "TODAY"], ["alltime", "ALL TIME"], ["mine", "MINE"]];
+const BOARD_TABS = [{ x: 4, y: 186, w: 112, h: 36 }, { x: 139, y: 186, w: 112, h: 36 }, { x: 274, y: 186, w: 112, h: 36 }]; // the plate's three tab sockets
 export function showBoard(root, { rows, mine = null, failed = false, history = [], onTab, onSearch, onPlayer, onBack, onStats } = {}) {
   ensureStyle();
   if (!styled && document.head) { styled = true; const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
@@ -99,19 +102,18 @@ export function showBoard(root, { rows, mine = null, failed = false, history = [
   q.setAttribute("autocomplete", "off");
   q.setAttribute("spellcheck", "false");
   q.setAttribute("maxlength", "16");
-  const back = h("button", "dl-btn alt", "Back");
+  const back = h("button", "dl-btn alt bd-key", "Back");
   back.addEventListener("click", () => onBack?.());
-  const records = onStats ? h("button", "dl-btn alt", "My records") : null; // the lab's stats screen, whose monitor door the board took (polish P3)
+  const records = onStats ? h("button", "dl-btn alt bd-key", "My records") : null; // the lab's stats screen, whose monitor door the board took (polish P3)
   records?.addEventListener("click", () => onStats());
   let seq = 0, gone = false, tab = "today";
-  const title = h("div", "dl-title", "TODAY");
-  const tabs = h("div", "bd-tabs");
+  const title = h("div", "dl-title bd-title", "TODAY");
   const tabBtns = TABS.map(([id, label]) => {
-    const b = h("button", id === tab ? "dl-btn on" : "dl-btn", label);
+    const b = h("button", id === tab ? "dl-btn bd-tab on" : "dl-btn bd-tab", label);
     b.addEventListener("click", () => {
       if (id === tab) return;
       tab = id; seq++;
-      tabBtns.forEach((x, i) => { x.className = TABS[i][0] === tab ? "dl-btn on" : "dl-btn"; });
+      tabBtns.forEach((x, i) => { x.className = TABS[i][0] === tab ? "dl-btn bd-tab on" : "dl-btn bd-tab"; });
       title.textContent = label;
       q.value = ""; names.replaceChildren(); found.textContent = ""; found.className = "bd-note";
       q.style.display = tab === "mine" ? "none" : "";
@@ -120,7 +122,6 @@ export function showBoard(root, { rows, mine = null, failed = false, history = [
     });
     return b;
   });
-  tabs.append(...tabBtns);
   q.addEventListener("input", async () => {
     const mark = ++seq, term = q.value.trim();
     found.textContent = "";
@@ -140,10 +141,17 @@ export function showBoard(root, { rows, mine = null, failed = false, history = [
       return b;
     }));
   });
-  const foot = h("div", "bd-foot");
-  foot.append(...[records, back].filter(Boolean));
-  page.append(title, tabs, list, pinned, q, names, found, foot);
+  // Gemini's comms console (ui/scenes/board.png, 2026-11-11): the tab name on its nameplate, three tab sockets, the CRT, the search bar, two keys.
   root.appendChild(page);
+  const scene = createScene(page, { art: "ui/scenes/board.png", label: "Daily board" });
+  scene.place(title, { x: 56, y: 88, w: 278 });
+  tabBtns.forEach((b, i) => scene.place(b, BOARD_TABS[i]));
+  const screen = h("div", "bd-screen");
+  screen.append(list, pinned, names, found);
+  scene.place(screen, { x: 22, y: 280, w: 346, h: 310 });
+  scene.place(q, { x: 36, y: 640, w: 320, h: 34 });
+  if (records) scene.place(records, { x: 6, y: 714, w: 80, h: 100 });
+  scene.place(back, { x: 302, y: 714, w: 80, h: 100 });
 
   const diveEl = (d, cls) => { const e = h("div", cls); e.append(h("span", "bd-who", d.text), h("span", "bd-title", d.sub)); return e; };
   function showMine() {
@@ -164,5 +172,5 @@ export function showBoard(root, { rows, mine = null, failed = false, history = [
     if (inList) meEl?.scrollIntoView?.({ block: "center" }); // opened from the autopsy: land on your row (polish P3)
   }
   set({ rows, mine, failed });
-  return { set, tab: () => tab, destroy: () => { gone = true; page.remove(); } };
+  return { set, tab: () => tab, destroy: () => { gone = true; scene.destroy(); page.remove(); } };
 }

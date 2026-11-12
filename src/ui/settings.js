@@ -3,7 +3,7 @@
 //   settingsRows(settings) -> [{ key, label, kind: "slider" | "box", value, text }] (pure, tested)
 //   showSettings(root, settings, { onChange(key, value), onClose, onCredits? }) -> { destroy }
 //   maintenancePanel(onOpen) -> the wall panel on home that opens it
-import { ensureLabType, INK, PAPER } from "./lab-type.css.js";
+import { ensureLabType } from "./lab-type.css.js";
 
 const ROWS = [
   ["music", "Music", "slider"],
@@ -25,28 +25,29 @@ export function settingsRows(s) {
 const CSS = `
 .st-wrap{position:fixed;inset:0;z-index:1001;display:flex;align-items:center;justify-content:center;background:#07060FB8;animation:st-dim .16s ease-out both}
 @keyframes st-dim{from{opacity:0}}
-.st-sheet{position:relative;box-sizing:border-box;width:min(340px,calc(100vw - 28px));max-height:calc(100vh - 40px);overflow-y:auto;background-color:${PAPER.form};
-  background-image:radial-gradient(#7A6A2010 1px,transparent 1px);background-size:4px 4px;color:#1A1626;box-shadow:3px 6px 0 #07060F99;padding:18px 18px 14px;
-  font-family:'Special Elite',monospace;font-size:13px;line-height:1.35;transform:rotate(.5deg);animation:st-in .2s cubic-bezier(.2,1.4,.4,1) both}
-@keyframes st-in{from{transform:translateY(40px) rotate(-2deg);opacity:0}}
-.st-lbl{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;color:#2A4A9A;text-transform:uppercase}
-.st-head{font-family:'Allerta Stencil',monospace;font-size:22px;letter-spacing:.04em;color:#2A4A9A;margin:2px 0 10px}
-.st-row{border:1.5px solid #2A4A9A;margin-top:-1.5px;padding:7px 8px;display:flex;align-items:center;gap:10px;min-height:30px}
+.st-sheet{position:relative;box-sizing:border-box;width:min(350px,calc(100vw - 20px));max-height:calc(100vh - 24px);overflow-y:auto;scrollbar-width:none;color:#1A1626;
+  border-style:solid;border-width:58px 22px 30px;border-color:transparent;border-image:url(assets/ui/scenes/intake_desk.png) 58 22 30 fill / 58px 22px 30px stretch;image-rendering:pixelated;padding:16px 4px 4px;
+  font-family:'Special Elite',monospace;font-size:13px;line-height:1.35;animation:st-in .2s cubic-bezier(.2,1.4,.4,1) both} /* Gemini's amber clipboard (the intake's), 9-sliced */
+@keyframes st-in{from{transform:translateY(40px);opacity:0}}
+.st-lbl{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;color:#4A2E08;text-transform:uppercase}
+.st-head{font-family:'Allerta Stencil',monospace;font-size:22px;letter-spacing:.03em;color:#1A1626;margin:2px 0 8px}
+.st-row{margin-top:4px;padding:6px 8px;display:flex;align-items:center;gap:8px;min-height:30px;background:#23272B;box-shadow:inset 0 0 0 2px #07060F,inset 0 3px 0 #3A4148;color:#E8E2CC} /* the form's dark metal row slots */
 .st-row label{flex:1}
-.st-val{font-family:'IBM Plex Mono',monospace;font-size:12px;color:#2A4A9A;min-width:38px;text-align:right}
-.st-range{-webkit-appearance:none;appearance:none;width:120px;height:20px;background:transparent;margin:0}
-.st-range::-webkit-slider-runnable-track{height:4px;background:#2A4A9A}
-.st-range::-moz-range-track{height:4px;background:#2A4A9A}
-.st-range::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:22px;margin-top:-9px;background:${INK.red};border:2px solid #1A1626;border-radius:0}
-.st-range::-moz-range-thumb{width:14px;height:20px;background:${INK.red};border:2px solid #1A1626;border-radius:0}
-.st-box{position:relative;width:26px;height:26px;flex:none;border:1.5px solid #2A4A9A;background:transparent;padding:0;cursor:pointer}
+.st-val{font-family:VT323,monospace;font-size:18px;color:#E0A82E;min-width:38px;text-align:right}
+.st-range{-webkit-appearance:none;appearance:none;width:110px;height:24px;background:transparent;margin:0;image-rendering:pixelated}
+.st-range::-webkit-slider-runnable-track{height:12px;background:url(assets/ui/prefs/slider_track.png) 0 0/100% 12px no-repeat}
+.st-range::-moz-range-track{height:12px;background:url(assets/ui/prefs/slider_track.png) 0 0/100% 12px no-repeat}
+.st-range::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-6px;background:url(assets/ui/prefs/slider_knob_up.png) center/24px 24px no-repeat;border:0}
+.st-range:active::-webkit-slider-thumb{background-image:url(assets/ui/prefs/slider_knob_down.png);background-size:24px 18px}
+.st-range::-moz-range-thumb{width:24px;height:24px;background:url(assets/ui/prefs/slider_knob_up.png) center/24px 24px no-repeat;border:0;border-radius:0}
+.st-box{position:relative;width:26px;height:26px;flex:none;border:0;background:url(assets/ui/prefs/checkbox_off.png) center/26px 26px no-repeat;image-rendering:pixelated;padding:0;cursor:pointer}
 .st-box::before{content:"";position:absolute;inset:-9px}
-.st-box.on::after{content:"";position:absolute;left:8px;top:1px;width:7px;height:15px;border:solid ${INK.blue};border-width:0 3px 3px 0;transform:rotate(40deg);animation:st-tick .14s ease-out both}
-@keyframes st-tick{from{transform:rotate(40deg) scale(1.6);opacity:0}}
-.st-foot{margin-top:12px;display:flex;gap:10px;align-items:center}
-.st-done{flex:1;min-height:46px;border:0;background:${INK.green};color:${PAPER.form};font-family:'Allerta Stencil',monospace;font-size:16px;letter-spacing:.08em;box-shadow:2px 3px 0 #07060F80;cursor:pointer}
-.st-done:active{transform:translate(1px,2px);box-shadow:1px 1px 0 #07060F80}
-.st-link{min-height:44px;background:transparent;border:0;color:#2A4A9A;font-family:'Special Elite',monospace;font-size:13px;text-decoration:underline;cursor:pointer}
+.st-box.on{background-image:url(assets/ui/prefs/checkbox_on.png);animation:st-tick .14s ease-out both}
+@keyframes st-tick{from{transform:scale(1.4);filter:brightness(2)}}
+.st-foot{margin-top:10px;display:flex;gap:8px;align-items:center}
+.st-done{flex:1;height:70px;border:0;padding:0 0 4px;background:url(assets/ui/prefs/btn_save_up.png) center/contain no-repeat;image-rendering:pixelated;color:#F4FFE8;font-family:'Allerta Stencil',monospace;font-size:16px;letter-spacing:.08em;text-shadow:1px 2px 0 #0C3A10;cursor:pointer}
+.st-done:active{background-image:url(assets/ui/prefs/btn_save_down.png);padding-top:4px}
+.st-link{min-height:44px;background:transparent;border:0;color:#4A2E08;font-family:'Special Elite',monospace;font-size:13px;text-decoration:underline;cursor:pointer}
 .st-panel{position:absolute;box-sizing:border-box;padding:0;border:2px solid #07060F;background:linear-gradient(#5A5578,#3A3560);box-shadow:inset 0 0 0 2px #8A86A855,2px 3px 0 #07060F;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}
 .st-panel:active{transform:translate(1px,2px)}
@@ -58,7 +59,7 @@ html.dl-large :is(.bf-sheet){overflow-y:auto}
 .cr-sec{margin-top:10px}
 .cr-row{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dotted #2A4A9A55;padding:2px 0}
 .cr-row span:last-child{text-align:right;color:#4A4360}
-@media (prefers-reduced-motion: reduce){.st-wrap,.st-sheet,.st-box.on::after{animation:none}}`;
+@media (prefers-reduced-motion: reduce){.st-wrap,.st-sheet,.st-box.on{animation:none}}`;
 let styled = false;
 export function ensureCss() { if (styled) return; styled = true; ensureLabType(); const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
 
