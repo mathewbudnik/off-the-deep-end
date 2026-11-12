@@ -16,11 +16,13 @@ import { INK } from "./lab-type.css.js";
 
 export const JARS_PER_PAGE = 12; // three shelves of four
 export const TABS = ["reactions", "mutations", "specimens", "guns"];
-const TAB_LABEL = { mutations: "items" }; // the player-facing word (polish P9); the key stays for saved views
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const TRIGGER = { onKill: "Kills", onHit: "Hits", onDash: "Dashes" };
 const EFFECT = { nova: "set off a blast.", firestorm: "leave fire behind.", lifeNova: "burst into healing.", burst: "burst into shards.", lightning: "throw chain lightning.",
   beam: "fire a beam.", shatter: "shatter frozen foes.", singularity: "open a black hole." };
+// What the player reads for each tab and each jar kind; the keys stay the code names.
+export const TAB_LABELS = { reactions: "reactions", mutations: "items", specimens: "specimens", guns: "guns" };
+export const KIND_LABELS = { reactions: "REACTION", mutations: "ITEM", specimens: "SPECIMEN", guns: "GUN" };
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 // Each tab's catalogue, in a fixed order: { id, kind, prefix, name, recipe, effect, colour }.
@@ -104,7 +106,7 @@ export function showArchive(root, m, h = {}) {
   place(el("div", "", `${m.found} of ${m.total} catalogued`, "font-family:'Special Elite',monospace;font-size:12px;line-height:14px;color:#C9B8FF"), { x: 22, y: 96 });
   const tabs = el("div", "", null, "display:flex;gap:8px");
   TABS.forEach((t, i) => {
-    const b = el("button", "ar-tape" + (t === m.tab ? "" : " off"), TAB_LABEL[t] ?? t, `transform:rotate(${[-2, 1, -1, 2][i]}deg)`);
+    const b = el("button", "ar-tape" + (t === m.tab ? "" : " off"), TAB_LABELS[t], `transform:rotate(${[-2, 1, -1, 2][i]}deg)`);
     b.setAttribute("aria-pressed", String(t === m.tab));
     b.addEventListener("click", () => h.onTab?.(t));
     tabs.appendChild(b);
@@ -127,13 +129,13 @@ export function showArchive(root, m, h = {}) {
     tag?.remove(); tag = null;
     const t = el("div", "ar-tag");
     t.append(el("div", "", null, "position:absolute;left:22px;top:82px;width:14px;height:14px;border-radius:50%;background:#15133A;box-shadow:inset 0 0 0 2px #8A6E44"),
-      el("div", "", `${{ reactions: "REACTION", mutations: "ITEM", specimens: "SPECIMEN", guns: "GUN" }[m.tab]} ${j.code}`, "font-size:11px;letter-spacing:.1em;color:#5A4A30"),
+      el("div", "", `${KIND_LABELS[m.tab]} ${j.code}`, "font-size:11px;letter-spacing:.1em;color:#5A4A30"),
       el("div", "", j.name, "margin-top:3px;font-size:20px;line-height:1.1"));
     if (j.recipe) t.appendChild(el("div", "", j.recipe, "margin-top:6px"));
     t.appendChild(el("div", "", j.effect, j.recipe ? "" : "margin-top:6px"));
     const seen = el("div", "", null, "margin-top:6px;color:#5A4A30");
     seen.append(`First seen ${j.firstSeen}`);
-    if (j.foundBy != null) seen.append(el("br"), `Found by ${j.foundBy}% of subjects`);
+    if (j.foundBy != null) seen.append(el("br"), `Found by ${j.foundBy}% of divers`);
     t.appendChild(seen);
     t.appendChild(el("div", "", "CATALOGUED", `align-self:flex-end;margin-top:auto;padding:2px 8px;border:3px solid ${INK.green};color:${INK.green};font-family:'Allerta Stencil',monospace;font-size:13px;letter-spacing:.06em;transform:rotate(-8deg)`));
     tag = el("div", "", null, "pointer-events:none");

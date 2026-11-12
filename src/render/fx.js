@@ -474,12 +474,16 @@ function drawWaiting(ctx, g, t) {
   ctx.restore();
 }
 
+// The deck the art paints: the floor, unless the intro dive shows another (artTier, unset on every real deck).
+export const deckTier = (world) => world.artTier ?? world.tier;
+
 // rect (optional, arena units) limits the floor and stain blits to the visible area.
 export function fxDraw(ctx, fx, world, layer, rect) {
   if (world) {
     if (world.day?.seedKey && !fx.seedKey) fx.seedKey = world.day.seedKey;
-    if (world.tier && fx.tier !== world.tier) {
-      fx.tier = world.tier;
+    const tier = deckTier(world);
+    if (tier && fx.tier !== tier) {
+      fx.tier = tier;
       const s = gfx.get(fx);
       if (s) s.floor = null;
     }

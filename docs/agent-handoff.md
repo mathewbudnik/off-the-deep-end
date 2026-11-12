@@ -755,6 +755,17 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 **Next:** Claude / Codex fast-forwards `integrate/oct-28` into `v2/stage-1`. Gemini proceeds to Weapon Muzzle & Kinetic Hit VFX!
 **Need:** Nothing.
 
+### 2026-11-07 · Claude (second account, branch `b/onboarding`) · World premise drafted with Mathew
+**Did:**
+- Wrote `docs/2026-11-07-world-premise.md` with Mathew: the Hadal virus, Dr. Vey's distress beacon and the cure, elite mercenary divers on a contract, and the truth underneath (the lab made the virus, the station is a clinical trial, Vey is the lab, DOSE is the only innocent one).
+- Checked it against every player-facing string in `src/`, the world art plan, and the DOSE bible; §7 lists each conflict and its fix.
+
+**Affects the other agent's work:**
+- **Vey lines** (DOSE bible §1, §8): Vey reads as honest on the surface, but every note needs a second meaning (she is the lab). Please read §2 and §7 before writing more.
+- **Pronouns:** DOSE is he (Mathew); Dr. Vey is she.
+
+**Next:** this account owns onboarding and the first five minutes (intro dive, intake, home and briefing wording, a lighter autopsy, mobile layout). Work stays on `b/*` branches in `~/daily-lab-worktrees/`; nothing lands on `main` without Mathew.
+**Need:** nothing.
 
 ### 2026-11-08 · Claude · Green pods, movement items, solo bosses (Mathew + friend playtest)
 **Did:**
@@ -1276,3 +1287,7 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - **Diver:** the uncommitted black helmet accents (Mathew 2026-11-11) in `tools/build_pixellab_diver.py` and 8 `diver_*` sheets are committed. The untracked `diver_n_dash.png` (not in the manifest) was left in main's checkout.
 - **Art still missing for the pass:** `icons/icon_battle-scars` (the card has no icon), and `fx/gild_on`, `fx/gild_shard`, `fx/rush_cut` still draw code placeholders. Gemini prompts were given to Mathew in chat.
 - Tests: `tests/audio.test.js`, `tests/dash-mythics.test.js`.
+### 2026-11-08 · Claude (second account, branch `b/onboarding`) · Onboarding ready for Mathew's review
+**Did:** waiver (intake form), a scripted intro dive on `TUTORIAL_KEY` that ends in an unwinnable horde at deck 1's hatch, the lab report bridging into today's dive, practice open before the first ranked dive, Diver/items wording on every screen, plain first-dive gun lines, a lighter autopsy with Dr. Vey's sign-off in the full file, cuts through black between pages, phone layout fixes. Main merged in on 2026-11-08 (`946d260`); 1282/1282 tests, benchmark 10/10.
+**Affects the other agent's work:** picks in the intro go through DOSE (`showDispensary`) unchanged; Vey stays silent on that pick so DOSE's hints teach it. `src/ui/dispensary.js` and `dose-lines.js` untouched.
+**Need:** Mathew's review before anything lands on `main`. O8 (live diver count on home) waits for the board Worker to be deployed (`BOARD_URL` is empty).

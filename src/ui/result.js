@@ -124,20 +124,20 @@ const NEW_TO_SCIENCE_PCT = 5; // rarity note §3.3
 const sentence = (s) => s[0] + s.slice(1).toLowerCase();
 const strongVs = (layer) => Object.values(ELEMENTS).find((el) => el !== ELEMENTS.KINETIC && calculateDamage(el, layer, 1).isStrong);
 
-// Dr. V's sign-off, one per day (hash of the key): three for a death, three for a clear.
+// Dr. Vey's sign-off, one per day (hash of the key): three for a death, three for a clear.
 const SIGNOFF_LOSS = [
-  "Subject held longer than the last one. Promising. Re-release tomorrow.",
-  "Specimen is still in there. So is our interest. Same time tomorrow.",
-  "Notes taken. Mostly about what not to do. Rest the subject.",
+  "you got further than the last one. same time tomorrow.",
+  "i'm still here. the door's still shut. tomorrow, then.",
+  "don't take it hard. most of them never reach me at all.",
 ];
 const SIGNOFF_CLEAR = [
-  "Subject returned on its own. This was not in the protocol. Double the dose.",
-  "Specimen neutralised. I have stopped pretending this is luck.",
-  "Clean work. Unsettlingly clean. File it before anyone asks questions.",
+  "you got through. i heard it from in here.",
+  "you broke it. i watched the whole thing.",
+  "that's the one. stay where you are.",
 ];
 
-// opts: { subject, discoveries, table? }. Old saved results (no layersBroken / reactionIds / stats) still read.
-export function reportModel(result, { subject, table = null } = {}) {
+// opts: { subject, discoveries, table?, metBoss? } (metBoss: any saved run has reached the final tier). Old saved results (no layersBroken / reactionIds / stats) still read.
+export function reportModel(result, { subject, table = null, metBoss = false } = {}) {
   const st = result.stats ?? {};
   const [, m, d] = result.key.split("-");
   const layers = BOSS_LAYERS[bossForDay(result.key)];
@@ -150,8 +150,11 @@ export function reportModel(result, { subject, table = null } = {}) {
   const need = !result.cleared && broken < 3 ? strongVs(layers[broken]) : null;
   const at = need && layers[broken].toLowerCase();
   // Not reached: what the first layer falls to (tomorrow's lesson, no blame). Reached with the counter drafted: it held. Else what was missing.
-  const margin = result.cleared ? "all three. textbook." : !need ? "" : !met ? `the ${at} falls to ${need.toLowerCase()}`
+  const lesson = result.cleared ? "all three. textbook." : result.tierReached === 1 ? "keep swimming. standing still is how they reach you." : !need ? "" : !met ? `the ${at} falls to ${need.toLowerCase()}`
     : verdicts[broken].by.length ? `the ${at} held` : `needed ${need.toLowerCase()} for the ${at}`;
+  const layersOnSheet = metBoss || result.tierReached >= FINAL_TIER || !!result.cleared;
+  const layerLesson = !layersOnSheet && !result.cleared && result.tierReached >= 2; // a newcomer's sheet has no layer lesson: it sits with the layers in the full file
+  const margin = layerLesson ? "" : lesson;
   const ids = result.reactionIds ?? REACTIONS.filter((r) => (result.reactions ?? []).includes(r.name)).map((r) => r.id);
   const lines = result.cleared ? SIGNOFF_CLEAR : SIGNOFF_LOSS;
   return {
@@ -168,7 +171,9 @@ export function reportModel(result, { subject, table = null } = {}) {
       ["Issued weapon", sentence(WEAPON_NAMES[st.weapon] ?? WEAPON_NAMES.pistol)],
     ],
     layers: layerRows,
+    layersOnSheet,
     margin,
+    fileLesson: layerLesson ? lesson : "",
     mutations: [...result.build],
     levels: st.levels ?? {},
     reactions: ids.map((id) => ({ name: (REACTIONS.find((r) => r.id === id)?.name ?? id).toUpperCase(), newToScience: table ? foundByPct(id, table) < NEW_TO_SCIENCE_PCT : false })),
@@ -237,7 +242,7 @@ function polaroid(strain, cleared) {
 function signature(strokes) {
   const d = strokes.map((s) => "M" + s.map((pt) => pt[0] + " " + pt[1]).join(" L")).join(" ");
   const box = el("span", "", null, "position:absolute;right:18px;top:20px;width:72px;height:26px;transform:rotate(-4deg)");
-  box.innerHTML = `<svg width="72" height="26" viewBox="0 0 252 92" aria-label="Subject signature"><path d="${d}" fill="none" stroke="${INK.blue}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  box.innerHTML = `<svg width="72" height="26" viewBox="0 0 252 92" aria-label="Diver signature"><path d="${d}" fill="none" stroke="${INK.blue}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   return box;
 }
 
@@ -273,16 +278,16 @@ export const nextLine = (days, ms) => `streak ${days} day${days === 1 ? "" : "s"
 
 // streakDays: the daily streak including today, or null (practice, the come-back-tomorrow view) for no line.
 // reveal: false shows the whole file at once (a returning view of a file already read).
-export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare, streakDays = null, reveal = true, career = null, rankLine = null, onClaim = null, onBoard = null, recheckMs = 3000, postmortem = null } = {}) {
+export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare, streakDays = null, reveal = true, career = null, rankLine = null, onClaim = null, onBoard = null, recheckMs = 3000, postmortem = null, metBoss = false } = {}) {
   ensureCss();
-  const m = reportModel(result, { subject, discoveries, table });
+  const m = reportModel(result, { subject, discoveries, table, metBoss });
   const scene = createScene(root, { art: "ui/scenes/desk.png", label: "Autopsy report" });
   const sheet = el("div", "rp-sheet");
   sheet.style.overflowY = "auto";
   scene.place(sheet, { x: 28, y: 58, w: 334, h: 760, rot: -0.6 });
   sheet.appendChild(el("div", "", null, "position:absolute;left:22px;top:0;bottom:0;width:2px;background:#E8A3AE88"));
   sheet.append(el("div", "", "STATION 4 · CONTAINMENT LAB", "font-size:11px;letter-spacing:.12em;color:#6B6480"), el("div", "", "AUTOPSY REPORT", "margin-top:2px;font-size:22px;letter-spacing:.04em"));
-  const sub = el("div", "", `${m.header.label} · ${m.header.date} · Subject ${m.header.subject}`, "font-size:12px;color:#4A4360");
+  const sub = el("div", "", `${m.header.label} · ${m.header.date} · Diver ${m.header.subject}`, "font-size:12px;color:#4A4360");
   if (sig?.length) sheet.appendChild(signature(sig)); // signed beside the title
   sheet.appendChild(sub);
 
@@ -306,10 +311,11 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     verdict.appendChild(kl);
   }
 
-  m.layers.forEach((l, i) => {
+  const layerRow = (l) => el("div", "", `[${l.state === "countered" ? "X" : "  "}] ${l.name} · ${l.state}${l.state === "countered" && l.by.length ? ", " + l.by.join(" + ") : ""}`, "margin-top:2px;white-space:pre");
+  if (m.layersOnSheet) m.layers.forEach((l, i) => {
     const s = step("layer", () => playReelTick((i + 1) / m.layers.length, l.state === "countered"));
     if (i === 0) s.appendChild(el("div", "rp-h", "SPECIMEN LAYERS"));
-    s.appendChild(el("div", "", `[${l.state === "countered" ? "X" : "  "}] ${l.name} · ${l.state}${l.state === "countered" && l.by.length ? ", " + l.by.join(" + ") : ""}`, "margin-top:2px;white-space:pre"));
+    s.appendChild(layerRow(l));
   });
   if (m.margin) step("lesson").appendChild(el("div", "rp-hand", m.margin, "margin-top:8px;text-align:right;font-size:19px;line-height:1.15;transform:rotate(-2deg)"));
 
@@ -380,7 +386,6 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
 
   const close = step("close");
   close.style.marginTop = "auto";
-  close.appendChild(el("div", "rp-hand", m.signoff, "margin-top:6px;font-size:14px;line-height:1.2;transform:rotate(-1deg)"));
   let alive = true, recheck = null;
   if (rankLine) { // filled in when the board answers; the empty line holds its place, nothing waits on it
     const slot = el("div", "rp-rank", null, "margin-top:8px;min-height:16px;font-size:12px;line-height:1.3");
@@ -426,10 +431,16 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     const a = el("div", "", null, "margin-top:10px;display:flex;align-items:center;gap:12px");
     a.append(el("div", "", `${m.anomaly.name} · ${m.anomaly.cls}`, `flex:none;white-space:nowrap;padding:3px 10px;border:3px double ${INK.purple};color:${INK.purple};font-family:'Allerta Stencil',monospace;font-size:17px;letter-spacing:.06em;transform:rotate(-4deg)`));
     const t = el("div", "", null, "font-size:12px;line-height:1.3");
-    t.append(`Anomaly class ${m.anomaly.cls}`, el("br"), `rarer than 1 in ${m.anomaly.oneIn.toLocaleString("en-US")} subjects`);
+    t.append(`Anomaly class ${m.anomaly.cls}`, el("br"), `rarer than 1 in ${m.anomaly.oneIn.toLocaleString("en-US")} divers`);
     a.appendChild(t);
     file.appendChild(a);
   }
+  if (!m.layersOnSheet) { // the layers a newcomer has not yet met: listed here, same text
+    file.appendChild(el("div", "rp-h", "SPECIMEN LAYERS"));
+    for (const l of m.layers) file.appendChild(layerRow(l));
+    if (m.fileLesson) file.appendChild(el("div", "rp-hand", m.fileLesson, "margin-top:6px;font-size:16px;line-height:1.15"));
+  }
+  file.appendChild(el("div", "rp-hand", m.signoff, "margin-top:10px;font-size:14px;line-height:1.2;transform:rotate(-1deg)"));
   close.appendChild(file);
 
   const acts = el("div", "", null, "padding-top:8px;display:flex;gap:10px;align-items:center");

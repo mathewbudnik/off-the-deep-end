@@ -4,11 +4,11 @@
 // ?dev (local only) opens the dev kit (dev.js) on in-memory storage, so the real attempt is never touched; ?key= also applies.
 // ?practice=YYYY-MM-DD (a pre-launch key, practice.js) is an unranked practice dive on in-memory storage: no history, streak, discoveries or share.
 import { boardDayKey } from "./clock.js";
+import { diveNumber } from "./daily.js";
 import { BOARD_URL } from "./board-config.js";
 import { createBoardClient } from "./board.js";
 import { askTicket, loadRunId, reloadOnce, saveRunId, trackRankedRun } from "./ranked.js";
 import { createGame } from "./game.js";
-import { diveNumber } from "./daily.js";
 import { SIM_VERSION } from "./sim-version.js";
 import { encodeLog, recordGame } from "./runlog.js";
 import { createStorage } from "./storage.js";
@@ -35,8 +35,9 @@ import { wallSeconds, DEATH_STAMP_AT } from "./render/hero.js";
 import { showStats, statsModel } from "./ui/stats.js";
 import { archiveModel, showArchive } from "./ui/archive.js";
 import { showIntake } from "./ui/intake.js";
-import { TUTORIAL_KEY, noteFor, startTutorial, tutorialTick } from "./tutorial.js";
+import { TUTORIAL_KEY, noteFor, startTutorial, taughtHint, tutorialAfterStep, tutorialTick } from "./tutorial.js";
 import { showTutorialNotes } from "./ui/tutorial-notes.js";
+import { introReportModel, showIntroReport } from "./ui/intro-report.js";
 import { anomalyFor, loadRarity, RARITY_VIEWS } from "./rarity.js";
 import { isPracticeKey, practiceKey } from "./practice.js";
 import { ensureLabType } from "./ui/lab-type.css.js";
@@ -51,6 +52,7 @@ import { installPress, shutter, shuttered } from "./ui/fx.js";
 import { createTally, damageRows, killerOf, tallyFrame } from "./postmortem.js";
 import { bossForDay } from "./bosses.js";
 import { PALETTE } from "./render/palette.js";
+import { cutTo } from "./ui/cut.js";
 import { FONT } from "./render/type.js";
 import { applySuit, loadAssets, settleOrTimeout } from "./render/assets.js";
 import { getSuit } from "./suits.js";
@@ -91,7 +93,9 @@ if (sim) window.addEventListener("keydown", (e) => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000); // Safari starts the download after click() returns: revoking at once cancels it
 });
-const toTutorial = () => { location.href = `${location.pathname}?${sim ? "sim&" : ""}tutorial`; };
+// Every player-facing handoff fades to black, then navigates; the next page's loader starts black.
+const goCut = (url) => cutTo(() => { location.href = url; }, { reduced: !!matchMedia?.("(prefers-reduced-motion: reduce)").matches });
+const toTutorial = () => goCut(`${location.pathname}?${sim ? "sim&" : ""}tutorial`);
 const needsTutorial = () => !practice && !tutorial && lab.getProfile().onboarded && !lab.getProfile().coached && game.state === "briefing";
 if (needsTutorial()) toTutorial();
 // Journey: a dive already on file (also from before history existed) is recorded; the day's rarity table loads in the background.
@@ -113,7 +117,7 @@ const metBoss = () => storage.history().some((r) => r.cleared || r.tierReached >
 function reelOpts(offers, rerolls = 0) {
   const kind = tutorial ? null : reelNote({ offers, owned: game.owned, rerolls }, storage.hintSeen);
   if (kind) storage.markHint(kind);
-  return { layers: metBoss(), note: kind && REEL_NOTES[kind] };
+  return { layers: metBoss(), note: kind && REEL_NOTES[kind], vNote: !tutorial }; // the intro pick has no Dr. V note
 }
 const music = createMusic("audio/theme.m4a");
 // Settings (polish P2): local to the device, never part of a run.
@@ -300,13 +304,13 @@ window.addEventListener("resize", resize);
 
 // ---- screens: shown whenever the game state (or the lab view in front of it) changes ----
 // labView: "intake" | "howto" | "home" | "report" | "stats" | "archive" | "board" | null. A first launch opens the intake form before home. Home sits in front of the briefing before the dive and of the locked state after it.
-let shown = null, screen = null;
+let shown = null, screen = null, toReport = false;
 let archiveTab = "reactions";
 let labView = practice || tutorial ? null : !lab.getProfile().onboarded && game.state === "briefing" ? "intake" : game.state === "briefing" || game.state === "locked" ? "home" : null;
 function sync() {
-  music.setState(game.state);
+  const want = tutorial && (toReport || game.state === "result") ? "intro" : labView ?? game.state; // the intro dive ends in the lab's report, never the autopsy
+  music.setState(want === "intro" ? "result" : game.state);
   music.setTrack(musicTrack(game.state, game.world));
-  const want = labView ?? game.state;
   if (want === shown) return;
   if ((want === "home" || game.state === "briefing" || game.state === "lab") && !assetsReady) return;
   const loader = document.getElementById("dl-loader");
@@ -323,8 +327,8 @@ function sync() {
   if (!readInput.enabled) hints.clear(); // a fight hint never lingers into a menu or the result
   if (shown === "intake" || shown === "howto") {
     const p = lab.getProfile();
-    screen = showIntake(ui, { subject: p.subject, date: intakeDate(), signature: shown === "howto" ? p.signature : null, readOnly: shown === "howto", reduced: reducedMotion() }, {
-      onStamp: () => { playUi("stamp"); doseBuzz([18]); }, onTick: () => playUi("tick"), // the living intake (polish P7)
+    screen = showIntake(ui, { date: intakeDate(), count: null, signature: shown === "howto" ? p.signature : null, readOnly: shown === "howto", reduced: reducedMotion() }, {
+      onTick: () => playUi("tick"), // the living intake (polish P7)
       onDone: (strokes) => { lab.saveProfile({ ...lab.getProfile(), onboarded: true, signature: strokes }); if (needsTutorial()) toTutorial(); else { labView = "home"; sync(); } },
       onBack: () => { labView = "home"; sync(); },
     });
@@ -457,6 +461,10 @@ function sync() {
     });
   } else if (shown === "finalChoice") {
     screen = showFinalChoice(ui, (cont) => { game.chooseEndless(cont); sync(); }, { time: game.world.clearTime });
+  } else if (shown === "intro") {
+    notes?.destroy(); notes = null;
+    const picks = game.world.pickLog.filter((e) => e.source === "pod" && e.pick).length;
+    screen = showIntroReport(ui, introReportModel({ subject: lab.getProfile().subject, dive: diveNumber(boardDayKey(new Date())), reachedDeck: tut.reachedDeck, picks, skipped: toReport && game.state !== "result" }), { onDive: finishTutorial });
   } else if (shown === "result") {
     fileResult(game.result);
     screen = showReport();
@@ -478,14 +486,14 @@ function fileResult(result) {
 }
 
 const transmit = () => shareCard(game.result, { subject: lab.getProfile().subject, table: rarity, title: lab.getCareer().title });
-const toLab = () => { location.href = location.pathname + (sim ? "?sim" : ""); }; // leaves practice for the real lab
+const toLab = () => goCut(location.pathname + (sim ? "?sim" : "")); // leaves practice for the real lab
 
 const postmortem = () => ({ killer: killerOf(tally, bossForDay(key)), rows: damageRows(tally, game.result?.stats?.weapon) });
 
 function showReport() {
   const p = lab.getProfile();
   if (practice || boardPractice) return showResult(ui, game.result, { subject: p.subject, signature: p.signature, transmit: false, onBack: toLab });
-  return showResult(ui, game.result, { subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, share: transmit, onReset, onBack: () => { labView = "home"; sync(); },
+  return showResult(ui, game.result, { subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, metBoss: metBoss(), share: transmit, onReset, onBack: () => { labView = "home"; sync(); },
     streakDays: streak(storage.history(), key), career: award, onBoard: client ? openBoardPage : null, postmortem: postmortem(), ...rankProps() });
 }
 
@@ -509,7 +517,7 @@ function showLabHome() {
     onCareer: () => { labView = "career"; sync(); },
     onNotebook: () => { labView = "archive"; sync(); },
     onHowTo: toTutorial, // replays the orientation tank
-    onPractice: () => { location.href = `${location.pathname}?${sim ? "sim&" : ""}practice=${practiceKey(Math.random)}`; },
+    onPractice: () => goCut(`${location.pathname}?${sim ? "sim&" : ""}practice=${practiceKey(Math.random)}`),
     onSettings: openSettings,
     onTransmit: transmit, onBoard: client ? openBoardPage : undefined,
     boardTop: client && model.after ? client.board(key, 3).catch(() => null) : null, // the monitor's top three (polish P3)
@@ -594,7 +602,7 @@ function showLocked() {
 let deathFx = null;
 function deathBeat(w) {
   if (deathFx?.w !== w) { deathFx = { w, stamped: false }; playBoom(); playHurt(); duck(0.95, 2.5); }
-  if (!deathFx.stamped && w.deathT >= DEATH_STAMP_AT) { deathFx.stamped = true; playStamp(); }
+  if (!deathFx.stamped && w.deathT >= DEATH_STAMP_AT && !w.intro) { deathFx.stamped = true; playStamp(); }
 }
 
 function showBanner(id) {
@@ -622,6 +630,7 @@ function frame(dt) {
   const w = game.world;
   if (!w) return;
   music.setTrack(musicTrack(game.state, w)); // a boss arriving or reaching its last layer changes the track mid-fight
+  if (shown === "intro") return;
   if (fxFor !== w) {
     freeze = { until: 0, lastAt: -1 };
     shake = null; lastHurtT = w.lastHurtT; lastCritShakeAt = -Infinity; lastShotN = w.shotN;
@@ -631,9 +640,17 @@ function frame(dt) {
     tally = createTally();
   }
   const now = performance.now() / 1000;
-  if (tut && dt > 0) tut = tutorialTick(tut, game, dt); // the script runs before the step, in every state (it watches pick and reel too)
+  if (tut && dt > 0) { // the script runs before the step, in every state (it watches the pick screen too)
+    const was = tut.beat;
+    tut = tutorialTick(tut, game, dt);
+    if (tut.beat !== was) { // the script moved on: the descent overlay follows its beat, and the pod hint is taught for good
+      if (tut.beat === "descent") notes.descent(true); else if (was === "descent") notes.descent(false);
+      const taught = taughtHint(tut.beat); if (taught) lab.markHint(taught);
+    }
+  }
   if (dt > 0 && (sim || now >= freeze.until) && (game.state === "fight" || game.state === "endless")) game.step(dt, readInput());
   else if (dt > 0 && game.state === "dying") game.step(dt, null);
+  if (tut && dt > 0) tutorialAfterStep(tut, game); // the suit visibly holds its floor
   if (game.state === "dying") deathBeat(w);
   tallyFrame(tally, w); // the autopsy's killer and damage table (polish P5), read before anything drains
   freeze = freezeForFrame(freeze, w.events.kills, w.events.damage, w.enemies, now, w.events.layerBreak, w.events.hurt); // read before FX and number drains
@@ -739,7 +756,7 @@ function practiceTag() { // also on a board "practice" answer (diveAsked)
 if (practice) practiceTag();
 // ---- the orientation tank ----
 let tut = null, notes = null;
-function finishTutorial() { lab.saveProfile({ ...lab.getProfile(), coached: true }); location.href = `${location.pathname}${sim ? "?sim" : ""}`; }
+function finishTutorial() { lab.saveProfile({ ...lab.getProfile(), coached: true }); goCut(`${location.pathname}${sim ? "?sim" : ""}`); }
 // The HUD hearts in CSS px, through the HUD's own scale and offset (it is centred and scaled on wide or tall screens).
 function heartsAt(w) {
   const r = heartsRow(w), h = view.hud;
@@ -756,12 +773,8 @@ function placeNote(w) {
 }
 if (tutorial) {
   ensureLabType();
-  const tag = document.createElement("div");
-  tag.textContent = "ORIENTATION · UNRANKED";
-  tag.style.cssText = "position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:998;pointer-events:none;padding:2px 8px;border:2px solid #F4E04D;color:#F4E04D;font:13px 'Allerta Stencil',monospace;letter-spacing:.08em;background:#07060FB3";
-  document.body.appendChild(tag);
   tut = startTutorial(game);
-  notes = showTutorialNotes(document.body, { onSkip: finishTutorial, onDone: finishTutorial });
+  notes = showTutorialNotes(document.body, { onSkip: () => { toReport = true; sync(); } }); // skip: the same report, now
   startLoop();
 }
 resize();

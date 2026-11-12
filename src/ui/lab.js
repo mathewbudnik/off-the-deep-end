@@ -94,7 +94,7 @@ export const TERMINAL_CSS = `
 .dl::after,.dl-podbar::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,${PALETTE.world.abyss}14 0 1px,transparent 1px 3px)}
 @keyframes dl-on{0%{opacity:0}30%{opacity:.85}45%{opacity:.25}65%{opacity:1}80%{opacity:.7}100%{opacity:1}}
 .dl-title{padding:0 44px}
-.dl-lab{padding:calc(8px + env(safe-area-inset-top,0px)) calc(10px + env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px))}
+.dl-lab{padding:calc(52px + env(safe-area-inset-top,0px)) calc(10px + env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px))}
 @keyframes dl-reel{from{transform:translateY(-4px);opacity:.55}to{transform:translateY(4px);opacity:1}}
 .dl-draft{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-items:center;align-content:center}
 .dl-draft .dl-card{position:relative;min-width:0;max-height:360px;min-height:200px;margin:12px 0;background:${PALETTE.term.panel};border:3px solid var(--common);border-radius:0;padding:10px 6px;
@@ -120,7 +120,7 @@ export const TERMINAL_CSS = `
 .dl-strip{flex:none;display:flex;flex-wrap:wrap;gap:4px 8px;justify-content:center;align-items:center;min-height:36px}
 .dl-strip .sitem{display:inline-flex;align-items:center;gap:2px}.dl-strip .sl{font-size:14px;color:var(--dim)}
 @media (max-width:519px){
-.dl-draft{grid-template-columns:1fr;overflow-y:auto;align-content:start}
+.dl-draft{grid-template-columns:1fr;overflow-y:auto;align-content:start;align-content:safe center;grid-auto-rows:max-content;padding-top:6px}
 .dl-draft .dl-card{flex-direction:row;min-height:0;max-height:none;margin:4px 0;padding:8px 10px;text-align:left;justify-content:flex-start}
 .dl-draft .tx{align-items:flex-start;flex:1}
 }
@@ -248,15 +248,18 @@ export function h(tag, cls, text) {
 export const PULSE_MS = 5000;
 export const AUTO_MS = 8000;
 export const LONG_PRESS_MS = 450;
+// A tap may choose once the cards are revealed and holdMs has passed since (holdMs 0: at once).
+export const canChoose = ({ revealing, sinceReveal, holdMs }) => !revealing && (holdMs <= 0 || sinceReveal >= holdMs);
 
 // One reel for every pick (opening draft, between floors, endless reward). Cards spin, lock left to right, one tap picks.
 // The middle card pulses PULSE_MS after the last lock and is auto-picked at AUTO_MS (unless autoPick is false: the opening draft must not spend the day's attempt without a tap).
 // With no offers: one Continue button. `reroll` ({ left, onReroll }) adds a reroll button (between-floor reels only).
-// `layers: false` leaves the element-against-layer stat line off (a new player); `note` is a one-time line under the title, never on a card.
-export function showReel(root, { offers, owned, title, labels, autoPick = true, reroll = null, layers = true, note = null }, onPick) {
+// `layers: false` leaves the element-against-layer stat line off (a new player); `note` is a one-time line under the title, never on a card; `vNote: false` leaves Dr. V's card note off (the intro); `holdMs` keeps a tap from choosing until that long after the reveal (long-press to read still works).
+export function showReel(root, { offers, owned, title, labels, autoPick = true, reroll = null, layers = true, note = null, vNote = true, holdMs = 0 }, onPick) {
   ensureStyle();
   let done = false;
   let revealing = offers.length > 0 && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  let revealedAt = Date.now();
   let reelTimer = null, pressTimer = null, pressed = false, tip = null;
   const timers = [], autoTimers = [];
   let armed = false;
@@ -330,7 +333,7 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true, 
   // A pick lands: the card is stamped, the others slide away and Dr. V reacts, then the pick goes through PICK_MS later.
   // With reduced motion it goes through at once.
   function choose(id) {
-    if (done || revealing) return;
+    if (done || !canChoose({ revealing, sinceReveal: Date.now() - revealedAt, holdMs })) return;
     if (globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { destroy(); onPick(id); return; }
     done = true;
     clearTimeout(pressTimer); clearInterval(reelTimer); disarmAuto();
@@ -340,9 +343,11 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true, 
       card.classList.add("picked");
       card.appendChild(h("div", "dl-stamp", "SPLICED"));
       cards.forEach((c, k) => { if (k !== i) { c.classList.add("gone"); if (k < i) c.classList.add("left"); } }); // the others slide away from it
-      const note = h("div", "dl-vnote", drVNote(id)), cr = card.getBoundingClientRect?.(), sr = screen.getBoundingClientRect?.();
-      if (cr && sr) Object.assign(note.style, { left: `${Math.max(8, cr.right - sr.left - 150)}px`, top: `${cr.bottom - sr.top - 14}px` });
-      screen.appendChild(note);
+      if (vNote) {
+        const note = h("div", "dl-vnote", drVNote(id)), cr = card.getBoundingClientRect?.(), sr = screen.getBoundingClientRect?.();
+        if (cr && sr) Object.assign(note.style, { left: `${Math.max(8, cr.right - sr.left - 150)}px`, top: `${cr.bottom - sr.top - 14}px` });
+        screen.appendChild(note);
+      }
     }
     timers.push(setTimeout(() => { destroy(); onPick(id); }, PICK_MS));
   }
@@ -415,6 +420,7 @@ export function showReel(root, { offers, owned, title, labels, autoPick = true, 
         if (i === cards.length - 1) {
           clearInterval(reelTimer);
           revealing = false;
+          revealedAt = Date.now();
           armAuto();
         }
       }, DRAFT_LOCK_MS[Math.min(i, DRAFT_LOCK_MS.length - 1)]));

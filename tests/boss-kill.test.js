@@ -61,3 +61,18 @@ test("the death beat stamps TERMINATED after the sink and holds it to the report
   assert.equal(deathStamp({ deathT: DEATH_STAMP_AT + 0.2 }), 1, "landed");
   assert.ok(DEATH_SECONDS - DEATH_STAMP_AT >= 0.8, "it reads for a while before the report");
 });
+
+test("the intro dies to black with no stamp; the daily run keeps its stamp and gets no fade", async () => {
+  const { deathStamp, introDeathFade } = await import("../src/render/draw.js");
+  const { DEATH_STAMP_AT } = await import("../src/render/hero.js");
+  const { DEATH_SECONDS } = await import("../src/game.js");
+  const intro = (deathT) => ({ intro: true, deathT });
+  assert.equal(deathStamp(intro(DEATH_STAMP_AT + 0.5)), null, "no stamp in the intro");
+  assert.equal(introDeathFade(intro(0)), 0);
+  assert.equal(introDeathFade(intro(DEATH_SECONDS / 2)), 0.5);
+  assert.equal(introDeathFade(intro(DEATH_SECONDS)), 1, "full black by the report");
+  assert.equal(introDeathFade({ intro: true, deathT: null }), null);
+  const daily = (deathT) => ({ deathT });
+  assert.ok(deathStamp(daily(DEATH_STAMP_AT + 0.5)) > 0, "the daily stamp is unchanged");
+  assert.equal(introDeathFade(daily(1)), null, "no fade in the daily run");
+});

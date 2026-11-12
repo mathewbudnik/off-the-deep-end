@@ -73,7 +73,7 @@ test("a new suit sweeps the tank once; after the dive the tank is empty and has 
 
 test("homeModel is unchanged and main.js feeds the living home", async (t) => {
   const { model } = await home(t);
-  assert.deepEqual(Object.keys(model).sort(), ["after", "countdown", "dateLabel", "dive", "file", "outcomeLine", "streakDays", "subject", "tally", "teaser", "title"]);
+  assert.deepEqual(Object.keys(model).sort(), ["after", "countdown", "dateLabel", "dive", "file", "outcomeLine", "practiceNote", "practiceOpen", "streakDays", "subject", "tally", "teaser", "title"]);
   const src = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
   assert.match(src, /reduced: reducedMotion\(\), firstShow, suitIssued, onGlass/);
 });

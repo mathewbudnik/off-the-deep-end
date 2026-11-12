@@ -111,6 +111,21 @@ test("a kind is shown once and never again with the same storage", async (t) => 
   q2.destroy();
 });
 
+test("a hint the intro taught stays quiet in the daily run", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const store = new Map();
+  const backend = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  createStorage(backend).markHint("pod"); // the intro's dive marks it in the real profile store
+  const root = fakeRoot();
+  const q = createHintQueue(root, createStorage(backend));
+  q.push("pod");
+  assert.equal(root.shown.length, 0, "the pod lesson is never hinted again");
+  q.push("boss");
+  assert.equal(root.shown.length, 1, "an unseen kind still shows");
+  assert.equal(root.shown[0].textContent, HINTS.boss);
+  q.destroy();
+});
+
 test("storage that throws never breaks hints; memory stops a repeat in the session", () => {
   const s = createStorage(throwing);
   assert.equal(s.hintSeen("pod"), false);

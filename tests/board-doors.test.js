@@ -54,7 +54,7 @@ test("after the dive the home monitor opens the board and shows today's top thre
   const rows = [{ position: 1, username: "Ace", tier: 9 }, { position: 2, username: "maraschino", tier: 6 }, { position: 3, username: "kit", tier: 5 }];
   const home = showHome(root, model, { onBoard: () => calls.push("board"), onStats: () => calls.push("stats"), boardTop: Promise.resolve(rows) });
   await settle();
-  const monitor = all(root).find((e) => /^Daily board: today's subjects/.test(e.attrs["aria-label"] ?? ""));
+  const monitor = all(root).find((e) => /^Daily board: today's divers/.test(e.attrs["aria-label"] ?? ""));
   assert.ok(monitor, "the monitor is the board's door");
   monitor.listeners.click();
   const plate = all(root).find((e) => e.attrs["aria-label"] === "Daily board");

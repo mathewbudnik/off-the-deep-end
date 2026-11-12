@@ -69,6 +69,12 @@ const CSS = `
 // The range guns state their real range numbers (cycle 2: shots.js rangeMult).
 const near = (f) => `x${f.at[0]} up close, x${f.at[1]} far`;
 export const GUN_LINE = { pistol: "Slow, heavy plasma bolts", rifle: `A fast stream: ${near(RIFLE_FALLOFF)}`, shotgun: `Six pellets: ${near(SHOTGUN_FALLOFF)}`, sniper: `One heavy round per bolt, through ${WEAPONS.sniper.pierce} foe` };
+// The first dive describes the gun in plain words.
+const PLAIN_GUN_LINE = { pistol: "An all-rounder. Steady, reliable shots.", rifle: "Fast shots. Stronger at long range.", shotgun: "Six pellets. Strongest up close.", sniper: "Very slow, but every shot hits extremely hard." };
+export function gunLine(weapon, { firstDive = false } = {}) {
+  if (firstDive && PLAIN_GUN_LINE[weapon]) return PLAIN_GUN_LINE[weapon];
+  return GUN_LINE[weapon] ?? GUN_LINE.pistol;
+}
 const GUN_SPRITE = { pistol: "hero/hero_weapon_plasma_pistol", rifle: "hero/hero_weapon_plasma_rifle", shotgun: "hero/hero_weapon_trench_shotgun", sniper: "hero/hero_weapon_bolt_sniper" };
 
 // The diver holding the Gun of the Day as drawn in the fight, else the old menu pose or idle frame (blank until a sheet loads).
@@ -80,7 +86,7 @@ function heroFrame(weapon) {
   return d;
 }
 
-function gunCard(weapon = "pistol") {
+function gunCard(weapon = "pistol", firstDive = false) {
   const card = h("div", "dl-brief-gun"), sh = getSheet(GUN_SPRITE[weapon]);
   if (sh?.img?.src) {
     const fw = sh.frameW || 48, fh = sh.frameH || 24;
@@ -95,7 +101,7 @@ function gunCard(weapon = "pistol") {
     card.appendChild(icon);
   }
   const t = h("div");
-  t.append(h("span", "", "GUN OF THE DAY"), h("b", "", WEAPON_NAMES[weapon] ?? WEAPON_NAMES.pistol), h("span", "", GUN_LINE[weapon] ?? GUN_LINE.pistol));
+  t.append(h("span", "", "GUN OF THE DAY"), h("b", "", WEAPON_NAMES[weapon] ?? WEAPON_NAMES.pistol), h("span", "", gunLine(weapon, { firstDive })));
   card.appendChild(t);
   return card;
 }
@@ -123,7 +129,7 @@ export function showBriefing(root, day, onDive, { firstDive = false, streakDays 
   let done = false;
   btn.addEventListener("click", () => { if (done) return; done = true; onDive(); });
   const vs = h("div", "dl-brief-vs"), who = (el, label) => { const w = h("div", "dl-brief-who"); w.append(el, h("div", "", label)); return w; };
-  vs.append(who(heroFrame(day.weapon), "SUBJECT"), h("div", "dl-brief-x", "VS"), who(unknownBox(), "SPECIMEN"), h("div", "bf-classified", "CLASSIFIED"));
+  vs.append(who(heroFrame(day.weapon), "DIVER"), h("div", "dl-brief-x", "VS"), who(unknownBox(), "STRAIN"), h("div", "bf-classified", "CLASSIFIED"));
   // Today's reel rarities, one pip per between-floor reel (League Arena shows the round's rarity up front). Rarity only, never items.
   const reels = h("div", "dl-brief-reels");
   reels.appendChild(h("span", "", "REELS"));
@@ -136,7 +142,7 @@ export function showBriefing(root, day, onDive, { firstDive = false, streakDays 
     file.appendChild(open);
   } else file.append(tiles, reels);
   file.style.cssText = "display:flex;flex-direction:column;gap:8px";
-  sheet.append(head, vs, h("div", "bf-strain", STRAIN_NAMES[strain]), file, gunCard(day.weapon));
+  sheet.append(head, vs, h("div", "bf-strain", STRAIN_NAMES[strain]), file, gunCard(day.weapon, firstDive));
   if (boardTop) { // filled when the board answers; nothing waits on it
     const board = h("div", "bf-board");
     board.style.display = "none";

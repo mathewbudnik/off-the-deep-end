@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { inkLength, isSigned, SIGNED_MIN_INK } from "../src/ui/intake.js";
+import { inkLength, isSigned, SIGNED_MIN_INK, WAIVER, waiverState, countLine } from "../src/ui/intake.js";
+const SCRIBBLE = [[[10, 60], [60, 20], [110, 70], [160, 30]]];
 
 test("ink length sums each stroke's segments", () => {
   assert.equal(inkLength([[[0, 0], [3, 4]]]), 5);
@@ -15,11 +16,47 @@ test("a dot cluster is not a signature; one long scribble is", () => {
   assert.ok(isSigned([[[10, 60], [60, 20], [110, 70], [160, 30]]]));
 });
 
-test("the form's controls line matches input.js: drag on the left to swim, tap on the right to dash", async () => {
+test("the waiver says exactly what the design fixed", () => {
+  assert.equal(WAIVER.header, "ABYSSAL RECOVERY CO. · FORM 7 · REV. 31");
+  assert.equal(WAIVER.title, "DIVER RELEASE");
+  assert.equal(WAIVER.job, "Recover Dr. Vey and compound HV-1 from Station 4.");
+  assert.deepEqual(WAIVER.ticks, ["I am not infected.", "I will take what the station's dispensary gives me.", "I understand Station 4 has been sealed since March."]);
+  assert.equal(WAIVER.tickLabel, "TICK EACH");
+  assert.equal(WAIVER.pay, "Fee, plus the first dose of HV-1.");
+  assert.equal(WAIVER.payLabel, "PAYMENT");
+  assert.equal(WAIVER.countLabel, "DIVERS ON THIS FORM TODAY");
+  assert.equal(WAIVER.sigLabel, "SIGNATURE OF DIVER");
+  assert.equal(WAIVER.footer, "Previous revisions of this form are void. Do not ask about revisions 1 to 30.");
+});
+
+test("the pad takes ink only once every box is ticked", () => {
+  assert.equal(waiverState({ ticks: [true, true, false], strokes: [] }).padEnabled, false);
+  assert.equal(waiverState({ ticks: [true, true, true], strokes: [] }).padEnabled, true);
+  assert.equal(waiverState({ ticks: [true, true, true], strokes: [] }).canEnter, false);
+  assert.equal(waiverState({ ticks: [true, true, true], strokes: SCRIBBLE }).canEnter, true);
+});
+
+test("unticking a box after signing hides the button", () => {
+  assert.equal(waiverState({ ticks: [true, false, true], strokes: SCRIBBLE }).canEnter, false);
+});
+
+test("read-only shows everything ticked and always allows back", () => {
+  const s = waiverState({ ticks: [false, false, false], strokes: [], readOnly: true });
+  assert.deepEqual(s, { padEnabled: false, canEnter: true, ticked: [true, true, true] });
+});
+
+test("the count line is hidden without a count", () => {
+  assert.equal(countLine(null), null);
+  assert.equal(countLine(undefined), null);
+  assert.equal(countLine(NaN), null);
+  assert.equal(countLine(1204), "1,204");
+  assert.equal(countLine(0), "0");
+});
+
+test("the old intake copy is gone", async () => {
   const { readFileSync } = await import("node:fs");
   const src = readFileSync(new URL("../src/ui/intake.js", import.meta.url), "utf8");
-  assert.match(src, /Drag on the left to swim\. The gun fires itself\. Tap on the right to dash\./);
-  assert.doesNotMatch(src, /Drag to swim\.|Tap to dash\./, "the old wording sent players to the wrong side (2026-11-01 playtest)");
+  for (const gone of ["NEW SUBJECT INTAKE", "Operating the subject", "consent to release", "ADMITTED", "— Dr. V", "Assigned number"]) assert.ok(!src.includes(gone), gone);
 });
 
 // Polish P7: the living intake. A small DOM with an svg that reports a 252 x 92 box.
@@ -30,7 +67,8 @@ function fakeDom(t) {
     set textContent(v) { this.text = String(v); this.children = []; } get textContent() { return this.text + this.children.map((c) => c.textContent).join(" "); }
     appendChild(c) { this.children.push(c); return c; }
     append(...cs) { cs.forEach((c) => this.appendChild(typeof c === "string" ? Object.assign(new El("#text"), { text: c }) : c)); }
-    remove() {} setAttribute(k, v) { this.attrs[k] = v; } getAttribute(k) { return this.attrs[k]; }
+    replaceChildren(...cs) { this.children = cs; } get firstChild() { return this.children[0] ?? null; }
+    remove() {} setAttribute(k, v) { this.attrs[k] = v; } getAttribute(k) { return this.attrs[k]; } removeAttribute(k) { delete this.attrs[k]; }
     addEventListener(type, fn) { this.listeners[type] = fn; } removeEventListener() {}
     getBoundingClientRect() { return { left: 0, top: 0, width: 252, height: 92 }; }
     get classList() { const self = this, list = () => self.className.split(" ").filter(Boolean); return { add: (c) => { if (!list().includes(c)) self.className = [...list(), c].join(" "); }, remove: (c) => { self.className = list().filter((x) => x !== c).join(" "); }, toggle() {}, contains: (c) => list().includes(c) }; }
@@ -44,64 +82,65 @@ async function intake(t, opts = {}, h = {}) {
   const { El, all } = fakeDom(t);
   const mod = await import("../src/ui/intake.js");
   const root = new El("main");
-  const view = mod.showIntake(root, { subject: "0427", date: "11 NOV", ...opts }, h);
+  const view = mod.showIntake(root, { date: "11 NOV", ...opts }, h);
   t.after(() => view.destroy());
   const find = (pred) => all(root).find(pred);
   const svg = find((e) => e.tagName === "svg");
   const sign = () => { svg.listeners.pointerdown({ clientX: 10, clientY: 60 }); for (const [x, y] of [[60, 20], [110, 70], [160, 30], [200, 60]]) svg.listeners.pointermove({ clientX: x, clientY: y }); svg.listeners.pointerup(); };
-  return { ...mod, root, all, find, svg, sign, enter: find((e) => e.className === "in-enter"), ticks: all(root).filter((e) => /\bin-tick\b/.test(e.className)) };
+  const rows = all(root).filter((e) => e.className === "in-trow");
+  const checked = () => rows.map((r) => r.children[0].children.length > 0);
+  const tickAll = () => rows.forEach((r) => r.listeners.click());
+  return { ...mod, root, all, find, svg, sign, rows, checked, tickAll, enter: find((e) => e.className === "in-enter") };
 }
 
-test("every arrangement line is ticked before ENTER shows, in turn or by a tap", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  let ticked = 0, stamped = 0;
-  const f = await intake(t, {}, { onTick: () => ticked++, onStamp: () => stamped++ });
-  assert.equal(f.ticks.length, 5);
-  assert.ok(f.ticks.every((b) => !b.classList.contains("on")));
+test("each box is ticked by hand with a pop and a sound; the pad and BEGIN DIVE wait for all three", async (t) => {
+  let ticked = 0;
+  const f = await intake(t, {}, { onTick: () => ticked++ });
+  assert.equal(f.rows.length, 3);
+  assert.deepEqual(f.checked(), [false, false, false], "nothing ticks itself");
+  assert.ok(f.find((e) => /\bin-slide\b/.test(e.className)), "the form slides out of the tray");
   f.sign();
-  assert.equal(stamped, 1, "ADMITTED slams as the signature counts");
-  assert.equal(f.enter.style.visibility, "hidden", "signed, but the arrangement is not read yet");
-  t.mock.timers.tick(f.SLIDE_MS);
-  assert.equal(f.ticks.filter((b) => b.classList.contains("on")).length, 1, "the first line ticks as the form lands");
-  f.find((e) => /\bin-line\b/.test(e.className) && e.children[0] === f.ticks[4]).listeners.click();
-  assert.ok(f.ticks[4].classList.contains("on"), "a tap ticks a line now");
-  for (let i = 0; i < 4; i++) t.mock.timers.tick(f.TICK_MS);
-  assert.ok(f.ticks.every((b) => b.classList.contains("on")));
-  assert.equal(ticked, 5, "one tick sound per line, none twice");
+  assert.equal(f.enter.style.visibility, "hidden", "the pad is locked until every box is ticked");
+  f.rows[0].listeners.click();
+  assert.ok(f.rows[0].children[0].children[0].className.includes("in-pop"), "the tick pops in");
+  f.rows[0].listeners.click(); f.rows[0].listeners.click(); // untick, tick again
+  f.rows[1].listeners.click(); f.rows[2].listeners.click();
+  assert.equal(ticked, 4, "a sound for each tick, none for an untick");
+  assert.deepEqual(f.checked(), [true, true, true]);
+  f.sign();
   assert.equal(f.enter.style.visibility, "visible");
-  assert.equal(stamped, 1);
 });
 
-test("the stamp slams once, peels the flag, lifts on CLEAR; ENTER tears the copy off before onDone", async (t) => {
+test("the flag points at the pad once it opens and peels off when signed; BEGIN DIVE tears the copy off before onDone", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  let done = null, stamped = 0;
-  const f = await intake(t, {}, { onDone: (s) => { done = s; }, onStamp: () => stamped++ });
-  const stamp = f.find((e) => /\bin-stamp\b/.test(e.className)), flag = f.find((e) => e.text === "SIGN HERE");
+  let done = null;
+  const f = await intake(t, {}, { onDone: (s) => { done = s; } });
+  const flag = f.find((e) => e.text === "SIGN HERE");
+  assert.equal(flag.style.display, "none", "no flag over a locked pad");
+  f.tickAll();
+  assert.equal(flag.style.display, "flex");
   f.sign();
-  assert.ok(stamp.classList.contains("in-slam") && flag.classList.contains("in-peel"));
-  f.sign();
-  assert.equal(stamped, 1, "more ink does not stamp again");
+  assert.ok(flag.classList.contains("in-peel"));
   f.find((e) => e.className === "in-clear").listeners.click();
-  assert.ok(!stamp.classList.contains("in-slam") && !flag.classList.contains("in-peel"));
+  assert.ok(!flag.classList.contains("in-peel"), "CLEAR brings it back");
   f.sign();
-  assert.equal(stamped, 2, "a fresh signature stamps again");
-  for (let i = 0; i < 6; i++) t.mock.timers.tick(f.TICK_MS); // every line read
   f.enter.listeners.click();
-  const form = f.find((e) => /\bin-form\b/.test(e.className));
-  assert.ok(form.classList.contains("in-tear"));
+  assert.ok(f.find((e) => /\bin-form\b/.test(e.className)).classList.contains("in-tear"));
   assert.equal(done, null, "the copy is still falling");
+  f.enter.listeners.click();
   t.mock.timers.tick(f.TEAR_MS);
   assert.ok(isSigned(done));
 });
 
-test("read-only (how to?) and reduced motion: no animation, every line already ticked", async (t) => {
+test("read-only (how to?) and reduced motion: no animation", async (t) => {
   for (const opts of [{ readOnly: true, signature: [[[10, 60], [60, 20], [110, 70], [160, 30]]] }, { reduced: true }]) {
     let done = 0, back = 0;
     const f = await intake(t, opts, { onDone: () => done++, onBack: () => back++ });
+    if (opts.reduced) { f.tickAll(); f.sign(); }
     const cls = new Set(f.all(f.root).flatMap((e) => e.className.split(" ")));
     for (const k of f.INTAKE_MOTION) assert.ok(!cls.has(k), `${k} with ${JSON.stringify(Object.keys(opts))}`);
-    assert.ok(f.ticks.every((b) => b.classList.contains("on")));
-    if (opts.reduced) { f.sign(); assert.equal(f.enter.style.visibility, "visible"); f.enter.listeners.click(); assert.equal(done, 1, "no tear: straight in"); }
-    else { assert.equal(f.enter.style.visibility, "visible"); f.enter.listeners.click(); assert.equal(back, 1); }
+    assert.equal(f.enter.style.visibility, "visible");
+    f.enter.listeners.click();
+    if (opts.reduced) assert.equal(done, 1, "no tear: straight in"); else assert.equal(back, 1);
   }
 });

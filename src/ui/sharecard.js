@@ -27,7 +27,7 @@ export function cardModel(result, { subject, table = null, title = null }) { // 
   const ids = result.reactionIds ?? [];
   const els = [...new Set(result.build.map((id) => AUGMENT_ELEMENT_MAP[id]).filter((el) => el && el !== ELEMENTS.KINETIC))];
   return {
-    dive, date: `${Number(d)} ${MONTHS[Number(m) - 1]} ${y}`, subject, who: title ? `SUBJECT ${subject} · ${title}` : `SUBJECT ${subject}`,
+    dive, date: `${Number(d)} ${MONTHS[Number(m) - 1]} ${y}`, subject, who: title ? `DIVER ${subject} · ${title}` : `DIVER ${subject}`,
     cls: a ? `${a.name.toUpperCase()} ${ROMAN[a.cls - 1]}` : null, oneIn: a?.oneIn ?? null,
     serial: `SPEC-${dive}-${subject}${a ? "-" + ROMAN[a.cls - 1] : ""}`,
     stamp: result.cleared ? "NEUTRALISED" : "TERMINATED",
@@ -87,7 +87,7 @@ export function drawShareCard(ctx, m, { silhouette } = {}) {
   if (m.cls) {
     text(`${m.who} CLASSIFIED AS`, L, y, VT(21)); y += 44;
     text(m.cls, L, y, ST(46)); y += 26;
-    text(`rarer than 1 in ${m.oneIn.toLocaleString("en-US")} subjects`, L, y, VT(23)); y += 16;
+    text(`rarer than 1 in ${m.oneIn.toLocaleString("en-US")} divers`, L, y, VT(23)); y += 16;
   } else {
     text(m.who, L, y, VT(21)); y += 44;
     text(m.stamp === "NEUTRALISED" ? "SPECIMEN DOWN" : "ON FILE", L, y, ST(40)); y += 26;

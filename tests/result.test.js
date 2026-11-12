@@ -144,14 +144,15 @@ test("report for an old saved result without new fields (Review Focus 2)", () =>
   assert.deepEqual(m.layers.map((l) => l.state), ["not reached", "not reached", "not reached"], "tier 4 never met the specimen");
   assert.deepEqual(m.header, { dive: 8, label: "Dive 008", date: "28 Oct", subject: "0427" });
   assert.deepEqual(m.fields[0], ["Lab depth", "4/6"]);
-  assert.match(m.margin, /^the [a-z]+ falls to [a-z]+$/);
+  assert.equal(m.margin, "", "layers are not on a newcomer's sheet: no layer lesson there");
+  assert.match(m.fileLesson, /^the [a-z]+ falls to [a-z]+$/);
   assert.deepEqual(m.reactions, []);
 });
 
 test("the autopsy never blames a layer the subject never met, nor asks for an element it already had", () => {
   // 2026-11-04 (a Wednesday) Prism Core: Barrier > Plating > Flesh; Daisy Zapper is nanites, strong against Barrier.
   const base = { key: "2026-11-04", dive: 7, cleared: false, build: ["daisy-zapper"] };
-  const early = reportModel({ ...base, tierReached: 1, layersBroken: 0 }, { subject: "1", discoveries: [] });
+  const early = reportModel({ ...base, tierReached: 2, layersBroken: 0 }, { subject: "1", discoveries: [], metBoss: true });
   assert.ok(early.layers.every((l) => l.state === "not reached"));
   assert.equal(early.margin, "the barrier falls to nanites");
   const held = reportModel({ ...base, tierReached: 6, layersBroken: 0 }, { subject: "1", discoveries: [] });
@@ -200,6 +201,70 @@ test("a practice dive reads as practice, with no dive number", () => {
   const m = reportModel({ key: "2014-03-09", dive: -4614, practice: true, cleared: false, tierReached: 3, build: [] }, { subject: "0427", discoveries: [] });
   assert.equal(m.header.dive, null);
   assert.equal(m.header.label, "Practice dive");
+});
+
+const VEY_LOSS = ["you got further than the last one. same time tomorrow.", "i'm still here. the door's still shut. tomorrow, then.", "don't take it hard. most of them never reach me at all."];
+const VEY_CLEAR = ["you got through. i heard it from in here.", "you broke it. i watched the whole thing.", "that's the one. stay where you are."];
+
+test("the sign-off is Dr. Vey's, in her voice", () => {
+  const model = (r) => reportModel({ key: "2026-10-28", dive: 8, build: [], ...r }, { subject: "1" }).signoff;
+  const bare = (s) => s.replace(/ — Dr\. V$/, "");
+  const loss = new Set(), clear = new Set();
+  for (let d = 1; d <= 28; d++) {
+    const key = `2026-10-${String(d).padStart(2, "0")}`;
+    loss.add(bare(model({ key, cleared: false, tierReached: 4 })));
+    clear.add(bare(model({ key, cleared: true, tierReached: 6 })));
+  }
+  assert.deepEqual([...loss].sort(), [...VEY_LOSS].sort());
+  assert.deepEqual([...clear].sort(), [...VEY_CLEAR].sort());
+});
+
+test("a depth-1 death gets the swimming lesson", () => {
+  const m = reportModel({ key: "2026-11-04", dive: 7, cleared: false, tierReached: 1, build: [] }, { subject: "1" });
+  assert.equal(m.margin, "keep swimming. standing still is how they reach you.");
+});
+
+test("deeper deaths keep the layer lesson on the sheet when the layers are there", () => {
+  const m = reportModel({ key: "2026-11-04", dive: 7, cleared: false, tierReached: 3, layersBroken: 0, build: [] }, { subject: "1", metBoss: true });
+  assert.match(m.margin, /^the \w+ falls to /);
+  assert.equal(m.fileLesson, "");
+});
+
+test("without layers on the sheet the layer lesson moves into the full file; depth 1 and a clear keep theirs", () => {
+  const r = { key: "2026-11-04", dive: 7, cleared: false, layersBroken: 0, build: [] };
+  const deep = reportModel({ ...r, tierReached: 3 }, { subject: "1" });
+  assert.equal(deep.layersOnSheet, false);
+  assert.equal(deep.margin, "");
+  assert.match(deep.fileLesson, /^the \w+ falls to /);
+  const one = reportModel({ ...r, tierReached: 1 }, { subject: "1" });
+  assert.equal(one.margin, "keep swimming. standing still is how they reach you.");
+  assert.equal(one.fileLesson, "");
+  const won = reportModel({ ...r, tierReached: 6, cleared: true, layersBroken: 3 }, { subject: "1" });
+  assert.equal(won.margin, "all three. textbook.");
+});
+
+test("layers stay off the sheet until the boss has been met", () => {
+  const r = { key: "2026-11-04", dive: 7, cleared: false, build: [] };
+  assert.equal(reportModel({ ...r, tierReached: 3 }, { subject: "1", metBoss: false }).layersOnSheet, false);
+  assert.equal(reportModel({ ...r, tierReached: 3 }, { subject: "1" }).layersOnSheet, false);
+  assert.equal(reportModel({ ...r, tierReached: 3 }, { subject: "1", metBoss: true }).layersOnSheet, true);
+  assert.equal(reportModel({ ...r, tierReached: 6 }, { subject: "1" }).layersOnSheet, true);
+});
+
+test("an old saved result still reads", () => {
+  const m = reportModel({ key: "2026-10-28", cleared: false, tierReached: 2, build: [] }, { subject: "1" });
+  assert.ok(m.signoff && m.layers.length === 3);
+});
+
+test("the autopsy says Diver and ITEMS LOGGED", async (t) => {
+  const { showResult, El, all } = await resultDom(t);
+  const root = new El("main");
+  showResult(root, lossResult, { reveal: false, subject: "0417" }).destroy();
+  const text = all(root).map((e) => e.text).join("\n");
+  assert.match(text, /Diver 0417/);
+  assert.match(text, /ITEMS LOGGED \(1\)/);
+  assert.doesNotMatch(text, /Subject|MUTATIONS/);
+  assert.match(text, /1 in 240 divers/);
 });
 
 // Career C2 (design 2026-11-09 lab career §5): the Clearance receipt on the report.

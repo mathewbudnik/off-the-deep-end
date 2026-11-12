@@ -88,6 +88,6 @@ test("a transmit button shows the outcome and ignores taps while a share is pend
 });
 
 test("the card names the worn title beside the subject number, and is unchanged without one", () => {
-  assert.equal(cardModel(loss, { subject: "0427", title: "FIELD DIVER" }).who, "SUBJECT 0427 · FIELD DIVER");
-  assert.equal(cardModel(loss, { subject: "0427" }).who, "SUBJECT 0427");
+  assert.equal(cardModel(loss, { subject: "0427", title: "FIELD DIVER" }).who, "DIVER 0427 · FIELD DIVER");
+  assert.equal(cardModel(loss, { subject: "0427" }).who, "DIVER 0427");
 });

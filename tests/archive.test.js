@@ -56,3 +56,18 @@ test("discoveries of retired content (cut 2026-11-01) are skipped, not counted o
     assert.ok(m.jars.every((j) => !j.found), tab);
   }
 });
+
+test("the mutations tab reads as items to the player", async () => {
+  const { TAB_LABELS, KIND_LABELS, TABS } = await import("../src/ui/archive.js");
+  assert.equal(TAB_LABELS.mutations, "items");
+  assert.equal(KIND_LABELS.mutations, "ITEM");
+  for (const t of TABS) assert.ok(TAB_LABELS[t], t);
+  assert.ok(TABS.includes("mutations"), "the tab key is unchanged");
+});
+
+test("archive copy says divers, not subjects", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../src/ui/archive.js", import.meta.url), "utf8");
+  assert.ok(src.includes("of divers"));
+  assert.ok(!/of subjects/.test(src));
+});

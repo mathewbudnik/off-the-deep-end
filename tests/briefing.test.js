@@ -4,7 +4,7 @@ import { buildDay } from "../src/daily.js";
 import { bossForDay } from "../src/bosses.js";
 import { STRAIN_NAMES } from "../src/ui/result.js";
 import { ELEMENTS, LAYERS } from "../src/elements.js";
-import { diveNumber, showBriefing, gunCard, TILES_NOTE } from "../src/ui/briefing.js";
+import { diveNumber, gunLine, GUN_LINE, showBriefing, gunCard, TILES_NOTE } from "../src/ui/briefing.js";
 import { loadAssets } from "../src/render/assets.js";
 import { musicLevel } from "../src/audio.js";
 
@@ -19,14 +19,15 @@ class Element extends EventTarget {
   getAttribute(k) { return this.attrs.get(k) ?? null; }
   all(pred) { return this.children.flatMap((c) => [...(pred(c) ? [c] : []), ...c.all(pred)]); }
 }
-function setup(t, key = "2026-10-27", opts) {
+function setup(t, key = "2026-10-27", opts, tweak) {
   const prev = Object.getOwnPropertyDescriptor(globalThis, "document");
   const head = new Element("head");
   const document = { head, getElementById: () => null, createElement: (tag) => new Element(tag), createElementNS: (_ns, tag) => new Element(tag) };
   Object.defineProperty(globalThis, "document", { configurable: true, value: document, writable: true });
   t.after(() => { if (prev) Object.defineProperty(globalThis, "document", prev); else delete globalThis.document; });
   const root = new Element("main"), taps = [];
-  const view = showBriefing(root, buildDay(key), () => taps.push(1), opts);
+  const day = buildDay(key); tweak?.(day);
+  const view = showBriefing(root, day, () => taps.push(1), opts);
   t.after(() => view.destroy());
   return { root, taps, view };
 }
@@ -41,10 +42,10 @@ test("diveNumber counts days since 2026-10-27, starting at 1", () => {
 const TILES = `???${TILES_NOTE}`;
 const HEAD = "STATION 4 · SPECIMEN DOSSIERDIVE #8"; // polish P8: the briefing is a dossier on the desk
 
-test("briefing shows DIVE #n, subject vs ? specimen, the strain, three hidden layer tiles, the reel pips, the Gun of the Day, one button", (t) => {
+test("briefing shows DIVE #n, diver vs ? strain, the strain, three hidden layer tiles, the reel pips, the Gun of the Day, one button", (t) => {
   const { root } = setup(t, "2026-11-03");
   const strain = bossForDay("2026-11-03");
-  assert.equal(root.textContent, `${HEAD}SUBJECTVS?SPECIMENCLASSIFIED${STRAIN_NAMES[strain]}${TILES}REELSGUN OF THE DAYPLASMA PISTOLSlow, heavy plasma boltsDIVE`);
+  assert.equal(root.textContent, `${HEAD}DIVERVS?STRAINCLASSIFIED${STRAIN_NAMES[strain]}${TILES}REELSGUN OF THE DAYPLASMA PISTOLSlow, heavy plasma boltsDIVE`);
   assert.equal(root.all((e) => e.tagName === "button").length, 1);
   assert.equal(root.all((e) => e.tagName === "canvas" || e.tagName === "img").length, 0, "no boss picture");
 });
@@ -59,10 +60,10 @@ test("the briefing never gives the answer: no layer name, no element, no WEAK TO
 test("the first dive's briefing shows the name and the gun; SPECIMEN FILE opens the hidden tiles and reels", (t) => {
   const { root, taps } = setup(t, "2026-11-03", { firstDive: true });
   const strain = bossForDay("2026-11-03");
-  assert.equal(root.textContent, `${HEAD}SUBJECTVS?SPECIMENCLASSIFIED${STRAIN_NAMES[strain]}SPECIMEN FILEGUN OF THE DAYPLASMA PISTOLSlow, heavy plasma boltsDIVE`);
+  assert.equal(root.textContent, `${HEAD}DIVERVS?STRAINCLASSIFIED${STRAIN_NAMES[strain]}SPECIMEN FILEGUN OF THE DAYPLASMA PISTOLAn all-rounder. Steady, reliable shots.DIVE`);
   const file = root.all((e) => e.tagName === "button" && e.textContent === "SPECIMEN FILE")[0];
   file.dispatchEvent(new Event("click"));
-  assert.equal(root.textContent, `${HEAD}SUBJECTVS?SPECIMENCLASSIFIED${STRAIN_NAMES[strain]}${TILES}REELSGUN OF THE DAYPLASMA PISTOLSlow, heavy plasma boltsDIVE`);
+  assert.equal(root.textContent, `${HEAD}DIVERVS?STRAINCLASSIFIED${STRAIN_NAMES[strain]}${TILES}REELSGUN OF THE DAYPLASMA PISTOLAn all-rounder. Steady, reliable shots.DIVE`);
   assert.equal(root.all((e) => e.tagName === "button").length, 1, "only DIVE is left");
   assert.equal(taps.length, 0, "opening the file never starts the dive");
 });
@@ -86,6 +87,26 @@ test("briefing shows today's reel rarity order as five pips, rarity only", (t) =
   const pips = row.all((c) => c.className.startsWith("dl-brief-pip"));
   assert.deepEqual(pips.map((p) => p.className.split(" ")[1]), buildDay("2026-11-01").reelTiers);
   for (const p of pips) assert.equal(p.textContent, "", "a pip names no item");
+});
+
+// Task 3: the first dive describes the gun in plain words; later dives keep the numeric lines.
+test("gunLine on the first dive gives the plain lines", () => {
+  assert.equal(gunLine("pistol", { firstDive: true }), "An all-rounder. Steady, reliable shots.");
+  assert.equal(gunLine("rifle", { firstDive: true }), "Fast shots. Stronger at long range.");
+  assert.equal(gunLine("shotgun", { firstDive: true }), "Six pellets. Strongest up close.");
+  assert.equal(gunLine("sniper", { firstDive: true }), "Very slow, but every shot hits extremely hard.");
+});
+
+test("gunLine after the first dive gives today's GUN_LINE text", () => {
+  for (const weapon of ["pistol", "rifle", "shotgun", "sniper"]) {
+    assert.equal(gunLine(weapon, { firstDive: false }), GUN_LINE[weapon], weapon);
+  }
+});
+
+test("the first dive's Gun of the Day card uses the plain line", (t) => {
+  const card = (firstDive) => setup(t, "2026-10-27", { firstDive }, (day) => { day.weapon = "rifle"; }).root.textContent;
+  assert.ok(card(true).includes("Fast shots. Stronger at long range."), "plain line on the first dive");
+  assert.ok(card(false).includes(GUN_LINE.rifle), "numeric line otherwise");
 });
 
 test("gunCard isolates frame 0 of multi-frame weapon sprite sheets to prevent stretching", async (t) => {

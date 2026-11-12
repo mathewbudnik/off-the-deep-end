@@ -47,7 +47,7 @@ export function statsModel(history, todayKey, subject) {
   const t = totals(history), depth = depthCounts(history), rec = specimenRecord(history);
   const today = history.find((r) => r.key === todayKey);
   return {
-    header: `SUBJECT ${subject} · ${t.dives} DIVE${t.dives === 1 ? "" : "S"} ON FILE`,
+    header: `DIVER ${subject} · ${t.dives} DIVE${t.dives === 1 ? "" : "S"} ON FILE`,
     big: { dives: String(t.dives), clearedPct: `${t.clearedPct}%`, streak: String(streak(history, todayKey)), best: t.best == null ? "--" : formatTime(t.best) },
     depth: DEPTH.map(([k, label]) => ({ label, count: depth[k], today: !!today && bucket(today) === k })),
     days: last28(history, todayKey),

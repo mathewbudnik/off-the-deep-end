@@ -24,9 +24,10 @@ import { STRAIN_NAMES } from "../ui/result.js";
 import { INK } from "../ui/lab-type.css.js";
 import { font, outlined } from "./type.js";
 import { deathPose, drawHero, DEATH_STAMP_AT } from "./hero.js";
+import { DEATH_SECONDS } from "../game.js";
 import { getSheet, drawSprite, drawTinted, SPRITE_K } from "./assets.js";
 import { frameAt, enemyAnim, bossPhase } from "./anim.js";
-import { fxDraw } from "./fx.js";
+import { fxDraw, deckTier } from "./fx.js";
 import { depthFor, drawDepth } from "./depth.js";
 import { drawPerimeter } from "./perimeter.js";
 import { viewScale, createCamera, worldToScreen } from "./camera.js";
@@ -38,7 +39,7 @@ import { levelStats } from "../progression.js";
 import { depthOf } from "../depth.js";
 
 const OUTLINE_DARK = 0.45;
-const HUD_W = 360, HUD_H = 640, HUD_RIGHT = HUD_W - 48, CULL = 40; // HUD_RIGHT keeps the mute button's corner clear
+const HUD_W = 360, HUD_H = 640, HUD_RIGHT = HUD_W - 48, TILES_RIGHT = HUD_W - 104, CULL = 40; // HUD_RIGHT keeps the mute button's corner clear; TILES_RIGHT (104 = FX button at right 64 + its 36 px + a gap, scaled) also clears the FX button beside it
 const GOLD = PALETTE.hope.peach, TEXT = PALETTE.term.text;
 const SURGE_STAMP_SECONDS = 1.2, TIER_STAMP_SECONDS = 1;
 
@@ -2368,7 +2369,7 @@ export function shotPower(world) {
   const k = (world.stats?.damage ?? 0) / baseStats().damage;
   return Math.min(SHOT_POWER_MAX, Math.max(1, 1 + 0.6 * (k - 1)));
 }
-const HEARTS_X = 8, HEARTS_MID = 27.5, BEAT_GROW = 0.12, EDGE_ALPHA_MAX = 0.3; // the row stays above y 35 (the event tracker), even at full beat
+const HEARTS_X = 8, HEARTS_MID = 29, BEAT_GROW = 0.12, EDGE_ALPHA_MAX = 0.3; // the row stays above y 35 (the event tracker), even at full beat; the top text line ends at y 23
 
 // One slot per heart, at most 10: "full" for each heart in hand, "empty" for the rest.
 export function heartSlots(hp, maxHp) {
@@ -2458,7 +2459,7 @@ const TILE_W = 40, TILE_H = 12, TILE_GAP = 3, TILE_Y = 50; // top right, below t
 function drawLayerTiles(ctx, world) {
   const tiles = layerTiles(world);
   if (!tiles) return;
-  const x0 = HUD_RIGHT - tiles.length * TILE_W - (tiles.length - 1) * TILE_GAP;
+  const x0 = TILES_RIGHT - tiles.length * TILE_W - (tiles.length - 1) * TILE_GAP;
   ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(6);
   tiles.forEach((t, i) => {
     const x = x0 + i * (TILE_W + TILE_GAP);
@@ -2600,10 +2601,12 @@ function drawHud(ctx, world, fx) {
   // font(9) is 12 px of Jersey 10: the top line ends above the hearts (they start at y 23).
   ctx.textBaseline = "top"; ctx.font = font(9);
   ctx.textAlign = "left";
-  outlined(ctx, `LAB DEPTH ${depthOf(world.tier)}`, 8, HUD_TEXT_Y, TEXT, 12);
+  outlined(ctx, `LAB DEPTH ${depthOf(deckTier(world))}`, 8, HUD_TEXT_Y, TEXT, 12);
   ctx.textAlign = "center";
-  const left = world.endless ? world.endlessT : TIER_SECONDS - world.tierT;
-  outlined(ctx, formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), HUD_W / 2, HUD_TEXT_Y, TEXT, 12);
+  if (!world.intro) { // the intro has no floor clock
+    const left = world.endless ? world.endlessT : TIER_SECONDS - world.tierT;
+    outlined(ctx, formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), HUD_W / 2, HUD_TEXT_Y, TEXT, 12);
+  }
   drawHearts(ctx, world, fx);
   ctx.textAlign = "left"; ctx.textBaseline = "middle"; // the level sits on the hearts' centre line
   const lvX = heartsEnd(heartSlots(p.hp, p.maxHp).length) + 4 + pactPipsWidth(world), pop = levelPop(world, fx?.t ?? world.t);
@@ -2650,7 +2653,7 @@ function drawHud(ctx, world, fx) {
     }
   }
   drawChallengeHud(ctx, world);
-  drawLayerTiles(ctx, world);
+  if (!world.intro) drawLayerTiles(ctx, world);
   drawBreakName(ctx, world);
   drawBossCard(ctx, world);
 }
@@ -2719,6 +2722,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   const ea = getSheet("fx/elite_aura");
   if (ea) for (const e of enemies) if (e.elite && !e.dead) drawSprite(ctx, "fx/elite_aura", frameAt(ea, world.t), e.x, e.y + 2, { scale: (e.radius * 2.6) / (ea.frameW * SPRITE_K) });
   drawProps(ctx, world);
+  if (world.introDoor) drawSprite(ctx, world.introDoor.sprite || "world/wall_d6_door", 0, world.introDoor.x, world.introDoor.y, { scale: 2 });
   const stagger = breakBeat(world); // the boss staggers through its break: a shake that dies away
   for (const e of enemies) {
     if (!(stagger && e.type === "boss")) { drawEnemy(ctx, world, e); continue; }
@@ -2904,6 +2908,8 @@ function drawScreen(ctx, world, view, cam, fx) {
   drawKillStamp(ctx, world, view, fx);
   drawDeathStamp(ctx, world);
   ctx.restore();
+  const black = introDeathFade(world);
+  if (black != null) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = PALETTE.ink; ctx.globalAlpha = black; ctx.fillRect(0, 0, view.cw, view.ch); ctx.globalAlpha = 1; }
 }
 
 // The boss-kill beat (boss-to-ending design §3 beat 4; Hades' slow last hit, Cuphead's KNOCKOUT): phases on the kill cue's own clock.
@@ -2991,7 +2997,9 @@ function inkStamp(ctx, word, colour, stamp) {
 }
 
 // The death's stamp, the kill's mirror: TERMINATED in red ink from DEATH_STAMP_AT, landing over 0.2 s, held into the report.
-export const deathStamp = (world) => (world.deathT != null && world.deathT >= DEATH_STAMP_AT ? Math.min(1, (world.deathT - DEATH_STAMP_AT) / 0.2) : null);
+// The intro (the only world with world.intro set) ends silently, fading to black instead: no stamp, and introDeathFade runs 0..1 over DEATH_SECONDS.
+export const deathStamp = (world) => (!world.intro && world.deathT != null && world.deathT >= DEATH_STAMP_AT ? Math.min(1, (world.deathT - DEATH_STAMP_AT) / 0.2) : null);
+export const introDeathFade = (world) => (world.intro && world.deathT != null ? Math.min(1, Math.max(0, world.deathT / DEATH_SECONDS)) : null);
 function drawDeathStamp(ctx, world) {
   const k = deathStamp(world);
   if (k != null) inkStamp(ctx, "TERMINATED", INK.red, k);
