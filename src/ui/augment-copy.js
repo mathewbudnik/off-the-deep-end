@@ -1,6 +1,6 @@
 import { getAugment, levelFactor, baseStats, buildStats, hookAt, statsAt, factorFor } from "../augments.js";
 import { WEAPONS, WEAPON_NAMES } from "../shots.js";
-import { healGap, CHAIN_RANGE, TRAIL_RADIUS, SPREAD_RANGE, AOE_HOOK, CHAIN_PROC, BLACK_HOLE_CAP, LAYER_CURVE, ELEMENT_STATUS, RUSH_WINDOW } from "../combat.js";
+import { healGap, CHAIN_RANGE, TRAIL_RADIUS, SPREAD_RANGE, AOE_HOOK, CHAIN_PROC, BLACK_HOLE_CAP, LAYER_CURVE, ELEMENT_STATUS, RUSH_WINDOW, QUAKE_PASS, GILD_SHARD_RANGE } from "../combat.js";
 import { SHIELD_REGROW, RECALL_TIME, RIFT_REACH } from "../world.js";
 import { STATUS, BASE_THRESHOLD } from "../status.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENTS, LAYERS, calculateDamage } from "../elements.js";
@@ -8,7 +8,7 @@ import { AUGMENT_ELEMENT_MAP, ELEMENTS, LAYERS, calculateDamage } from "../eleme
 // Presentation only; each augment's original line remains its detailed effect text.
 export const AUGMENT_COPY = {
   "barnacle-boots": {
-    headline: "Dashing Through Foes Builds Rupture",
+    headline: "Cut And Rupture By Dashing",
     flavor: "Hull inspectors report the barnacles are spreading.",
   },
   "rusty-hook": {
@@ -40,7 +40,7 @@ export const AUGMENT_COPY = {
     flavor: "The specimen now ships in its own bubble wrap.",
   },
   "fizzy-legs": {
-    headline: "Shorten Your Dash Recharge",
+    headline: "Hold An Extra Dash",
     flavor: "Rest periods have been disputed by the knees.",
   },
   "daisy-zapper": {
@@ -60,7 +60,7 @@ export const AUGMENT_COPY = {
     flavor: "Saliva collection has moved to ceramic containers.",
   },
   "pocket-boom": {
-    headline: "Trigger Small Blasts On Kills",
+    headline: "Kills Burst And Shove Foes",
     flavor: "Pocket inspection is now conducted at arm's length.",
   },
   "skid-marks": {
@@ -116,7 +116,7 @@ export const AUGMENT_COPY = {
     flavor: "Temporary staff occasionally arrive without personnel files.",
   },
   "quake-boots": {
-    headline: "Release Shockwaves When Dashing",
+    headline: "Slam Where Your Dash Ends",
     flavor: "The floor survey now includes a seismograph.",
   },
   "veterans-itch": {
@@ -176,7 +176,7 @@ export const AUGMENT_COPY = {
     flavor: "The sample's volume is listed as pending retrieval.",
   },
   "midas-apocalypse": {
-    headline: "Burst On Every Kill",
+    headline: "Kills Gild Nearby Foes",
     flavor: "The tally sheet has been requisitioned by pathology.",
   },
   "shadow-legion": {
@@ -246,16 +246,19 @@ const HOOK_FORMAT = {
   burn: (h) => ["Hits burn foes for ", pctOf((f, lvl) => at(h, "dps")(lvl) * f / BASE_DAMAGE), ` of your damage per second over ${h.dur}s`],
   slow: (h) => ["Hits slow foes by ", pctOf((f) => Math.min(0.9, h.pct * f))],
   doubleHit: (h) => ["Every hit lands again for ", pctOf((f) => h.dmgMult * f), " damage"],
-  explode: (h) => ["Kills blast ", num((lvl) => Math.round(at(h, "radius")(lvl) * AOE_HOOK), " wide"), " for ", pctOf((f, lvl) => at(h, "dmgMult")(lvl) * f), " damage"],
+  explode: (h) => ["Kills blast ", num((lvl) => Math.round(at(h, "radius")(lvl) * AOE_HOOK), " wide"), " for ", pctOf((f, lvl) => at(h, "dmgMult")(lvl) * f), " damage",
+    ...(h.shove ? [" and shove foes ", num(at(h, "shove"), " back")] : [])],
+  gild: (h) => ["Kills gild ", num(() => h.n, plural("foe", "foes")), ` within ${h.radius} for ${h.dur}s: held, x${h.mult} damage taken, then ${h.shards} shards for `,
+    pctOf((f) => h.shardMult * f), " damage each"],
   heal: (h) => ["Every ", num((lvl) => Math.max(1, Math.round(h.every / levelFactor(lvl))), " kills"), ", at most once per ", num((lvl) => healGap(lvl), "s"), ": +1 heart"],
   helper: (h) => [`${Math.round(h.chance * 100)}% of kills spawn a helper`, ...power],
   blackHole: (h) => [`${Math.round(h.chance * 100)}% of kills open a black hole for `, pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
-  shockwave: (h) => ["Dashing sends a shockwave ", num((lvl) => Math.round(at(h, "radius")(lvl) * AOE_HOOK), " wide"), " for ", pctOf((f, lvl) => at(h, "dmgMult")(lvl) * f), " damage"],
+  shockwave: (h) => ["Your dash ends in a slam ", num((lvl) => Math.round(at(h, "radius")(lvl) * AOE_HOOK), " wide"), " for ", pctOf((f, lvl) => at(h, "dmgMult")(lvl) * f), " damage"],
   clones: (h) => ["Dashing leaves ", num(() => h.n, plural("clone", "clones")), ...power],
   rift: (h) => [`Dash again within ${h.window}s to rewind along your path, cutting foes for `, pctOf((f) => h.dmgMult * f), " damage"],
   bloodrush: (h) => ["Dashing cuts foes for ", pctOf((f) => h.dmgMult * f), ` damage; a dash kill refreshes your dash, ${h.chain} in a row`],
   trail: (h) => ["Dashing leaves a burning streak for ", pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
-  dashRupture: (h) => ["Dashing through foes builds ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), " rupture"), " on each one"],
+  dashRupture: (h) => ["Dashing through foes cuts each for ", pctOf((f, lvl) => at(h, "cut")(lvl) * f), " damage and builds ", num((lvl) => Math.round(at(h, "amount")(lvl) * FACTOR(lvl)), " rupture")],
   build: (h) => ["Hits build ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), ` ${h.status}`)], // what a full meter does: statLines
   spread: (h) => ["Kills pass ", pctOf((f) => Math.min(1, h.share * f)), " of their rupture and toxin buildup to the nearest foe"],
   spray: (h) => ["A rupture flings rivets that build ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), " rupture"), " on every foe nearby"],
@@ -271,6 +274,8 @@ const PER_UNIT = { kill: ["kill", "kills"], tier: ["tier survived", "tiers"], le
 let FACTOR = levelFactor;
 function tokens(a) {
   FACTOR = (lvl) => factorFor(a, lvl);
+  if (a.charges) return ["Hold ", num((lvl) => a.charges[lvl - 1], plural("dash", "dashes")), // Fizzy Legs (item pass I2)
+    { v: (lvl) => round1(statsAt(a, lvl).dashCdPct * 100), unit: "% dash cooldown", prefix: ", -", hideAt: 0 }];
   if (a.kind === "stat") return statTokens(a.stats, a);
   if (a.kind === "conditional") {
     const when = a.when === "hpFull" ? " at full health" : a.value === 1 ? " on your last heart" : ` at ${a.value} hearts or less`;
@@ -281,7 +286,8 @@ function tokens(a) {
     num(() => Math.round(a.frenzy.mods.damagePct * 100), "% damage"), ", +", num(() => Math.round(a.frenzy.mods.fireRatePct * 100), "% fire rate"),
     ", +1 heart a second. ", num((lvl) => lvl, plural("save", "saves")), " per run, ", ...statTokens(a.stats)];
   if (a.kind === "scaling") return [...statTokens(a.mods), ` per ${PER_UNIT[a.per][0]} (up to ${a.cap} ${PER_UNIT[a.per][1]})`];
-  const hooks = a.hooks.flatMap((h, i) => [i ? ", " : "", ...HOOK_FORMAT[h.effect](h)]);
+  const hooks = [...a.hooks.flatMap((h, i) => [i ? ", " : "", ...HOOK_FORMAT[h.effect](h)]),
+    ...(a.dashCdLevels ? [{ v: (lvl) => round1(a.dashCdLevels[lvl - 1] * 100), unit: "% dash cooldown", prefix: ", -", hideAt: 0 }] : [])]; // item pass I2
   return a.stats ? [...hooks, ", ", ...statTokens(a.stats)] : hooks;
 }
 
@@ -324,7 +330,8 @@ const HOOK_STATS = {
   helper: (h) => [`${h.n} helper, lasts ${h.dur}s`, DART_KILLS],
   blackHole: (h) => [h.r0 ? `Grows from radius ${h.r0} to ${h.radius} over ${h.dur}s` : `Radius ${h.radius}, lasts ${h.dur}s`, `At most ${BLACK_HOLE_CAP} at once`,
     ...(h.coreMult ? [`Holds foes in its core, which grinds ${h.coreMult}x`, "Never pulls or holds a boss"] : ["Pulls foes in"]), "Grows with your damage"],
-  shockwave: (h, lvl) => [`Radius ${Math.round(hookAt(h, lvl).radius * AOE_HOOK)}`, `Every dash (cooldown ${DASH_CD}s)`],
+  shockwave: (h, lvl) => [`Radius ${Math.round(hookAt(h, lvl).radius * AOE_HOOK)}`, "Lands where the dash ends", `Foes dashed through take ${QUAKE_PASS * 100}%`, `Every dash (cooldown ${DASH_CD}s)`],
+  gild: () => [`Shards reach ${GILD_SHARD_RANGE}`, "Never gilds a boss", DART_KILLS],
   clones: (h) => [`Lasts ${h.dur}s`, `Every dash (cooldown ${DASH_CD}s)`],
   trail: (h) => [`Lasts ${h.dur}s, ${TRAIL_RADIUS * 2} wide`, `Every dash (cooldown ${DASH_CD}s)`, "Grows with your damage"],
   build: (h) => [

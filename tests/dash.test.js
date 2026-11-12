@@ -2,7 +2,7 @@
 // and Barnacle Boots builds rupture on every foe the dash passes through.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveHit, onDash, tickEffects } from "../src/combat.js";
+import { resolveHit, onDash, onDashEnd, tickEffects } from "../src/combat.js";
 import { buildStats, baseStats, getAugment } from "../src/augments.js";
 import { createWorld, startTier, update } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
@@ -28,16 +28,18 @@ test("burn scales with the build's damage: double damage, double burn", () => {
   assert.equal(burnAt(BASE * 2), 2 * burnAt(BASE));
 });
 
-test("Skid Marks' streak burns at 1.5x the build's damage per second, scaling with it", () => {
+test("Skid Marks' streak burns at 2.2x the build's damage per second, scaling with it", () => { // 1.5 -> 2.2 (item pass I2)
   const trailAt = (damage) => { const w = makeWorld({ owned: ["skid-marks"], damage }); onDash(w); return w.effects.find((e) => e.kind === "zone").dps; };
-  assert.equal(trailAt(BASE), 1.5 * BASE);
-  assert.equal(trailAt(BASE * 3), 1.5 * BASE * 3);
+  assert.equal(trailAt(BASE), 2.2 * BASE);
+  assert.equal(trailAt(BASE * 3), 2.2 * BASE * 3);
 });
 
-test("Quake Boots' shockwave hits for 3x damage", () => {
+test("Quake Boots' slam hits for 3.5x damage where the dash ends, nothing where it starts", () => { // item pass I2 (was 3x at the start)
   const t = enemy(1, 30, 0), w = makeWorld({ owned: ["quake-boots"], enemies: [t] });
   onDash(w);
-  assert.equal(1e6 - t.hp, 3 * BASE);
+  assert.equal(t.hp, 1e6);
+  onDashEnd(w);
+  assert.equal(1e6 - t.hp, 3.5 * BASE);
 });
 
 test("Barnacle Boots: a dash builds rupture once on every foe it passes through, none it misses", () => {

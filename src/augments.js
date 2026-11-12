@@ -13,7 +13,7 @@
 //
 // Hook effect vocabulary (for combat.js):
 //   onHit : chain{n,dmgMult} pierce{n} lance{reach,width,dmgMult} bounce{n} split{n,dmgMult} burn{dps,dur} slow{pct,dur} doubleHit{dmgMult}
-//   onKill: explode{radius,dmgMult} heal{every} (+1 heart every N kills) helper{n,dur} blackHole{radius,dur,dps,r0?,coreMult?,pull?} (r0: grows to radius; coreMult: holds the core)
+//   onKill: explode{radius,dmgMult,shove?} gild{n,radius,dur,mult,shards,shardMult} heal{every} (+1 heart every N kills) helper{n,dur} blackHole{radius,dur,dps,r0?,coreMult?,pull?} (r0: grows to radius; coreMult: holds the core)
 //   onDash: shockwave{radius,dmgMult} clones{n,dur} trail{dps,dur} dashRupture{amount} (each foe the dash passes through)
 //           rift{window,dmgMult} (the next dash rewinds along your path) bloodrush{dmgMult,chain,snap} (dash kills refresh the dash)
 //   burn, trail and blackHole dps are written at base damage (10); combat.js scales them with the build's damage
@@ -51,18 +51,27 @@ const onStatus = (id, n, t, i, l, hook) => A(id, n, t, i, l, "onStatus", { hooks
 // different way to swim, after Vampire Survivors' Garlic, Santa Water and King Bible and Brotato's stand-still builds.
 const passive = (id, n, t, i, l, hook) => A(id, n, t, i, l, "passive", { hooks: [{ hook: "passive", ...hook }] });
 
+// Item pass I2 (docs/2026-11-11-item-pass-design.md §5): every dash card's L2 also cuts the dash recharge (the rework plan's R2), so stacking
+// dash cards means dashing more. dashCdLevels[L-1] adds to dashCdPct in buildStats, outside the level factor.
+const DASH_CD_LEVELS = [0, 0.12, 0.12];
+
 export const AUGMENTS = [
   // ---- common ----
   { ...stat("rage-juice", "Rage Juice", "common", "🧃", "+20% damage", { damagePct: 0.2 }), statLevels: [{ damagePct: 0.2 }, { damagePct: 0.35 }, { damagePct: 0.5 }] }, // absorbs Overcharged Spleen, Wrecking Skull: L3 is Skull's base +50%
   A("beefcake-gland", "Beefcake Gland", "common", "🥩", "A bubble blocks one hit, then regrows", "shield"), // world.js SHIELD_REGROW: §12.4
-  stat("fizzy-legs", "Fizzy Legs", "common", "🫧", "Dash recharges 15% faster", { dashCdPct: 0.15 }),
+  // Item pass I2 (§5): extra dashes, each recharging on its own (Hades' Greatest Reflex), not a plain cooldown cut (it measured 4.18,
+  // about no item at all). charges: dashes held at L1-L3 (dashCharges); its L2 and L3 also cut the recharge.
+  { ...stat("fizzy-legs", "Fizzy Legs", "common", "🫧", "Hold an extra dash", { dashCdPct: 0.15 }),
+    statLevels: [{ dashCdPct: 0.1 }, { dashCdPct: 0.2 }, { dashCdPct: 0.25 }], charges: [2, 2, 3] }, // 0/15/15% measured 4.74 at L2
   hit("daisy-zapper", "Daisy Zapper", "common", "⚡", "Hits arc to one nearby foe", { effect: "chain", n: 1, dmgMult: 0.5, levels: [{ n: 1, dmgMult: 0.5 }, { n: 2, dmgMult: 0.6 }, { n: 3, dmgMult: 0.75 }] }), // absorbs Chain Gang Grin. L2/L3 0.55/0.6 -> 0.6/0.75 (Mathew 2026-11-09)
   hit("needle-nose", "Needle Nose", "common", "📍", "Shots fire a flicker lance", { effect: "lance", reach: 160, width: 4, dmgMult: 1, levels: [{ reach: 160, width: 4 }, { reach: 200, width: 6 }, { reach: 240, width: 8 }] }), // absorbs Skewer Storm. Was pierce 1/2/3 (docs/2026-11-10-beam-items-design.md)
   hit("boing-bullets", "Boing Bullets", "common", "🏀", "Shots bounce off walls once", { effect: "bounce", n: 1, levels: [{ n: 1 }, { n: 2 }, { n: 3 }] }), // absorbs Ricochet Rapture
   hit("smoldering-spit", "Smoldering Spit", "common", "🔥", "Hits set foes on fire", { effect: "burn", dps: 3, dur: 3, levels: [{ dps: 3, dur: 3 }, { dps: 5, dur: 3.5 }, { dps: 8, dur: 4 }] }), // absorbs Pilot Light: L3 is its base burn
-  kill("pocket-boom", "Pocket Boom", "common", "💣", "Kills pop a small blast", { effect: "explode", radius: 40, dmgMult: 0.6,
-    levels: [{ radius: 40, dmgMult: 0.6 }, { radius: 70, dmgMult: 1 }, { radius: 110, dmgMult: 2 }] }), // absorbs Revenge Pinata, Volcano Burp: L3 is Volcano's base blast
-  dash("skid-marks", "Skid Marks", "common", "🛞", "Dashing leaves a burning streak", { effect: "trail", dps: 15, dur: 2 }),
+  // Item pass I1 (docs/2026-11-11-item-pass-design.md §4): the plain on-kill burst (Risk of Rain 2's Gasoline) that also shoves survivors
+  // outward (Enter the Gungeon's explosive knockback), so a crowd breaks apart. Numbers raised to a common's worth (it measured 4.6 vs 5.0).
+  kill("pocket-boom", "Pocket Boom", "common", "💣", "Kills burst and shove foes back", { effect: "explode", radius: 50, dmgMult: 0.9, shove: 18,
+    levels: [{ radius: 50, dmgMult: 0.9, shove: 18 }, { radius: 75, dmgMult: 1.3, shove: 24 }, { radius: 110, dmgMult: 2, shove: 32 }] }), // absorbs Revenge Pinata, Volcano Burp: L3 is Volcano's base blast
+  { ...dash("skid-marks", "Skid Marks", "common", "🛞", "Dashing leaves a burning streak", { effect: "trail", dps: 22, dur: 2 }), dashCdLevels: DASH_CD_LEVELS }, // dps 15 -> 22 (item pass I2)
   scale("bloodlust-meter", "Bloodlust Meter", "common", "🩸", "+1% damage per kill", "kill", { damagePct: 0.01 }, 150),
   // Low-heart payoffs are big on purpose (Mathew, 2026-11-01): at 1-2 hearts one heavy hit ends the run.
   cond("desperado-dose", "Desperado Dose", "common", "💉", "Double damage, faster fire at 2 hearts", "heartsAtMost", 2, { damagePct: 1, fireRatePct: 0.3 }),
@@ -84,11 +93,15 @@ export const AUGMENTS = [
   kill("revenge-pinata", "Revenge Pinata", "rare", "🪅", "Kills burst in a big blast", { effect: "explode", radius: 70, dmgMult: 1 }),
   kill("fountain-fangs", "Fountain Fangs", "rare", "🧛", "Every 8 kills: +1 heart", { effect: "heal", every: 8 }),
   kill("mini-me-maker", "Mini-Me Maker", "rare", "🤖", "Kills may spawn a helper", { effect: "helper", n: 1, dur: 8, chance: 0.15 }),
-  dash("quake-boots", "Quake Boots", "rare", "🥾", "Dashing sends out a shockwave", { effect: "shockwave", radius: 80, dmgMult: 3, levels: [{ radius: 80 }, { radius: 110 }, { radius: 140 }] }), // absorbs Phase Stomp (both x3)
+  // Item pass I2: the slam lands where the dash ENDS (Hades' Dash-Strike landing, Dead Cells' Ground Smash), so you aim it by where you stop.
+  { ...dash("quake-boots", "Quake Boots", "rare", "🥾", "Your dash ends in a slam", { effect: "shockwave", radius: 80, dmgMult: 3.5,
+    levels: [{ radius: 80, dmgMult: 3.5 }, { radius: 110, dmgMult: 4 }, { radius: 140, dmgMult: 4.5 }] }), dashCdLevels: DASH_CD_LEVELS }, // absorbs Phase Stomp (both x3; x3.5-4.5 since I2)
   scale("veterans-itch", "Veteran's Itch", "rare", "🎖️", "+10% damage per tier survived", "tier", { damagePct: 0.1 }, 6),
   cond("glass-cannon-heart", "Glass Cannon Heart", "rare", "🔮", "+25% damage at full health", "hpFull", 1, { damagePct: 0.25 }),
 
-  dash("barnacle-boots", "Barnacle Boots", "rare", "BB", "Dashing through foes builds rupture", { effect: "dashRupture", amount: 60 }),
+  // Item pass I2: rupture by level, and the dash also cuts each foe it passes for cut x damage (it measured 4.30, about no item).
+  { ...dash("barnacle-boots", "Barnacle Boots", "rare", "BB", "Dashing through foes cuts and builds rupture", { effect: "dashRupture", amount: 60, cut: 1.5,
+    levels: [{ amount: 60, cut: 2.5 }, { amount: 90, cut: 3.5 }, { amount: 130, cut: 4.5 }] }), dashCdLevels: DASH_CD_LEVELS }, // cut 1.5/2/2.5 measured 4.58 at L2
   { ...kill("plague-pustule", "Plague Pustule", "rare", "PP", "Kills pass their buildup on", { effect: "spread", share: 0.6 }), requires: ["rusty-hook", "toxic-drool"] },
   passive("slip-wake", "Slip Wake", "rare", "SW", "Your swim path stings foes", { effect: "wake", radius: 16, dps: 16, dur: 1.6, step: 18 }), // circle them
   passive("barnacle-orbit", "Barnacle Orbit", "rare", "BO", "Barnacles circle you, build rupture", { effect: "orbit", n: 3, r: 56, spin: 3.4, dmgMult: 1.4, gap: 0.3, rupture: 25 }), // weave through packs. Buffed 2026-11-09 (Mathew: weak): was 2 small barnacles, x1, every 0.45 s
@@ -108,7 +121,7 @@ export const AUGMENTS = [
 
   // Tracer's Recall (Mathew 2026-11-07): a dash leaves a rift; a second dash within window s rewinds the diver back along the path it swam,
   // over RECALL_TIME (world.js), cutting each foe it passes for dmgMult x your damage.
-  dash("rewind-rift", "Rewind Rift", "prismatic", "RR", "Dash again to rewind along your path", { effect: "rift", window: 3, dmgMult: 8 }),
+  { ...dash("rewind-rift", "Rewind Rift", "prismatic", "RR", "Dash again to rewind along your path", { effect: "rift", window: 4, dmgMult: 8 }), dashCdLevels: DASH_CD_LEVELS }, // window 3 -> 4 (item pass I2)
 
   // Stop to aim: standing still for `still` s turns every dart into a heavy round (Brotato/VS stand-still builds; Hunt: Showdown's steady aim).
   passive("deadeye-stance", "Deadeye Stance", "prismatic", "DS", "Stand still for heavy shots and a beam", { effect: "steady", still: 0.4, dmgMult: 2.2, beam: 0.8, reach: 360, width: 10 }), // was pierce 3 (docs/2026-11-10-beam-items-design.md)
@@ -119,11 +132,14 @@ export const AUGMENTS = [
   // A Clash Royale tornado (Mathew 2026-11-07): mostly movement control. It grows from r0 to radius, drags foes in at pull and holds the inner
   // core share still (no move, bite or shot), grinding the core at coreMult x the rim. Bosses are never pulled or held.
   kill("black-hole-burps", "Black Hole Burps", "mythic", "🕳️", "Kills open growing black holes that hold foes", { effect: "blackHole", radius: 110, r0: 35, dur: 3.5, dps: 6, coreMult: 5, pull: 170, chance: 0.5 }),
-  kill("midas-apocalypse", "Midas Apocalypse", "mythic", "👑", "Every kill bursts, +15% damage", { effect: "explode", radius: 70, dmgMult: 1.5 }, { damagePct: 0.15 }),
-  dash("shadow-legion", "Shadow Legion", "mythic", "🌑", "Dashing summons three shadow clones", { effect: "clones", n: 3, dur: 6 }),
+  // Gild (item pass I1, §4; The Binding of Isaac's Midas' Touch, Hades' Doom): a kill turns up to n foes within radius to gold for dur s.
+  // A gilded foe is held and takes mult x damage; when it dies it shatters into `shards` gold shards (shardMult x damage each) at the
+  // nearest foes. It was a bigger Pocket Boom (the same ring) and measured below a common damage card (4.94 vs 5.04).
+  kill("midas-apocalypse", "Midas Apocalypse", "mythic", "👑", "Kills gild nearby foes, +15% damage", { effect: "gild", n: 3, radius: 90, dur: 1.6, mult: 2, shards: 4, shardMult: 1.2 }, { damagePct: 0.15 }),
+  { ...dash("shadow-legion", "Shadow Legion", "mythic", "🌑", "Dashing summons three shadow clones", { effect: "clones", n: 3, dur: 6 }), dashCdLevels: DASH_CD_LEVELS },
   // Katana Zero / Hyper Light Drifter chain dash (Mathew 2026-11-07): the dash cuts each foe it passes for dmgMult x damage; a dash kill
   // refreshes the dash (chain in a row, then the normal cooldown); a dash aimed near a foe within snap bends toward it. A boss ends the chain.
-  dash("bloodrush", "Bloodrush", "mythic", "BR", "Dash kills refresh your dash", { effect: "bloodrush", dmgMult: 3, chain: 5, snap: 90 }),
+  { ...dash("bloodrush", "Bloodrush", "mythic", "BR", "Dash kills refresh your dash", { effect: "bloodrush", dmgMult: 3, chain: 5, snap: 90 }), dashCdLevels: DASH_CD_LEVELS },
   // Fight For Your Life (Borderlands; Mathew 2026-11-07): a save card. world.js turns a killing blow into frenzy.dur s at 1 heart, unhurt,
   // with frenzy.mods and +1 heart every frenzy.regenEvery s. One save per run per level.
   A("immortal-meat-pact", "Immortal Meat Pact", "mythic", "🧬", "A killing blow starts Fight For Your Life", "lastStand",
@@ -147,6 +163,8 @@ export const hookAt = (h, lvl) => (h.levels ? { ...h, ...h.levels[lvlIndex(lvl)]
 // A card's stat mods at a level, before the level factor: statLevels[] if it has them, else its stats.
 export const statsAt = (a, lvl) => (a.statLevels ? a.statLevels[lvlIndex(lvl)] : a.stats);
 export const getAugment = (id) => BY_ID.get(id);
+// Dashes held at once (Fizzy Legs' charges at its level), 1 without it.
+export const dashCharges = (owned) => Math.max(1, ...[...owned].map(([id, lvl]) => BY_ID.get(id)?.charges?.[lvlIndex(lvl)] ?? 1));
 
 const KEYS = ["damagePct", "fireRatePct", "crit", "critMult", "maxHp", "speedPct", "dashCdPct"];
 const round = (x) => Math.round(x * 1e9) / 1e9;
@@ -166,6 +184,7 @@ export function buildStats(owned, playerLevel, ctx = {}) {
     if (!a) continue;
     const f = factorFor(a, lvl);
     add(statsAt(a, lvl), f);
+    if (a.dashCdLevels) sum.dashCdPct += a.dashCdLevels[lvlIndex(lvl)];
     if (a.kind === "conditional") {
       if (a.when === "heartsAtMost" ? hearts <= a.value : hpFrac >= 1) add(a.mods, f);
     } else if (a.kind === "scaling") {

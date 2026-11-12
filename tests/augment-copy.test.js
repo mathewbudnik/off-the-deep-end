@@ -73,7 +73,7 @@ test("copy avoids mechanics absent from combat, including wall bounces and clone
   }
   assert.match(AUGMENT_COPY["immortal-meat-pact"].headline, /fight for your life/i, "a save card now (mythic abilities 2026-11-07)");
   assert.match(AUGMENT_COPY["beefcake-gland"].headline, /bubble.*hit/i, "Beefcake is a bubble now (design 2026-11-01 §12.4)");
-  assert.match(AUGMENT_COPY["fizzy-legs"].headline, /dash.*recharge/i);
+  assert.match(AUGMENT_COPY["fizzy-legs"].headline, /extra dash/i); // item pass I2: charges, not a cooldown cut
   assert.match(AUGMENT_COPY["echo-of-violence"].headline, /hit again/i);
 });
 
@@ -90,7 +90,9 @@ test("cardLine: every item shows the numbers it really uses, current→next whil
   // Playtest 2026-11-10: "it doesn't tell you what's going on". The rule leads with what happens and names every frenzy number.
   assert.equal(cardLine("immortal-meat-pact", 0), "Survive a killing blow: 5s unhurt, +200% damage, +50% fire rate, +1 heart a second. 1 save per run, +1 heart");
   assert.equal(cardLine("overcharged-spleen", 0), "+30% damage, +10% fire rate");
-  assert.equal(cardLine("fizzy-legs", 0), "-15% dash cooldown");
+  assert.equal(cardLine("fizzy-legs", 0), "Hold 2 dashes, -10% dash cooldown"); // item pass I2
+  assert.equal(cardLine("fizzy-legs", 2), "Lv2→Lv3: Hold 2→3 dashes, -20→25% dash cooldown");
+  assert.equal(cardLine("quake-boots", 1), "Lv1→Lv2: Your dash ends in a slam 60→83 wide for 350→400% damage, -0→12% dash cooldown");
   // the condition stays visible, and its numbers level too
   assert.equal(cardLine("desperado-dose", 1), "Lv1→Lv2: +100→160% damage, +30→48% fire rate at 2 hearts or less");
   // the playtest reports: heal thresholds, per-kill scaling, capped slow

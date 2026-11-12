@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveHit, onKill, onDash, tickEffects, applyDamage, healGap } from "../src/combat.js";
+import { resolveHit, onKill, onDash, onDashEnd, tickEffects, applyDamage, healGap } from "../src/combat.js";
 import { buildStats } from "../src/augments.js";
 import { createBoss } from "../src/bosses.js";
 
@@ -94,7 +94,7 @@ test("onKill explode damages nearby enemies, not far ones", () => {
   const near = enemy("n", 120, 0), far = enemy("f", 400, 0);
   const w = makeWorld({ owned: ["pocket-boom"], enemies: [dead, near, far] });
   onKill(w, dead);
-  assert.equal(near.hp, 100 - 6); // 0.6 x 10 damage
+  assert.equal(near.hp, 100 - 9); // 0.9 x 10 damage (item pass I1; was 0.6)
   assert.equal(far.hp, 100);
 });
 
@@ -119,11 +119,11 @@ test("burn stacking keeps the stronger dps and refreshes duration", () => {
   assert.equal(t.status.burn.life, 4);
 });
 
-test("onDash shockwave hits enemies in radius", () => {
+test("the dash-end slam hits enemies in radius", () => {
   const near = enemy("n", 50, 0), far = enemy("f", 300, 0);
   const w = makeWorld({ owned: ["quake-boots"], enemies: [near, far] });
-  onDash(w);
-  assert.equal(near.hp, 100 - 30); // 3 x 10 (design 2026-11-02 V2b: was 1.5)
+  onDashEnd(w);
+  assert.equal(near.hp, 100 - 35); // 3.5 x 10 (item pass I2; design 2026-11-02 V2b: 3, was 1.5)
   assert.equal(far.hp, 100);
 });
 

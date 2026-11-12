@@ -21,6 +21,15 @@ export const SHOTS = {
   "fx/frenzy_end": { life: 0.5, ph: (ctx, s, u) => ring(ctx, s.x, s.y - 4, 34 * (1 - u), MEAT, 2, 0.9 * (1 - u)) },
   "fx/echo_hit": { life: 0.25, ph: (ctx, s, u) => { ring(ctx, s.x + 3, s.y - 3, 4 + 10 * u, ECHO, 2, 1 - u); ring(ctx, s.x + 3, s.y - 3, 2 + 6 * u, ECHO, 1, 1 - u); } },
   "fx/midas_burst": { life: 0.5, x2: true, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, (s.r ?? 52) * Math.min(1, u * 3), GOLD, 0.35 * (1 - u)); ring(ctx, s.x, s.y, (s.r ?? 52) * u, GOLD, 2, 1 - u); } },
+  // Midas Apocalypse's gild (item pass I1): a gold ring snapping shut on the foe; a shard is a gold streak flying from the shattered foe to (tx, ty).
+  "fx/gild_on": { life: 0.35, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 30 * (1 - u) + 10, GOLD, 3, 1 - u * 0.6); disc(ctx, s.x, s.y, 14 * (1 - u), "#FFF4C2", 0.8 * (1 - u)); } },
+  "fx/gild_shard": { life: 0.22, ph: (ctx, s, u) => {
+    const tx = s.tx ?? s.x, ty = s.ty ?? s.y, h = Math.min(1, u * 1.4), t0 = Math.max(0, h - 0.4);
+    const hx = s.x + (tx - s.x) * h, hy = s.y + (ty - s.y) * h;
+    ctx.globalAlpha = 1 - u * 0.5; ctx.strokeStyle = GOLD; ctx.lineWidth = 3; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(s.x + (tx - s.x) * t0, s.y + (ty - s.y) * t0); ctx.lineTo(hx, hy); ctx.stroke();
+    disc(ctx, hx, hy, 3, "#FFF4C2", 1 - u * 0.5);
+  } },
   "fx/midas_coin": { life: 0.6, ph: (ctx, s, u) => { ctx.globalAlpha = 1 - u; ctx.fillStyle = GOLD; const w = 2.5 * Math.abs(Math.cos(u * 12)); ctx.fillRect(s.x - w / 2, s.y - 2, Math.max(0.5, w), 4); } },
   "fx/clone_rise": { life: 0.4, ph: (ctx, s, u) => { ctx.globalAlpha = 0.8; ctx.fillStyle = VOID; ctx.beginPath(); ctx.ellipse(s.x, s.y + 6, 12 * u, 4 * u, 0, 0, TAU); ctx.fill(); } },
   "fx/clone_fade": { life: 0.5, ph: (ctx, s, u) => { for (let i = 0; i < 3; i++) disc(ctx, s.x + (i - 1) * 6, s.y - 4 - 14 * u - i * 3, 4 * (1 - u) + 1, SMOKE, 0.7 * (1 - u)); } },

@@ -167,7 +167,7 @@ test("a 20-enemy clear chain has popped every goo burst by 70% of the clear cue 
 
 test("area hits leave visible cues: blasts, shocks and reactions ring, chains arc, every kill pops", async () => {
   const { createWorld, spawnEnemy } = await import("../src/world.js");
-  const { onKill, onDash, resolveHit } = await import("../src/combat.js");
+  const { onKill, onDashEnd, resolveHit } = await import("../src/combat.js");
   const { buildDay } = await import("../src/daily.js");
   const { mulberry } = await import("../src/rng.js");
   const { createFx, fxEvents, fxUpdate } = await import("../src/render/fx.js");
@@ -177,8 +177,8 @@ test("area hits leave visible cues: blasts, shocks and reactions ring, chains ar
   Object.assign(a, { x: 100, y: 100 }); Object.assign(b, { x: 130, y: 100 });
   resolveHit({ stats: w.stats, owned: w.owned, rng: () => 0.99 }, a, 1, w); // daisy-zapper chains to b
   assert.ok(w.events.blasts.some((e) => e.kind === "arc"), "chain arc");
-  onDash(w);
-  assert.ok(w.events.blasts.some((e) => e.kind === "shock"), "dash shockwave ring");
+  onDashEnd(w); // Quake Boots slams where the dash ends (item pass I2)
+  assert.ok(w.events.blasts.some((e) => e.kind === "quake"), "dash slam ring");
   a.hp = 0; onKill(w, a);
   assert.ok(w.events.blasts.some((e) => e.kind === "blast"), "pocket boom ring");
   const fx = createFx(1);

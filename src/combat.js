@@ -22,7 +22,7 @@ import { activeReactions } from "./reactions.js";
 import { xpForKill, levelFromXp } from "./progression.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENTS, calculateDamage } from "./elements.js";
 import { damageBoss } from "./bosses.js";
-import { healPlayer } from "./world.js";
+import { healPlayer, ARENA } from "./world.js";
 import { STATUS, buildUp, decayMeters } from "./status.js";
 import * as M from "./dmath.js";
 
@@ -57,6 +57,27 @@ function killHeal(world, gap = KILL_HEAL_GAP) {
 }
 
 const alive = (e) => !e.dead && e.hp > 0;
+// Midas Apocalypse's gold (item pass I1): live while world.t < until. A gilded foe that dies throws its shards at the nearest foes
+// within GILD_SHARD_RANGE; the gold is cleared first, so a shard kill of another gilded foe shatters that one in turn (bounded by n per kill).
+export const GILD_SHARD_RANGE = 150;
+export const gilded = (world, e) => !!e.status?.gild && world.t < e.status.gild.until;
+function shatterGold(world, e) {
+  const g = e.status.gild;
+  delete e.status.gild;
+  mythicFx(world, "fx/midas_burst", e.x, e.y, { r: 30 });
+  for (const t of nearby(world, e.x, e.y, GILD_SHARD_RANGE, [e]).slice(0, g.shards)) {
+    mythicFx(world, "fx/gild_shard", e.x, e.y, { tx: t.x, ty: t.y });
+    applyDamage(world, t, g.dmg, { source: "augment", element: ELEMENTS.KINETIC });
+  }
+}
+// Pocket Boom's shove: a non-boss foe pushed `by` units straight away from (x, y), kept inside the arena.
+function shove(t, x, y, by) {
+  if (!alive(t) || t.boss || t.type === "boss") return;
+  const d = dist(t, x, y);
+  if (d < 1) return;
+  t.x = Math.min(ARENA.w, Math.max(0, t.x + (t.x - x) / d * by));
+  t.y = Math.min(ARENA.h, Math.max(0, t.y + (t.y - y) / d * by));
+}
 // Visual cues for area hits (render/fx.js draws them; the sim never reads them): world.events.blasts gets
 // { kind: "blast" | "shock" | "reaction", x, y, r, colour } rings and { kind: "arc", x, y, x2, y2, colour } lightning/shard lines.
 const HERO_FX = "#7CF5D0";
@@ -196,6 +217,7 @@ function dealDamage(world, enemy, amount, meta = {}) {
   if (!alive(enemy)) return null;
   const ex = enemy.status?.exposed;
   if (ex && world.t < ex.until) amount *= 1 + ex.mult; // Meltdown Core: a status trigger leaves the foe exposed
+  if (gilded(world, enemy)) amount *= enemy.status.gild.mult; // Midas Apocalypse: gold takes x mult (bosses are never gilded)
   if (enemy.boss) return applyBossDamage(world, enemy, amount, meta);
   if (meta.source === "reaction") amount = Math.min(amount, (enemy.maxHp ?? enemy.hp) * REACTION_HP_CAP);
   let tone = null;
@@ -357,6 +379,7 @@ export function onKill(world, enemy, source = "hit") {
   if (enemy.dead) return;
   enemy.dead = true;
   const { owned, stats, rng, player } = world;
+  if (gilded(world, enemy)) shatterGold(world, enemy);
   const hooks = hooksOf(owned, "onKill");
   player.xp += xpForKill(enemy);
   player.level = levelFromXp(player.xp);
@@ -368,10 +391,19 @@ export function onKill(world, enemy, source = "hit") {
   for (const { h, f, id } of hooks) {
     if (!fuel && h.effect !== "heal" && h.effect !== "spread") continue; // heal counts every kill; spread only moves meters, never chains damage
     switch (h.effect) {
-      case "explode":
-        if (id === "midas-apocalypse") mythicFx(world, "fx/midas_burst", enemy.x, enemy.y, { r: h.radius * AOE_HOOK });
+      case "explode": {
         blastFx(world, "blast", enemy.x, enemy.y, h.radius * AOE_HOOK);
-        for (const t of nearby(world, enemy.x, enemy.y, h.radius * AOE_HOOK)) applyDamage(world, t, stats.damage * h.dmgMult * f, { source: "augment", element: elementOf(id) });
+        const hit = nearby(world, enemy.x, enemy.y, h.radius * AOE_HOOK);
+        for (const t of hit) applyDamage(world, t, stats.damage * h.dmgMult * f, { source: "augment", element: elementOf(id) });
+        if (h.shove) for (const t of hit) shove(t, enemy.x, enemy.y, h.shove); // Pocket Boom: the survivors are thrown clear
+        break;
+      }
+      case "gild": // Midas Apocalypse: the nearest foes turn to gold (held, x mult damage) and shatter into shards when they die
+        for (const t of nearby(world, enemy.x, enemy.y, h.radius, [enemy]).filter((t) => !t.boss && t.type !== "boss" && !gilded(world, t)).slice(0, h.n)) {
+          (t.status ??= {}).gild = { until: world.t + h.dur, mult: h.mult, shards: h.shards, dmg: stats.damage * h.shardMult * f };
+          t.stunT = Math.max(t.stunT || 0, h.dur);
+          mythicFx(world, "fx/gild_on", t.x, t.y, { id: t.id });
+        }
         break;
       case "heal": { // +1 heart every N kills, counted per augment (higher level, smaller N)
         const hk = (world.healKills ??= new Map()), n = (hk.get(id) ?? 0) + 1;
@@ -405,10 +437,6 @@ export function onDash(world) {
   const { owned, stats, rng, player } = world;
   for (const { h, f, id } of hooksOf(owned, "onDash")) {
     switch (h.effect) {
-      case "shockwave":
-        blastFx(world, "shock", player.x, player.y, h.radius * AOE_HOOK);
-        for (const t of nearby(world, player.x, player.y, h.radius * AOE_HOOK)) applyDamage(world, t, stats.damage * h.dmgMult * f, { source: "augment", element: elementOf(id) });
-        break;
       case "clones": {
         const [dx, dy] = world.moveFacing || [0, -1];
         const spread = 24;
@@ -446,6 +474,17 @@ export function onDash(world) {
   fireReactions(world, owned, stats, rng, "onDash", player.x, player.y);
 }
 
+// The end of a plain dash (world.js; a rewind ends in onRecallArrival instead). Quake Boots slams here (item pass I2): you aim it by
+// where you stop, not where you start.
+export function onDashEnd(world) {
+  const { stats, player } = world;
+  for (const { h, f, id } of hooksOf(world.owned, "onDash")) {
+    if (h.effect !== "shockwave") continue;
+    blastFx(world, "quake", player.x, player.y, h.radius * AOE_HOOK);
+    for (const t of nearby(world, player.x, player.y, h.radius * AOE_HOOK)) applyDamage(world, t, stats.damage * h.dmgMult * f, { source: "augment", element: elementOf(id) });
+  }
+}
+
 // Continuous fire trail deposition along dash wake
 export function onDashTrailStep(world, x, y) {
   const { owned, stats } = world;
@@ -465,6 +504,9 @@ export function onDashTrailStep(world, x, y) {
 // Dash-through damage (Gemini 2026-11-03: dash builds were the worst against the boss) is scaled by DASH_THROUGH_SCALE so it
 // fits the balance bounds (median items 6-10, synergy clear <= 30%); tune this one number, not the per-item multipliers.
 export const DASH_THROUGH_SCALE = 0.25;
+// Item pass I2: Quake Boots' pass-through hit on a grunt (x damage; the slam at the dash's end is the big hit), and the rewind's
+// cut against a boss at half, not the quarter every other dash pays.
+export const QUAKE_PASS = 1.5, RIFT_BOSS_SCALE = 0.5;
 export const TRAIL_BURN = 0.15; // a fire-trail zone also burns what it touches, at this share of the zone dps
 // True when the build owns an item that rewards dashing through foes (the effects onDashThrough handles): world.js lengthens its i-frames.
 export const dashesThrough = (owned) => hooksOf(owned, "onDash").some(({ h }) => ["dashRupture", "shockwave", "trail", "rift", "bloodrush"].includes(h.effect));
@@ -480,13 +522,15 @@ export function onDashThrough(world, e) {
     if (h.effect === "dashRupture") {
       mythicFx(world, "fx/fx_barnacle_scrape", e.x, e.y);
       buildStatus(world, e, "rupture", h.amount * f);
-      if (e.boss) applyDamage(world, e, stats.damage * 3.5 * f * DASH_THROUGH_SCALE, { source: "augment", dash: true, element: ELEMENTS.KINETIC, bossDashMult: 2.5 });
+      if (e.boss) applyDamage(world, e, stats.damage * 3.5 * (h.cut ?? 1.5) / 1.5 * f * DASH_THROUGH_SCALE, { source: "augment", dash: true, element: ELEMENTS.KINETIC, bossDashMult: 2.5 });
+      else if (h.cut) { const dmg = applyDamage(world, e, stats.damage * h.cut * f, { source: "augment", dash: true, element: ELEMENTS.KINETIC }); if (dmg && (e.hp <= 0 || e.dead)) killedByDash = true; } // item pass I2: the dash cuts
     } else if (h.effect === "shockwave") {
       const mult = id === "phase-stomp" ? 5 : 3;
-      applyDamage(world, e, stats.damage * mult * f * DASH_THROUGH_SCALE, { source: "augment", dash: true, element: ELEMENTS.GRAVITY, bossDashMult: id === "phase-stomp" ? 3.0 : 2.5 });
+      if (e.boss) applyDamage(world, e, stats.damage * mult * f * DASH_THROUGH_SCALE, { source: "augment", dash: true, element: ELEMENTS.GRAVITY, bossDashMult: id === "phase-stomp" ? 3.0 : 2.5 });
+      else applyDamage(world, e, stats.damage * QUAKE_PASS * f, { source: "augment", dash: true, element: ELEMENTS.GRAVITY }); // item pass I2: no quarter-scale on grunts
     } else if (h.effect === "rift" && isRecall) { // the rewind cuts what it passes
       mythicFx(world, "fx/recall_cut", e.x, e.y);
-      const dmg = applyDamage(world, e, stats.damage * h.dmgMult * f * (e.boss ? DASH_THROUGH_SCALE : 1), { source: "augment", dash: true, element: elementOf(id), bossDashMult: 3.5 });
+      const dmg = applyDamage(world, e, stats.damage * h.dmgMult * f * (e.boss ? RIFT_BOSS_SCALE : 1), { source: "augment", dash: true, element: elementOf(id), bossDashMult: 3.5 });
       if (dmg && (e.hp <= 0 || e.dead)) killedByDash = true;
     } else if (h.effect === "bloodrush") {
       const [mx, my] = world.moveFacing || [0, -1];

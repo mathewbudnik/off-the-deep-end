@@ -41,8 +41,8 @@ test("merged cards grow through the absorbed cards' numbers by level", () => {
   assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("daisy-zapper"), l).n), [1, 2, 3]);
   const read = (h, k) => [1, 2, 3].map((l) => hookAt(h, l)[k]); // a merged card's numbers are exact: no level factor on top
   assert.deepEqual(read(hook("smoldering-spit"), "dps"), [3, 5, 8]);
-  assert.deepEqual(read(hook("pocket-boom"), "dmgMult"), [0.6, 1, 2]);
-  assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("pocket-boom"), l).radius), [40, 70, 110]);
+  assert.deepEqual(read(hook("pocket-boom"), "dmgMult"), [0.9, 1.3, 2]); // item pass I1 raised L1-L2; L3 is still Volcano Burp's
+  assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("pocket-boom"), l).radius), [50, 75, 110]);
   assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("quake-boots"), l).radius), [80, 110, 140]);
   const stat = (id, k) => [1, 2, 3].map((l) => statsAt(getAugment(id), l)[k]);
   assert.equal(factorFor(getAugment("pocket-boom"), 3), 1, "merged cards skip the level factor");

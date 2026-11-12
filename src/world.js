@@ -34,8 +34,8 @@
 // world.bonusMaxHp (default 0) is added to stats.maxHp each frame: a test/harness hook for god builds.
 import { ELEMENTS } from "./elements.js";
 import { rngFor } from "./rng.js";
-import { buildStats, getAugment } from "./augments.js";
-import { onDash, onDashThrough, onDashTrailStep, onRecallArrival, dashesThrough, resolveHit, applyDamage, tickEffects, tickPassives, steadyShot, mythicFx, fireLance, tickBeam } from "./combat.js";
+import { buildStats, getAugment, dashCharges } from "./augments.js";
+import { onDash, onDashThrough, onDashTrailStep, onRecallArrival, onDashEnd, dashesThrough, resolveHit, applyDamage, tickEffects, tickPassives, steadyShot, mythicFx, fireLance, tickBeam } from "./combat.js";
 import { BASE_SHOT, WEAPONS, composeShotSpec, splitShotSpec, rangeMult } from "./shots.js";
 import { PROP_DEFS, propSchedule } from "./props.js";
 import { podOffers, rewardOffers } from "./offers.js";
@@ -374,12 +374,17 @@ function movePlayer(world, dt, input) {
   p.hurtT += dt;
   world.dashT = Math.max(0, world.dashT - dt);
   world.iframes = Math.max(0, world.iframes - dt);
-  if (input.dash && !world.prevDash && world.dashT <= 0) {
+  // Fizzy Legs' banked dashes (item pass I2): up to dashCharges - 1 beyond the main one, each refilled after a full cooldown of its own.
+  const bankMax = dashCharges(world.owned) - 1;
+  if ((world.dashBank ?? 0) < bankMax) { world.bankT = (world.bankT ?? stats.dashCd) - dt; if (world.bankT <= 0) { world.dashBank = (world.dashBank ?? 0) + 1; world.bankT = stats.dashCd; } }
+  else { world.dashBank = Math.min(world.dashBank ?? 0, Math.max(0, bankMax)); world.bankT = stats.dashCd; }
+  if (input.dash && !world.prevDash && (world.dashT <= 0 || world.dashBank > 0)) {
     const rushed = world.rushReady && world.t <= world.rushUntil; // Bloodrush: a refreshed dash keeps the chain going, with only its own i-frames
     world.rushReady = false;
     if (!rushed) world.rushChain = 0;
     const rift = world.rift && world.t < world.rift.until && world.rift.path.length > 1 ? world.rift : null; // Rewind Rift: this dash is the recall
-    world.dashT = stats.dashCd; world.dashLeft = rift ? RECALL_TIME : DASH_TIME;
+    if (world.dashT <= 0) world.dashT = stats.dashCd; else world.dashBank--; // the main dash first, then a banked one
+    world.dashLeft = rift ? RECALL_TIME : DASH_TIME;
     world.iframes = Math.max(world.iframes, rushed ? DASH_TIME : rift ? RECALL_TIME + 0.1 : dashesThrough(world.owned) ? DASH_THROUGH_IFRAMES : DASH_IFRAMES);
     if (rift) startRecall(world, rift);
     world.dashCount++;
@@ -423,7 +428,9 @@ function movePlayer(world, dt, input) {
     p.x = Math.min(ARENA.w, Math.max(0, p.x + M.cos(vent.dir) * CHALLENGE_DEFS.vent.push * dt));
     p.y = Math.min(ARENA.h, Math.max(0, p.y + M.sin(vent.dir) * CHALLENGE_DEFS.vent.push * dt));
   }
+  const plainDash = world.dashLeft > 0 && !world.recall;
   world.dashLeft = Math.max(0, world.dashLeft - dt);
+  if (plainDash && world.dashLeft <= 0) onDashEnd(world); // Quake Boots' slam (item pass I2)
   if (world.recall && world.recall.t >= RECALL_TIME) {
     const rx = p.x, ry = p.y;
     world.recall = null;
