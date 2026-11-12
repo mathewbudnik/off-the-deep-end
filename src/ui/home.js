@@ -55,9 +55,10 @@ const CSS = `
 @keyframes hm-rise{0%{transform:translateY(0);opacity:0}10%{opacity:.9}100%{transform:translateY(-200px);opacity:0}}
 .hm-cursor{display:inline-block;width:9px;height:15px;background:${CRT};vertical-align:-2px;animation:hm-blink 1s steps(1) infinite}
 @keyframes hm-blink{50%{opacity:0}}
-.hm-dive{border:0;border-radius:50%;background:radial-gradient(circle at 38% 32%,#FF8A9A 0%,#FF4058 32%,#B3203A 72%,#5A0F1F 100%);box-shadow:inset 0 -6px 0 #5A0F1F,0 4px 0 #07060F;
-  color:#FFE8EC;font-size:18px;letter-spacing:.06em;text-shadow:1px 2px 0 #5A0F1F;display:flex;align-items:center;justify-content:center;transition:transform .06s}
-.hm-dive:active{transform:translateY(4px);box-shadow:inset 0 -2px 0 #5A0F1F,0 0 0 #07060F}
+.hm-dive{border:0;padding:0;background:url(assets/ui/home/dive_button.png) 0 0/180px 93px no-repeat;image-rendering:pixelated;
+  color:#FFE8EC;font-size:18px;letter-spacing:.06em;text-shadow:1px 2px 0 #5A0F1F;display:flex;align-items:center;justify-content:center}
+.hm-dive:active{background-position:-90px 0;padding-top:6px}
+.hm-onplate{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
 .hm-paper{background:${PAPER.report};color:#2A2340;text-align:left;border:0;box-shadow:0 6px 0 #07060F55;font-size:11px;line-height:1.3;padding:9px 8px 0;box-sizing:border-box;
   clip-path:polygon(0 0,100% 0,100% 92%,94% 100%,86% 93%,77% 100%,68% 94%,58% 100%,49% 93%,39% 100%,30% 94%,20% 100%,11% 93%,0 99%)}
 .hm-paper span{display:block}
@@ -147,39 +148,39 @@ export function showHome(root, model, h = {}) {
 
   const still = !!h.reduced;
   if (!still) place(el("div", "hm-flicker"), { x: 0, y: 0, w: 390, h: 844 }); // the strip light catching now and then (Hades' House: the room is never still)
-  place(el("div", h.firstShow && !still ? "hm-settle" : "", "DAILY LAB", `${stencil};text-align:center;font-size:50px;line-height:1;letter-spacing:.06em;color:#F4F1E8;opacity:.88;text-shadow:2px 3px 0 #07060F`), { x: 0, y: 76, w: 390, rot: -1.5 });
-  place(el("div", "", "Station 4 · deep containment · one dive a day", `${type};text-align:center;font-size:13px;color:#C9B8FF;opacity:.8`), { x: 0, y: 138, w: 390 }); // below the tilted title
+  place(el("div", h.firstShow && !still ? "hm-settle" : "", "DAILY LAB", `${stencil};text-align:center;font-size:50px;line-height:1;letter-spacing:.06em;color:#F4F1E8;opacity:.88;text-shadow:2px 3px 0 #07060F`), { x: 0, y: 92, w: 390, rot: -1.5 });
+  place(el("div", "", "Station 4 · deep containment · one dive a day", `${type};text-align:center;font-size:13px;color:#C9B8FF;opacity:.8`), { x: 0, y: 150, w: 390 }); // below the tilted title
 
-  if (buildLine(h.build)) place(el("div", "hm-build", buildLine(h.build), `${crt};font-size:13px;line-height:1;color:#C9B8FF;opacity:.7`), { x: 10, y: h.onBoard ? 66 : 8 }); // which build this is (playtest); under the BOARD plate when there is one
-  place(tally(m.tally), { x: 152, y: 222 });
-  place(el("div", "", m.streakDays === 1 ? "1 day" : `${m.streakDays} days`, `${hand};font-size:17px;color:#F4F1E8;opacity:.75`), { x: 238, y: 216, rot: -6 });
-  place(el("div", "", m.after ? `${m.subject} · FILED` : `DIVER ${m.subject}`, `${crt};text-align:center;font-size:17px;line-height:16px;color:#7CF5D0`), { x: 148, y: 535, w: 92 });
-  if (m.title) place(el("div", "hm-title", m.title, `${stencil};text-align:center;font-size:11px;letter-spacing:.1em;color:#F4F1E8;opacity:.8`), { x: 95, y: 560, w: 200 }); // the worn title (career)
-  if (h.onCareer) place(hit("Personnel file: clearance, title and suit", h.onCareer), { x: 130, y: 524, w: 130, h: 54 });
+  if (buildLine(h.build)) place(el("div", "hm-build", buildLine(h.build), `${crt};font-size:13px;line-height:1;color:#C9B8FF;opacity:.7`), { x: 6, y: h.onBoard ? 84 : 8 }); // which build this is (playtest); under the BOARD plate when there is one
+  place(tally(m.tally), { x: 168, y: 214 });
+  place(el("div", "", m.streakDays === 1 ? "1 day" : `${m.streakDays} days`, `${crt};text-align:center;font-size:20px;line-height:22px;color:#F4F1E8;opacity:.9`), { x: 244, y: 219, w: 68 });
+  place(el("div", "", m.after ? `${m.subject} · FILED` : `DIVER ${m.subject}`, `${crt};text-align:center;font-size:17px;line-height:16px;color:#7CF5D0`), { x: 140, y: 540, w: 112 });
+  if (m.title) place(el("div", "hm-title", m.title, `${stencil};text-align:center;font-size:11px;letter-spacing:.1em;color:#F4F1E8;opacity:.8`), { x: 138, y: 572, w: 114 }); // the worn title (career)
+  if (h.onCareer) place(hit("Personnel file: clearance, title and suit", h.onCareer), { x: 136, y: 536, w: 120, h: 56 });
 
-  place(hit("Lab notebook", h.onNotebook), { x: 18, y: 286, w: 74, h: 110 });
-  place(el("div", "", "notebook", `${type};padding:2px 8px;background:#F4F1E8E6;color:#07060F;font-size:13px`), { x: 18, y: 402, rot: -4 });
+  place(hit("Lab notebook", h.onNotebook), { x: 0, y: 296, w: 70, h: 110 });
+  place(el("div", "", "notebook", `${type};padding:${m.after ? 0 : 2}px 8px;background:${m.after ? "transparent" : "#F4F1E8E6"};color:#07060F;font-size:13px`), m.after ? { x: 4, y: 412 } : { x: 6, y: 410, rot: -4 }); // after the dive the plate's own paper strip is the tag
 
   // After the dive the monitor is the daily board's door when the board is on (polish P3); the records stay a tap away on the board page.
   const monitorBoard = m.after && h.onBoard;
-  place(hit(monitorBoard ? "Daily board: today's divers" : m.after ? "Stats: how today's divers did" : "Stats", monitorBoard ? h.onBoard : h.onStats), { x: 294, y: 290, w: 84, h: 92 });
+  place(hit(monitorBoard ? "Daily board: today's divers" : m.after ? "Stats: how today's divers did" : "Stats", monitorBoard ? h.onBoard : h.onStats), { x: 312, y: 298, w: 78, h: 82 });
   if (monitorBoard && h.boardTop) {
-    const crtTop = place(el("div", "hm-crt hm-top", null, `${crt};font-size:13px;line-height:13px;color:${CRT};background:#06140FEE;padding:3px 4px;box-sizing:border-box;pointer-events:none;overflow:hidden;white-space:nowrap;display:none`), { x: 296, y: 296, w: 78, h: 50 });
+    const crtTop = place(el("div", "hm-crt hm-top", null, `${crt};font-size:13px;line-height:13px;color:${CRT};background:#06140FEE;padding:3px 4px;box-sizing:border-box;pointer-events:none;overflow:hidden;white-space:nowrap;display:none`), { x: 322, y: 309, w: 62, h: 52 });
     Promise.resolve(h.boardTop).then((rows) => {
       if (!rows?.length || !crtTop.isConnected) return;
       crtTop.replaceChildren(...rows.slice(0, 3).map((r) => el("div", "", topRow(r))));
       crtTop.style.display = "";
     }).catch(() => {});
   }
-  place(el("div", "", m.after ? "TODAY'S DIVERS" : "STATS", `${stencil};text-align:center;font-size:${m.after ? 10 : 14}px;letter-spacing:.06em;color:#F4F1E8;opacity:.8`), { x: 290, y: m.after ? 272 : 270, w: 96 });
-  if (m.after) place(el("div", "", "▲YOU", `${crt};font-size:15px;line-height:14px;color:#7CF5D0`), { x: 322, y: 348 });
+  place(el("div", "", m.after ? "TODAY'S DIVERS" : "STATS", `${stencil};text-align:center;font-size:${m.after ? 10 : 14}px;letter-spacing:.06em;color:#F4F1E8;opacity:.8`), { x: 306, y: 280, w: 84 });
+  if (m.after) place(el("div", "", "▲YOU", `${crt};font-size:15px;line-height:14px;color:#7CF5D0`), { x: 330, y: 362 });
 
-  place(hit(m.practiceOpen ? "Practice tank" : "Practice tank, opens after today's dive", h.onPractice, { disabled: !m.practiceOpen }), { x: 318, y: 426, w: 68, h: 168 });
-  place(el("div", "", "PRACTICE", `${stencil};text-align:center;font-size:12px;letter-spacing:.06em;color:#F4E04D;opacity:${m.practiceOpen ? 0.85 : 0.5}`), { x: 300, y: 404, w: 100 });
-  if (!m.after) place(el("div", "", m.practiceNote ?? "after today's dive", `${hand};text-align:center;font-size:12px;line-height:12px;color:#F4E04D;opacity:.7`), { x: 314, y: 422, w: 76 });
+  place(hit(m.practiceOpen ? "Practice tank" : "Practice tank, opens after today's dive", h.onPractice, { disabled: !m.practiceOpen }), { x: 330, y: 440, w: 60, h: 160 });
+  place(el("div", "", "PRACTICE", `${stencil};text-align:center;font-size:12px;letter-spacing:.06em;color:#F4E04D;opacity:${m.practiceOpen ? 0.85 : 0.5}`), { x: 312, y: 420, w: 78 });
+  if (!m.after) place(el("div", "", m.practiceNote ?? "after today's dive", `${hand};text-align:center;font-size:12px;line-height:12px;color:#F4E04D;opacity:.7`), { x: 314, y: 436, w: 74 });
 
-  if (h.onSettings) place(maintenancePanel(h.onSettings), { x: 318, y: 10, w: 62, h: 54 }); // the wall panel: settings (polish P2)
-  if (h.onBoard) place(boardPlate(h.onBoard), { x: 10, y: 10, w: 62, h: 54 }); // the daily board's door, the twin of the SETTINGS panel (polish P3)
+  if (h.onSettings) place(onPlate(maintenancePanel(h.onSettings)), { x: 336, y: 22, w: 54, h: 56 }); // the wall panel: settings (polish P2)
+  if (h.onBoard) place(onPlate(boardPlate(h.onBoard)), { x: 0, y: 22, w: 54, h: 56 }); // the daily board's door, the twin of the SETTINGS panel (polish P3)
 
   // Both states watch the calendar: after the dive the countdown runs; before it, DIVE must never start yesterday's dive.
   let clock = null, rolled = false;
@@ -194,44 +195,43 @@ export function showHome(root, model, h = {}) {
   if (!m.after) {
     for (let i = 0; i < 6; i++) {
       const r = 5 + ((i * 3) % 6);
-      if (!still) place(el("div", "hm-bubble", null, `width:${r}px;height:${r}px;animation-duration:${3 + (i % 3)}s;animation-delay:-${(i * 0.7).toFixed(1)}s`), { x: 158 + ((i * 17) % 70), y: 500 });
+      if (!still) place(el("div", "hm-bubble", null, `width:${r}px;height:${r}px;animation-duration:${3 + (i % 3)}s;animation-delay:-${(i * 0.7).toFixed(1)}s`), { x: 150 + ((i * 17) % 90), y: 516 });
     }
-    const d = place(diver(h.weapon ?? "pistol", still), { x: 143, y: 416, w: 104, h: 104 });
+    const d = place(diver(h.weapon ?? "pistol", still), { x: 149, y: 424, w: 104, h: 104 });
     // Tapping the glass: the diver looks toward the tap and flinches; bubbles burst from the tap (Hades' House: stations react).
     d.addEventListener("animationend", (ev) => { if (ev.animationName === "hm-flinch") d.classList.remove("hm-flinch"); }); // back to breathing
     const glass = el("button", "lab-hit hm-glass");
     glass.setAttribute("aria-label", "Tap the tank glass");
     glass.addEventListener("click", (e) => {
-      const rect = glass.getBoundingClientRect?.(), w = rect?.width || 170;
-      const fx = rect && e.clientX != null ? (e.clientX - rect.left) / w : 0.5, fy = rect && e.clientY != null ? (e.clientY - rect.top) / (rect.height || 330) : 0.6;
+      const rect = glass.getBoundingClientRect?.(), w = rect?.width || GLASS.w;
+      const fx = rect && e.clientX != null ? (e.clientX - rect.left) / w : 0.5, fy = rect && e.clientY != null ? (e.clientY - rect.top) / (rect.height || GLASS.h) : 0.6;
       d.style.transform = fx < 0.5 ? "scaleX(-1)" : ""; // the menu pose faces right
       h.onGlass?.();
       if (still) return;
       d.classList.remove("hm-flinch"); void d.offsetWidth; d.classList.add("hm-flinch");
       for (let i = 0; i < 5; i++) {
         const r = 4 + i * 2;
-        place(el("div", "hm-pop", null, `width:${r}px;height:${r}px;--dx:${(i - 2) * 9}px;animation-delay:${(i * 0.05).toFixed(2)}s`), { x: 110 + fx * 170 - r / 2, y: 170 + fy * 330 }).addEventListener?.("animationend", (ev) => ev.target.remove());
+        place(el("div", "hm-pop", null, `width:${r}px;height:${r}px;--dx:${(i - 2) * 9}px;animation-delay:${(i * 0.05).toFixed(2)}s`), { x: GLASS.x + fx * GLASS.w - r / 2, y: GLASS.y + fy * GLASS.h }).addEventListener?.("animationend", (ev) => ev.target.remove());
       }
     });
-    place(glass, { x: 110, y: 170, w: 170, h: 330 });
+    place(glass, GLASS);
     if (h.suitIssued) { // the suit changed since home was last seen: a light sweeps the tank and the plate says so
-      place(el("div", still ? "" : "hm-issued", null), { x: 120, y: 160, w: 150, h: 360 });
-      place(el("div", still ? "" : "hm-issued-tag", "SUIT ISSUED", `${stencil};text-align:center;font-size:13px;letter-spacing:.1em;color:#7CF5D0;text-shadow:0 0 8px #7CF5D0`), { x: 120, y: 392, w: 150 });
+      place(el("div", still ? "" : "hm-issued", null), { x: 116, y: 250, w: 170, h: 290 });
+      place(el("div", still ? "" : "hm-issued-tag", "SUIT ISSUED", `${stencil};text-align:center;font-size:13px;letter-spacing:.1em;color:#7CF5D0;text-shadow:0 0 8px #7CF5D0`), { x: 116, y: 400, w: 170 });
     }
     const con = el("div", still ? "hm-crt" : "hm-crt hm-glow", null, `${crt};font-size:18px;line-height:18px;color:${CRT}`);
     con.append(`> DIVE ${pad3(m.dive)} · ${m.dateLabel}`, el("br"), "> SPECIMEN: CONTAINED", el("br"), "> ATTEMPTS LEFT: 1 ", el("span", "hm-cursor"), el("br"), JOB_LINE);
-    place(con, { x: 22, y: 726, w: 190 });
-    place(el("div", "", "TODAY'S DIVE", `${stencil};text-align:center;font-size:13px;letter-spacing:.1em;color:#F4E04D`), { x: 226, y: 676, w: 156 });
+    place(con, { x: 12, y: 724, w: 180 });
+    place(el("div", "", "TODAY'S DIVE", `${stencil};text-align:center;font-size:13px;letter-spacing:.1em;color:#F4E04D`), { x: 262, y: 690, w: 128 });
     const dive = el("button", "hm-dive", "DIVE", stencil);
     dive.setAttribute("aria-label", "Begin today's dive");
     dive.addEventListener("click", () => h.onDive?.());
-    place(dive, { x: 266, y: 726, w: 76, h: 76 });
-    place(hit("How to play", h.onHowTo), { x: 202, y: 798, w: 64, h: 46 });
-    place(el("div", "", "how to?", `${hand};font-size:15px;color:#3A2A00;pointer-events:none`), { x: 212, y: 812, rot: 8 });
+    place(dive, { x: 282, y: 720, w: 90, h: 90 });
+    place(hit("How to play", h.onHowTo), { x: 208, y: 806, w: 70, h: 38 }); // the plate's sticky note says "how to"
   } else {
-    place(el("div", "", "NEXT DIVE", `${stencil};text-align:center;font-size:11px;letter-spacing:.1em;color:#F4F1E8;opacity:.75`), { x: 16, y: 188, w: 100 });
-    clock = place(el("div", "hm-nixie", m.countdown, `${crt};text-align:center;font-size:42px;line-height:48px;letter-spacing:.06em;color:#FFB36B`), { x: 16, y: 206, w: 100 });
-    place(el("div", "", "VACANT", `${type};padding:3px 10px;background:#F4F1E8D9;color:#07060F;font-size:15px;letter-spacing:.1em`), { x: 150, y: 300, rot: 3 });
+    place(el("div", "", "NEXT DIVE", `${stencil};text-align:center;font-size:11px;letter-spacing:.1em;color:#F4F1E8;opacity:.75`), { x: 2, y: 228, w: 78 });
+    clock = place(el("div", "hm-nixie", m.countdown, `${crt};text-align:center;font-size:30px;line-height:30px;letter-spacing:.04em;color:#FFB36B`), { x: 2, y: 244, w: 78 });
+    place(el("div", "", "VACANT", `${type};padding:3px 10px;background:#F4F1E8D9;color:#07060F;font-size:15px;letter-spacing:.1em`), { x: 160, y: 380, rot: 3 });
     const con = el("div", "hm-crt", null, `${crt};font-size:18px;line-height:18px;color:${CRT}`);
     const tx = el("button", "hm-tx", "TRANSMIT FILE", crt);
     tx.setAttribute("aria-label", "Transmit today's file (share)");
@@ -239,7 +239,7 @@ export function showHome(root, model, h = {}) {
     con.append(`> DIVE ${pad3(m.file?.dive ?? m.dive)} FILED`, el("br"), `> ${m.outcomeLine}`, el("br"), "> ");
     if (m.file) con.appendChild(tx);
     con.append(el("br"), JOB_LINE);
-    place(con, { x: 22, y: 726, w: 184 });
+    place(con, { x: 12, y: 724, w: 180 });
     if (m.file) {
       const f = m.file;
       const paper = el("button", "hm-paper" + (h.printFile ? " hm-print" : ""), null, type);
@@ -251,12 +251,16 @@ export function showHome(root, model, h = {}) {
       paper.append(el("span", "", f.fact ?? m.outcomeLine, "margin-top:4px;color:#6B6480"));
       place(paper, { x: 262, y: 660, w: 120, h: 176, rot: h.printFile ? 0 : 1.2 });
     }
-    place(el("div", "", m.teaser, `${hand};font-size:12px;line-height:12px;color:#3A2A00`), { x: 200, y: 806, w: 58, rot: 8 }); // clear of the specimen paper (x 262 on)
+    place(el("div", "", m.teaser, `${hand};font-size:12px;line-height:12px;color:#F4E04D;opacity:.75`), { x: 200, y: 690, w: 58, rot: 4 }); // clear of the specimen paper (x 262 on) and the plate's sticky
   }
   return { destroy() { clearInterval(timer); globalThis.document?.removeEventListener?.("visibilitychange", onWake); globalThis.window?.removeEventListener?.("focus", onWake); scene.destroy(); } };
 }
 
 const JOB_LINE = "> JOB: BRING BACK DR. VEY";
+// The tank's glass on the plate (ui/scenes/lab_scene.png, Gemini 2026-11-11): taps, pops and the suit sweep use it.
+const GLASS = { x: 112, y: 256, w: 178, h: 280 };
+// A wall panel (settings, board) over the plate's own painted box: its label only, the box is the art.
+const onPlate = (b) => { b.className += " hm-onplate"; return b; };
 const pad3 = (n) => String(n ?? 0).padStart(3, "0");
 
 // A board row on the monitor's 78 px screen: "1 Ace 6/6".

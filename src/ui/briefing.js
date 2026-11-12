@@ -29,41 +29,42 @@ function unknownBox() {
 }
 
 const CSS = `
-.bf-sheet{box-sizing:border-box;padding:16px 18px 14px 30px;display:flex;flex-direction:column;gap:9px;background-color:${PAPER.report};
-  background-image:repeating-linear-gradient(180deg,transparent 0 21px,#D9D3E61A 21px 22px);box-shadow:3px 5px 0 #07060F66;font-family:'Special Elite',monospace;color:#2A2340;font-size:13px;line-height:1.35}
+.bf-sheet{box-sizing:border-box;padding:4px 10px 8px;display:flex;flex-direction:column;gap:8px;font-family:VT323,monospace;color:#C9D6D2;font-size:17px;line-height:1.1}
 .bf-in{animation:bf-in .35s cubic-bezier(.2,1.2,.4,1) both}
 @keyframes bf-in{from{translate:0 60px;opacity:0}}
-.bf-lbl{font-size:11px;letter-spacing:.12em;color:#6B6480}
-.bf-dive{font-family:'Allerta Stencil',monospace;font-size:26px;letter-spacing:.04em;line-height:1}
-.bf-strain{font-family:'Allerta Stencil',monospace;font-size:22px;letter-spacing:.05em;color:${INK.red};text-align:center}
-.dl-brief-vs{display:flex;align-items:center;justify-content:center;gap:16px;position:relative}
-.dl-brief-who{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;letter-spacing:.12em;color:#6B6480}
+.bf-lbl{font-family:'Allerta Stencil',monospace;font-size:11px;letter-spacing:.12em;color:#9FB3AE}
+.bf-dive{font-family:'Allerta Stencil',monospace;font-size:28px;letter-spacing:.04em;line-height:1;color:#F4F1E8;text-shadow:2px 2px 0 #07060F}
+.bf-strain{font-family:'Allerta Stencil',monospace;font-size:24px;letter-spacing:.05em;color:#FF4058;text-align:center;text-shadow:0 0 8px #FF405888,2px 2px 0 #07060F}
+.dl-brief-vs{display:flex;align-items:center;justify-content:center;gap:12px;position:relative}
+.dl-brief-who{display:flex;flex-direction:column;align-items:center;gap:2px;font-family:'Allerta Stencil',monospace;font-size:11px;letter-spacing:.12em;color:#9FB3AE}
+.bf-frame{box-sizing:border-box;width:104px;height:100px;display:flex;align-items:center;justify-content:center;border:14px solid transparent;border-image:url(assets/ui/parts/portrait_frame.png) 14 fill / 14px stretch;image-rendering:pixelated}
 .dl-brief-hero{width:84px;height:84px;background-repeat:no-repeat;image-rendering:pixelated;animation:dl-brief-bob 2.4s ease-in-out infinite}
 @keyframes dl-brief-bob{50%{transform:translateY(-4px)}}
-.dl-brief-x{font-family:'Allerta Stencil',monospace;font-size:16px;color:${INK.red}}
-.dl-brief-unknown{width:84px;height:84px;display:flex;align-items:center;justify-content:center;font-size:48px;background:#3A3550;color:#C9C3D6;border:2px solid #2A2340;box-shadow:2px 3px 0 #07060F55}
-.bf-classified{position:absolute;right:6px;top:4px;padding:1px 6px;border:3px solid ${INK.red};color:${INK.red};font-family:'Allerta Stencil',monospace;font-size:13px;letter-spacing:.08em;transform:rotate(12deg);opacity:.85;animation:bf-stamp .2s .3s ease-out both}
+.dl-brief-x{font-family:'Allerta Stencil',monospace;font-size:18px;color:#FF4058}
+.dl-brief-unknown{width:72px;height:72px;display:flex;align-items:center;justify-content:center;font-family:'Allerta Stencil',monospace;font-size:44px;color:#F4C542}
+.bf-classified{position:absolute;right:0;top:-2px;padding:1px 6px;border:3px solid #FF4058;color:#FF4058;font-family:'Allerta Stencil',monospace;font-size:13px;letter-spacing:.08em;transform:rotate(12deg);opacity:.9;animation:bf-stamp .2s .3s ease-out both}
 @keyframes bf-stamp{from{transform:rotate(12deg) scale(1.8);opacity:0}}
-.dl-brief-tiles{display:flex;flex-direction:column;align-items:center;gap:5px}
+.dl-brief-tiles{display:flex;flex-direction:column;align-items:center;gap:4px}
 .dl-brief-tiles div{display:flex;gap:8px}
-.dl-brief-tiles i{font-style:normal;width:58px;padding:2px 0;text-align:center;font-size:16px;border:2px dashed #6B6480;color:#6B6480}
-.dl-brief-tiles span{font-size:12px;color:#6B6480}
-.dl-brief-reels{display:flex;align-items:center;justify-content:center;gap:6px;font-size:11px;letter-spacing:.12em;color:#6B6480}
-.dl-brief-pip{width:12px;height:12px;border:2px solid #2A2340}
+.dl-brief-tiles i{font-style:normal;width:58px;padding:1px 0;text-align:center;font-size:18px;border:2px dashed #5E7A74;color:#9FB3AE}
+.dl-brief-tiles span{font-size:15px;color:#9FB3AE}
+.dl-brief-reels{display:flex;align-items:center;justify-content:center;gap:6px;font-family:'Allerta Stencil',monospace;font-size:11px;letter-spacing:.12em;color:#9FB3AE}
+.dl-brief-pip{width:12px;height:12px;border:2px solid #07060F}
 .dl-brief-pip.common{background:${PALETTE.loot.common}}.dl-brief-pip.rare{background:${PALETTE.loot.rare}}
 .dl-brief-pip.prismatic{background:${PALETTE.loot.prismatic}}.dl-brief-pip.mythic{background:${PALETTE.loot.mythic}}
-.dl-brief-gun{position:relative;display:flex;align-items:center;gap:10px;padding:8px 10px;background:${PAPER.tag};border:0;box-shadow:2px 3px 0 #07060F55;transform:rotate(-1.5deg);text-align:left}
-.dl-brief-gun::before{content:"";position:absolute;left:50%;top:-5px;width:10px;height:10px;border-radius:50%;background:${INK.red};box-shadow:1px 2px 0 #07060F66}
+.dl-brief-gun{position:relative;display:flex;align-items:center;gap:10px;padding:2px 4px;border:14px solid transparent;border-image:url(assets/ui/parts/gun_card.png) 16 fill / 14px stretch;image-rendering:pixelated;text-align:left}
 .dl-brief-gun img,.dl-brief-gun-icon{height:36px;image-rendering:pixelated}
 .dl-brief-gun-icon{background-repeat:no-repeat;background-position:0 0;flex-shrink:0}
-.dl-brief-gun b{display:block;font-family:'Allerta Stencil',monospace;font-size:16px;color:#2A2340}
-.dl-brief-gun span{font-size:12px;color:#4A4360}
-.bf-board{border:1.5px solid #2A2340;padding:5px 8px;font-size:12px;line-height:1.35}
+.dl-brief-gun b{display:block;font-family:'Allerta Stencil',monospace;font-size:16px;color:#F4F1E8}
+.dl-brief-gun span{font-size:16px;color:#9FE8E0}
+.bf-board{padding:2px 6px;border:10px solid transparent;border-image:url(assets/ui/parts/lcd.png) 10 fill / 10px stretch;image-rendering:pixelated;font-size:17px;line-height:1.05;color:#1C2A10}
+.bf-board .bf-lbl{color:#2C3A1C}
 .bf-board .bf-row{display:flex;justify-content:space-between}
-.bf-streak{font-family:'Gochi Hand',cursive;font-size:18px;color:${INK.green};transform:rotate(-2deg)}
-.bf-alt{align-self:center;min-height:44px;padding:0 16px;background:transparent;border:2px dashed #6B6480;color:#4A4360;font-family:'Special Elite',monospace;font-size:14px;cursor:pointer}
-.bf-go{margin-top:auto;min-height:52px;border:0;background:${INK.red};color:#F4F1E8;font-family:'Allerta Stencil',monospace;font-size:20px;letter-spacing:.12em;box-shadow:2px 4px 0 #07060F80;cursor:pointer}
-.bf-go:active{transform:translate(1px,2px);box-shadow:1px 1px 0 #07060F80}
+.bf-streak{font-family:'Gochi Hand',cursive;font-size:19px;color:#5FE08A;transform:rotate(-2deg);text-align:center}
+.bf-alt{align-self:center;min-height:40px;padding:0 18px;border:10px solid transparent;border-image:url(assets/ui/parts/file_btn_up.png) 10 fill / 10px stretch;image-rendering:pixelated;background:transparent;color:#E8FFFA;font-family:'Allerta Stencil',monospace;font-size:14px;letter-spacing:.08em;cursor:pointer;text-shadow:1px 1px 0 #07060F}
+.bf-alt:active{border-image-source:url(assets/ui/parts/file_btn_down.png)}
+.bf-go{border:0;padding:0 0 4px;background:url(assets/ui/parts/dive_bar_up.png) center/315px 96px no-repeat;image-rendering:pixelated;color:#FFE8EC;font-family:'Allerta Stencil',monospace;font-size:24px;letter-spacing:.16em;text-shadow:2px 2px 0 #5A0F1F;cursor:pointer}
+.bf-go:active{background-image:url(assets/ui/parts/dive_bar_down.png);padding-top:4px}
 @media (prefers-reduced-motion: reduce){.bf-in,.bf-classified,.dl-brief-hero{animation:none}}`;
 
 // The range guns state their real range numbers (cycle 2: shots.js rangeMult).
@@ -119,9 +120,9 @@ export function showBriefing(root, day, onDive, { firstDive = false, streakDays 
     (document.head || root).appendChild(s);
   }
   const strain = bossForDay(day.key);
-  const scene = createScene(root, { art: "ui/scenes/desk.png", label: "Specimen dossier" });
+  const scene = createScene(root, { art: "ui/scenes/dossier.png", label: "Specimen dossier" });
   const sheet = h("div", "bf-sheet bf-in");
-  scene.place(sheet, { x: 28, y: 58, w: 334, h: 760, rot: -0.6 });
+  scene.place(sheet, { x: 26, y: 86, w: 338, h: 576 }); // the dark board's face (ui/scenes/dossier.png, Gemini 2026-11-11)
   const head = h("div");
   head.append(h("div", "bf-lbl", "STATION 4 · SPECIMEN DOSSIER"), h("div", "bf-dive", `DIVE #${diveNumber(day.key)}`));
   const tiles = h("div", "dl-brief-tiles"), row = h("div");
@@ -131,7 +132,8 @@ export function showBriefing(root, day, onDive, { firstDive = false, streakDays 
   let done = false;
   btn.addEventListener("click", () => { if (done) return; done = true; onDive(); });
   const vs = h("div", "dl-brief-vs"), who = (el, label) => { const w = h("div", "dl-brief-who"); w.append(el, h("div", "", label)); return w; };
-  vs.append(who(heroFrame(day.weapon), "DIVER"), h("div", "dl-brief-x", "VS"), who(unknownBox(), "STRAIN"), h("div", "bf-classified", "CLASSIFIED"));
+  const framed = (el) => { const f = h("div", "bf-frame"); f.appendChild(el); return f; };
+  vs.append(who(framed(heroFrame(day.weapon)), "DIVER"), h("div", "dl-brief-x", "VS"), who(framed(unknownBox()), "STRAIN"), h("div", "bf-classified", "CLASSIFIED"));
   // Today's reel rarities, one pip per between-floor reel (League Arena shows the round's rarity up front). Rarity only, never items.
   const reels = h("div", "dl-brief-reels");
   reels.appendChild(h("span", "", "REELS"));
@@ -162,10 +164,7 @@ export function showBriefing(root, day, onDive, { firstDive = false, streakDays 
     claim.addEventListener("click", () => onClaim(() => claim.remove()));
     sheet.appendChild(claim);
   }
-  sheet.appendChild(btn);
-  const clip = h("div");
-  clip.style.cssText = "pointer-events:none;background:url(assets/ui/scenes/desk_top.png) 0 0/390px 844px no-repeat;image-rendering:pixelated";
-  scene.place(clip, { x: 0, y: 0, w: 390, h: 844 });
+  scene.place(btn, { x: 38, y: 709, w: 315, h: 96 }); // the red bar in the plate's socket
   onOpen?.();
   return { destroy: () => scene.destroy() };
 }
