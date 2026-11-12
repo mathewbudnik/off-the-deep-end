@@ -1060,7 +1060,7 @@
     },
     "icons/icon_mini-me-maker.png": {
       "file": "icons/icon_mini-me-maker.png",
-      "name": "Mini-Me Maker Icon",
+      "name": "Mini-Me Maker Icon (damage drone)",
       "frameW": 32,
       "frameH": 32,
       "frames": 1,
@@ -2306,7 +2306,7 @@
     },
     "hero/hero_drone_companion.png": {
       "file": "hero/hero_drone_companion.png",
-      "name": "Mini-Me Security Drone Helper",
+      "name": "Mini-Me damage drone (Gemini 2026-11-11)",
       "frameW": 32,
       "frameH": 32,
       "frames": 4,
@@ -9956,6 +9956,82 @@
       "frameW": 233,
       "frameH": 130,
       "frames": 1
+    },
+    "hero/healer_drone.png": {
+      "file": "hero/healer_drone.png",
+      "name": "Healer Drone (hovering)",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        12,
+        12
+      ]
+    },
+    "icons/icon_healer-drone.png": {
+      "file": "icons/icon_healer-drone.png",
+      "name": "Healer Drone Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "fx/drone_shield.png": {
+      "file": "fx/drone_shield.png",
+      "name": "Healer Drone: shield boon",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 5,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        24,
+        24
+      ]
+    },
+    "fx/drone_heart.png": {
+      "file": "fx/drone_heart.png",
+      "name": "Healer Drone: heart boon",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 5,
+      "fps": 10,
+      "loop": false,
+      "anchor": [
+        24,
+        24
+      ]
+    },
+    "fx/drone_rally.png": {
+      "file": "fx/drone_rally.png",
+      "name": "Healer Drone: fire-rate boon",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 5,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        24,
+        24
+      ]
+    },
+    "fx/drone_fury.png": {
+      "file": "fx/drone_fury.png",
+      "name": "Healer Drone: damage boon",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 5,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        24,
+        24
+      ]
     }
   },
   "hero/diver_side_idle": {
