@@ -5,7 +5,7 @@ import { AUGMENTS } from "../src/augments.js";
 import { FINAL_TIER } from "../src/waves.js";
 import { dayKey } from "../src/rng.js";
 
-const ENDLESS_CAP = 600; // a god build must die in endless before this many endless seconds
+const ENDLESS_CAP = 900; // a god build must die in endless before this many endless seconds (Mathew 2026-11-11: past 600 s is fine as items are added; the Healer Drone build reached 617 s)
 // 90 days x 6 seeds = 540 runs per strategy (was 3 seeds, 270 runs, and before that 90: 2026-11-05, main measured 28% synergy and 10 items
 // on seeds 1-3 but 32% and 11 on 900 other runs, so the bounds passed by luck. 540 halves the standard error of the 270-run sample).
 const DAYS = 90, SEEDS = [1, 2, 3, 4, 5, 6], DT = 1 / 20;
@@ -68,7 +68,7 @@ test("no augment build is close to maxed", () => {
   }
 });
 
-test("endless still ends: a god build dies before 600 s of endless", () => {
+test("endless still ends: a god build dies before 900 s of endless", () => {
   const owned = new Map(AUGMENTS.filter((a) => a.tier === "mythic").map((a) => [a.id, 3]));
   for (let d = 1; d <= 10; d++) {
     const r = simulateRun(keyOf(d), "synergy", 1, { owned, dt: DT });
