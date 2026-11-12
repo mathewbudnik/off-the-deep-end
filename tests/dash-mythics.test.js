@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createWorld, spawnEnemy, refreshStats, update, RECALL_TIME } from "../src/world.js";
-import { getAugment } from "../src/augments.js";
-import { onDashThrough } from "../src/combat.js";
+import { getAugment, hookAt } from "../src/augments.js";
+import { onDashThrough, RUSH_RAMP } from "../src/combat.js";
 import { createBoss, bossForDay } from "../src/bosses.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
@@ -34,22 +34,28 @@ test("bloodrush: a dash kill refreshes the dash; a dash with no kill doesn't", (
   assert.ok(w.dashT > 0, "no kill, no refresh");
 });
 
-test("bloodrush: at most `chain` refreshes in a row, then the normal cooldown", () => {
+test("bloodrush: at most `chain` refreshes in a row (4/6/8 by level), then the normal cooldown", () => {
+  assert.deepEqual([1, 2, 3].map((l) => hookAt(RUSH, l).chain), [4, 6, 8]); // item pass I3 (was 5 at every level)
   const w = quiet(new Map([["bloodrush", 3]]));
-  for (let i = 0; i < RUSH.chain + 1; i++) { victim(w); dash(w); }
-  assert.equal(w.rushChain, RUSH.chain);
+  const chain = hookAt(RUSH, 3).chain;
+  for (let i = 0; i < chain + 1; i++) { victim(w); dash(w); }
+  assert.equal(w.rushChain, chain);
   assert.ok(w.dashT > 0, "the chain ran out");
 });
 
-test("bloodrush: cutting a boss ends the chain", () => {
+test("bloodrush: cutting a boss refreshes the dash once per chain (item pass I3: it used to end the chain)", () => {
   const w = quiet(new Map([["bloodrush", 3]]));
   victim(w); dash(w);
   assert.equal(w.rushChain, 1);
   w.rushChain = 1;
   const boss = Object.assign(spawnEnemy(w, "swarmer", 1, 1), { x: w.player.x + 40, y: w.player.y, hp: 1e9, maxHp: 1e9, speedMult: 0 });
   boss.boss = createBoss(bossForDay("2026-10-24"), 1);
+  w.rushReady = false;
   onDashThrough(w, boss);
-  assert.equal(w.rushChain, RUSH.chain, "no refresh left in this chain");
+  assert.ok(w.rushReady && w.rushChain === 2, "the first boss cut refreshes");
+  w.rushReady = false;
+  onDashThrough(w, boss);
+  assert.ok(!w.rushReady && w.rushChain === 2, "only once per chain");
 });
 
 test("bloodrush: a dash aimed near a foe bends toward it", () => {
@@ -115,4 +121,15 @@ test("rift compounds with bloodrush: a rewind cut kill refreshes bloodrush chain
   assert.ok(victimFoe.dead, "victim died from rewind cut");
   assert.ok(w.rushReady, "bloodrush was refreshed by the rewind cut kill");
   assert.equal(w.rushChain, 1, "rushChain incremented");
+});
+
+test("bloodrush: each link already in the chain cuts RUSH_RAMP harder", () => {
+  const cut = (chain) => {
+    const w = quiet(new Map([["bloodrush", 1]]));
+    Object.assign(w, { rushing: chain > 0, rushChain: chain });
+    const e = victim(w); e.hp = e.maxHp = 1e6;
+    onDashThrough(w, e);
+    return 1e6 - e.hp;
+  };
+  assert.ok(Math.abs(cut(2) / cut(0) - (1 + 2 * RUSH_RAMP)) < 1e-9);
 });

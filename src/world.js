@@ -35,7 +35,7 @@
 import { ELEMENTS } from "./elements.js";
 import { rngFor } from "./rng.js";
 import { buildStats, getAugment, dashCharges } from "./augments.js";
-import { onDash, onDashThrough, onDashTrailStep, onRecallArrival, onDashEnd, dashesThrough, resolveHit, applyDamage, tickEffects, tickPassives, steadyShot, mythicFx, fireLance, tickBeam } from "./combat.js";
+import { onDash, onDashThrough, onDashTrailStep, onRecallArrival, onDashEnd, RUSH_REACH, dashesThrough, resolveHit, applyDamage, tickEffects, tickPassives, steadyShot, mythicFx, fireLance, tickBeam } from "./combat.js";
 import { BASE_SHOT, WEAPONS, composeShotSpec, splitShotSpec, rangeMult } from "./shots.js";
 import { PROP_DEFS, propSchedule } from "./props.js";
 import { podOffers, rewardOffers } from "./offers.js";
@@ -382,7 +382,8 @@ function movePlayer(world, dt, input) {
   if (input.dash && !world.prevDash && (world.dashT <= 0 || world.dashBank > 0)) {
     const rushed = world.rushReady && world.t <= world.rushUntil; // Bloodrush: a refreshed dash keeps the chain going, with only its own i-frames
     world.rushReady = false;
-    if (!rushed) world.rushChain = 0;
+    if (!rushed) { world.rushChain = 0; world.rushBossUsed = false; }
+    world.rushing = rushed; // drawing reads it: the blade line and afterimages of a rush
     const rift = world.rift && world.t < world.rift.until && world.rift.path.length > 1 ? world.rift : null; // Rewind Rift: this dash is the recall
     if (world.dashT <= 0) world.dashT = stats.dashCd; else world.dashBank--; // the main dash first, then a banked one
     world.dashLeft = rift ? RECALL_TIME : DASH_TIME;
@@ -409,7 +410,7 @@ function movePlayer(world, dt, input) {
   recordRift(world);
   if (bursting) {
     if (world.dashHits) { // each foe the dash passes through, once per dash (swept: a dash covers ~22 units per bot step)
-      const reach = PLAYER_HURT + (world.recall ? RIFT_REACH : 0);
+      const reach = PLAYER_HURT + (world.recall ? RIFT_REACH : 0) + (world.owned.has("bloodrush") ? RUSH_REACH : 0);
       for (const e of world.enemies) {
         if (!alive(e) || world.dashHits.has(e.id) || segDist(e, ox, oy, p.x, p.y) > reach + (e.radius || 0)) continue;
         world.dashHits.add(e.id);

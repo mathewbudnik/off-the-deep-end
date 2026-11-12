@@ -147,7 +147,11 @@ export const AUGMENTS = [
   { ...dash("shadow-legion", "Shadow Legion", "mythic", "🌑", "Dashing summons three shadow clones", { effect: "clones", n: 3, dur: 6 }), dashCdLevels: DASH_CD_LEVELS },
   // Katana Zero / Hyper Light Drifter chain dash (Mathew 2026-11-07): the dash cuts each foe it passes for dmgMult x damage; a dash kill
   // refreshes the dash (chain in a row, then the normal cooldown); a dash aimed near a foe within snap bends toward it. A boss ends the chain.
-  { ...dash("bloodrush", "Bloodrush", "mythic", "BR", "Dash kills refresh your dash", { effect: "bloodrush", dmgMult: 3, chain: 5, snap: 90 }), dashCdLevels: DASH_CD_LEVELS },
+  // Item pass I3 (Mathew 2026-11-11: "still quite weak... make the dash pop"): the chain runs 4/6/8 links by level (was 5 at every level),
+  // the snap reaches 130 (was 90), the cut keeps the level factor's 3/4.8/6.6 (x4/6/8 let the all-mythic god build outlast endless),
+  // and each link already in the chain adds RUSH_RAMP to the cut (Katana Zero's momentum: the run of kills is the payoff).
+  { ...dash("bloodrush", "Bloodrush", "mythic", "BR", "Dash kills refresh your dash", { effect: "bloodrush", dmgMult: 3, chain: 4, snap: 130,
+    levels: [{ dmgMult: 3, chain: 4 }, { dmgMult: 4.8, chain: 6 }, { dmgMult: 6.6, chain: 8 }] }), dashCdLevels: DASH_CD_LEVELS },
   // Fight For Your Life (Borderlands; Mathew 2026-11-07): a save card. world.js turns a killing blow into frenzy.dur s at 1 heart, unhurt,
   // with frenzy.mods and +1 heart every frenzy.regenEvery s. One save per run per level. regenEvery 1 -> 2 (item pass I2b): it refilled
   // the whole bar and measured 8.14 mean tier, far above every other card (next 6.6).

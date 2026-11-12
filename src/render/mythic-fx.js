@@ -33,8 +33,19 @@ export const SHOTS = {
   "fx/midas_coin": { life: 0.6, ph: (ctx, s, u) => { ctx.globalAlpha = 1 - u; ctx.fillStyle = GOLD; const w = 2.5 * Math.abs(Math.cos(u * 12)); ctx.fillRect(s.x - w / 2, s.y - 2, Math.max(0.5, w), 4); } },
   "fx/clone_rise": { life: 0.4, ph: (ctx, s, u) => { ctx.globalAlpha = 0.8; ctx.fillStyle = VOID; ctx.beginPath(); ctx.ellipse(s.x, s.y + 6, 12 * u, 4 * u, 0, 0, TAU); ctx.fill(); } },
   "fx/clone_fade": { life: 0.5, ph: (ctx, s, u) => { for (let i = 0; i < 3; i++) disc(ctx, s.x + (i - 1) * 6, s.y - 4 - 14 * u - i * 3, 4 * (1 - u) + 1, SMOKE, 0.7 * (1 - u)); } },
-  "fx/rush_slash": { life: 0.2, ph: (ctx, s, u) => { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate((s.angle ?? 0) + Math.PI / 2); ctx.globalAlpha = 1 - u; ctx.strokeStyle = RED; ctx.lineWidth = 3 * (1 - u) + 1; ctx.beginPath(); ctx.arc(0, 6, 14, -Math.PI * 0.85, -Math.PI * 0.15); ctx.stroke(); ctx.restore(); } },
-  "fx/rush_refresh": { life: 0.25, ph: (ctx, s, u) => { ring(ctx, s.x, s.y - 4, 12 + 22 * u, RED, 3, 1 - u); for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + 0.4; disc(ctx, s.x + Math.cos(a) * 26 * u, s.y - 4 + Math.sin(a) * 26 * u, 1.5, RED, 1 - u); } } },
+  // Item pass I3 (Mathew 2026-11-11: "hard to see"): the cut is a 40 px X, white core on a red edge, that snaps open and fades;
+  // the slash and refresh sprites draw at 2x.
+  "fx/rush_cut": { life: 0.28, ph: (ctx, s, u) => {
+    const k = Math.min(1, u * 5), L = 22 * k, a = s.angle ?? 0;
+    ctx.translate(s.x, s.y); ctx.rotate(a); ctx.lineCap = "round";
+    for (const [w, c, al] of [[9, RED, 0.55], [3.5, "#FFFFFF", 1]]) {
+      ctx.globalAlpha = al * (1 - u); ctx.strokeStyle = c; ctx.lineWidth = w * (1 - u * 0.5);
+      ctx.beginPath(); ctx.moveTo(-L, -L * 0.55); ctx.lineTo(L, L * 0.55); ctx.moveTo(-L, L * 0.55); ctx.lineTo(L, -L * 0.55); ctx.stroke();
+    }
+    for (let i = 0; i < 5; i++) { const b = (i / 5) * TAU + 0.3, r = 10 + 26 * u; disc(ctx, Math.cos(b) * r, Math.sin(b) * r, 2.2 * (1 - u), RED, 1 - u); }
+  } },
+  "fx/rush_slash": { life: 0.2, x2: true, ph: (ctx, s, u) => { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate((s.angle ?? 0) + Math.PI / 2); ctx.globalAlpha = 1 - u; ctx.strokeStyle = RED; ctx.lineWidth = 3 * (1 - u) + 1; ctx.beginPath(); ctx.arc(0, 6, 14, -Math.PI * 0.85, -Math.PI * 0.15); ctx.stroke(); ctx.restore(); } },
+  "fx/rush_refresh": { life: 0.25, x2: true, ph: (ctx, s, u) => { ring(ctx, s.x, s.y - 4, 12 + 22 * u, RED, 3, 1 - u); for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + 0.4; disc(ctx, s.x + Math.cos(a) * 26 * u, s.y - 4 + Math.sin(a) * 26 * u, 1.5, RED, 1 - u); } } },
   "fx/rift_open": { life: 0.5, x2: true, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 28 * u, AMBER, 3.5, 1 - u * 0.4); disc(ctx, s.x, s.y, 14 * (1 - u), AMBER, 0.5 * (1 - u)); } },
   "fx/recall_arrive": { life: 0.5, x2: true, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 36 * (1 - u) + 4, AMBER, 4, 1 - u * 0.5); disc(ctx, s.x, s.y, 16 * u, AMBER, 0.7 * (1 - u)); } },
   "fx/sniper_impact": { life: 0.22, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 7 * (1 - u), "#F2F7F0", 0.9 * (1 - u)); ring(ctx, s.x, s.y, 4 + 14 * u, "#F2F7F0", 2, 1 - u); } }, // the bolt sniper's round landing (weapon, not mythic)

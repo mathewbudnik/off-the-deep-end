@@ -78,7 +78,7 @@ The verb stays: **a dash that kills refreshes the dash**. What changes is how lo
   - A refreshed dash may be used within 1.6 s (was 1.0).
   - The snap that bends a dash toward a foe reaches 130 (was 90).
   - The cut reaches 10 units wider.
-- **Chain length.** A rush dash, meaning one that a kill refreshed, is 35% longer, and the chain allows 4, then 6, then 8 links by level (was a flat 5).
+- **Chain length.** The chain allows 4, then 6, then 8 links by level (was a flat 5).
 - **Bosses.** Cutting a boss no longer ends the chain. It refreshes the dash once per chain, so the card is not dead on a boss floor.
 - **Readable aim.** While a refreshed dash is ready, the foe the next dash would bend toward wears a red reticle, so you know where it will go (Katana Zero and Hotline Miami both mark the next target).
 
@@ -123,3 +123,23 @@ Fizzy Legs and Barnacle Boots were raised a second time: Fizzy's recharge cut is
 - **Rage Juice** (common). Mathew: "a flat 20% feels like a non-item." Now losing a heart enrages you for 3 s: +20/30/40% damage, fire rate and speed by level, with the fury aura on the diver while it runs. It is a risk card, not a percentage (Risk of Rain 2's Red Whip turned around; Hades' Privileged Status). Measured 5.94 at level 2, against 5.04 as a flat damage card.
 - **Battle Scars** (new rare). Mathew: "taking damage lets you scale crit... play risky and get a reward." Each heart lost this run adds +3% crit and +10% crit damage for good, up to 10 hearts, scaled by the level factor. After Slay the Spire's Rupture (lose HP, gain Strength) and The Binding of Isaac's Bloody Lust. Measured 4.94 at level 2 (Lucky Tooth 4.88).
 - **Immortal Meat Pact** regrows one heart every 2 s (it was every 1 s). Adding a card reshuffles every offer sequence, which pushed the synergy clear rate to 0.361, over the 0.35 bound; the synergy bot almost never picks Battle Scars, so its numbers were not the cause. Pact was the real outlier: 8.14 mean tier, against 6.6 for the next card, because its frenzy refilled the whole bar. With the slower regrow the synergy clear rate is 0.348, inside the bound. **The bound is unchanged.**
+
+## 10. Bloodrush as built (I3)
+
+- **Mechanics:**
+  - Window 1.6 s, snap 130, cut reach +10.
+  - A 35% longer refreshed dash was tried and dropped: with it, the all-mythic god build outlasted endless (625 s against the 600 s cap).
+  - The chain allows 4/6/8 links by level.
+  - Cutting a boss refreshes the dash once per chain.
+  - The cut stays ×3/4.8/6.6 by level, and each link already in the chain adds 25% (Katana Zero's momentum).
+- **Look:**
+  - the blade line, with a white core on a red glow, fading from the tail;
+  - 4 red afterimages;
+  - a 40 px X on each cut, plus the slash and refresh sprites at 2×;
+  - a ring around the diver while a refreshed dash is ready, drawn outside it;
+  - the next link's count (×2, ×3 …) above the diver;
+  - a red reticle on the nearest foe within snap reach.
+- **Removed:** the old `fx/rush_trail` sprite. It read as a red blob over the diver.
+- **Captures:** `captures/itempass/rush-*.png`, drawn by the game's own draw code from a staged chain.
+- **Measured:** about 5.9 mean tier with aimed dashes (was 5.82); Shadow Legion is 8.8. The bot's dash timing, not the cut damage, limits it: raising the cut from ×3 to ×4 barely moved it, and ×4/6/8 broke the endless bound, so the cut stays ×3/4.8/6.6. **Bloodrush's power is left to the playtest.** If it is still weak in hand, the next lever is gun fire rate during a chain.
+- **Not built:** the cut's pitch rising per link (sound).

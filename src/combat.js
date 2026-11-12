@@ -511,7 +511,9 @@ export const TRAIL_BURN = 0.15; // a fire-trail zone also burns what it touches,
 // True when the build owns an item that rewards dashing through foes (the effects onDashThrough handles): world.js lengthens its i-frames.
 export const dashesThrough = (owned) => hooksOf(owned, "onDash").some(({ h }) => ["dashRupture", "shockwave", "trail", "rift", "bloodrush"].includes(h.effect));
 // Bloodrush: a dash aimed within this cosine of a foe bends toward it; a refreshed dash must be used within RUSH_WINDOW s.
-export const RUSH_SNAP_COS = M.cos(0.6), RUSH_WINDOW = 1.0;
+// Item pass I3: the window 1.0 -> 1.6 s; the cut reaches RUSH_REACH wider; each link already in the chain cuts RUSH_RAMP harder. (A 35% longer
+// rush dash was tried and dropped: it let the all-mythic god build outlast endless.)
+export const RUSH_SNAP_COS = M.cos(0.6), RUSH_WINDOW = 1.6, RUSH_REACH = 10, RUSH_RAMP = 0.25;
 export const RUSH_COLOUR = "#FF2D55", RIFT_COLOUR = "#FFB36B";
 // The dash passed through `e` (world.js calls this once per foe per dash).
 export function onDashThrough(world, e) {
@@ -535,9 +537,11 @@ export function onDashThrough(world, e) {
     } else if (h.effect === "bloodrush") {
       const [mx, my] = world.moveFacing || [0, -1];
       mythicFx(world, "fx/rush_slash", e.x, e.y, { angle: M.atan2(my, mx) });
-      const dmg = applyDamage(world, e, stats.damage * h.dmgMult * f * (e.boss ? DASH_THROUGH_SCALE : 1), { source: "augment", dash: true, element: elementOf(id), bossDashMult: 2.5 });
+      mythicFx(world, "fx/rush_cut", e.x, e.y, { angle: M.atan2(my, mx) }); // item pass I3: a big code-drawn X over the small slash sprite
+      const ramp = 1 + RUSH_RAMP * (world.rushing ? world.rushChain ?? 0 : 0); // each link already cut adds RUSH_RAMP (item pass I3)
+      const dmg = applyDamage(world, e, stats.damage * h.dmgMult * ramp * f * (e.boss ? DASH_THROUGH_SCALE : 1), { source: "augment", dash: true, element: elementOf(id), bossDashMult: 2.5 });
       if (dmg && (e.hp <= 0 || e.dead)) killedByDash = true;
-      if (e.boss) world.rushChain = h.chain; // a boss ends the chain
+      if (e.boss && !world.rushBossUsed) { world.rushBossUsed = true; killedByDash = true; } // a boss cut refreshes once per chain (item pass I3; it used to end the chain)
     } else if (h.effect === "trail") {
       applyBurn(e, perDamage(world, 15 * f * (isRecall ? 1.5 : 1)), 2.5, { source: "augment", element: ELEMENTS.PLASMA, colour: "#FF6B35" });
       if (e.boss) applyDamage(world, e, stats.damage * 2.5 * f * DASH_THROUGH_SCALE, { source: "augment", dash: true, element: ELEMENTS.PLASMA, bossDashMult: 2.0 });
@@ -550,7 +554,7 @@ export function onDashThrough(world, e) {
   }
   // Any dash cut kill (rift, rush, rupture) refreshes Bloodrush:
   if (killedByDash && owned.has("bloodrush")) {
-    const br = getAugment("bloodrush")?.hooks?.[0];
+    const br = hookAt(getAugment("bloodrush").hooks[0], owned.get("bloodrush"));
     if (br && !world.rushReady && (world.rushChain ?? 0) < br.chain) {
       world.rushChain = (world.rushChain ?? 0) + 1;
       world.rushReady = true; world.rushUntil = world.t + RUSH_WINDOW; world.dashT = 0;
