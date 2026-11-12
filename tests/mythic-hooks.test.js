@@ -43,7 +43,7 @@ test("pact: trigger, a heal each second, then the end", () => {
   assert.ok(sheets(w).includes("fx/frenzy_trigger"));
   w.enemies = [];
   for (let i = 0; i < 6 / DT; i++) update(w, DT, idle);
-  assert.ok(sheets(w).filter((s) => s === "fx/frenzy_heal").length >= 3);
+  assert.ok(sheets(w).filter((s) => s === "fx/frenzy_heal").length >= 2); // one heart every 2 s (item pass I2b; was every 1 s)
   assert.ok(sheets(w).includes("fx/frenzy_end"));
 });
 

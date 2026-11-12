@@ -61,7 +61,7 @@ test("buildModel lists the build in pick order with each item's rule at its leve
   const rows = buildModel(new Map([["rage-juice", 2], ["beefcake-gland", 1]]));
   assert.deepEqual(rows.map((r) => [r.id, r.level, r.tier]), [["rage-juice", 2, "common"], ["beefcake-gland", 1, "common"]]);
   assert.equal(rows[0].name, "Rage Juice");
-  assert.match(rows[0].line, /35/, "level 2 Rage Juice reads its level-2 number");
+  assert.match(rows[0].line, /30%/, "level 2 Rage Juice reads its level-2 number");
   assert.deepEqual(buildModel(null), []);
   assert.deepEqual(buildModel(new Map([["no-such-item", 1]])), []);
 });

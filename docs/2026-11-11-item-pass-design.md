@@ -117,3 +117,9 @@ After each slice, the item-power script runs again. **The target:** every change
 | Rage Juice (for scale) | 5.04 | 5.58 | 6.10 |
 
 Fizzy Legs and Barnacle Boots were raised a second time: Fizzy's recharge cut is now 10/20/25%, and Barnacle's cut 2.5/3.5/4.5×. The kiting bot never dashes through foes on purpose, so it undervalues them. The aiming bot plays them more like a player would.
+
+## 9. Rage Juice and Battle Scars (I2b, I2c: Mathew's asks of 2026-11-11)
+
+- **Rage Juice** (common). Mathew: "a flat 20% feels like a non-item." Now losing a heart enrages you for 3 s: +20/30/40% damage, fire rate and speed by level, with the fury aura on the diver while it runs. It is a risk card, not a percentage (Risk of Rain 2's Red Whip turned around; Hades' Privileged Status). Measured 5.94 at level 2, against 5.04 as a flat damage card.
+- **Battle Scars** (new rare). Mathew: "taking damage lets you scale crit... play risky and get a reward." Each heart lost this run adds +3% crit and +10% crit damage for good, up to 10 hearts, scaled by the level factor. After Slay the Spire's Rupture (lose HP, gain Strength) and The Binding of Isaac's Bloody Lust. Measured 4.94 at level 2 (Lucky Tooth 4.88).
+- **Immortal Meat Pact** regrows one heart every 2 s (it was every 1 s). Adding a card reshuffles every offer sequence, which pushed the synergy clear rate to 0.361, over the 0.35 bound; the synergy bot almost never picks Battle Scars, so its numbers were not the cause. Pact was the real outlier: 8.14 mean tier, against 6.6 for the next card, because its frenzy refilled the whole bar. With the slower regrow the synergy clear rate is 0.348, inside the bound. **The bound is unchanged.**

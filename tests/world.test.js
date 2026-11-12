@@ -798,7 +798,7 @@ test("takePick validates the offer and level, raises owned, records picks and pi
 test("takePick refreshes stats", () => {
   const w = make(new Map());
   const before = w.stats.damage;
-  takePick(w, "draft", ["rage-juice"], "rage-juice");
+  takePick(w, "draft", ["bullet-hose-gland"], "bullet-hose-gland"); // a standing stat (Rage Juice only acts after a hit since item pass I2b)
   assert.notDeepEqual(w.stats, make(new Map()).stats);
   assert.equal(before, make(new Map()).stats.damage);
 });

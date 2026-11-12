@@ -3,7 +3,7 @@
 // The hero is drawn by hero.js (layered suit, or a mint circle without art);
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
 import { ARENA, SHIELD_ID, SHIELD_REGROW, FRENZY_COLOUR, RECALL_TIME, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS, bossStrain, BOSS_STRAFE } from "../world.js";
-import { lowHeartActive, baseStats, getAugment } from "../augments.js";
+import { lowHeartActive, rageActive, baseStats, getAugment } from "../augments.js";
 import { TENTACLE, AMALGAM, amalgamTune, bloomRect } from "../tentacles.js";
 import { WARDEN, wardenTune } from "../warden.js";
 import { LENS, lensTune } from "../lens.js";
@@ -2081,12 +2081,12 @@ export function drawEndlessBosses(ctx, world, layer) {
   ctx.restore();
 }
 
-// The low-heart fury aura: while Desperado Dose or Last Gasp Glory is active, the diver visibly burns. Placeholder: two
+// The fury aura: while Desperado Dose, Last Gasp Glory or Rage Juice's rage is active, the diver visibly burns. Placeholder: two
 // heart-red rings pulsing at 2 Hz (heart red, not danger yellow: it is the player's own buff). Art hook "vfx/fury".
 const FURY_SHEET = "vfx/fury";
 export function drawFury(ctx, world) {
   const p = world.player;
-  if (!lowHeartActive(world.owned, p.hp)) return;
+  if (!lowHeartActive(world.owned, p.hp) && !rageActive(world.owned, world.t - (world.lastHurtT ?? -Infinity))) return; // or Rage Juice's rage (item pass I2b)
   const sheet = getSheet("fx/fx_desperado_surge") || getSheet(FURY_SHEET);
   if (sheet) {
     const name = getSheet("fx/fx_desperado_surge") ? "fx/fx_desperado_surge" : FURY_SHEET;

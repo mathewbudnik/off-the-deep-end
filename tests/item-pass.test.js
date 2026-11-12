@@ -81,3 +81,27 @@ test("Midas: a gilded foe that dies shatters into shards at the nearest foes", (
   assert.equal(out.hp, 1e6);
   assert.ok(w.events.mythic.some((m) => m.sheet === "fx/midas_burst"), "the gold coins burst");
 });
+
+// I2b, I2c (Mathew 2026-11-11): Rage Juice is a rage after a hit; Battle Scars turns hearts lost into crit for the run.
+test("Rage Juice: for 3 s after a heart is lost the diver hits harder, fires faster and swims faster, then it fades", () => {
+  const w = quiet([["rage-juice", 2]]);
+  w.bonusMaxHp = 0;
+  const calm = { ...w.stats };
+  Object.assign(spawnEnemy(w, "swarmer", 1, 1), { x: w.player.x, y: w.player.y, speedMult: 0 });
+  for (let i = 0; i < 10 && w.heartsLost === 0; i++) update(w, DT, idle);
+  assert.ok(w.heartsLost > 0, "the bite landed");
+  w.enemies = [];
+  update(w, DT, idle);
+  assert.ok(Math.abs(w.stats.damage - calm.damage * 1.3) < 1e-9 && Math.abs(w.stats.speed - calm.speed * 1.3) < 1e-9, "L2: +30%");
+  for (let i = 0; i < 3 / DT + 2; i++) update(w, DT, idle);
+  assert.equal(w.stats.damage, calm.damage, "the rage fades after 3 s");
+});
+
+test("Battle Scars: every heart lost this run adds crit for good, up to its cap", () => {
+  const w = quiet([["battle-scars", 1]]);
+  const c0 = w.stats.crit, a = getAugment("battle-scars");
+  w.heartsLost = 2; update(w, DT, idle);
+  assert.ok(Math.abs(w.stats.crit - (c0 + 2 * a.mods.crit)) < 1e-9);
+  w.heartsLost = 99; update(w, DT, idle);
+  assert.ok(Math.abs(w.stats.crit - (c0 + a.cap * a.mods.crit)) < 1e-9, "capped");
+});

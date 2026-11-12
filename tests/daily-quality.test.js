@@ -20,8 +20,8 @@ test("S1: every boss layer wears the colour of the element that breaks it", () =
 });
 
 test("S2: a damage item reads in today's gun's damage per shot, per pellet on the shotgun", () => {
-  assert.deepEqual(gunLines("rage-juice", 1, "sniper"), ["Sniper: 46 → 55.2 dmg/shot"]);
-  assert.match(gunLines("rage-juice", 1, "shotgun")[0], /^Shotgun: 9\.5 → 11\.4 dmg\/pellet$/);
+  assert.deepEqual(gunLines("wrecking-skull", 1, "sniper"), ["Sniper: 46 → 69 dmg/shot"]); // retired stat cards: Rage Juice is a rage card now (item pass I2b)
+  assert.match(gunLines("wrecking-skull", 1, "shotgun")[0], /^Shotgun: 9\.5 → 14\.3 dmg\/pellet$/);
 });
 
 test("S2: fire rate reads as seconds per shot on a slow gun and shots per second on a fast one", () => {
@@ -35,11 +35,12 @@ test("S2: every gun line fits the dispensary card's 36 characters", () => {
 });
 
 test("S2: the gun line counts what is already owned and leads the stat block; non-stat items get none", () => {
-  const owned = new Map([["rage-juice", 1]]);
-  assert.deepEqual(gunLines("wrecking-skull", 1, "sniper", owned), ["Sniper: 55.2 → 78.2 dmg/shot"]);
+  const owned = new Map([["overcharged-spleen", 1]]); // +30%
+  assert.deepEqual(gunLines("wrecking-skull", 1, "sniper", owned), ["Sniper: 59.8 → 82.8 dmg/shot"]);
   assert.deepEqual(gunLines("needle-nose", 1, "sniper"), []);
-  assert.equal(statLines("rage-juice", 1, { gun: "sniper" })[0], "Sniper: 46 → 55.2 dmg/shot");
-  assert.deepEqual(statLines("rage-juice", 1), []); // no gun: unchanged
+  assert.deepEqual(gunLines("rage-juice", 1, "sniper"), [], "a rage card has no standing stat");
+  assert.equal(statLines("wrecking-skull", 1, { gun: "sniper" })[0], "Sniper: 46 → 69 dmg/shot");
+  assert.deepEqual(statLines("lucky-tooth", 1), []); // no gun: unchanged (a kinetic stat card has no other lines)
 });
 
 test("S3: an element hit throws its signature once per foe per gap; kinetic and reduced effects throw none", () => {

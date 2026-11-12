@@ -8,7 +8,7 @@ const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} !~ ${b}`);
 test("library size and spread", () => {
   assert.deepEqual(TIERS, ["common", "rare", "prismatic", "mythic"]);
   const n = (f) => AUGMENTS.filter(f).length;
-  assert.equal(AUGMENTS.length, 51); // 31 items + 8 scaling (design 2026-11-01 §4.4) + 5 status items (V2) + Barnacle Boots (V2b) + Rewind Rift and Bloodrush (2026-11-07) + 4 movement items (2026-11-08)
+  assert.equal(AUGMENTS.length, 52); // + Battle Scars (item pass I2c, 2026-11-11); 31 items + 8 scaling (design 2026-11-01 §4.4) + 5 status items (V2) + Barnacle Boots (V2b) + Rewind Rift and Bloodrush (2026-11-07) + 4 movement items (2026-11-08)
   assert.ok(n((a) => a.tier === "common") >= 11);
   assert.ok(n((a) => a.tier === "rare") >= 12);
   assert.ok(n((a) => a.tier === "prismatic") >= 8);
@@ -28,10 +28,16 @@ test("lines are short and never mention another augment", () => {
 
 test("buildStats", () => {
   assert.deepEqual(buildStats(new Map(), 1, ctx0), baseStats());
-  const dmg = AUGMENTS.find((a) => a.kind === "stat" && a.stats.damagePct === 0.2 && Object.keys(a.stats).length === 1);
-  near(buildStats(new Map([[dmg.id, 1]]), 1, ctx0).damage, 12);
-  near(buildStats(new Map([[dmg.id, 2]]), 1, ctx0).damage, 13.5); // R1: exact levels +20/35/50%, no level factor
-  near(buildStats(new Map([[dmg.id, 3]]), 1, ctx0).damage, 15);
+  const skull = getAugment("wrecking-skull"); // retired, still readable: +50% x the level factor
+  near(buildStats(new Map([[skull.id, 1]]), 1, ctx0).damage, 15);
+  // Rage Juice (item pass I2b): +20/30/40% damage, fire rate and speed for 3 s after a heart is lost, nothing otherwise
+  const rage = (lvl, hurtAgo) => buildStats(new Map([["rage-juice", lvl]]), 1, { ...ctx0, hurtAgo });
+  assert.deepEqual(rage(1, Infinity), baseStats());
+  near(rage(1, 1).damage, 12); near(rage(2, 1).fireRate, 3.9); near(rage(3, 2.9).speed, 196);
+  near(rage(3, 3).damage, 10);
+  // Battle Scars (I2c): +3% crit and +0.1 crit damage per heart lost, up to 10 hearts, times the level factor
+  const scars = (lvl, heartsLost) => buildStats(new Map([["battle-scars", lvl]]), 1, { ...ctx0, heartsLost });
+  near(scars(1, 4).crit, 0.05 + 0.12); near(scars(1, 4).critMult, 2.4); near(scars(1, 40).crit, 0.05 + 0.3); near(scars(3, 10).crit, 0.05 + 0.66);
   const kill = AUGMENTS.find((a) => a.kind === "scaling" && a.per === "kill" && a.mods.damagePct === 0.01);
   near(buildStats(new Map([[kill.id, 1]]), 1, { ...ctx0, kills: 50 }).damage, 15);
 });

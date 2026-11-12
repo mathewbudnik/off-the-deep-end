@@ -32,8 +32,12 @@ export const AUGMENT_COPY = {
     flavor: "The containment rating has been lowered to hopeful.",
   },
   "rage-juice": {
-    headline: "Deal More Hit Damage",
+    headline: "Getting Hit Enrages You",
     flavor: "The sample has dented its measuring cup.",
+  },
+  "battle-scars": {
+    headline: "Lost Hearts Sharpen Crits",
+    flavor: "Each new scar has been logged as a calibration mark.",
   },
   "beefcake-gland": {
     headline: "Bubble Blocks One Hit",
@@ -268,7 +272,7 @@ const HOOK_FORMAT = {
   orbit: (h) => [`${h.n} barnacles circle you, hitting for `, pctOf((f) => h.dmgMult * f), " damage"],
   steady: (h) => [`Stand still ${h.still}s: `, pctOf((f) => h.dmgMult * f), " dart damage, and a beam hits all foes on it for ", pctOf((f) => h.beam * f), " of gun DPS"],
 };
-const PER_UNIT = { kill: ["kill", "kills"], tier: ["tier survived", "tiers"], level: ["level", "levels"] };
+const PER_UNIT = { kill: ["kill", "kills"], tier: ["tier survived", "tiers"], level: ["level", "levels"], hurt: ["heart lost", "hearts"] };
 
 // The card being formatted: a merged card (R1) states its numbers per level, so its tokens skip the level factor.
 let FACTOR = levelFactor;
@@ -281,10 +285,12 @@ function tokens(a) {
     const when = a.when === "hpFull" ? " at full health" : a.value === 1 ? " on your last heart" : ` at ${a.value} hearts or less`;
     return [...statTokens(a.mods), when];
   }
+  if (a.kind === "rage") return ["For ", num(() => a.dur, "s"), " after you lose a heart: +", // Rage Juice (item pass I2b)
+    num((lvl) => Math.round(a.modLevels[lvl - 1].damagePct * 100), "% damage, fire rate and speed")];
   if (a.kind === "shield") return ["A bubble blocks one hit of any size, then regrows after ", num((lvl) => SHIELD_REGROW[lvl - 1], "s")];
   if (a.kind === "lastStand") return ["Survive a killing blow: ", num(() => a.frenzy.dur, "s"), " unhurt, +",
     num(() => Math.round(a.frenzy.mods.damagePct * 100), "% damage"), ", +", num(() => Math.round(a.frenzy.mods.fireRatePct * 100), "% fire rate"),
-    ", +1 heart a second. ", num((lvl) => lvl, plural("save", "saves")), " per run, ", ...statTokens(a.stats)];
+    `, +1 heart every ${a.frenzy.regenEvery}s. `, num((lvl) => lvl, plural("save", "saves")), " per run, ", ...statTokens(a.stats)];
   if (a.kind === "scaling") return [...statTokens(a.mods), ` per ${PER_UNIT[a.per][0]} (up to ${a.cap} ${PER_UNIT[a.per][1]})`];
   const hooks = [...a.hooks.flatMap((h, i) => [i ? ", " : "", ...HOOK_FORMAT[h.effect](h)]),
     ...(a.dashCdLevels ? [{ v: (lvl) => round1(a.dashCdLevels[lvl - 1] * 100), unit: "% dash cooldown", prefix: ", -", hideAt: 0 }] : [])]; // item pass I2

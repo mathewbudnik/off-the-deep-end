@@ -27,6 +27,7 @@ const STAND_MUZZLE = { pistol: [56, 47], rifle: [56, 52], shotgun: [56, 50], sni
 // Art-spec 4.3 slot per augment.
 export const AUGMENT_SLOTS = {
   "rage-juice": "back",
+  "battle-scars": "aura", // item pass I2c
   "rusty-hook": "armR",
   "barnacle-boots": "legs",
   "toxic-drool": "helmet",

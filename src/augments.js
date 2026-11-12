@@ -9,6 +9,7 @@
 //   | conditional {when:"heartsAtMost"|"hpFull", value?, mods}   (heartsAtMost: ctx.hearts <= value; hpFull: every heart full)
 //   | scaling {per:"kill"|"tier"|"level", mods (per unit), cap (max units)}
 //   | shield (no stats: world.js gives the diver a bubble that absorbs one hit and regrows; Beefcake Gland)
+//   | rage {dur, modLevels[L]} (for dur s after a heart is lost; ctx.hurtAgo)   scaling per "hurt": hearts lost this run (ctx.heartsLost)
 //   | lastStand {frenzy:{dur, regenEvery, mods}} (world.js: a killing blow starts Fight For Your Life instead; ctx.frenzy adds mods)
 //
 // Hook effect vocabulary (for combat.js):
@@ -57,7 +58,11 @@ const DASH_CD_LEVELS = [0, 0.12, 0.12];
 
 export const AUGMENTS = [
   // ---- common ----
-  { ...stat("rage-juice", "Rage Juice", "common", "🧃", "+20% damage", { damagePct: 0.2 }), statLevels: [{ damagePct: 0.2 }, { damagePct: 0.35 }, { damagePct: 0.5 }] }, // absorbs Overcharged Spleen, Wrecking Skull: L3 is Skull's base +50%
+  // Item pass I2b (Mathew 2026-11-11: "a flat 20% feels like a non-item"): getting hit enrages you for dur s, +20/30/40% damage, fire rate
+  // and speed by level (rage: modLevels, outside the level factor). After Risk of Rain 2's Red Whip turned around and Hades' Privileged Status:
+  // a risk card, not a percentage. It was +20/35/50% damage, absorbing Overcharged Spleen and Wrecking Skull.
+  A("rage-juice", "Rage Juice", "common", "🧃", "Getting hit enrages you for 3s", "rage", { dur: 3,
+    modLevels: [{ damagePct: 0.2, fireRatePct: 0.2, speedPct: 0.2 }, { damagePct: 0.3, fireRatePct: 0.3, speedPct: 0.3 }, { damagePct: 0.4, fireRatePct: 0.4, speedPct: 0.4 }] }),
   A("beefcake-gland", "Beefcake Gland", "common", "🥩", "A bubble blocks one hit, then regrows", "shield"), // world.js SHIELD_REGROW: §12.4
   // Item pass I2 (§5): extra dashes, each recharging on its own (Hades' Greatest Reflex), not a plain cooldown cut (it measured 4.18,
   // about no item at all). charges: dashes held at L1-L3 (dashCharges); its L2 and L3 also cut the recharge.
@@ -88,6 +93,9 @@ export const AUGMENTS = [
   hit("pilot-light", "Pilot Light", "rare", "🕯️", "Hits ignite foes for heavy damage", { effect: "burn", dps: 8, dur: 4 }),
   stat("overcharged-spleen", "Overcharged Spleen", "rare", "🧪", "+30% damage, +10% fire rate", { damagePct: 0.3, fireRatePct: 0.1 }),
   stat("cheetah-glands", "Cheetah Glands", "rare", "🐆", "+20% speed, +10% fire rate", { speedPct: 0.2, fireRatePct: 0.1 }),
+  // Item pass I2c (Mathew 2026-11-11: "taking damage lets you scale crit... play risky and get a reward"): each heart lost this run adds
+  // crit and crit damage for good, up to cap hearts. After Slay the Spire's Rupture (lose HP, gain Strength) and Isaac's Bloody Lust.
+  scale("battle-scars", "Battle Scars", "rare", "BS", "+crit and crit damage per heart lost", "hurt", { crit: 0.03, critMult: 0.1 }, 10),
   { ...stat("lucky-tooth", "Lucky Tooth", "rare", "🍀", "+12% crit, crits hit harder", { crit: 0.12, critMult: 0.3 }),
     statLevels: [{ crit: 0.12, critMult: 0.3 }, { crit: 0.16, critMult: 0.55 }, { crit: 0.2, critMult: 0.8 }] }, // absorbs Crit Cathedral: L3 is its base
   kill("revenge-pinata", "Revenge Pinata", "rare", "🪅", "Kills burst in a big blast", { effect: "explode", radius: 70, dmgMult: 1 }),
@@ -141,9 +149,10 @@ export const AUGMENTS = [
   // refreshes the dash (chain in a row, then the normal cooldown); a dash aimed near a foe within snap bends toward it. A boss ends the chain.
   { ...dash("bloodrush", "Bloodrush", "mythic", "BR", "Dash kills refresh your dash", { effect: "bloodrush", dmgMult: 3, chain: 5, snap: 90 }), dashCdLevels: DASH_CD_LEVELS },
   // Fight For Your Life (Borderlands; Mathew 2026-11-07): a save card. world.js turns a killing blow into frenzy.dur s at 1 heart, unhurt,
-  // with frenzy.mods and +1 heart every frenzy.regenEvery s. One save per run per level.
+  // with frenzy.mods and +1 heart every frenzy.regenEvery s. One save per run per level. regenEvery 1 -> 2 (item pass I2b): it refilled
+  // the whole bar and measured 8.14 mean tier, far above every other card (next 6.6).
   A("immortal-meat-pact", "Immortal Meat Pact", "mythic", "🧬", "A killing blow starts Fight For Your Life", "lastStand",
-    { stats: { maxHp: 1 }, frenzy: { dur: 5, regenEvery: 1, mods: { damagePct: 2, fireRatePct: 0.5 } } }),
+    { stats: { maxHp: 1 }, frenzy: { dur: 5, regenEvery: 2, mods: { damagePct: 2, fireRatePct: 0.5 } } }),
 ];
 
 // Retired by slice R1: each folded into the card that now grows through its numbers (null: retired outright, as split shots go
@@ -169,6 +178,8 @@ export const dashCharges = (owned) => Math.max(1, ...[...owned].map(([id, lvl]) 
 const KEYS = ["damagePct", "fireRatePct", "crit", "critMult", "maxHp", "speedPct", "dashCdPct"];
 const round = (x) => Math.round(x * 1e9) / 1e9;
 
+// True while Rage Juice's rage runs (hurtAgo: s since the last heart lost): the fury aura's other signal.
+export const rageActive = (owned, hurtAgo) => [...owned.keys()].some((id) => { const a = BY_ID.get(id); return a?.kind === "rage" && hurtAgo < a.dur; });
 // True while an owned low-heart item (heartsAtMost: Desperado Dose, Last Gasp Glory) is active: the fury aura's signal.
 export const lowHeartActive = (owned, hearts) =>
   [...owned.keys()].some((id) => { const a = BY_ID.get(id); return a?.kind === "conditional" && a.when === "heartsAtMost" && hearts <= a.value; });
@@ -177,7 +188,7 @@ export function buildStats(owned, playerLevel, ctx = {}) {
   const sum = Object.fromEntries(KEYS.map((k) => [k, 0]));
   const add = (mods, f = 1) => { for (const k of KEYS) if (mods && mods[k]) sum[k] += k === "maxHp" ? Math.round(mods[k] * f) : mods[k] * f; };
   add(levelStats(playerLevel));
-  const units = { kill: ctx.kills || 0, tier: ctx.tiersSurvived || 0, level: playerLevel || 1 };
+  const units = { kill: ctx.kills || 0, tier: ctx.tiersSurvived || 0, level: playerLevel || 1, hurt: ctx.heartsLost || 0 };
   const hpFrac = ctx.hpFrac ?? 1, hearts = ctx.hearts ?? Infinity;
   for (const [id, lvl] of owned) {
     const a = BY_ID.get(id);
@@ -189,6 +200,8 @@ export function buildStats(owned, playerLevel, ctx = {}) {
       if (a.when === "heartsAtMost" ? hearts <= a.value : hpFrac >= 1) add(a.mods, f);
     } else if (a.kind === "scaling") {
       add(a.mods, f * Math.min(units[a.per], a.cap));
+    } else if (a.kind === "rage" && ctx.hurtAgo < a.dur) {
+      add(a.modLevels[lvlIndex(lvl)]);
     } else if (a.kind === "lastStand" && ctx.frenzy) {
       add(a.frenzy.mods);
     }

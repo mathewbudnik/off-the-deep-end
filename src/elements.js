@@ -122,6 +122,7 @@ export const AUGMENT_ELEMENT_MAP = Object.freeze({
 
   // ⚙️ KINETIC (Stat / Utility / Currency — Deals pure Kinetic damage):
   "rage-juice": ELEMENTS.KINETIC,
+  "battle-scars": ELEMENTS.KINETIC,
   "rusty-hook": ELEMENTS.KINETIC,
   "barnacle-boots": ELEMENTS.KINETIC,
   "popped-rivets": ELEMENTS.KINETIC,

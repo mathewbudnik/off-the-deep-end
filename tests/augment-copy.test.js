@@ -4,8 +4,8 @@ import { AUGMENTS } from "../src/augments.js";
 import { REACTIONS } from "../src/reactions.js";
 import { AUGMENT_COPY } from "../src/ui/augment-copy.js";
 
-test("presentation copy covers exactly the 45 existing augment ids", () => {
-  assert.equal(AUGMENTS.length, 51);
+test("presentation copy covers exactly the existing augment ids", () => {
+  assert.equal(AUGMENTS.length, 52);
   assert.equal(Object.getPrototypeOf(AUGMENT_COPY), Object.prototype);
   assert.deepEqual(Object.keys(AUGMENT_COPY).sort(), AUGMENTS.map((a) => a.id).sort());
 });
@@ -83,12 +83,13 @@ test("no headline talks about the old health bar", () => {
 
 test("cardLine: every item shows the numbers it really uses, current→next while levelling", async () => {
   const { cardLine } = await import("../src/ui/augment-copy.js");
-  assert.equal(cardLine("rage-juice", 0), "+20% damage");
-  assert.equal(cardLine("rage-juice", 1), "Lv1→Lv2: +20→35% damage"); // R1: exact per-level numbers (absorbed Overcharged Spleen and Wrecking Skull)
+  assert.equal(cardLine("rage-juice", 0), "For 3s after you lose a heart: +20% damage, fire rate and speed"); // item pass I2b
+  assert.equal(cardLine("rage-juice", 1), "Lv1→Lv2: For 3s after you lose a heart: +20→30% damage, fire rate and speed");
+  assert.equal(cardLine("battle-scars", 0), "+3% crit, +10% crit damage per heart lost (up to 10 hearts)");
   assert.equal(cardLine("beefcake-gland", 0), "A bubble blocks one hit of any size, then regrows after 8s");
   assert.equal(cardLine("beefcake-gland", 1), "Lv1→Lv2: A bubble blocks one hit of any size, then regrows after 8→6s");
   // Playtest 2026-11-10: "it doesn't tell you what's going on". The rule leads with what happens and names every frenzy number.
-  assert.equal(cardLine("immortal-meat-pact", 0), "Survive a killing blow: 5s unhurt, +200% damage, +50% fire rate, +1 heart a second. 1 save per run, +1 heart");
+  assert.equal(cardLine("immortal-meat-pact", 0), "Survive a killing blow: 5s unhurt, +200% damage, +50% fire rate, +1 heart every 2s. 1 save per run, +1 heart");
   assert.equal(cardLine("overcharged-spleen", 0), "+30% damage, +10% fire rate");
   assert.equal(cardLine("fizzy-legs", 0), "Hold 2 dashes, -10% dash cooldown"); // item pass I2
   assert.equal(cardLine("fizzy-legs", 2), "Lv2→Lv3: Hold 2→3 dashes, -20→25% dash cooldown");

@@ -19,7 +19,7 @@ test("retired cards stay readable as data (history, the archive, old saves)", ()
     assert.ok(a, id);
     assert.equal(a.retired, true, id);
   }
-  assert.equal(AUGMENTS.filter((a) => !a.retired).length, 51 - RETIRED.length);
+  assert.equal(AUGMENTS.filter((a) => !a.retired).length, 52 - RETIRED.length); // + Battle Scars (item pass I2c)
 });
 
 test("no offer pool ever holds a retired card", () => {
@@ -47,16 +47,15 @@ test("merged cards grow through the absorbed cards' numbers by level", () => {
   const stat = (id, k) => [1, 2, 3].map((l) => statsAt(getAugment(id), l)[k]);
   assert.equal(factorFor(getAugment("pocket-boom"), 3), 1, "merged cards skip the level factor");
   assert.equal(factorFor(getAugment("frostbite-fang"), 3), 2.2, "other cards keep it");
-  assert.deepEqual(stat("rage-juice", "damagePct"), [0.2, 0.35, 0.5]);
   assert.deepEqual(stat("lucky-tooth", "crit"), [0.12, 0.16, 0.2]);
   assert.equal(hookAt(hook("frostbite-fang"), 3), hook("frostbite-fang"), "a card without levels is unchanged");
 });
 
 test("the levels reach the shot and the stats", () => {
   assert.deepEqual([1, 2, 3].map((l) => composeShotSpec(new Map([["boing-bullets", l]])).bounce), [1, 2, 3]);
-  const dmg = (l) => buildStats(new Map([["rage-juice", l]]), 1).damage;
-  assert.ok(dmg(1) < dmg(2) && dmg(2) < dmg(3));
-  assert.ok(Math.abs(dmg(3) - buildStats(new Map(), 1).damage * 1.5) < 0.05, "L3 is the old Wrecking Skull's base +50%");
+  const crit = (l) => buildStats(new Map([["lucky-tooth", l]]), 1).crit;
+  assert.ok(crit(1) < crit(2) && crit(2) < crit(3));
+  assert.ok(Math.abs(crit(3) - (buildStats(new Map(), 1).crit + 0.2)) < 1e-9, "L3 is the old Crit Cathedral's base +20%");
 });
 
 test("cards show the next level's real numbers", () => {
