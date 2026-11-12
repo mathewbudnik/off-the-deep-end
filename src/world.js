@@ -80,6 +80,9 @@ export const FRENZY_COLOUR = "#FF3D6E"; // Fight For Your Life (Immortal Meat Pa
 export const BOSS_TOUCH_HEARTS = 2, ELITE_TOUCH_HEARTS = 2, LUNGE_HEARTS = 2, BEAM_HEARTS = 2;
 // Beefcake Gland's bubble (design 2026-11-01 §12.4): absorbs one hit of any size, regrows this many seconds after it pops (by level).
 export const SHIELD_REGROW = [8, 6, 4], SHIELD_ID = "beefcake-gland";
+// Healer Drone's rotation (augments.js): shield (world.droneShield blocks one hit), rally (fire rate), heart (+1), fury (damage).
+export const DRONE_ID = "healer-drone", DRONE_BOONS = ["shield", "rally", "heart", "fury"];
+const DRONE_STAT = { rally: "fireRatePct", fury: "damagePct" };
 export const bubbleUp = (world) => (world.owned.get(SHIELD_ID) || 0) > 0 && !(world.bubbleT > 0);
 export const BOSS_ENRAGE_MAX = 4; // a stalled boss speeds up by finalEscalation, at most 4x
 // At full enrage the boss shrugs off slows and flinches and chases at least this x the diver's speed, so no build kites it forever
@@ -111,7 +114,7 @@ function nearestEnemy(world, from) {
 export function refreshStats(world) {
   const { player } = world;
   world.stats = buildStats(world.owned, player.level, { kills: world.kills, tiersSurvived: world.tiersSurvived, hpFrac: player.hp / player.maxHp, hearts: player.hp, frenzy: world.frenzyT > 0,
-    hurtAgo: world.t - world.lastHurtT, heartsLost: world.heartsLost });
+    hurtAgo: world.t - world.lastHurtT, heartsLost: world.heartsLost, droneBoost: world.droneBoost && world.t < world.droneBoost.until ? world.droneBoost.stat : null });
   world.stats.maxHp += world.bonusMaxHp;
   player.maxHp = world.stats.maxHp;
   player.hp = Math.min(player.hp, player.maxHp);
@@ -147,7 +150,7 @@ export function createWorld(day, owned, rng) {
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [], grate: [], mythic: [] },
-    vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, eventsWon: 0, heartsLost: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, frenzyT: 0, frenzyRegen: 0, pactUsed: 0, challenge: null, challenges: challengeSchedule(day.seedKey),
+    vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, eventsWon: 0, heartsLost: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, frenzyT: 0, frenzyRegen: 0, pactUsed: 0, droneT: 0, droneStep: 0, droneShield: false, droneBoost: null, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null,
     nextId: 1, spawnAcc: 0, lungerAcc: 0, specialAcc: 0, fireT: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
   };
@@ -637,10 +640,31 @@ function tickFrenzy(world, dt) {
   if (world.frenzyT === 0) mythicFx(world, "fx/frenzy_end", p.x, p.y);
 }
 
+// Healer Drone: the next boon in the rotation every `every` s (by level). Each boon pushes fx/drone_<boon> for drawing.
+function tickDrone(world, dt) {
+  const lvl = world.owned.get(DRONE_ID);
+  if (!lvl) return;
+  const a = getAugment(DRONE_ID), gap = a.every[Math.min(3, lvl) - 1], p = world.player;
+  world.droneT += dt;
+  if (world.droneT < gap - 1e-9) return;
+  world.droneT -= gap;
+  const boon = DRONE_BOONS[world.droneStep++ % DRONE_BOONS.length];
+  if (boon === "shield") world.droneShield = true;
+  else if (boon === "heart") healPlayer(world, 1);
+  else world.droneBoost = { stat: DRONE_STAT[boon], until: world.t + a.boostDur };
+  mythicFx(world, `fx/drone_${boon}`, p.x, p.y);
+}
+
 // A hit costs whole hearts and starts HURT_IFRAMES, so at most one hit lands per window. `from` ({x,y} or null) is the attacker, for the push.
 function hurtPlayer(world, hearts, from) {
   if (world.iframes > 0) return;
   const p = world.player;
+  if (world.droneShield) { // Healer Drone's shield goes first, so the gland's bubble keeps regrowing on its own clock
+    world.droneShield = false;
+    world.iframes = HURT_IFRAMES;
+    world.events.blasts.push({ kind: "bubble", x: p.x, y: p.y, r: 26, colour: BUBBLE_COLOUR });
+    return;
+  }
   if (bubbleUp(world)) { // the bubble takes the whole hit, whatever its size, and starts regrowing
     world.bubbleT = SHIELD_REGROW[Math.min(3, world.owned.get(SHIELD_ID)) - 1];
     world.iframes = HURT_IFRAMES;
@@ -900,6 +924,10 @@ function stepAllies(world, dt) {
     const target = nearestEnemy(world, a);
     if (!target) continue;
     a.fireT -= rateInterval;
+    if (!isClone) { // Mini-Me Maker: the helper's shot is a mint tracer and a muzzle flash (it dealt damage but showed nothing)
+      a.firedT = world.t;
+      world.events.blasts?.push({ kind: "arc", x: a.x, y: a.y, x2: target.x, y2: target.y, colour: "#7CF5D0", helper: true });
+    }
     if (isClone) {
       a.firedT = world.t; // drawing only: Shadow Legion's fire sheet (hero/shadow_clone_fire)
       // Visceral holographic laser tracer beam + muzzle flash
@@ -1022,6 +1050,7 @@ function advance(world, dt, input) {
   world.t += dt; world.runTime = world.t;
   if (world.bubbleT > 0) world.bubbleT = Math.max(0, world.bubbleT - dt);
   tickFrenzy(world, dt);
+  tickDrone(world, dt);
   world.tierT += dt;
   if (world.endless) world.endlessT += dt;
   refreshStats(world);

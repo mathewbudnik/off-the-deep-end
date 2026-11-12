@@ -2,7 +2,7 @@
 // 360x640 virtual strip, centred horizontally and anchored to the top, in screen space.
 // The hero is drawn by hero.js (layered suit, or a mint circle without art);
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
-import { ARENA, SHIELD_ID, SHIELD_REGROW, FRENZY_COLOUR, RECALL_TIME, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS, bossStrain, BOSS_STRAFE } from "../world.js";
+import { ARENA, DRONE_ID, SHIELD_ID, SHIELD_REGROW, FRENZY_COLOUR, RECALL_TIME, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS, bossStrain, BOSS_STRAFE } from "../world.js";
 import { lowHeartActive, rageActive, baseStats, getAugment } from "../augments.js";
 import { TENTACLE, AMALGAM, amalgamTune, bloomRect } from "../tentacles.js";
 import { WARDEN, wardenTune } from "../warden.js";
@@ -2291,6 +2291,23 @@ export function drawDashMythics(ctx, world) {
 // Beefcake Gland's bubble (design 2026-11-01 §12.4): a soft ring around the diver while it is up; while it regrows, a thin
 // arc fills back toward a full ring, so the player can see it coming back.
 const BUBBLE_SHEET = "vfx/bubble"; // art hook (docs/ART-HOOKS.md)
+// Healer Drone (art hook hero/healer_drone, any frame size, anchor at its centre): it circles the diver opposite the helpers. Placeholder:
+// a white pod with a heart-red cross. Its shield is a thin cyan ring on the diver until a hit takes it.
+const DRONE_SHEET = "hero/healer_drone", DRONE_ORBIT = 24;
+function drawHealerDrone(ctx, world) {
+  if (!world.owned.get(DRONE_ID)) return;
+  const p = world.player, a = world.t * 1.8 + Math.PI, x = p.x + Math.cos(a) * DRONE_ORBIT, y = p.y - 10 + Math.sin(a) * DRONE_ORBIT * 0.5;
+  ctx.save();
+  if (world.droneShield) { ctx.globalAlpha = 0.6; ctx.strokeStyle = PALETTE.water; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y - 4, 22, 0, Math.PI * 2); ctx.stroke(); }
+  const sh = getSheet(DRONE_SHEET);
+  if (!sh || !drawSprite(ctx, DRONE_SHEET, frameAt(sh, world.t), x, y, { scale: 1 })) {
+    ctx.globalAlpha = 1; ctx.fillStyle = PALETTE.ink; circle(ctx, x, y, 6); ctx.fill();
+    ctx.fillStyle = PALETTE.loot.common; circle(ctx, x, y, 5); ctx.fill();
+    ctx.fillStyle = PALETTE.heart.full; ctx.fillRect(x - 1, y - 3.5, 2, 7); ctx.fillRect(x - 3.5, y - 1, 7, 2);
+  }
+  ctx.restore();
+}
+
 export function drawBubble(ctx, world) {
   const lvl = world.owned.get(SHIELD_ID) || 0, p = world.player;
   if (!lvl) return;
@@ -2833,11 +2850,13 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
     if (!ds || !drawSprite(ctx, "hero/hero_drone_companion", frameAt(ds, world.t), h.x, h.y, { flip, scale: 1 })) {
       ctx.fillStyle = PALETTE.hero.hi; circle(ctx, h.x, h.y, 4); ctx.fill();
     }
+    if (world.t - (h.firedT ?? -1) < 0.07) { ctx.save(); ctx.globalAlpha = 0.9; ctx.fillStyle = PALETTE.flash; circle(ctx, h.x, h.y, 3); ctx.fill(); ctx.restore(); } // muzzle flash
   }
   drawBeam(ctx, world);
   drawHero(ctx, world);
   drawDashMeter(ctx, world);
   drawBubble(ctx, world);
+  drawHealerDrone(ctx, world);
   drawFury(ctx, world);
   drawFrenzy(ctx, world);
   drawDashMythics(ctx, world);

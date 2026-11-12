@@ -5,7 +5,7 @@ import { REACTIONS } from "../src/reactions.js";
 import { AUGMENT_COPY } from "../src/ui/augment-copy.js";
 
 test("presentation copy covers exactly the existing augment ids", () => {
-  assert.equal(AUGMENTS.length, 52);
+  assert.equal(AUGMENTS.length, 53); // + Healer Drone (2026-11-11)
   assert.equal(Object.getPrototypeOf(AUGMENT_COPY), Object.prototype);
   assert.deepEqual(Object.keys(AUGMENT_COPY).sort(), AUGMENTS.map((a) => a.id).sort());
 });

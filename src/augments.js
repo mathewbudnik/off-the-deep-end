@@ -100,6 +100,10 @@ export const AUGMENTS = [
     statLevels: [{ crit: 0.12, critMult: 0.3 }, { crit: 0.16, critMult: 0.55 }, { crit: 0.2, critMult: 0.8 }] }, // absorbs Crit Cathedral: L3 is its base
   kill("revenge-pinata", "Revenge Pinata", "rare", "🪅", "Kills burst in a big blast", { effect: "explode", radius: 70, dmgMult: 1 }),
   kill("fountain-fangs", "Fountain Fangs", "rare", "🧛", "Every 8 kills: +1 heart", { effect: "heal", every: 8 }),
+  // Healer Drone (Mathew 2026-11-11; provisional, after Risk of Rain 2's Healing Drone and Isaac's support familiars): a drone circles you and
+  // every `every` s (by level) hands out the next boon in world.js DRONE_BOONS: a shield (one hit), +boost fire rate for boostDur s, +1 heart,
+  // +boost damage for boostDur s. A fixed rotation, never random.
+  A("healer-drone", "Healer Drone", "rare", "HD", "A drone shields, heals and boosts you", "drone", { every: [8, 7, 6], boost: [0.3, 0.4, 0.5], boostDur: 4 }),
   kill("mini-me-maker", "Mini-Me Maker", "rare", "🤖", "Kills may spawn a helper", { effect: "helper", n: 1, dur: 8, chance: 0.15 }),
   // Item pass I2: the slam lands where the dash ENDS (Hades' Dash-Strike landing, Dead Cells' Ground Smash), so you aim it by where you stop.
   { ...dash("quake-boots", "Quake Boots", "rare", "🥾", "Your dash ends in a slam", { effect: "shockwave", radius: 80, dmgMult: 3.5,
@@ -206,6 +210,8 @@ export function buildStats(owned, playerLevel, ctx = {}) {
       add(a.mods, f * Math.min(units[a.per], a.cap));
     } else if (a.kind === "rage" && ctx.hurtAgo < a.dur) {
       add(a.modLevels[lvlIndex(lvl)]);
+    } else if (a.kind === "drone" && ctx.droneBoost) { // Healer Drone's timed boost: ctx.droneBoost is the stat it raises
+      add({ [ctx.droneBoost]: a.boost[lvlIndex(lvl)] });
     } else if (a.kind === "lastStand" && ctx.frenzy) {
       add(a.frenzy.mods);
     }

@@ -105,6 +105,7 @@ export const AUGMENT_ELEMENT_MAP = Object.freeze({
   "needle-nose": ELEMENTS.NANITES,
   "skewer-storm": ELEMENTS.NANITES,
   "mini-me-maker": ELEMENTS.NANITES,
+  "healer-drone": ELEMENTS.KINETIC,
   "echo-of-violence": ELEMENTS.NANITES,
 
   // 🕳️ GRAVITY AUGMENTS (Shockwaves / Black Holes / Blast Waves):

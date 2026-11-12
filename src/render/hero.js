@@ -60,6 +60,7 @@ export const AUGMENT_SLOTS = {
   "revenge-pinata": "back",
   "fountain-fangs": "helmet",
   "mini-me-maker": "back",
+  "healer-drone": "back",
   "quake-boots": "legs",
   "veterans-itch": "armL",
   "glass-cannon-heart": "aura",
