@@ -20,8 +20,9 @@ test("diver wording on the player's screens", () => {
 
 test("the lab's documents say diver and items", () => {
   const result = src("src/ui/result.js");
-  assert.ok(result.includes("Diver ${"), "autopsy header says Diver");
-  assert.ok(!result.includes("Subject ${"), "autopsy header no longer says Subject");
+  assert.ok(result.includes("Diver ${"), "the debrief says Diver");
+  // Mathew 2026-11-11 (copy table): the autopsy is the lab's own report, so its header says Subject on purpose; nowhere else does.
+  assert.equal(result.split("Subject ${").length - 1, 1, "Subject appears once: the autopsy header");
   assert.ok(!result.includes("Subject signature"), "signature label");
   assert.ok(result.includes("STATION 4 · CONTAINMENT LAB"), "autopsy station line");
   const card = src("src/ui/sharecard.js");

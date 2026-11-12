@@ -256,14 +256,17 @@ test("an old saved result still reads", () => {
   assert.ok(m.signoff && m.layers.length === 3);
 });
 
-test("the autopsy says Diver and ITEMS LOGGED", async (t) => {
+// Mathew 2026-11-11 (copy table, docs/2026-11-11-screen-plates-brief.md): the autopsy is the lab's own report and calls you a subject; the debrief speaks to the diver.
+test("the autopsy says Subject, the debrief says Diver, and ITEMS LOGGED", async (t) => {
   const { showResult, El, all } = await resultDom(t);
   const root = new El("main");
   showResult(root, lossResult, { reveal: false, subject: "0417" }).destroy();
   const text = all(root).map((e) => e.text).join("\n");
-  assert.match(text, /Diver 0417/);
+  assert.match(text, /Subject 0417/);
+  assert.match(text, /DEATH DEBRIEF[\s\S]*Diver 0417/);
+  assert.match(text, /Specimen is still in there\. See you tomorrow\. — Dr\. V/);
   assert.match(text, /ITEMS LOGGED \(1\)/);
-  assert.doesNotMatch(text, /Subject|MUTATIONS/);
+  assert.doesNotMatch(text, /MUTATIONS/);
   assert.match(text, /1 in 240 divers/);
 });
 
@@ -387,4 +390,52 @@ test("the receipt ticks in line by line, a tap lands it at once, and reduced mot
   assert.ok(b.rows().every((r) => r.style.visibility !== "hidden"), "reduced motion: no tick-in");
   assert.equal(b.total(), `+${career.receipt.total}`);
   b.view.destroy();
+});
+
+// Mathew 2026-11-11 (mock-ups): the autopsy is read on the terminal, then the debrief console comes on with the buttons.
+test("after a clear the debrief is a FIELD DEBRIEF: STRAIN DESTROYED and Vey's line for a clear", async (t) => {
+  const { showResult, El, all } = await resultDom(t);
+  const root = new El("main");
+  showResult(root, { ...lossResult, cleared: true, layersBroken: 3 }, { reveal: false, subject: "0417" }).destroy();
+  const text = all(root).map((e) => e.text).join("\n");
+  assert.match(text, /FIELD DEBRIEF/);
+  assert.match(text, /STRAIN DESTROYED/);
+  assert.match(text, /Closer than anyone has come\. Tomorrow, then\. — Dr\. V/);
+  assert.doesNotMatch(text, /DEATH DEBRIEF|See you tomorrow/);
+});
+
+test("the debrief comes on after the report: the side monitor, a tap on the finished sheet, or by itself; its top screen goes back", async (t) => {
+  const { showResult, El, all } = await resultDom(t);
+  const deb = (root) => all(root).find((e) => e.className === "rp-debrief");
+  const key = (root) => all(root).find((e) => e.text === "DEBRIEF ›");
+  const a = new El("main");
+  const va = showResult(a, lossResult, { reveal: true, onBack() {} });
+  assert.equal(deb(a).style.display, "none", "the report shows first");
+  key(a).listeners.click();
+  assert.equal(deb(a).style.display, "");
+  assert.ok(all(a).filter((e) => e.className === "rp-step").every((s) => s.style.display !== "none"), "the report is whole behind it");
+  va.destroy();
+
+  const b = new El("main");
+  const vb = showResult(b, lossResult, { reveal: true });
+  const sheet = all(b).find((e) => e.className === "rp-sheet");
+  sheet.listeners.click(); // shows it all
+  assert.equal(deb(b).style.display, "none");
+  sheet.listeners.click(); // then moves on
+  assert.equal(deb(b).style.display, "");
+  all(b).find((e) => e.className.startsWith("rp-screen") && e.tagName === "button").listeners.click();
+  assert.equal(deb(b).style.display, "none", "the top screen goes back to the report");
+  vb.destroy();
+
+  const c = new El("main");
+  showResult(c, lossResult, { reveal: false }).destroy();
+  assert.equal(deb(c).style.display, "", "a returning view opens on the debrief");
+});
+
+test("the bay's keys: TRANSMIT, BOARD and back to lab sit in their sockets; a key with no handler is left out", async (t) => {
+  const { showResult, El, all } = await resultDom(t);
+  const root = new El("main");
+  showResult(root, lossResult, { reveal: false, onBack() {} }).destroy();
+  const keys = all(root).filter((e) => e.className === "rp-socket").map((e) => e.text);
+  assert.deepEqual(keys, ["TRANSMIT", "back to lab"]);
 });

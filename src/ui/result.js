@@ -12,7 +12,6 @@ import { WEAPON_NAMES } from "../shots.js";
 import { getSheet } from "../render/assets.js";
 import { playReelLock, playReelTick, playStamp } from "../audio.js";
 import { createScene } from "./scene.js";
-import { INK, PAPER } from "./lab-type.css.js";
 import { bindTransmit } from "./transmit.js";
 import { msUntilNextDay } from "../journey.js";
 import { countdownLabel } from "./home.js";
@@ -182,27 +181,49 @@ export function reportModel(result, { subject, table = null, metBoss = false } =
   };
 }
 
+// The CRT's inks (Gemini's diagnostics terminal, 2026-11-11): phosphor text, a dim label, amber, the stamp red, violet.
+const CRT = { text: "#B8F2D6", dim: "#6FA892", amber: "#F4C542", red: "#FF4058", green: "#5FE08A", violet: "#C9A8FF", line: "#3E6B5C" };
 const CSS = `
-.rp-sheet{background-color:${PAPER.report};background-image:repeating-linear-gradient(180deg,transparent 0 21px,#D9D3E61A 21px 22px);box-shadow:3px 5px 0 #07060F66;
-  box-sizing:border-box;padding:18px 20px 14px 34px;display:flex;flex-direction:column;font-family:'Special Elite',monospace;color:#2A2340;font-size:13px;line-height:1.38;overflow-x:hidden}
-.rp-lead{flex:1;border-bottom:2px dotted #B9B2C8;margin:0 6px 4px}
+.rp-sheet{box-sizing:border-box;padding:10px 12px 10px;display:flex;flex-direction:column;font-family:VT323,monospace;color:${CRT.text};font-size:18px;line-height:1.08;overflow-x:hidden;
+  text-shadow:0 0 4px #5FE0A855;scrollbar-width:none}
+.rp-sheet::-webkit-scrollbar{display:none}
+.rp-lead{flex:1;border-bottom:2px dotted ${CRT.line};margin:0 6px 4px}
 .rp-row{display:flex;align-items:flex-end}
-.rp-h{margin-top:9px;font-size:11px;letter-spacing:.1em;color:#6B6480}
-.rp-hand{font-family:'Gochi Hand',cursive;color:#2F5BD9}
-.rp-stamp{font-family:'Allerta Stencil',monospace;letter-spacing:.08em;animation:rp-thump .18s ease-out both}
-@keyframes rp-thump{from{transform:rotate(-11deg) scale(1.6);opacity:0}to{transform:rotate(-11deg) scale(1);opacity:.85}}
+.rp-h{margin-top:9px;font-family:'Allerta Stencil',monospace;font-size:11px;letter-spacing:.1em;color:${CRT.dim}}
+.rp-hand{font-family:'Gochi Hand',cursive;color:#FF8A9A;text-shadow:none}
+.rp-stamp{font-family:'Allerta Stencil',monospace;letter-spacing:.08em;text-shadow:0 0 6px currentColor;animation:rp-thump .18s ease-out both}
+@keyframes rp-thump{from{transform:rotate(-11deg) scale(1.6);opacity:0}to{transform:rotate(-11deg) scale(1);opacity:.9}}
 .rp-act{flex:1;height:46px;display:flex;align-items:center;justify-content:center;background:transparent}
-.rp-act:active{background:#2A23400F}
+.rp-act:active{background:#FFFFFF14}
+.rp-step{animation:rp-type .22s steps(4) both}
+@keyframes rp-type{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
 .rp-step .rp-sticker{animation:rp-slap .16s ease-out both}
 .rp-grant{font-family:'Allerta Stencil',monospace;letter-spacing:.08em;animation:rp-grant .18s 1.1s ease-out both}
-@keyframes rp-grant{from{transform:rotate(-3deg) scale(1.6);opacity:0}to{transform:rotate(-3deg) scale(1);opacity:.85}}
-.rp-receipt .rp-row{font-size:12px;line-height:1.25}
+@keyframes rp-grant{from{transform:rotate(-3deg) scale(1.6);opacity:0}to{transform:rotate(-3deg) scale(1);opacity:.9}}
+.rp-receipt{color:${CRT.amber}}
+.rp-receipt .rp-h{color:${CRT.amber}}
+.rp-receipt .rp-row{font-size:17px;line-height:1.05}
 .rp-notes{margin-top:3px;display:flex;flex-wrap:wrap;gap:1px 12px;font-family:'Allerta Stencil',monospace;font-size:12px;letter-spacing:.08em}
 @keyframes rp-fill{from{width:var(--from)}to{width:var(--to)}}
-.rp-fill{height:100%;width:var(--to);animation:rp-fill .9s .25s ease-out both}
+.rp-fill{height:100%;width:var(--to);animation:rp-fill .9s .25s ease-out both;box-shadow:0 0 8px currentColor}
 @keyframes rp-slap{from{scale:1.5;opacity:0}to{scale:1;opacity:1}}
-.rp-sticker{padding:2px;background:#FFFFFF;box-shadow:1px 2px 0 #07060F33}
-.rp-sticker .dl-ic.s1{width:24px;height:24px;border-width:2px}.rp-sticker .dl-ic.s1 img{width:18px;height:18px}`; // nine stickers fit one row
+.rp-sticker{padding:2px;background:#E8F4EE;box-shadow:1px 2px 0 #07060F66}
+.rp-sticker .dl-ic.s1{width:24px;height:24px;border-width:2px}.rp-sticker .dl-ic.s1 img{width:18px;height:18px}
+.rp-polaroid{position:relative;flex:none;width:96px;height:112px;background:url(assets/ui/parts/polaroid.png) 0 0/96px 112px no-repeat;image-rendering:pixelated;text-shadow:none}
+.rp-scan{pointer-events:none;background:repeating-linear-gradient(180deg,#00000000 0 2px,#0000002E 2px 3px);animation:rp-flick 4s steps(1) infinite}
+@keyframes rp-flick{0%,96%{opacity:1}97%{opacity:.6}98%{opacity:1}99%{opacity:.75}}
+.rp-crt-on{animation:rp-on .32s ease-out both}
+@keyframes rp-on{0%{transform:scaleY(.02);filter:brightness(4)}60%{transform:scaleY(1.02);filter:brightness(1.6)}100%{transform:none;filter:none}}
+.rp-key{border:0;padding:0;background:transparent;font-family:VT323,monospace;font-size:18px;line-height:1;color:${CRT.text};text-shadow:0 0 6px ${CRT.green}}
+.rp-blink{animation:rp-blink 1s steps(1) infinite}
+@keyframes rp-blink{50%{opacity:.25}}
+.rp-debrief{background:url(assets/ui/scenes/debrief.png) 0 0/390px 844px no-repeat;image-rendering:pixelated}
+.rp-screen{position:absolute;box-sizing:border-box;font-family:VT323,monospace;color:${CRT.text};text-shadow:0 0 4px #5FE0A855}
+.rp-socket{position:absolute;border:0;padding:0;background:transparent;font-family:'Allerta Stencil',monospace;font-size:15px;letter-spacing:.06em;line-height:1.1;color:#07060F;text-shadow:0 1px 0 #FFFFFF66;transition:transform .05s}
+.rp-socket:active{transform:translateY(3px);filter:brightness(.8)}
+.rp-knob{position:absolute;border:0;padding:0;background:transparent;border-radius:50%;transition:transform .2s}
+.rp-knob:active{transform:rotate(-40deg)}
+@media (prefers-reduced-motion: reduce){.rp-step,.rp-crt-on,.rp-blink,.rp-scan{animation:none}}`; // nine stickers fit one row
 let styled = false;
 function ensureCss() { if (styled) return; styled = true; const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
 
@@ -216,8 +237,8 @@ function el(tag, cls, text, style) {
 
 // The day's specimen in a paper-clipped polaroid, named in handwriting; crossed out in red pen after a clear.
 function polaroid(strain, cleared) {
-  const p = el("div", "", null, "position:relative;flex:none;width:96px;padding:6px 6px 5px;background:#FFFFFF;box-shadow:2px 3px 0 #07060F33;transform:rotate(4deg)");
-  const photo = el("div", "", null, "height:64px;background:#0E0C26;background-repeat:no-repeat;background-position:center;image-rendering:pixelated");
+  const p = el("div", "rp-polaroid"); // Gemini's tilted instant photo (ui/parts/polaroid.png); the picture and caption sit in its frame
+  const photo = el("div", "", null, "position:absolute;left:15px;top:13px;width:68px;height:68px;transform:rotate(8deg);background:#0E0C26;background-repeat:no-repeat;background-position:center;image-rendering:pixelated");
   photo.setAttribute("role", "img");
   photo.setAttribute("aria-label", `Photo of today's specimen, ${strain.toLowerCase()}${cleared ? ", crossed out" : ""}`);
   const strainKey = Object.entries(STRAIN_NAMES).find(([, name]) => name.toLowerCase() === strain.toLowerCase())?.[0] || "hive_mother";
@@ -231,10 +252,10 @@ function polaroid(strain, cleared) {
     rime_stalker: "mutants/boss_rime_stalker_idle",
   };
   const sh = getSheet(bossSheetMap[strainKey] || "mutants/boss_amalgam_idle");
-  if (sh?.img?.src) Object.assign(photo.style, { backgroundImage: `url(${sh.img.src})`, backgroundSize: `${(sh.img.width / sh.frameW) * 62}px 62px`, backgroundPosition: "left center", filter: cleared ? "grayscale(0.6)" : "" });
+  if (sh?.img?.src) Object.assign(photo.style, { backgroundImage: `url(${sh.img.src})`, backgroundSize: `${(sh.img.width / sh.frameW) * 64}px 64px`, backgroundPosition: "left center", filter: cleared ? "grayscale(0.6)" : "" });
   p.appendChild(photo);
-  p.appendChild(el("div", "rp-hand", strain.toLowerCase().replace(/^the (\w)/, (_, c) => "the " + c.toUpperCase()), "margin-top:4px;text-align:center;font-size:15px;color:#2A2340"));
-  if (cleared) p.insertAdjacentHTML?.("beforeend", `<svg width="98" height="92" viewBox="0 0 98 92" aria-hidden="true" style="position:absolute;left:0;top:0"><path d="M8 8 L90 84 M88 10 L10 82" stroke="${INK.red}" stroke-width="4" stroke-linecap="round" opacity=".85"/></svg>`);
+  p.appendChild(el("div", "rp-hand", strain.toLowerCase().replace(/^the (\w)/, (_, c) => "the " + c.toUpperCase()), "position:absolute;left:2px;width:84px;top:90px;text-align:center;font-size:12px;line-height:1;color:#2A2340;white-space:nowrap;transform:rotate(8deg)"));
+  if (cleared) p.insertAdjacentHTML?.("beforeend", `<svg width="96" height="112" viewBox="0 0 96 112" aria-hidden="true" style="position:absolute;left:0;top:0"><path d="M10 8 L86 100 M86 10 L10 98" stroke="${CRT.red}" stroke-width="4" stroke-linecap="round" opacity=".85"/></svg>`);
   return p;
 }
 
@@ -242,7 +263,7 @@ function polaroid(strain, cleared) {
 function signature(strokes) {
   const d = strokes.map((s) => "M" + s.map((pt) => pt[0] + " " + pt[1]).join(" L")).join(" ");
   const box = el("span", "", null, "position:absolute;right:18px;top:20px;width:72px;height:26px;transform:rotate(-4deg)");
-  box.innerHTML = `<svg width="72" height="26" viewBox="0 0 252 92" aria-label="Diver signature"><path d="${d}" fill="none" stroke="${INK.blue}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  box.innerHTML = `<svg width="72" height="26" viewBox="0 0 252 92" aria-label="Diver signature"><path d="${d}" fill="none" stroke="${CRT.text}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   return box;
 }
 
@@ -271,6 +292,11 @@ export function receiptModel(award) {
 }
 
 export const RECEIPT_ROW_MS = 110; // between receipt lines as they tick in
+export const DEBRIEF_HOLD_MS = 2200; // the finished report holds this long before the debrief console comes on
+// Vey's note on the debrief console (Mathew approved 2026-11-11): friendly, with a second meaning (docs/2026-11-07-world-premise.md).
+export const DEBRIEF_NOTE = { loss: "Specimen is still in there. See you tomorrow. — Dr. V", clear: "Closer than anyone has come. Tomorrow, then. — Dr. V" };
+// The bay's three keys on ui/scenes/debrief.png, in the mock-up's colours.
+const SOCKETS = { transmit: { x: 20, y: 690, w: 96, h: 108, c: "#3CFF6A" }, board: { x: 148, y: 690, w: 74, h: 108, c: "#9A5CFF" }, back: { x: 251, y: 690, w: 75, h: 108, c: "#FF9A2E" } };
 const reducedMotion = () => !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 export const REVEAL_SECONDS = 0.6; // between steps of the file when the player doesn't tap
 const VERDICT_FIELDS = new Set(["Lab depth", "Outcome"]); // on the first step; every other field folds into the full file
@@ -281,32 +307,32 @@ export const nextLine = (days, ms) => `streak ${days} day${days === 1 ? "" : "s"
 export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare, streakDays = null, reveal = true, career = null, rankLine = null, onClaim = null, onBoard = null, recheckMs = 3000, postmortem = null, metBoss = false } = {}) {
   ensureCss();
   const m = reportModel(result, { subject, discoveries, table, metBoss });
-  const scene = createScene(root, { art: "ui/scenes/desk.png", label: "Autopsy report" });
+  // Two pages in one scene (Mathew's mock-ups, 2026-11-11): the autopsy on the diagnostics terminal, then the debrief console with the buttons.
+  const scene = createScene(root, { art: "ui/scenes/autopsy.png", label: "Autopsy report" });
   const sheet = el("div", "rp-sheet");
   sheet.style.overflowY = "auto";
-  scene.place(sheet, { x: 28, y: 58, w: 334, h: 760, rot: -0.6 });
-  sheet.appendChild(el("div", "", null, "position:absolute;left:22px;top:0;bottom:0;width:2px;background:#E8A3AE88"));
-  sheet.append(el("div", "", "STATION 4 · CONTAINMENT LAB", "font-size:11px;letter-spacing:.12em;color:#6B6480"), el("div", "", "AUTOPSY REPORT", "margin-top:2px;font-size:22px;letter-spacing:.04em"));
-  const sub = el("div", "", `${m.header.label} · ${m.header.date} · Diver ${m.header.subject}`, "font-size:12px;color:#4A4360");
+  scene.place(sheet, { x: 44, y: 84, w: 332, h: 572 }); // the terminal's screen
+  sheet.append(el("div", "", "STATION 4 · CONTAINMENT LAB", `font-family:'Allerta Stencil',monospace;font-size:11px;letter-spacing:.12em;color:${CRT.dim}`), el("div", "", "AUTOPSY REPORT", `margin-top:2px;font-family:'Allerta Stencil',monospace;font-size:24px;letter-spacing:.04em;color:${CRT.green};text-shadow:0 0 8px ${CRT.green}88`));
+  const sub = el("div", "", `${m.header.label} · ${m.header.date} · Subject ${m.header.subject}`, `font-size:17px;color:${CRT.dim}`); // the lab's own report says subject (world premise)
   if (sig?.length) sheet.appendChild(signature(sig)); // signed beside the title
   sheet.appendChild(sub);
 
   // Each step is shown in turn (design 2026-11-04 §4, Balatro's count-up); a tap anywhere on the sheet shows them all.
   const steps = [];
-  const step = (name, sound) => { const s = el("div", "rp-step"); s.step = name; s.sound = sound; if (reveal) s.style.display = "none"; steps.push(s); sheet.appendChild(s); return s; };
+  const step = (name, sound, page = sheet) => { const s = el("div", "rp-step"); s.step = name; s.sound = sound; if (reveal) s.style.display = "none"; steps.push(s); page.appendChild(s); return s; };
 
   const verdict = step("verdict", () => setTimeout(playStamp, 0)); // after the sheet is in the page, as before
   const top = el("div", "", null, "margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:10px");
-  const ink = result.cleared ? INK.green : "#C0283E";
+  const ink = result.cleared ? CRT.green : CRT.red;
   top.append(el("div", "rp-stamp", m.stamp, `flex:none;padding:2px 8px;border:3px solid ${ink};color:${ink};font-size:22px`), polaroid(m.strain, result.cleared));
   verdict.appendChild(top);
   const fields = el("div", "", null, "margin-top:8px;display:flex;flex-direction:column;gap:2px");
-  for (const [k, v] of m.fields.filter(([k]) => VERDICT_FIELDS.has(k))) { const r = el("div", "rp-row", null, "font-size:18px"); r.append(el("span", "", k), el("span", "rp-lead"), el("span", "", v)); fields.appendChild(r); }
+  for (const [k, v] of m.fields.filter(([k]) => VERDICT_FIELDS.has(k))) { const r = el("div", "rp-row", null, "font-size:22px"); r.append(el("span", "", k), el("span", "rp-lead"), el("span", "", v, `color:${CRT.amber}`)); fields.appendChild(r); }
   verdict.appendChild(fields);
   const killer = !result.cleared && postmortem?.killer; // Dead Cells names what killed you (polish P5)
   if (killer) {
-    const kl = el("div", "rp-killer", null, "margin-top:6px;display:flex;align-items:center;gap:8px;font-size:13px");
-    const pic = el("div", "rp-kpic", null, `flex:none;width:34px;height:34px;border:2px solid #2A2340;background:#E9E4F2 url(assets/${killer.sprite}) 0 0/auto 100% no-repeat;image-rendering:pixelated`);
+    const kl = el("div", "rp-killer", null, `margin-top:6px;display:flex;align-items:center;gap:8px;font-size:17px;color:${CRT.amber}`);
+    const pic = el("div", "rp-kpic", null, `flex:none;width:34px;height:34px;border:2px solid #07060F;background:#E8F4EE url(assets/${killer.sprite}) 0 0/auto 100% no-repeat;image-rendering:pixelated`);
     kl.append(pic, el("span", "", `Terminated by ${killer.boss ? m.strain : killer.name} · lab depth ${killer.depth}`));
     verdict.appendChild(kl);
   }
@@ -317,7 +343,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     if (i === 0) s.appendChild(el("div", "rp-h", "SPECIMEN LAYERS"));
     s.appendChild(layerRow(l));
   });
-  if (m.margin) step("lesson").appendChild(el("div", "rp-hand", m.margin, "margin-top:8px;text-align:right;font-size:19px;line-height:1.15;transform:rotate(-2deg)"));
+  if (m.margin) step("lesson").appendChild(el("div", "rp-hand", m.margin, "margin-top:8px;text-align:right;font-size:20px;line-height:1.15;transform:rotate(-2deg)"));
 
   const build = m.mutations.length || m.reactions.length ? step("build", () => playReelLock(0)) : null;
   if (m.mutations.length) {
@@ -342,8 +368,8 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
       const name = el("span", "", r.name, "position:relative;padding:2px 6px");
       line.appendChild(name);
       if (r.newToScience) {
-        name.appendChild(el("span", "", null, `position:absolute;left:-6px;right:-6px;top:-5px;bottom:-5px;border:2px solid #C0283E;border-radius:50%;transform:rotate(-4deg);pointer-events:none`));
-        line.appendChild(el("span", "rp-hand", "new to science!", "font-size:16px;color:#C0283E;transform:rotate(-3deg)"));
+        name.appendChild(el("span", "", null, `position:absolute;left:-6px;right:-6px;top:-5px;bottom:-5px;border:2px solid ${CRT.red};border-radius:50%;transform:rotate(-4deg);pointer-events:none`));
+        line.appendChild(el("span", "rp-hand", "new to science!", `font-size:16px;color:${CRT.red};transform:rotate(-3deg)`));
       }
       list.appendChild(line);
     }
@@ -351,6 +377,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   }
 
   const cm = receiptModel(career);
+  let clearanceBar = null;
   const receiptTimers = [];
   let finishReceipt = () => {}, receiptDone = false;
   if (cm) { // the dive's Clearance receipt (career design §5): every dive pays out
@@ -359,7 +386,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     box.appendChild(el("div", "rp-h", "CLEARANCE RECEIPT"));
     const rowEls = cm.rows.map((r) => { const row = el("div", "rp-row"); row.append(el("span", "", r.label), el("span", "rp-lead"), el("span", "", r.count, "min-width:34px;text-align:right"), el("span", "", String(r.points), "min-width:38px;text-align:right")); box.appendChild(row); return row; });
     const sum = el("div", "rp-row", null, "margin-top:2px;justify-content:flex-end;font-size:16px");
-    const totalEl = sum.appendChild(el("span", "rp-total", `+${cm.total}`, "border-top:2px solid #2A2340;min-width:60px;text-align:right"));
+    const totalEl = sum.appendChild(el("span", "rp-total", `+${cm.total}`, `border-top:2px solid ${CRT.amber};min-width:60px;text-align:right`));
     // Balatro's count-up (polish P5): the lines tick in one by one with a rising tick, then the total rolls up.
     s.sound = () => {
       if (!reveal || reducedMotion()) { playReelTick(1, cm.levelUp); return; }
@@ -371,34 +398,39 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     };
     finishReceipt = () => { receiptDone = true; receiptTimers.forEach(clearTimeout); receiptTimers.length = 0; rowEls.forEach((r) => { r.style.visibility = ""; }); totalEl.textContent = `+${cm.total}`; };
     box.appendChild(sum);
-    const bar = el("div", "", null, "margin-top:4px;display:flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.06em");
-    const track = el("div", "", null, `flex:1;height:10px;border:2px solid #2A2340;--from:${(cm.bar.from * 100).toFixed(1)}%;--to:${(cm.bar.to * 100).toFixed(1)}%`);
-    track.appendChild(el("div", "rp-fill", null, `background:${INK.green}`));
-    bar.append(el("span", "rp-level", `CLEARANCE ${cm.bar.level}`), track, el("span", "", cm.bar.text));
-    box.appendChild(bar);
-    if (cm.stamp) box.appendChild(el("div", "rp-grant", cm.stamp, `margin:7px auto 4px;width:max-content;padding:1px 8px;border:3px solid ${INK.green};color:${INK.green};font-size:15px`));
+    // The level bar lives on the debrief console (the mock-up's CLEARANCE 1 · 87 / 100); it fills when the console comes on.
+    clearanceBar = el("div", "", null, "display:flex;flex-direction:column;gap:6px");
+    const head = el("div", "rp-row", null, `justify-content:space-between;font-family:'Allerta Stencil',monospace;font-size:17px;letter-spacing:.06em;color:${CRT.text}`);
+    head.append(el("span", "rp-level", `CLEARANCE ${cm.bar.level}`), el("span", "", cm.bar.text, "font-family:VT323,monospace;font-size:22px"));
+    const track = el("div", "", null, `height:14px;border:2px solid ${CRT.line};padding:2px;--from:${(cm.bar.from * 100).toFixed(1)}%;--to:${(cm.bar.to * 100).toFixed(1)}%`);
+    track.appendChild(el("div", "rp-fill", null, `background:${CRT.green};color:${CRT.green}`));
+    clearanceBar.append(head, track);
+    if (cm.stamp) box.appendChild(el("div", "rp-grant", cm.stamp, `margin:7px auto 4px;width:max-content;padding:1px 8px;border:3px solid ${CRT.green};color:${CRT.green};font-size:15px`));
     if (cm.notes.length) { // side by side where they fit, so three notes don't cost three lines
-      const notes = el("div", "rp-notes", null, `color:${INK.green}`);
+      const notes = el("div", "rp-notes", null, `color:${CRT.green}`);
       for (const n of cm.notes) notes.appendChild(el("div", "rp-note", n));
       box.appendChild(notes);
     }
   }
 
-  const close = step("close");
-  close.style.marginTop = "auto";
+  // The debrief console (the second page): the level bar, Vey's note, then the board line, the streak and the full file.
+  const console_ = el("div", "rp-screen", null, "left:42px;top:346px;width:314px;height:280px;padding:4px 6px;overflow-y:auto;scrollbar-width:none;font-size:18px;line-height:1.08");
+  if (clearanceBar) console_.appendChild(clearanceBar);
+  console_.appendChild(el("div", "rp-vey", result.cleared ? DEBRIEF_NOTE.clear : DEBRIEF_NOTE.loss, `margin-top:10px;padding:6px 10px;border:2px solid ${CRT.line};border-style:none solid;font-size:20px;line-height:1.1;color:${CRT.text}`));
+  const close = step("close", undefined, console_);
   let alive = true, recheck = null;
   if (rankLine) { // filled in when the board answers; the empty line holds its place, nothing waits on it
-    const slot = el("div", "rp-rank", null, "margin-top:8px;min-height:16px;font-size:12px;line-height:1.3");
+    const slot = el("div", "rp-rank", null, `margin-top:8px;min-height:16px;font-size:18px;line-height:1.1;color:${CRT.text}`);
     close.appendChild(slot);
     Promise.resolve(rankLine).then((r) => {
       if (!alive || !r) return;
-      const first = el(onBoard ? "button" : "div", onBoard ? "rp-rankbtn" : "", r.text, onBoard ? `display:block;width:100%;min-height:30px;padding:2px 6px;text-align:left;background:transparent;border:2px solid ${INK.purple};color:${INK.purple};font-family:'Special Elite',monospace;font-size:12px;cursor:pointer;transform:rotate(-.6deg)` : "");
+      const first = el(onBoard ? "button" : "div", onBoard ? "rp-rankbtn" : "", r.text, onBoard ? `display:block;width:100%;min-height:30px;padding:2px 6px;text-align:left;background:transparent;border:2px solid ${CRT.violet};color:${CRT.violet};font-family:VT323,monospace;font-size:18px;cursor:pointer` : "");
       if (onBoard) { first.setAttribute("aria-label", `${r.text}. Open the daily board`); first.addEventListener("click", onBoard); }
       slot.appendChild(first);
       if (r.recheck) recheck = setTimeout(() => { if (alive) first.textContent = r.recheck(); }, recheckMs);
-      if (r.top) slot.appendChild(el("div", "", r.top, "color:#6B6480"));
+      if (r.top) slot.appendChild(el("div", "", r.top, `color:${CRT.dim}`));
       if (r.guest && onClaim) {
-        const b = el("button", "rp-act", "Claim a name", "flex:none;height:44px;padding:0 12px;margin-top:4px;border:2px dashed #6B6480;color:#4A4360;font-family:'Special Elite',monospace;font-size:12px");
+        const b = el("button", "rp-act", "Claim a name", `flex:none;height:44px;padding:0 12px;margin-top:4px;border:2px dashed ${CRT.dim};color:${CRT.text};font-family:VT323,monospace;font-size:18px`);
         b.addEventListener("click", () => onClaim(() => b.remove()));
         slot.appendChild(b);
       }
@@ -406,31 +438,31 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   }
   let tick = null;
   if (streakDays != null) {
-    const next = el("div", "rp-next", nextLine(streakDays, msUntilNextDay(new Date())), `margin-top:8px;font-size:12px;letter-spacing:.06em;color:${INK.green}`);
+    const next = el("div", "rp-next", nextLine(streakDays, msUntilNextDay(new Date())), `margin-top:8px;font-size:18px;letter-spacing:.04em;color:${CRT.green}`);
     tick = setInterval(() => { next.textContent = nextLine(streakDays, msUntilNextDay(new Date())); }, 30000);
     close.appendChild(next);
   }
 
   // The full file: everything for the expert, folded so a newcomer never has to read it (quality plan P10).
   const file = el("details", "rp-file", null, "margin-top:8px");
-  file.appendChild(el("summary", "", "full file", "cursor:pointer;font-size:11px;letter-spacing:.1em;color:#6B6480"));
+  file.appendChild(el("summary", "", "full file", `cursor:pointer;font-size:17px;letter-spacing:.06em;color:${CRT.dim}`));
   const rest = el("div", "", null, "margin-top:4px;display:flex;flex-direction:column;gap:2px");
   for (const [k, v] of m.fields.filter(([k]) => !VERDICT_FIELDS.has(k))) { const r = el("div", "rp-row"); r.append(el("span", "", k), el("span", "rp-lead"), el("span", "", v)); rest.appendChild(r); }
   file.appendChild(rest);
   if (postmortem?.rows?.length) { // Vampire Survivors' weapon table (polish P5): where the run's damage came from
     file.appendChild(el("div", "rp-h", "DAMAGE BY SOURCE"));
     for (const r of postmortem.rows) {
-      const row = el("div", "rp-row rp-dmg", null, "gap:6px;font-size:12px;align-items:center");
-      const bar = el("div", "", null, "flex:1;height:7px;border:1.5px solid #2A2340");
-      bar.appendChild(el("div", "", null, `height:100%;width:${(r.share * 100).toFixed(1)}%;background:${INK.purple}`));
+      const row = el("div", "rp-row rp-dmg", null, "gap:6px;font-size:16px;align-items:center");
+      const bar = el("div", "", null, `flex:1;height:7px;border:1.5px solid ${CRT.line}`);
+      bar.appendChild(el("div", "", null, `height:100%;width:${(r.share * 100).toFixed(1)}%;background:${CRT.violet}`));
       row.append(el("span", "", r.label, "min-width:112px"), bar, el("span", "", `${Math.round(r.share * 100)}%`, "min-width:34px;text-align:right"));
       file.appendChild(row);
     }
   }
   if (m.anomaly) {
     const a = el("div", "", null, "margin-top:10px;display:flex;align-items:center;gap:12px");
-    a.append(el("div", "", `${m.anomaly.name} · ${m.anomaly.cls}`, `flex:none;white-space:nowrap;padding:3px 10px;border:3px double ${INK.purple};color:${INK.purple};font-family:'Allerta Stencil',monospace;font-size:17px;letter-spacing:.06em;transform:rotate(-4deg)`));
-    const t = el("div", "", null, "font-size:12px;line-height:1.3");
+    a.append(el("div", "", `${m.anomaly.name} · ${m.anomaly.cls}`, `flex:none;white-space:nowrap;padding:3px 10px;border:3px double ${CRT.violet};color:${CRT.violet};font-family:'Allerta Stencil',monospace;font-size:17px;letter-spacing:.06em;transform:rotate(-4deg)`));
+    const t = el("div", "", null, "font-size:16px;line-height:1.1");
     t.append(`Anomaly class ${m.anomaly.cls}`, el("br"), `rarer than 1 in ${m.anomaly.oneIn.toLocaleString("en-US")} divers`);
     a.appendChild(t);
     file.appendChild(a);
@@ -440,12 +472,15 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     for (const l of m.layers) file.appendChild(layerRow(l));
     if (m.fileLesson) file.appendChild(el("div", "rp-hand", m.fileLesson, "margin-top:6px;font-size:16px;line-height:1.15"));
   }
-  file.appendChild(el("div", "rp-hand", m.signoff, "margin-top:10px;font-size:14px;line-height:1.2;transform:rotate(-1deg)"));
+  file.appendChild(el("div", "rp-hand", m.signoff, "margin-top:10px;font-size:15px;line-height:1.2;transform:rotate(-1deg)"));
   close.appendChild(file);
 
-  const acts = el("div", "", null, "padding-top:8px;display:flex;gap:10px;align-items:center");
+  // The button bay: Gemini's three grey arcade keys, lit in the mock-up's colours by a glass layer; a key with nothing to do stays grey.
+  const bay = el("div", "", null, "position:absolute;left:0;top:0;width:390px;height:844px;pointer-events:none");
+  const acts = { appendChild: (b) => { const k = SOCKETS[b.key]; bay.append(el("div", "rp-glass", null, `position:absolute;left:${k.x}px;top:${k.y}px;width:${k.w}px;height:${k.h}px;background:${k.c};mix-blend-mode:color;box-shadow:0 0 16px ${k.c}88;pointer-events:none`));
+    Object.assign(b.style, { left: `${k.x}px`, top: `${k.y}px`, width: `${k.w}px`, height: `${k.h}px`, pointerEvents: "auto" }); bay.appendChild(b); } };
   if (transmit) {
-    const tx = el("button", "rp-act", "TRANSMIT", `border:3px solid ${INK.green};color:${INK.green};font-family:'Allerta Stencil',monospace;font-size:16px;letter-spacing:.1em;transform:rotate(-1.5deg)`);
+    const tx = el("button", "rp-socket", "TRANSMIT"); tx.key = "transmit";
     tx.setAttribute("aria-label", "Transmit the file (share)");
     bindTransmit(tx, async () => {
       const text = shareText(result);
@@ -456,22 +491,21 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     acts.appendChild(tx);
   }
   if (onBoard) {
-    const bd = el("button", "rp-act", "BOARD", `border:3px solid ${INK.purple};color:${INK.purple};font-family:'Allerta Stencil',monospace;font-size:16px;letter-spacing:.1em;transform:rotate(1deg)`);
+    const bd = el("button", "rp-socket", "BOARD"); bd.key = "board";
     bd.setAttribute("aria-label", "Open the daily board");
     bd.addEventListener("click", onBoard);
     acts.appendChild(bd);
   }
   if (onBack) {
-    const back = el("button", "rp-act", "back to lab", "border:2px dashed #6B6480;color:#4A4360;font-family:'Special Elite',monospace;font-size:14px");
+    const back = el("button", "rp-socket", "back to lab"); back.key = "back";
     back.addEventListener("click", onBack);
     acts.appendChild(back);
   }
   if (onReset) {
-    const reset = el("button", "rp-act", "Reset run", "flex:none;width:52px;height:46px;border:1px dotted #6B6480;color:#6B6480;font-family:'IBM Plex Mono',monospace;font-size:10px;line-height:1.1"); // playtest only
+    const reset = el("button", "rp-knob", "Reset run", `left:338px;top:692px;width:54px;height:80px;padding-top:50px;font-family:'IBM Plex Mono',monospace;font-size:11px;line-height:1.05;color:${CRT.dim};pointer-events:auto`); // playtest only: the plate's knob
     reset.addEventListener("click", onReset);
-    acts.appendChild(reset);
+    bay.appendChild(reset);
   }
-  close.appendChild(acts);
 
   let next = 0, timer = null;
   const showNext = () => {
@@ -481,11 +515,45 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     s.sound?.();
     timer = next < steps.length ? setTimeout(showNext, s.hold ?? REVEAL_SECONDS * 1000) : null; // the receipt holds the file while it counts
   };
-  const showAll = () => { clearTimeout(timer); timer = null; while (next < steps.length) steps[next++].style.display = ""; finishReceipt(); };
-  if (reveal) { sheet.addEventListener("click", showAll); showNext(); } else steps[0].sound();
+  const showAll = () => { clearTimeout(timer); timer = null; while (next < steps.length) steps[next++].style.display = ""; finishReceipt(); key.className = "rp-key rp-blink"; };
 
-  // The clip and the red pen sit above the paper.
-  const topArt = el("div", "", null, "pointer-events:none;background:url(assets/ui/scenes/desk_top.png) 0 0/390px 844px no-repeat;image-rendering:pixelated");
-  scene.place(topArt, { x: 0, y: 0, w: 390, h: 844 });
-  return { destroy: () => { alive = false; clearTimeout(recheck); clearInterval(tick); clearTimeout(timer); receiptTimers.forEach(clearTimeout); scene.destroy(); } };
+  // The terminal's scanlines over the report, and its side monitor: the way on to the debrief.
+  if (!reducedMotion()) scene.place(el("div", "rp-scan"), { x: 44, y: 84, w: 332, h: 572 });
+  const key = el("button", "rp-key", "DEBRIEF ›");
+  key.setAttribute("aria-label", "On to the debrief");
+  scene.place(key, { x: 306, y: 702, w: 72, h: 64 });
+
+  // The debrief page: Gemini's two-monitor console over the terminal (the mock-up's DEATH DEBRIEF; FIELD DEBRIEF after a clear).
+  const deb = el("div", "rp-debrief");
+  deb.style.display = "none";
+  const monitor = el("button", "rp-screen", null, "left:48px;top:70px;width:298px;height:174px;padding:8px 10px;border:0;background:transparent;text-align:left;cursor:pointer");
+  monitor.setAttribute("aria-label", "Read the autopsy report again");
+  monitor.append(el("div", "", result.cleared ? "FIELD DEBRIEF" : "DEATH DEBRIEF", `font-family:'Allerta Stencil',monospace;font-size:24px;letter-spacing:.04em;color:${CRT.green};text-shadow:0 0 8px ${CRT.green}88`),
+    el("div", "", `${m.header.label} · ${m.header.date} · Diver ${m.header.subject}`, `font-size:17px;color:${CRT.dim}`));
+  const stampInk = result.cleared ? CRT.green : CRT.red;
+  const row = el("div", "", null, "margin-top:2px;display:flex;align-items:center;justify-content:space-between");
+  const snap = polaroid(m.strain, result.cleared);
+  row.append(el("div", "rp-stamp", result.cleared ? "STRAIN DESTROYED" : "TERMINATED", `flex:none;padding:2px 8px;border:3px solid ${stampInk};color:${stampInk};font-size:${result.cleared ? 17 : 22}px`), snap);
+  snap.style.transform = "scale(.8)"; snap.style.margin = "-14px -10px -14px 0";
+  monitor.appendChild(row);
+  deb.append(monitor, console_, bay);
+  scene.place(deb, { x: 0, y: 0, w: 390, h: 844 });
+  if (!reducedMotion()) deb.appendChild(el("div", "rp-scan", null, "position:absolute;left:48px;top:70px;width:298px;height:174px"));
+
+  let onDebrief = false, toDebrief = null;
+  const goDebrief = () => {
+    if (onDebrief) return; onDebrief = true; clearTimeout(toDebrief);
+    showAll();
+    deb.style.display = "";
+    if (!reducedMotion()) for (const e of [monitor, console_]) { e.className = "rp-screen"; void e.offsetWidth; e.className = "rp-screen rp-crt-on"; } // the CRTs power on
+  };
+  const goAutopsy = () => { onDebrief = false; deb.style.display = "none"; };
+  key.addEventListener("click", goDebrief);
+  monitor.addEventListener("click", goAutopsy);
+  // A tap on the report shows it all; a tap on the finished report moves on.
+  if (reveal) { sheet.addEventListener("click", () => (next < steps.length ? showAll() : goDebrief())); showNext(); } else { steps[0].sound(); goDebrief(); }
+  const lastStep = steps[steps.length - 1];
+  const prevSound = lastStep.sound;
+  lastStep.sound = () => { prevSound?.(); if (reveal && !onDebrief) toDebrief = setTimeout(goDebrief, DEBRIEF_HOLD_MS); }; // the console comes on by itself once the report is read
+  return { destroy: () => { alive = false; clearTimeout(recheck); clearInterval(tick); clearTimeout(timer); clearTimeout(toDebrief); receiptTimers.forEach(clearTimeout); scene.destroy(); } };
 }
