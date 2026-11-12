@@ -1291,3 +1291,9 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 **Did:** waiver (intake form), a scripted intro dive on `TUTORIAL_KEY` that ends in an unwinnable horde at deck 1's hatch, the lab report bridging into today's dive, practice open before the first ranked dive, Diver/items wording on every screen, plain first-dive gun lines, a lighter autopsy with Dr. Vey's sign-off in the full file, cuts through black between pages, phone layout fixes. Main merged in on 2026-11-08 (`946d260`); 1282/1282 tests, benchmark 10/10.
 **Affects the other agent's work:** picks in the intro go through DOSE (`showDispensary`) unchanged; Vey stays silent on that pick so DOSE's hints teach it. `src/ui/dispensary.js` and `dose-lines.js` untouched.
 **Need:** Mathew's review before anything lands on `main`. O8 (live diver count on home) waits for the board Worker to be deployed (`BOARD_URL` is empty).
+
+### 2026-11-11 · Claude · Claim a name before the first dive; per-network ranked cap; ship
+- **Mathew (2026-11-11):** a new player could only name themself after a run, so the first run never ranked; and a second browser or incognito tab could re-roll the board.
+- **Client:** `showBriefing(..., { onClaim })` adds "Claim a name" (the result screen's label) above DIVE for a guest; `main.js` passes it when there is a board client, no account, and not board practice. The ticket is still asked at DIVE. Test: `tests/briefing.test.js`.
+- **Server:** `src/runs.js` `NET_CAP = 3`, `netKey(salt, day, ip)`: `/runs/start` refuses a 4th account from one network a day with `{ practice: true }`. Column `runs.net` (migration `server/migrations/2026-11-11-net-cap.sql`), secret `IP_SALT`. Test: `tests/server/net-cap.test.js`.
+- **Ship branch `ship/2026-11-11`:** `items/finish` + `b/onboarding` + `art/new-pistol`, SIM_VERSION restamped.

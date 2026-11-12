@@ -186,3 +186,17 @@ test("the dossier's type is never under 11 px, and its layer slots stay '?'", as
   const slots = root.all((e) => e.tagName === "i" && e.className === "");
   assert.deepEqual(slots.map((s) => s.textContent), ["?", "?", "?"]);
 });
+
+test("a guest's briefing offers Claim a name before DIVE; a claim removes it; no onClaim, no button", (t) => {
+  const claims = [];
+  const { root, taps } = setup(t, "2026-10-27", { onClaim: (done) => claims.push(done) });
+  const btn = () => root.all((e) => e.tagName === "button" && e.textContent === "Claim a name")[0];
+  assert.ok(btn(), "the guest sees the claim");
+  btn().dispatchEvent(new Event("click"));
+  assert.equal(claims.length, 1);
+  assert.equal(taps.length, 0, "claiming never starts the dive");
+  claims[0]();
+  assert.equal(btn(), undefined, "claimed: the button goes");
+  const plain = setup(t).root;
+  assert.equal(plain.all((e) => e.tagName === "button" && e.textContent === "Claim a name").length, 0);
+});

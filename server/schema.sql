@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS runs (
   reason TEXT,
   clearance INT,            -- points this run paid (null: none yet); taken back if the run is rejected later
   feats TEXT,               -- JSON [featId] this run first earned
+  net TEXT,                 -- salted hash of the ticket's network (runs.js netKey), for the per-network cap; never the address
   UNIQUE(account_id, day)
 );
 
@@ -48,3 +49,4 @@ CREATE TABLE IF NOT EXISTS run_chunks (
 );
 
 CREATE INDEX IF NOT EXISTS runs_rank ON runs(day, status, tier DESC, killed DESC, tiebreak DESC);
+CREATE INDEX IF NOT EXISTS runs_net ON runs(day, net);

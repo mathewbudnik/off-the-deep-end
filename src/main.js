@@ -353,7 +353,8 @@ function sync() {
     screen = showReport();
   } else if (shown === "briefing") {
     screen = showBriefing(ui, game.day, () => { game.dive(); sync(); }, { firstDive: firstDive(), // the dossier (polish P8): today's top three and the streak fill the space
-      streakDays: practice || tutorial || boardPractice ? null : streak(storage.history(), key) + 1, boardTop: client?.board && !practice && !tutorial ? client.board(key, 3).catch(() => null) : null, onOpen: () => playUi("stamp") });
+      streakDays: practice || tutorial || boardPractice ? null : streak(storage.history(), key) + 1, boardTop: client?.board && !practice && !tutorial ? client.board(key, 3).catch(() => null) : null, onOpen: () => playUi("stamp"),
+      onClaim: client && !client.account() && !boardPractice ? (done) => openClaim(done) : null }); // a guest names themself before the dive, so it ranks
   } else if (shown === "lab") {
     const { audio: dAudio, audioCtx: dCtx } = getDispensaryAudio();
     const views = getDispensaryViews();

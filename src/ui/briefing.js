@@ -110,7 +110,9 @@ function gunCard(weapon = "pistol", firstDive = false) {
 // the dive, the subject facing the classified specimen, the strain, its hidden layers, the reel pips, the gun card pinned on,
 // and in the space below today's top three (board on) and your streak.
 // opts: { firstDive, streakDays (null for none), boardTop (a promise of board rows, or null), onOpen (the sting) }
-export function showBriefing(root, day, onDive, { firstDive = false, streakDays = null, boardTop = null, onOpen } = {}) {
+// onClaim(done): a guest's "Claim a name" before DIVE (Mathew 2026-11-11: name yourself off the bat, so the first run ranks); the caller
+// opens the claim sheet and calls done() after a successful claim, which removes the button. The ticket is asked at DIVE, after the claim.
+export function showBriefing(root, day, onDive, { firstDive = false, streakDays = null, boardTop = null, onOpen, onClaim } = {}) {
   ensureStyle();
   if (!document.getElementById?.("dl-brief-style")) {
     const s = h("style"); s.id = "dl-brief-style"; s.textContent = CSS;
@@ -155,6 +157,11 @@ export function showBriefing(root, day, onDive, { firstDive = false, streakDays 
     }).catch(() => {});
   }
   if (streakDays) sheet.appendChild(h("div", "bf-streak", streakDays === 1 ? "this dive starts a streak" : `this dive makes ${streakDays} days in a row`));
+  if (onClaim) {
+    const claim = h("button", "bf-alt", "Claim a name");
+    claim.addEventListener("click", () => onClaim(() => claim.remove()));
+    sheet.appendChild(claim);
+  }
   sheet.appendChild(btn);
   const clip = h("div");
   clip.style.cssText = "pointer-events:none;background:url(assets/ui/scenes/desk_top.png) 0 0/390px 844px no-repeat;image-rendering:pixelated";

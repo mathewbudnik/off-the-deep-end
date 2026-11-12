@@ -75,6 +75,8 @@ browser (game)                         Cloudflare Worker (API)                  
 ## 5. Accounts
 - **Claiming a name:** a username (unique, case-insensitive) plus a random secret the browser stores. Requests are signed with that secret (or a token derived from it).
 - **Recovery:** losing the browser's storage loses the account unless recovery was added. That's accepted for now. Email or passkey recovery is a later slice.
+- **Claim before the first dive (Mathew 2026-11-11):** a guest's briefing offers "Claim a name" above DIVE, so the first run can rank. The ticket is still asked at DIVE, so this doesn't loosen the rule below: a guest who already played today has no dive left to rank.
+- **Per-network cap (Mathew 2026-11-11):** one phone in several browsers or incognito tabs is several accounts, and a website can't tell they're one device. So at most `NET_CAP` (3) accounts get a ranked ticket from one network a day; past that the run is practice. Only `sha256(IP_SALT|day|network)` is stored (IPv6 by its /64), so it can't be read back or linked across days. Shared wifi can hit the cap; that's accepted. The strong fix (Sign in with Apple or a passkey) is a later slice.
 - **No retroactive claims:** a guest who claims a name after playing can't rank that day's run. *(My call: otherwise you could play first and only claim a good run.)*
 - **Username rules:**
   - 3 to 16 characters: letters, digits and underscore;

@@ -21,6 +21,11 @@ Nothing here deploys; deploying is a separate step.
 
     wrangler d1 execute daily-lab-board --remote --file migrations/2026-11-10-career.sql
 
+**Per-network cap (2026-11-11).** On a database created before that date, run once, before deploying a Worker with `NET_CAP` in `src/runs.js`:
+
+    wrangler d1 execute daily-lab-board --remote --file migrations/2026-11-11-net-cap.sql
+    wrangler secret put IP_SALT     # any long random string; without it there is no cap
+
 ## Playtest deploy (live since 2026-11-10)
 
 The board runs at `https://daily-lab-board.dailylab.workers.dev` (D1 `daily-lab-board`, `ADMIN_TOKEN` kept in `~/.daily-lab-admin-token`

@@ -20,6 +20,23 @@ import { decodeLog } from '../../src/runlog.js';
 import { rankOf, rankOfResult } from '../../src/rank.js';
 import { awardRun } from './career.js';
 
+// The per-network cap (Mathew 2026-11-11): one phone in several browsers (or incognito tabs) is several accounts, and a website can't tell
+// they're one device. So at most NET_CAP accounts get a ranked ticket from one network a day; past that, the run is practice. The network
+// is cf-connecting-ip (an IPv6 address by its /64, which one home or phone holds), stored only as sha256(IP_SALT|day|network), so it can't
+// be read back or linked across days. Without the IP_SALT secret, or an address, there is no cap. Shared wifi can hit it; that's accepted.
+export const NET_CAP = 3;
+export async function netKey(salt, day, ip) {
+  let net = ip.trim().toLowerCase();
+  if (net.includes(':')) { // IPv6: expand '::', keep the first four groups
+    const [head, tail = ''] = net.split('::');
+    const h = head ? head.split(':') : [], t = tail ? tail.split(':') : [];
+    const groups = net.includes('::') ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t] : h;
+    net = groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':') + '::/64';
+  }
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${salt}|${day}|${net}`));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 route('POST', '/runs/start', async ({ request, env, now }) => {
   if (!env.SIM_VERSION) return json({ error: 'unavailable' }, 503);  // unset until the promote workflow runs
   const acc = await authed(request, env);
@@ -34,10 +51,17 @@ route('POST', '/runs/start', async ({ request, env, now }) => {
   await env.DB.prepare('INSERT OR IGNORE INTO days (day, sim_version) VALUES (?, ?)').bind(day, env.SIM_VERSION).run();
   await env.DB.prepare('UPDATE days SET sim_version = ? WHERE day = ? AND sim_version != ?').bind(env.SIM_VERSION, day, env.SIM_VERSION).run();
 
+  const ip = request.headers.get('cf-connecting-ip');
+  const net = env.IP_SALT && ip ? await netKey(env.IP_SALT, day, ip) : null;
+  if (net) {
+    const mine = await env.DB.prepare('SELECT 1 FROM runs WHERE account_id = ? AND day = ?').bind(acc.id, day).first();
+    const used = await env.DB.prepare('SELECT COUNT(*) AS n FROM runs WHERE day = ? AND net = ?').bind(day, net).first();
+    if (!mine && used.n >= NET_CAP) return json({ practice: true }, 409);
+  }
   const runId = crypto.randomUUID();
   try {
-    await env.DB.prepare("INSERT INTO runs (id, account_id, day, sim_version, ticket_at, status) VALUES (?, ?, ?, ?, ?, 'started')")
-      .bind(runId, acc.id, day, env.SIM_VERSION, now.getTime()).run();
+    await env.DB.prepare("INSERT INTO runs (id, account_id, day, sim_version, ticket_at, status, net) VALUES (?, ?, ?, ?, ?, 'started', ?)")
+      .bind(runId, acc.id, day, env.SIM_VERSION, now.getTime(), net).run();
   } catch (e) {
     if (String(e && e.message).includes('UNIQUE constraint failed: runs.account_id')) return json({ practice: true }, 409);
     throw e;
