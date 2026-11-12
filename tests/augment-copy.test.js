@@ -4,8 +4,8 @@ import { AUGMENTS } from "../src/augments.js";
 import { REACTIONS } from "../src/reactions.js";
 import { AUGMENT_COPY } from "../src/ui/augment-copy.js";
 
-test("presentation copy covers exactly the 45 existing augment ids", () => {
-  assert.equal(AUGMENTS.length, 51);
+test("presentation copy covers exactly the existing augment ids", () => {
+  assert.equal(AUGMENTS.length, 52);
   assert.equal(Object.getPrototypeOf(AUGMENT_COPY), Object.prototype);
   assert.deepEqual(Object.keys(AUGMENT_COPY).sort(), AUGMENTS.map((a) => a.id).sort());
 });
@@ -73,7 +73,7 @@ test("copy avoids mechanics absent from combat, including wall bounces and clone
   }
   assert.match(AUGMENT_COPY["immortal-meat-pact"].headline, /fight for your life/i, "a save card now (mythic abilities 2026-11-07)");
   assert.match(AUGMENT_COPY["beefcake-gland"].headline, /bubble.*hit/i, "Beefcake is a bubble now (design 2026-11-01 §12.4)");
-  assert.match(AUGMENT_COPY["fizzy-legs"].headline, /dash.*recharge/i);
+  assert.match(AUGMENT_COPY["fizzy-legs"].headline, /extra dash/i); // item pass I2: charges, not a cooldown cut
   assert.match(AUGMENT_COPY["echo-of-violence"].headline, /hit again/i);
 });
 
@@ -83,18 +83,23 @@ test("no headline talks about the old health bar", () => {
 
 test("cardLine: every item shows the numbers it really uses, current→next while levelling", async () => {
   const { cardLine } = await import("../src/ui/augment-copy.js");
-  assert.equal(cardLine("rage-juice", 0), "+20% damage");
-  assert.equal(cardLine("rage-juice", 1), "Lv1→Lv2: +20→32% damage");
+  assert.equal(cardLine("rage-juice", 0), "For 3s after you lose a heart: +20% damage, fire rate and speed"); // item pass I2b
+  assert.equal(cardLine("rage-juice", 1), "Lv1→Lv2: For 3s after you lose a heart: +20→30% damage, fire rate and speed");
+  assert.equal(cardLine("battle-scars", 0), "+3% crit, +10% crit damage per heart lost (up to 10 hearts)");
   assert.equal(cardLine("beefcake-gland", 0), "A bubble blocks one hit of any size, then regrows after 8s");
   assert.equal(cardLine("beefcake-gland", 1), "Lv1→Lv2: A bubble blocks one hit of any size, then regrows after 8→6s");
-  assert.equal(cardLine("immortal-meat-pact", 0), "A killing blow starts 5s unhurt at +200% damage, +1 heart a second. 1 save per run, +1 heart");
+  // Playtest 2026-11-10: "it doesn't tell you what's going on". The rule leads with what happens and names every frenzy number.
+  assert.equal(cardLine("immortal-meat-pact", 0), "Survive a killing blow: 5s unhurt, +200% damage, +50% fire rate, +1 heart every 2s. 1 save per run, +1 heart");
   assert.equal(cardLine("overcharged-spleen", 0), "+30% damage, +10% fire rate");
-  assert.equal(cardLine("fizzy-legs", 0), "-15% dash cooldown");
+  assert.equal(cardLine("fizzy-legs", 0), "Hold 2 dashes, -10% dash cooldown"); // item pass I2
+  assert.equal(cardLine("fizzy-legs", 2), "Lv2→Lv3: Hold 2→3 dashes, -20→25% dash cooldown");
+  assert.equal(cardLine("quake-boots", 1), "Lv1→Lv2: Your dash ends in a slam 60→83 wide for 350→400% damage, -0→12% dash cooldown");
   // the condition stays visible, and its numbers level too
   assert.equal(cardLine("desperado-dose", 1), "Lv1→Lv2: +100→160% damage, +30→48% fire rate at 2 hearts or less");
   // the playtest reports: heal thresholds, per-kill scaling, capped slow
-  assert.match(cardLine("fountain-fangs", 0), /Every 8 kills: \+1 heart/);
   assert.match(cardLine("fountain-fangs", 2), /Every 5→4 kills/);
+  assert.equal(cardLine("fountain-fangs", 0), "Every 8 kills, at most once per 8s: +1 heart");
+  assert.equal(cardLine("fountain-fangs", 1), "Lv1→Lv2: Every 8→5 kills, at most once per 8→5s: +1 heart"); // the cooldown upgrade shows too
   assert.match(cardLine("bloodlust-meter", 1), /\+1→1\.6% damage per kill/);
   assert.match(cardLine("frostbite-fang", 2), /56→77%/);
   // a level-3 item has no next level

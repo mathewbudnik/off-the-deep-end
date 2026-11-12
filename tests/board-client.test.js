@@ -226,3 +226,31 @@ test("player(name, day) is one player's row for the day, or null when none or of
   status = 0;
   assert.equal(await client.player("Mat", "2026-11-05"), null);
 });
+
+test("me and wear: authed calls for the career; null without an account, offline or when the server refuses", async () => {
+  const guest = createBoardClient({ base: BASE, fetch: fakeFetch(() => reply(200, {})), store: memStore() });
+  assert.equal(await guest.me(), null);
+  assert.equal(await guest.wear({ suit: "navy" }), null);
+  const { client, fetch } = await claimed((c) => (c.url === "/me" ? reply(200, { clearance: 550, title: "LAB TECH" })
+    : c.url === "/me/wear" && c.body.suit === "gold" ? reply(400, { error: "locked" }) : reply(200, { title: "LAB TECH", suit: c.body.suit })));
+  assert.deepEqual(await client.me(), { clearance: 550, title: "LAB TECH" });
+  assert.deepEqual(await client.wear({ suit: "hazard" }), { title: "LAB TECH", suit: "hazard" });
+  assert.equal(await client.wear({ suit: "gold" }), null);
+  const sent = fetch.calls.filter((c) => c.url.startsWith("/me"));
+  assert.deepEqual(sent.map((c) => [c.method, c.url]), [["GET", "/me"], ["POST", "/me/wear"], ["POST", "/me/wear"]]);
+  assert.ok(sent.every((c) => /^Bearer acc1\.[0-9a-f]{64}$/.test(c.headers.authorization)));
+});
+
+test("allTime and best read the all-time board and a player's best, or null", async () => {
+  const row = { position: 2, username: "Mat", day: "2026-11-04", tier: 6, killed: true, timeAlive: 250, clearTime: 250 };
+  let status = 200;
+  const f = fakeFetch((c) => (status !== 200 ? reply(status, { error: "not_found" }) : c.url.startsWith("/players") ? reply(200, row) : reply(200, [row])));
+  const client = createBoardClient({ base: BASE, fetch: f, store: memStore() });
+  assert.deepEqual(await client.allTime(20), [row]);
+  assert.equal(f.calls[0].url, "/board/all-time?limit=20");
+  assert.deepEqual(await client.best("Mat"), row);
+  assert.equal(f.calls[1].url, "/players/Mat/best");
+  status = 404;
+  assert.equal(await client.best("Ghost"), null);
+  assert.equal(await client.allTime(), null);
+});

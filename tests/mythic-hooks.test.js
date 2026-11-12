@@ -43,16 +43,18 @@ test("pact: trigger, a heal each second, then the end", () => {
   assert.ok(sheets(w).includes("fx/frenzy_trigger"));
   w.enemies = [];
   for (let i = 0; i < 6 / DT; i++) update(w, DT, idle);
-  assert.ok(sheets(w).filter((s) => s === "fx/frenzy_heal").length >= 3);
+  assert.ok(sheets(w).filter((s) => s === "fx/frenzy_heal").length >= 2); // one heart every 2 s (item pass I2b; was every 1 s)
   assert.ok(sheets(w).includes("fx/frenzy_end"));
 });
 
-test("echo and midas: a hit echoes, a kill bursts gold", () => {
+test("echo and midas: a hit echoes, a kill gilds a foe, a gilded death bursts gold", () => {
   const w = quiet([["echo-of-violence", 1], ["midas-apocalypse", 1]]);
   const t = grunt(w, { hp: 1e6, maxHp: 1e6 });
   resolveHit({ stats: w.stats, owned: w.owned, rng: () => 0.99 }, t, 10, w);
   assert.ok(sheets(w).includes("fx/echo_hit"));
   onKill(w, grunt(w, { hp: 0 }), "hit");
+  assert.ok(sheets(w).includes("fx/gild_on"));
+  t.hp = 0; onKill(w, t, "hit");
   assert.ok(sheets(w).includes("fx/midas_burst"));
 });
 

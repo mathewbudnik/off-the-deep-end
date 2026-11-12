@@ -5,7 +5,8 @@ import { HURT_IFRAMES } from "../world.js";
 import { PALETTE } from "./palette.js";
 import { getSheet, drawSprite, drawTinted } from "./assets.js";
 import { frameAt, heroAnim } from "./anim.js";
-import { boltWindow } from "../shots.js";
+import { OCTANTS, createFacing, dirOf, stepFacing } from "./facing.js";
+import { boltWindow, WEAPONS } from "../shots.js";
 
 export const SLOT_ORDER = ["back", "base", "legs", "armL", "aura", "armR", "helmet"];
 const SLOTS = SLOT_ORDER.filter((s) => s !== "base");
@@ -17,15 +18,16 @@ const SECOND_OFFSET = [3, 2]; // world units, so a slot's second piece doesn't c
 const FALLBACK_BASE = { frameW: 64, frameH: 64, frames: 1, anchor: [32, 60] };
 const shotState = new WeakMap(); // World -> WeakMap<Player, last observed shotN>; never written onto the sim.
 const SHOT_WINDOW = 0.1;
-// Delivered dartgun's visible barrel edge/centre and frame-0 spark's first opaque pixel.
-// These artwork coordinates exclude transparent padding; update them if the art is replaced.
-const GUN_TIP = [22, 12], SPARK_LEAD = [4, 8];
+// The fallback gun (the plasma pistol: there is no dart gun, Mathew 2026-11-11): its muzzle pixel, and the frame-0 spark's first
+// opaque pixel. These artwork coordinates exclude transparent padding; update them if the art is replaced.
+const GUN_TIP = [43, 12], SPARK_LEAD = [4, 8];
 // Standing sheets with the Gun of the Day drawn in the hands: the muzzle pixel per gun (all frames), so no separate gun is drawn while idle.
 const STAND_MUZZLE = { pistol: [56, 47], rifle: [56, 52], shotgun: [56, 50], sniper: [80, 46] };
 
 // Art-spec 4.3 slot per augment.
 export const AUGMENT_SLOTS = {
   "rage-juice": "back",
+  "battle-scars": "aura", // item pass I2c
   "rusty-hook": "armR",
   "barnacle-boots": "legs",
   "toxic-drool": "helmet",
@@ -109,6 +111,39 @@ function baseSheet(anim, skin = "diver", weapon) {
   return null;
 }
 
+// The 8-direction diver (docs/2026-11-08-art-brief-diver-8dir.md): the body faces the aim in octants (facing.js), drawn as
+// hero/diver_<dir>_<anim> with dir s|se|e|ne|n; sw|w|nw mirror se|e|ne. Render state only, keyed by the player.
+const facingState = new WeakMap();
+export function heroFacing(world) {
+  const p = world.player, now = world.t || 0, aim = Math.atan2(world.facing[1], world.facing[0]);
+  let st = facingState.get(p);
+  if (!st) facingState.set(p, st = { f: createFacing(aim), t: now });
+  stepFacing(st.f, aim, Math.min(0.25, Math.max(0, now - st.t)));
+  st.t = now;
+  const octant = OCTANTS[st.f.oct];
+  return { octant, ...dirOf(octant) };
+}
+
+// A direction not drawn yet borrows its nearest drawn neighbour (ne shows se until it lands), and the east-facing diver stands in for any aim
+// until its own direction is drawn; then today's sheets take over.
+// Only sheets marked "approved": true in the manifest count, so a fresh art drop never replaces the diver before review.
+const DIR_FALLBACK = { s: ["s", "se", "e"], se: ["se", "e", "s"], e: ["e", "se"], ne: ["ne", "se", "e"], n: ["n", "ne", "se", "e"] }; // the east-facing diver is the last resort for every aim
+const DIVER_ANIM = { idle: "idle", walk: "run", dash: "dash", hit: "hit", death: "idle" };
+// The aim's own direction comes first: a dash or hit not drawn facing south shows the south idle, not the side-on slide.
+function diverSheet(anim, dir) {
+  for (const d of DIR_FALLBACK[dir]) for (const a of [DIVER_ANIM[anim] ?? "idle", "idle"]) if (getSheet(`hero/diver_${d}_${a}`)?.approved) return `hero/diver_${d}_${a}`;
+  return null;
+}
+const AWAY = new Set(["n", "ne", "nw"]); // facing away from the camera: the gun is drawn behind the body
+
+// The gun hangs on the frame's grip point when the art gives one, else on the right arm.
+function gripAnchor(base, frame, flip) {
+  const g = base?.slots?.[frame % base.frames]?.grip;
+  if (!g) return pieceAnchor(base || FALLBACK_BASE, frame, "armR", flip);
+  const dx = (g[0] - base.anchor[0]) * 0.5;
+  return [flip ? -dx : dx, (g[1] - base.anchor[1]) * 0.5];
+}
+
 function fallback(ctx, p) {
   ctx.fillStyle = PALETTE.hero.main;
   ctx.beginPath(); ctx.arc(p.x, p.y, 10, 0, Math.PI * 2); ctx.fill();
@@ -184,7 +219,7 @@ function drawWeapon(ctx, world, x, y, flip) {
   const { flash, recoil } = shotFlash(world);
   const held = world.shotSpec?.gun;
   const isSniper = world.weapon === "sniper" || held?.sprite?.includes("sniper");
-  const fallbackGun = isSniper ? "hero/hero_weapon_bolt_sniper" : "hero/hero_weapon_dartgun";
+  const fallbackGun = isSniper ? "hero/hero_weapon_bolt_sniper" : "hero/hero_weapon_plasma_pistol";
   const gunName = held && getSheet(held.sprite) ? held.sprite : (getSheet(fallbackGun) ? fallbackGun : (held?.sprite ?? fallbackGun));
   const gun = getSheet(gunName);
   const tip = gunName === held?.sprite ? held.tip : (isSniper ? [73, 10] : GUN_TIP);
@@ -257,8 +292,10 @@ export function drawHero(ctx, world) {
     ctx.globalAlpha *= reducedMotion ? 0.55 : 0.775 - 0.225 * Math.cos(world.t * Math.PI * 4);
   }
   const skin = world.skin || "diver";
-  const baseName = baseSheet(anim.name, skin, world.weapon), base = baseName && getSheet(baseName);
-  const flip = world.facing[0] < 0, fx = p.x;
+  const face = skin === "diver" ? heroFacing(world) : null;
+  const diverName = face && diverSheet(anim.name, face.dir);
+  const baseName = diverName ?? baseSheet(anim.name, skin, world.weapon), base = baseName && getSheet(baseName);
+  const flip = diverName ? face.flip : world.facing[0] < 0, fx = p.x;
   let fy = p.y + FEET;
   const dying = world.deathT != null ? deathPose(world.deathT) : null;
   if (dying) {
@@ -269,6 +306,8 @@ export function drawHero(ctx, world) {
   const hit = hurtFlashFor(p.lastHitHearts ?? 1), flashing = p.hurtT < hit.dur && !hidden, redA = hit.alpha * (1 - p.hurtT / hit.dur);
   let tinted = false;
   const frame = base ? heroFrame(base, anim, p.backpedaling) : 0;
+  const gunBehind = !!diverName && AWAY.has(face.octant);
+  if (gunBehind) { const hand = gripAnchor(base, frame, flip); drawWeapon(ctx, world, fx + hand[0], fy + hand[1], flip); }
   if (!base) fallback(ctx, p);
   else {
     const seen = {};
@@ -317,8 +356,8 @@ export function drawHero(ctx, world) {
   }
   const muzzle = baseName === `hero/hero_s0_stand_${world.weapon}` && STAND_MUZZLE[world.weapon];
   if (muzzle) drawBakedFlash(ctx, world, base, muzzle, fx, fy, flip);
-  else {
-    const hand = pieceAnchor(base || FALLBACK_BASE, frame, "armR", flip);
+  else if (!gunBehind) {
+    const hand = gripAnchor(base, frame, flip);
     drawWeapon(ctx, world, fx + hand[0], fy + hand[1], flip);
   }
   // On the wall clock (seconds, main.js flashHero), not world.t: a pick lands just before a tier card, when world.t stands
@@ -333,4 +372,30 @@ export function drawHero(ctx, world) {
     ctx.beginPath(); ctx.arc(p.x, p.y, 11, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
+}
+
+// The diver holding the Gun of the Day for the paper screens (home tank, briefing, personnel file), drawn by drawHero
+// itself so it always matches the fight: east-facing, standing, the gun in the raised hand. Returns a PNG data URL
+// cropped to the drawing, or null before the approved diver sheet has loaded (callers keep their old art then).
+export function heroPortrait(weapon = "pistol", px = 4) {
+  if (!getSheet("hero/diver_e_idle")?.approved || typeof document === "undefined") return null;
+  const c = document.createElement("canvas");
+  c.width = c.height = 120 * px;
+  const ctx = c.getContext("2d");
+  if (!ctx) return null;
+  ctx.imageSmoothingEnabled = false;
+  ctx.scale(px, px);
+  const gun = WEAPONS[weapon]?.gun;
+  drawHero(ctx, { t: 0, owned: new Map(), weapon, shotSpec: gun ? { gun } : undefined, facing: [1, 0], moveFacing: [1, 0], iframes: 0,
+    dashLeft: 0, shotN: 0, lastShotT: -Infinity, player: { x: 50, y: 60, hp: 5, hurtT: Infinity, moving: false, backpedaling: false } });
+  const { data, width, height } = ctx.getImageData(0, 0, c.width, c.height);
+  let x0 = width, y0 = height, x1 = -1, y1 = -1;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3]) {
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (x1 < 0) return null;
+  const out = document.createElement("canvas");
+  out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
+  out.getContext("2d").drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+  return out.toDataURL();
 }

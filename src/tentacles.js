@@ -67,7 +67,11 @@ const tentacle = (x, y, t0, extra = {}) => ({ x: inside(x, 0, ARENA.w), y: insid
 // Called by world.js each fight frame, after the diver moves; hurt(world, hearts, from) and spawn(world, type, hpMult, dmgMult) are world.js's own.
 export function tickTentacles(world, dt, { hurt, spawn }) {
   const boss = world.enemies.find((e) => e.type === "boss" && e.boss && !e.boss.dead);
-  if (!boss || boss.boss.strainId !== "hive_mother") { if (world.tentacles?.length) world.tentacles = []; return; }
+  if (!boss || boss.boss.strainId !== "hive_mother") { // the Amalgam is dead or gone: its tentacles and its bloom wall go with it (it stayed into endless)
+    if (world.tentacles?.length) world.tentacles = [];
+    world.bloom = null;
+    return;
+  }
   world.tentacles ??= [];
   const K = amalgamTune(boss);
   world.bossRng ??= rngFor(world.day.seedKey, "tentacles");

@@ -161,7 +161,8 @@ const cueAt = (w, kind, total, elapsed) => { w.state = "cue"; w.cue = { kind, to
 test("cueText counts 3-2-1 over the floor card, says BOSS on floor 6, DEPTH CLEAR on a clear cue, null in a fight", () => {
   const w = skipCue(make()); startTier(w, 3); skipCue(w);
   assert.equal(cueText(w), null);
-  assert.deepEqual(cueText(cueAt(w, "floor", FLOOR_CARD_SECONDS, 0)), { big: "DEPTH 3", small: "3" });
+  const floor = cueText(cueAt(w, "floor", FLOOR_CARD_SECONDS, 0));
+  assert.equal(floor.big, "DEPTH 3"); assert.equal(floor.small, "3");
   assert.equal(cueText(cueAt(w, "floor", FLOOR_CARD_SECONDS, FLOOR_CARD_SECONDS * 0.5)).small, "2");
   assert.equal(cueText(cueAt(w, "floor", FLOOR_CARD_SECONDS, FLOOR_CARD_SECONDS * 0.9)).small, "1");
   const b = make(); startTier(b, 6);
@@ -328,6 +329,21 @@ test("boss arrow tone is danger; elites too; marked and drone are hope", () => {
   assert.deepEqual(a.map((k) => k.tone), ["hope", "danger", "danger", "hope"]);
 });
 
+test("untaken collector canisters get off-screen pod arrows, taken ones get none", () => {
+  const { w, view, cam } = arrowSetup();
+  w.challenge = {
+    type: "collector",
+    status: "active",
+    canisters: [
+      { x: cam.x + 3000, y: cam.y, taken: false },
+      { x: cam.x - 3000, y: cam.y, taken: true },
+    ],
+  };
+  const a = edgeArrows(w, cam, view);
+  assert.equal(a.length, 1);
+  assert.equal(a[0].tone, "pod");
+});
+
 test("draw: the boss's layer adds no shapes around it (no orbiting squares or tendrils); the rim is its silhouette", () => {
   const w = make();
   const boss = spawnEnemy(w, "boss", 1, 1);
@@ -373,9 +389,17 @@ test("the boss bar stays clear of the right 48 HUD units reserved for the mute b
   const w = make(), c = fakeCtx();
   spawnEnemy(w, "boss", 1, 1);
   draw(c, w, computeView(360, 640), null, null, null, { x: 200, y: 300 });
-  const bars = c.rec.rects.filter((r) => r.kind === "fill" && r.h === 8 && r.y === 58);
+  const bars = c.rec.rects.filter((r) => r.kind === "fill" && r.h === 8 && r.y === 66);
   assert.ok(bars.length >= 3);
   assert.ok(bars.every((r) => r.x + r.w <= 360 - 48 + 1e-9), JSON.stringify(bars));
+});
+
+test("the boss layer tiles sit below the FX and mute buttons (their bottom is ~49 units down)", () => {
+  const w = make(), c = fakeCtx();
+  draw(c, w, computeView(390, 844), null, null, null, { x: 200, y: 300 });
+  const tiles = c.rec.rects.filter((r) => r.kind === "fill" && r.w === 40 && r.h === 12);
+  assert.equal(tiles.length, 3);
+  assert.ok(tiles.every((r) => r.y >= 49), JSON.stringify(tiles));
 });
 
 test("heartSlots fills hp hearts of maxHp and never draws more than 10", () => {

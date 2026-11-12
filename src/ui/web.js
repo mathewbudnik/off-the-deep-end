@@ -42,12 +42,15 @@ export function webModel(result) {
     nodes.push({ id: el, kind: "element", counter });
   }
   const foundNames = new Set(result.reactions ?? []);
+  // An L3 upgrade shares its base's pair: one line per pair, named by the upgrade once it fired.
+  const upgraded = new Set(REACTIONS.filter((r) => r.supersedes && foundNames.has(r.name)).map((r) => r.supersedes));
   for (const r of REACTIONS) {
     const [x, y] = r.needs;
     const px = firstPick.get(x), py = firstPick.get(y);
+    if (upgraded.has(r.id)) continue;
     if (foundNames.has(r.name)) {
       if (px && py) links.push({ a: px, b: py, kind: "reaction", name: r.name });
-    } else if ((px && !py && firstPassed.has(y)) || (py && !px && firstPassed.has(x))) {
+    } else if (!r.supersedes && ((px && !py && firstPassed.has(y)) || (py && !px && firstPassed.has(x)))) {
       links.push(px ? { a: px, b: firstPassed.get(y), kind: "nearMiss" } : { a: py, b: firstPassed.get(x), kind: "nearMiss" });
     }
   }

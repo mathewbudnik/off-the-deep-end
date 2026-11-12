@@ -17,6 +17,7 @@ export const PALETTE = {
   water: "#9FE8FF", // pale water: bubbles and spray streaks only (the shield bubble, spawn grates)
   loot: { common: "#F4F1E8", rare: "#3EC1FF", prismatic: "#B05CFF", mythic: "#FF9F1A" }, // rarity colours
   crit: "#FFE03A",
+  gild: "#FFC233", // Midas Apocalypse's gilded foes (item pass I1)
   done: "#5BE38A", missed: "#9A98B0", // event end stamps: green DONE, grey MISSED
   term: { text: "#C9B8FF", panel: "#0E0C26", dim: "#8A86A8" },
   diorama: { steel: "#9A96BE", cage: "#16143A", base: "#464B78", scan: "#0000001F" }, // descent card capsule: rivets and cable, cage, base plate, CCTV scanlines (12% black)

@@ -11,7 +11,7 @@ import { CRT } from "./lab-type.css.js";
 import { ROMAN } from "./home.js";
 import { bindTransmit } from "./transmit.js";
 
-const DEPTH = [["f2", "FL2"], ["f3", "FL3"], ["f4", "FL4"], ["f5", "FL5"], ["boss", "BOSS"], ["clear", "CLEAR"]];
+const DEPTH = [["f1", "FL1"], ["f2", "FL2"], ["f3", "FL3"], ["f4", "FL4"], ["f5", "FL5"], ["boss", "BOSS"], ["clear", "CLEAR"]];
 const STRAIN_LABEL = {
   sentinel: "SENTINEL",
   hive_mother: "HIVE MOTHER",
@@ -21,7 +21,7 @@ const STRAIN_LABEL = {
   vector: "VECTOR",
   rime_stalker: "RIME STALKER",
 };
-const bucket = (r) => (r.cleared ? "clear" : (r.tierReached ?? 1) >= FINAL_TIER ? "boss" : "f" + Math.max(2, r.tierReached ?? 1));
+const bucket = (r) => (r.cleared ? "clear" : (r.tierReached ?? 1) >= FINAL_TIER ? "boss" : "f" + Math.max(1, r.tierReached ?? 1));
 
 function highlights(history) {
   const filed = history.filter((r) => r.anomaly);

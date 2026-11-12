@@ -34,7 +34,7 @@ export const CHALLENGE_DEFS = {
   elite: { label: "ELITE!", goal: "KILL THE ELITE", hpMult: 4, radiusMult: 1.4, dmgMult: 1.5 },
   vent: { label: "VENT!", goal: "SURVIVE THE VENT", r: 55, slow: 0.6, push: 40 },
 };
-export const EVENT_MAX = { holdZone: 12, noDash: 12, untouched: 12, hunt: 12, frenzy: 12, collector: 10, closeCall: 12, keepAway: 10, elite: 12, vent: 8 };
+export const EVENT_MAX = { holdZone: 12, noDash: 12, untouched: 12, hunt: 12, frenzy: 12, collector: 12, closeCall: 12, keepAway: 10, elite: 12, vent: 8 };
 export const EVENT_GAP = 5; // seconds of nothing between two events
 export const EVENT_END_LIMIT = BUILD_END; // an event must be able to end by here (the surge starts)
 export const REWARDS = ["pick", "heal", "levelUp"];
@@ -91,7 +91,7 @@ function push(world, type, status, reward) {
   world.events.challenge = { type, status, reward };
 }
 
-const HUNT_ESCAPE = 12, VIP_SPEED = 80, VIP_HOLD = 8, VIP_HP = 3, VIP_SAFE = 0.6, VIP_FOLLOW = 30, VIP_KNOCK = 24, CANISTER_REACH = 20, CANISTER_FADE = 10, NO_DASH_HOLD = 12, VENT_HOLD = 8;
+export const HUNT_ESCAPE = 12, VIP_SPEED = 80, VIP_HOLD = 8, VIP_HP = 3, VIP_SAFE = 0.6, VIP_FOLLOW = 30, VIP_KNOCK = 24, CANISTER_REACH = 20, CANISTER_FADE = 12, NO_DASH_HOLD = 12, VENT_HOLD = 8;
 
 // Makes room for a challenge enemy on a full field by replacing the oldest plain grunt.
 function makeRoom(world) {
@@ -163,7 +163,7 @@ function finish(world, status) {
   else if (c.type === "collector") c.canisters = [];
   else if (c.type === "keepAway") world.vip = null;
   else if (c.type === "elite" && status === "failed") world.enemies = world.enemies.filter((e) => e.id !== c.eliteId); // failing costs only the reward
-  if (status === "won") payout(world, c);
+  if (status === "won") { world.eventsWon = (world.eventsWon || 0) + 1; payout(world, c); } // eventsWon: the career receipt (career.js)
   push(world, c.type, status, c.reward);
 }
 

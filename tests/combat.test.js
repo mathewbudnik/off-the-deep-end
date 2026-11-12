@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveHit, onKill, onDash, tickEffects, applyDamage, healGap } from "../src/combat.js";
+import { resolveHit, onKill, onDash, onDashEnd, tickEffects, applyDamage, healGap } from "../src/combat.js";
 import { buildStats } from "../src/augments.js";
 import { createBoss } from "../src/bosses.js";
 
@@ -53,7 +53,7 @@ test("onHit chain hits only nearby other enemies as augment events; hooks do not
   const t = enemy("a", 50, 0), near = enemy("b", 90, 0), far = enemy("c", 900, 0);
   const w = makeWorld({ owned: ["daisy-zapper"], enemies: [t, near, far], stats: { crit: 0 } });
   const evs = resolveHit(attackerOf(w), t, 10, w);
-  const aug = evs.filter((e) => e.source === "augment");
+  const aug = evs.filter((e) => e.source === "augment" && !e.mark); // e.mark: the nanite element's own arc (S6), not the hook
   assert.deepEqual(aug.map((e) => e.targetId), ["b"]);
   assert.equal(aug[0].amount, 5);
   assert.equal(evs.filter((e) => e.source === "hit").length, 1);
@@ -94,7 +94,7 @@ test("onKill explode damages nearby enemies, not far ones", () => {
   const near = enemy("n", 120, 0), far = enemy("f", 400, 0);
   const w = makeWorld({ owned: ["pocket-boom"], enemies: [dead, near, far] });
   onKill(w, dead);
-  assert.equal(near.hp, 100 - 6); // 0.6 x 10 damage
+  assert.equal(near.hp, 100 - 9); // 0.9 x 10 damage (item pass I1; was 0.6)
   assert.equal(far.hp, 100);
 });
 
@@ -119,11 +119,11 @@ test("burn stacking keeps the stronger dps and refreshes duration", () => {
   assert.equal(t.status.burn.life, 4);
 });
 
-test("onDash shockwave hits enemies in radius", () => {
+test("the dash-end slam hits enemies in radius", () => {
   const near = enemy("n", 50, 0), far = enemy("f", 300, 0);
   const w = makeWorld({ owned: ["quake-boots"], enemies: [near, far] });
-  onDash(w);
-  assert.equal(near.hp, 100 - 30); // 3 x 10 (design 2026-11-02 V2b: was 1.5)
+  onDashEnd(w);
+  assert.equal(near.hp, 100 - 35); // 3.5 x 10 (item pass I2; design 2026-11-02 V2b: 3, was 1.5)
   assert.equal(far.hp, 100);
 });
 
@@ -169,6 +169,11 @@ test("heal on kill restores 1 heart every N kills, capped at max hearts", () => 
 });
 
 // Playtest 2026-11-03: past level 1 the kill count dropped but the shared 8 s cooldown capped it, so upgrades did nothing.
+// Playtest 2026-11-10: each level should cut the heal cooldown clearly, not by a square root.
+test("fountain-fangs heals at most once per 8s, 5s, 3s at levels 1-3", () => {
+  assert.deepEqual([1, 2, 3].map(healGap), [8, 5, 3]);
+});
+
 test("a higher fountain-fangs level also heals again sooner", () => {
   const healsAfter = (lvl, gap) => {
     const w = makeWorld({ owned: [["fountain-fangs", lvl]] });

@@ -155,6 +155,27 @@ export function createBoardClient({ base, fetch, store }) {
       return r && r.status === 200 ? r.data : null;
     },
 
+    // The account's career on the server (server/src/career.js), or null (no account, offline).
+    async me() {
+      if (!acct) return null;
+      const r = await call("GET", "/me", null, true);
+      return r && r.status === 200 ? r.data : null;
+    },
+    // Wears a title and/or a suit on the board: { title, suit } as now worn, or null (no account, offline, or not unlocked there yet).
+    async wear(what) {
+      if (!acct) return null;
+      const r = await call("POST", "/me/wear", what, true);
+      return r && r.status === 200 ? r.data : null;
+    },
+    // All time (docs/2026-11-10-board-views-design.md): each player's best run over every day, and one player's best with its position.
+    async allTime(limit) {
+      const r = await call("GET", `/board/all-time${limit ? `?limit=${limit}` : ""}`, null, false);
+      return r && r.status === 200 ? r.data : null;
+    },
+    async best(name) {
+      const r = await call("GET", `/players/${encodeURIComponent(name)}/best`, null, false);
+      return r && r.status === 200 ? r.data : null;
+    },
     async search(q) {
       const r = await call("GET", `/players?q=${encodeURIComponent(q)}`, null, false);
       return r && r.status === 200 ? r.data : null;

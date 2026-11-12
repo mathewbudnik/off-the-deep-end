@@ -2,7 +2,8 @@
 // so the same day and the same picks always show the same cards, and a different pick changes what comes next.
 //   Synergy lean   : slot 0 draws from ids that link to what the player already owns (reaction partner or shared element).
 //   Counter guarantee: reels 1-3 always hold an id strong against that floor's boss layer when one is left to offer in the reel's tier.
-//   Reel tier      : every card in reel n has the day's rarity day.reelTiers[n-1]; a short tier offers fewer cards, never another tier.
+//   Reel tier      : reel n has the day's rarity day.reelTiers[n-1]. Rarity is power (Hades; Mathew 2026-11-09): a reel offers cards of its
+//                    rarity and below (mythic reels only mythics), and a card taken from a higher reel gains the extra levels (offerGain).
 import { AUGMENTS, TIERS, getAugment } from "./augments.js";
 import { weightsFor } from "./daily.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENTS, calculateDamage } from "./elements.js";
@@ -11,14 +12,32 @@ import { REACTIONS } from "./reactions.js";
 import { rngFor, pick, shuffle } from "./rng.js";
 import { pickType } from "./waves.js";
 
-const idsOf = (tier) => AUGMENTS.filter((a) => a.tier === tier).map((a) => a.id);
+const idsOf = (tier) => AUGMENTS.filter((a) => a.tier === tier && !a.retired).map((a) => a.id);
+const rank = (tier) => TIERS.indexOf(tier);
+
+// Whether card `id` can appear in a reel of rarity `reelTier`: its own rarity or below; mythics only in mythic reels.
+export function fitsReel(id, reelTier) {
+  const t = getAugment(id)?.tier;
+  if (!t) return false;
+  return reelTier === "mythic" ? t === "mythic" : t !== "mythic" && rank(t) <= rank(reelTier);
+}
+
+// Levels a card gains when taken from a reel of rarity `reelTier`: 1, plus one per rarity step above the card's own.
+export const offerGain = (cardTier, reelTier) =>
+  !reelTier || reelTier === "mythic" || cardTier === "mythic" ? 1 : rank(reelTier) - rank(cardTier) >= 2 ? 2 : 1; // one extra level, only two or more rarities down: a one-step gain put synergy over 35% once Scald/Barnacle got status buildup (2026-11-09)
+export const reelGain = (day, n, id) => offerGain(getAugment(id)?.tier, typeof n === "number" ? day.reelTiers?.[n - 1] : null);
+// A reel card for the screen: shown at the reel's rarity, with the levels taking it gives.
+export const reelCard = (day, n, id) => ({ id, tier: (typeof n === "number" && day.reelTiers?.[n - 1]) || getAugment(id).tier, gain: reelGain(day, n, id) });
 const level = (owned, id) => owned.get(id) || 0;
 
 // An item with `requires` is offered only once the build owns one of those ids (Hades-style prerequisites), so a status
 // payoff never shows up as a dead card before its starter.
+// Bounce or lasers, never both (Mathew 2026-11-10: both on one gun is chaos): owning a card on one side shuts the other side's cards.
+export const EXCLUSIVE = [["boing-bullets"], ["needle-nose", "deadeye-stance"]];
+const shut = (id, owned) => EXCLUSIVE.some((side, i) => side.includes(id) && EXCLUSIVE[1 - i].some((o) => level(owned, o) > 0));
 export function offerable(id, owned) {
   const a = getAugment(id);
-  return !!a && (!a.requires || a.requires.some((r) => level(owned, r) > 0));
+  return !!a && !a.retired && !shut(id, owned) && (!a.requires || a.requires.some((r) => level(owned, r) > 0)); // a retired card (R1) is never offered
 }
 
 // Ids that complete a reaction with an owned id, or share a non-kinetic element with one. Never an owned level-3 id.
@@ -30,7 +49,7 @@ export function linkedIds(owned) {
     const el = AUGMENT_ELEMENT_MAP[id];
     if (el && el !== ELEMENTS.KINETIC) for (const a of AUGMENTS) if (AUGMENT_ELEMENT_MAP[a.id] === el) out.add(a.id);
   }
-  for (const id of [...out]) if (!getAugment(id) || level(owned, id) >= 3) out.delete(id);
+  for (const id of [...out]) if (!getAugment(id) || getAugment(id).retired || level(owned, id) >= 3) out.delete(id);
   return out;
 }
 
@@ -40,7 +59,7 @@ export function counterIds(dayKey, layerIndex) {
   const out = new Set();
   for (const a of AUGMENTS) {
     const el = AUGMENT_ELEMENT_MAP[a.id];
-    if (el && calculateDamage(el, layer, 1).isStrong) out.add(a.id);
+    if (el && !a.retired && calculateDamage(el, layer, 1).isStrong) out.add(a.id);
   }
   return out;
 }
@@ -56,7 +75,7 @@ function drawOne(rng, weights, pool) {
 
 // Up to 3 distinct offers: lean slot first, then weighted draws, then shuffled. `only` limits every slot (and the repair) to one tier.
 function build(rng, weights, owned, repair, only = null, skip = []) {
-  const valid = (id) => offerable(id, owned) && level(owned, id) < 3 && (!only || getAugment(id).tier === only) && !skip.includes(id);
+  const valid = (id) => offerable(id, owned) && level(owned, id) < 3 && (!only || fitsReel(id, only)) && !skip.includes(id);
   const linked = linkedIds(owned);
   const out = [];
   let lean = null;
@@ -100,7 +119,8 @@ export function podOffers(day, picks, tier, podIndex, owned) {
 }
 
 // Endless boss reward `k` (last-floor weights).
-export function rewardOffers(day, picks, k, owned) {
-  const rng = rngFor(day.seedKey, "reward" + k + "|" + picks);
-  return build(rng, weightsFor(4), owned);
+// A reroll (roll 1, 2, ...) redraws from its own seed without the `skip` cards just shown.
+export function rewardOffers(day, picks, k, owned, roll = 0, skip = []) {
+  const rng = rngFor(day.seedKey, "reward" + k + "|" + picks + (roll ? "|r" + roll : ""));
+  return build(rng, weightsFor(4), owned, null, null, skip);
 }

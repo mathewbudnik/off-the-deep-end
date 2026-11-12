@@ -62,3 +62,29 @@ test("deadeye stance arms after holding still and breaks on moving", () => {
   update(w, DT, { mx: 1, my: 0, dash: false });
   assert.equal(steadyShot(w), null, "moving breaks the stance");
 });
+
+test("scald aura sets foes in its ring on fire, and they keep burning a moment after leaving it (2026-11-09)", () => {
+  const S = getAugment("scald-aura").hooks[0];
+  const w = quiet(new Map([["scald-aura", 1]]));
+  const e = dummy(w, S.radius - 5);
+  w.fireT = -1e9;
+  run(w, 0.5);
+  assert.ok(e.status?.burn?.dps > 0, "on fire: wears flames and floats a burn number");
+  assert.ok(w.events.damage.some((d) => d.targetId === e.id && d.tick && d.element === "plasma"), "burn ticks");
+  e.x = w.player.x + 400; // out of the ring
+  run(w, S.linger * 0.5);
+  assert.ok(e.status?.burn, "still burning just after leaving");
+  run(w, S.linger);
+  assert.equal(e.status?.burn, undefined, "the fire goes out");
+});
+
+test("barnacles build rupture on a foe they keep hitting, until it bursts (2026-11-09)", () => {
+  const O = getAugment("barnacle-orbit").hooks[0];
+  const w = quiet(new Map([["barnacle-orbit", 1]]));
+  const e = dummy(w, O.r);
+  w.fireT = -1e9;
+  run(w, 0.4);
+  assert.ok(e.meters?.rupture?.v > 0, "rupture builds");
+  run(w, 4);
+  assert.ok(w.events.damage.some((d) => d.targetId === e.id && d.source === "rupture"), "and bursts");
+});

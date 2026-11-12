@@ -34,9 +34,9 @@
 // world.bonusMaxHp (default 0) is added to stats.maxHp each frame: a test/harness hook for god builds.
 import { ELEMENTS } from "./elements.js";
 import { rngFor } from "./rng.js";
-import { buildStats, getAugment } from "./augments.js";
-import { onDash, onDashThrough, onDashTrailStep, dashesThrough, resolveHit, applyDamage, tickEffects, tickPassives, steadyShot, mythicFx } from "./combat.js";
-import { BASE_SHOT, WEAPONS, SHOT_CAPS, composeShotSpec, splitShotSpec, rangeMult } from "./shots.js";
+import { buildStats, getAugment, dashCharges } from "./augments.js";
+import { onDash, onDashThrough, onDashTrailStep, onRecallArrival, onDashEnd, dashesThrough, resolveHit, applyDamage, tickEffects, tickPassives, steadyShot, mythicFx, fireLance, tickBeam } from "./combat.js";
+import { BASE_SHOT, WEAPONS, composeShotSpec, splitShotSpec, rangeMult } from "./shots.js";
 import { PROP_DEFS, propSchedule } from "./props.js";
 import { podOffers, rewardOffers } from "./offers.js";
 import { endlessPod, landPod, podSchedule, tickPod } from "./pods.js";
@@ -48,7 +48,7 @@ import { cancelLens, tickLens } from "./lens.js";
 import { cancelEndlessBosses, tickEndlessBosses } from "./endless_boss_attacks.js";
 import { bossForDay, createBoss, mutationForDay, tickBoss } from "./bosses.js";
 import { SPECIMEN_HP, specimenLayer, specimenOrdinals } from "./specimens.js";
-import { ENEMY_TYPES, FINAL_TIER, OPENING_PACK, SPECIALS, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
+import { ENDLESS_GRACE_SECONDS, FINAL_GRACE_SECONDS, ENEMY_TYPES, FINAL_TIER, OPENING_PACK, SPECIALS, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
 import * as M from "./dmath.js";
 
 export const ARENA = { w: 450, h: 800 };
@@ -110,7 +110,8 @@ function nearestEnemy(world, from) {
 
 export function refreshStats(world) {
   const { player } = world;
-  world.stats = buildStats(world.owned, player.level, { kills: world.kills, tiersSurvived: world.tiersSurvived, hpFrac: player.hp / player.maxHp, hearts: player.hp, frenzy: world.frenzyT > 0 });
+  world.stats = buildStats(world.owned, player.level, { kills: world.kills, tiersSurvived: world.tiersSurvived, hpFrac: player.hp / player.maxHp, hearts: player.hp, frenzy: world.frenzyT > 0,
+    hurtAgo: world.t - world.lastHurtT, heartsLost: world.heartsLost });
   world.stats.maxHp += world.bonusMaxHp;
   player.maxHp = world.stats.maxHp;
   player.hp = Math.min(player.hp, player.maxHp);
@@ -124,13 +125,14 @@ export function refreshStats(world) {
 
 // The one place a pick lands (opening draft, reel, pod, event, reward): validates the offer and level cap, raises owned, logs it.
 // A null id logs a skip. An id that was not offered or is already level 3 returns false, picks nothing and logs a skip, so every visit has exactly one pickLog entry.
-export function takePick(world, source, offers, id) {
+// gain: levels added (a card from a higher-rarity reel gains more, offers.js offerGain); levels cap at 3.
+export function takePick(world, source, offers, id, gain = 1) {
   if (id != null) {
     if (!offers.includes(id) || (world.owned.get(id) || 0) >= 3) {
       world.pickLog.push({ source, offers: [...offers], pick: null });
       return false;
     }
-    world.owned.set(id, (world.owned.get(id) || 0) + 1);
+    world.owned.set(id, Math.min(3, (world.owned.get(id) || 0) + gain));
     world.picks.push(id);
   }
   world.pickLog.push({ source, offers: [...offers], pick: id ?? null });
@@ -145,7 +147,7 @@ export function createWorld(day, owned, rng) {
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [], grate: [], mythic: [] },
-    vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, frenzyT: 0, frenzyRegen: 0, pactUsed: 0, challenge: null, challenges: challengeSchedule(day.seedKey),
+    vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, eventsWon: 0, heartsLost: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, frenzyT: 0, frenzyRegen: 0, pactUsed: 0, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null,
     nextId: 1, spawnAcc: 0, lungerAcc: 0, specialAcc: 0, fireT: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
   };
@@ -238,7 +240,9 @@ export function spawnPoint(world, edge, along, margin) {
   return { x, y };
 }
 
-const BOSS_HP_MULT = 4.9; // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 170-210 s
+// balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 170-220 s. The day's boss only: endless bosses stay at
+// 4.9 so the endless clock (and a god build's death before 600 s) is unchanged by daily-boss tuning.
+const BOSS_HP_MULT = 6.2, ENDLESS_BOSS_HP_MULT = 4.9;
 
 // The strain of the next boss: the day's (bossForDay) on a daily run, the endless cycle of all seven after it.
 const ENDLESS_STRAINS = ["sentinel", "hive_mother", "prism_core", "dread_maw", "pyroclast", "vector", "rime_stalker"];
@@ -251,7 +255,7 @@ export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) 
   const hp = def.hp * hpMult;
   const e = { id: world.nextId++, type, x, y, hp, maxHp: hp, radius: def.radius, xp: def.xp, status: {}, dmg: def.damage * dmgMult, dmgMult, speedMult: world.endless ? endlessPressure(world.endlessT).speedMult : 1, fireT: def.fireEvery || 0 };
   if (type === "boss") { // 3 layers of today's strain, each hpMult x its share; hp/maxHp mirror the current layer (see applyDamage)
-    e.boss = createBoss(bossStrain(world), 1, hpMult * BOSS_HP_MULT);
+    e.boss = createBoss(bossStrain(world), 1, hpMult * (world.endless ? ENDLESS_BOSS_HP_MULT : BOSS_HP_MULT));
     if (!world.endless) e.boss.mutation = mutationForDay(world.day.key); // the day's twist; endless bosses have none
     e.hp = e.boss.hp; e.maxHp = e.boss.maxHp;
   }
@@ -266,11 +270,11 @@ export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) 
 function spawnWave(world, dt) {
   const plan = world.plan, mix = plan.mix;
   const press = world.endless ? endlessPressure(world.endlessT) : { mult: 1, capBonus: 0, speedMult: 1 };
-  const esc = (isBossTier(world.tier) ? finalEscalation(world.tierT) : 1) * press.mult; // boss-tier time backstop
+  const esc = (isBossTier(world.tier) ? finalEscalation(world.tierT, world.endless ? ENDLESS_GRACE_SECONDS : FINAL_GRACE_SECONDS) : 1) * press.mult; // boss-tier time backstop
   world.cap = plan.cap + press.capBonus;
   // The stall backstop on a boss floor: the boss itself enrages and runs the diver down (the adds there are only a trickle).
   // Its own factor (e.enrage), so it stacks with the layer-break speed-up in speedMult instead of replacing it.
-  if (isBossTier(world.tier)) for (const e of world.enemies) if (e.type === "boss") e.enrage = Math.min(BOSS_ENRAGE_MAX, finalEscalation(world.tierT));
+  if (isBossTier(world.tier)) for (const e of world.enemies) if (e.type === "boss") e.enrage = Math.min(BOSS_ENRAGE_MAX, finalEscalation(world.tierT, world.endless ? ENDLESS_GRACE_SECONDS : FINAL_GRACE_SECONDS));
   world.spawnAcc += plan.spawnRate(world.tierT) * dt;
   while (world.spawnAcc >= 1) {
     world.spawnAcc -= 1;
@@ -318,7 +322,7 @@ function shockwave(world, boss) {
 // Each new layerBreak event (pushed by combat) starts the break's beat (a BREAK_SECONDS cue; world.breakFx is for drawing only), heals
 // LAYER_BREAK_HEAL hearts and sends in BREAK_ADDS grunts once the beat ends (the break reads first, the pressure second), so each new phase
 // opens with pressure and kills to feed on (Hades' Megaera summons at each phase; design 2026-11-02 §2).
-export const LAYER_BREAK_HEAL = 2, BREAK_ADDS = 4;
+export const LAYER_BREAK_HEAL = 1, BREAK_ADDS = 4;
 export function handleLayerBreaks(world) {
   for (const ev of world.events.layerBreak) {
     if (ev.handled) continue;
@@ -337,7 +341,7 @@ export function handleLayerBreaks(world) {
 
 // Rewind Rift (Tracer's Recall): the recall replays the path swum since the rift opened, backwards, over RECALL_TIME with an ease in and
 // out (never a snap), cutting foes within RIFT_REACH of the diver's line. world.recall {path (latest first), lens, total, t}.
-export const RECALL_TIME = 0.35, RIFT_REACH = 14, RIFT_PATH_STEP = 6, RIFT_PATH_MAX = 200;
+export const RECALL_TIME = 0.55, RIFT_REACH = 36, RIFT_PATH_STEP = 6, RIFT_PATH_MAX = 200;
 function startRecall(world, rift) {
   const path = [...rift.path, { x: world.player.x, y: world.player.y }].reverse(), lens = [0];
   for (let i = 1; i < path.length; i++) lens.push(lens[i - 1] + M.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y));
@@ -371,12 +375,17 @@ function movePlayer(world, dt, input) {
   p.hurtT += dt;
   world.dashT = Math.max(0, world.dashT - dt);
   world.iframes = Math.max(0, world.iframes - dt);
-  if (input.dash && !world.prevDash && world.dashT <= 0) {
+  // Fizzy Legs' banked dashes (item pass I2): up to dashCharges - 1 beyond the main one, each refilled after a full cooldown of its own.
+  const bankMax = dashCharges(world.owned) - 1;
+  if ((world.dashBank ?? 0) < bankMax) { world.bankT = (world.bankT ?? stats.dashCd) - dt; if (world.bankT <= 0) { world.dashBank = (world.dashBank ?? 0) + 1; world.bankT = stats.dashCd; } }
+  else { world.dashBank = Math.min(world.dashBank ?? 0, Math.max(0, bankMax)); world.bankT = stats.dashCd; }
+  if (input.dash && !world.prevDash && (world.dashT <= 0 || world.dashBank > 0)) {
     const rushed = world.rushReady && world.t <= world.rushUntil; // Bloodrush: a refreshed dash keeps the chain going, with only its own i-frames
     world.rushReady = false;
     if (!rushed) world.rushChain = 0;
     const rift = world.rift && world.t < world.rift.until && world.rift.path.length > 1 ? world.rift : null; // Rewind Rift: this dash is the recall
-    world.dashT = stats.dashCd; world.dashLeft = rift ? RECALL_TIME : DASH_TIME;
+    if (world.dashT <= 0) world.dashT = stats.dashCd; else world.dashBank--; // the main dash first, then a banked one
+    world.dashLeft = rift ? RECALL_TIME : DASH_TIME;
     world.iframes = Math.max(world.iframes, rushed ? DASH_TIME : rift ? RECALL_TIME + 0.1 : dashesThrough(world.owned) ? DASH_THROUGH_IFRAMES : DASH_IFRAMES);
     if (rift) startRecall(world, rift);
     world.dashCount++;
@@ -409,7 +418,8 @@ function movePlayer(world, dt, input) {
     }
     // Continuous fire trail deposition along dash trajectory
     const dTrail = M.hypot(p.x - (world.dashLastTrailX ?? ox), p.y - (world.dashLastTrailY ?? oy));
-    if (dTrail >= 24) {
+    const trailSpacing = world.recall ? 14 : 24;
+    if (dTrail >= trailSpacing) {
       world.dashLastTrailX = p.x;
       world.dashLastTrailY = p.y;
       onDashTrailStep(world, p.x, p.y);
@@ -419,8 +429,16 @@ function movePlayer(world, dt, input) {
     p.x = Math.min(ARENA.w, Math.max(0, p.x + M.cos(vent.dir) * CHALLENGE_DEFS.vent.push * dt));
     p.y = Math.min(ARENA.h, Math.max(0, p.y + M.sin(vent.dir) * CHALLENGE_DEFS.vent.push * dt));
   }
+  const plainDash = world.dashLeft > 0 && !world.recall;
   world.dashLeft = Math.max(0, world.dashLeft - dt);
-  if (world.recall && world.recall.t >= RECALL_TIME) { world.recall = null; world.dashLeft = 0; mythicFx(world, "fx/recall_arrive", p.x, p.y); } // after the sweep above, so the last stretch still cuts; no stray dash frame
+  if (plainDash && world.dashLeft <= 0) onDashEnd(world); // Quake Boots' slam (item pass I2)
+  if (world.recall && world.recall.t >= RECALL_TIME) {
+    const rx = p.x, ry = p.y;
+    world.recall = null;
+    world.dashLeft = 0;
+    mythicFx(world, "fx/recall_arrive", rx, ry);
+    onRecallArrival(world, rx, ry);
+  } // after the sweep above, so the last stretch still cuts; no stray dash frame
 }
 
 function moveEnemies(world, dt) {
@@ -628,7 +646,7 @@ function hurtPlayer(world, hearts, from) {
     world.events.blasts.push({ kind: "bubble", x: p.x, y: p.y, r: 26, colour: BUBBLE_COLOUR });
     return;
   }
-  p.hp -= hearts;
+  p.hp -= hearts; world.heartsLost += hearts; // career feats (career.js): a bubble-absorbed hit costs none
   world.iframes = HURT_IFRAMES;
   if (p.hp <= 0 && pactLeft(world) > 0) startFrenzy(world);
   world.lastHurtT = world.t; p.hurtT = 0; p.lastHitHearts = hearts;
@@ -735,6 +753,7 @@ function bounceTarget(world, s) {
 // Children acquire targets at the impact but only fly and collide on the next simulation step.
 function queueSplitChildren(world, s, pending) {
   if (!s.spec.split) return;
+  mythicFx(world, "fx/fx_prism_split", s.x, s.y);
   const childSpec = splitShotSpec(s.spec);
   const targets = world.enemies
     .filter((e) => alive(e) && !s.hitIds.has(e.id) && dist(s, e) <= s.spec.splitRange + e.radius)
@@ -808,7 +827,12 @@ function stepShots(world, dt) {
         s.vx = ((next.x - s.x) / d) * speed; s.vy = ((next.y - s.y) / d) * speed;
         s.seekId = next.id;
         s.bounceLeft--;
-      } else if (s.pierceLeft > 0) { s.pierceLeft--; s.seekId = undefined; }
+        mythicFx(world, "fx/fx_boing_bounce", s.x, s.y);
+      } else if (s.pierceLeft > 0) {
+        s.pierceLeft--;
+        s.seekId = undefined;
+        mythicFx(world, "fx/fx_pierce_burst", s.x, s.y);
+      }
       else s.done = true;
       if (remaining <= 0) break;
     }
@@ -838,12 +862,12 @@ function autoFire(world, dt) {
     if (!world.enemies.some(alive) || world.shots.length >= MAX_PLAYER_SHOTS) break;
     world.fireT -= interval;
     // One trigger: count projectiles in an even fan around the aim (plus the rifle's deterministic sway), all sharing this dart index.
-    const heavy = steadyShot(world); // Deadeye Stance: held still, every dart this trigger is a heavy piercing round
+    const heavy = steadyShot(world); // Deadeye Stance: held still, every dart this trigger is a heavy round (its beam: combat.js tickBeam)
     const n = Math.max(1, spec.count | 0), aim = M.atan2(world.facing[1], world.facing[0]) + (spec.sway ? M.sin(world.shotN * 2.3) * spec.sway : 0);
     let fired = false;
     for (let i = 0; i < n && world.shots.length < MAX_PLAYER_SHOTS; i++) {
       const procs = i === 0 && world.shotN % (spec.procEvery || 1) === 0, a = aim + (n > 1 ? (i / (n - 1) - 0.5) * spec.spread : 0), plain = procs ? spec : world.pelletSpec;
-      const s = heavy ? { ...plain, damageMult: plain.damageMult * heavy.dmgMult, pierce: Math.min(SHOT_CAPS.pierce, plain.pierce + heavy.pierce), width: plain.width * 1.6, length: plain.length * 1.4, heavy: true } : plain;
+      const s = heavy ? { ...plain, damageMult: plain.damageMult * heavy.dmgMult, width: plain.width * 1.6, length: plain.length * 1.4, heavy: true } : plain;
       const [ux, uy] = n === 1 && !spec.sway ? world.facing : [M.cos(a), M.sin(a)]; // a lone straight dart flies exactly along the aim
       const shot = { x: p.x, y: p.y, ox: p.x, oy: p.y, vx: ux * s.speed, vy: uy * s.speed, spec: s }; // ox, oy: where it left, for rangeMult
       shot.n = world.shotN; // dart index, so its element in resolveHit is exact
@@ -851,8 +875,9 @@ function autoFire(world, dt) {
       world.shots.push(shot);
       fired ||= !shot.done;
     }
-    if (fired) { world.shotN++; world.lastShotT = world.t; }
+    if (fired) { fireLance(world, spec); world.shotN++; world.lastShotT = world.t; }
   }
+  tickBeam(world, dt, spec);
 }
 
 // Helpers orbit the player; clones stand still. Both shoot the nearest enemy.

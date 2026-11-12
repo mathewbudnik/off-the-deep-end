@@ -1,8 +1,11 @@
 // Optional sprite sheets (art-spec section 9). Everything here is best-effort: a missing manifest, image or
 // marker sheet leaves that sprite out of the registry and the caller draws its fallback shape.
 // Nothing touches the DOM, Image or fetch at import time.
-const KEYS = { helmet: [255, 0, 0], armL: [0, 255, 0], armR: [0, 0, 255], back: [255, 255, 0], legs: [0, 255, 255], aura: [255, 0, 255] };
+import { MINT, SKIN_SHEETS, recolourPixels, skinReady, skinSheet } from "../suits.js";
+const KEYS = { helmet: [255, 0, 0], armL: [0, 255, 0], armR: [0, 0, 255], back: [255, 255, 0], legs: [0, 255, 255], aura: [255, 0, 255], grip: [255, 128, 0] }; // grip: where the gun's handle sits (8-dir diver)
 const sheets = new Map();
+const skins = new Map(); // hero/skins/<id>/... manifest entries: loaded only when that suit is worn (applySuit)
+let assetBase = "assets/", assetBust = "";
 
 const pos = (n) => Number.isFinite(n) && n > 0;
 
@@ -16,6 +19,9 @@ export function parseManifest(json) {
     const anchor = Array.isArray(e.anchor) && e.anchor.length === 2 && e.anchor.every(Number.isFinite) ? [e.anchor[0], e.anchor[1]] : [e.frameW / 2, e.frameH / 2];
     const sheet = { file: e.file, frameW: e.frameW, frameH: e.frameH, frames: e.frames, fps: pos(e.fps) ? e.fps : e.frames > 1 ? 8 : 1, loop: e.loop !== false, anchor };
     if (Array.isArray(e.slots)) sheet.slots = e.slots;
+    if (e.approved === true) sheet.approved = true; // Mathew approved its review GIFs (gates the 8-direction diver sheets)
+    // Per-frame milliseconds (uneven timing, e.g. a run's contact frames held longer); ignored unless one positive number per frame.
+    if (Array.isArray(e.durations) && e.durations.length === e.frames && e.durations.every(pos)) sheet.durations = [...e.durations];
     out.set(e.file.replace(/\.png$/i, ""), sheet);
   }
   return out;
@@ -69,6 +75,8 @@ export async function loadAssets(base = "assets/") {
     const res = await fetch(base + "manifest.json" + bust);
     if (!res.ok) return;
     const manifest = parseManifest(await res.json());
+    assetBase = base; assetBust = bust;
+    for (const [name, sheet] of manifest) if (name.startsWith("hero/skins/")) { skins.set(name, sheet); manifest.delete(name); }
     await Promise.all([...manifest].map(async ([name, sheet]) => {
       try {
         const img = await loadImage(base + sheet.file + bust);
@@ -85,11 +93,58 @@ export async function loadAssets(base = "assets/") {
 
 export const getSheet = (name) => sheets.get(name) || null;
 
+// The worn suit (suits.js), applied to every reader of getSheet(...).img. A wardrobe suit whose drawn sheets are all approved
+// (suits.js skinReady) swaps the diver's 20 base sheets for its own, loaded now and only for this suit; every other diver
+// sheet, and every sheet of a suit without approved art, is redrawn in the suit's colours (the ramp). Mint restores the art as
+// loaded. The swap needs no DOM; the recolour is browser only. Returns a promise that settles when the images are ready.
+export const SUIT_SHEETS = /^hero\/(hero_s0_|diver_|hero_menu_pose)/;
+const lookup = (name) => sheets.get(name) ?? skins.get(name) ?? null;
+const skinImages = new Map(); // skin sheet name -> loaded image
+export function applySuit(suit) {
+  const ramp = suit?.ramp ?? MINT;
+  const drawn = skinReady(suit, lookup) ? new Set(SKIN_SHEETS) : new Set();
+  return Promise.all([...sheets].filter(([name]) => SUIT_SHEETS.test(name)).map(async ([name, s]) => {
+    s.art ??= s.img; // the art as loaded
+    if (drawn.has(name)) {
+      const skinName = skinSheet(suit.id, name);
+      if (!skinImages.has(skinName)) skinImages.set(skinName, await loadImage(assetBase + skins.get(skinName).file + assetBust));
+      s.img = skinImages.get(skinName) ?? s.art;
+      return;
+    }
+    if (ramp === MINT) { s.img = s.art; return; }
+    if (typeof document === "undefined") { s.img = s.art; return; } // no canvas to recolour with: the art as loaded
+    await new Promise((done) => {
+      try {
+        const c = document.createElement("canvas");
+        c.width = s.art.width; c.height = s.art.height;
+        const g = c.getContext("2d");
+        g.drawImage(s.art, 0, 0);
+        const px = g.getImageData(0, 0, c.width, c.height);
+        recolourPixels(px.data, ramp);
+        g.putImageData(px, 0, 0);
+        const img = new Image(); // an image, not the canvas: the lab screens use img.src as a CSS background
+        img.onload = () => { s.img = img; done(); };
+        img.onerror = () => done();
+        img.src = c.toDataURL("image/png");
+      } catch { done(); } // a tainted canvas or no 2d context: keep the art as loaded
+    });
+  }));
+}
+
 // Loaded sheet names starting with prefix, sorted (so callers can discover variants, e.g. "world/floor_").
 export const sheetNames = (prefix) => [...sheets.keys()].filter((n) => n.startsWith(prefix)).sort();
 
 export const SPRITE_K = 0.5; // art px -> arena units
 // Draws frame (frame % frames) with its anchor on (x, y); 2 art px = 1 world unit. Returns false when the sheet isn't loaded.
+// Rounds the current translation to whole device pixels (scale and rotation untouched), so a sprite drawn at a fractional
+// camera position lands on the pixel grid instead of shimmering as the camera glides.
+export function snapToPixel(ctx) {
+  if (typeof ctx.getTransform !== "function" || typeof ctx.setTransform !== "function") return;
+  const m = ctx.getTransform();
+  if (!m || m.b || m.c) return; // no matrix, or rotated: a rotated sprite can't sit on the grid anyway
+  ctx.setTransform(m.a, m.b, m.c, m.d, Math.round(m.e), Math.round(m.f));
+}
+
 export function drawSprite(ctx, name, frame, x, y, { flip = false, scale = 1, alpha = 1 } = {}) {
   const s = getSheet(name);
   if (!s) return false;
@@ -98,6 +153,7 @@ export function drawSprite(ctx, name, frame, x, y, { flip = false, scale = 1, al
   ctx.imageSmoothingEnabled = false;
   ctx.globalAlpha *= alpha;
   ctx.translate(x, y);
+  snapToPixel(ctx);
   if (flip) ctx.scale(-1, 1);
   ctx.drawImage(s.img, f * s.frameW, 0, s.frameW, s.frameH, -s.anchor[0] * k, -s.anchor[1] * k, s.frameW * k, s.frameH * k);
   ctx.restore();

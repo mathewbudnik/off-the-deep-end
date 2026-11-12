@@ -121,7 +121,7 @@ test("a sniper round kills a floor-1 swarmer in one hit and goes on into the foe
 
 test("the sniper's pierce adds to pierce items, under the cap", () => {
   assert.equal(composeShotSpec(new Map(), WEAPONS.sniper).pierce, 1);
-  assert.equal(composeShotSpec(new Map([["needle-nose", 1]]), WEAPONS.sniper).pierce, 2, "plus Needle Nose's one");
+  assert.equal(composeShotSpec(new Map([["skewer-storm", 1]]), WEAPONS.sniper).pierce, 4, "plus Skewer Storm's three (retired, still replays)");
   assert.equal(composeShotSpec(new Map(), WEAPONS.pistol).pierce, 0, "other guns unchanged");
 });
 

@@ -21,9 +21,11 @@ import { createPerf, perfFrame, perfStats } from "./render/perf.js";
 import { REACTIONS } from "./reactions.js";
 import { showLab, showReel, ensureStyle, h, applyUiArt } from "./ui/lab.js";
 import { showDispensary } from "./ui/dispensary.js";
+import { reelCard } from "./offers.js";
 import { createDispenseAudio, createBuzz } from "./dispense-audio.js";
 import { createDoseMemory } from "./dose-brain.js";
 import { showResult } from "./ui/result.js";
+import { careerModel, showCareer } from "./ui/career.js";
 import { resultRankLine, showBoard } from "./ui/board.js";
 import { showClaim } from "./ui/claim.js";
 import { shareCard } from "./ui/sharecard.js";
@@ -41,17 +43,26 @@ import { isPracticeKey, practiceKey } from "./practice.js";
 import { ensureLabType } from "./ui/lab-type.css.js";
 import { showBriefing } from "./ui/briefing.js";
 import { showFinalChoice } from "./ui/final.js";
+import { buildModel, countLeft, createPause, pausable, pause, resume, tickPause } from "./pause.js";
+import { pauseButton, showCount, showPause } from "./ui/pause.js";
+import { flashOn, hapticsOn, loadSettings, musicGain, setSetting, sfxGain, shakeScale } from "./settings.js";
+import { maintenancePanel, showSettings } from "./ui/settings.js";
+import { showCredits } from "./ui/credits.js";
+import { installPress, shutter, shuttered } from "./ui/fx.js";
+import { createTally, damageRows, killerOf, tallyFrame } from "./postmortem.js";
+import { bossForDay } from "./bosses.js";
 import { PALETTE } from "./render/palette.js";
 import { cutTo } from "./ui/cut.js";
 import { FONT } from "./render/type.js";
-import { loadAssets, settleOrTimeout } from "./render/assets.js";
+import { applySuit, loadAssets, settleOrTimeout } from "./render/assets.js";
+import { getSuit } from "./suits.js";
 import { createFx, fxEvents, fxUpdate } from "./render/fx.js";
 import { canvasRatio, createCamera, updateCamera, worldToScreen } from "./render/camera.js";
 import { podPos } from "./pods.js";
 import { boltWindow } from "./shots.js";
 import { hash, mulberry } from "./rng.js";
 import { freezeForFrame, shakeFor, critShakeFor, shakeOffset, podFeel, shotKickFor } from "./render/feel.js";
-import { createMusic, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playLayerBreak, playPodWarn, playPodLand, playGrateThud, playGrateBurst, playShoot, playPropBreak, playWord, soundCues, playCue } from "./audio.js";
+import { createMusic, musicTrack, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playLayerBreak, playPodWarn, playPodLand, playGrateThud, playGrateBurst, playShoot, playPropBreak, playWord, soundCues, playCue, playUi } from "./audio.js";
 
 const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -88,7 +99,9 @@ const toTutorial = () => goCut(`${location.pathname}?${sim ? "sim&" : ""}tutoria
 const needsTutorial = () => !practice && !tutorial && lab.getProfile().onboarded && !lab.getProfile().coached && game.state === "briefing";
 if (needsTutorial()) toTutorial();
 // Journey: a dive already on file (also from before history existed) is recorded; the day's rarity table loads in the background.
-if (game.result) { storage.recordDive(game.result); storage.logDiscoveries(game.result); }
+let award = null; // the dive's Clearance (storage.awardDive's answer), for the result screen's receipt
+if (game.result && !practice && !tutorial) award = storage.awardDive(game.result); // records the dive, its discoveries and its Clearance (career.js), each once
+else if (game.result) { storage.recordDive(game.result); storage.logDiscoveries(game.result); }
 let rarity = null;
 if (!practice && !tutorial) loadRarity(key).then((t) => {
   rarity = t;
@@ -107,6 +120,10 @@ function reelOpts(offers, rerolls = 0) {
   return { layers: metBoss(), note: kind && REEL_NOTES[kind], vNote: !tutorial }; // the intro pick has no Dr. V note
 }
 const music = createMusic("audio/theme.m4a");
+// Settings (polish P2): local to the device, never part of a run.
+let prefStore = null;
+try { prefStore = window.localStorage; } catch { prefStore = null; }
+const settings = loadSettings(prefStore);
 
 function getDispensaryViews() {
   try { return Number(localStorage.getItem("dispensary.views") || 0); } catch { return 0; }
@@ -121,10 +138,10 @@ function incDispensaryViews() {
 
 let dispensaryAudio = null, dispensaryCtx = null;
 const doseMemory = createDoseMemory();
-const doseBuzz = createBuzz(() => !matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+const doseBuzz = createBuzz(() => hapticsOn(settings, !!matchMedia?.("(prefers-reduced-motion: reduce)").matches));
 
 function getDispensaryAudio() {
-  if (music.muted) return { audio: null, audioCtx: null };
+  if (musicGain(settings) === 0 && sfxGain(settings) === 0) return { audio: null, audioCtx: null };
   if (!dispensaryAudio) {
     try {
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -132,6 +149,7 @@ function getDispensaryAudio() {
         dispensaryCtx = new Ctx();
         try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
         dispensaryAudio = createDispenseAudio(dispensaryCtx);
+        dispensaryAudio.setMix({ music: musicGain(settings), sfx: sfxGain(settings) });
       }
     } catch {}
   }
@@ -140,8 +158,19 @@ function getDispensaryAudio() {
 
 // Optional art: sprites appear as they load; UI frame/button/tile art is applied once all sheets are in.
 // The lab (first screen) is built only after assets settle (max 1.5 s) so its card icons are the pixel art, not emoji.
+// A second device picks the career up from the board account (server/src/career.js); the worn suit is redrawn if it changed.
+client?.me?.()?.then((remote) => { // (a client without the career calls is left alone)
+  const before = storage.getCareer().suit;
+  if (!storage.adoptCareer(remote)) return;
+  const c = storage.getCareer();
+  if (c.suit !== before) applySuit(getSuit(c.suit)).then(() => { shown = null; sync(); });
+  // What this device wears goes to the board as soon as the server has unlocked it there too.
+  const title = c.title !== remote.title && remote.titles?.includes(c.title) ? c.title : undefined, suit = c.suit !== remote.suit && remote.suits?.includes(c.suit) ? c.suit : undefined;
+  if (title !== undefined || suit !== undefined) client.wear({ title, suit });
+});
 let assetsReady = false;
-settleOrTimeout(loadAssets().then(() => applyUiArt()), 1500).then(() => { assetsReady = true; sync(); });
+// The worn suit (career): the diver's sheets are redrawn in its colours before the first screen.
+settleOrTimeout(loadAssets().then(() => applySuit(getSuit(lab.getCareer().suit))).then(() => applyUiArt()), 1500).then(() => { assetsReady = true; sync(); });
 // iOS Safari ignores touch-action for pinch and still rubber-bands the page: swallow both, except inside screens that scroll.
 const SCROLLERS = ".dl-draft, .dl-scroll, .rp-sheet";
 document.addEventListener?.("gesturestart", (e) => e.preventDefault(), { passive: false });
@@ -159,55 +188,94 @@ style.textContent = `
   color:${PALETTE.crit};paint-order:stroke fill;-webkit-text-stroke:6px ${PALETTE.ink};text-shadow:3px 3px 0 ${PALETTE.ink};letter-spacing:.04em;pointer-events:none;animation:dl-banner 1.5s ease-out forwards}
 @keyframes dl-banner{0%{transform:scale(.6);opacity:0}12%{transform:scale(1.15);opacity:1}25%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}
 .dl.dl-final{justify-content:center;align-items:center;gap:12px;background:${PALETTE.term.panel}D9}
-.dl-final .dl-btn{min-width:220px}
-.dl-mute-btn{position:absolute;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:999;min-width:32px;min-height:32px;pointer-events:auto;
-  background:${PALETTE.term.panel}D9;color:${PALETTE.hero.hi};border:3px solid ${PALETTE.hero.main};
-  border-radius:0;font:400 17px ${FONT};padding:4px 8px;cursor:pointer;line-height:1.2;
-  box-shadow:3px 3px 0 ${PALETTE.ink};user-select:none;-webkit-user-select:none;transition:opacity .2s,background .2s}
-.dl-mute-btn:hover{background:${PALETTE.term.screen};border-color:${PALETTE.hero.hi}}
-.dl-fx-btn{right:calc(64px + env(safe-area-inset-right))}`;
+.dl-final .dl-btn{min-width:220px}`;
 document.head.appendChild(style);
 ensureStyle();
 
-const muteBtn = document.createElement("button");
-muteBtn.className = "dl-mute-btn";
-muteBtn.setAttribute("aria-label", "Toggle music mute");
-function updateMuteBtn() {
-  muteBtn.textContent = music.muted ? "♪✕" : "♪";
-  muteBtn.title = music.muted ? "Unmute music" : "Mute music";
-  muteBtn.style.opacity = music.muted ? "0.45" : "0.9";
-}
-muteBtn.addEventListener("click", (e) => {
-  e.stopPropagation();
-  music.toggleMute();
-  updateMuteBtn();
-});
-updateMuteBtn();
-(cv.parentElement || document.body).appendChild(muteBtn);
-
-// "Reduce effects": no damage numbers and a bare kill pop (fx.low). The player's choice is saved; a slow machine
-// (render/perf.js) switches it on for the session without saving, and the button shows it.
-const FX_KEY = "dl-reduce-fx";
-let reduceFx = (() => { try { return window.localStorage.getItem(FX_KEY) === "true"; } catch { return false; } })();
+// "Reduce effects" (settings.reduceFx): no damage numbers and a bare kill pop (fx.low). A slow machine (render/perf.js)
+// switches it on for the session without saving.
+let reduceFx = settings.reduceFx;
 const perf = createPerf();
 let meter = false; // the dev kit's frame meter
-const fxBtn = document.createElement("button");
-fxBtn.className = "dl-mute-btn dl-fx-btn";
-fxBtn.setAttribute("aria-label", "Toggle reduced effects");
-function updateFxBtn() {
-  fxBtn.textContent = reduceFx ? "FX-" : "FX";
-  fxBtn.title = reduceFx ? "Effects reduced: tap for full effects" : "Reduce effects";
-  fxBtn.style.opacity = reduceFx ? "0.45" : "0.9";
+function applySettings() {
+  music.setMix?.({ music: settings.music, sfx: settings.sfx, muted: settings.muted }); // (a test stand-in may have no mixer)
+  dispensaryAudio?.setMix({ music: musicGain(settings), sfx: sfxGain(settings) });
+  readInput.leftHanded = settings.leftHanded;
   document.documentElement?.classList?.toggle("dl-calm", reduceFx); // lab.js: stills every card finish and motion
+  document.documentElement?.classList?.toggle("dl-large", settings.largeText); // paper text x1.15 (polish P10)
 }
-fxBtn.addEventListener("click", (e) => {
-  e.stopPropagation();
-  reduceFx = !reduceFx;
-  try { window.localStorage.setItem(FX_KEY, reduceFx ? "true" : "false"); } catch {}
-  updateFxBtn();
+function changeSetting(k, v) {
+  setSetting(prefStore, settings, k, v);
+  if (k === "reduceFx") reduceFx = settings.reduceFx;
+  applySettings();
+}
+let settingsSheet = null;
+function openSettings() {
+  if (settingsSheet) return;
+  playUi("open");
+  settingsSheet = showSettings(ui, settings, { onChange: changeSetting, onClose: () => { playUi("close"); settingsSheet?.destroy(); settingsSheet = null; }, onCredits: openCredits });
+}
+let creditsSheet = null;
+function openCredits() { // over the settings sheet; BACK returns to it (polish P10)
+  if (creditsSheet) return;
+  playUi("page");
+  creditsSheet = showCredits(ui, { onClose: () => { playUi("close"); creditsSheet?.destroy(); creditsSheet = null; } });
+}
+applySettings();
+
+// ---- the UI kit's feel (polish P4): every lab button presses in with a click and a tick of vibration ----
+const reducedMotion = () => !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+if (document.body?.addEventListener) installPress(document.body, { onPress: () => { playUi("press"); doseBuzz([6]); } });
+
+// ---- pause (docs/2026-11-11-polish-audit.md P1): a paused fight takes no steps; resuming counts 3-2-1 first ----
+let homeSuit = null; // the suit home last showed: a change plays the tank's SUIT ISSUED beat (polish P6)
+let tally = createTally(); // polish P5: what the autopsy names as the killer and the damage table, reset with each new world
+
+const pz = createPause();
+let pauseSheet = null, pauseCount = null;
+const pauseBtn = pauseButton(() => (pauseSheet ? closePause() : openPause()));
+pauseBtn.style.display = "none";
+(cv.parentElement || document.body).appendChild(pauseBtn);
+function openPause() {
+  if (!pausable(game.state) || pauseSheet) return;
+  pause(pz);
+  playUi("open");
+  pauseCount?.destroy(); pauseCount = null;
+  const leave = practice || boardPractice ? toLab : null; // the ranked daily has no leave: closing the app abandons it, as before
+  pauseSheet = showPause(ui, { title: practice || boardPractice ? "Practice · unranked" : tutorial ? "Orientation" : `Dive ${String(diveNumber(key)).padStart(3, "0")} · lab depth ${game.world?.tier ?? 1}`,
+    items: buildModel(game.owned), leaveLabel: leave ? "leave practice" : null,
+    extras: [
+      { label: () => (settings.muted ? "sound: off" : "sound: on"), onClick: () => changeSetting("muted", !settings.muted) },
+      { label: () => "settings", onClick: openSettings },
+    ] }, { onResume: closePause, onLeave: leave });
+}
+function closePause() {
+  if (!pauseSheet) return;
+  pauseSheet.destroy(); pauseSheet = null;
+  settingsSheet?.destroy(); settingsSheet = null;
+  creditsSheet?.destroy(); creditsSheet = null;
+  playUi("close");
+  resume(pz, performance.now() / 1000);
+  pauseCount = showCount(ui);
+}
+// Paused frames still draw (the arena stays on screen), with no step and no effect time.
+function pauseTick(nowMs) {
+  const s = nowMs / 1000, run = tickPause(pz, s);
+  pauseCount?.set(countLeft(pz, s));
+  if (run && pauseCount) { pauseCount.destroy(); pauseCount = null; }
+  return run;
+}
+function syncPause() { // the pause button only in a running fight; the sheet never outlives one
+  const fighting = pausable(shown);
+  settingsSheet?.destroy(); settingsSheet = null; // a sheet never outlives the screen it opened over
+  pauseBtn.style.display = fighting ? "flex" : "none";
+  if (!fighting) { pauseSheet?.destroy(); pauseSheet = null; pauseCount?.destroy(); pauseCount = null; pz.paused = false; pz.resumeAt = null; }
+}
+document.addEventListener?.("visibilitychange", () => { if (document.visibilityState === "hidden") openPause(); }); // a call or a locked phone
+window.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" && e.key !== "p" && e.key !== "P") return;
+  if (pauseSheet) closePause(); else openPause();
 });
-updateFxBtn();
-(cv.parentElement || document.body).appendChild(fxBtn);
 
 // Top safe-area inset in CSS px, read once through a hidden probe (0 where env() is unsupported or there is no DOM).
 const topInset = (() => {
@@ -242,6 +310,7 @@ let labView = practice || tutorial ? null : !lab.getProfile().onboarded && game.
 function sync() {
   const want = tutorial && (toReport || game.state === "result") ? "intro" : labView ?? game.state; // the intro dive ends in the lab's report, never the autopsy
   music.setState(want === "intro" ? "result" : game.state);
+  music.setTrack(musicTrack(game.state, game.world));
   if (want === shown) return;
   if ((want === "home" || game.state === "briefing" || game.state === "lab") && !assetsReady) return;
   const loader = document.getElementById("dl-loader");
@@ -249,14 +318,17 @@ function sync() {
     loader.style.opacity = "0";
     setTimeout(() => loader.remove(), 300);
   }
+  const prevShown = shown;
   shown = want;
   screen?.destroy();
   screen = null;
   readInput.enabled = shown === "fight" || shown === "endless";
+  syncPause();
   if (!readInput.enabled) hints.clear(); // a fight hint never lingers into a menu or the result
   if (shown === "intake" || shown === "howto") {
     const p = lab.getProfile();
-    screen = showIntake(ui, { date: intakeDate(), count: null, signature: shown === "howto" ? p.signature : null, readOnly: shown === "howto" }, {
+    screen = showIntake(ui, { date: intakeDate(), count: null, signature: shown === "howto" ? p.signature : null, readOnly: shown === "howto", reduced: reducedMotion() }, {
+      onTick: () => playUi("tick"), // the living intake (polish P7)
       onDone: (strokes) => { lab.saveProfile({ ...lab.getProfile(), onboarded: true, signature: strokes }); if (needsTutorial()) toTutorial(); else { labView = "home"; sync(); } },
       onBack: () => { labView = "home"; sync(); },
     });
@@ -265,14 +337,23 @@ function sync() {
   } else if (shown === "stats") {
     const goHome = () => { labView = "home"; sync(); };
     screen = showStats(ui, statsModel(storage.history(), key, storage.getProfile().subject), { onLab: goHome, onShare: game.result ? transmit : null, onNotebook: () => { labView = "archive"; sync(); } });
+  } else if (shown === "career") {
+    const redraw = () => { shown = null; sync(); };
+    screen = showCareer(ui, careerModel(storage.getCareer(), storage.history(), storage.getProfile().subject), {
+      onTitle: (text) => { if (storage.setTitle(text)) { client?.wear?.({ title: text }); redraw(); } }, // the board wears it too, once the server has unlocked it
+      onSuit: (id) => { if (storage.setSuit(id)) { client?.wear?.({ suit: id }); applySuit(getSuit(id)).then(redraw); } }, // the diver's sheets are redrawn before the file is
+      onBack: () => { labView = "home"; sync(); },
+      weapon: game.day?.weapon,
+    });
   } else if (shown === "archive") {
-    screen = showArchive(ui, archiveModel(storage.discoveries(), archiveTab, rarity), { onTab: (t) => { archiveTab = t; shown = null; sync(); }, onBack: () => { labView = "home"; sync(); } });
+    screen = showArchive(ui, archiveModel(storage.discoveries(), archiveTab, rarity), { onTab: (t) => { archiveTab = t; playUi("page"); shown = null; sync(); }, onBack: () => { labView = "home"; sync(); } });
   } else if (shown === "board") {
     screen = openBoard();
   } else if (shown === "report") {
     screen = showReport();
   } else if (shown === "briefing") {
-    screen = showBriefing(ui, game.day, () => { game.dive(); sync(); }, { firstDive: firstDive() });
+    screen = showBriefing(ui, game.day, () => { game.dive(); sync(); }, { firstDive: firstDive(), // the dossier (polish P8): today's top three and the streak fill the space
+      streakDays: practice || tutorial || boardPractice ? null : streak(storage.history(), key) + 1, boardTop: client?.board && !practice && !tutorial ? client.board(key, 3).catch(() => null) : null, onOpen: () => playUi("stamp") });
   } else if (shown === "lab") {
     const { audio: dAudio, audioCtx: dCtx } = getDispensaryAudio();
     const views = getDispensaryViews();
@@ -280,12 +361,15 @@ function sync() {
     screen = showDispensary(ui, {
       offers: game.day.draft,
       kind: "starter",
+      refills: game.rerolls, // one pool of rerolls per run: a flush here leaves fewer for the reels (game.js REROLLS)
+      reroll: () => (game.reroll() ? game.day.draft : null),
       depth: 1,
       rng,
       memory: doseMemory,
       views,
       owned: game.owned ?? game.world?.owned ?? new Map(),
       layers: metBoss(),
+      gun: game.world?.weapon ?? game.day.weapon,
       audio: dAudio,
       audioCtx: dCtx,
       buzz: doseBuzz,
@@ -302,7 +386,7 @@ function sync() {
     const views = getDispensaryViews();
     const rng = mulberry(hash(key + "|reel" + game.world.tier));
     screen = showDispensary(ui, {
-      offers: game.reelOffers,
+      offers: game.reelOffers.map((id) => reelCard(game.day, game.world.tier, id)), // rarity is power: shown at the reel's rarity and level gain
       kind: "reel",
       depth: game.world.tier,
       rng,
@@ -310,8 +394,9 @@ function sync() {
       views,
       owned: game.owned ?? game.world?.owned ?? new Map(),
       layers: metBoss(),
+      gun: game.world?.weapon ?? game.day.weapon,
       refills: game.rerolls,
-      reroll: () => { game.reroll(); return game.reelOffers; },
+      reroll: () => (game.reroll() ? game.reelOffers.map((id) => reelCard(game.day, game.world.tier, id)) : null),
       audio: dAudio,
       audioCtx: dCtx,
       buzz: doseBuzz,
@@ -320,6 +405,7 @@ function sync() {
       incDispensaryViews();
       game.takeReel(id);
       flashHero();
+      playCue("pick");
       sync();
     });
   } else if (shown === "pick") {
@@ -335,6 +421,7 @@ function sync() {
       views,
       owned: game.owned ?? game.world?.owned ?? new Map(),
       layers: metBoss(),
+      gun: game.world?.weapon ?? game.day.weapon,
       audio: dAudio,
       audioCtx: dCtx,
       buzz: doseBuzz,
@@ -343,6 +430,7 @@ function sync() {
       incDispensaryViews();
       game.takePick(id);
       flashHero();
+      playCue("pick");
       sync();
     });
   } else if (shown === "reward") {
@@ -352,12 +440,15 @@ function sync() {
     screen = showDispensary(ui, {
       offers: game.rewardOffers,
       kind: "reward",
+      refills: game.rerolls,
+      reroll: () => (game.reroll() ? game.rewardOffers : null),
       depth: game.world?.tier ?? FINAL_TIER,
       rng,
       memory: doseMemory,
       views,
       owned: game.owned ?? game.world?.owned ?? new Map(),
       layers: metBoss(),
+      gun: game.world?.weapon ?? game.day.weapon,
       audio: dAudio,
       audioCtx: dCtx,
       buzz: doseBuzz,
@@ -380,6 +471,7 @@ function sync() {
   } else if (shown === "locked") {
     screen = showLocked();
   }
+  if (shuttered(prevShown, want)) shutter(document.body, { reduced: reducedMotion(), onClunk: () => playUi("clunk") }); // the new screen is already built under it (polish P4)
 }
 
 // A finished run gets its Anomaly (when today's table loaded) and goes into the history and discoveries, once.
@@ -387,37 +479,48 @@ let filed = false;
 function fileResult(result) {
   if (filed || !result) return;
   filed = true;
-  if (practice || boardPractice) { result.practice = true; return; }
+  if (practice || boardPractice) { result.practice = true; award = null; return; }
   const a = anomalyFor(result, rarity);
   if (a) { result.anomaly = a; storage.saveResult(key, result); }
-  storage.recordDive(result);
-  storage.logDiscoveries(result);
+  award = storage.awardDive(result); // history, discoveries and the dive's Clearance (career.js)
 }
 
-const transmit = () => shareCard(game.result, { subject: lab.getProfile().subject, table: rarity });
+const transmit = () => shareCard(game.result, { subject: lab.getProfile().subject, table: rarity, title: lab.getCareer().title });
 const toLab = () => goCut(location.pathname + (sim ? "?sim" : "")); // leaves practice for the real lab
+
+const postmortem = () => ({ killer: killerOf(tally, bossForDay(key)), rows: damageRows(tally, game.result?.stats?.weapon) });
 
 function showReport() {
   const p = lab.getProfile();
   if (practice || boardPractice) return showResult(ui, game.result, { subject: p.subject, signature: p.signature, transmit: false, onBack: toLab });
   return showResult(ui, game.result, { subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, metBoss: metBoss(), share: transmit, onReset, onBack: () => { labView = "home"; sync(); },
-    streakDays: streak(storage.history(), key), ...rankProps() });
+    streakDays: streak(storage.history(), key), career: award, onBoard: client ? openBoardPage : null, postmortem: postmortem(), ...rankProps() });
 }
+
+let build = null;
+fetch("__build").then((r) => (r.ok ? r.json() : null)).then((b) => { if (b?.hash) { build = b; if (shown === "home") { shown = null; sync(); } } }).catch(() => {});
 
 function showLabHome() {
   const model = homeModel({ todayKey: key, history: storage.history(), profile: storage.getProfile(), result: game.result,
-    anomaly: game.result?.anomaly ?? null, spent: game.state === "locked" || game.state === "result", now: new Date() });
+    anomaly: game.result?.anomaly ?? null, spent: game.state === "locked" || game.state === "result", now: new Date(), title: storage.getCareer().title });
   const printed = !storage.hintSeen("file:" + key);
   if (model.after && model.file) storage.markHint("file:" + key);
+  const suit = storage.getCareer().suit, suitIssued = homeSuit != null && suit !== homeSuit, firstShow = homeSuit == null;
+  homeSuit = suit;
   return showHome(ui, model, {
+    reduced: reducedMotion(), firstShow, suitIssued, onGlass: () => { playUi("clunk"); doseBuzz([12]); }, // the living home (polish P6)
     weapon: game.day.weapon, printFile: printed,
     onDive: () => diveAsked(() => { labView = null; sync(); }),
     onOpenFile: () => { labView = "report"; sync(); },
+    build, // the local server's last commit, when it says (a static host does not)
     onStats: () => { labView = "stats"; sync(); },
+    onCareer: () => { labView = "career"; sync(); },
     onNotebook: () => { labView = "archive"; sync(); },
     onHowTo: toTutorial, // replays the orientation tank
     onPractice: () => goCut(`${location.pathname}?${sim ? "sim&" : ""}practice=${practiceKey(Math.random)}`),
-    onTransmit: transmit, onBoard: client ? () => { labView = "board"; sync(); } : undefined,
+    onSettings: openSettings,
+    onTransmit: transmit, onBoard: client ? openBoardPage : undefined,
+    boardTop: client && model.after ? client.board(key, 3).catch(() => null) : null, // the monitor's top three (polish P3)
     todayKey: key, onDayRollover: () => location.reload(),
   });
 }
@@ -457,14 +560,21 @@ function rankProps() {
 function openClaim(done) {
   showClaim(ui, (name) => client.claim(name), (claimed) => { if (claimed) done?.(); });
 }
+function openBoardPage() { labView = "board"; sync(); }
+// TODAY is the day's board; ALL TIME is each player's best (docs/2026-11-10-board-views-design.md); MINE is this device's history.
 function openBoard() {
-  const view = showBoard(ui, { rows: null, onBack: () => { labView = "home"; sync(); },
-    onSearch: (q) => client.search(q), onPlayer: (name) => client.player(name, key) });
+  const rowsFor = (tab) => (tab === "today" ? client.board(key, 50) : client.allTime(50));
+  const rowOf = (name, tab) => (tab === "today" ? client.player(name, key) : client.best(name));
+  const view = showBoard(ui, { rows: null, history: lab.history(), onBack: () => { labView = "home"; sync(); }, onStats: () => { labView = "stats"; sync(); },
+    onTab: (tab) => load(tab), onSearch: (q) => client.search(q), onPlayer: rowOf });
   const me = client.account()?.username;
-  client.board(key, 50).then(async (rows) => {
-    const mine = me ? rows?.find((r) => r.username === me) ?? await client.player(me, key) : null;
-    view.set({ rows, mine, failed: !rows });
-  }).catch(() => view.set({ rows: null, failed: true }));
+  function load(tab) {
+    rowsFor(tab).then(async (rows) => {
+      const mine = me ? rows?.find((r) => r.username === me) ?? await rowOf(me, tab) : null;
+      if (view.tab() === tab) view.set({ rows, mine, failed: !rows });
+    }).catch(() => { if (view.tab() === tab) view.set({ rows: null, failed: true }); });
+  }
+  load("today");
   return view;
 }
 
@@ -478,7 +588,7 @@ function flashHero() { if (game.world) game.world.pickFlashAt = wallSeconds(); }
 const onReset = PLAYTEST ? () => { storage.clearAttempt(key); location.reload(); } : undefined;
 
 function showLocked() {
-  if (game.result) return showResult(ui, game.result, { note: "Come back tomorrow", onReset, reveal: false }); // a file already read: shown whole
+  if (game.result) return showResult(ui, game.result, { note: "Come back tomorrow", onReset, reveal: false, career: award }); // a file already read: shown whole
   const box = h("div", "dl");
   box.style.justifyContent = "center";
   box.append(h("div", "dl-title", "Come back tomorrow"), h("div", "dl-hint", "Today's run was abandoned."));
@@ -518,13 +628,16 @@ requestAnimationFrame(musicTick);
 function frame(dt) {
   music.update(dt);
   const w = game.world;
-  if (!w || shown === "intro") return;
+  if (!w) return;
+  music.setTrack(musicTrack(game.state, w)); // a boss arriving or reaching its last layer changes the track mid-fight
+  if (shown === "intro") return;
   if (fxFor !== w) {
     freeze = { until: 0, lastAt: -1 };
     shake = null; lastHurtT = w.lastHurtT; lastCritShakeAt = -Infinity; lastShotN = w.shotN;
     pool = new NumberPool(mulberry(hash(w.day.seedKey + "|numbers")));
     fx = createFx(hash(w.day.seedKey + "|fx")); cam = createCamera(w); shakeRng = mulberry(hash(w.day.seedKey + "|shake")); fxFor = w;
     cueMemo = {};
+    tally = createTally();
   }
   const now = performance.now() / 1000;
   if (tut && dt > 0) { // the script runs before the step, in every state (it watches the pick screen too)
@@ -539,6 +652,7 @@ function frame(dt) {
   else if (dt > 0 && game.state === "dying") game.step(dt, null);
   if (tut && dt > 0) tutorialAfterStep(tut, game); // the suit visibly holds its floor
   if (game.state === "dying") deathBeat(w);
+  tallyFrame(tally, w); // the autopsy's killer and damage table (polish P5), read before anything drains
   freeze = freezeForFrame(freeze, w.events.kills, w.events.damage, w.enemies, now, w.events.layerBreak, w.events.hurt); // read before FX and number drains
   lastHurtT = w.lastHurtT; // Player damage never shakes the screen; token stays consumed.
   const sk = shakeFor(w.events.kills, w.events.layerBreak);
@@ -581,9 +695,10 @@ function frame(dt) {
   else if (w.events.damage.some((ev) => ev.amount > 0 && !ev.tick)) playHit();
   if (!tutorial) for (const k of fightHints(w)) hints.push(k); // read before fxEvents drains the status events and before layerBreak is cleared
   hints.poke(); // a toast held by a boss attack shows once it ends
+  fx.noFlash = !flashOn(settings); // no full-screen white flashes, no white kill pops (polish P10); before the events become FX
   fxEvents(fx, w);
   w.events.heal.length = 0;
-  for (const ev of w.events.damage) if (showNumber(ev, reduceFx)) pool.spawn(ev);
+  for (const ev of w.events.damage) if (settings.numbers && showNumber(ev, reduceFx)) pool.spawn(ev);
   w.events.damage.length = 0;
   w.events.layerBreak.length = 0;
   if (!tutorial) for (const k of w.events.hint) hints.push(k); // the tank has its own notes
@@ -593,8 +708,9 @@ function frame(dt) {
   fxUpdate(fx, ["clear", "kill", "break"].includes(w.cue?.kind) ? dt * 0.35 : dt, w); // the floor-clear breather, the boss-kill beat and a layer break slow time
   if (w.events.firstReaction) { showBanner(w.events.firstReaction); w.events.firstReaction = null; }
   if (w.events.challenge) { w.hud = { since: w.t, kind: w.events.challenge.status }; w.events.challenge = null; }
-  const off = shake && shakeOffset(shake, now, shakeRng);
-  if (shake && !off) shake = null;
+  const raw = shake && shakeOffset(shake, now, shakeRng), k = shakeScale(settings);
+  const off = raw && k > 0 ? { x: raw.x * k, y: raw.y * k } : null; // the shake setting scales every shake; the rng is drawn either way
+  if (shake && !raw) shake = null;
   updateCamera(cam, w, dt, view);
   draw(ctx, w, view, pool, fx, off, entranceCam(cam, w, view)); // the boss's entrance pans to it and back
   if (tut) placeNote(w);
@@ -620,8 +736,8 @@ function startLoop() {
   looping = true;
   last = performance.now();
   const tick = (now) => {
-    if (perfFrame(perf, now - last) && !reduceFx) { reduceFx = true; updateFxBtn(); } // a struggling machine sheds effects
-    frame(Math.min(0.05, (now - last) / 1000));
+    if (perfFrame(perf, now - last) && !reduceFx) { reduceFx = true; applySettings(); } // a struggling machine sheds effects (this session only)
+    frame(pauseTick(now) ? Math.min(0.05, (now - last) / 1000) : 0);
     last = now;
     requestAnimationFrame(tick);
   };

@@ -1,7 +1,9 @@
 // First-run waiver: a diver release on a desk. Tick three boxes, then sign with a finger to begin the dive.
 // A read-only mode (all ticked, signature shown) exists but nothing opens it today.
 //   inkLength(strokes) / isSigned(strokes) / waiverState / countLine (pure, tested); WAIVER holds all the copy
-//   showIntake(root, { date, count?, signature?, readOnly? }, { onDone(strokes), onBack }) -> { destroy }
+//   showIntake(root, { date, count?, signature?, readOnly?, reduced? }, { onDone(strokes), onBack, onTick }) -> { destroy }
+// The living form (polish P7): it slides out of the tray, a tick pops in with a sound, a pen follows the finger, the SIGN HERE
+// flag peels off once the signature counts, and BEGIN DIVE tears the copy away. Read-only and reduced motion skip all of it.
 import { createScene } from "./scene.js";
 import { INK, PAPER } from "./lab-type.css.js";
 
@@ -42,8 +44,20 @@ const CSS = `
 .in-trow{display:flex;align-items:flex-start;gap:8px;width:100%;margin-top:7px;padding:0;border:0;background:transparent;text-align:left;font:inherit;color:inherit}
 .in-tick{position:relative;flex:none;width:16px;height:16px;margin-top:1px;border:1.5px solid #2A4A9A;box-sizing:border-box}
 .in-check{position:absolute;left:3px;top:0;width:5px;height:9px;border:solid ${INK.red};border-width:0 2px 2px 0;transform:rotate(40deg)}
+.in-pop{animation:in-pop .16s ease-out both}
+@keyframes in-pop{from{transform:rotate(40deg) scale(1.8);opacity:0}}
+.in-slide{animation:in-slide .45s cubic-bezier(.2,1.2,.4,1) both}
+@keyframes in-slide{from{translate:0 140px;opacity:0}}
+.in-peel{animation:in-peel .5s ease-in both}
+@keyframes in-peel{to{translate:-20px 140px;rotate:-38deg;opacity:0}}
+.in-tear{animation:in-tear .34s ease-in both}
+@keyframes in-tear{to{translate:30px 420px;rotate:9deg}}
+.in-pen{position:absolute;width:6px;height:64px;pointer-events:none;background:linear-gradient(#2A4A9A 0 78%,#C9C3D6 78% 92%,#1A1626 92%);transform-origin:50% 100%;transform:translate(-3px,-64px) rotate(28deg);box-shadow:2px 3px 0 #07060F55;display:none}
 .in-enter{border:0;padding:9px 14px;background:${INK.green};color:${PAPER.report};font-family:'Allerta Stencil',monospace;font-size:14px;letter-spacing:.06em;white-space:nowrap;box-shadow:2px 3px 0 #07060F80}
 .in-clear{background:transparent;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.1em;color:#2A4A9A;padding:2px 4px;border:1px solid #2A4A9A88}`;
+// The intake's motion classes; read-only and reduced-motion forms use none of them.
+export const INTAKE_MOTION = ["in-slide", "in-pop", "in-peel", "in-tear"];
+export const TEAR_MS = 340;
 let styled = false;
 function ensureCss() { if (styled) return; styled = true; const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
 
@@ -57,10 +71,11 @@ function el(tag, cls, text, style) {
 const SVG = "http://www.w3.org/2000/svg";
 const pathD = (strokes) => strokes.map((s) => "M" + s.map((p) => p[0] + " " + p[1]).join(" L")).join(" ");
 
-export function showIntake(root, { date, count = null, signature = null, readOnly = false }, h = {}) {
+export function showIntake(root, { date, count = null, signature = null, readOnly = false, reduced = false }, h = {}) {
   ensureCss();
   const scene = createScene(root, { art: "ui/scenes/intake_desk.png", label: "Diver release" });
-  const form = el("div", "in-form");
+  const still = readOnly || reduced, timers = [];
+  const form = el("div", still ? "in-form" : "in-form in-slide");
   scene.place(form, { x: 30, y: 60, w: 290, h: 744, rot: -0.8 });
   // Two set lines, the company then the form number, so no "·" ever starts or ends a line.
   const header = el("div", "in-lbl");
@@ -77,7 +92,7 @@ export function showIntake(root, { date, count = null, signature = null, readOnl
     const box = el("span", "in-tick");
     b.append(box, el("span", "", line));
     if (readOnly) b.disabled = true;
-    else b.addEventListener("click", () => { ticks[i] = !ticks[i]; refresh(); });
+    else b.addEventListener("click", () => { ticks[i] = !ticks[i]; if (ticks[i]) { popped = i; h.onTick?.(); } refresh(); });
     form.appendChild(b);
     return { b, box };
   });
@@ -98,7 +113,10 @@ export function showIntake(root, { date, count = null, signature = null, readOnl
   ink.setAttribute("fill", "none"); ink.setAttribute("stroke", INK.blue); ink.setAttribute("stroke-width", "3"); ink.setAttribute("stroke-linecap", "round"); ink.setAttribute("stroke-linejoin", "round");
   svg.appendChild(ink);
   const cue = el("div", "", "tick each box first", `position:absolute;left:10px;top:8px;pointer-events:none;font-family:'Gochi Hand',cursive;font-size:18px;color:${INK.red}`);
-  pad.append(svg, cue, el("div", "", null, "position:absolute;left:8px;right:8px;bottom:22px;border-bottom:1px dashed #2A4A9A88;pointer-events:none"));
+  const hint = el("div", "", null, `position:absolute;left:10px;bottom:8px;display:none;align-items:center;gap:6px;pointer-events:none;font-family:'Gochi Hand',cursive;font-size:18px;color:${INK.red}`);
+  hint.append(el("span", "", "✕", "font-family:'IBM Plex Mono',monospace;font-size:18px"), "sign here");
+  const pen = el("div", "in-pen");
+  pad.append(svg, pen, cue, hint, el("div", "", null, "position:absolute;left:8px;right:8px;bottom:22px;border-bottom:1px dashed #2A4A9A88;pointer-events:none"));
   const row = el("div", "", null, "margin-top:5px;display:flex;justify-content:flex-end;align-items:center;gap:12px");
   const clear = el("button", "in-clear", "CLEAR");
   clear.setAttribute("aria-label", "Clear the signature");
@@ -111,14 +129,16 @@ export function showIntake(root, { date, count = null, signature = null, readOnl
   foot.append(enter, el("div", "", WAIVER.footer, "margin-top:8px;font-family:'IBM Plex Mono',monospace;font-size:8.5px;line-height:1.3;color:#9A96BE"));
   form.appendChild(foot);
 
-  let strokes = signature ? signature.map((s) => s.map((p) => [...p])) : [], drawing = false;
+  let strokes = signature ? signature.map((s) => s.map((p) => [...p])) : [], drawing = false, popped = -1, leaving = false;
+  const flag = el("div", "", "SIGN HERE", "display:flex;align-items:center;padding-left:8px;box-sizing:border-box;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;color:#FFFFFF;background:#D8263C;clip-path:polygon(0 0,82% 0,100% 50%,82% 100%,0 100%);box-shadow:1px 2px 0 #07060F66;pointer-events:none");
   const state = () => waiverState({ ticks, strokes, readOnly });
   const refresh = () => {
     const st = state();
     ink.setAttribute("d", pathD(strokes));
     boxes.forEach(({ b, box }, i) => {
       b.setAttribute("aria-checked", String(st.ticked[i]));
-      box.replaceChildren(...(st.ticked[i] ? [el("span", "in-check")] : []));
+      if (!st.ticked[i]) box.replaceChildren();
+      else if (!box.firstChild || popped === i) box.replaceChildren(el("span", popped === i && !still ? "in-check in-pop" : "in-check"));
     });
     const locked = !st.padEnabled && !readOnly;
     pad.style.opacity = locked ? ".55" : "1";
@@ -128,20 +148,35 @@ export function showIntake(root, { date, count = null, signature = null, readOnl
     if (locked) pad.setAttribute("aria-disabled", "true"); else pad.removeAttribute("aria-disabled");
     svg.setAttribute("aria-label", readOnly ? "Your signature" : locked ? "Signature area, locked until every box is ticked." : "Signature area. Draw your signature with your finger.");
     cue.style.display = locked ? "block" : "none";
+    hint.style.display = !locked && !readOnly && !strokes.length ? "flex" : "none";
+    const signed = isSigned(strokes);
+    flag.style.display = st.padEnabled ? "flex" : "none"; // points at the pad only once it takes ink
+    if (signed && !still) flag.classList.add("in-peel"); else flag.classList.remove("in-peel");
+    if (signed && still) flag.style.display = "none";
+    popped = -1;
     enter.style.visibility = st.canEnter ? "visible" : "hidden";
   };
   if (!readOnly) {
     // Pointer position in signature-box units (the stage is scaled, so divide by the rendered size).
     const pt = (e) => { const r = svg.getBoundingClientRect(); return [Math.round(((e.clientX - r.left) / r.width) * SIG_W), Math.round(((e.clientY - r.top) / r.height) * SIG_H)]; };
-    svg.addEventListener("pointerdown", (e) => { if (!state().padEnabled) return; drawing = true; svg.setPointerCapture?.(e.pointerId); strokes.push([pt(e)]); refresh(); });
-    svg.addEventListener("pointermove", (e) => { if (!drawing) return; strokes[strokes.length - 1].push(pt(e)); refresh(); });
-    const end = () => { drawing = false; };
+    const penAt = (p) => { if (still) return; pen.style.display = p ? "block" : "none"; if (p) { pen.style.left = `${(p[0] / SIG_W) * 100}%`; pen.style.top = `${(p[1] / SIG_H) * 100}%`; } };
+    svg.addEventListener("pointerdown", (e) => { if (!state().padEnabled) return; drawing = true; svg.setPointerCapture?.(e.pointerId); const p = pt(e); strokes.push([p]); penAt(p); refresh(); });
+    svg.addEventListener("pointermove", (e) => { if (!drawing) return; const p = pt(e); strokes[strokes.length - 1].push(p); penAt(p); refresh(); });
+    const end = () => { drawing = false; penAt(null); };
     svg.addEventListener("pointerup", end); svg.addEventListener("pointercancel", end);
     clear.addEventListener("click", () => { strokes = []; refresh(); });
   }
-  enter.addEventListener("click", () => (readOnly ? h.onBack?.() : state().canEnter && h.onDone?.(strokes)));
+  enter.addEventListener("click", () => {
+    if (readOnly) return h.onBack?.();
+    if (!state().canEnter || leaving) return;
+    if (still) return h.onDone?.(strokes);
+    leaving = true; // the copy tears off and drops away, then the lab's shutter takes over
+    form.classList.add("in-tear");
+    timers.push(setTimeout(() => h.onDone?.(strokes), TEAR_MS));
+  });
   refresh();
+  if (!readOnly) scene.place(flag, { x: 14, y: 642, w: 92, h: 28, rot: -4 });
 
   scene.place(el("div", "", null, "pointer-events:none;background:url(assets/ui/scenes/intake_top.png) 0 0/390px 844px no-repeat;image-rendering:pixelated"), { x: 0, y: 0, w: 390, h: 844 });
-  return { destroy: () => scene.destroy() };
+  return { destroy: () => { timers.forEach(clearTimeout); scene.destroy(); } };
 }

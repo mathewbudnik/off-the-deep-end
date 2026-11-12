@@ -23,7 +23,7 @@ async function boot(t, sim = false) {
   const pending = [], musicUpdates = [], renders = [], sounds = [];
   const input = Object.assign(() => { input.reads++; return input.controls; }, { reads: 0, controls: { mx: 1, my: 0, dash: false } });
   const motion = { matches: false };
-  const state = { input, renders, sounds, music: { muted: false, setState() {}, update: (dt) => musicUpdates.push(dt) } };
+  const state = { input, renders, sounds, music: { muted: false, setState() {}, setTrack() {}, update: (dt) => musicUpdates.push(dt) } };
   const cv = new Element(), ui = new Element(), win = new EventTarget();
   Object.assign(win, { innerWidth: 360, innerHeight: 640, devicePixelRatio: 1 });
   // An onboarded, coached subject: these tests start at the lab home, not the first-run intake and coaching.
@@ -51,6 +51,7 @@ async function boot(t, sim = false) {
       export function createGame(...args) { return globalThis.__mainFeel.game = real(...args); }`],
     [url("input.js"), "export function createInput() { return globalThis.__mainFeel.input; }"],
     [url("audio.js"), `export function createMusic() { return globalThis.__mainFeel.music; }
+      export const musicTrack = () => "audio/theme.m4a";
       export const playHit = () => globalThis.__mainFeel.sounds.push("hit");
       export const playKill = () => globalThis.__mainFeel.sounds.push("kill");
       export const playCrit = () => globalThis.__mainFeel.sounds.push("crit");
@@ -70,7 +71,8 @@ async function boot(t, sim = false) {
       export const playPropBreak = () => {};
       export const playWord = () => {};
       export const soundCues = () => [];
-      export const playCue = () => {};`],
+      export const playCue = () => {};
+      export const playUi = () => {};`],
     [url("render/draw.js"), `export * from ${JSON.stringify(url("render/draw.js?real"))};
       export function draw(...args) { globalThis.__mainFeel.renders.push(args); }
       export function drawStick() {}`],
@@ -92,8 +94,8 @@ async function boot(t, sim = false) {
   } finally { hooks.deregister(); }
   const home = ui.children.at(-1); // the lab home: its DIVE button opens the briefing
   home.children.find((c) => c.className === "lab-stage").children.find((c) => c.textContent === "DIVE").dispatchEvent(new Event("click"));
-  const box = ui.children.at(-1); // the briefing placeholder: tapping its button dives into the lab
-  box.children.at(-1).dispatchEvent(new Event("click"));
+  const find = (el) => (el.className === "bf-go" ? el : (el.children ?? []).map(find).find(Boolean));
+  find(ui.children.at(-1)).dispatchEvent(new Event("click")); // the briefing dossier's DIVE (polish P8) dives into the lab
   state.release(new Map()); skipCue(state.game.world); // Normal lab release starts the actual RAF loop.
   return {
     game: state.game, input, musicUpdates, renders, sounds, motion,
@@ -117,7 +119,7 @@ test("main pauses simulation after a real projectile boss hit while audio, FX an
   const boss = spawnEnemy(w, "boss", 1, 1);
   boss.x = 100; boss.y = 100;
   const marked = spawnEnemy(w, "swarmer", 1, 1); marked.x = 300; marked.y = 500;
-  applyDamage(w, marked, 1, { source: "hit", crit: true }); // only crits and reactions float a number (showNumber)
+  applyDamage(w, marked, 1, { source: "hit", crit: true });
   w.shots.push({ x: 100, y: 100, vx: 520, vy: 0, life: 1 });
   const x = w.player.x;
   app.tick(10_010);
@@ -125,7 +127,7 @@ test("main pauses simulation after a real projectile boss hit while audio, FX an
   assert.ok(w.player.x > x, "movement input reaches the real simulation");
   assert.equal(w.events.damage.length, 0, "main drains damage after consumers read it");
   const [, , , pool, fx] = app.renders.at(-1);
-  assert.ok(!pool.items.some((n) => n.targetId === boss.id), "a plain hit floats no number");
+  assert.ok(pool.items.some((n) => n.targetId === boss.id && n.kind === "normal"), "a plain hit floats a number too (2026-11-09)");
   assert.ok(pool.items.some((n) => n.targetId === marked.id && n.kind === "crit"), "damage still reaches the numbers before being drained");
   const paused = w.t, pausedX = w.player.x, fxTime = fx.t, age = pool.items[0].age;
   const reads = app.input.reads, frames = app.renders.length, music = app.musicUpdates.length;

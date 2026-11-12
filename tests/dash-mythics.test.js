@@ -88,3 +88,31 @@ test("rift: an expired rift is gone, and the next dash is a plain dash that open
   assert.equal(w.recall ?? null, null);
   assert.ok(w.rift, "a new rift");
 });
+
+test("rift compounds with trail: rewinding through foes burns them and deposits trail zones", () => {
+  const w = quiet(new Map([["rewind-rift", 1], ["skid-marks", 1]]));
+  const start = { x: w.player.x, y: w.player.y };
+  dash(w, 1, 0);
+  while (w.dashT > 0) update(w, DT, { mx: 0, my: 1, dash: false });
+  const mid = Object.assign(spawnEnemy(w, "swarmer", 1, 1), { x: start.x + 40, y: start.y, hp: 1e6, maxHp: 1e6, speedMult: 0 });
+  update(w, DT, { mx: 0, my: 1, dash: true });
+  assert.ok(w.recall, "recalling");
+  for (let t = DT; t < RECALL_TIME + 2 * DT; t += DT) update(w, DT, idle);
+  assert.ok(mid.status?.burn, "foe was burned by the rewind trail compound");
+  const trailZones = w.effects.filter((e) => e.isTrail);
+  assert.ok(trailZones.length > 0, "trail zones deposited during recall");
+});
+
+test("rift compounds with bloodrush: a rewind cut kill refreshes bloodrush chain", () => {
+  const w = quiet(new Map([["rewind-rift", 1], ["bloodrush", 1]]));
+  const start = { x: w.player.x, y: w.player.y };
+  dash(w, 1, 0);
+  while (w.dashT > 0) update(w, DT, { mx: 0, my: 1, dash: false });
+  // Place a killable grunt along the rewind path
+  const victimFoe = Object.assign(spawnEnemy(w, "swarmer", 1, 1), { x: start.x + 40, y: start.y, hp: 40, maxHp: 40, speedMult: 0 });
+  update(w, DT, { mx: 0, my: 1, dash: true });
+  for (let t = DT; t < RECALL_TIME + 2 * DT; t += DT) update(w, DT, idle);
+  assert.ok(victimFoe.dead, "victim died from rewind cut");
+  assert.ok(w.rushReady, "bloodrush was refreshed by the rewind cut kill");
+  assert.equal(w.rushChain, 1, "rushChain incremented");
+});

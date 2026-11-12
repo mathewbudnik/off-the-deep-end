@@ -25,7 +25,7 @@ test("the lab's documents say diver and items", () => {
   assert.ok(!result.includes("Subject signature"), "signature label");
   assert.ok(result.includes("STATION 4 · CONTAINMENT LAB"), "autopsy station line");
   const card = src("src/ui/sharecard.js");
-  assert.ok(card.includes("DIVER ${m.subject}"), "share card says DIVER");
+  assert.ok(card.includes("DIVER ${subject}"), "share card says DIVER");
   assert.ok(!card.includes("SUBJECT ${m.subject}"), "share card no longer says SUBJECT");
   assert.ok(card.includes("subjects") === false, "share card has no 'subjects'");
   assert.ok(!src("src/ui/home.js").includes(" subjects`"), "home file stamp");

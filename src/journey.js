@@ -36,11 +36,11 @@ export function last28(history, todayKey) {
 
 // Where each dive ended. Floor-1 deaths count with floor 2 (the terminal shows floors 2-5).
 export function depthCounts(history) {
-  const out = { f2: 0, f3: 0, f4: 0, f5: 0, boss: 0, clear: 0 };
+  const out = { f1: 0, f2: 0, f3: 0, f4: 0, f5: 0, boss: 0, clear: 0 };
   for (const r of history) {
     if (r.cleared) out.clear++;
     else if ((r.tierReached ?? 1) >= FINAL_TIER) out.boss++;
-    else out["f" + Math.max(2, r.tierReached ?? 1)]++;
+    else out["f" + Math.max(1, r.tierReached ?? 1)]++; // a floor-1 death is FL1, as the autopsy says (polish P9)
   }
   return out;
 }

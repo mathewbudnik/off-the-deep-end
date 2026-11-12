@@ -128,6 +128,7 @@ function withBrowser(opts, fn) {
     createGain() { const g = new FakeNode(); g.gain = new FakeParam(); this.gains.push(g); return g; }
     createOscillator() { const s = new FakeSource(); this.oscillators.push(s); return s; }
     createBufferSource() { const s = new FakeSource(); this.buffers.push(s); return s; }
+    decodeAudioData() { return opts.decode ? Promise.resolve({ duration: 1 }) : Promise.reject(new Error("cannot decode")); }
     createMediaElementSource() { return { connect() {} }; }
     resume() { this.resumes++; return Promise.resolve(); }
   }
@@ -504,3 +505,125 @@ test("playPropBreak and playWord synthesize appropriate cues and survive no-cont
   });
 });
 
+test("music: each boss strain has its track, its last layer plays Final Assault, endless has its own, death its own", () => {
+  const { musicTrack, MUSIC_THEME, MUSIC_DIVE, MUSIC_ENDLESS, MUSIC_DEATH, MUSIC_VICTORY, BOSS_TRACKS, BOSS_FINAL_TRACK, BOSS_ENDLESS_TRACK } = audioModule;
+  const boss = (strainId, phaseIndex = 0, hp = 100) => ({ type: "boss", hp, boss: { strainId, phaseIndex } });
+  const world = (enemies, endless = false) => ({ endless, enemies: [{ type: "swarmer", hp: 5 }, ...enemies] });
+  assert.equal(musicTrack("fight", world([])), MUSIC_DIVE, "no boss: the dive track");
+  for (const s of ["sentinel", "hive_mother", "prism_core"]) assert.equal(musicTrack("fight", world([boss(s)])), BOSS_TRACKS[s]);
+  assert.equal(musicTrack("fight", world([boss("hive_mother", 1)])), BOSS_TRACKS.hive_mother, "layer 2 keeps the strain's track");
+  assert.equal(musicTrack("fight", world([boss("hive_mother", 2)])), BOSS_FINAL_TRACK, "the last layer");
+  assert.equal(musicTrack("endless", world([boss("dread_maw", 2)], true)), BOSS_ENDLESS_TRACK, "endless bosses share one track");
+  assert.equal(musicTrack("pick", world([boss("sentinel")])), BOSS_TRACKS.sentinel, "a pick mid-boss keeps the boss music");
+  assert.equal(musicTrack("fight", world([boss("sentinel", 2, 0)])), MUSIC_DIVE, "a dead boss (the kill beat, music ducked out): back to the dive track");
+  assert.equal(musicTrack("result", world([boss("sentinel")])), MUSIC_THEME, "the result screen never plays boss music");
+  assert.equal(musicTrack("briefing", null), audioModule.MUSIC_LAB, "home plays the lab theme");
+  assert.equal(musicTrack("endless", world([], true)), MUSIC_ENDLESS, "endless between bosses");
+  assert.equal(musicTrack("reward", world([], true)), MUSIC_ENDLESS, "the endless reward pick stays in the abyss");
+  assert.equal(musicTrack("dying", world([boss("sentinel")])), MUSIC_DEATH, "death wins over the boss");
+  assert.equal(musicTrack("result", { ...world([], true), state: "dead" }), MUSIC_DEATH, "the autopsy after a death");
+  assert.equal(musicTrack("finalChoice", { ...world([]), state: "finalClear" }), MUSIC_VICTORY, "the depth-6 boss falls: the Continue choice");
+  assert.equal(musicTrack("result", { ...world([]), state: "finalClear" }), MUSIC_VICTORY, "surfacing after the clear");
+  assert.equal(musicTrack("finalChoice", { ...world([], true), state: "bossClear" }), MUSIC_ENDLESS, "an endless boss down stays in the abyss");
+  assert.equal(musicTrack("locked", { ...world([]), state: "finalClear" }), audioModule.MUSIC_LAB, "coming back to a spent day plays the lab theme");
+});
+
+test("music: one dive track plays from floor 1 through every pause and pick until a boss is up", () => {
+  const { musicTrack, MUSIC_DIVE, MUSIC_THEME, MUSIC_ENDLESS, MUSIC_DEATH, BOSS_TRACKS } = audioModule;
+  assert.equal(MUSIC_DIVE, "audio/dive.m4a");
+  const world = (tier, enemies = [], endless = false) => ({ tier, endless, enemies: [{ type: "swarmer", hp: 5 }, ...enemies] });
+  for (const t of [1, 2, 3, 4, 5, 6]) for (const s of ["fight", "pick", "reel"]) {
+    assert.equal(musicTrack(s, world(t)), MUSIC_DIVE, `depth ${t} ${s}: the same track, so setTrack never restarts it`);
+  }
+  assert.equal(musicTrack("fight", world(6, [{ type: "boss", hp: 100, boss: { strainId: "sentinel", phaseIndex: 0 } }])), BOSS_TRACKS.sentinel, "the boss takes over");
+  assert.equal(musicTrack("result", world(4)), MUSIC_THEME, "surfacing early: the theme");
+  assert.equal(musicTrack("dying", world(4)), MUSIC_DEATH);
+  assert.equal(musicTrack("endless", world(8, [], true)), MUSIC_ENDLESS, "endless keeps the abyss");
+  assert.equal(audioModule.DEPTH_TRACKS, undefined, "the per-depth tracks are retired");
+});
+
+test("setTrack fades the music out, swaps the source at silence and fades back in", async () => {
+  await withBrowser({ ctxState: "running" }, async ({ audios, fire }) => {
+    const music = createMusic("audio/theme.m4a");
+    fire("pointerdown");
+    await tick();
+    music.setState("fight");
+    for (let i = 0; i < 60; i++) music.update(1 / 60);
+    const plays = audios[0].plays;
+    music.setTrack("audio/boss-sentinel.m4a");
+    music.update(0.02);
+    assert.equal(audios[0].src, "audio/theme.m4a", "the old track keeps playing while it fades");
+    for (let i = 0; i < 30; i++) music.update(1 / 60);
+    assert.equal(audios[0].src, "audio/boss-sentinel.m4a");
+    assert.equal(music.track, "audio/boss-sentinel.m4a");
+    assert.equal(audios[0].plays, plays + 1, "the new track starts playing");
+    music.setTrack("audio/boss-sentinel.m4a");
+    for (let i = 0; i < 30; i++) music.update(1 / 60);
+    assert.equal(audios[0].plays, plays + 1, "asking for the current track changes nothing");
+  });
+});
+
+test("a track chosen before the first gesture is the one that starts", async () => {
+  await withBrowser({ ctxState: "running" }, async ({ audios, fire }) => {
+    const music = createMusic("audio/theme.m4a");
+    music.setTrack("audio/boss-final.m4a");
+    music.update(1);
+    fire("pointerdown");
+    await tick();
+    assert.equal(audios[0].src, "audio/boss-final.m4a");
+  });
+});
+
+test("reward cues play the dry lab phrases, never the jingle stings (Mathew 2026-11-09: cheesy)", async () => {
+  const { STINGS, CUE_PHRASES } = audioModule;
+  assert.deepEqual(STINGS, {}, "no jingle is loaded");
+  const realFetch = globalThis.fetch, asked = [];
+  globalThis.fetch = async (url) => { asked.push(url); return { ok: true, arrayBuffer: async () => new ArrayBuffer(8) }; };
+  try {
+    await withBrowser({ ctxState: "running", decode: true }, async ({ ctxs, fire }) => {
+      const music = createMusic("audio/theme.m4a");
+      fire("pointerdown");
+      await tick(); await tick();
+      assert.ok(!asked.some((u) => /sting/.test(u)), "no sting is fetched");
+      for (const cue of ["clear", "pick", "level"]) {
+        const before = ctxs[0].oscillators.length;
+        music.playCue(cue);
+        assert.equal(ctxs[0].oscillators.length - before, CUE_PHRASES[cue].length, `${cue} plays its phrase`);
+      }
+      assert.equal(ctxs[0].buffers.length, 0, "and no sampled sting");
+    });
+  } finally { globalThis.fetch = realFetch; }
+  for (const cue of ["clear", "pick", "level"]) assert.ok(CUE_PHRASES[cue].every((v) => Math.max(v.from, v.to) < 2000 && v.peak <= 0.12), `${cue} stays low and quiet`);
+});
+
+test("the code drum stands in for boss music only until a boss track plays (SND-3)", async () => {
+  const { BOSS_TRACKS, BOSS_FINAL_TRACK, BOSS_ENDLESS_TRACK, MUSIC_THEME } = audioModule;
+  await withBrowser({ ctxState: "running" }, async ({ ctxs, fire }) => {
+    const music = createMusic(MUSIC_THEME);
+    fire("pointerdown");
+    await tick();
+    const oscs = () => ctxs[0].oscillators.length;
+    let n = oscs();
+    music.playCue("drum");
+    assert.equal(oscs(), n + 2, "on the theme the drum's two hits play");
+    for (const t of [BOSS_TRACKS.sentinel, BOSS_FINAL_TRACK, BOSS_ENDLESS_TRACK]) {
+      music.setTrack(t);
+      for (let i = 0; i < 60; i++) music.update(1 / 60);
+      assert.equal(music.track, t);
+      n = oscs();
+      music.playCue("drum");
+      assert.equal(oscs(), n, `${t} carries the boss, so the drum is silent`);
+      music.playCue("tell");
+      assert.ok(oscs() > n, "other cues still play over a boss track");
+    }
+  });
+});
+
+test("music: home, the lab and a spent day play Deep Sonar; a run plays the dive track", () => {
+  const { musicTrack, MUSIC_LAB, MUSIC_THEME } = audioModule;
+  assert.equal(MUSIC_LAB, "audio/lab.m4a");
+  for (const s of ["briefing", "lab", "locked"]) assert.equal(musicTrack(s, null), MUSIC_LAB, s);
+  assert.equal(musicTrack("lab", { tier: 1, endless: false, enemies: [] }), MUSIC_LAB, "a world left over from yesterday changes nothing");
+  assert.equal(musicTrack("fight", { tier: 1, endless: false, enemies: [] }), audioModule.MUSIC_DIVE, "depth 1 dives");
+  assert.equal(musicTrack("result", { tier: 2, endless: false, enemies: [] }), MUSIC_THEME, "surfacing early");
+});

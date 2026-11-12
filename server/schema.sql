@@ -5,7 +5,12 @@ CREATE TABLE IF NOT EXISTS accounts (
   username TEXT,
   username_lc TEXT UNIQUE,
   key_hash TEXT,
-  created_at INT
+  created_at INT,
+  clearance INT DEFAULT 0,  -- career (server/src/career.js): points from passed runs
+  feats TEXT,               -- JSON { featId: day }
+  found TEXT,               -- JSON ["kind:id"]: Archive entries, for the receipt's NEW TO THE ARCHIVE line
+  title TEXT,               -- the worn title (null: the rank title)
+  suit TEXT                 -- the worn suit id (null: mint)
 );
 
 CREATE TABLE IF NOT EXISTS days (
@@ -30,6 +35,8 @@ CREATE TABLE IF NOT EXISTS runs (
   kills INT,
   build TEXT,
   reason TEXT,
+  clearance INT,            -- points this run paid (null: none yet); taken back if the run is rejected later
+  feats TEXT,               -- JSON [featId] this run first earned
   UNIQUE(account_id, day)
 );
 

@@ -2,7 +2,7 @@
 // fight ends by the boss enraging (it speeds up) instead of by stronger adds.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, startTier, update, handleLayerBreaks, strafeBoss, BOSS_ENRAGE_MAX, ENRAGE_OUTRUN, BREAK_ADDS, BREAK_SECONDS } from "../src/world.js";
+import { createWorld, startTier, update, handleLayerBreaks, strafeBoss, BOSS_ENRAGE_MAX, ENRAGE_OUTRUN, BREAK_ADDS, BREAK_SECONDS, LAYER_BREAK_HEAL } from "../src/world.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
 import { FINAL_TIER, TIER_SECONDS, FINAL_GRACE_SECONDS } from "../src/waves.js";
@@ -59,7 +59,7 @@ test("a layer break heals at once and sends in BREAK_ADDS grunts after its beat 
   w.player.hp = 2;
   w.events.layerBreak.push({ x: 1, y: 2, layer: "plating", next: "barrier", dmgMult: 1 });
   handleLayerBreaks(w);
-  assert.equal(w.player.hp, 4);
+  assert.equal(w.player.hp, 2 + LAYER_BREAK_HEAL);
   assert.equal(w.cue?.kind, "break");
   assert.deepEqual(w.breakFx, { x: 1, y: 2, layer: "plating", next: "barrier" });
   const t = w.tierT;

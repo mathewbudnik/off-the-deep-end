@@ -74,7 +74,7 @@ test("pact: a killing blow starts Fight For Your Life at 1 heart, unhurt, with b
   w.enemies = [];
   for (let i = 0; i < Math.round(fr.dur / DT) + 2; i++) update(w, DT, idle);
   assert.equal(w.frenzyT, 0);
-  assert.ok(w.player.hp >= 1 + fr.dur - 1, `regrew to ${w.player.hp}`);
+  assert.ok(w.player.hp >= 1 + Math.floor(fr.dur / fr.regenEvery), `regrew to ${w.player.hp}`); // one heart per regenEvery s
   assert.equal(w.stats.damage, base, "the frenzy damage ends with it");
 });
 

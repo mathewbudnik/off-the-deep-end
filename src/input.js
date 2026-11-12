@@ -26,6 +26,9 @@ const KEYS = {
 };
 const DASH_KEYS = new Set(["Space", "ShiftLeft", "ShiftRight"]);
 
+// Which half of the screen starts the swim stick: the left 60% normally, the right 60% for a left-handed player (settings.js).
+export const onStickSide = (x, width, leftHanded = false) => (leftHanded ? x > width * 0.4 : x < width * 0.6);
+
 export function createInput(el) {
   const down = new Set();
   let dashQueued = false;
@@ -45,7 +48,7 @@ export function createInput(el) {
     if (e.pointerType === "mouse" || !readInput.enabled) return;
     const r = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth };
     const cx = e.clientX - (r.left || 0), cy = e.clientY - (r.top || 0);
-    const left = cx < (r.width || window.innerWidth) * 0.6;
+    const left = onStickSide(cx, r.width || window.innerWidth, readInput.leftHanded);
     if (left && stickId === null) {
       stickId = e.pointerId;
       stick = { x0: cx, y0: cy, x: cx, y: cy };
@@ -86,6 +89,7 @@ export function createInput(el) {
     return { mx, my, dash };
   }
   readInput.enabled = true;
+  readInput.leftHanded = false;
   Object.defineProperty(readInput, "stick", { get: () => stick });
   readInput.stickRadius = STICK_RADIUS;
   return readInput;

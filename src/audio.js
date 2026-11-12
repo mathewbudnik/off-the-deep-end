@@ -27,6 +27,37 @@ export function duckedLevel(base, duckT, depth = 0.5, seconds = 0.25) {
   return base * mult;
 }
 
+// Suno tracks (Mathew 2026-11-04): each boss strain has its own fight track, its last layer switches to Final Assault,
+// and endless bosses share Devour of Gods. Endless between bosses plays the abyss track; dying and the autopsy after a death
+// play Underwater Aftermath; beating the depth-6 boss (the Continue choice, and the result if you surface) plays Sunlit Breakbeat.
+// A run's floors play one dive track, Deep Sea Wonder (Mathew 2026-11-07: floors are ~25 s, too short for a track each), from floor 1
+// through every clear, pick and reel without restarting, until a boss is up. Home, the lab and a spent day play Deep Sonar.
+// Everything else plays the theme.
+export const MUSIC_LAB = "audio/lab.m4a", MUSIC_DIVE = "audio/dive.m4a";
+const MENU_STATES = new Set(["briefing", "lab", "locked"]);
+export const MUSIC_THEME = "audio/theme.m4a", MUSIC_ENDLESS = "audio/endless.m4a", MUSIC_DEATH = "audio/death.m4a", MUSIC_VICTORY = "audio/victory.m4a";
+export const BOSS_TRACKS = { sentinel: "audio/boss-sentinel.m4a", hive_mother: "audio/boss-hive-mother.m4a", prism_core: "audio/boss-prism-core.m4a" };
+export const BOSS_FINAL_TRACK = "audio/boss-final.m4a", BOSS_ENDLESS_TRACK = "audio/boss-endless.m4a";
+const BOSS_TRACK_SET = new Set([...Object.values(BOSS_TRACKS), BOSS_FINAL_TRACK, BOSS_ENDLESS_TRACK]);
+const BOSS_MUSIC_STATES = new Set(["fight", "endless", "pick"]), DIVE_STATES = new Set(["fight", "pick", "reel"]);
+export function musicTrack(gameState, world) {
+  if (gameState === "dying" || (gameState === "result" && world?.state === "dead")) return MUSIC_DEATH;
+  if (world?.state === "finalClear" && (gameState === "finalChoice" || gameState === "result")) return MUSIC_VICTORY;
+  if (MENU_STATES.has(gameState)) return MUSIC_LAB;
+  const boss = BOSS_MUSIC_STATES.has(gameState) ? world?.enemies.find((e) => e.boss && e.hp > 0) : null;
+  if (!boss && world?.endless) return gameState !== "result" ? MUSIC_ENDLESS : MUSIC_THEME;
+  if (!boss) return DIVE_STATES.has(gameState) ? MUSIC_DIVE : MUSIC_THEME;
+  if (world.endless) return BOSS_ENDLESS_TRACK;
+  if (boss.boss.phaseIndex === 2) return BOSS_FINAL_TRACK;
+  return BOSS_TRACKS[boss.boss.strainId] ?? BOSS_ENDLESS_TRACK;
+}
+
+// Reward stings: a cue with a loaded sting plays it on the effects bus and ducks the music under it; until it loads (or if it
+// fails) the cue falls back to its synth phrase. Empty since 2026-11-09: Mathew found the "Victory Jingle" cuts (audio/sting-*.m4a,
+// tools/cut_stings.py) cheesy, so clear, pick and level play the dry lab phrases in CUE_PHRASES instead.
+export const STINGS = {};
+export const STING_GAIN = 0.12; // x SFX_GAIN: a full-scale clip, so well under the blips' peaks
+
 let activeMusicInstance = null;
 
 export function duck(depth = 0.5, seconds = 0.25) {
@@ -52,6 +83,18 @@ export function playHurt() { activeMusicInstance?.playHurt(); }
 // A blast or reaction: a low boom that briefly ducks the music under it.
 export function playBoom() { activeMusicInstance?.playBoom(); }
 export function playStamp() { activeMusicInstance?.playStamp?.(); }
+// UI sounds (polish P4): synthesised like the hits, on the effects bus, so the effects volume and mute cover them.
+//   press: a button going down; open / close: a sheet or screen; page: a tab or page; tick: a count rolling; clunk: the shutter.
+export const UI_SOUNDS = {
+  press: [{ type: "square", from: 1400, to: 900, peak: 0.035, duration: 0.025 }],
+  open: [{ type: "triangle", from: 300, to: 620, peak: 0.07, duration: 0.09 }],
+  close: [{ type: "triangle", from: 560, to: 260, peak: 0.06, duration: 0.08 }],
+  page: [{ type: "sawtooth", from: 2200, to: 1200, peak: 0.02, duration: 0.04 }, { type: "sawtooth", from: 1800, to: 1000, peak: 0.015, duration: 0.03, at: 0.03 }],
+  tick: [{ type: "square", from: 1900, to: 1900, peak: 0.025, duration: 0.018 }],
+  clunk: [{ type: "square", from: 120, to: 48, peak: 0.12, duration: 0.12 }, { type: "triangle", from: 900, to: 400, peak: 0.03, duration: 0.05, at: 0.2 }],
+  stamp: [{ type: "square", from: 95, to: 42, peak: 0.14, duration: 0.11 }],
+};
+export function playUi(name) { activeMusicInstance?.playUi?.(name); }
 export function playDash() { activeMusicInstance?.playDash?.(); }
 export function playLayerBreak() { activeMusicInstance?.playLayerBreak?.(); }
 export function playPodWarn() { activeMusicInstance?.playPodWarn?.(); }
@@ -67,7 +110,7 @@ export function playWord(tone = "strong") { activeMusicInstance?.playWord?.(tone
 // it is the caller's, never the sim's. Names: "clear" (a tier-clear pause begins), "tell" (the boss begins an attack),
 // "level" (the diver levels up), "beat" (one heart left: every BEAT_SECONDS, in step with the red pulse), "kill" (the final boss's death beat begins),
 // "warning" (the quiet window before a boss spawns begins), "entrance" (the boss's entrance cue begins), "drum" (a boss is up: every drumSeconds(layers broken) of the fight;
-// the boss's music layer until there's a second stem, SND-3).
+// the boss's music layer before the boss tracks; playCue skips it while one plays).
 export const BEAT_SECONDS = 1 / 1.2; // one thump per beat of the red last-heart pulse (draw.js BEAT_HZ 1.2)
 export const DRUM_SECONDS = 1;
 export const drumSeconds = (phase = 0) => DRUM_SECONDS * [1, 0.75, 0.5][Math.min(2, phase)]; // the drum steps up with each layer broken (design §3 beat 3)
@@ -90,16 +133,19 @@ export function soundCues(memo, world, t) {
   return out;
 }
 export function playCue(name) { activeMusicInstance?.playCue?.(name); }
-// at: seconds after the cue starts. clear: a rising major arpeggio; tell: a rising alarm swell; level: two bright notes up a fifth;
+// at: seconds after the cue starts. Reward cues are the lab's machinery, never a jingle (Mathew 2026-11-09: the cheerful ones were
+// cheesy): clear: a hatch unlocking, a heavy clunk and a pressure release falling away; pick: a canister seating, a click and a
+// low thunk; level: two short low relay ticks. tell: a rising alarm swell;
 // beat: a soft double thump, the second quieter. kill (2.5 s, in step with draw.js killBeat): the impact, the burst as the body goes
 // (about 1.1 s in), then silence and the stamp's thud (about 1.75 s in); the music ducks out under all of it.
 // warning (2 s, in step with draw.js drawBossWarning): a low drone under a klaxon that sounds twice, the music dropping away under it.
-// entrance: the boss's impact and the shockwave's rush. drum: a low tom twice a second, the second quieter.
+// entrance: the boss's impact and the shockwave's rush. drum: a low tom twice a second, the second quieter (silent under a boss track).
 export const CUE_PHRASES = {
-  clear: [{ type: "triangle", from: 523, to: 523, peak: 0.07, duration: 0.12 }, { type: "triangle", from: 659, to: 659, peak: 0.07, duration: 0.12, at: 0.09 },
-    { type: "triangle", from: 784, to: 784, peak: 0.08, duration: 0.14, at: 0.18 }, { type: "sine", from: 1047, to: 1047, peak: 0.06, duration: 0.3, at: 0.27 }],
+  clear: [{ type: "square", from: 110, to: 55, peak: 0.12, duration: 0.14 }, { type: "sawtooth", from: 1200, to: 180, peak: 0.035, duration: 0.55, at: 0.1 },
+    { type: "sine", from: 82, to: 82, peak: 0.06, duration: 0.5, at: 0.12 }],
+  pick: [{ type: "square", from: 1800, to: 1400, peak: 0.03, duration: 0.025 }, { type: "triangle", from: 150, to: 70, peak: 0.1, duration: 0.12, at: 0.03 }],
   tell: [{ type: "sawtooth", from: 220, to: 440, peak: 0.06, duration: 0.28 }],
-  level: [{ type: "sine", from: 880, to: 880, peak: 0.05, duration: 0.08 }, { type: "sine", from: 1319, to: 1319, peak: 0.05, duration: 0.14, at: 0.07 }],
+  level: [{ type: "square", from: 330, to: 300, peak: 0.03, duration: 0.04 }, { type: "square", from: 330, to: 300, peak: 0.025, duration: 0.04, at: 0.09 }],
   beat: [{ type: "sine", from: 70, to: 50, peak: 0.12, duration: 0.1 }, { type: "sine", from: 66, to: 48, peak: 0.08, duration: 0.1, at: 0.16 }],
   kill: [{ type: "sawtooth", from: 150, to: 40, peak: 0.2, duration: 0.5 }, { type: "sine", from: 1400, to: 700, peak: 0.05, duration: 0.6 },
     { type: "sawtooth", from: 320, to: 30, peak: 0.24, duration: 0.7, at: 1.12 }, { type: "triangle", from: 880, to: 1760, peak: 0.06, duration: 0.4, at: 1.12 },
@@ -133,6 +179,8 @@ export function createMusic(src = "audio/theme.m4a") {
   let duckDepth = 0;
   let duckSeconds = 0.25;
   let duckT = Infinity;
+  const stingBufs = {}; // name -> decoded AudioBuffer
+  let track = src, pendingTrack = null; // setTrack fades the music out, swaps the source at silence, and fades back in
 
   // Web Audio and the element are created lazily on the first gesture.
   let audioCtx = null, musicBus = null, sfxBus = null, audio = null, lastBlipAt = -Infinity, lastShotBlipAt = -Infinity;
@@ -141,10 +189,11 @@ export function createMusic(src = "audio/theme.m4a") {
   let applied = -1; // last gain/volume written, to skip redundant writes
   let appliedSfx = -1;
 
-  const level = () => (muted ? 0 : Math.max(0, Math.min(1, duckedLevel(currentVol, duckT, duckDepth, duckSeconds))));
+  let mixMusic = 1, mixSfx = 1; // the player's volume settings (settings.js), on top of the mix
+  const level = () => (muted ? 0 : Math.max(0, Math.min(1, mixMusic * duckedLevel(currentVol, duckT, duckDepth, duckSeconds))));
 
   function applyGain(force = false) {
-    const sfxLevel = muted ? 0 : SFX_GAIN;
+    const sfxLevel = muted ? 0 : SFX_GAIN * mixSfx;
     if (sfxBus && audioCtx && (force || sfxLevel !== appliedSfx)) {
       try { sfxBus.gain.setValueAtTime(sfxLevel, audioCtx.currentTime); } catch {}
       appliedSfx = sfxLevel;
@@ -185,6 +234,7 @@ export function createMusic(src = "audio/theme.m4a") {
           musicBus.connect(audioCtx.destination);
           sfxBus.connect(audioCtx.destination);
           resumeCtx();
+          loadStings();
         }
       } catch {
         audioCtx = musicBus = sfxBus = null;
@@ -193,7 +243,7 @@ export function createMusic(src = "audio/theme.m4a") {
         audio = new Audio();
         audio.loop = true;
         audio.preload = "auto";
-        audio.src = src;
+        audio.src = track;
         if (audioCtx && musicBus) {
           try {
             audioCtx.createMediaElementSource(audio).connect(musicBus);
@@ -214,6 +264,16 @@ export function createMusic(src = "audio/theme.m4a") {
         if (unlocked()) removeListeners();
       }).catch(() => {});
     } catch {}
+  }
+
+  function loadStings() {
+    if (typeof fetch !== "function") return;
+    for (const [name, url] of Object.entries(STINGS)) {
+      try {
+        fetch(url).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => b && audioCtx.decodeAudioData(b))
+          .then((buf) => { if (buf) stingBufs[name] = buf; }, () => {});
+      } catch {}
+    }
   }
 
   function onGesture() {
@@ -239,8 +299,22 @@ export function createMusic(src = "audio/theme.m4a") {
       state = newState;
     },
 
+    setTrack(next) {
+      pendingTrack = next === track ? null : next;
+    },
+
+    get track() {
+      return track;
+    },
+
     update(dt) {
-      currentVol = rampVolume(currentVol, muted ? 0 : musicLevel(state), dt, 0.6);
+      currentVol = rampVolume(currentVol, muted || pendingTrack ? 0 : musicLevel(state), dt, 0.6);
+      if (pendingTrack && currentVol === 0) {
+        track = pendingTrack; pendingTrack = null;
+        if (audio) {
+          try { audio.src = track; if (playing) audio.play()?.catch?.(() => {}); } catch {}
+        }
+      }
       duckT += dt;
       applyGain();
     },
@@ -255,6 +329,14 @@ export function createMusic(src = "audio/theme.m4a") {
 
     get muted() {
       return muted;
+    },
+
+    // Volume settings: music and effects as 0..1 multipliers, and the all-off switch (saved by settings.js, not here).
+    setMix({ music = mixMusic, sfx = mixSfx, muted: m = muted } = {}) {
+      mixMusic = Math.max(0, Math.min(1, music));
+      mixSfx = Math.max(0, Math.min(1, sfx));
+      if (m !== muted) { muted = m; writeMuted(muted); if (!muted) onVisible(); }
+      applyGain(true);
     },
 
     duck(depth = 0.5, seconds = 0.25) {
@@ -302,6 +384,7 @@ export function createMusic(src = "audio/theme.m4a") {
     playCrit() { this.blip({ type: "sine", from: 740, to: 1480, peak: 0.07, duration: 0.09 }); },
     playBoom() { this.blip({ type: "sawtooth", from: 160, to: 38, peak: 0.12, duration: 0.22, force: true }); this.duck(0.5, 0.3); }, // force: never swallowed by the blip throttle
     playStamp() { this.blip({ type: "square", from: 95, to: 42, peak: 0.14, duration: 0.11, force: true }); }, // a rubber stamp landing on paper
+    playUi(name) { for (const v of UI_SOUNDS[name] ?? []) this.blip({ ...v, force: true }); },
     playDash() { this.blip({ type: "sine", from: 280, to: 120, peak: 0.14, duration: 0.16, force: true }); }, // water surge whoosh
     playPodWarn() { this.blip({ type: "sawtooth", from: 62, to: 44, peak: 0.1, duration: 0.5, force: true }); }, // the wall groaning under the pod
     playPodLand() { this.blip({ type: "sine", from: 110, to: 36, peak: 0.18, duration: 0.24, force: true }); }, // a heavy hull thump on the deck
@@ -353,8 +436,25 @@ export function createMusic(src = "audio/theme.m4a") {
         this.blip({ type: "triangle", from: 420, to: 220, peak: 0.05, duration: 0.05, force: true });
       }
     },
-    // Moment cues (soundCues): short phrases of blips, each note at its own offset.
+    // A reward sting (STINGS); false when it is not loaded yet, muted or locked.
+    playSting(name) {
+      const buf = stingBufs[name];
+      if (!buf || !audioCtx || !sfxBus || muted || !unlocked()) return false;
+      try {
+        const s = audioCtx.createBufferSource(), g = audioCtx.createGain();
+        s.buffer = buf;
+        g.gain.setValueAtTime(STING_GAIN, audioCtx.currentTime);
+        s.connect(g); g.connect(sfxBus);
+        s.onended = () => { s.disconnect(); g.disconnect(); };
+        s.start(0);
+      } catch { return false; }
+      this.duck(0.6, buf.duration);
+      return true;
+    },
+    // Moment cues (soundCues, and "pick" from main.js): the cue's sting when loaded, else its short phrase of blips.
     playCue(name) {
+      if (name === "drum" && BOSS_TRACK_SET.has(track)) return; // the boss track is the boss's music now; the drum stood in for it (SND-3)
+      if (STINGS[name] && this.playSting(name)) return;
       const phrase = CUE_PHRASES[name];
       if (phrase) for (const v of phrase) this.blip({ ...v, force: true });
       if (name === "kill") this.duck(0.95, 2.5); // silence under the kill beat, the music back by the choice

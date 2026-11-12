@@ -40,18 +40,19 @@ test("diveNumber counts days since 2026-10-27, starting at 1", () => {
 
 // Hit-word deduction D2: the briefing names the strain and hides its layers; the diver finds them on the way down.
 const TILES = `???${TILES_NOTE}`;
+const HEAD = "STATION 4 · SPECIMEN DOSSIERDIVE #8"; // polish P8: the briefing is a dossier on the desk
 
-test("briefing shows DIVE #n, subject vs ? specimen, the strain, three hidden layer tiles, the reel pips, the Gun of the Day, one button", (t) => {
+test("briefing shows DIVE #n, diver vs ? strain, the strain, three hidden layer tiles, the reel pips, the Gun of the Day, one button", (t) => {
   const { root } = setup(t, "2026-11-03");
   const strain = bossForDay("2026-11-03");
-  assert.equal(root.textContent, `DIVE #8DIVERVS?STRAIN${STRAIN_NAMES[strain]}${TILES}REELSGUN OF THE DAYDART GUNSteady dartsDIVE`);
+  assert.equal(root.textContent, `${HEAD}DIVERVS?STRAINCLASSIFIED${STRAIN_NAMES[strain]}${TILES}REELSGUN OF THE DAYPLASMA PISTOLSlow, heavy plasma boltsDIVE`);
   assert.equal(root.all((e) => e.tagName === "button").length, 1);
   assert.equal(root.all((e) => e.tagName === "canvas" || e.tagName === "img").length, 0, "no boss picture");
 });
 
 test("the briefing never gives the answer: no layer name, no element, no WEAK TO, no emoji", (t) => {
   const { root } = setup(t, "2026-11-03");
-  const text = root.textContent;
+  const text = root.textContent.replace(/PLASMA PISTOL|plasma bolts/gi, ""); // the gun's own name is not a hint
   for (const word of ["WEAK TO", ...Object.values(LAYERS).map((l) => l.toUpperCase()), ...Object.values(ELEMENTS).filter((e) => e !== "kinetic").map((e) => e.toUpperCase())]) assert.ok(!text.includes(word), word);
   assert.doesNotMatch(text, /\p{Extended_Pictographic}/u);
 });
@@ -59,10 +60,10 @@ test("the briefing never gives the answer: no layer name, no element, no WEAK TO
 test("the first dive's briefing shows the name and the gun; SPECIMEN FILE opens the hidden tiles and reels", (t) => {
   const { root, taps } = setup(t, "2026-11-03", { firstDive: true });
   const strain = bossForDay("2026-11-03");
-  assert.equal(root.textContent, `DIVE #8DIVERVS?STRAIN${STRAIN_NAMES[strain]}SPECIMEN FILEGUN OF THE DAYDART GUNSteady dartsDIVE`);
+  assert.equal(root.textContent, `${HEAD}DIVERVS?STRAINCLASSIFIED${STRAIN_NAMES[strain]}SPECIMEN FILEGUN OF THE DAYPLASMA PISTOLAn all-rounder. Steady, reliable shots.DIVE`);
   const file = root.all((e) => e.tagName === "button" && e.textContent === "SPECIMEN FILE")[0];
   file.dispatchEvent(new Event("click"));
-  assert.equal(root.textContent, `DIVE #8DIVERVS?STRAIN${STRAIN_NAMES[strain]}${TILES}REELSGUN OF THE DAYDART GUNSteady dartsDIVE`);
+  assert.equal(root.textContent, `${HEAD}DIVERVS?STRAINCLASSIFIED${STRAIN_NAMES[strain]}${TILES}REELSGUN OF THE DAYPLASMA PISTOLAn all-rounder. Steady, reliable shots.DIVE`);
   assert.equal(root.all((e) => e.tagName === "button").length, 1, "only DIVE is left");
   assert.equal(taps.length, 0, "opening the file never starts the dive");
 });
@@ -89,16 +90,15 @@ test("briefing shows today's reel rarity order as five pips, rarity only", (t) =
 });
 
 // Task 3: the first dive describes the gun in plain words; later dives keep the numeric lines.
-test("gunLine on the first dive gives the plain lines (dart keeps its line)", () => {
+test("gunLine on the first dive gives the plain lines", () => {
   assert.equal(gunLine("pistol", { firstDive: true }), "An all-rounder. Steady, reliable shots.");
   assert.equal(gunLine("rifle", { firstDive: true }), "Fast shots. Stronger at long range.");
   assert.equal(gunLine("shotgun", { firstDive: true }), "Six pellets. Strongest up close.");
   assert.equal(gunLine("sniper", { firstDive: true }), "Very slow, but every shot hits extremely hard.");
-  assert.equal(gunLine("dart", { firstDive: true }), "Steady darts");
 });
 
 test("gunLine after the first dive gives today's GUN_LINE text", () => {
-  for (const weapon of ["pistol", "rifle", "shotgun", "sniper", "dart"]) {
+  for (const weapon of ["pistol", "rifle", "shotgun", "sniper"]) {
     assert.equal(gunLine(weapon, { firstDive: false }), GUN_LINE[weapon], weapon);
   }
 });
@@ -121,7 +121,7 @@ test("gunCard isolates frame 0 of multi-frame weapon sprite sheets to prevent st
     ok: true,
     json: async () => [
       { file: "hero/hero_weapon_bolt_sniper.png", frameW: 76, frameH: 24, frames: 5 },
-      { file: "hero/hero_weapon_dartgun.png", frameW: 32, frameH: 24, frames: 1 }
+      { file: "hero/hero_weapon_plasma_pistol.png", frameW: 32, frameH: 24, frames: 1 }
     ]
   });
 
@@ -131,7 +131,7 @@ test("gunCard isolates frame 0 of multi-frame weapon sprite sheets to prevent st
       constructor() { this.width = 380; this.height = 24; }
       set src(v) {
         this._src = v;
-        if (v.includes("dartgun")) { this.width = 32; this.height = 24; }
+        if (v.includes("plasma_pistol")) { this.width = 32; this.height = 24; }
         if (this.onload) this.onload();
       }
       get src() { return this._src; }
@@ -146,11 +146,11 @@ test("gunCard isolates frame 0 of multi-frame weapon sprite sheets to prevent st
     assert.equal(icon.style.width, "114px", "frame 0 scaled proportionally to 36px height (76 * 1.5)");
     assert.equal(icon.style.backgroundSize, "570px 36px", "entire 5-frame sheet scaled so 1 frame = 114px");
 
-    const dartCard = gunCard("dart");
-    const dartIcon = dartCard.children.find((c) => c.className === "dl-brief-gun-icon");
-    assert.ok(dartIcon, "renders dart gun icon");
-    assert.equal(dartIcon.style.width, "48px", "dart scaled to 48px width");
-    assert.equal(dartIcon.style.backgroundSize, "48px 36px", "1-frame sheet scaled to 48px width");
+    const pistolCard = gunCard("pistol");
+    const pistolIcon = pistolCard.children.find((c) => c.className === "dl-brief-gun-icon");
+    assert.ok(pistolIcon, "renders the plasma pistol icon");
+    assert.equal(pistolIcon.style.width, "48px", "pistol scaled to 48px width");
+    assert.equal(pistolIcon.style.backgroundSize, "48px 36px", "1-frame sheet scaled to 48px width");
   } finally {
     if (prevFetch) globalThis.fetch = prevFetch; else delete globalThis.fetch;
     if (prevImg) Object.defineProperty(globalThis, "Image", prevImg); else delete globalThis.Image;
@@ -158,3 +158,31 @@ test("gunCard isolates frame 0 of multi-frame weapon sprite sheets to prevent st
   }
 });
 
+
+// Polish P8: the dossier fills its lower half with today's top three and the streak, and stays readable.
+test("the dossier shows the streak and today's top three when the board answers, and nothing when it does not", async (t) => {
+  const rows = [{ position: 1, username: "Ace", tier: 9 }, { position: 2, username: "mara", tier: 6 }, { position: 3, username: "kit", tier: 5 }, { position: 4, username: "x", tier: 4 }];
+  let opened = 0;
+  const { root } = setup(t, "2026-11-03", { streakDays: 4, boardTop: Promise.resolve(rows), onOpen: () => opened++ });
+  await new Promise((r) => setImmediate(r));
+  const text = root.textContent;
+  assert.match(text, /this dive makes 4 days in a row/);
+  assert.match(text, /TODAY'S BOARD SO FAR#1 Ace6\/6 \+3#2 mara6\/6#3 kit5\/6/);
+  assert.doesNotMatch(text, /#4/, "three rows");
+  assert.equal(opened, 1, "the sting plays on open");
+  const quiet = setup(t, "2026-11-03", { streakDays: 1, boardTop: Promise.resolve(null) });
+  await new Promise((r) => setImmediate(r));
+  assert.match(quiet.root.textContent, /this dive starts a streak/);
+  assert.doesNotMatch(quiet.root.textContent, /TODAY'S BOARD/);
+  assert.ok(quiet.root.all((e) => e.className === "bf-board").every((b) => b.style.display === "none"), "an empty board leaves no box");
+});
+
+test("the dossier's type is never under 11 px, and its layer slots stay '?'", async (t) => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../src/ui/briefing.js", import.meta.url), "utf8");
+  const css = src.slice(src.indexOf("const CSS"), src.indexOf("`;", src.indexOf("const CSS")));
+  for (const m of css.matchAll(/font-size:(\d+(?:\.\d+)?)px/g)) assert.ok(Number(m[1]) >= 11, `font-size ${m[1]}px`);
+  const { root } = setup(t, "2026-11-03");
+  const slots = root.all((e) => e.tagName === "i" && e.className === "");
+  assert.deepEqual(slots.map((s) => s.textContent), ["?", "?", "?"]);
+});

@@ -35,6 +35,10 @@ import { pickMove } from "./boss_moves.js";
 import * as M from "./dmath.js";
 
 const DIVER_R = 8;
+// Between moves a boss circles at world.js BOSS_STRAFE.range (125), outside every close move's reach, so a diver who stood still was never
+// touched by the Vector's nova or grid, the Pyroclast's vent or its marked spots (Mathew 2026-11-09). Now the self-centred moves lurch in
+// during their tell and hold still for its last `hold` s (the dodge window: swim out), and marked-spot moves put one mark on the diver.
+export const LURCH = Object.freeze({ speed: 170, stop: 10, hold: 0.3 }); // speed beats the diver's 140, so standing still never escapes
 const clamp = (v, max, min = 0) => Math.min(max, Math.max(min, v));
 const angleGap = (a, b) => Math.abs(((a - b + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
 const gapFor = (layer, top, step, min) => Math.max(min, top - layer * step); // the idle gap after a move, shorter each layer
@@ -81,12 +85,23 @@ function toIdle(e, st, K, layer) {
   Object.assign(st, { phase: "idle", t: gapFor(layer, ...K.gap) });
   e.busy = false; e.contactHearts = undefined;
 }
-// Spots around (x, y): n of them, `spread` at most from it, seeded, inside the arena.
+// Spots around (x, y): n of them, `spread` at most from it, seeded, inside the arena. The first lands on (x, y) itself (the diver's spot
+// at the cast), so standing still is never safe; the rng draws are unchanged.
 function spotsAround(x, y, n, lo, hi, rng) {
   return Array.from({ length: n }, (_, i) => {
-    const a = (i * Math.PI * 2) / n + rng() * 0.5, d = lo + rng() * (hi - lo);
+    const a = (i * Math.PI * 2) / n + rng() * 0.5, d = i === 0 ? (rng(), 0) : lo + rng() * (hi - lo);
     return { x: clamp(x + M.cos(a) * d, ARENA.w - 20, 20), y: clamp(y + M.sin(a) * d, ARENA.h - 20, 20), hit: false };
   });
+}
+
+// During a self-centred move's tell: close on the diver (stopping LURCH.stop short of touching), except for the tell's last LURCH.hold s.
+function lurch(e, p, st, dt) {
+  if (st.t <= LURCH.hold) return;
+  const d = M.hypot(p.x - e.x, p.y - e.y), room = d - (e.radius + DIVER_R + LURCH.stop);
+  if (room <= 0) return;
+  const len = Math.min(room, LURCH.speed * dt);
+  e.x = clamp(e.x + ((p.x - e.x) / d) * len, ARENA.w - e.radius, e.radius);
+  e.y = clamp(e.y + ((p.y - e.y) / d) * len, ARENA.h - e.radius, e.radius);
 }
 
 // Starts one of the boss's moves (pickMove's choice; tests call it directly).
@@ -114,7 +129,8 @@ export function startEndlessMove(world, e, move) {
         world.enemyShots.push({ x: e.x, y: e.y, vx: M.cos(a) * speed, vy: M.sin(a) * speed, dmg: 1, colour: "#C06BFF", life: 3.5, acid: true });
       }
     } else if (move === "grid") {
-      st.wires = [-1, 1].map((s) => ({ x1: e.x - K.wireHalf, y1: e.y + s * K.wireGap, x2: e.x + K.wireHalf, y2: e.y + s * K.wireGap, hit: false }));
+      // Two wires crossing on the diver's spot at the cast, at ±45° to the boss's aim: step off before they go live (was a fixed pair at the boss)
+      st.wires = [-1, 1].map((s) => { const a = aim + s * Math.PI / 4, cx = M.cos(a) * K.wireHalf, cy = M.sin(a) * K.wireHalf; return { x1: p.x - cx, y1: p.y - cy, x2: p.x + cx, y2: p.y + cy, hit: false }; });
       Object.assign(st, { phase: "grid_tell", t: K.gridTell });
     } else Object.assign(st, { phase: "nova_tell", t: K.novaTell });
   } else {
@@ -138,7 +154,7 @@ export function tickEndlessBosses(world, dt, { hurt }) {
     st.t -= dt * (e.enrage ?? 1);
     if (st.t > 0) return;
     const m = ENDLESS_MOVES[strain];
-    startEndlessMove(world, e, pickMove(st, m.moves, dist, world.endlessBossRng, { close: K.close, far: K.far, closeMove: m.closeMove, farMove: m.farMove }));
+    startEndlessMove(world, e, pickMove(st, m.moves, dist, world.endlessBossRng, { close: K.close, far: K.far, closeMove: m.closeMove, farMove: m.farMove, bagClose: true }));
     return;
   }
   st.t -= dt;
@@ -188,6 +204,8 @@ export function tickEndlessBosses(world, dt, { hurt }) {
     }
     // The Pyroclast
     case "pyroclast:tell":
+      lurch(e, p, st, dt);
+      if (st.t > LURCH.hold) st.blastAngle = M.atan2(p.y - e.y, p.x - e.x); // the safe rear faces away from where the diver was as it locked
       if (st.t <= 0) Object.assign(st, { phase: "vent", t: K.ventTime });
       return;
     case "pyroclast:vent": {
@@ -232,6 +250,7 @@ export function tickEndlessBosses(world, dt, { hurt }) {
       if (st.t <= 0) toIdle(e, st, K, layer);
       return;
     case "vector:nova_tell":
+      lurch(e, p, st, dt);
       if (st.t <= 0) Object.assign(st, { phase: "nova", t: K.novaTime });
       return;
     case "vector:nova":
@@ -240,6 +259,8 @@ export function tickEndlessBosses(world, dt, { hurt }) {
       return;
     // The Rime Stalker
     case "rime_stalker:tell":
+      lurch(e, p, st, dt);
+      if (st.t > LURCH.hold) st.slashAngle = M.atan2(p.y - e.y, p.x - e.x);
       if (st.t <= 0) { Object.assign(st, { phase: "slash", t: K.scytheTime }); step(K.scytheStep, st.slashAngle); }
       return;
     case "rime_stalker:slash":

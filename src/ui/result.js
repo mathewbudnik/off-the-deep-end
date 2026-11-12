@@ -17,6 +17,9 @@ import { bindTransmit } from "./transmit.js";
 import { msUntilNextDay } from "../journey.js";
 import { countdownLabel } from "./home.js";
 import { labDepth } from "../depth.js";
+import { POINTS } from "../career.js";
+import { SUITS } from "../suits.js";
+import { countUp } from "./fx.js";
 
 export { formatTime };
 
@@ -165,7 +168,7 @@ export function reportModel(result, { subject, table = null, metBoss = false } =
       ["Time in water", formatTime(st.time ?? result.clearTime ?? 0)],
       ...(result.endless ? [["Endless survived", formatTime(result.endless.time ?? st.endlessTime ?? (st.time - (result.clearTime ?? 0)))]] : []),
       ["Confirmed kills", st.kills != null ? String(st.kills) : "–"],
-      ["Issued weapon", sentence(WEAPON_NAMES[st.weapon] ?? WEAPON_NAMES.dart)],
+      ["Issued weapon", sentence(WEAPON_NAMES[st.weapon] ?? WEAPON_NAMES.pistol)],
     ],
     layers: layerRows,
     layersOnSheet,
@@ -191,6 +194,12 @@ const CSS = `
 .rp-act{flex:1;height:46px;display:flex;align-items:center;justify-content:center;background:transparent}
 .rp-act:active{background:#2A23400F}
 .rp-step .rp-sticker{animation:rp-slap .16s ease-out both}
+.rp-grant{font-family:'Allerta Stencil',monospace;letter-spacing:.08em;animation:rp-grant .18s 1.1s ease-out both}
+@keyframes rp-grant{from{transform:rotate(-3deg) scale(1.6);opacity:0}to{transform:rotate(-3deg) scale(1);opacity:.85}}
+.rp-receipt .rp-row{font-size:12px;line-height:1.25}
+.rp-notes{margin-top:3px;display:flex;flex-wrap:wrap;gap:1px 12px;font-family:'Allerta Stencil',monospace;font-size:12px;letter-spacing:.08em}
+@keyframes rp-fill{from{width:var(--from)}to{width:var(--to)}}
+.rp-fill{height:100%;width:var(--to);animation:rp-fill .9s .25s ease-out both}
 @keyframes rp-slap{from{scale:1.5;opacity:0}to{scale:1;opacity:1}}
 .rp-sticker{padding:2px;background:#FFFFFF;box-shadow:1px 2px 0 #07060F33}
 .rp-sticker .dl-ic.s1{width:24px;height:24px;border-width:2px}.rp-sticker .dl-ic.s1 img{width:18px;height:18px}`; // nine stickers fit one row
@@ -240,15 +249,36 @@ function signature(strokes) {
 // opts: { subject, signature, discoveries, table, onShare, onBack, onReset, transmit = true, share = defaultShare, rankLine, onClaim }
 // rankLine: a promise of { text, top, guest } (ui/board.js resultRankLine) for the daily board's line; absent with the board off.
 // The line is re-read once after recheckMs (r.recheck), so a verdict that arrives late still shows.
+// onBoard(): the daily board's page (polish P3): a BOARD button by TRANSMIT, and the placing line opens it too.
 // onClaim(done): a guest's "Claim a name" button; the caller opens the claim sheet and calls done() after a successful claim.
 // The line that closes the file (cycle 8; Wordle's result card shows the streak and the time to the next puzzle). UI clock only.
+// The Clearance receipt (career design §5) from storage.awardDive's answer, or null without one (practice).
+// rows: lines that paid, plus DEPTH REACHED always. notes: a new rank title, each feat first met and each suit issued on this dive. bar: the level the dive ends in, filled from..to (0..1); a level-up fills from empty.
+export function receiptModel(award) {
+  if (!award) return null;
+  const { receipt, before, after } = award;
+  const pct = (v) => (v.need ? Math.min(1, v.into / v.need) : 1);
+  const rows = receipt.lines.filter((l) => l.points > 0 || l.id === "depth").map((l) => (l.id === "streak"
+    ? { label: `STREAK · DAY ${l.count}`, count: `+${Math.round(Math.min(POINTS.streakCap, l.count * POINTS.streakDay) * 100)}%`, points: l.points }
+    : { label: l.label, count: String(l.count), points: l.points }));
+  const levelUp = after.level > before.level;
+  const featIds = new Set((award.feats ?? []).map((f) => f.id));
+  const issued = SUITS.filter((s) => (s.feat ? featIds.has(s.feat) : s.level > before.level && s.level <= after.level)); // a suit issued on this dive
+  const notes = [...(award.rankTitle ? [`TITLE ISSUED · ${award.rankTitle}`] : []), ...(award.feats ?? []).map((f) => `FEAT RECORDED · ${f.title}`),
+    ...issued.map((s) => `SUIT ISSUED · ${s.name}`)];
+  return { rows, total: receipt.total, levelUp, notes, stamp: levelUp ? `CLEARANCE ${after.level} GRANTED` : null,
+    bar: { level: after.level, from: levelUp ? 0 : pct(before), to: pct(after), text: after.need ? `${after.into} / ${after.need}` : `${after.into} over` } };
+}
+
+export const RECEIPT_ROW_MS = 110; // between receipt lines as they tick in
+const reducedMotion = () => !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 export const REVEAL_SECONDS = 0.6; // between steps of the file when the player doesn't tap
 const VERDICT_FIELDS = new Set(["Lab depth", "Outcome"]); // on the first step; every other field folds into the full file
 export const nextLine = (days, ms) => `streak ${days} day${days === 1 ? "" : "s"} · next specimen in ${countdownLabel(ms)}`;
 
 // streakDays: the daily streak including today, or null (practice, the come-back-tomorrow view) for no line.
 // reveal: false shows the whole file at once (a returning view of a file already read).
-export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare, streakDays = null, reveal = true, rankLine = null, onClaim = null, recheckMs = 3000, metBoss = false } = {}) {
+export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare, streakDays = null, reveal = true, career = null, rankLine = null, onClaim = null, onBoard = null, recheckMs = 3000, postmortem = null, metBoss = false } = {}) {
   ensureCss();
   const m = reportModel(result, { subject, discoveries, table, metBoss });
   const scene = createScene(root, { art: "ui/scenes/desk.png", label: "Autopsy report" });
@@ -273,6 +303,13 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   const fields = el("div", "", null, "margin-top:8px;display:flex;flex-direction:column;gap:2px");
   for (const [k, v] of m.fields.filter(([k]) => VERDICT_FIELDS.has(k))) { const r = el("div", "rp-row", null, "font-size:18px"); r.append(el("span", "", k), el("span", "rp-lead"), el("span", "", v)); fields.appendChild(r); }
   verdict.appendChild(fields);
+  const killer = !result.cleared && postmortem?.killer; // Dead Cells names what killed you (polish P5)
+  if (killer) {
+    const kl = el("div", "rp-killer", null, "margin-top:6px;display:flex;align-items:center;gap:8px;font-size:13px");
+    const pic = el("div", "rp-kpic", null, `flex:none;width:34px;height:34px;border:2px solid #2A2340;background:#E9E4F2 url(assets/${killer.sprite}) 0 0/auto 100% no-repeat;image-rendering:pixelated`);
+    kl.append(pic, el("span", "", `Terminated by ${killer.boss ? m.strain : killer.name} · lab depth ${killer.depth}`));
+    verdict.appendChild(kl);
+  }
 
   const layerRow = (l) => el("div", "", `[${l.state === "countered" ? "X" : "  "}] ${l.name} · ${l.state}${l.state === "countered" && l.by.length ? ", " + l.by.join(" + ") : ""}`, "margin-top:2px;white-space:pre");
   if (m.layersOnSheet) m.layers.forEach((l, i) => {
@@ -313,6 +350,40 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     build.appendChild(list);
   }
 
+  const cm = receiptModel(career);
+  const receiptTimers = [];
+  let finishReceipt = () => {}, receiptDone = false;
+  if (cm) { // the dive's Clearance receipt (career design §5): every dive pays out
+    const s = step("clearance", () => playReelTick(1, cm.levelUp));
+    const box = s.appendChild(el("div", "rp-receipt")); // tighter rows than the report's: the receipt is the last thing on a full sheet
+    box.appendChild(el("div", "rp-h", "CLEARANCE RECEIPT"));
+    const rowEls = cm.rows.map((r) => { const row = el("div", "rp-row"); row.append(el("span", "", r.label), el("span", "rp-lead"), el("span", "", r.count, "min-width:34px;text-align:right"), el("span", "", String(r.points), "min-width:38px;text-align:right")); box.appendChild(row); return row; });
+    const sum = el("div", "rp-row", null, "margin-top:2px;justify-content:flex-end;font-size:16px");
+    const totalEl = sum.appendChild(el("span", "rp-total", `+${cm.total}`, "border-top:2px solid #2A2340;min-width:60px;text-align:right"));
+    // Balatro's count-up (polish P5): the lines tick in one by one with a rising tick, then the total rolls up.
+    s.sound = () => {
+      if (!reveal || reducedMotion()) { playReelTick(1, cm.levelUp); return; }
+      s.hold = RECEIPT_ROW_MS * rowEls.length + 600;
+      rowEls.forEach((r) => { r.style.visibility = "hidden"; });
+      totalEl.textContent = "+0";
+      rowEls.forEach((r, i) => receiptTimers.push(setTimeout(() => { r.style.visibility = ""; playReelTick((i + 1) / rowEls.length, false); }, RECEIPT_ROW_MS * i)));
+      receiptTimers.push(setTimeout(() => { countUp(totalEl, 0, cm.total, { ms: 500, format: (v) => `+${receiptDone ? cm.total : Math.round(v)}` }).then(() => { if (cm.levelUp && !receiptDone) playStamp(); }); }, RECEIPT_ROW_MS * rowEls.length));
+    };
+    finishReceipt = () => { receiptDone = true; receiptTimers.forEach(clearTimeout); receiptTimers.length = 0; rowEls.forEach((r) => { r.style.visibility = ""; }); totalEl.textContent = `+${cm.total}`; };
+    box.appendChild(sum);
+    const bar = el("div", "", null, "margin-top:4px;display:flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.06em");
+    const track = el("div", "", null, `flex:1;height:10px;border:2px solid #2A2340;--from:${(cm.bar.from * 100).toFixed(1)}%;--to:${(cm.bar.to * 100).toFixed(1)}%`);
+    track.appendChild(el("div", "rp-fill", null, `background:${INK.green}`));
+    bar.append(el("span", "rp-level", `CLEARANCE ${cm.bar.level}`), track, el("span", "", cm.bar.text));
+    box.appendChild(bar);
+    if (cm.stamp) box.appendChild(el("div", "rp-grant", cm.stamp, `margin:7px auto 4px;width:max-content;padding:1px 8px;border:3px solid ${INK.green};color:${INK.green};font-size:15px`));
+    if (cm.notes.length) { // side by side where they fit, so three notes don't cost three lines
+      const notes = el("div", "rp-notes", null, `color:${INK.green}`);
+      for (const n of cm.notes) notes.appendChild(el("div", "rp-note", n));
+      box.appendChild(notes);
+    }
+  }
+
   const close = step("close");
   close.style.marginTop = "auto";
   let alive = true, recheck = null;
@@ -321,7 +392,8 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     close.appendChild(slot);
     Promise.resolve(rankLine).then((r) => {
       if (!alive || !r) return;
-      const first = el("div", "", r.text);
+      const first = el(onBoard ? "button" : "div", onBoard ? "rp-rankbtn" : "", r.text, onBoard ? `display:block;width:100%;min-height:30px;padding:2px 6px;text-align:left;background:transparent;border:2px solid ${INK.purple};color:${INK.purple};font-family:'Special Elite',monospace;font-size:12px;cursor:pointer;transform:rotate(-.6deg)` : "");
+      if (onBoard) { first.setAttribute("aria-label", `${r.text}. Open the daily board`); first.addEventListener("click", onBoard); }
       slot.appendChild(first);
       if (r.recheck) recheck = setTimeout(() => { if (alive) first.textContent = r.recheck(); }, recheckMs);
       if (r.top) slot.appendChild(el("div", "", r.top, "color:#6B6480"));
@@ -345,6 +417,16 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   const rest = el("div", "", null, "margin-top:4px;display:flex;flex-direction:column;gap:2px");
   for (const [k, v] of m.fields.filter(([k]) => !VERDICT_FIELDS.has(k))) { const r = el("div", "rp-row"); r.append(el("span", "", k), el("span", "rp-lead"), el("span", "", v)); rest.appendChild(r); }
   file.appendChild(rest);
+  if (postmortem?.rows?.length) { // Vampire Survivors' weapon table (polish P5): where the run's damage came from
+    file.appendChild(el("div", "rp-h", "DAMAGE BY SOURCE"));
+    for (const r of postmortem.rows) {
+      const row = el("div", "rp-row rp-dmg", null, "gap:6px;font-size:12px;align-items:center");
+      const bar = el("div", "", null, "flex:1;height:7px;border:1.5px solid #2A2340");
+      bar.appendChild(el("div", "", null, `height:100%;width:${(r.share * 100).toFixed(1)}%;background:${INK.purple}`));
+      row.append(el("span", "", r.label, "min-width:112px"), bar, el("span", "", `${Math.round(r.share * 100)}%`, "min-width:34px;text-align:right"));
+      file.appendChild(row);
+    }
+  }
   if (m.anomaly) {
     const a = el("div", "", null, "margin-top:10px;display:flex;align-items:center;gap:12px");
     a.append(el("div", "", `${m.anomaly.name} · ${m.anomaly.cls}`, `flex:none;white-space:nowrap;padding:3px 10px;border:3px double ${INK.purple};color:${INK.purple};font-family:'Allerta Stencil',monospace;font-size:17px;letter-spacing:.06em;transform:rotate(-4deg)`));
@@ -373,6 +455,12 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     });
     acts.appendChild(tx);
   }
+  if (onBoard) {
+    const bd = el("button", "rp-act", "BOARD", `border:3px solid ${INK.purple};color:${INK.purple};font-family:'Allerta Stencil',monospace;font-size:16px;letter-spacing:.1em;transform:rotate(1deg)`);
+    bd.setAttribute("aria-label", "Open the daily board");
+    bd.addEventListener("click", onBoard);
+    acts.appendChild(bd);
+  }
   if (onBack) {
     const back = el("button", "rp-act", "back to lab", "border:2px dashed #6B6480;color:#4A4360;font-family:'Special Elite',monospace;font-size:14px");
     back.addEventListener("click", onBack);
@@ -389,14 +477,15 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   const showNext = () => {
     const s = steps[next++];
     s.style.display = "";
+    s.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); // a long report: follow the reveal instead of hiding the end below the fold
     s.sound?.();
-    timer = next < steps.length ? setTimeout(showNext, REVEAL_SECONDS * 1000) : null;
+    timer = next < steps.length ? setTimeout(showNext, s.hold ?? REVEAL_SECONDS * 1000) : null; // the receipt holds the file while it counts
   };
-  const showAll = () => { clearTimeout(timer); timer = null; while (next < steps.length) steps[next++].style.display = ""; };
+  const showAll = () => { clearTimeout(timer); timer = null; while (next < steps.length) steps[next++].style.display = ""; finishReceipt(); };
   if (reveal) { sheet.addEventListener("click", showAll); showNext(); } else steps[0].sound();
 
   // The clip and the red pen sit above the paper.
   const topArt = el("div", "", null, "pointer-events:none;background:url(assets/ui/scenes/desk_top.png) 0 0/390px 844px no-repeat;image-rendering:pixelated");
   scene.place(topArt, { x: 0, y: 0, w: 390, h: 844 });
-  return { destroy: () => { alive = false; clearTimeout(recheck); clearInterval(tick); clearTimeout(timer); scene.destroy(); } };
+  return { destroy: () => { alive = false; clearTimeout(recheck); clearInterval(tick); clearTimeout(timer); receiptTimers.forEach(clearTimeout); scene.destroy(); } };
 }

@@ -8,10 +8,12 @@ import { msUntilNextDay, nextKey, streak } from "../journey.js";
 import { boardDayKey } from "../clock.js";
 import { bindTransmit } from "./transmit.js";
 import { getSheet } from "../render/assets.js";
+import { heroPortrait } from "../render/hero.js";
 import { createScene } from "./scene.js";
 import { CRT, INK, PAPER } from "./lab-type.css.js";
 import { formatTime } from "./lab.js";
 import { labDepth } from "../depth.js";
+import { maintenancePanel } from "./settings.js";
 
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 export const ROMAN = ["I", "II", "III", "IV", "V"];
@@ -31,7 +33,7 @@ export function outcomeLine(result) {
   return `${result.cleared ? "NEUTRALISED" : "TERMINATED"} · LAB DEPTH ${labDepth(result)}`;
 }
 
-export function homeModel({ todayKey, history, profile, result = null, anomaly = null, spent = false, now }) {
+export function homeModel({ todayKey, history, profile, result = null, anomaly = null, spent = false, now, title = null }) {
   const after = history.some((r) => r.key === todayKey) || spent;
   const days = streak(history, todayKey);
   const tomorrow = BOSS_LAYERS[bossForDay(nextKey(todayKey))][0];
@@ -39,7 +41,7 @@ export function homeModel({ todayKey, history, profile, result = null, anomaly =
   const dive = diveNumber(todayKey);
   const firstDive = !after && history.length === 0; // no ranked dive yet: practice is open, and says it doesn't count
   return {
-    after, practiceOpen: after || firstDive, practiceNote: firstDive ? "doesn't count" : null, subject: profile.subject, streakDays: days, tally: days, dive,
+    after, practiceOpen: after || firstDive, practiceNote: firstDive ? "doesn't count" : null, subject: profile.subject, title, streakDays: days, tally: days, dive,
     dateLabel: `${d} ${MONTHS[Number(m) - 1]}`,
     outcomeLine: after ? outcomeLine(result) : null,
     countdown: countdownLabel(msUntilNextDay(now)),
@@ -65,7 +67,26 @@ const CSS = `
 .hm-tx::after{content:"";position:absolute;inset:-14px -8px}
 .hm-tx:active{background:${CRT};color:#06140F}
 .hm-crt{text-shadow:0 0 6px #5BE38A99}
-.hm-nixie{text-shadow:0 0 6px #FF8A1A,0 0 14px #FF8A1A88}`;
+.hm-nixie{text-shadow:0 0 6px #FF8A1A,0 0 14px #FF8A1A88}
+.hm-idle{animation:hm-breathe 2.6s ease-in-out infinite}
+@keyframes hm-breathe{0%,100%{translate:0 0;scale:1 1}50%{translate:0 -3px;scale:1 1.015}}
+.hm-diver{transition:transform .18s}
+.hm-flinch{animation:hm-flinch .32s ease-out}
+@keyframes hm-flinch{0%{translate:0 0}20%{translate:-4px 2px}45%{translate:3px -1px}70%{translate:-2px 1px}100%{translate:0 0}}
+.hm-pop{position:absolute;border:2px solid #9FF5DCCC;border-radius:50%;pointer-events:none;animation:hm-pop .9s ease-out both}
+@keyframes hm-pop{from{transform:translate(0,0) scale(.6);opacity:1}to{transform:translate(var(--dx),-90px) scale(1.1);opacity:0}}
+.hm-flicker{position:absolute;inset:0;pointer-events:none;background:#07060F;opacity:0;animation:hm-flicker 9s steps(1) infinite}
+@keyframes hm-flicker{0%,61%,63%,64.5%,100%{opacity:0}61.5%{opacity:.22}63.5%{opacity:.12}}
+.hm-glow{animation:hm-glow 3.4s ease-in-out infinite}
+@keyframes hm-glow{50%{text-shadow:0 0 10px #5BE38ACC,0 0 18px #5BE38A55}}
+.hm-settle{animation:hm-settle .7s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes hm-settle{from{translate:0 -60px;opacity:0}60%{opacity:1}}
+.hm-issued{position:absolute;pointer-events:none;background:linear-gradient(180deg,transparent,#7CF5D088 45%,#F4F1E8CC 50%,#7CF5D088 55%,transparent);animation:hm-sweep 1.1s ease-in-out both}
+@keyframes hm-sweep{from{background-position:0 -340px}to{background-position:0 340px}}
+.hm-issued-tag{animation:hm-tag 1.6s ease-out both}
+@keyframes hm-tag{0%{opacity:0}15%,75%{opacity:1}100%{opacity:0}}`;
+// The home's animation classes (polish P6); a reduced-motion home uses none of them.
+export const HOME_MOTION = ["hm-idle", "hm-flicker", "hm-glow", "hm-settle", "hm-issued", "hm-bubble"];
 let styled = false;
 function ensureCss() { if (styled) return; styled = true; const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
 
@@ -97,16 +118,26 @@ function tally(n) {
   return box;
 }
 
-function diver(weapon) {
-  const d = el("div", "", null, "image-rendering:pixelated;background-repeat:no-repeat;filter:drop-shadow(0 0 10px #7CF5D066)");
+function diver(weapon, still) {
+  const d = el("div", still ? "hm-diver" : "hm-diver hm-idle", null, "image-rendering:pixelated;background-repeat:no-repeat;filter:drop-shadow(0 0 10px #7CF5D066)");
   d.setAttribute("role", "img");
   d.setAttribute("aria-label", "The diver inside the containment tank");
+  const art = heroPortrait(weapon); // the diver as drawn in the fight, holding today's gun
+  if (art) { Object.assign(d.style, { backgroundImage: `url(${art})`, backgroundSize: "contain", backgroundPosition: "center bottom" }); return d; }
   const sh = getSheet(`hero/hero_menu_pose_${weapon}`) ?? getSheet(`hero/hero_s0_stand_${weapon}`) ?? getSheet("hero/hero_s0_stand");
   if (sh?.img?.src) Object.assign(d.style, { backgroundImage: `url(${sh.img.src})`, backgroundSize: `${(sh.img.width / sh.frameW) * 104}px 104px` });
   return d;
 }
 
-// handlers: { weapon, todayKey, onDive, onNotebook, onStats, onPractice, onHowTo, onTransmit, onOpenFile, onDayRollover, printFile, onBoard? }
+// buildLine(build) -> "BUILD 1849e98 · 10 NOV 21:42" for { hash, time } from the local server's /__build, else null.
+export function buildLine(build) {
+  if (!build?.hash) return null;
+  const t = build.time ? new Date(build.time) : null;
+  const when = t && !Number.isNaN(t.getTime()) ? ` · ${t.getDate()} ${MONTHS[t.getMonth()].toUpperCase()} ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}` : "";
+  return `BUILD ${build.hash}${when}`;
+}
+
+// handlers: { reduced (no motion), firstShow (the title settles in), suitIssued (the tank sweeps and says so), onGlass (a tap on the tank glass: sound and buzz), build, onSettings, onCareer, weapon, todayKey, onDive, onNotebook, onStats, onPractice, onHowTo, onTransmit, onOpenFile, onDayRollover, printFile, onBoard? }
 export function showHome(root, model, h = {}) {
   ensureCss();
   const m = model;
@@ -114,17 +145,32 @@ export function showHome(root, model, h = {}) {
   const { place } = scene;
   const stencil = "font-family:'Allerta Stencil',monospace", type = "font-family:'Special Elite',monospace", crt = "font-family:VT323,monospace", hand = "font-family:'Gochi Hand',cursive";
 
-  place(el("div", "", "DAILY LAB", `${stencil};text-align:center;font-size:50px;line-height:1;letter-spacing:.06em;color:#F4F1E8;opacity:.88;text-shadow:2px 3px 0 #07060F`), { x: 0, y: 76, w: 390, rot: -1.5 });
+  const still = !!h.reduced;
+  if (!still) place(el("div", "hm-flicker"), { x: 0, y: 0, w: 390, h: 844 }); // the strip light catching now and then (Hades' House: the room is never still)
+  place(el("div", h.firstShow && !still ? "hm-settle" : "", "DAILY LAB", `${stencil};text-align:center;font-size:50px;line-height:1;letter-spacing:.06em;color:#F4F1E8;opacity:.88;text-shadow:2px 3px 0 #07060F`), { x: 0, y: 76, w: 390, rot: -1.5 });
   place(el("div", "", "Station 4 · deep containment · one dive a day", `${type};text-align:center;font-size:13px;color:#C9B8FF;opacity:.8`), { x: 0, y: 138, w: 390 }); // below the tilted title
 
+  if (buildLine(h.build)) place(el("div", "hm-build", buildLine(h.build), `${crt};font-size:13px;line-height:1;color:#C9B8FF;opacity:.7`), { x: 10, y: h.onBoard ? 66 : 8 }); // which build this is (playtest); under the BOARD plate when there is one
   place(tally(m.tally), { x: 152, y: 222 });
   place(el("div", "", m.streakDays === 1 ? "1 day" : `${m.streakDays} days`, `${hand};font-size:17px;color:#F4F1E8;opacity:.75`), { x: 238, y: 216, rot: -6 });
   place(el("div", "", m.after ? `${m.subject} · FILED` : `DIVER ${m.subject}`, `${crt};text-align:center;font-size:17px;line-height:16px;color:#7CF5D0`), { x: 148, y: 535, w: 92 });
+  if (m.title) place(el("div", "hm-title", m.title, `${stencil};text-align:center;font-size:11px;letter-spacing:.1em;color:#F4F1E8;opacity:.8`), { x: 95, y: 560, w: 200 }); // the worn title (career)
+  if (h.onCareer) place(hit("Personnel file: clearance, title and suit", h.onCareer), { x: 130, y: 524, w: 130, h: 54 });
 
   place(hit("Lab notebook", h.onNotebook), { x: 18, y: 286, w: 74, h: 110 });
   place(el("div", "", "notebook", `${type};padding:2px 8px;background:#F4F1E8E6;color:#07060F;font-size:13px`), { x: 18, y: 402, rot: -4 });
 
-  place(hit(m.after ? "Stats: how today's divers did" : "Stats", h.onStats), { x: 294, y: 290, w: 84, h: 92 });
+  // After the dive the monitor is the daily board's door when the board is on (polish P3); the records stay a tap away on the board page.
+  const monitorBoard = m.after && h.onBoard;
+  place(hit(monitorBoard ? "Daily board: today's divers" : m.after ? "Stats: how today's divers did" : "Stats", monitorBoard ? h.onBoard : h.onStats), { x: 294, y: 290, w: 84, h: 92 });
+  if (monitorBoard && h.boardTop) {
+    const crtTop = place(el("div", "hm-crt hm-top", null, `${crt};font-size:13px;line-height:13px;color:${CRT};background:#06140FEE;padding:3px 4px;box-sizing:border-box;pointer-events:none;overflow:hidden;white-space:nowrap;display:none`), { x: 296, y: 296, w: 78, h: 50 });
+    Promise.resolve(h.boardTop).then((rows) => {
+      if (!rows?.length || !crtTop.isConnected) return;
+      crtTop.replaceChildren(...rows.slice(0, 3).map((r) => el("div", "", topRow(r))));
+      crtTop.style.display = "";
+    }).catch(() => {});
+  }
   place(el("div", "", m.after ? "TODAY'S DIVERS" : "STATS", `${stencil};text-align:center;font-size:${m.after ? 10 : 14}px;letter-spacing:.06em;color:#F4F1E8;opacity:.8`), { x: 290, y: m.after ? 272 : 270, w: 96 });
   if (m.after) place(el("div", "", "▲YOU", `${crt};font-size:15px;line-height:14px;color:#7CF5D0`), { x: 322, y: 348 });
 
@@ -132,12 +178,8 @@ export function showHome(root, model, h = {}) {
   place(el("div", "", "PRACTICE", `${stencil};text-align:center;font-size:12px;letter-spacing:.06em;color:#F4E04D;opacity:${m.practiceOpen ? 0.85 : 0.5}`), { x: 300, y: 404, w: 100 });
   if (!m.after) place(el("div", "", m.practiceNote ?? "after today's dive", `${hand};text-align:center;font-size:12px;line-height:12px;color:#F4E04D;opacity:.7`), { x: 314, y: 422, w: 76 });
 
-  if (h.onBoard) { // the daily board's page; only offered with the board on
-    const b = el("button", "", "board", `${type};padding:0 14px;height:44px;background:transparent;border:0;color:#C9B8FF;font-size:15px;text-decoration:underline;opacity:.85`);
-    b.setAttribute("aria-label", "Daily board");
-    b.addEventListener("click", h.onBoard);
-    place(b, { x: 6, y: 14 });
-  }
+  if (h.onSettings) place(maintenancePanel(h.onSettings), { x: 318, y: 10, w: 62, h: 54 }); // the wall panel: settings (polish P2)
+  if (h.onBoard) place(boardPlate(h.onBoard), { x: 10, y: 10, w: 62, h: 54 }); // the daily board's door, the twin of the SETTINGS panel (polish P3)
 
   // Both states watch the calendar: after the dive the countdown runs; before it, DIVE must never start yesterday's dive.
   let clock = null, rolled = false;
@@ -152,10 +194,31 @@ export function showHome(root, model, h = {}) {
   if (!m.after) {
     for (let i = 0; i < 6; i++) {
       const r = 5 + ((i * 3) % 6);
-      place(el("div", "hm-bubble", null, `width:${r}px;height:${r}px;animation-duration:${3 + (i % 3)}s;animation-delay:-${(i * 0.7).toFixed(1)}s`), { x: 158 + ((i * 17) % 70), y: 500 });
+      if (!still) place(el("div", "hm-bubble", null, `width:${r}px;height:${r}px;animation-duration:${3 + (i % 3)}s;animation-delay:-${(i * 0.7).toFixed(1)}s`), { x: 158 + ((i * 17) % 70), y: 500 });
     }
-    place(diver(h.weapon ?? "dart"), { x: 143, y: 416, w: 104, h: 104 });
-    const con = el("div", "hm-crt", null, `${crt};font-size:18px;line-height:18px;color:${CRT}`);
+    const d = place(diver(h.weapon ?? "pistol", still), { x: 143, y: 416, w: 104, h: 104 });
+    // Tapping the glass: the diver looks toward the tap and flinches; bubbles burst from the tap (Hades' House: stations react).
+    d.addEventListener("animationend", (ev) => { if (ev.animationName === "hm-flinch") d.classList.remove("hm-flinch"); }); // back to breathing
+    const glass = el("button", "lab-hit hm-glass");
+    glass.setAttribute("aria-label", "Tap the tank glass");
+    glass.addEventListener("click", (e) => {
+      const rect = glass.getBoundingClientRect?.(), w = rect?.width || 170;
+      const fx = rect && e.clientX != null ? (e.clientX - rect.left) / w : 0.5, fy = rect && e.clientY != null ? (e.clientY - rect.top) / (rect.height || 330) : 0.6;
+      d.style.transform = fx < 0.5 ? "scaleX(-1)" : ""; // the menu pose faces right
+      h.onGlass?.();
+      if (still) return;
+      d.classList.remove("hm-flinch"); void d.offsetWidth; d.classList.add("hm-flinch");
+      for (let i = 0; i < 5; i++) {
+        const r = 4 + i * 2;
+        place(el("div", "hm-pop", null, `width:${r}px;height:${r}px;--dx:${(i - 2) * 9}px;animation-delay:${(i * 0.05).toFixed(2)}s`), { x: 110 + fx * 170 - r / 2, y: 170 + fy * 330 }).addEventListener?.("animationend", (ev) => ev.target.remove());
+      }
+    });
+    place(glass, { x: 110, y: 170, w: 170, h: 330 });
+    if (h.suitIssued) { // the suit changed since home was last seen: a light sweeps the tank and the plate says so
+      place(el("div", still ? "" : "hm-issued", null), { x: 120, y: 160, w: 150, h: 360 });
+      place(el("div", still ? "" : "hm-issued-tag", "SUIT ISSUED", `${stencil};text-align:center;font-size:13px;letter-spacing:.1em;color:#7CF5D0;text-shadow:0 0 8px #7CF5D0`), { x: 120, y: 392, w: 150 });
+    }
+    const con = el("div", still ? "hm-crt" : "hm-crt hm-glow", null, `${crt};font-size:18px;line-height:18px;color:${CRT}`);
     con.append(`> DIVE ${pad3(m.dive)} · ${m.dateLabel}`, el("br"), "> STRAIN: ACTIVE", el("br"), "> ATTEMPTS LEFT: 1 ", el("span", "hm-cursor"), el("br"), JOB_LINE);
     place(con, { x: 22, y: 726, w: 190 });
     place(el("div", "", "TODAY'S DIVE", `${stencil};text-align:center;font-size:13px;letter-spacing:.1em;color:#F4E04D`), { x: 226, y: 676, w: 156 });
@@ -188,10 +251,15 @@ export function showHome(root, model, h = {}) {
       paper.append(el("span", "", f.fact ?? m.outcomeLine, "margin-top:4px;color:#6B6480"));
       place(paper, { x: 262, y: 660, w: 120, h: 176, rot: h.printFile ? 0 : 1.2 });
     }
-    place(el("div", "", m.teaser, `${hand};font-size:12px;line-height:12px;color:#3A2A00`), { x: 208, y: 808, w: 60, rot: 8 });
+    place(el("div", "", m.teaser, `${hand};font-size:12px;line-height:12px;color:#3A2A00`), { x: 200, y: 806, w: 58, rot: 8 }); // clear of the specimen paper (x 262 on)
   }
   return { destroy() { clearInterval(timer); globalThis.document?.removeEventListener?.("visibilitychange", onWake); globalThis.window?.removeEventListener?.("focus", onWake); scene.destroy(); } };
 }
 
 const JOB_LINE = "> JOB: BRING BACK DR. VEY";
 const pad3 = (n) => String(n ?? 0).padStart(3, "0");
+
+// A board row on the monitor's 78 px screen: "1 Ace 6/6".
+export const topRow = (r) => `${r.position} ${String(r.username).slice(0, 7)} ${r.tier > 6 ? "6+" + (r.tier - 6) : r.tier + "/6"}`;
+
+const boardPlate = (onBoard) => maintenancePanel(onBoard, "BOARD", "Daily board");

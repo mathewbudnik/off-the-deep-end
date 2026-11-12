@@ -16,13 +16,13 @@
 // enemies, one shard each. Only full-proc source:"hit" events run onHit hooks, so secondary/augment/reaction
 // damage never re-triggers them. Hook damage numbers (dmgMult, dps, amount, heal, pct) scale by levelFactor
 // of the owning augment (reaction: max of its two levels). Counts stay fixed; helpers and clones remember f.
-import { getAugment, levelFactor, baseStats } from "./augments.js";
+import { getAugment, levelFactor, baseStats, hookAt, factorFor } from "./augments.js";
 import { WORDS } from "./specimens.js";
 import { activeReactions } from "./reactions.js";
 import { xpForKill, levelFromXp } from "./progression.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENTS, calculateDamage } from "./elements.js";
 import { damageBoss } from "./bosses.js";
-import { healPlayer } from "./world.js";
+import { healPlayer, ARENA } from "./world.js";
 import { STATUS, buildUp, decayMeters } from "./status.js";
 import * as M from "./dmath.js";
 
@@ -36,7 +36,9 @@ export const TRAIL_RADIUS = 24, SPREAD_RANGE = 120; // shown on cards (ui/augmen
 // On-kill heals (lifeNova reaction, heal-on-kill augments) share one cooldown of fight time.
 export const KILL_HEAL_GAP = 8;
 // A heal-on-kill item's own cooldown shrinks with its level, or upgrades did nothing once kills came fast (playtest 2026-11-03).
-export const healGap = (lvl) => KILL_HEAL_GAP / Math.sqrt(levelFactor(lvl));
+// 8 / 5 / 3 s (playtest 2026-11-10: each level should clearly cut it; the square-root curve gave 8 / 6.3 / 5.4).
+export const HEAL_GAPS = [KILL_HEAL_GAP, 5, 3];
+export const healGap = (lvl) => HEAL_GAPS[Math.min(3, Math.max(1, lvl | 0)) - 1];
 // One reaction hit does at most this share of a normal enemy's max hp (bosses are exempt).
 export const REACTION_HP_CAP = 0.5;
 // At most this many black holes (augment or reaction) at once; a kill while the cap is full opens none. Mathew 2026-10-28: holes chained into screen wipes.
@@ -55,6 +57,27 @@ function killHeal(world, gap = KILL_HEAL_GAP) {
 }
 
 const alive = (e) => !e.dead && e.hp > 0;
+// Midas Apocalypse's gold (item pass I1): live while world.t < until. A gilded foe that dies throws its shards at the nearest foes
+// within GILD_SHARD_RANGE; the gold is cleared first, so a shard kill of another gilded foe shatters that one in turn (bounded by n per kill).
+export const GILD_SHARD_RANGE = 150;
+export const gilded = (world, e) => !!e.status?.gild && world.t < e.status.gild.until;
+function shatterGold(world, e) {
+  const g = e.status.gild;
+  delete e.status.gild;
+  mythicFx(world, "fx/midas_burst", e.x, e.y, { r: 30 });
+  for (const t of nearby(world, e.x, e.y, GILD_SHARD_RANGE, [e]).slice(0, g.shards)) {
+    mythicFx(world, "fx/gild_shard", e.x, e.y, { tx: t.x, ty: t.y });
+    applyDamage(world, t, g.dmg, { source: "augment", element: ELEMENTS.KINETIC });
+  }
+}
+// Pocket Boom's shove: a non-boss foe pushed `by` units straight away from (x, y), kept inside the arena.
+function shove(t, x, y, by) {
+  if (!alive(t) || t.boss || t.type === "boss") return;
+  const d = dist(t, x, y);
+  if (d < 1) return;
+  t.x = Math.min(ARENA.w, Math.max(0, t.x + (t.x - x) / d * by));
+  t.y = Math.min(ARENA.h, Math.max(0, t.y + (t.y - y) / d * by));
+}
 // Visual cues for area hits (render/fx.js draws them; the sim never reads them): world.events.blasts gets
 // { kind: "blast" | "shock" | "reaction", x, y, r, colour } rings and { kind: "arc", x, y, x2, y2, colour } lightning/shard lines.
 const HERO_FX = "#7CF5D0";
@@ -77,6 +100,21 @@ function nearby(world, x, y, range, skip = []) {
 }
 
 export const LAYER_RESIST = 0.5, LAYER_STRONG = 1.5, LAYER_BREAK_SPEEDUP = 1.25;
+// The commitment curve (element families design §1, daily quality design S6): a boss layer's multiplier grows with n, the number of
+// owned items in its counter element. One token pick only reaches neutral; a committed family nearly doubles. After Monster Hunter
+// (element damage scales with how much element you bring) and Slay the Spire (any deck can win; the matchup sets how hard).
+export const LAYER_CURVE = [LAYER_RESIST, 1.0, 1.4, 1.8, 2.0];
+export const layerCurve = (n) => LAYER_CURVE[Math.min(LAYER_CURVE.length - 1, Math.max(0, n | 0))];
+
+// Owned items per non-kinetic element: { plasma: 2, ... }.
+export function familyCounts(owned) {
+  const out = {};
+  for (const id of owned.keys()) {
+    const el = AUGMENT_ELEMENT_MAP[id];
+    if (el && el !== ELEMENTS.KINETIC) out[el] = (out[el] ?? 0) + 1;
+  }
+  return out;
+}
 
 // The non-kinetic elements of the owned augment ids.
 export function buildElements(owned) {
@@ -91,9 +129,13 @@ export function buildElements(owned) {
 // The damage element of an augment's own hooks (kinetic when it has none).
 const elementOf = (id) => AUGMENT_ELEMENT_MAP[id] || ELEMENTS.KINETIC;
 
-// 1.5x (tone "strong", with the matching element) if any owned element is strong against the layer; otherwise 0.5x (tone "resist").
-export function bossLayerMultiplier(elements, layer) {
-  for (const element of elements) if (calculateDamage(element, layer, 1).isStrong) return { mult: LAYER_STRONG, tone: "strong", element };
+// The layer multiplier from the owned items (a Map id -> level) or, in older callers, a Set of elements (each counted once):
+// layerCurve(n) for n owned items of the layer's counter element, tone "strong" (with that element) once n >= 1, else "resist".
+export function bossLayerMultiplier(source, layer) {
+  const counts = source instanceof Map ? familyCounts(source) : Object.fromEntries([...source].map((el) => [el, 1]));
+  for (const element of Object.keys(counts).sort()) {
+    if (calculateDamage(element, layer, 1).isStrong) return { mult: layerCurve(counts[element]), tone: "strong", element, n: counts[element] };
+  }
   return { mult: LAYER_RESIST, tone: "resist" };
 }
 
@@ -112,7 +154,7 @@ export function readLayer(world, layer, tone, at) {
 function applyBossDamage(world, enemy, amount, meta) {
   const boss = enemy.boss, layer = boss.layer;
   if (boss.transitionRemaining > 0) return null;
-  const { mult, tone, element } = bossLayerMultiplier(buildElements(world.owned), layer);
+  const { mult, tone, element } = bossLayerMultiplier(world.owned, layer);
   readLayer(world, layer, tone, enemy);
   const dashBonus = meta.bossDashMult ?? 1;
   const res = damageBoss(boss, amount * mult * dashBonus, ELEMENTS.KINETIC);
@@ -133,15 +175,54 @@ function applyBossDamage(world, enemy, amount, meta) {
   return ev;
 }
 
+// Element statuses (daily quality design S6): a dart or item hit of a non-kinetic element leaves its element's mark, light enough
+// to stack with the items that specialise in it. Ticks, rupture bursts, reactions and the nanite arc itself never mark again.
+//   plasma: a burn of ELEMENT_STATUS.plasma.share x the hit per second    nanites: an arc of `share` x the hit to the nearest other foe
+//   gravity: foes within `radius` drawn `pull` units toward the target  cryo: a slow                radiation: toxin buildup
+export const ELEMENT_STATUS = {
+  plasma: { share: 0.12, dur: 1.5 },
+  nanites: { share: 0.15, range: 70 },
+  gravity: { radius: 55, pull: 4 },
+  cryo: { pct: 0.15, dur: 1 },
+  radiation: { amount: 4 },
+};
+function markElement(world, target, amount, element) {
+  const k = ELEMENT_STATUS[element];
+  if (!k) return;
+  if (element === ELEMENTS.PLASMA) { if (alive(target)) applyBurn(target, amount * k.share, k.dur, { source: "augment", element }); }
+  else if (element === ELEMENTS.CRYO) { if (alive(target)) applySlow(target, k.pct, k.dur); }
+  else if (element === ELEMENTS.RADIATION) buildStatus(world, target, "toxin", k.amount);
+  else if (element === ELEMENTS.NANITES) {
+    const t = nearby(world, target.x, target.y, k.range, [target])[0];
+    if (t) { arcFx(world, target.x, target.y, t, ELEMENT_ARC); const ev = applyDamage(world, t, amount * k.share, { source: "augment", element, mark: true }); if (ev) ev.mark = true; }
+  } else if (element === ELEMENTS.GRAVITY) {
+    for (const e of nearby(world, target.x, target.y, k.radius, [target])) {
+      if (e.boss || e.busy) continue;
+      const d = dist(e, target.x, target.y), step = Math.min(k.pull, Math.max(0, d - (e.radius || 0) - (target.radius || 0)));
+      if (d > 0 && step > 0) { e.x += ((target.x - e.x) / d) * step; e.y += ((target.y - e.y) / d) * step; }
+    }
+  }
+}
+const ELEMENT_ARC = "#C06BFF";
+
 export function applyDamage(world, enemy, amount, meta = {}) {
+  const ev = dealDamage(world, enemy, amount, meta);
+  if (ev && amount > 0 && meta.element && meta.element !== ELEMENTS.KINETIC && !meta.tick && !meta.mark && (meta.source === "hit" || meta.source === "augment")) {
+    markElement(world, enemy, ev.amount, meta.element);
+  }
+  return ev;
+}
+
+function dealDamage(world, enemy, amount, meta = {}) {
   if (!alive(enemy)) return null;
   const ex = enemy.status?.exposed;
   if (ex && world.t < ex.until) amount *= 1 + ex.mult; // Meltdown Core: a status trigger leaves the foe exposed
+  if (gilded(world, enemy)) amount *= enemy.status.gild.mult; // Midas Apocalypse: gold takes x mult (bosses are never gilded)
   if (enemy.boss) return applyBossDamage(world, enemy, amount, meta);
   if (meta.source === "reaction") amount = Math.min(amount, (enemy.maxHp ?? enemy.hp) * REACTION_HP_CAP);
   let tone = null;
   if (enemy.specimen) { // a specimen wears a boss layer and takes its multiplier (specimens.js)
-    const read = bossLayerMultiplier(buildElements(world.owned), enemy.specimen);
+    const read = bossLayerMultiplier(world.owned, enemy.specimen);
     amount *= read.mult; tone = read.tone;
     readLayer(world, enemy.specimen, tone, enemy);
   }
@@ -182,6 +263,7 @@ function triggerStatus(world, t, kind, sprayed) {
   world.events.status?.push({ x: t.x, y: t.y, kind });
   for (const { h, f } of hooksOf(world.owned, "onStatus")) {
     if (h.effect === "spray" && kind === "rupture" && !sprayed) {
+      mythicFx(world, "fx/fx_popped_rivets", t.x, t.y);
       for (const o of nearby(world, t.x, t.y, h.radius, [t])) buildStatus(world, o, "rupture", h.amount * f, true);
     } else if (h.effect === "expose" && alive(t)) {
       t.status ??= {};
@@ -201,7 +283,7 @@ const hooksOf = (owned, hook) => {
   const out = [];
   for (const [id, lvl] of owned) {
     const a = getAugment(id);
-    for (const h of (a && a.hooks) || []) if (h.hook === hook) out.push({ h, f: levelFactor(lvl), id });
+    for (const h of (a && a.hooks) || []) if (h.hook === hook) out.push({ h: hookAt(h, lvl), f: factorFor(a, lvl), id });
   }
   return out;
 };
@@ -253,11 +335,26 @@ function onHitHook(world, atk, target, base, { h, f, id }) {
   const dmg = base * (h.dmgMult || 1) * f;
   const hitExtra = (t, amount) => applyDamage(world, t, amount, { source: "augment", element: elementOf(id) });
   switch (h.effect) {
-    case "chain": for (const t of nearby(world, target.x, target.y, CHAIN_RANGE, [target]).slice(0, h.n)) { arcFx(world, target.x, target.y, t); hitExtra(t, dmg); } break;
+    case "chain": {
+      const targets = nearby(world, target.x, target.y, CHAIN_RANGE, [target]).slice(0, h.n);
+      if (targets.length) mythicFx(world, "fx/fx_chain_gang_surge", target.x, target.y);
+      for (const t of targets) { arcFx(world, target.x, target.y, t); hitExtra(t, dmg); }
+      break;
+    }
     case "doubleHit": mythicFx(world, "fx/echo_hit", target.x, target.y, { id: target.id }); hitExtra(target, base * (h.dmgMult || 1) * f); break;
-    case "burn": if (alive(target)) applyBurn(target, perDamage(world, h.dps * f), h.dur, { source: "augment", element: ELEMENTS.PLASMA }); break;
-    case "slow": if (alive(target)) applySlow(target, Math.min(0.9, h.pct * f), h.dur); break;
-    case "build": buildStatus(world, target, h.status, h.amount * f); break;
+    case "burn":
+      mythicFx(world, "fx/fx_spit_impact", target.x, target.y);
+      if (alive(target)) applyBurn(target, perDamage(world, h.dps * f), h.dur, { source: "augment", element: ELEMENTS.PLASMA });
+      break;
+    case "slow":
+      mythicFx(world, "fx/fx_frost_impact", target.x, target.y);
+      if (alive(target)) applySlow(target, Math.min(0.9, h.pct * f), h.dur);
+      break;
+    case "build":
+      if (h.status === "rupture") mythicFx(world, "fx/fx_hook_impact", target.x, target.y);
+      else if (h.status === "toxin") mythicFx(world, "fx/fx_toxic_drool", target.x, target.y);
+      buildStatus(world, target, h.status, h.amount * f);
+      break;
   }
 }
 
@@ -282,6 +379,7 @@ export function onKill(world, enemy, source = "hit") {
   if (enemy.dead) return;
   enemy.dead = true;
   const { owned, stats, rng, player } = world;
+  if (gilded(world, enemy)) shatterGold(world, enemy);
   const hooks = hooksOf(owned, "onKill");
   player.xp += xpForKill(enemy);
   player.level = levelFromXp(player.xp);
@@ -293,10 +391,19 @@ export function onKill(world, enemy, source = "hit") {
   for (const { h, f, id } of hooks) {
     if (!fuel && h.effect !== "heal" && h.effect !== "spread") continue; // heal counts every kill; spread only moves meters, never chains damage
     switch (h.effect) {
-      case "explode":
-        if (id === "midas-apocalypse") mythicFx(world, "fx/midas_burst", enemy.x, enemy.y, { r: h.radius * AOE_HOOK });
+      case "explode": {
         blastFx(world, "blast", enemy.x, enemy.y, h.radius * AOE_HOOK);
-        for (const t of nearby(world, enemy.x, enemy.y, h.radius * AOE_HOOK)) applyDamage(world, t, stats.damage * h.dmgMult * f, { source: "augment", element: elementOf(id) });
+        const hit = nearby(world, enemy.x, enemy.y, h.radius * AOE_HOOK);
+        for (const t of hit) applyDamage(world, t, stats.damage * h.dmgMult * f, { source: "augment", element: elementOf(id) });
+        if (h.shove) for (const t of hit) shove(t, enemy.x, enemy.y, h.shove); // Pocket Boom: the survivors are thrown clear
+        break;
+      }
+      case "gild": // Midas Apocalypse: the nearest foes turn to gold (held, x mult damage) and shatter into shards when they die
+        for (const t of nearby(world, enemy.x, enemy.y, h.radius, [enemy]).filter((t) => !t.boss && t.type !== "boss" && !gilded(world, t)).slice(0, h.n)) {
+          (t.status ??= {}).gild = { until: world.t + h.dur, mult: h.mult, shards: h.shards, dmg: stats.damage * h.shardMult * f };
+          t.stunT = Math.max(t.stunT || 0, h.dur);
+          mythicFx(world, "fx/gild_on", t.x, t.y, { id: t.id });
+        }
         break;
       case "heal": { // +1 heart every N kills, counted per augment (higher level, smaller N)
         const hk = (world.healKills ??= new Map()), n = (hk.get(id) ?? 0) + 1;
@@ -305,7 +412,11 @@ export function onKill(world, enemy, source = "hit") {
       }
       case "spread": { // Plague Pustule: the dying foe's status meters pass to the nearest foe
         const to = enemy.meters && nearby(world, enemy.x, enemy.y, SPREAD_RANGE, [enemy])[0];
-        if (to) for (const [kind, m] of Object.entries(enemy.meters)) if (m.v > 0) buildStatus(world, to, kind, m.v * Math.min(1, h.share * f));
+        if (to) {
+          mythicFx(world, "fx/fx_spore_contagion", enemy.x, enemy.y);
+          mythicFx(world, "fx/fx_plague_burst", enemy.x, enemy.y);
+          for (const [kind, m] of Object.entries(enemy.meters)) if (m.v > 0) buildStatus(world, to, kind, m.v * Math.min(1, h.share * f));
+        }
         break;
       }
       case "helper":
@@ -326,10 +437,6 @@ export function onDash(world) {
   const { owned, stats, rng, player } = world;
   for (const { h, f, id } of hooksOf(owned, "onDash")) {
     switch (h.effect) {
-      case "shockwave":
-        blastFx(world, "shock", player.x, player.y, h.radius * AOE_HOOK);
-        for (const t of nearby(world, player.x, player.y, h.radius * AOE_HOOK)) applyDamage(world, t, stats.damage * h.dmgMult * f, { source: "augment", element: elementOf(id) });
-        break;
       case "clones": {
         const [dx, dy] = world.moveFacing || [0, -1];
         const spread = 24;
@@ -349,7 +456,6 @@ export function onDash(world) {
         if (!world.recall) { world.rift = { x: player.x, y: player.y, until: world.t + h.window, path: [{ x: player.x, y: player.y }] }; mythicFx(world, "fx/rift_open", player.x, player.y); }
         break;
       case "bloodrush": { // bend the dash toward the nearest foe within snap that it is already aimed near
-        if (world.recall) break;
         const [fx, fy] = world.moveFacing || [0, -1];
         let best = null, bd = Infinity;
         for (const e of world.enemies) {
@@ -366,6 +472,17 @@ export function onDash(world) {
     }
   }
   fireReactions(world, owned, stats, rng, "onDash", player.x, player.y);
+}
+
+// The end of a plain dash (world.js; a rewind ends in onRecallArrival instead). Quake Boots slams here (item pass I2): you aim it by
+// where you stop, not where you start.
+export function onDashEnd(world) {
+  const { stats, player } = world;
+  for (const { h, f, id } of hooksOf(world.owned, "onDash")) {
+    if (h.effect !== "shockwave") continue;
+    blastFx(world, "quake", player.x, player.y, h.radius * AOE_HOOK);
+    for (const t of nearby(world, player.x, player.y, h.radius * AOE_HOOK)) applyDamage(world, t, stats.damage * h.dmgMult * f, { source: "augment", element: elementOf(id) });
+  }
 }
 
 // Continuous fire trail deposition along dash wake
@@ -387,6 +504,9 @@ export function onDashTrailStep(world, x, y) {
 // Dash-through damage (Gemini 2026-11-03: dash builds were the worst against the boss) is scaled by DASH_THROUGH_SCALE so it
 // fits the balance bounds (median items 6-10, synergy clear <= 30%); tune this one number, not the per-item multipliers.
 export const DASH_THROUGH_SCALE = 0.25;
+// Item pass I2: Quake Boots' pass-through hit on a grunt (x damage; the slam at the dash's end is the big hit), and the rewind's
+// cut against a boss at half, not the quarter every other dash pays.
+export const QUAKE_PASS = 1.5, RIFT_BOSS_SCALE = 0.5;
 export const TRAIL_BURN = 0.15; // a fire-trail zone also burns what it touches, at this share of the zone dps
 // True when the build owns an item that rewards dashing through foes (the effects onDashThrough handles): world.js lengthens its i-frames.
 export const dashesThrough = (owned) => hooksOf(owned, "onDash").some(({ h }) => ["dashRupture", "shockwave", "trail", "rift", "bloodrush"].includes(h.effect));
@@ -396,36 +516,69 @@ export const RUSH_COLOUR = "#FF2D55", RIFT_COLOUR = "#FFB36B";
 // The dash passed through `e` (world.js calls this once per foe per dash).
 export function onDashThrough(world, e) {
   const { owned, stats } = world;
+  const isRecall = !!world.recall;
+  let killedByDash = false;
   for (const { h, f, id } of hooksOf(owned, "onDash")) {
     if (h.effect === "dashRupture") {
+      mythicFx(world, "fx/fx_barnacle_scrape", e.x, e.y);
       buildStatus(world, e, "rupture", h.amount * f);
-      if (e.boss) applyDamage(world, e, stats.damage * 3.5 * f * DASH_THROUGH_SCALE, { source: "augment", dash: true, element: ELEMENTS.KINETIC, bossDashMult: 2.5 });
+      if (e.boss) applyDamage(world, e, stats.damage * 3.5 * (h.cut ?? 1.5) / 1.5 * f * DASH_THROUGH_SCALE, { source: "augment", dash: true, element: ELEMENTS.KINETIC, bossDashMult: 2.5 });
+      else if (h.cut) { const dmg = applyDamage(world, e, stats.damage * h.cut * f, { source: "augment", dash: true, element: ELEMENTS.KINETIC }); if (dmg && (e.hp <= 0 || e.dead)) killedByDash = true; } // item pass I2: the dash cuts
     } else if (h.effect === "shockwave") {
       const mult = id === "phase-stomp" ? 5 : 3;
-      applyDamage(world, e, stats.damage * mult * f * DASH_THROUGH_SCALE, { source: "augment", dash: true, element: ELEMENTS.GRAVITY, bossDashMult: id === "phase-stomp" ? 3.0 : 2.5 });
-    } else if (h.effect === "rift" && world.recall) { // the rewind cuts what it passes
+      if (e.boss) applyDamage(world, e, stats.damage * mult * f * DASH_THROUGH_SCALE, { source: "augment", dash: true, element: ELEMENTS.GRAVITY, bossDashMult: id === "phase-stomp" ? 3.0 : 2.5 });
+      else applyDamage(world, e, stats.damage * QUAKE_PASS * f, { source: "augment", dash: true, element: ELEMENTS.GRAVITY }); // item pass I2: no quarter-scale on grunts
+    } else if (h.effect === "rift" && isRecall) { // the rewind cuts what it passes
       mythicFx(world, "fx/recall_cut", e.x, e.y);
-      applyDamage(world, e, stats.damage * h.dmgMult * f * (e.boss ? DASH_THROUGH_SCALE : 1), { source: "augment", dash: true, element: elementOf(id), bossDashMult: 2.5 });
+      const dmg = applyDamage(world, e, stats.damage * h.dmgMult * f * (e.boss ? RIFT_BOSS_SCALE : 1), { source: "augment", dash: true, element: elementOf(id), bossDashMult: 3.5 });
+      if (dmg && (e.hp <= 0 || e.dead)) killedByDash = true;
     } else if (h.effect === "bloodrush") {
       const [mx, my] = world.moveFacing || [0, -1];
       mythicFx(world, "fx/rush_slash", e.x, e.y, { angle: M.atan2(my, mx) });
-      applyDamage(world, e, stats.damage * h.dmgMult * f * (e.boss ? DASH_THROUGH_SCALE : 1), { source: "augment", dash: true, element: elementOf(id), bossDashMult: 2.5 });
+      const dmg = applyDamage(world, e, stats.damage * h.dmgMult * f * (e.boss ? DASH_THROUGH_SCALE : 1), { source: "augment", dash: true, element: elementOf(id), bossDashMult: 2.5 });
+      if (dmg && (e.hp <= 0 || e.dead)) killedByDash = true;
       if (e.boss) world.rushChain = h.chain; // a boss ends the chain
-      else if (e.dead && !world.rushReady && (world.rushChain ?? 0) < h.chain) {
-        world.rushChain = (world.rushChain ?? 0) + 1;
-        world.rushReady = true; world.rushUntil = world.t + RUSH_WINDOW; world.dashT = 0;
-        world.events.blasts?.push({ kind: "shock", x: e.x, y: e.y, r: 26, colour: RUSH_COLOUR });
-        mythicFx(world, "fx/rush_refresh", world.player.x, world.player.y);
-      }
     } else if (h.effect === "trail") {
-      applyBurn(e, perDamage(world, 15 * f), 2.5, { source: "augment", element: ELEMENTS.PLASMA, colour: "#FF6B35" });
+      applyBurn(e, perDamage(world, 15 * f * (isRecall ? 1.5 : 1)), 2.5, { source: "augment", element: ELEMENTS.PLASMA, colour: "#FF6B35" });
       if (e.boss) applyDamage(world, e, stats.damage * 2.5 * f * DASH_THROUGH_SCALE, { source: "augment", dash: true, element: ELEMENTS.PLASMA, bossDashMult: 2.0 });
+    }
+  }
+  if (isRecall && (owned.has("skid-marks") || owned.has("afterburner"))) {
+    // Rewind Rift actively burns foes cut when player has fire trail augments
+    const tf = levelFactor(owned.get("skid-marks") || 1);
+    applyBurn(e, perDamage(world, 20 * tf), 3.0, { source: "augment", element: ELEMENTS.PLASMA, colour: "#FF6B35" });
+  }
+  // Any dash cut kill (rift, rush, rupture) refreshes Bloodrush:
+  if (killedByDash && owned.has("bloodrush")) {
+    const br = getAugment("bloodrush")?.hooks?.[0];
+    if (br && !world.rushReady && (world.rushChain ?? 0) < br.chain) {
+      world.rushChain = (world.rushChain ?? 0) + 1;
+      world.rushReady = true; world.rushUntil = world.t + RUSH_WINDOW; world.dashT = 0;
+      world.events.blasts?.push({ kind: "shock", x: e.x, y: e.y, r: 26, colour: RUSH_COLOUR });
+      mythicFx(world, "fx/rush_refresh", world.player.x, world.player.y);
     }
   }
   for (const r of activeReactions(owned)) {
     if (r.id === "afterburner") {
       const f = Math.max(...r.needs.map((id) => levelFactor(owned.get(id))));
-      applyBurn(e, perDamage(world, 25 * f), 3, { source: "reaction", reactionId: "afterburner", colour: "#ff5a36" });
+      applyBurn(e, perDamage(world, 25 * f * (isRecall ? 1.5 : 1)), 3, { source: "reaction", reactionId: "afterburner", colour: "#ff5a36" });
+    }
+  }
+}
+
+// When the rewind snaps shut at the rift origin, trigger compounding dash arrival effects
+export function onRecallArrival(world, x, y) {
+  const { owned, stats } = world;
+  for (const { h, f, id } of hooksOf(owned, "onDash")) {
+    if (h.effect === "shockwave") {
+      const r = (h.radius || 32) * f * 1.35;
+      world.events.blasts?.push({ kind: "shock", x, y, r, colour: id === "phase-stomp" ? "#4D7BFF" : "#FFB36B", ring: true });
+      for (const e of world.enemies) {
+        if (!alive(e) || dist(e, x, y) > r + (e.radius || 0)) continue;
+        applyDamage(world, e, stats.damage * h.dmgMult * f * 1.5, { source: "augment", dash: true, element: elementOf(id) });
+      }
+    } else if (h.effect === "trail") {
+      world.effects.push({ kind: "zone", x, y, radius: TRAIL_RADIUS * 1.6, dps: perDamage(world, h.dps * f * 1.5), life: h.dur, acc: 0, source: "augment", element: elementOf(id), isTrail: true, colour: "#FF6B35" });
     }
   }
 }
@@ -451,7 +604,10 @@ export function tickPassives(world, dt) {
     if (h.effect === "aura") {
       aura = world.effects.find((fx) => fx.kind === "aura");
       if (!aura) world.effects.push(aura = { kind: "aura", radius: h.radius, acc: 0, source: "augment", element: elementOf(id), colour: AURA_COLOUR });
-      aura.x = p.x; aura.y = p.y; aura.life = 1; aura.dps = perDamage(world, h.dps * f);
+      aura.x = p.x; aura.y = p.y; aura.life = 1; aura.dps = 0; // drawn only: the ring sets foes on fire instead (below)
+      // Foes in the ring catch fire and keep burning for h.linger s after leaving it (Mathew 2026-11-09: you have to see the
+      // scald working): they wear flames and float a rolling burn number, which a zone's plain damage never did.
+      for (const e of nearby(world, p.x, p.y, h.radius)) applyBurn(e, perDamage(world, h.dps * f), h.linger, { source: "augment", element: elementOf(id) });
     } else if (h.effect === "wake" && swimming) {
       const last = world.wakeAt ?? { x: Infinity, y: Infinity };
       if (M.hypot(p.x - last.x, p.y - last.y) < h.step) continue;
@@ -465,19 +621,65 @@ export function tickPassives(world, dt) {
           if (world.t - (e.orbitHitT ?? -Infinity) < h.gap) continue;
           e.orbitHitT = world.t;
           applyDamage(world, e, (world.stats?.damage ?? BASE_DAMAGE) * h.dmgMult * f, { source: "augment", element: elementOf(id) });
+          if (h.rupture) buildStatus(world, e, "rupture", h.rupture * f); // barnacles hook in: a foe that keeps touching them bursts
         }
       }
     }
   }
   if (!aura) world.effects = world.effects.filter((fx) => fx.kind !== "aura"); // a pick can't drop an item, but a fresh world must not keep one
 }
-export const ORBITER_R = 9;
-// The heavy round while the diver holds still (Deadeye Stance), or null: { dmgMult, pierce } at the item's level.
+export const ORBITER_R = 12; // was 9: a kiting diver rarely grazed a foe (2026-11-09)
+// The heavy round while the diver holds still (Deadeye Stance), or null: { dmgMult } at the item's level.
 export function steadyShot(world) {
   for (const { h, f } of hooksOf(world.owned, "passive")) {
-    if (h.effect === "steady" && (world.player.stillT ?? 0) >= h.still) return { dmgMult: h.dmgMult * f, pierce: h.pierce };
+    if (h.effect === "steady" && (world.player.stillT ?? 0) >= h.still) return { dmgMult: h.dmgMult * f };
   }
   return null;
+}
+
+// Lances and beams (docs/2026-11-10-beam-items-design.md; Nuclear Throne's laser guns, Enter the Gungeon's beams): the piercing
+// items draw the line they hit along. foesOnLine: living foes whose body touches the segment from (x, y) along the unit (ux, uy).
+export function foesOnLine(world, x, y, ux, uy, reach, width) {
+  return world.enemies.filter((e) => {
+    if (!alive(e)) return false;
+    const px = e.x - x, py = e.y - y, along = px * ux + py * uy;
+    return along >= -e.radius && along <= reach + e.radius && Math.abs(px * uy - py * ux) <= e.radius + width / 2;
+  });
+}
+// The gun's damage per second on one foe with every pellet landing: the beam is measured against it.
+export const gunDps = (world, spec) => world.stats.damage * spec.damageMult * Math.max(1, spec.count | 0) * world.stats.fireRate * (spec.rateMult ?? 1);
+
+// Needle Nose: every trigger also fires an instant lance along the aim. Each foe on it except the aim target (the dart's) takes
+// dmgMult x the shot's damage. The lance never procs: on-hit items stay on the dart.
+export function fireLance(world, spec) {
+  for (const { h, id } of hooksOf(world.owned, "onHit")) {
+    if (h.effect !== "lance") continue;
+    const p = world.player, [ux, uy] = world.facing;
+    mythicFx(world, "fx/needle_lance", p.x, p.y, { angle: M.atan2(uy, ux), r: h.reach, w: h.width });
+    for (const e of foesOnLine(world, p.x, p.y, ux, uy, h.reach, h.width)) {
+      if (e.id !== world.aimId) applyDamage(world, e, world.stats.damage * spec.damageMult * h.dmgMult, { source: "augment", element: elementOf(id) });
+    }
+  }
+}
+
+// Deadeye Stance's beam: while the diver holds still, a beam turns toward the aim at BEAM_TURN and every BEAM_TICK burns each foe on
+// it for beam x the gun's damage per second (times the level factor). world.beam is null when off, else { x, y, a, reach, width }.
+export const BEAM_TICK = 0.1, BEAM_TURN = 3 * Math.PI;
+export function tickBeam(world, dt, spec) {
+  const steady = hooksOf(world.owned, "passive").find(({ h }) => h.effect === "steady" && h.beam);
+  const p = world.player;
+  if (!steady || (p.stillT ?? 0) < steady.h.still || world.aimId == null) { world.beam = null; return; }
+  const { h, f, id } = steady, want = M.atan2(world.facing[1], world.facing[0]);
+  const b = (world.beam ??= { a: want, acc: 0 });
+  const d = M.atan2(M.sin(want - b.a), M.cos(want - b.a));
+  b.a += Math.max(-BEAM_TURN * dt, Math.min(BEAM_TURN * dt, d));
+  Object.assign(b, { x: p.x, y: p.y, reach: h.reach, width: h.width });
+  b.acc += dt;
+  while (b.acc >= BEAM_TICK) {
+    b.acc -= BEAM_TICK;
+    const dmg = gunDps(world, spec) * h.beam * f * BEAM_TICK;
+    for (const e of foesOnLine(world, p.x, p.y, M.cos(b.a), M.sin(b.a), h.reach, h.width)) applyDamage(world, e, dmg, { source: "augment", element: elementOf(id), tick: true });
+  }
 }
 
 export function tickEffects(world, dt) {

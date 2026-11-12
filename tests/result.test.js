@@ -266,3 +266,125 @@ test("the autopsy says Diver and ITEMS LOGGED", async (t) => {
   assert.doesNotMatch(text, /Subject|MUTATIONS/);
   assert.match(text, /1 in 240 divers/);
 });
+
+// Career C2 (design 2026-11-09 lab career §5): the Clearance receipt on the report.
+const { clearanceFor, levelFor } = await import("../src/career.js");
+const awardOf = (result, opts, had) => { const receipt = clearanceFor(result, opts); return { receipt, before: levelFor(had), after: levelFor(had + receipt.total), awarded: true }; };
+
+test("receiptModel: the lines that paid, the streak as a percentage, and the bar for the level the dive ends in", async () => {
+  const { receiptModel } = await import("../src/ui/result.js");
+  assert.equal(receiptModel(null), null);
+  const m = receiptModel(awardOf({ tierReached: 4, cleared: false, layersBroken: 0, eventsWon: 1 }, { streak: 6, newEntries: 1 }, 975 + 28)); // level 7, 28 in
+  assert.deepEqual(m.rows, [
+    { label: "DEPTH REACHED", count: "4", points: 40 }, { label: "FLOOR EVENTS WON", count: "1", points: 10 },
+    { label: "NEW TO THE ARCHIVE", count: "1", points: 25 }, { label: "STREAK · DAY 6", count: "+12%", points: 9 }]);
+  assert.equal(m.total, 84);
+  assert.deepEqual(m.bar, { level: 7, from: 28 / 250, to: 112 / 250, text: "112 / 250" });
+  assert.equal(m.levelUp, false);
+  assert.equal(m.stamp, null);
+});
+
+test("receiptModel: a level-up stamps the new level and fills its bar from empty; the cap shows a full bar", async () => {
+  const { receiptModel } = await import("../src/ui/result.js");
+  const up = receiptModel(awardOf({ tierReached: 2 }, {}, 90)); // 90 + 20 = 110: level 2, 10 in
+  assert.equal(up.stamp, "CLEARANCE 2 GRANTED");
+  assert.deepEqual(up.bar, { level: 2, from: 0, to: 10 / 125, text: "10 / 125" });
+  const top = receiptModel(awardOf({ tierReached: 2 }, {}, 36000));
+  assert.deepEqual([top.bar.level, top.bar.from, top.bar.to, top.stamp], [50, 1, 1, null]);
+  const reopened = receiptModel({ ...awardOf({ tierReached: 2 }, {}, 90), before: levelFor(110), awarded: false }); // storage.awardDive on a day already paid
+  assert.deepEqual([reopened.stamp, reopened.bar.from, reopened.bar.to], [null, 10 / 125, 10 / 125]);
+});
+
+test("the receipt is its own step before the close, shows every row and the total, and is absent without a career", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const { showResult, El, all } = await resultDom(t);
+  const root = new El("main");
+  const view = showResult(root, lossResult, { career: awardOf(lossResult, { streak: 2 }, 90) });
+  const steps = all(root).filter((e) => e.className === "rp-step");
+  assert.deepEqual(steps.map((s) => s.step).slice(-2), ["clearance", "close"]);
+  const text = steps.at(-2).textContent;
+  for (const want of ["CLEARANCE RECEIPT", "DEPTH REACHED", "LAYERS BROKEN", "STREAK · DAY 2", "+78", "GRANTED"]) assert.ok(text.includes(want), want);
+  assert.ok(!text.includes("ENDLESS"), "lines that paid nothing are left out");
+  view.destroy();
+  const none = new El("main");
+  showResult(none, lossResult).destroy();
+  assert.ok(!all(none).some((e) => e.step === "clearance"));
+});
+
+test("the receipt names each suit issued on the dive: by the level crossed, or by its feat", async () => {
+  const { receiptModel } = await import("../src/ui/result.js");
+  const lv = (level) => ({ level, into: 0, need: 100 });
+  const award = (from, to, feats = []) => ({ receipt: { lines: [], total: 0 }, before: lv(from), after: lv(to), feats });
+  assert.deepEqual(receiptModel(award(4, 5)).notes, ["SUIT ISSUED · BURN TEAM"]);
+  assert.deepEqual(receiptModel(award(9, 16)).notes, ["SUIT ISSUED · TAGGED", "SUIT ISSUED · FIELD MEDIC"]);
+  assert.deepEqual(receiptModel(award(5, 6)).notes, []);
+  assert.deepEqual(receiptModel(award(7, 7, [{ id: "strain-vector", title: "VECTOR BREAKER" }])).notes, ["FEAT RECORDED · VECTOR BREAKER", "SUIT ISSUED · VECTOR LIME"]);
+});
+
+test("the receipt names a new rank title, each feat first met and the suit issued at that level", async (t) => {
+  const { receiptModel, showResult, El, all } = await resultDom(t);
+  const award = { ...awardOf(lossResult, {}, 500), rankTitle: "LAB TECH", feats: [{ id: "steady-hands", title: "STEADY HANDS" }] };
+  assert.deepEqual(receiptModel(award).notes, ["TITLE ISSUED · LAB TECH", "FEAT RECORDED · STEADY HANDS", "SUIT ISSUED · BURN TEAM"]);
+  assert.deepEqual(receiptModel(awardOf(lossResult, {}, 500)).notes, ["SUIT ISSUED · BURN TEAM"], "the dive crosses Clearance 5");
+  const root = new El("main");
+  showResult(root, lossResult, { career: award, reveal: false }).destroy();
+  assert.deepEqual(all(root).filter((e) => e.className === "rp-note").map((e) => e.textContent), ["TITLE ISSUED · LAB TECH", "FEAT RECORDED · STEADY HANDS", "SUIT ISSUED · BURN TEAM"]);
+});
+
+// Polish P5: the living autopsy.
+const pm = { killer: { name: "LUNGER", sprite: "mutants/lunger_idle.png", depth: 5 }, rows: [{ id: "weapon", label: "DART GUN", amount: 900, share: 0.75 }, { id: "items", label: "Items", amount: 300, share: 0.25 }] };
+
+test("a death names its killer on the verdict and the full file lists the damage by source", async (t) => {
+  const { showResult, El, all } = await resultDom(t);
+  const stored = JSON.stringify(lossResult);
+  const root = new El("main");
+  showResult(root, lossResult, { reveal: false, postmortem: pm }).destroy();
+  const text = root.textContent;
+  assert.match(text, /Terminated by LUNGER · lab depth 5/);
+  assert.ok(all(root).some((e) => e.className === "rp-kpic"), "the killer's sprite");
+  assert.match(text, /DAMAGE BY SOURCE/);
+  assert.equal(all(root).filter((e) => e.className === "rp-row rp-dmg").length, 2);
+  assert.match(text, /75%/);
+  assert.equal(JSON.stringify(lossResult), stored, "the result itself is untouched");
+  const boss = new El("main");
+  showResult(boss, lossResult, { reveal: false, postmortem: { ...pm, killer: { boss: true, name: null, sprite: "x", depth: 6 } } }).destroy();
+  assert.match(boss.textContent, /Terminated by THE [A-Z ]+ · lab depth 6/, "the boss goes by its strain name");
+  const won = new El("main");
+  showResult(won, { ...lossResult, cleared: true, layersBroken: 3 }, { reveal: false, postmortem: pm }).destroy();
+  assert.doesNotMatch(won.textContent, /Terminated by/, "a clear has no killer");
+  const old = new El("main");
+  showResult(old, lossResult, { reveal: false }).destroy();
+  assert.doesNotMatch(old.textContent, /Terminated by|DAMAGE BY SOURCE/, "a file reopened without the fight's tally shows neither");
+});
+
+test("the receipt ticks in line by line, a tap lands it at once, and reduced motion shows it whole", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const { showResult, REVEAL_SECONDS, RECEIPT_ROW_MS, El, all } = await resultDom(t);
+  const career = awardOf(lossResult, { streak: 2 }, 90);
+  const play = () => {
+    const root = new El("main");
+    const view = showResult(root, lossResult, { career });
+    const steps = all(root).filter((e) => e.className === "rp-step");
+    const rows = () => all(steps.find((s) => s.step === "clearance")).filter((e) => e.className === "rp-row" && e.children.length === 4);
+    const total = () => all(root).find((e) => e.className === "rp-total").text;
+    return { root, view, steps, rows, total };
+  };
+  const a = play();
+  for (let i = 0; i < a.steps.length - 2; i++) t.mock.timers.tick(REVEAL_SECONDS * 1000); // up to the receipt
+  assert.ok(a.rows().length >= 2);
+  assert.equal(a.rows().filter((r) => r.style.visibility === "hidden").length, a.rows().length - 1, "the first line is in, the rest wait");
+  assert.equal(a.total(), "+0");
+  t.mock.timers.tick(RECEIPT_ROW_MS + 1);
+  assert.equal(a.rows().filter((r) => r.style.visibility === "hidden").length, a.rows().length - 2, "one line at a time");
+  all(a.root).find((e) => e.className === "rp-sheet").listeners.click();
+  assert.ok(a.rows().every((r) => r.style.visibility === ""));
+  assert.equal(a.total(), `+${career.receipt.total}`, "a tap lands the total");
+  a.view.destroy();
+  globalThis.matchMedia = () => ({ matches: true });
+  t.after(() => { delete globalThis.matchMedia; });
+  const b = play();
+  for (let i = 0; i < b.steps.length - 2; i++) t.mock.timers.tick(REVEAL_SECONDS * 1000);
+  assert.ok(b.rows().every((r) => r.style.visibility !== "hidden"), "reduced motion: no tick-in");
+  assert.equal(b.total(), `+${career.receipt.total}`);
+  b.view.destroy();
+});

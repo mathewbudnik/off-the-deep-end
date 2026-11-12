@@ -86,7 +86,7 @@ test('the board orders by tier, killed, tiebreak, numbers positions, parses buil
   await seed(e, 'Low', { tier: 2, tiebreak: 10 });
   const rows = await (await get(e, `/days/${DAY}/board`)).json();
   assert.deepEqual(rows.map((r) => [r.position, r.username]), [[1, 'Fast'], [2, 'Slow'], [3, 'Dead'], [4, 'Low']]);
-  assert.deepEqual(rows[1], { position: 2, username: 'Slow', tier: 6, killed: true, timeAlive: -90, clearTime: 55, build: [1, 2] });
+  assert.deepEqual(rows[1], { position: 2, username: 'Slow', title: 'INTERN', suit: 'mint', tier: 6, killed: true, timeAlive: -90, clearTime: 55, build: [1, 2] });
   assert.deepEqual(rows[0].build, { a: 1 });
   assert.equal((await (await get(e, `/days/${DAY}/board?limit=2`)).json()).length, 2);
   assert.equal((await (await get(e, `/days/${DAY}/board?limit=0`)).json()).length, 1);
@@ -114,7 +114,7 @@ test('a player day returns that row with its position, or 404', async () => {
   const e = env(); await ten(e);
   const r = await get(e, `/players/PLAYER2/days/${DAY}`);
   assert.equal(r.status, 200);
-  assert.deepEqual(await r.json(), { position: 3, username: 'player2', tier: 8, killed: false, timeAlive: 100, clearTime: null, build: { a: 1 } });
+  assert.deepEqual(await r.json(), { position: 3, username: 'player2', title: 'INTERN', suit: 'mint', tier: 8, killed: false, timeAlive: 100, clearTime: null, build: { a: 1 } });
   assert.equal((await get(e, `/players/nobody/days/${DAY}`)).status, 404);
   assert.equal((await get(e, `/players/player2/days/2026-11-04`)).status, 404);
 });
@@ -153,4 +153,43 @@ test('tied runs share one position across the board, rank and player-day views',
     const rk = await (await get(e, `/days/${DAY}/rank?tier=${r.tier}&killed=${+r.killed}&tiebreak=${r.timeAlive}`)).json();
     assert.equal(rk.position, r.position, r.username);
   }
+});
+
+// All time (docs/2026-11-10-board-views-design.md): each account's best counted run across days, ranked by the daily board's key.
+test('all time keeps one row per player, their best day, with the day named; rejected and unchecked runs never count', async () => {
+  const e = env();
+  await seed(e, 'Mat', { tier: 3, tiebreak: 40, day: '2026-11-03' });
+  await seed(e, 'Mat', { tier: 6, tiebreak: -80, killed: 1, day: '2026-11-04' });
+  await seed(e, 'Mat', { tier: 2, tiebreak: 20, day: DAY });
+  await seed(e, 'Ann', { tier: 5, tiebreak: 70, day: '2026-11-04' });
+  await seed(e, 'Ann', { tier: 6, tiebreak: -50, killed: 1, status: 'rejected', day: DAY });
+  await seed(e, 'Cid', { tier: null, day: DAY });  // started, never checkpointed
+  const rows = await (await get(e, '/board/all-time')).json();
+  assert.deepEqual(rows.map((r) => [r.position, r.username, r.day, r.tier]), [[1, 'Mat', '2026-11-04', 6], [2, 'Ann', '2026-11-04', 5]]);
+  assert.equal(rows[0].killed, true);
+});
+
+test('all time shares positions on ties and clamps limit like the daily board', async () => {
+  const e = env();
+  await seed(e, 'Above', { tier: 5, tiebreak: 90 });
+  await seed(e, 'TieA', { tier: 4, tiebreak: 50.5, day: '2026-11-01' });
+  await seed(e, 'TieB', { tier: 4, tiebreak: 50.5 });
+  await seed(e, 'Below', { tier: 3, tiebreak: 10 });
+  const rows = await (await get(e, '/board/all-time')).json();
+  assert.deepEqual(rows.map((r) => [r.username, r.position]).sort(), [['Above', 1], ['Below', 4], ['TieA', 2], ['TieB', 2]]);
+  assert.equal((await (await get(e, '/board/all-time?limit=2')).json()).length, 2);
+  assert.equal((await (await get(e, '/board/all-time?limit=0')).json()).length, 1);
+  assert.equal((await (await get(e, '/board/all-time?limit=abc')).json()).length, 4);
+});
+
+test("a player's best is their all-time row with the same position, or 404", async () => {
+  const e = env();
+  await seed(e, 'Top', { tier: 6, tiebreak: -70, killed: 1, day: '2026-11-02' });
+  await seed(e, 'Mid', { tier: 4, tiebreak: 30, day: '2026-11-01' });
+  await seed(e, 'Mid', { tier: 5, tiebreak: 20, day: '2026-11-03' });
+  await seed(e, 'Gone', { tier: 6, tiebreak: -10, killed: 1, status: 'rejected' });
+  const rows = await (await get(e, '/board/all-time')).json();
+  for (const r of rows) assert.deepEqual(await (await get(e, `/players/${r.username.toLowerCase()}/best`)).json(), r, r.username);
+  assert.equal((await get(e, '/players/Gone/best')).status, 404);
+  assert.equal((await get(e, '/players/nobody/best')).status, 404);
 });

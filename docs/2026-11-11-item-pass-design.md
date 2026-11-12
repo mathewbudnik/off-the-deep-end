@@ -1,0 +1,125 @@
+# Item pass: kill blasts, dash items, Bloodrush
+
+**Status:** provisional, for Mathew to judge by playtest (2026-11-11).
+**Builds on:** `2026-11-09-item-rework-plan.md`. R1 (merge) is done. This pass is that plan's R2 (dash verbs) plus two things it left alone: the kill-blast family and Bloodrush.
+
+## 1. What Mathew said (2026-11-11)
+
+- A lot of items feel underwhelming. The dash items aren't strong enough next to raw damage and attack speed.
+- The exploding items are all the same thing: the grenade (Pocket Boom), the piñata, and the purple volcanic burps. They need their own mechanics and balance.
+- Bloodrush, the mythic dash, is still weak. It needs a revamp, less in damage than in how the dash looks: its sprites are hard to see.
+- Keep the animations.
+
+## 2. Measured
+
+`node <scratch>/item_power.mjs 2 25`: each item is forced at level 2 from the start, the random bot drafts the rest, and the result is the mean tier over 50 runs (25 days × 2 seeds).
+
+| Item | Mean tier | Item | Mean tier |
+| --- | --- | --- | --- |
+| No forced item | 3.98 | Rage Juice (+35% damage) | 5.04 |
+| Fizzy Legs | **4.18** | Bullet Hose Gland | 5.40 |
+| Barnacle Boots | **4.30** | Boing Bullets | 6.58 |
+| Rewind Rift (prismatic) | **4.46** | Shadow Legion (mythic) | 6.52 |
+| Pocket Boom | **4.60** | Immortal Meat Pact (mythic) | 8.14 |
+| Midas Apocalypse (mythic) | **4.94** | | |
+| Skid Marks | 5.02 | | |
+| Bloodrush (mythic) | **5.18** | | |
+
+**One caveat:** the bot only dashes away from a crowd. A player aims dashes through foes, so dash items are worth more in hand than these numbers say. Even so, two mythics land at about the level of a common +35% damage card, and three dash cards barely beat having no item.
+
+**The piñata and the volcano:** in R1, Revenge Piñata and Volcano Burp were merged into Pocket Boom's levels 2 and 3. They are no longer offered, but they still appear in three places:
+- the Archive, for anyone who found them earlier;
+- Pocket Boom's blast sprite at large radii;
+- the hidden Napalm Piñata reaction.
+
+On screen, Pocket Boom, Midas Apocalypse and four hidden reactions (Pinball Blast, Pinball Apocalypse, Napalm Piñata, Golden Age) all draw the same thing: a ring at the dead foe.
+
+## 3. The rules (unchanged from the rework plan §2)
+
+- One mechanic per card. Levels grow the numbers.
+- A card changes what you do, and it has its own look on screen.
+- Retired cards stay readable as data.
+
+**Damage is checked against the balance bounds, never loosened to fit.**
+
+## 4. Kill blasts: three cards, three verbs
+
+| Card | Verb | Borrowed from |
+| --- | --- | --- |
+| **Pocket Boom** (common) | **Blast:** the kill bursts, and each burst shoves the survivors outward, so a crowd breaks apart. Its numbers rise to match the other commons: radius 50 → 75 → 110 and damage ×0.9 → ×1.3 → ×2. | Risk of Rain 2's Gasoline is the plain on-kill burst. The shove is Enter the Gungeon's explosive knockback. |
+| **Midas Apocalypse** (mythic) | **Gild:** a kill turns up to N nearby foes to gold. A gilded foe is frozen for 1.6 s and takes ×2 damage. When it dies, it bursts into gold shards that fly at the nearest foes. It is no longer a ring. | The Binding of Isaac's Midas' Touch (foes turned to frozen gold statues); Hades' Doom (a mark that pays out on a later hit). |
+| **Black Hole Burps** (mythic) | **Pull:** as now. | Clash Royale's Tornado. |
+
+Two reasons for this split:
+- **Pocket Boom** is the cheap, common blast.
+- **Midas** stops being a bigger Pocket Boom and becomes the card that freezes a crowd for you.
+
+On screen the two read differently. Pocket Boom is an orange puff that pushes foes away. Midas is gold foes standing still, then gold shards.
+
+**Not changed:** the hidden reactions. A reaction is the surprise of a pair, so it keeps its ring.
+
+## 5. Dash items: a dash card is worth a damage card
+
+| Card | Change | Borrowed from |
+| --- | --- | --- |
+| **Fizzy Legs** (common) | It stops being a plain cooldown cut and becomes **extra dashes**: L1 holds 2 dashes, L2 2 dashes and 15% faster recharge, L3 3 dashes. Each dash recharges on its own. | Hades' Greatest Reflex; Enter the Gungeon's dodge-roll charges in many runs. |
+| **Quake Boots** (rare) | It **slams where the dash ends**, so you aim it by where you stop, not where you start (the rework plan's R2). Damage ×3 → ×4. The dash-through hit no longer pays the 0.25 scale against ordinary foes. | Hades' Dash-Strike landing; Dead Cells' Ground Smash. |
+| **Barnacle Boots** (rare) | It gains levels: rupture 60 → 90 → 130 for each foe passed, and the dash also **cuts** each foe for ×1.5 damage. | Elden Ring's blood-loss buildup from a single pass. |
+| **Skid Marks** (common) | Stronger streak: 15 → 24 → 34 per second. | — |
+| **Rewind Rift** (prismatic) | Window 3 → 4 s. The rewind's cut no longer drops to a quarter against ordinary foes (it already doesn't); against a boss it drops to half, not a quarter. | Overwatch's Tracer (Recall). |
+| **Every dash card** | Its level 2 also cuts the dash recharge by 12% (rework plan R2), so stacking dash cards means dashing more. | — |
+
+## 6. Bloodrush revamp (mythic)
+
+The verb stays: **a dash that kills refreshes the dash**. What changes is how long the chain lasts and how loud it is.
+
+**Mechanics** (no damage change: Mathew asked for the feel, not the number):
+- **Window and reach.**
+  - A refreshed dash may be used within 1.6 s (was 1.0).
+  - The snap that bends a dash toward a foe reaches 130 (was 90).
+  - The cut reaches 10 units wider.
+- **Chain length.** A rush dash, meaning one that a kill refreshed, is 35% longer, and the chain allows 4, then 6, then 8 links by level (was a flat 5).
+- **Bosses.** Cutting a boss no longer ends the chain. It refreshes the dash once per chain, so the card is not dead on a boss floor.
+- **Readable aim.** While a refreshed dash is ready, the foe the next dash would bend toward wears a red reticle, so you know where it will go (Katana Zero and Hotline Miami both mark the next target).
+
+**Look** (code-drawn, big enough to see on a phone, with the sprites kept underneath):
+- **The blade line.** A tapered streak along the whole dash, with a white core and a red glow, fading from the tail over 0.3 s. Ghostrunner's and Hades' dash-strike read as one line, and so should this.
+- **Afterimages.** 4 red silhouettes left along the path, fading. These follow Celeste's and Katana Zero's dash ghosts.
+- **The cut.** Each cut foe gets a large red X slash, about 40 px, with sparks. A rush kill holds the frame for 50 ms; the existing kill-freeze rules still cap it.
+- **The refresh.** A red ring bursts out from the diver, and a big chain count (×2, ×3 …) pops above it.
+- **The ready state.** A thick pulsing red ring with a glow, instead of the thin 2 px circle.
+- **Sound.** The cut's pitch rises with each link of the chain.
+
+## 7. Slices
+
+Each slice is tested, passes `verify_build`, and bumps SIM_VERSION.
+
+| Slice | What it builds | Tests |
+| --- | --- | --- |
+| **I1. Kill blasts** | Pocket Boom's shove and numbers; Midas gild, gold shards and their look | The shove pushes survivors outward. A gilded foe is held and takes ×2. A gilded death throws shards. Midas no longer draws a blast ring. |
+| **I2. Dash family** | Fizzy Legs charges; Quake Boots slam at the end; Barnacle levels and cut; Skid and Rift numbers; the L2 recharge cut | Charges hold and recharge one at a time. The slam lands at the end point. The L2 cut applies. |
+| **I3. Bloodrush** | Window, snap, reach, rush length, chain levels, the boss refresh; blade line, afterimages, X cuts, chain count, ready ring, target reticle, rising pitch | Rush length, chain levels, the boss refresh once per chain; the draw smoke test; a review view |
+
+After each slice, the item-power script runs again. **The target:** every changed card's mean tier lands at or above Rage Juice's (≈5.0), and no common lands above Boing Bullets' (6.6). The bounds in `balance.test.js` still hold.
+
+## 8. Measured after I1 and I2 (mean tier at level 2, 50 runs)
+
+| Card | Before | After (kiting bot) | After (bot that aims its dash at a foe) |
+| --- | --- | --- | --- |
+| Midas Apocalypse | 4.94 | 6.46 | — |
+| Pocket Boom | 4.60 | 5.58 | — |
+| Quake Boots | 5.30 | 5.48 | 6.60 |
+| Skid Marks | 5.02 | 5.74 | 5.34 |
+| Rewind Rift | 4.46 | 5.12 | 5.34 |
+| Fizzy Legs | 4.18 | 4.88 | 5.62 |
+| Barnacle Boots | 4.30 | 4.64 | 5.66 |
+| Bloodrush | 5.18 | 5.12 | 5.82 (I3 is next) |
+| Rage Juice (for scale) | 5.04 | 5.58 | 6.10 |
+
+Fizzy Legs and Barnacle Boots were raised a second time: Fizzy's recharge cut is now 10/20/25%, and Barnacle's cut 2.5/3.5/4.5×. The kiting bot never dashes through foes on purpose, so it undervalues them. The aiming bot plays them more like a player would.
+
+## 9. Rage Juice and Battle Scars (I2b, I2c: Mathew's asks of 2026-11-11)
+
+- **Rage Juice** (common). Mathew: "a flat 20% feels like a non-item." Now losing a heart enrages you for 3 s: +20/30/40% damage, fire rate and speed by level, with the fury aura on the diver while it runs. It is a risk card, not a percentage (Risk of Rain 2's Red Whip turned around; Hades' Privileged Status). Measured 5.94 at level 2, against 5.04 as a flat damage card.
+- **Battle Scars** (new rare). Mathew: "taking damage lets you scale crit... play risky and get a reward." Each heart lost this run adds +3% crit and +10% crit damage for good, up to 10 hearts, scaled by the level factor. After Slay the Spire's Rupture (lose HP, gain Strength) and The Binding of Isaac's Bloody Lust. Measured 4.94 at level 2 (Lucky Tooth 4.88).
+- **Immortal Meat Pact** regrows one heart every 2 s (it was every 1 s). Adding a card reshuffles every offer sequence, which pushed the synergy clear rate to 0.361, over the 0.35 bound; the synergy bot almost never picks Battle Scars, so its numbers were not the cause. Pact was the real outlier: 8.14 mean tier, against 6.6 for the next card, because its frenzy refilled the whole bar. With the slower regrow the synergy clear rate is 0.348, inside the bound. **The bound is unchanged.**

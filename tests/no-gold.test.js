@@ -48,7 +48,7 @@ test("Midas Apocalypse keeps its id, name, tier and icon (Loot Goblin and Hoarde
   assert.deepEqual([ma.name, ma.tier, ma.icon], ["Midas Apocalypse", "mythic", "👑"]);
   assert.equal(getAugment("loot-goblin"), undefined);
   assert.equal(getAugment("hoarders-hunger"), undefined);
-  assert.equal(ma.line, "Every kill bursts, +15% damage");
-  assert.deepEqual(ma.hooks[0], { hook: "onKill", effect: "explode", radius: 70, dmgMult: 1.5 });
+  assert.equal(ma.line, "Kills gild nearby foes, +15% damage"); // item pass I1: the gild, not a burst
+  assert.deepEqual(ma.hooks[0], { hook: "onKill", effect: "gild", n: 3, radius: 90, dur: 1.6, mult: 2, shards: 4, shardMult: 1.2 });
   assert.equal(ma.stats.damagePct, 0.15);
 });

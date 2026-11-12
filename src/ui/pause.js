@@ -1,0 +1,115 @@
+// The pause sheet and the resume count (docs/2026-11-11-polish-audit.md P1): a clipboard sheet over the frozen arena with RESUME,
+// the build with each item's real numbers (Vampire Survivors' and Brotato's pause screens), and LEAVE only outside the ranked daily.
+//   showPause(root, { title, items, extras? }, { onResume, onLeave? }) -> { destroy }   items: pause.js buildModel rows
+//   showCount(root) -> { set(n | null), destroy }   the 3-2-1 over the arena
+//   pauseButton(onPause) -> button element (two bars drawn in CSS, no glyph)
+import { ensureLabType, INK, PAPER } from "./lab-type.css.js";
+import { iconEl } from "./lab.js";
+
+const CSS = `
+.ps-wrap{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:#07060FB8;animation:ps-dim .16s ease-out both}
+@keyframes ps-dim{from{opacity:0}}
+.ps-sheet{position:relative;box-sizing:border-box;width:min(340px,calc(100vw - 28px));max-height:calc(100vh - 56px);display:flex;flex-direction:column;
+  background:${PAPER.report};color:#2A2340;box-shadow:3px 6px 0 #07060F99;padding:16px 16px 14px 26px;font-family:'Special Elite',monospace;font-size:13px;line-height:1.35;
+  transform:rotate(-.6deg);animation:ps-in .2s cubic-bezier(.2,1.4,.4,1) both}
+.ps-sheet::before{content:"";position:absolute;left:14px;top:0;bottom:0;border-left:1.5px solid #D8263C66}
+@keyframes ps-in{from{transform:translateY(40px) rotate(2deg);opacity:0}}
+.ps-lbl{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;color:#6B6480;text-transform:uppercase}
+.ps-title{font-family:'Allerta Stencil',monospace;font-size:26px;letter-spacing:.06em;color:${INK.red};border:3px solid ${INK.red};width:fit-content;padding:0 10px;transform:rotate(-4deg);margin:4px 0 10px}
+.ps-items{overflow-y:auto;margin:6px 0 10px;display:flex;flex-direction:column;gap:8px;min-height:0}
+.ps-item{display:flex;gap:10px;align-items:flex-start}
+.ps-ic{flex:none;width:44px;display:flex;justify-content:center}
+.ps-item b{font-family:'Allerta Stencil',monospace;font-weight:400;font-size:13px;letter-spacing:.04em}
+.ps-item small{display:block;font-size:12px;color:#4A4360}
+.ps-row{display:flex;gap:10px;align-items:center}
+.ps-btn{min-height:46px;padding:0 14px;background:transparent;font-family:'Allerta Stencil',monospace;letter-spacing:.08em;cursor:pointer}
+.ps-go{flex:1;border:3px solid ${INK.green};color:${INK.green};font-size:20px}
+.ps-go:active,.ps-alt:active{transform:translate(1px,2px)}
+.ps-alt{border:2px dashed #6B6480;color:#4A4360;font-family:'Special Elite',monospace;font-size:13px;letter-spacing:0}
+.ps-count{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;pointer-events:none;
+  font:400 120px/1 'Allerta Stencil',monospace;color:#F4F1E8;text-shadow:4px 6px 0 #07060F}
+.ps-count span{animation:ps-tick 1s ease-out both}
+@keyframes ps-tick{0%{transform:scale(1.6);opacity:0}15%{transform:scale(1);opacity:1}80%{opacity:1}100%{opacity:.2}}
+.dl-pause-btn{position:absolute;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:999;width:44px;height:44px;padding:0;
+  background:#1A1630D9;border:3px solid #7CF5D0;box-shadow:3px 3px 0 #07060F;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+.dl-pause-btn i{display:block;width:6px;height:18px;background:#9FF5DC}
+.dl-pause-btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #07060F}
+@media (prefers-reduced-motion: reduce){.ps-wrap,.ps-sheet,.ps-count span{animation:none}}`;
+let styled = false;
+function ensureCss() { if (styled) return; styled = true; ensureLabType(); const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+export function pauseButton(onPause) {
+  ensureCss();
+  const b = el("button", "dl-pause-btn");
+  b.setAttribute("aria-label", "Pause");
+  b.append(el("i"), el("i"));
+  b.addEventListener("click", (e) => { e.stopPropagation(); onPause(); });
+  return b;
+}
+
+// extras: [{ label() -> text, onClick }] small buttons under the build (sound and effects; settings once P2 lands).
+export function showPause(root, { title = "", items = [], extras = [], leaveLabel = null } = {}, { onResume, onLeave } = {}) {
+  ensureCss();
+  const wrap = el("div", "ps-wrap");
+  wrap.setAttribute("role", "dialog");
+  wrap.setAttribute("aria-label", "Paused");
+  const sheet = el("div", "ps-sheet");
+  sheet.append(el("div", "ps-lbl", title), el("div", "ps-title", "PAUSED"));
+  const go = el("button", "ps-btn ps-go", "RESUME");
+  go.addEventListener("click", () => onResume?.());
+  sheet.append(go);
+  sheet.append(el("div", "ps-lbl", items.length ? `Items on the subject (${items.length})` : "No items yet"));
+  const list = el("div", "ps-items");
+  list.style.marginTop = "6px";
+  for (const it of items) {
+    const row = el("div", "ps-item");
+    const txt = el("div");
+    txt.append(el("b", "", `${it.name.toUpperCase()} · LV${it.level}`), el("small", "", it.line));
+    const ic = el("div", "ps-ic");
+    ic.append(iconEl(it.id, it.tier, 1));
+    row.append(ic, txt);
+    list.appendChild(row);
+  }
+  sheet.append(list);
+  const row = el("div", "ps-row");
+  for (const x of extras) {
+    const b = el("button", "ps-btn ps-alt", x.label());
+    b.addEventListener("click", () => { x.onClick(); b.textContent = x.label(); });
+    row.append(b);
+  }
+  if (onLeave && leaveLabel) {
+    const leave = el("button", "ps-btn ps-alt", leaveLabel);
+    leave.style.marginLeft = "auto";
+    leave.addEventListener("click", () => onLeave());
+    row.append(leave);
+  }
+  if (row.children.length) sheet.append(row);
+  wrap.append(sheet);
+  root.appendChild(wrap);
+  go.focus?.();
+  return { destroy: () => wrap.remove() };
+}
+
+export function showCount(root) {
+  ensureCss();
+  const box = el("div", "ps-count");
+  box.setAttribute("aria-live", "assertive");
+  root.appendChild(box);
+  let shownN = null;
+  return {
+    set(n) {
+      if (n === shownN) return;
+      shownN = n;
+      box.textContent = "";
+      if (n != null) box.append(el("span", "", String(n)));
+    },
+    destroy: () => box.remove(),
+  };
+}

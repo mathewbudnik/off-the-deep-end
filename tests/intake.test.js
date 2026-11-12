@@ -58,3 +58,89 @@ test("the old intake copy is gone", async () => {
   const src = readFileSync(new URL("../src/ui/intake.js", import.meta.url), "utf8");
   for (const gone of ["NEW SUBJECT INTAKE", "Operating the subject", "consent to release", "ADMITTED", "— Dr. V", "Assigned number"]) assert.ok(!src.includes(gone), gone);
 });
+
+// Polish P7: the living intake. A small DOM with an svg that reports a 252 x 92 box.
+function fakeDom(t) {
+  const prev = Object.getOwnPropertyDescriptor(globalThis, "document");
+  class El {
+    constructor(tag) { this.tagName = tag; this.children = []; this.style = {}; this.className = ""; this.listeners = {}; this.text = ""; this.attrs = {}; }
+    set textContent(v) { this.text = String(v); this.children = []; } get textContent() { return this.text + this.children.map((c) => c.textContent).join(" "); }
+    appendChild(c) { this.children.push(c); return c; }
+    append(...cs) { cs.forEach((c) => this.appendChild(typeof c === "string" ? Object.assign(new El("#text"), { text: c }) : c)); }
+    replaceChildren(...cs) { this.children = cs; } get firstChild() { return this.children[0] ?? null; }
+    remove() {} setAttribute(k, v) { this.attrs[k] = v; } getAttribute(k) { return this.attrs[k]; } removeAttribute(k) { delete this.attrs[k]; }
+    addEventListener(type, fn) { this.listeners[type] = fn; } removeEventListener() {}
+    getBoundingClientRect() { return { left: 0, top: 0, width: 252, height: 92 }; }
+    get classList() { const self = this, list = () => self.className.split(" ").filter(Boolean); return { add: (c) => { if (!list().includes(c)) self.className = [...list(), c].join(" "); }, remove: (c) => { self.className = list().filter((x) => x !== c).join(" "); }, toggle() {}, contains: (c) => list().includes(c) }; }
+  }
+  globalThis.document = { head: new El("head"), getElementById: () => null, createElement: (x) => new El(x), createElementNS: (_n, x) => new El(x) };
+  t.after(() => { if (prev) Object.defineProperty(globalThis, "document", prev); else delete globalThis.document; });
+  const all = (el) => [el, ...el.children.flatMap((c) => all(c))];
+  return { El, all };
+}
+async function intake(t, opts = {}, h = {}) {
+  const { El, all } = fakeDom(t);
+  const mod = await import("../src/ui/intake.js");
+  const root = new El("main");
+  const view = mod.showIntake(root, { date: "11 NOV", ...opts }, h);
+  t.after(() => view.destroy());
+  const find = (pred) => all(root).find(pred);
+  const svg = find((e) => e.tagName === "svg");
+  const sign = () => { svg.listeners.pointerdown({ clientX: 10, clientY: 60 }); for (const [x, y] of [[60, 20], [110, 70], [160, 30], [200, 60]]) svg.listeners.pointermove({ clientX: x, clientY: y }); svg.listeners.pointerup(); };
+  const rows = all(root).filter((e) => e.className === "in-trow");
+  const checked = () => rows.map((r) => r.children[0].children.length > 0);
+  const tickAll = () => rows.forEach((r) => r.listeners.click());
+  return { ...mod, root, all, find, svg, sign, rows, checked, tickAll, enter: find((e) => e.className === "in-enter") };
+}
+
+test("each box is ticked by hand with a pop and a sound; the pad and BEGIN DIVE wait for all three", async (t) => {
+  let ticked = 0;
+  const f = await intake(t, {}, { onTick: () => ticked++ });
+  assert.equal(f.rows.length, 3);
+  assert.deepEqual(f.checked(), [false, false, false], "nothing ticks itself");
+  assert.ok(f.find((e) => /\bin-slide\b/.test(e.className)), "the form slides out of the tray");
+  f.sign();
+  assert.equal(f.enter.style.visibility, "hidden", "the pad is locked until every box is ticked");
+  f.rows[0].listeners.click();
+  assert.ok(f.rows[0].children[0].children[0].className.includes("in-pop"), "the tick pops in");
+  f.rows[0].listeners.click(); f.rows[0].listeners.click(); // untick, tick again
+  f.rows[1].listeners.click(); f.rows[2].listeners.click();
+  assert.equal(ticked, 4, "a sound for each tick, none for an untick");
+  assert.deepEqual(f.checked(), [true, true, true]);
+  f.sign();
+  assert.equal(f.enter.style.visibility, "visible");
+});
+
+test("the flag points at the pad once it opens and peels off when signed; BEGIN DIVE tears the copy off before onDone", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let done = null;
+  const f = await intake(t, {}, { onDone: (s) => { done = s; } });
+  const flag = f.find((e) => e.text === "SIGN HERE");
+  assert.equal(flag.style.display, "none", "no flag over a locked pad");
+  f.tickAll();
+  assert.equal(flag.style.display, "flex");
+  f.sign();
+  assert.ok(flag.classList.contains("in-peel"));
+  f.find((e) => e.className === "in-clear").listeners.click();
+  assert.ok(!flag.classList.contains("in-peel"), "CLEAR brings it back");
+  f.sign();
+  f.enter.listeners.click();
+  assert.ok(f.find((e) => /\bin-form\b/.test(e.className)).classList.contains("in-tear"));
+  assert.equal(done, null, "the copy is still falling");
+  f.enter.listeners.click();
+  t.mock.timers.tick(f.TEAR_MS);
+  assert.ok(isSigned(done));
+});
+
+test("read-only (how to?) and reduced motion: no animation", async (t) => {
+  for (const opts of [{ readOnly: true, signature: [[[10, 60], [60, 20], [110, 70], [160, 30]]] }, { reduced: true }]) {
+    let done = 0, back = 0;
+    const f = await intake(t, opts, { onDone: () => done++, onBack: () => back++ });
+    if (opts.reduced) { f.tickAll(); f.sign(); }
+    const cls = new Set(f.all(f.root).flatMap((e) => e.className.split(" ")));
+    for (const k of f.INTAKE_MOTION) assert.ok(!cls.has(k), `${k} with ${JSON.stringify(Object.keys(opts))}`);
+    assert.equal(f.enter.style.visibility, "visible");
+    f.enter.listeners.click();
+    if (opts.reduced) assert.equal(done, 1, "no tear: straight in"); else assert.equal(back, 1);
+  }
+});

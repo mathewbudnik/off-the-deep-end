@@ -69,7 +69,7 @@ test('the floor time counts main floors and endless floors', () => {
 });
 
 test('a run with fast endless bosses passes', () => {
-  const r = simulateRun('2026-10-24', 'firstCard', 1);
+  const r = simulateRun('2026-10-21', 'firstCard', 3); // R1 item merge: was 2026-10-24 firstCard 1, which no longer gets past endless tier 16
   assert.ok(r.endlessTier > 16, `reached ${r.endlessTier}`);
   assert.deepEqual(checkRun(runOf(resultOf(r), r.session + r.endlessT + 60), NOW), { ok: true });
 });
@@ -93,6 +93,19 @@ test('15 augments at level 3 with 6 picks is rejected', () => {
   r.stats.levels = Object.fromEntries(r.build.map((id) => [id, 3]));
   r.path = r.build.slice(0, 6).map((id) => ({ source: 'reel', offers: [id], pick: id }));
   assert.deepEqual(checkRun(runOf(r, 120), NOW), { ok: false, reason: 'too_many_levels' });
+});
+
+test('a reel pick may carry 2 levels (rarity is power), a pod pick only 1', () => {
+  const run = (source) => {
+    const r = honest();
+    r.build = ids.slice(0, 4);
+    r.stats.levels = Object.fromEntries(r.build.map((id, i) => [id, i < 3 ? 3 : 2])); // 11 levels
+    r.path = r.build.slice(0, 1).map((id) => ({ source: 'draft', offers: [id], pick: id }))
+      .concat(ids.slice(4, 9).map((id) => ({ source, offers: [id], pick: id }))); // 1 draft + 5 picks
+    return checkRun(runOf(r, 120), NOW);
+  };
+  assert.deepEqual(run('reel'), { ok: true }); // 1 + 5 x 2 + 1 = 12 >= 11
+  assert.deepEqual(run('pod'), { ok: false, reason: 'too_many_levels' }); // 1 + 5 + 1 = 7 < 11
 });
 
 test('a run on another sim version than the day row passes the cheap checks (the verifier replays it on its own version)', () => {

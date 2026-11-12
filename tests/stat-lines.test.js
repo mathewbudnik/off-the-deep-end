@@ -36,13 +36,17 @@ test("the numbers are the ones combat uses", () => {
 });
 
 test("an element item states what its element does to boss layers, as a number", () => {
-  assert.match(text("daisy-zapper"), /Nanites: x1\.5 damage to Barrier layers/);
-  assert.match(text("toxic-drool"), /Radiation: x1\.5 damage to Plating layers/);
+  assert.match(text("daisy-zapper"), /Barrier x1→x2 at 1→4 Nanites/);
+  assert.match(text("daisy-zapper"), /Nanite hits arc 15% to a 2nd foe/);
+  assert.match(text("toxic-drool"), /Plating x1→x2 at 1→4 Radiation/);
+  assert.match(text("toxic-drool"), /Radiation hits add 4 toxin/);
   assert.doesNotMatch(text("rage-juice"), /layers/, "kinetic items have no layer line");
 });
 
 test("before the player has met a boss, the layer line is left out and the rest stays", () => {
   const lines = statLines("daisy-zapper", 1, { layers: false });
-  assert.ok(!lines.some((l) => /layers/.test(l)));
-  assert.deepEqual(lines, statLines("daisy-zapper", 1).filter((l) => !/layers/.test(l)));
+  const layerLine = (l) => /^Barrier x/.test(l); // the commitment-curve line names the layer it counters
+  assert.ok(!lines.some(layerLine));
+  assert.deepEqual(lines, statLines("daisy-zapper", 1).filter((l) => !layerLine(l)));
+  assert.ok(lines.some((l) => /Nanite hits arc/.test(l)), "the element's own mark is always shown");
 });

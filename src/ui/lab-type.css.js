@@ -11,6 +11,7 @@ const FACES = [
   ["Gochi Hand", "gochi-hand", 400, "hand"], // handwriting
   ["IBM Plex Mono", "ibm-plex-mono-500", 500, "form"], // printed form labels
 ];
+export const FONT_FAMILIES = FACES.map(([fam]) => fam); // the credits page lists each with its licence
 export const FONT_STACK = Object.fromEntries(FACES.map(([fam, , , cls]) => [cls, `"${fam}", monospace`]));
 
 export const LAB_FONTS_CSS = FACES.map(([fam, file, wt]) =>

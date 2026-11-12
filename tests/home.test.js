@@ -77,3 +77,13 @@ test("the dive console names the job", async () => {
   const src = String(showHome);
   assert.ok(src.includes("> JOB: BRING BACK DR. VEY") || src.includes("JOB_LINE"));
 });
+
+test("buildLine: the commit and its local time, or nothing without a build", async () => {
+  const { buildLine } = await import("../src/ui/home.js");
+  assert.equal(buildLine(null), null);
+  assert.equal(buildLine({}), null);
+  assert.equal(buildLine({ hash: "1849e98" }), "BUILD 1849e98");
+  const t = new Date(2026, 10, 10, 21, 5);
+  assert.equal(buildLine({ hash: "1849e98", time: t.toISOString() }), "BUILD 1849e98 · 10 NOV 21:05");
+  assert.equal(buildLine({ hash: "1849e98", time: "junk" }), "BUILD 1849e98");
+});

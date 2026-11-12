@@ -3,20 +3,21 @@
 // The hero is drawn by hero.js (layered suit, or a mint circle without art);
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
 import { ARENA, SHIELD_ID, SHIELD_REGROW, FRENZY_COLOUR, RECALL_TIME, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS, bossStrain, BOSS_STRAFE } from "../world.js";
-import { lowHeartActive, baseStats, getAugment } from "../augments.js";
+import { lowHeartActive, rageActive, baseStats, getAugment } from "../augments.js";
 import { TENTACLE, AMALGAM, amalgamTune, bloomRect } from "../tentacles.js";
 import { WARDEN, wardenTune } from "../warden.js";
 import { LENS, lensTune } from "../lens.js";
 import { ENDLESS_MOVES, endlessTune } from "../endless_boss_attacks.js";
 import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER, BUILD_END, BOSS_AT, phaseAt } from "../waves.js";
 import { formatTime } from "../ui/lab.js";
-import { CHALLENGE_DEFS, EVENT_MAX } from "../challenges.js";
+import { CHALLENGE_DEFS, EVENT_MAX, CANISTER_FADE } from "../challenges.js";
 import { POD, podPos, BREACH_WARN, ARRIVE_SECONDS } from "../pods.js";
 import { GRATE } from "../grates.js";
 import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
+import { LAYERS, counterElement } from "../elements.js";
 import { STATUS_KINDS, meterFrac } from "../status.js";
 import { buildElements, HOLE_CORE, RIFT_COLOUR, RUSH_COLOUR, ORBITER_R, ORBIT_COLOUR, steadyShot } from "../combat.js";
-import { drawLoop, vortexStage } from "./mythic-fx.js";
+import { drawLoop, vortexLook } from "./mythic-fx.js";
 import { PROP_DEFS } from "../props.js";
 import { BOSS_LAYERS, ALL_BOSS_LAYERS, EPITHETS, bossForDay } from "../bosses.js";
 import { STRAIN_NAMES } from "../ui/result.js";
@@ -141,7 +142,7 @@ export function drawEffects(ctx, world) {
       ctx.restore();
 
       // 2. High-Tech Holographic Diver (Full 1.0x Scale Spartan Diver, not miniature 0.5x!)
-      const spriteToUse = getSheet("hero/hero_s0_idle_80") ? "hero/hero_s0_idle_80" : (getSheet("hero/hero_s0_idle") ? "hero/hero_s0_idle" : null);
+      const spriteToUse = getSheet("hero/diver_e_idle")?.approved ? "hero/diver_e_idle" : getSheet("hero/hero_s0_idle_80") ?"hero/hero_s0_idle_80" : (getSheet("hero/hero_s0_idle") ? "hero/hero_s0_idle" : null);
       
       ctx.save();
       const glitch = Math.sin(world.t * 22 + (fx.cloneId || 0)) > 0.95 ? (Math.sin(world.t * 70) * 3) : 0;
@@ -183,7 +184,8 @@ export function drawEffects(ctx, world) {
     } else if (fx.kind === "blackHole") {
       const shHole = getSheet("world/fx_black_hole") ?? getSheet("vfx/fx_black_hole");
       const r = fx.radius || 40;
-      if (fx.coreMult && drawLoop(ctx, vortexStage(r), fx.x, fx.y, world.t, { scale: 2 })) { // Burps' gut vortex stages (art brief §3.1)
+      const look = fx.coreMult ? vortexLook(r) : null; // Burps' gut vortex stages (art brief §3.1), at the hole's real radius
+      if (look && drawLoop(ctx, look.sheet, fx.x, fx.y, world.t, { scale: look.scale, alpha: look.alpha })) {
       } else if (shHole) {
         const scale = Math.max(0.6, (r * 2) / ((shHole.frameW || 64) * SPRITE_K)); // the swirl spans the hole's real radius (it was drawn at half)
         const name = getSheet("world/fx_black_hole") ? "world/fx_black_hole" : "vfx/fx_black_hole";
@@ -393,9 +395,11 @@ function drawMarkers(ctx, world) {
     if (c.type === "collector") {
       ctx.fillStyle = PALETTE.hope.pink;
       const cs = getSheet("hope/canister");
+      const lifeFrac = Math.max(0, c.fadeT / (CANISTER_FADE || 15));
       c.canisters.forEach((q, i) => {
         if (q.taken) return;
-        ctx.globalAlpha = c.fadeT < 3 && Math.floor(world.t * 6) % 2 ? 0.25 : 1;
+        drawCanisterBeacon(ctx, q.x, q.y, world.t, lifeFrac);
+        ctx.globalAlpha = c.fadeT < 3 && Math.floor(world.t * 8) % 2 ? 0.25 : 1;
         if (cs && drawSprite(ctx, "hope/canister", frameAt(cs, world.t + i * 0.37), q.x, q.y)) return; // offset so they don't glow in step
         ctx.beginPath(); ctx.roundRect(q.x - 4, q.y - 6, 8, 12, 2); ctx.fill();
       });
@@ -505,17 +509,20 @@ function zoneFrame(world, c, sh) {
 // rising shimmer; wake: a fading cold streak where it swam.
 function drawPassiveZone(ctx, world, fx) {
   if (fx.kind === "aura") { // art hook fx/scald_aura: 96 px authored at 2x, scaled so its ring sits on the real radius
-    const as = getSheet("fx/scald_aura"), sprite = as && drawSprite(ctx, "fx/scald_aura", frameAt(as, world.t), fx.x, fx.y, { scale: fx.radius / (as.frameW * SPRITE_K / 2) });
+    const as = getSheet("fx/fx_scald_aura") || getSheet("fx/scald_aura");
+    const auraName = getSheet("fx/fx_scald_aura") ? "fx/fx_scald_aura" : "fx/scald_aura";
+    const sprite = as && drawSprite(ctx, auraName, frameAt(as, world.t), fx.x, fx.y, { scale: fx.radius / (as.frameW * SPRITE_K / 2) });
     ctx.save(); ctx.setLineDash([6, 5]); ctx.lineDashOffset = -world.t * 24;
     ctx.globalAlpha = 0.14; ctx.fillStyle = fx.colour; circle(ctx, fx.x, fx.y, fx.radius); if (!sprite) ctx.fill();
     ctx.globalAlpha = 0.7; ctx.strokeStyle = fx.colour; ctx.lineWidth = 2; ctx.stroke();
     ctx.restore();
     return;
   }
-  const k = Math.max(0, fx.life / (fx.maxLife || 1)), ws = getSheet("fx/slip_wake");
+  const k = Math.max(0, fx.life / (fx.maxLife || 1)), ws = getSheet("fx/fx_slip_wake") || getSheet("fx/slip_wake");
   if (ws) { // art hook fx/slip_wake: its frames run once over the patch's life, bright to broken
+    const wakeName = getSheet("fx/fx_slip_wake") ? "fx/fx_slip_wake" : "fx/slip_wake";
     const f = Math.min(ws.frames - 1, Math.floor((1 - k) * ws.frames));
-    if (drawSprite(ctx, "fx/slip_wake", f, fx.x, fx.y, { scale: (fx.radius * 2) / (ws.frameW * SPRITE_K), alpha: 0.5 + 0.5 * k })) { ctx.globalAlpha = 1; return; }
+    if (drawSprite(ctx, wakeName, f, fx.x, fx.y, { scale: (fx.radius * 2) / (ws.frameW * SPRITE_K), alpha: 0.5 + 0.5 * k })) { ctx.globalAlpha = 1; return; }
   }
   ctx.globalAlpha = 0.45 * k; ctx.fillStyle = fx.colour; circle(ctx, fx.x, fx.y, fx.radius * (0.6 + 0.4 * k)); ctx.fill();
   ctx.globalAlpha = 1;
@@ -523,23 +530,41 @@ function drawPassiveZone(ctx, world, fx) {
 
 // Barnacle Orbit's barnacles and Deadeye Stance's lock ring, drawn over the floor and under the diver.
 function drawPassives(ctx, world) {
-  const os = getSheet("fx/barnacle_orbiter"), hs = getSheet("fx/barnacle_hit");
+  const os = getSheet("fx/fx_barnacle_orbit") || getSheet("fx/barnacle_orbiter"), hs = getSheet("fx/barnacle_hit");
   if (hs) for (const e of world.enemies) { // a shell-chip burst on each foe a barnacle just struck
     const age = world.t - (e.orbitHitT ?? -Infinity);
     if (age >= 0 && age < hs.frames / hs.fps) drawSprite(ctx, "fx/barnacle_hit", frameAt(hs, age), e.x, e.y);
   }
   for (const o of world.orbiters ?? []) {
     ctx.globalAlpha = 1;
-    if (os && drawSprite(ctx, "fx/barnacle_orbiter", frameAt(os, world.t), o.x, o.y, { scale: (ORBITER_R * 2.4) / (os.frameW * SPRITE_K) })) continue;
+    const orbName = getSheet("fx/fx_barnacle_orbit") ? "fx/fx_barnacle_orbit" : "fx/barnacle_orbiter";
+    if (os && drawSprite(ctx, orbName, frameAt(os, world.t), o.x, o.y, { scale: (ORBITER_R * 2.4) / (os.frameW * SPRITE_K) })) continue;
     ctx.fillStyle = PALETTE.ink; circle(ctx, o.x, o.y, ORBITER_R + 1.5); ctx.fill();
     ctx.fillStyle = ORBIT_COLOUR; circle(ctx, o.x, o.y, ORBITER_R); ctx.fill();
     ctx.fillStyle = PALETTE.flash; circle(ctx, o.x - 2.5, o.y - 2.5, 2.2); ctx.fill();
   }
   const p = world.player;
-  const dr = getSheet("vfx/deadeye_ready");
-  if (p && p.hp > 0 && steadyShot(world) && !(dr && drawSprite(ctx, "vfx/deadeye_ready", frameAt(dr, world.t), p.x, p.y))) { // the stance is up: a tight white ring that pulses, so stopping reads as arming
+  const dr = getSheet("fx/fx_deadeye_reticle") || getSheet("vfx/deadeye_ready");
+  const reticleName = getSheet("fx/fx_deadeye_reticle") ? "fx/fx_deadeye_reticle" : "vfx/deadeye_ready";
+  if (p && p.hp > 0 && steadyShot(world) && !(dr && drawSprite(ctx, reticleName, frameAt(dr, world.t), p.x, p.y))) { // the stance is up: a tight white ring that pulses, so stopping reads as arming
     ctx.globalAlpha = 0.6 + 0.3 * Math.sin(world.t * 14); ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 2;
     circle(ctx, p.x, p.y, 16); ctx.stroke();
+  }
+  if (p && p.hp > 0 && world.owned?.has("bloodlust-meter")) {
+    const shAura = getSheet("fx/fx_bloodlust_aura");
+    if (shAura) {
+      const kills = world.killCount || 0;
+      const frac = Math.min(1, kills / 50);
+      if (frac > 0.15) {
+        drawSprite(ctx, "fx/fx_bloodlust_aura", frameAt(shAura, world.t), p.x, p.y, { scale: 0.9 + 0.3 * frac, alpha: 0.4 + 0.5 * frac });
+      }
+    }
+  }
+  if (p && p.hp > 0 && world.owned?.has("glass-cannon-heart") && p.hp >= (p.maxHp ?? 5)) {
+    const shGlass = getSheet("fx/fx_glass_shimmer");
+    if (shGlass) {
+      drawSprite(ctx, "fx/fx_glass_shimmer", frameAt(shGlass, world.t), p.x, p.y, { scale: 1.0, alpha: 0.85 });
+    }
   }
   ctx.globalAlpha = 1;
 }
@@ -548,14 +573,29 @@ function drawPassives(ctx, world) {
 // ring rippling out along the floor, drawn under the pod so the sprite stays on top.
 const BEACON = { height: 90, width: 14, ripple: 1.1, reach: 46 };
 function drawPodBeacon(ctx, x, y, t) {
-  const g = ctx.createLinearGradient(x, y, x, y - BEACON.height);
-  g.addColorStop(0, PALETTE.pod.main); g.addColorStop(1, PALETTE.pod.main + "00");
-  ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 6); ctx.fillStyle = g;
+  const g = typeof ctx.createLinearGradient === "function" ? ctx.createLinearGradient(x, y, x, y - BEACON.height) : null;
+  if (g?.addColorStop) { g.addColorStop(0, PALETTE.pod.main); g.addColorStop(1, PALETTE.pod.main + "00"); }
+  ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 6); ctx.fillStyle = g || PALETTE.pod.main;
   ctx.fillRect(x - BEACON.width / 2, y - BEACON.height, BEACON.width, BEACON.height);
   const u = (t % BEACON.ripple) / BEACON.ripple;
   ctx.globalAlpha = 0.8 * (1 - u); ctx.strokeStyle = PALETTE.pod.main; ctx.lineWidth = 3;
   circle(ctx, x, y, POD.radius + u * (BEACON.reach - POD.radius)); ctx.stroke();
   ctx.globalAlpha = 1;
+}
+
+const CANISTER_BEACON = { height: 75, width: 12, ripple: 1.0, reach: 36 };
+function drawCanisterBeacon(ctx, x, y, t, lifeFrac = 1) {
+  const g = typeof ctx.createLinearGradient === "function" ? ctx.createLinearGradient(x, y, x, y - CANISTER_BEACON.height) : null;
+  if (g?.addColorStop) { g.addColorStop(0, PALETTE.pod.main); g.addColorStop(1, PALETTE.pod.main + "00"); }
+  ctx.save();
+  ctx.globalAlpha = 0.38 + 0.16 * Math.sin(t * 8); ctx.fillStyle = g || PALETTE.pod.main;
+  ctx.fillRect(x - CANISTER_BEACON.width / 2, y - CANISTER_BEACON.height, CANISTER_BEACON.width, CANISTER_BEACON.height);
+  const u = (t % CANISTER_BEACON.ripple) / CANISTER_BEACON.ripple;
+  ctx.globalAlpha = 0.8 * (1 - u); ctx.strokeStyle = PALETTE.pod.main; ctx.lineWidth = 2.5;
+  circle(ctx, x, y, 6 + u * (CANISTER_BEACON.reach - 6)); ctx.stroke();
+  ctx.globalAlpha = 0.95; ctx.strokeStyle = PALETTE.pod.main; ctx.lineWidth = 2.5; ctx.beginPath();
+  ctx.arc(x, y, 14, -Math.PI / 2, -Math.PI / 2 + Math.max(0, lifeFrac) * Math.PI * 2); ctx.stroke();
+  ctx.restore();
 }
 
 const HOLE = [[-22, 0], [-16, 14], [-9, 6], [-3, 18], [4, 8], [11, 16], [16, 5], [22, 0]]; // [across, depth into the arena]
@@ -838,14 +878,66 @@ export function drawMeters(ctx, e) {
   }
 }
 
-// Each boss layer's colour: the boss bar segments and the specimen rings.
-export const LAYER_COLOURS = {
-  plating: PALETTE.element.radiation, // green corrosion weakness
-  barrier: PALETTE.element.nanites,   // purple nanites weakness
-  flesh: PALETTE.siren,               // siren red fire/plasma weakness
-  swarm: PALETTE.element.cryo,        // cryo blue shield/gravity weakness
-};
+// Each boss layer wears the colour of the element that breaks it (the one rule of the boss puzzle, design 2026-11-09 S1):
+// the boss bar segments, the specimen rings, the briefing tiles and the break title. Item cards show the same colour as a pip.
+export const LAYER_COLOURS = Object.fromEntries(Object.values(LAYERS).map((layer) => [layer, ELEMENT_COLOUR[counterElement(layer)]]));
 export const SPECIMEN_RING = 4; // units outside the hurtbox
+
+// Damage over time you can see (Mathew 2026-11-09): every status wears its own shape on top of the body tint, so a burning,
+// poisoned or frozen foe reads at a glance and each one can show at once. Burn: three flickering flame tongues off its top.
+// Toxin: green bubbles rising off it and a drip below. Slow: four frost shards round it. Code-drawn, ink-outlined, from world.t.
+const FLAME = { tongues: 3, rise: 2.2 }, BUBBLES = 3, FROST = 4;
+export function drawStatusMarks(ctx, world, e, r) {
+  const st = e.status;
+  if (!st || e.dead || !(r > 0)) return;
+  const t = world.t || 0, seed = ((e.id ?? 0) * 1.7) % 1;
+  ctx.save();
+  ctx.lineWidth = 1; ctx.strokeStyle = PALETTE.ink; ctx.globalAlpha = 1;
+  if (st.burn) {
+    const shBurn = getSheet("fx/fx_status_burn");
+    if (!(shBurn && drawSprite(ctx, "fx/fx_status_burn", frameAt(shBurn, t + seed), e.x, e.y - r * 0.4, { scale: Math.max(0.7, r / 16) }))) {
+      for (let i = 0; i < FLAME.tongues; i++) {
+        const x = e.x + (i - 1) * r * 0.5, base = e.y - r * 0.35;
+        const h = r * (0.75 + 0.35 * Math.sin(t * 17 + i * 2.1 + seed * 6)) * (i === 1 ? 1.3 : 1), w = r * 0.3;
+        const lean = Math.sin(t * 9 + i + seed * 4) * w * 0.5;
+        ctx.fillStyle = PALETTE.element.plasma;
+        ctx.beginPath(); ctx.moveTo(x - w, base); ctx.quadraticCurveTo(x - w, base - h * 0.6, x + lean, base - h); ctx.quadraticCurveTo(x + w, base - h * 0.6, x + w, base); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = PALETTE.crit;
+        ctx.beginPath(); ctx.moveTo(x - w * 0.45, base); ctx.quadraticCurveTo(x - w * 0.4, base - h * 0.4, x + lean * 0.6, base - h * 0.6); ctx.quadraticCurveTo(x + w * 0.4, base - h * 0.4, x + w * 0.45, base); ctx.closePath(); ctx.fill();
+      }
+    }
+  }
+  if (st.toxin) {
+    ctx.fillStyle = PALETTE.status.toxin;
+    for (let i = 0; i < BUBBLES; i++) {
+      const ph = (t * 1.1 + i / BUBBLES + seed) % 1, x = e.x + Math.sin(i * 2.4 + seed * 9) * r * 0.6, y = e.y - r * 0.2 - ph * r * 1.6;
+      ctx.globalAlpha = 1 - ph * 0.7; circle(ctx, x, y, 1.4 + ph * 1.6); ctx.fill(); ctx.stroke();
+    }
+    const dp = (t * 1.6 + seed) % 1;
+    ctx.globalAlpha = 1 - dp; circle(ctx, e.x + r * 0.3, e.y + r * 0.6 + dp * 6, 1.6); ctx.fill(); ctx.stroke();
+  }
+  if (st.slow) {
+    const shFreeze = getSheet("fx/fx_status_freeze");
+    if (!(shFreeze && drawSprite(ctx, "fx/fx_status_freeze", frameAt(shFreeze, t + seed), e.x, e.y, { scale: Math.max(0.7, r / 16) }))) {
+      ctx.globalAlpha = 0.95; ctx.fillStyle = PALETTE.element.cryo;
+      for (let i = 0; i < FROST; i++) {
+        const a = (i / FROST) * Math.PI * 2 + Math.PI / 4 + Math.sin(t * 1.5 + seed) * 0.1, d = r + 2, s = 2.6;
+        const x = e.x + Math.cos(a) * d, y = e.y + Math.sin(a) * d;
+        ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s * 0.6, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s * 0.6, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+    }
+  }
+  if (e.meters?.rupture?.v > 0) {
+    const shRup = getSheet("fx/fx_status_rupture");
+    if (shRup) {
+      const frac = Math.min(1, e.meters.rupture.v / (e.meters.rupture.need || 100));
+      if (frac > 0) { // from the first hook in (2026-11-09: barnacle rupture has to read as it builds)
+        drawSprite(ctx, "fx/fx_status_rupture", frameAt(shRup, t * 2 + seed), e.x, e.y, { scale: Math.max(0.6, r / 16), alpha: 0.4 + 0.6 * frac });
+      }
+    }
+  }
+  ctx.restore();
+}
 
 export function drawEnemy(ctx, world, e) {
   const def = ENEMY_TYPES[e.type];
@@ -960,6 +1052,8 @@ export function drawEnemy(ctx, world, e) {
   } else if (flash) {
     const flashAlpha = Math.max(0.12, 0.55 * (1 - age / FLASH_SECONDS));
     whiten(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, a.flip, 1, 1, scale, flashAlpha);
+  } else if (e.status?.gild && world.t < e.status.gild.until) { // Midas Apocalypse: a gold statue, held still (item pass I1)
+    drawTinted(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, { flip: a.flip, scale, colour: PALETTE.gild, alpha: 0.7 + 0.1 * Math.sin(world.t * 10) });
   } else if (e.status?.toxin) { // poisoned: a slow green pulse on the body itself, no bar (cached silhouette, cheap)
     drawTinted(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, { flip: a.flip, scale, colour: PALETTE.status.toxin, alpha: 0.2 + 0.15 * Math.sin(world.t * 6) });
   } else if (e.status?.burn) { // burning: a fast plasma-orange flicker on the body (item design §4.3 system 2: no extra sprites)
@@ -970,6 +1064,7 @@ export function drawEnemy(ctx, world, e) {
     drawTinted(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, { flip: a.flip, scale, colour: def.colour, alpha: BORROWED_TINT });
   }
   ctx.restore();
+  drawStatusMarks(ctx, world, e, e.type === "boss" ? BOSS_BODY * 0.35 : e.radius * scale);
   if (e.specimen) {
     const shieldSheet = getSheet(`vfx/shield_${e.specimen}`);
     if (shieldSheet) {
@@ -1211,7 +1306,8 @@ export function cueText(world) {
   if (cue.kind !== "floor") return null;
   const big = world.tier >= FINAL_TIER ? "BOSS" : `DEPTH ${world.tier}`;
   const third = Math.min(2, Math.max(0, Math.floor(((cue.total - cue.left) / cue.total) * 3)));
-  return { big, small: String(3 - third) };
+  const spec = world.challenges?.[world.tier - 1]?.[0]; // the floor's event names the floor (design 2026-11-09 S4)
+  return { big, small: String(3 - third), ...(spec && CHALLENGE_DEFS[spec.type] ? { event: CHALLENGE_DEFS[spec.type].label, eventType: spec.type } : {}) };
 }
 
 // A stamp that scales in over its first third and fades out; age/life in seconds.
@@ -1279,13 +1375,13 @@ function drawCueCard(ctx, world, view) {
       // Depth vibration & station pressure shudder on deeper tiers
       const rumble = world.tier >= 3 ? Math.sin(world.t * 38) * ((world.tier - 2) * 0.75) : 0;
       
-      // 1. Destination Sector Header Bar
+      // 1. Destination Sector Header: the sector on one line, its depth under it, each shrunk to the card's width
       ctx.save();
-      ctx.font = font(13);
-      ctx.textAlign = "left"; ctx.textBaseline = "middle";
-      outlined(ctx, `DESCENDING: ${sec.name}`, cardX, cardY - 24, PALETTE.loot.rare, 13);
-      ctx.textAlign = "right";
-      outlined(ctx, sec.depth, cardX + cardW, cardY - 24, sec.col, 13);
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      const fitPx = (text, px) => { ctx.font = font(px); while (px > 8 && ctx.measureText(text).width > cardW + 8) ctx.font = font(--px); return px; };
+      const head = `DESCENDING: ${sec.name}`, headPx = fitPx(head, 13);
+      outlined(ctx, head, HUD_W / 2, cardY - 30, PALETTE.loot.rare, headPx);
+      outlined(ctx, sec.depth, HUD_W / 2, cardY - 14, sec.col, fitPx(sec.depth, 13));
       ctx.restore();
 
       // 2. Heavy Industrial Monitor Frame
@@ -1408,10 +1504,11 @@ function drawCueCard(ctx, world, view) {
 
       const statusA = (world.tier >= 3 && Math.sin(world.t * 8) > 0) ? 0.6 : 1.0;
       ctx.save();
-      ctx.font = font(11);
+      let statusPx = 11; ctx.font = font(statusPx);
+      while (statusPx > 7 && ctx.measureText(sec.status).width > cardW) ctx.font = font(--statusPx); // the longest status fits inside the footer bar
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.globalAlpha = statusA;
-      outlined(ctx, sec.status, cardX + cardW / 2 + rumble, cardY + cardH + 19, sec.col, 11);
+      outlined(ctx, sec.status, cardX + cardW / 2 + rumble, cardY + cardH + 19, sec.col, statusPx);
       ctx.restore();
 
       ctx.restore(); // end card
@@ -1427,6 +1524,10 @@ function drawCueCard(ctx, world, view) {
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.font = font(48); outlined(ctx, text.big, HUD_W / 2, HUD_H * 0.3, PALETTE.crit, 48);
   if (!boss) { ctx.font = font(64); outlined(ctx, text.small, HUD_W / 2, HUD_H * 0.42, PALETTE.crit, 64); }
+  if (!boss && text.event) { // this floor's event, under the count: the floor is themed from its first second
+    eventIcon(ctx, text.eventType, HUD_W / 2, HUD_H * 0.6, 28); // below the diver, who stands at screen centre
+    ctx.font = font(18); outlined(ctx, `THIS DEPTH: ${text.event}`, HUD_W / 2, HUD_H * 0.6 + 26, GOLD, 18);
+  }
   // Floors 1-5 show no portrait (the briefing keeps the boss secret). The boss floor reveals it in full,
   // above the title (its feet at CUE_PORTRAIT_Y) so it never covers the diver at screen centre.
   const sheet = boss && getSheet(name);
@@ -1534,11 +1635,25 @@ function drawAmalgam(ctx, world, layer) {
     } else if (a.phase === "sweep") { // the half-disc it will sweep, then the arm crossing it
       const from = a.facing - Math.PI / 2, k = (a.t - K.sweepTell) / K.sweepTime;
       ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, K.sweepLen, from, from + Math.PI); ctx.closePath();
-      ctx.globalAlpha = k < 0 ? 0.08 + 0.15 * (a.t / K.sweepTell) : 0.12; ctx.fill();
-      ctx.setLineDash(k < 0 ? [6, 5] : []); ctx.globalAlpha = 0.7; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+      ctx.globalAlpha = k < 0 ? 0.12 + 0.18 * (a.t / K.sweepTell) : 0.12; ctx.fill();
+      ctx.setLineDash(k < 0 ? [6, 5] : []); ctx.globalAlpha = 0.85; ctx.lineWidth = 2.5; ctx.stroke(); ctx.setLineDash([]);
+      if (k < 0) {
+        ctx.setLineDash([4, 6]); ctx.lineWidth = 1.5; ctx.globalAlpha = 0.35;
+        for (const dist of [K.sweepLen * 0.33, K.sweepLen * 0.66]) {
+          ctx.beginPath(); ctx.arc(e.x, e.y, dist, from, from + Math.PI); ctx.stroke();
+        }
+        ctx.setLineDash([]);
+      }
       const arm = from + Math.max(0, Math.min(1, k)) * Math.PI; // the arm: where it starts during the tell, then turning
       const sweepArmSheet = getSheet("boss/amalgam_sweep_arm");
       if (sweepArmSheet && k >= 0) {
+        const wakeFrom = Math.max(from, arm - 0.75);
+        if (arm > wakeFrom) {
+          ctx.beginPath(); ctx.arc(e.x, e.y, K.sweepLen * 0.85, wakeFrom, arm);
+          ctx.strokeStyle = PALETTE.water; ctx.lineWidth = 12; ctx.globalAlpha = 0.45; ctx.stroke();
+          ctx.beginPath(); ctx.arc(e.x, e.y, K.sweepLen * 0.95, wakeFrom, arm);
+          ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 3; ctx.globalAlpha = 0.8; ctx.stroke();
+        }
         ctx.save();
         ctx.translate(e.x, e.y);
         ctx.rotate(arm + Math.PI / 2);
@@ -1576,8 +1691,10 @@ export function drawTentacles(ctx, world, layer) {
       } else if (t.phase === "aim") { // the full hit width, so the warning shows exactly what will be hit
         const hw = TENTACLE.width / 2, nx = -t.dy * hw, ny = t.dx * hw;
         ctx.beginPath(); ctx.moveTo(t.x + nx, t.y + ny); ctx.lineTo(ex + nx, ey + ny); ctx.lineTo(ex - nx, ey - ny); ctx.lineTo(t.x - nx, t.y - ny); ctx.closePath();
-        ctx.globalAlpha = t.locked ? 0.3 : 0.15; ctx.fill();
-        ctx.setLineDash(t.locked ? [] : [4, 4]); ctx.globalAlpha = t.locked ? 0.9 : 0.6; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.globalAlpha = t.locked ? 0.35 : 0.18; ctx.fill();
+        ctx.setLineDash(t.locked ? [] : [4, 4]); ctx.globalAlpha = t.locked ? 0.95 : 0.65; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+        ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(ex, ey);
+        ctx.strokeStyle = t.locked ? PALETTE.crit : PALETTE.danger; ctx.lineWidth = 1.5; ctx.stroke();
       }
     } else if (t.phase === "aim") {
       const since = t.t - TENTACLE.warn, erupt = getSheet(ERUPT_SHEET), eruptLen = erupt ? erupt.frames / erupt.fps : 0;
@@ -1709,6 +1826,15 @@ export function drawWarden(ctx, world, layer) {
     ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, reach, a - half, a + half); ctx.closePath();
     ctx.globalAlpha = struck ? 0.55 * (1 - (w.t - K.bashWindup) / K.bashRecover) : 0.1 + 0.25 * k; ctx.fill();
     ctx.setLineDash(struck ? [] : [6, 5]); ctx.globalAlpha = struck ? 0.4 : 0.5 + 0.45 * k; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+    if (struck) {
+      const bashSheet = getSheet("boss/fx_warden_shield_bash");
+      if (bashSheet) {
+        const since = w.t - K.bashWindup;
+        ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(a + Math.PI / 2);
+        drawSprite(ctx, "boss/fx_warden_shield_bash", Math.min(bashSheet.frames - 1, Math.floor(since * bashSheet.fps)), 0, 0);
+        ctx.restore();
+      }
+    }
   } else if (layer === "floor" && w.phase === "toss") { // where each plate lands: a ring closing in, then the plate falling onto it
     const k = Math.min(1, w.t / (K.tossWindup + K.tossFlight)), fly = Math.max(0, (w.t - K.tossWindup) / K.tossFlight);
     for (const sp of w.spots) {
@@ -1956,14 +2082,18 @@ export function drawEndlessBosses(ctx, world, layer) {
   ctx.restore();
 }
 
-// The low-heart fury aura: while Desperado Dose or Last Gasp Glory is active, the diver visibly burns. Placeholder: two
+// The fury aura: while Desperado Dose, Last Gasp Glory or Rage Juice's rage is active, the diver visibly burns. Placeholder: two
 // heart-red rings pulsing at 2 Hz (heart red, not danger yellow: it is the player's own buff). Art hook "vfx/fury".
 const FURY_SHEET = "vfx/fury";
 export function drawFury(ctx, world) {
   const p = world.player;
-  if (!lowHeartActive(world.owned, p.hp)) return;
-  const sheet = getSheet(FURY_SHEET);
-  if (sheet) { drawSprite(ctx, FURY_SHEET, frameAt(sheet, world.t), p.x, p.y - 4, { scale: 1.35 }); return; }
+  if (!lowHeartActive(world.owned, p.hp) && !rageActive(world.owned, world.t - (world.lastHurtT ?? -Infinity))) return; // or Rage Juice's rage (item pass I2b)
+  const sheet = getSheet("fx/fx_desperado_surge") || getSheet(FURY_SHEET);
+  if (sheet) {
+    const name = getSheet("fx/fx_desperado_surge") ? "fx/fx_desperado_surge" : FURY_SHEET;
+    drawSprite(ctx, name, frameAt(sheet, world.t), p.x, p.y - 4, { scale: 1.35 });
+    return;
+  }
   const pulse = 0.5 + 0.5 * Math.sin((world.t || 0) * Math.PI * 4);
   ctx.save();
   ctx.strokeStyle = PALETTE.heart.full;
@@ -1995,6 +2125,39 @@ function drawHeld(ctx, world, fx, r) {
   }
 }
 
+// The dash cooldown (Enter the Gungeon's reload bar: it sits by the character, so the eyes never leave the fight). A thin mint bar under
+// the diver's feet fills over the cooldown and is gone once the dash is ready, so its absence is the "ready" signal. Drawing only.
+// dashMeter(world) -> { k } (0 just dashed .. 1 nearly ready), or null when the dash is ready or the diver is down.
+export function dashMeter(world) {
+  if (!(world.dashT > 0) || !(world.player?.hp > 0)) return null;
+  const cd = world.stats?.dashCd ?? baseStats().dashCd;
+  return { k: Math.min(1, Math.max(0, 1 - world.dashT / cd)) };
+}
+const DASH_BAR_W = 24, DASH_BAR_H = 3, DASH_BAR_Y = 19; // under the feet (the sprite's anchor is 14 below the centre, hero.js FEET)
+export function drawDashMeter(ctx, world) {
+  const m = dashMeter(world);
+  if (!m) return;
+  const p = world.player, x = p.x - DASH_BAR_W / 2, y = p.y + DASH_BAR_Y;
+  ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - 1, y - 1, DASH_BAR_W + 2, DASH_BAR_H + 2);
+  ctx.fillStyle = PALETTE.hero.shade; ctx.globalAlpha = 0.35; ctx.fillRect(x, y, DASH_BAR_W, DASH_BAR_H); ctx.globalAlpha = 1;
+  ctx.fillStyle = PALETTE.hero.main; ctx.fillRect(x, y, DASH_BAR_W * m.k, DASH_BAR_H);
+}
+
+// Deadeye Stance's beam (combat.js tickBeam): the eel laser's layers (aura, beam, core, end flare) in the diver's mint, never the
+// enemy's red, so whose laser it is reads at a glance. The aura is the hit width.
+export function drawBeam(ctx, world) {
+  const b = world.beam;
+  if (!b) return;
+  const x0 = b.x + Math.cos(b.a) * 6, y0 = b.y + Math.sin(b.a) * 6, x1 = b.x + Math.cos(b.a) * b.reach, y1 = b.y + Math.sin(b.a) * b.reach;
+  const line = (colour, width, alpha) => { ctx.globalAlpha = alpha; ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
+  ctx.save(); ctx.lineCap = "round";
+  line(PALETTE.hero.shade, b.width, 0.3 + 0.15 * Math.sin(world.t * 60));
+  line(PALETTE.hero.main, b.width * 0.55, 0.75);
+  line(PALETTE.hero.hi, Math.max(1.5, b.width * 0.2), 1);
+  ctx.globalAlpha = 1; ctx.fillStyle = PALETTE.hero.hi; circle(ctx, x1, y1, b.width * 0.35); ctx.fill();
+  ctx.restore();
+}
+
 // Immortal Meat Pact's Fight For Your Life (art hook hero/meat_frenzy): a red heartbeat ring around the diver, a countdown arc
 // and the words over its head, for as long as the frenzy lasts.
 export function drawFrenzy(ctx, world) {
@@ -2022,26 +2185,41 @@ export function drawDashMythics(ctx, world) {
   ctx.save();
   if (rift) {
     const left = Math.max(0, (rift.until - world.t) / getAugment("rewind-rift").hooks[0].window);
-    ctx.globalAlpha = 0.35; ctx.strokeStyle = RIFT_COLOUR; ctx.lineWidth = 1.5; ctx.setLineDash([3, 5]);
+    // Outer ambient glow along swum path
+    ctx.globalAlpha = 0.25; ctx.strokeStyle = PALETTE.element.plasma; ctx.lineWidth = 6; ctx.setLineDash([]);
     ctx.beginPath(); rift.path.forEach((q, i) => ctx[i ? "lineTo" : "moveTo"](q.x, q.y)); ctx.lineTo(p.x, p.y); ctx.stroke();
-    ctx.setLineDash([6, 4]); ctx.lineDashOffset = -world.t * 40;
-    ctx.globalAlpha = 0.9; ctx.lineWidth = 2.5;
-    if (!drawLoop(ctx, "fx/rift_portal", rift.x, rift.y, world.t)) { circle(ctx, rift.x, rift.y, 12); ctx.stroke(); }
-    ctx.setLineDash([]); ctx.lineWidth = 3; ctx.globalAlpha = 0.9;
-    ctx.beginPath(); ctx.arc(rift.x, rift.y, 17, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); ctx.stroke();
+    // Inner animated tether line
+    ctx.globalAlpha = 0.8; ctx.strokeStyle = RIFT_COLOUR; ctx.lineWidth = 2.5; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -world.t * 60;
+    ctx.beginPath(); rift.path.forEach((q, i) => ctx[i ? "lineTo" : "moveTo"](q.x, q.y)); ctx.lineTo(p.x, p.y); ctx.stroke();
+    ctx.setLineDash([]);
+    // Rift portal sprite scaled 2.2x
+    if (!drawLoop(ctx, "fx/rift_portal", rift.x, rift.y, world.t, { scale: 2.2 })) {
+      ctx.globalAlpha = 0.85; ctx.lineWidth = 3.5; ctx.strokeStyle = RIFT_COLOUR;
+      circle(ctx, rift.x, rift.y, 24); ctx.stroke();
+    }
+    // Outer glowing countdown dial ring
+    ctx.lineWidth = 4; ctx.globalAlpha = 0.95; ctx.strokeStyle = PALETTE.crit;
+    ctx.beginPath(); ctx.arc(rift.x, rift.y, 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); ctx.stroke();
   }
   if (rec) {
     const u = rec.t / RECALL_TIME;
-    ctx.globalAlpha = 0.8; ctx.strokeStyle = RIFT_COLOUR; ctx.lineWidth = 4; ctx.lineCap = "round";
+    // Glowing underlay
+    ctx.globalAlpha = 0.45; ctx.strokeStyle = PALETTE.element.plasma; ctx.lineWidth = 10; ctx.lineCap = "round";
     ctx.beginPath(); ctx.moveTo(p.x, p.y);
     for (let i = rec.path.length - 1; i >= 0 && rec.lens[i] > u * rec.total; i--) ctx.lineTo(rec.path[i].x, rec.path[i].y);
     ctx.stroke();
+    // Radiant core line
+    ctx.globalAlpha = 0.95; ctx.strokeStyle = PALETTE.crit; ctx.lineWidth = 4.5;
+    ctx.beginPath(); ctx.moveTo(p.x, p.y);
+    for (let i = rec.path.length - 1; i >= 0 && rec.lens[i] > u * rec.total; i--) ctx.lineTo(rec.path[i].x, rec.path[i].y);
+    ctx.stroke();
+    // Recall ghosts scaled 1.6x
     for (let k = 1; k <= 5; k++) { // ghosts trail back along the stretch already rewound
-      const at = Math.max(0, u * rec.total - k * 14);
+      const at = Math.max(0, u * rec.total - k * 18);
       let i = 1; while (i < rec.path.length - 1 && rec.lens[i] < at) i++;
       const q = rec.path[i - 1];
-      if (drawLoop(ctx, "fx/recall_ghost", q.x, q.y, 0, { frame: Math.min(2, Math.floor((k - 1) / 2)) })) continue; // fx/recall_ghost: 3 fade steps by age
-      ctx.globalAlpha = 0.5 - k * 0.08; ctx.fillStyle = RIFT_COLOUR; circle(ctx, q.x, q.y - 4, 9); ctx.fill();
+      if (drawLoop(ctx, "fx/recall_ghost", q.x, q.y, 0, { frame: Math.min(2, Math.floor((k - 1) / 2)), scale: 1.6 })) continue; // fx/recall_ghost: 3 fade steps by age
+      ctx.globalAlpha = 0.6 - k * 0.1; ctx.fillStyle = RIFT_COLOUR; circle(ctx, q.x, q.y - 4, 16); ctx.fill();
     }
   }
   if (world.owned.has("bloodrush") && world.dashLeft > 0 && !rec) { // fx/rush_trail behind the dashing diver
@@ -2227,7 +2405,7 @@ export function layerTiles(world) {
     return { layer, label: tone ? layer.toUpperCase() : "?", tone };
   });
 }
-const TILE_W = 40, TILE_H = 12, TILE_GAP = 3, TILE_Y = 27; // right of the hearts, below the centred clock
+const TILE_W = 40, TILE_H = 12, TILE_GAP = 3, TILE_Y = 50; // top right, below the FX and mute buttons (their bottom is ~49 css px: 12 + 34 + shadow)
 
 function drawLayerTiles(ctx, world) {
   const tiles = layerTiles(world);
@@ -2338,13 +2516,15 @@ function drawBreakShards(ctx, world) {
   ctx.restore();
 }
 
+const BOSS_BAR_Y = TILE_Y + TILE_H + 4; // the boss bar runs under the layer tiles
+
 // The layer now showing flashes under the boss bar, three blinks in its colour.
 function drawBreakName(ctx, world) {
   const bb = breakBeat(world);
   if (!bb || !bb.next || (bb.k * 3) % 1 > 0.7) return;
   ctx.save();
   ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(20);
-  outlined(ctx, bb.next.toUpperCase(), HUD_W / 2, 84, LAYER_COLOURS[bb.next] ?? TEXT, 20);
+  outlined(ctx, bb.next.toUpperCase(), HUD_W / 2, BOSS_BAR_Y + 26, LAYER_COLOURS[bb.next] ?? TEXT, 20);
   ctx.restore();
 }
 
@@ -2407,19 +2587,19 @@ function drawHud(ctx, world, fx) {
       const x = bossSegmentX(i, seg, gap);
       const lType = layers[i] || "flesh";
       const col = LAYER_COLOURS[lType] || PALETTE.mutant[5];
-      ctx.fillStyle = PALETTE.shade; ctx.fillRect(x, 58, seg, 8);
-      ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 1; ctx.strokeRect(x, 58, seg, 8);
+      ctx.fillStyle = PALETTE.shade; ctx.fillRect(x, BOSS_BAR_Y, seg, 8);
+      ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 1; ctx.strokeRect(x, BOSS_BAR_Y, seg, 8);
       if (i < cur) continue;
       const w = seg * (i === cur ? frac : 1);
       ctx.globalAlpha = i === cur ? 1 : 0.4;
       if (i === cur && ghost.lag > frac) {
         const gw = seg * ghost.lag;
         ctx.fillStyle = PALETTE.danger;
-        ctx.fillRect(x + w, 58, gw - w, 8);
+        ctx.fillRect(x + w, BOSS_BAR_Y, gw - w, 8);
       }
-      ctx.fillStyle = col; ctx.fillRect(x, 58, w, 8);
+      ctx.fillStyle = col; ctx.fillRect(x, BOSS_BAR_Y, w, 8);
       ctx.fillStyle = PALETTE.flash; ctx.globalAlpha = (i === cur ? 0.3 : 0.15);
-      ctx.fillRect(x, 58, w, 2);
+      ctx.fillRect(x, BOSS_BAR_Y, w, 2);
       ctx.globalAlpha = 1;
     }
   }
@@ -2537,6 +2717,15 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
     if (q.spec?.weaponId === "plasma-pistol" && getSheet("hero/shot_plasma_pistol")) spriteName = "hero/shot_plasma_pistol";
     else if (q.spec?.weaponId === "plasma-rifle" && getSheet("hero/shot_plasma_rifle")) spriteName = "hero/shot_plasma_rifle";
     else if (q.spec?.weaponId === "trench-shotgun" && getSheet("hero/shot_trench_shotgun")) spriteName = "hero/shot_trench_shotgun";
+    const dartAugs = [];
+    if (world.owned?.has("rusty-hook") && getSheet("hero/shot_hook")) dartAugs.push("hero/shot_hook");
+    if (world.owned?.has("toxic-drool") && getSheet("hero/shot_drool")) dartAugs.push("hero/shot_drool");
+    if (world.owned?.has("smoldering-spit") && getSheet("hero/shot_spit")) dartAugs.push("hero/shot_spit");
+    if (world.owned?.has("frostbite-fang") && getSheet("hero/shot_frost")) dartAugs.push("hero/shot_frost");
+    if ((q.spec?.bounce > 0 || world.owned?.has("boing-bullets")) && getSheet("hero/shot_bounce")) dartAugs.push("hero/shot_bounce");
+    if (q.spec?.pierce > 0 && getSheet("hero/shot_pierce")) dartAugs.push("hero/shot_pierce");
+    if (dartAugs.length) spriteName = dartAugs[(q.n ?? 0) % dartAugs.length];
+    if (q.spec?.body === "shard" && getSheet("hero/shot_shard")) spriteName = "hero/shot_shard";
     if (q.spec?.heavy && getSheet("hero/shot_heavy")) spriteName = "hero/shot_heavy"; // Deadeye Stance's slug
     const sheet = getSheet(spriteName);
     ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(Math.atan2(q.vy, q.vx));
@@ -2596,7 +2785,9 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
       ctx.fillStyle = PALETTE.hero.hi; circle(ctx, h.x, h.y, 4); ctx.fill();
     }
   }
+  drawBeam(ctx, world);
   drawHero(ctx, world);
+  drawDashMeter(ctx, world);
   drawBubble(ctx, world);
   drawFury(ctx, world);
   drawFrenzy(ctx, world);
@@ -2608,7 +2799,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
     const d = deathPose(world.deathT);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = PALETTE.world.abyss; ctx.globalAlpha = d.screen; ctx.fillRect(0, 0, view.cw, view.ch);
-    ctx.fillStyle = PALETTE.flash; ctx.globalAlpha = d.white * 0.5; ctx.fillRect(0, 0, view.cw, view.ch);
+    if (!fx?.noFlash) { ctx.fillStyle = PALETTE.flash; ctx.globalAlpha = d.white * 0.5; ctx.fillRect(0, 0, view.cw, view.ch); } // flashing off (settings, polish P10)
     ctx.globalAlpha = 1;
   }
 }
@@ -2620,6 +2811,11 @@ export function edgeArrows(world, cam, view) {
   const targets = [];
   if (world.pod) targets.push([podPos(world.pod), "pod"]);
   if (world.vip) targets.push([world.vip, "hope"]);
+  if (world.challenge?.type === "collector" && world.challenge.status === "active" && world.challenge.canisters) {
+    for (const q of world.challenge.canisters) {
+      if (!q.taken) targets.push([q, "pod"]);
+    }
+  }
   for (const e of world.enemies) {
     if (e.type === "marked") targets.push([e, "hope"]);
     else if (e.type === "boss" || e.elite) targets.push([e, "danger"]);
@@ -2660,7 +2856,7 @@ function drawScreen(ctx, world, view, cam, fx) {
   drawEdgePulse(ctx, world, view);
   drawCueCard(ctx, world, view);
   drawBossWarning(ctx, world, view);
-  drawKillStamp(ctx, world, view);
+  drawKillStamp(ctx, world, view, fx);
   drawDeathStamp(ctx, world);
   ctx.restore();
   const black = introDeathFade(world);
@@ -2728,12 +2924,12 @@ function drawBossFall(ctx, world) {
 }
 
 // Screen space: the burst's white flash, then the dim and the NEUTRALISED stamp in the autopsy's green ink.
-function drawKillStamp(ctx, world, view) {
+function drawKillStamp(ctx, world, view, fx) {
   const kb = killBeat(world);
   if (!kb) return;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (kb.phase === "burst") { ctx.globalAlpha = Math.max(0, 0.8 - kb.burst * 2.4); ctx.fillStyle = PALETTE.flash; ctx.fillRect(0, 0, view.cw, view.ch); }
+  if (kb.phase === "burst" && !fx?.noFlash) { ctx.globalAlpha = Math.max(0, 0.8 - kb.burst * 2.4); ctx.fillStyle = PALETTE.flash; ctx.fillRect(0, 0, view.cw, view.ch); }
   if (kb.phase === "stamp") { ctx.globalAlpha = 0.45 * kb.stamp; ctx.fillStyle = PALETTE.ink; ctx.fillRect(0, 0, view.cw, view.ch); }
   ctx.restore();
   if (kb.phase === "stamp") inkStamp(ctx, "NEUTRALISED", INK.green, kb.stamp);

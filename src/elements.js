@@ -41,6 +41,9 @@ export function calculateDamage(element, layer, baseDamage) {
   };
 }
 
+// The element that is strong against a layer (plasma > flesh, radiation > plating, nanites > barrier, gravity > swarm).
+export const counterElement = (layer) => Object.keys(MULTIPLIERS).find((el) => MULTIPLIERS[el][layer] > 1) ?? null;
+
 export const STATUS_PAYLOADS = Object.freeze({
   plasma: Object.freeze({
     dps: 6.0,                // 6 damage per second
@@ -119,6 +122,7 @@ export const AUGMENT_ELEMENT_MAP = Object.freeze({
 
   // ⚙️ KINETIC (Stat / Utility / Currency — Deals pure Kinetic damage):
   "rage-juice": ELEMENTS.KINETIC,
+  "battle-scars": ELEMENTS.KINETIC,
   "rusty-hook": ELEMENTS.KINETIC,
   "barnacle-boots": ELEMENTS.KINETIC,
   "popped-rivets": ELEMENTS.KINETIC,

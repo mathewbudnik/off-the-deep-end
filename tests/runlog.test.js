@@ -63,7 +63,7 @@ function botRun(key, { rngSeed, dtAt = () => 1 / 20 } = {}) {
 }
 
 const live = botRun("2026-10-05"); // the live path: no rngSeed, the run rng comes from the key
-const endless = botRun("2026-10-21", { rngSeed: 2 * 7919 + 1, dtAt: (i) => 1 / 60 + (i % 7) * 1e-4 }); // harness seed 2 (seed 4 until the movement items, 2026-11-08): a ~10-minute run deep into endless (a Lens day: 2026-10-18 was one before the 7-day rotation)
+const endless = botRun("2026-10-21", { rngSeed: 5 * 7919 + 1, dtAt: (i) => 1 / 60 + (i % 7) * 1e-4 }); // harness seed 5 since the Daisy Zapper levels (2026-11-09; 2 since the R1 item merge, 0 from element statuses, 2026-11-09; seed 4 until the movement items, 2026-11-08): a ~10-minute run deep into endless (a Lens day: 2026-10-18 was one before the 7-day rotation)
 
 test("a recorded bot run replays to the same result", () => {
   assert.equal(live.log.rngSeed, undefined);
@@ -76,7 +76,7 @@ test("picks, reels, rerolls, rewards and dying steps are all replayed", () => {
   for (const m of ["takePick", "takeReel", "reroll", "chooseEndless", "takeReward"]) assert.ok(has((e) => e[0] === "a" && e[1] === m), m);
   assert.ok(has((e) => e[0] === "s" && e.length === 3 && e[2] === null), "dying step");
   assert.ok(endless.game.result.endless, "the run reached endless");
-  assert.equal(endless.log.rngSeed, 15839);
+  assert.equal(endless.log.rngSeed, 39596);
 });
 
 test("encode/decode round-trips exactly", () => {
@@ -141,4 +141,26 @@ test("an endless run's encoded log stays under its size ceiling", () => {
   const bytes = encodeLog(endless.log).length;
   console.log(`encoded endless log: ${bytes} bytes, ${endless.log.entries.length} entries, ${(endless.game.world.runTime).toFixed(0)} s`);
   assert.ok(bytes < CEILING, `${bytes} >= ${CEILING}`);
+});
+
+// A flush on the opening draft (one reroll pool per run, 2026-11-10) is logged between dive and release and replays to the same run.
+test("a run that rerolls its opening draft replays to the same result", () => {
+  const key = "2026-10-05";
+  const game = createGame(key, createStorage());
+  const rec = recordGame(game, { simVersion: "test" });
+  game.dive();
+  assert.equal(game.reroll(), true);
+  game.release(game.day.draft[2]);
+  for (let i = 0; i < 4000 && game.state !== "result"; i++) {
+    if (game.state === "reel") game.takeReel(game.reelOffers[0]);
+    else if (game.state === "pick") game.takePick(game.world.pendingPick.offers[0] ?? null);
+    else if (game.state === "finalChoice") game.chooseEndless(false);
+    else game.step(1 / 20, { mx: 1, my: 0, dash: false });
+  }
+  const log = rec.log();
+  assert.deepEqual(log.entries.slice(0, 3).map((e) => e.slice(0, 2)), [["a", "dive"], ["a", "reroll"], ["a", "release"]]);
+  const r = replayLog(log);
+  assert.deepEqual(r.game.day.draft, game.day.draft);
+  assert.deepEqual(r.game.world.picks, game.world.picks);
+  assert.deepEqual(r.result, game.result);
 });

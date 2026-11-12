@@ -1,5 +1,8 @@
 import { bossForDay } from "./bosses.js";
 import { hash, mulberry } from "./rng.js";
+import { clearanceFor, levelFor } from "./career.js";
+import { streak } from "./journey.js";
+import { featsFor, featTitle, rankTitle, unlocksFor } from "./feats.js";
 
 // Attempt storage: one attempt per day. Backed by a localStorage-like object, falling back to memory
 // whenever the backend is missing or throws (private mode, blocked storage, quota).
@@ -56,6 +59,7 @@ export function createStorage(backend) {
       key: result.key, dive: result.dive ?? null, cleared: !!result.cleared, tierReached: result.tierReached ?? 1,
       layersBroken: result.layersBroken ?? (result.cleared ? 3 : 0), time: st.time ?? null, clearTime: result.clearTime ?? null,
       kills: st.kills ?? 0, weapon: st.weapon ?? null, build: [...(result.build ?? [])], reactionIds: [...(result.reactionIds ?? [])], anomaly: result.anomaly ?? null,
+      eventsWon: result.eventsWon ?? 0, endlessTier: result.endless?.tier ?? null, dashes: st.dashes ?? null, heartsLost: st.heartsLost ?? null, // career (career.js)
     });
     write("history", list);
   }
@@ -76,6 +80,77 @@ export function createStorage(backend) {
     write("discoveries", list);
   }
 
+  // The lab career (career.js, feats.js): { v, total, awarded: { dayKey: points }, feats: { featId: dayKey }, backfilled, featsBackfilled }.
+  // One award per day key; a feat is recorded once, on the day it was first met.
+  const career = () => ({ feats: {}, ...(readRaw("career", null) ?? { v: 1, total: 0, awarded: {}, backfilled: false }) });
+  const entriesOn = (key) => readRaw("discoveries", []).filter((d) => d.key === key).length;
+  // Dives from before the career existed are scored once from the history: no event or streak lines (the old records don't hold them).
+  function backfill(c, skipKey) {
+    if (c.backfilled) return c;
+    for (const r of readRaw("history", [])) {
+      if (r.key === skipKey || c.awarded[r.key] != null) continue;
+      c.awarded[r.key] = clearanceFor(r, { newEntries: entriesOn(r.key) }).total;
+      c.total += c.awarded[r.key];
+    }
+    c.backfilled = true;
+    return c;
+  }
+  // Feats the old history already satisfies (streaks, strain kills, first clear...), dated to the first dive that met them.
+  function backfillFeats(c, skipKey) {
+    if (c.featsBackfilled) return c;
+    const hist = history(), disc = readRaw("discoveries", []);
+    for (const r of hist) if (r.key !== skipKey) for (const id of featsFor(r, hist.filter((h) => h.key <= r.key), disc)) c.feats[id] ??= r.key;
+    c.featsBackfilled = true;
+    return c;
+  }
+  // Files the dive (history and discoveries, both idempotent) and pays its Clearance once.
+  // -> { receipt, before, after, awarded, feats, rankTitle }: levelFor() before and after; awarded is false when this day was already paid;
+  //    feats: [{ id, title }] first met on this dive's day; rankTitle: the new rank title when the level crossed into one, else null.
+  function awardDive(result) {
+    recordDive(result); logDiscoveries(result);
+    const c = backfillFeats(backfill(career(), result.key), result.key);
+    const receipt = clearanceFor(result, { streak: streak(history(), result.key), newEntries: entriesOn(result.key) });
+    const before = levelFor(c.total), awarded = c.awarded[result.key] == null;
+    if (awarded) { c.awarded[result.key] = receipt.total; c.total += receipt.total; }
+    for (const id of featsFor(result, history(), readRaw("discoveries", []))) c.feats[id] ??= result.key;
+    write("career", c);
+    const after = levelFor(c.total);
+    return { receipt, before, after, awarded, feats: Object.keys(c.feats).filter((id) => c.feats[id] === result.key).map((id) => ({ id, title: featTitle(id) })),
+      rankTitle: rankTitle(after.level) !== rankTitle(before.level) ? rankTitle(after.level) : null };
+  }
+  // Read-only view for screens; scores the old history on first use.
+  function getCareer() {
+    const c = career();
+    if (!c.backfilled || !c.featsBackfilled) write("career", backfillFeats(backfill(c, null), null));
+    // A title or suit lost with its feat (a playtest reset) falls back to the rank title and mint (feats.js unlocksFor).
+    return { total: c.total, feats: { ...c.feats }, ...unlocksFor(c.total, c.feats, c) };
+  }
+  // A career from the board server (GET /me), for a second device: the larger total wins, feats are merged (the earlier day kept),
+  // and the server's worn title and suit are adopted where this device has none. The board itself only ever shows the server's.
+  function adoptCareer(remote) {
+    if (!remote || !Number.isFinite(remote.clearance)) return false;
+    getCareer(); // backfill first
+    const c = career();
+    c.total = Math.max(c.total, remote.clearance);
+    for (const [id, dayKey] of Object.entries(remote.feats ?? {})) if (featTitle(id) && (!c.feats[id] || dayKey < c.feats[id])) c.feats[id] = dayKey;
+    c.title ??= remote.chosen?.title ?? undefined; c.suit ??= remote.chosen?.suit ?? undefined; // only what was picked: a default title must keep following the rank
+    write("career", c);
+    return true;
+  }
+  // Wears a title the career has earned; false (and nothing changes) otherwise.
+  function setTitle(text) {
+    if (!getCareer().titles.includes(text)) return false;
+    write("career", { ...career(), title: text });
+    return true;
+  }
+
+  // Wears a suit the career has unlocked; false (and nothing changes) for a locked or unknown one.
+  function setSuit(id) {
+    if (!getCareer().suits.includes(id)) return false;
+    write("career", { ...career(), suit: id });
+    return true;
+  }
+
   // Hints: "hint:<kind>" -> true. No `started` check; storage that throws just means the hint shows again (memory still stops a repeat this session).
   function hintSeen(kind) {
     try { if (backend && backend.getItem(PREFIX + "hint:" + kind) != null) return true; } catch { /* fall through to memory */ }
@@ -92,6 +167,11 @@ export function createStorage(backend) {
     recordDive,
     discoveries: () => readRaw("discoveries", []),
     logDiscoveries,
+    awardDive,
+    getCareer,
+    setSuit,
+    setTitle,
+    adoptCareer,
     hintSeen,
     markHint,
     getAttempt: read,
@@ -103,6 +183,12 @@ export function createStorage(backend) {
       try { backend?.removeItem(PREFIX + key); } catch { /* memory copy is already gone */ }
       const list = readRaw("history", []);
       if (list.some((r) => r.key === key)) write("history", list.filter((r) => r.key !== key)); // else the lab still reads the day as dived
+      const c = readRaw("career", null);
+      if (c?.awarded?.[key] != null) { // a replayed day pays once, and its feats must be earned again
+        c.total -= c.awarded[key]; delete c.awarded[key];
+        for (const id of Object.keys(c.feats ?? {})) if (c.feats[id] === key) delete c.feats[id];
+        write("career", c);
+      }
     },
   };
 }

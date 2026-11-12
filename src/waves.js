@@ -78,6 +78,25 @@
 //       207.0 s, augments 10. 4.9 held but put synergy at 29.8%; 4.8 broke synergy and clear time on seeds 13-18.
 //   dmath swap (sim on exact-op sin/cos/atan2/pow, last-bit differences only, max pow error 1e-15): median clear 208.5 -> 210.75 s (bound 210), reshuffled runs.
 //       BOSS_HP_MULT 5.0 -> 4.9: median 208.1 s, all bounds hold; benchmark kills 9286 -> 10037 (10/10 tier 3+).
+//   Solo bosses, movement items (5f2a245) and element statuses on every hit (71f5ee4): synergy 33.0 / 33.0 / 30.6% (bound 30),
+//       median clear 207 / 202 / 203 s. Not the solo boss: the old grunt trickle put synergy at 39% (its kills feed on-kill items).
+//       BOSS_HP_MULT 4.9 -> 5.5 (the day's boss only; endless bosses keep 4.9: at 5.5 a god build outlived 600 s of endless) and
+//       world.js LAYER_BREAK_HEAL 2 -> 1 (2026-11-09): synergy 27.2 / 27.4 / 27.0%, random 8.9 / 10.2 /
+//       8.3%, median clear 211 / 205 / 210 s, augments 10 on seeds 1-6 / 7-12 / 13-18.
+//   R1 item merge + rarity is power (2026-11-09; 51 cards -> 33 offered, exact per-level numbers, a higher-tier reel gives +1 level).
+//       Untuned on the pre-element-status main (2 seeds): random 15.6% / synergy ~44% (that main: 9.4 / 27.8%). No single part explains
+//       it: ablating each part alone leaves synergy at 39-47%. Damage multipliers do nothing (whole-heart damage) and boss-floor
+//       density does nothing (solo bosses). Regular-floor spawn slope 0.42 -> 0.60, BOSS_HP_MULT 5.5 -> 6.2 (day's boss only).
+//       Merged with element statuses + LAYER_BREAK_HEAL 1 (probe: Jul days, 6 seeds): random 7.4% / synergy 32.8%, median clear 211 s.
+//       6.4 gave 33.0% / 215 s and 6.6 gave 29.8% / 217 s: boss hp barely moves synergy here, so 6.2 keeps the time margin.
+//       With the Scald Aura / Barnacle Orbit buffs (435cd97): random 8.5% / synergy 34.3%, median clear 210 s. Synergy margin is thin.
+//       Then Scald fire / Barnacle rupture buildup (b700140) put main at synergy 36.9% (6 seeds, Jul days; the test failed at 36.9%).
+//       Reaction hp cap 0.4/0.35/0.3/0.25, CHAIN_PROC 0.25 and boss 6.4/6.6 all stayed at 34-35% or broke the clear time / endless.
+//       Fix (offers.js offerGain): the extra level only when the card is two or more rarities below its reel (common in a prismatic reel).
+//       Random 6.7% / synergy 33.3%, median clear 214 s; synergy builds end at 13 levels (was 15). No extra level at all: 31.9% but 226 s.
+//       Endless: the stronger merged cards let the mythic god build sit out a solo endless boss for ~3 minutes (656 s on day 6).
+//       Endless boss tiers now escalate after ENDLESS_GRACE_SECONDS 45 (finale keeps 90): god build 413-555 s.
+//       Speed/cap/doubling-rate tweaks and a lower endless boss hp did not move it (the stall, not the pressure, was the cause).
 // Waves: tier plans, boss waves and endless pressure. Pure data plus rate functions.
 //
 // Shapes (documented decision):
@@ -102,6 +121,7 @@ export const OPEN_SECONDS = 5; // the first seconds of a regular floor: the open
 export const BUILD_END = TIER_SECONDS - SURGE_SECONDS; // the build window is OPEN_SECONDS..BUILD_END (the only time events and pods start)
 export const FINAL_TIER = 6; // the boss floor; floors 1-5 are the regular ones
 export const FINAL_GRACE_SECONDS = 90; // final tier: escalation starts this long after TIER_SECONDS
+export const ENDLESS_GRACE_SECONDS = 45; // endless boss tiers: a shorter grace, so a god build can't sit out a solo boss (R1: 3-minute stalls at tier 21)
 export const BOSS_AT = 2;
 export const ENDLESS_BOSS_EVERY = 5;
 export const ENDLESS_HARD_AFTER = 180;
@@ -158,7 +178,7 @@ function mixFor(key, rng, tier) {
 export function tierPlan(key, tier) {
   const rng = rngFor(key, "waves" + tier);
   // Regular floors are denser than before (0.42/floor, was 0.35; Mathew 2026-10-28: not enough enemies); boss floors keep the old crowd so the boss stays the fight.
-  const base = 1.0 + (tier < FINAL_TIER ? 0.42 : 0.35) * (tier - 1);
+  const base = 1.0 + (tier < FINAL_TIER ? 0.60 : 0.35) * (tier - 1);
   const grow = (t) => base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS);
   // Regular floors: x0.6 open, x0.8 rising linearly to x1.3 across the build window, x2.6 in the surge. Boss floors and endless tiers keep the old ramp (no surge).
   const regular = (t) => {
@@ -201,8 +221,8 @@ export function phaseAt(tier, t) {
 // Final-tier time backstop: once the final tier's clock passes TIER_SECONDS + FINAL_GRACE_SECONDS (boss still
 // alive), newly spawned enemies get hp and damage multiplied by 2^(seconds past that point / 16), the same
 // doubling, so a stalled boss fight always ends. Returns 1 before then.
-export function finalEscalation(tierT) {
-  const over = tierT - (TIER_SECONDS + FINAL_GRACE_SECONDS);
+export function finalEscalation(tierT, grace = FINAL_GRACE_SECONDS) {
+  const over = tierT - (TIER_SECONDS + grace);
   return over > 0 ? M.pow(2, over / 16) : 1;
 }
 
