@@ -219,6 +219,11 @@ export function sniperBeat(world) {
   return { bolt, ready };
 }
 
+// Where the gun's muzzle was last drawn, in world units (render state, per world), so Needle Nose's lance starts at the barrel of
+// whichever gun is held instead of the diver's centre. null before the gun is first drawn.
+const muzzleAt = new WeakMap();
+export const muzzleOf = (world) => muzzleAt.get(world) ?? null;
+
 function drawWeapon(ctx, world, x, y, flip) {
   const { flash, recoil } = shotFlash(world);
   const held = world.shotSpec?.gun;
@@ -233,9 +238,11 @@ function drawWeapon(ctx, world, x, y, flip) {
   const scale = gun ? (held ? Math.min(1.2, span / gun.frameW, (24 / gun.frameH) * 1.2) : Math.min(1, 28 / gun.frameW, 24 / gun.frameH)) : 1;
   const muzzleX = gun ? (tip[0] - gun.anchor[0]) * 0.5 * scale : (isSniper ? 24 : 12);
   const muzzleY = gun ? (tip[1] - gun.anchor[1]) * 0.5 * scale : 0;
+  const aim = Math.atan2(world.facing[1], world.facing[0]), my = flip ? -muzzleY : muzzleY;
+  muzzleAt.set(world, { x: x + Math.cos(aim) * muzzleX - Math.sin(aim) * my, y: y + Math.sin(aim) * muzzleX + Math.cos(aim) * my });
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(Math.atan2(world.facing[1], world.facing[0]));
+  ctx.rotate(aim);
   if (flip) ctx.scale(1, -1); // Keep the grip below the barrel on the left, without reversing aim.
   if (beat) drawScopeLine(ctx, world, x, y, muzzleX, muzzleY, beat.ready);
   const burst = !!world.shotSpec?.burst;

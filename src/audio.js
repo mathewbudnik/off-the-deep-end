@@ -5,6 +5,7 @@
 const STORAGE_KEY = "dailylab:muted";
 
 // Mix (Mathew, 2026-10-28: the theme ate every sound effect): music sits well under the effects, quieter still in a fight.
+export const PISTOL_SOUND_GAP = 0.07; // the burst pistol's rounds sound at most ~14 times a second (it fires 20+, more with fire-rate items)
 export const MUSIC_MENU = 0.45, MUSIC_FIGHT = 0.18, SFX_GAIN = 2.5;
 export function musicLevel(state) {
   return (state === "fight" || state === "endless") ? MUSIC_FIGHT : MUSIC_MENU;
@@ -423,7 +424,7 @@ export function createMusic(src = "audio/theme.m4a") {
     playShoot(weapon = "dart", bolt = null, burst = null) {
       if (!audioCtx || !sfxBus || muted || !unlocked()) return;
       const now = audioCtx.currentTime;
-      const minGap = weapon.includes("rifle") || weapon.includes("pistol") ? 0.045 : 0.08; // the burst pistol fires 20 a second
+      const minGap = weapon.includes("pistol") ? PISTOL_SOUND_GAP : weapon.includes("rifle") ? 0.05 : 0.08;
       if (!soundThrottle(lastShotBlipAt, now, minGap)) return;
       lastShotBlipAt = now;
       if (weapon.includes("sniper")) { // a hard crack over a low boom, then the bolt: lift-and-pull, push-and-lock
@@ -438,18 +439,21 @@ export function createMusic(src = "audio/theme.m4a") {
       } else if (weapon.includes("rifle")) {
         this.blip({ type: "sawtooth", from: 540, to: 280, peak: 0.05, duration: 0.06, force: true });
       } else if (weapon.includes("pistol")) {
-        // Machine-gun burst (Mathew 2026-11-12: "punchy", like the sniper): a noise crack, a low thump and a short plasma zap per round.
-        // The pitch walks a little round to round so 17 in a row sound like a gun, not a buzzer.
-        const wob = 1 + 0.07 * Math.sin((burst?.n ?? 0) * 2.4);
-        this.noiseHit({ freq: 2600 * wob, q: 0.9, peak: 0.11, duration: 0.05 });
-        this.blip({ type: "square", from: 190 * wob, to: 52, peak: 0.1, duration: 0.07, force: true });
-        this.blip({ type: "sawtooth", from: 1400 * wob, to: 420, peak: 0.03, duration: 0.03, force: true });
-        if (burst?.reload > 0.5) { // empty: the cell drops out, then the new one charges up and locks just before the next burst
-          this.noiseHit({ freq: 1500, q: 5, peak: 0.07, duration: 0.03, at: 0.12 });
-          this.blip({ type: "square", from: 700, to: 320, peak: 0.05, duration: 0.04, at: 0.13, force: true });
-          this.blip({ type: "sawtooth", from: 180, to: 1100, peak: 0.025, duration: 0.45, at: burst.reload - 0.6, force: true });
-          this.noiseHit({ freq: 2200, q: 4, peak: 0.08, duration: 0.03, at: burst.reload - 0.12 });
-          this.blip({ type: "square", from: 1300, to: 800, peak: 0.06, duration: 0.035, at: burst.reload - 0.12, force: true });
+        // Burst (Mathew 2026-11-12): the first round of a burst lands with a crack and a thump; the rest are a lighter, quieter tick at
+        // about the rifle's level, and the shot throttle (PISTOL_SOUND_GAP) caps them near 14 a second however much fire rate is stacked.
+        // A first pass gave every round the full crack and thump: too loud next to the other guns (a tester muted the sound).
+        const first = (burst?.n ?? 1) <= 1, wob = 1 + 0.05 * Math.sin((burst?.n ?? 0) * 2.4);
+        if (first) {
+          this.noiseHit({ freq: 2400, q: 0.9, peak: 0.06, duration: 0.05 });
+          this.blip({ type: "square", from: 170, to: 55, peak: 0.06, duration: 0.07, force: true });
+        } else {
+          this.noiseHit({ freq: 2800 * wob, q: 1.2, peak: 0.03, duration: 0.03 });
+          this.blip({ type: "square", from: 480 * wob, to: 220, peak: 0.03, duration: 0.03, force: true });
+        }
+        if (burst?.reload > 0.5) { // empty: a soft clack as the cell drops, a click as the next one locks just before the next burst
+          this.noiseHit({ freq: 1500, q: 5, peak: 0.035, duration: 0.03, at: 0.12 });
+          this.noiseHit({ freq: 2200, q: 4, peak: 0.04, duration: 0.03, at: burst.reload - 0.12 });
+          this.blip({ type: "square", from: 1300, to: 800, peak: 0.03, duration: 0.03, at: burst.reload - 0.12, force: true });
         }
       } else {
         this.blip({ type: "triangle", from: 420, to: 220, peak: 0.05, duration: 0.05, force: true });

@@ -8,6 +8,7 @@ import { drawSprite, drawTinted, getSheet, sheetNames, SPRITE_K } from "./assets
 import { idleSheet } from "./enemy-sheets.js";
 import { frameAt } from "./anim.js";
 import { drawShot, shotLife } from "./mythic-fx.js";
+import { muzzleOf } from "./hero.js";
 import { font, outlined } from "./type.js";
 export const WORD_LIFE = 1.2;
 import { ENEMY_TYPES } from "../waves.js";
@@ -184,6 +185,7 @@ export function fxEvents(fx, world) {
   if (ev.grate) ev.grate.length = 0;
   for (const m of ev.mythic ?? []) { // mythic art hooks (render/mythic-fx.js)
     if (!okXY(m)) continue;
+    if (m.sheet === "fx/needle_lance") { placeLance(fx, world, m); continue; }
     if (m.sheet === "fx/echo_hit") { if (fx.t - (fx.echoT.get(m.id) ?? -Infinity) < ECHO_FX_GAP) continue; fx.echoT.set(m.id, fx.t); if (fx.echoT.size > 200) fx.echoT.clear(); }
     push(fx.shots, { ...m, age: 0, life: shotLife(m.sheet) }, CAPS.shots);
     if (m.sheet === "fx/midas_burst" && !fx.low) for (let i = 0; i < MIDAS_COINS; i++) {
@@ -243,6 +245,18 @@ export function fxEvents(fx, world) {
   if (ev.hurt) ev.hurt.length = 0;
   ev.kills.length = 0;
   ev.dash.length = 0;
+}
+
+// Needle Nose's lance (combat.js fireLance, one per trigger): drawn from the held gun's muzzle to the end of its hit line, and while
+// a lance is still showing the next trigger refreshes it rather than stacking another, so a fast gun (the burst pistol's 20 a second,
+// the rifle's stream) shows one steady lance instead of a strobe of overlapping ones (Mathew 2026-11-12). Drawing only.
+function placeLance(fx, world, m) {
+  const from = muzzleOf(world) ?? m, reach = m.r ?? 160;
+  const end = { x: m.x + Math.cos(m.angle ?? 0) * reach, y: m.y + Math.sin(m.angle ?? 0) * reach };
+  const lance = { ...m, x: from.x, y: from.y, angle: Math.atan2(end.y - from.y, end.x - from.x), r: Math.max(12, Math.hypot(end.x - from.x, end.y - from.y)), start: 0, age: 0, life: shotLife(m.sheet) };
+  const live = fx.shots.find((s) => s.sheet === m.sheet && s.age < s.life);
+  if (live) Object.assign(live, lance);
+  else push(fx.shots, lance, CAPS.shots);
 }
 
 function scatter(fx, x, y, radius, speed) {
