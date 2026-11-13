@@ -137,12 +137,14 @@ function diverSheet(anim, dir) {
 }
 const AWAY = new Set(["n", "ne", "nw"]); // facing away from the camera: the gun is drawn behind the body
 
-// The gun hangs on the frame's grip point when the art gives one, else on the right arm.
+// The gun hangs on the frame's grip point when the art gives one, else on the right arm. It is held no higher than GRIP_TORSO art px
+// above the feet: the east sheets' raised fist put it in front of the face (Mathew 2026-11-12: "in the torso hand region").
+export const GRIP_TORSO = 29;
 function gripAnchor(base, frame, flip) {
   const g = base?.slots?.[frame % base.frames]?.grip;
   if (!g) return pieceAnchor(base || FALLBACK_BASE, frame, "armR", flip);
   const dx = (g[0] - base.anchor[0]) * 0.5;
-  return [flip ? -dx : dx, (g[1] - base.anchor[1]) * 0.5];
+  return [flip ? -dx : dx, (Math.max(g[1], base.anchor[1] - GRIP_TORSO) - base.anchor[1]) * 0.5];
 }
 
 function fallback(ctx, p) {

@@ -69,9 +69,9 @@ const CSS = `
 
 // The range guns state their real range numbers (cycle 2: shots.js rangeMult).
 const near = (f) => `x${f.at[0]} up close, x${f.at[1]} far`;
-export const GUN_LINE = { pistol: "Slow, heavy plasma bolts", rifle: `A fast stream: ${near(RIFLE_FALLOFF)}`, shotgun: `Six pellets: ${near(SHOTGUN_FALLOFF)}`, sniper: `One heavy round per bolt, through ${WEAPONS.sniper.pierce} foe` };
+export const GUN_LINE = { pistol: "Fires in quick bursts, then has a reload", rifle: `A fast stream: ${near(RIFLE_FALLOFF)}`, shotgun: `Six pellets: ${near(SHOTGUN_FALLOFF)}`, sniper: `One heavy round per bolt, through ${WEAPONS.sniper.pierce} foe` };
 // The first dive describes the gun in plain words.
-const PLAIN_GUN_LINE = { pistol: "An all-rounder. Steady, reliable shots.", rifle: "Fast shots. Stronger at long range.", shotgun: "Six pellets. Strongest up close.", sniper: "Very slow, but every shot hits extremely hard." };
+const PLAIN_GUN_LINE = { pistol: "Fires in quick bursts, then has a reload.", rifle: "Fast shots. Stronger at long range.", shotgun: "Six pellets. Strongest up close.", sniper: "Very slow, but every shot hits extremely hard." };
 export function gunLine(weapon, { firstDive = false } = {}) {
   if (firstDive && PLAIN_GUN_LINE[weapon]) return PLAIN_GUN_LINE[weapon];
   return GUN_LINE[weapon] ?? GUN_LINE.pistol;
