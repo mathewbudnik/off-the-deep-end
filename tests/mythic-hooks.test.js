@@ -73,8 +73,9 @@ test("bloodrush and rift: cut, refresh, rift open, recall cut and arrival", () =
   for (let i = 0; i < 12; i++) update(w, DT, { mx: 1, my: 0, dash: false }); // the dash follows the stick: hold it through the grunt
   for (let i = 0; i < 20; i++) update(w, DT, { mx: 0, my: 1, dash: false });
   assert.ok(["fx/rush_slash", "fx/rush_refresh", "fx/rift_open"].every((s) => sheets(w).includes(s)), sheets(w).join());
-  grunt(w, { x: w.player.x, y: w.player.y - 10, hp: 1e6, maxHp: 1e6 });
-  update(w, DT, { mx: 0, my: 1, dash: true });
+  const o = w.rift ?? w.recall?.from, d = Math.hypot(o.x - w.player.x, o.y - w.player.y) || 1, aim = { mx: (o.x - w.player.x) / d, my: (o.y - w.player.y) / d };
+  grunt(w, { x: w.player.x + aim.mx * 10, y: w.player.y + aim.my * 10, hp: 1e6, maxHp: 1e6 });
+  update(w, DT, { ...aim, dash: true }); // only a dash aimed back at the rift rewinds (dash synergy 2026-11-12)
   for (let t = 0; t < RECALL_TIME + 0.1; t += DT) update(w, DT, idle);
   assert.ok(sheets(w).includes("fx/recall_cut") && sheets(w).includes("fx/recall_arrive"), sheets(w).join());
 });

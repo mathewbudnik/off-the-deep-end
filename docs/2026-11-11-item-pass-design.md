@@ -185,3 +185,28 @@ Fizzy Legs and Barnacle Boots were raised a second time: Fizzy's recharge cut is
   1. Take the Healer Drone. Can you see each boon come from the drone, a dive, a tether and a pop, without looking away from the fight? Is the drone's bubble the same bubble as Beefcake Gland's?
   2. Take Gunbot Brood and clear a swarm. Do the gunbots visibly fire all the time, and does a stack of 3–4 at L2–L3 feel like a rare?
   3. Take Needle Nose L1 against single foes: is it now worth a pick on its own? With Needle Nose owned, does Deadeye Stance show up in later prismatic reels?
+
+## 13. Dash synergy: every dash card rides the same dash (Mathew 2026-11-12, provisional)
+
+Mathew: the dash cards should synergize, not cancel each other, especially Rewind Rift and Bloodrush. The rule is borrowed from Hades: dash boons from different gods all add to one dash, and none replaces it.
+
+- **What broke** (headless sim, 2026-11-12):
+  - **Rift took over your next dash.** For 4 s after a dash opened a rift, the next dash was always the rewind, wherever you aimed it.
+    - With Bloodrush, every other link of a chain became a rewind backwards.
+    - With Bubble Bladder, a held extra dash was spent as the rewind.
+  - **A rushed rewind was hittable.** It got the rush dash's 0.18 s of i-frames for a 0.55 s rewind.
+  - **Shadow Legion clones stacked.** A Bloodrush chain stacked 3 clones per dash: 12 in a 4-link chain, up to 27 at L3.
+- **Now:**
+  - **Rewind on purpose.** Only a dash aimed back toward the rift (within 60°) rewinds. Within 12 units of the rift, any dash does. Every other dash is a normal dash, and the rift stays open until its 4 s run out (`aimsAtRift` in `src/world.js`). Overwatch's Recall is its own button; with one button, the aim is the choice. The card reads "Dash back toward the rift".
+  - **Rift + Bloodrush payoff.** Chain forward with Bloodrush, then dash home to rewind along the whole chain. The rewind's cut gains `RUSH_RAMP` (+25%) for each link cut while the rift was open (`rift.links`). The rush cut lands on the same pass too. This combination is not on either card (no synergy hints).
+  - **A rewind always gets the whole rewind's i-frames,** even when it is also a rush dash.
+  - **Shadow Legion keeps at most 3 clones.** A dash's clones replace the last ones, so a chain leaves its clones where it ends instead of stacking them. This is the same cap-and-refresh rule as Gunbot Brood.
+  - Already working together, unchanged:
+    - Quake Boots slams after every rush dash and slams bigger when a rewind lands.
+    - Barnacle Boots kills refresh Bloodrush.
+    - Skid Marks burns along dashes and rewinds.
+- **Tests:** `tests/dash-mythics.test.js`.
+- **Phone playtest target:** take Rewind Rift and Bloodrush together.
+  1. Chain 2–3 kills forward, then dash back toward where the chain started. Does the rewind read as the finisher?
+  2. Does dashing away ever rewind when you didn't mean it to?
+  3. With Shadow Legion, do three clones following the chain feel better than a pile?

@@ -196,7 +196,7 @@ export const AUGMENT_COPY = {
     flavor: "Three additional signatures appeared on the attendance sheet.",
   },
   "rewind-rift": {
-    headline: "Dash Again To Rewind",
+    headline: "Dash Back To Rewind",
     flavor: "The diver was logged leaving the room twice and entering it once.",
   },
   "scald-aura": {
@@ -269,7 +269,7 @@ const HOOK_FORMAT = {
   blackHole: (h) => [`${Math.round(h.chance * 100)}% of kills open a black hole for `, pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
   shockwave: (h) => ["Your dash ends in a slam ", num((lvl) => Math.round(at(h, "radius")(lvl) * AOE_HOOK), " wide"), " for ", pctOf((f, lvl) => at(h, "dmgMult")(lvl) * f), " damage"],
   clones: (h) => ["Dashing leaves ", num(() => h.n, plural("clone", "clones")), ...power],
-  rift: (h) => [`Dash again within ${h.window}s to rewind along your path, cutting foes for `, pctOf((f) => h.dmgMult * f), " damage"],
+  rift: (h) => [`Dash back toward the rift within ${h.window}s to rewind along your path, cutting foes for `, pctOf((f) => h.dmgMult * f), " damage"],
   bloodrush: (h) => ["Dashing cuts foes for ", pctOf((f, lvl) => at(h, "dmgMult")(lvl) * f), " damage; a dash kill refreshes your dash, ", num(at(h, "chain"), " in a row")],
   trail: (h) => ["Dashing leaves a burning streak for ", pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
   dashRupture: (h) => ["Dashing through foes cuts each for ", pctOf((f, lvl) => at(h, "cut")(lvl) * f), " damage and builds ", num((lvl) => Math.round(at(h, "amount")(lvl) * FACTOR(lvl)), " rupture")],
@@ -350,7 +350,7 @@ const HOOK_STATS = {
     ...(h.coreMult ? [`Holds foes in its core, which grinds ${h.coreMult}x`, "Never pulls or holds a boss"] : ["Pulls foes in"]), "Grows with your damage"],
   shockwave: (h, lvl) => [`Radius ${Math.round(hookAt(h, lvl).radius * AOE_HOOK)}`, "Lands where the dash ends", `Foes dashed through take ${QUAKE_PASS * 100}%`, `Every dash (cooldown ${DASH_CD}s)`],
   gild: () => [`Shards reach ${GILD_SHARD_RANGE}`, "Never gilds a boss", DART_KILLS],
-  clones: (h) => [`Lasts ${h.dur}s`, `Every dash (cooldown ${DASH_CD}s)`],
+  clones: (h) => [`Lasts ${h.dur}s`, `Every dash (cooldown ${DASH_CD}s)`, `At most ${h.n} at once: a dash's clones replace the last ones`],
   trail: (h) => [`Lasts ${h.dur}s, ${TRAIL_RADIUS * 2} wide`, `Every dash (cooldown ${DASH_CD}s)`, "Grows with your damage"],
   build: (h) => [
     ...(h.status === "rupture"
@@ -361,7 +361,7 @@ const HOOK_STATS = {
   spray: (h) => [`Radius ${h.radius}`, "One splash per rupture"],
   expose: (h) => [`Lasts ${h.dur}s`, "Every source of damage"],
   dashRupture: () => ["Once per foe per dash", `Every dash (cooldown ${DASH_CD}s)`],
-  rift: () => [`The rewind takes ${RECALL_TIME}s and can't be hurt`, `Cuts ${RIFT_REACH} past the diver either side`, "A new rift opens with every plain dash"],
+  rift: () => [`The rewind takes ${RECALL_TIME}s and can't be hurt`, `Cuts ${RIFT_REACH} past the diver either side`, "Dashing any other way keeps the rift open"],
   aura: (h) => [`Radius ${h.radius}`, "Always on, moves with you", "Grows with your damage"],
   wake: (h) => [`Lasts ${h.dur}s where you swam`, "Only while swimming", "Grows with your damage"],
   orbit: (h) => [`Radius ${h.r}`, `Hits each foe at most every ${h.gap}s`],

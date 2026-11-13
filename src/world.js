@@ -345,10 +345,19 @@ export function handleLayerBreaks(world) {
 // Rewind Rift (Tracer's Recall): the recall replays the path swum since the rift opened, backwards, over RECALL_TIME with an ease in and
 // out (never a snap), cutting foes within RIFT_REACH of the diver's line. world.recall {path (latest first), lens, total, t}.
 export const RECALL_TIME = 0.55, RIFT_REACH = 36, RIFT_PATH_STEP = 6, RIFT_PATH_MAX = 200;
+// Dash synergy (Mathew 2026-11-12: dash cards must add to one dash, never cancel each other; Hades' dash boons all ride the same dash):
+// only a dash aimed back toward the rift (within RIFT_AIM_COS) rewinds. Any other dash is a normal dash and the rift stays open, so a
+// Bloodrush chain or a held Bubble Bladder dash is never turned into a rewind. Overwatch's Recall is its own button; on one button the aim
+// is the choice. Within RIFT_HOME of the rift there is no direction to read, so any dash rewinds.
+export const RIFT_AIM_COS = 0.5, RIFT_HOME = 12;
+export function aimsAtRift(rift, p, facing) {
+  const dx = rift.x - p.x, dy = rift.y - p.y, d = M.hypot(dx, dy);
+  return d < RIFT_HOME || (dx * facing[0] + dy * facing[1]) / d >= RIFT_AIM_COS;
+}
 function startRecall(world, rift) {
   const path = [...rift.path, { x: world.player.x, y: world.player.y }].reverse(), lens = [0];
   for (let i = 1; i < path.length; i++) lens.push(lens[i - 1] + M.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y));
-  world.recall = { path, lens, total: lens.at(-1), t: 0, from: { x: rift.x, y: rift.y } };
+  world.recall = { path, lens, total: lens.at(-1), t: 0, from: { x: rift.x, y: rift.y }, links: rift.links ?? 0 }; // links: Bloodrush links cut while it was open
   world.rift = null;
 }
 function stepRecall(world, dt) {
@@ -389,10 +398,11 @@ function movePlayer(world, dt, input) {
     world.rushReady = false;
     if (!rushed) { world.rushChain = 0; world.rushBossUsed = false; }
     world.rushing = rushed; // drawing reads it: the blade line and afterimages of a rush
-    const rift = world.rift && world.t < world.rift.until && world.rift.path.length > 1 ? world.rift : null; // Rewind Rift: this dash is the recall
+    const live = world.rift && world.t < world.rift.until && world.rift.path.length > 1 ? world.rift : null;
+    const rift = live && aimsAtRift(live, p, world.moveFacing || [0, -1]) ? live : null; // Rewind Rift: this dash is the recall
     if (world.dashT <= 0) world.dashT = stats.dashCd; else world.dashBank--; // the main dash first, then a banked one
     world.dashLeft = rift ? RECALL_TIME : DASH_TIME;
-    world.iframes = Math.max(world.iframes, rushed ? DASH_TIME : rift ? RECALL_TIME + 0.1 : dashesThrough(world.owned) ? DASH_THROUGH_IFRAMES : DASH_IFRAMES);
+    world.iframes = Math.max(world.iframes, rift ? RECALL_TIME + 0.1 : rushed ? DASH_TIME : dashesThrough(world.owned) ? DASH_THROUGH_IFRAMES : DASH_IFRAMES); // a rushed rewind keeps the whole rewind's i-frames (it was 0.18 s of a 0.55 s rewind)
     if (rift) startRecall(world, rift);
     world.dashCount++;
     world.events.dash.push({ x: p.x, y: p.y, dx: world.moveFacing[0], dy: world.moveFacing[1], ...(rift ? { recall: true } : {}) });

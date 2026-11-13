@@ -87,6 +87,7 @@ Suggested order: P1, then P2 and P3, then P4 and P5, then P6–P8. P9 can go alo
 - Mini-Me Maker is now Gunbot Brood: a gunbot every 8/6/5 kills, up to 2/3/4, each firing at your fire rate.
 - Needle Nose's lance also sears your target, and owning it leans Deadeye Stance into offers.
 - See item-pass doc §12. Waits on the phone playtest.
+- **Dash synergy (2026-11-12):** only a dash aimed back at the rift rewinds, so Bloodrush chains and held dashes are never taken over. A rewind after a chain cuts +25% per link and keeps its full i-frames. Shadow Legion keeps at most 3 clones (item-pass doc §13).
 
 ### Phase 1 · The lab career (a reason to come back)
 
