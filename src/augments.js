@@ -6,7 +6,8 @@
 // combat.js (Task 6) should apply the same factor to hook numbers via levelFactor()).
 //
 // kinds: stat {stats} | onHit/onKill/onDash {hooks, optional stats}
-//   | conditional {when:"heartsAtMost"|"hpFull", value?, mods}   (heartsAtMost: ctx.hearts <= value; hpFull: every heart full)
+//   | conditional {when:"heartsAtMost"|"hpFull", value?, half?, mods}   (heartsAtMost: ctx.hearts <= value, or <= half of ctx.maxHearts when
+//       half and that is higher; hpFull: every heart full)
 //   | scaling {per:"kill"|"tier"|"level", mods (per unit), cap (max units)}
 //   | shield (no stats: world.js gives the diver a bubble that absorbs one hit and regrows; Beefcake Gland)
 //   | rage {dur, modLevels[L]} (for dur s after a heart is lost; ctx.hurtAgo)   scaling per "hurt": hearts lost this run (ctx.heartsLost)
@@ -43,7 +44,7 @@ const stat = (id, n, t, i, l, stats) => A(id, n, t, i, l, "stat", { stats });
 const hit = (id, n, t, i, l, hook, stats) => A(id, n, t, i, l, "onHit", { hooks: [{ hook: "onHit", ...hook }], ...(stats ? { stats } : {}) });
 const kill = (id, n, t, i, l, hook, stats) => A(id, n, t, i, l, "onKill", { hooks: [{ hook: "onKill", ...hook }], ...(stats ? { stats } : {}) });
 const dash = (id, n, t, i, l, hook) => A(id, n, t, i, l, "onDash", { hooks: [{ hook: "onDash", ...hook }] });
-const cond = (id, n, t, i, l, when, value, mods) => A(id, n, t, i, l, "conditional", { when, value, mods });
+const cond = (id, n, t, i, l, when, value, mods, extra = {}) => A(id, n, t, i, l, "conditional", { when, value, mods, ...extra });
 // cap = max counted units, keeps growth sane (kill 150, tier 6, level 30 by default).
 const scale = (id, n, t, i, l, per, mods, cap) => A(id, n, t, i, l, "scaling", { per, mods, cap });
 // onStatus: fires when a status (rupture, toxin) triggers on an enemy (status.js; design 2026-11-02 V2).
@@ -80,7 +81,9 @@ export const AUGMENTS = [
   { ...dash("skid-marks", "Skid Marks", "common", "🛞", "Dashing leaves a burning streak", { effect: "trail", dps: 22, dur: 2 }), dashCdLevels: DASH_CD_LEVELS }, // dps 15 -> 22 (item pass I2)
   scale("bloodlust-meter", "Bloodlust Meter", "common", "🩸", "+1% damage per kill", "kill", { damagePct: 0.01 }, 150),
   // Low-heart payoffs are big on purpose (Mathew, 2026-11-01): at 1-2 hearts one heavy hit ends the run.
-  cond("desperado-dose", "Desperado Dose", "common", "💉", "Double damage, faster fire at 2 hearts", "heartsAtMost", 2, { damagePct: 1, fireRatePct: 0.3 }),
+  // Low-heart payoffs, high risk high reward (Mathew 2026-11-12: "borderline game-breaking"): Desperado from 3 hearts (half your max once
+  // that is more), Last Gasp on the last heart only. Slay the Spire's Red Skull (a big payoff at half HP), Isaac's Whore of Babylon.
+  cond("desperado-dose", "Desperado Dose", "common", "💉", "Triple damage, faster fire on low hearts", "heartsAtMost", 3, { damagePct: 2, fireRatePct: 0.6, speedPct: 0.15 }, { half: true }),
 
   // Status buildup (design 2026-11-02 V2, after Elden Ring). Icons are two-letter placeholders until the art lands.
   hit("rusty-hook", "Rusty Hook", "common", "RH", "Hits build rupture", { effect: "build", status: "rupture", amount: 50 }),
@@ -139,7 +142,7 @@ export const AUGMENTS = [
   dash("phase-stomp", "Phase Stomp", "prismatic", "💥", "Dashing unleashes a giant shockwave", { effect: "shockwave", radius: 140, dmgMult: 3 }),
   scale("level-up-lunacy", "Level-Up Lunacy", "prismatic", "📈", "+3% damage per level", "level", { damagePct: 0.03 }, 30),
   scale("kill-spree-fever", "Kill Spree Fever", "prismatic", "🌪️", "+0.5% fire rate per kill", "kill", { fireRatePct: 0.005 }, 200),
-  cond("last-gasp-glory", "Last Gasp Glory", "prismatic", "☠️", "Huge damage, crit and speed on last heart", "heartsAtMost", 1, { damagePct: 1.5, crit: 0.3, speedPct: 0.3 }),
+  cond("last-gasp-glory", "Last Gasp Glory", "prismatic", "☠️", "Monstrous damage, crit and speed on last heart", "heartsAtMost", 1, { damagePct: 5, fireRatePct: 1, crit: 0.5, critMult: 1, speedPct: 0.4, dashCdPct: 0.3 }),
 
   // Tracer's Recall (Mathew 2026-11-07): a dash leaves a rift; a second dash within window s rewinds the diver back along the path it swam,
   // over RECALL_TIME (world.js), cutting each foe it passes for dmgMult x your damage.
@@ -201,9 +204,11 @@ const round = (x) => Math.round(x * 1e9) / 1e9;
 
 // True while Rage Juice's rage runs (hurtAgo: s since the last heart lost): the fury aura's other signal.
 export const rageActive = (owned, hurtAgo) => [...owned.keys()].some((id) => { const a = BY_ID.get(id); return a?.kind === "rage" && hurtAgo < a.dur; });
+// A heartsAtMost card's threshold: its value, or half the diver's max hearts (rounded down) for a half card when that is higher.
+export const lowHeartLimit = (a, maxHearts = 5) => (a.half ? Math.max(a.value, Math.floor(maxHearts / 2)) : a.value);
 // True while an owned low-heart item (heartsAtMost: Desperado Dose, Last Gasp Glory) is active: the fury aura's signal.
-export const lowHeartActive = (owned, hearts) =>
-  [...owned.keys()].some((id) => { const a = BY_ID.get(id); return a?.kind === "conditional" && a.when === "heartsAtMost" && hearts <= a.value; });
+export const lowHeartActive = (owned, hearts, maxHearts = 5) =>
+  [...owned.keys()].some((id) => { const a = BY_ID.get(id); return a?.kind === "conditional" && a.when === "heartsAtMost" && hearts <= lowHeartLimit(a, maxHearts); });
 
 export function buildStats(owned, playerLevel, ctx = {}) {
   const sum = Object.fromEntries(KEYS.map((k) => [k, 0]));
@@ -218,7 +223,7 @@ export function buildStats(owned, playerLevel, ctx = {}) {
     add(statsAt(a, lvl), f);
     if (a.dashCdLevels) sum.dashCdPct += a.dashCdLevels[lvlIndex(lvl)];
     if (a.kind === "conditional") {
-      if (a.when === "heartsAtMost" ? hearts <= a.value : hpFrac >= 1) add(a.mods, f);
+      if (a.when === "heartsAtMost" ? hearts <= lowHeartLimit(a, ctx.maxHearts) : hpFrac >= 1) add(a.mods, f);
     } else if (a.kind === "scaling") {
       add(a.mods, f * Math.min(units[a.per], a.cap));
     } else if (a.kind === "rage" && ctx.hurtAgo < a.dur) {

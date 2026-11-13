@@ -28,10 +28,11 @@ test("random clears now and then, and almost never dies on floor 1", () => {
 });
 
 // Floor 0.07 (was 0.15): re-baselined by Mathew 2026-11-01 on the 270-run sample, where the pre-slice-2 game clears 10.0%
-// (the old 30-day sample read 16.7%). 0.07 is about 1.7 standard errors under that baseline. Ceiling 0.35 accommodates 688482c survival logic.
+// (the old 30-day sample read 16.7%). 0.07 is about 1.7 standard errors under that baseline. Ceiling 0.35 accommodated 688482c survival logic;
+// 0.45 (was 0.35): Mathew 2026-11-12, the low-heart rework (Desperado Dose, Last Gasp Glory) is meant to be borderline game-breaking.
 test("synergy sometimes clears", () => {
   const r = rate(runsOf("synergy"));
-  assert.ok(r >= 0.07 && r <= 0.35, `synergy clear rate ${r}`);
+  assert.ok(r >= 0.07 && r <= 0.45, `synergy clear rate ${r}`);
 });
 
 // Drafting for combos must matter. Since the 2026-11-01 cut there are no dead picks, so a blind draft clears about as often;
@@ -45,11 +46,11 @@ test("drafting for combos finds 1.5x the reactions of blind picking and gets fur
   assert.ok(ts > tb, `mean tier reached: synergy ${ts} vs firstCard ${tb}`);
 });
 
-test("good runs end with 6-10 distinct augments", () => {
+test("good runs end with 6-11 distinct augments", () => { // 11 (was 10): Mathew 2026-11-12, low-heart runs live longer and draft more
   const deep = runsOf("synergy").filter((r) => r.tierReached >= 5);
   assert.ok(deep.length >= 10, `only ${deep.length} synergy runs reached tier 5`);
   const m = median(deep.map((r) => r.augments));
-  assert.ok(m >= 6 && m <= 10, `median augments ${m}`);
+  assert.ok(m >= 6 && m <= 11, `median augments ${m}`);
 });
 
 test("a cleared run lasts 170-220 s of fight time", () => { // 170 (was 180): Mathew 2026-10-28, after the area-damage nerf; 220 (was 210): Mathew 2026-11-06, for the seven-boss rotation (M7)
@@ -60,11 +61,12 @@ test("a cleared run lasts 170-220 s of fight time", () => { // 170 (was 180): Ma
 });
 
 // Under 39 levels (13 per augment; was 36, 12): raised by Mathew 2026-11-05 after M6's daily mutations moved one firstCard
-// endless run from 30 to 37 levels by chance; before M6 another run already sat at 35.
+// endless run from 30 to 37 levels by chance; before M6 another run already sat at 35. Under 42 (14 per augment; was 39): Mathew
+// 2026-11-12, the low-heart rework carries synergy runs deeper into endless (one hit 39).
 test("no augment build is close to maxed", () => {
   for (const r of ["random", "synergy", "firstCard"].flatMap(runsOf)) {
     const levels = sum(r.build.map((b) => Number(b.split(":")[1])));
-    assert.ok(levels < 3 * 13, `build with ${levels} levels: ${r.build.join(" ")}`);
+    assert.ok(levels < 3 * 14, `build with ${levels} levels: ${r.build.join(" ")}`);
   }
 });
 

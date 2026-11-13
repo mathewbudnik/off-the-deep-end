@@ -2090,7 +2090,7 @@ export function drawEndlessBosses(ctx, world, layer) {
 const FURY_SHEET = "vfx/fury";
 export function drawFury(ctx, world) {
   const p = world.player;
-  if (!lowHeartActive(world.owned, p.hp) && !rageActive(world.owned, world.t - (world.lastHurtT ?? -Infinity))) return; // or Rage Juice's rage (item pass I2b)
+  if (!lowHeartActive(world.owned, p.hp, p.maxHp) && !rageActive(world.owned, world.t - (world.lastHurtT ?? -Infinity))) return; // or Rage Juice's rage (item pass I2b)
   const sheet = getSheet("fx/fx_desperado_surge") || getSheet(FURY_SHEET);
   if (sheet) {
     const name = getSheet("fx/fx_desperado_surge") ? "fx/fx_desperado_surge" : FURY_SHEET;

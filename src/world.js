@@ -113,7 +113,7 @@ function nearestEnemy(world, from) {
 
 export function refreshStats(world) {
   const { player } = world;
-  world.stats = buildStats(world.owned, player.level, { kills: world.kills, tiersSurvived: world.tiersSurvived, hpFrac: player.hp / player.maxHp, hearts: player.hp, frenzy: world.frenzyT > 0,
+  world.stats = buildStats(world.owned, player.level, { kills: world.kills, tiersSurvived: world.tiersSurvived, hpFrac: player.hp / player.maxHp, hearts: player.hp, maxHearts: player.maxHp, frenzy: world.frenzyT > 0,
     hurtAgo: world.t - world.lastHurtT, heartsLost: world.heartsLost, droneBoost: world.droneBoost && world.t < world.droneBoost.until ? world.droneBoost.stat : null });
   world.stats.maxHp += world.bonusMaxHp;
   player.maxHp = world.stats.maxHp;

@@ -292,7 +292,7 @@ function tokens(a) {
     { v: (lvl) => round1(statsAt(a, lvl).dashCdPct * 100), unit: "% dash cooldown", prefix: ", -", hideAt: 0 }];
   if (a.kind === "stat") return statTokens(a.stats, a);
   if (a.kind === "conditional") {
-    const when = a.when === "hpFull" ? " at full health" : a.value === 1 ? " on your last heart" : ` at ${a.value} hearts or less`;
+    const when = a.when === "hpFull" ? " at full health" : a.value === 1 ? " on your last heart" : a.half ? ` at ${a.value} hearts or less (half your max, if more)` : ` at ${a.value} hearts or less`;
     return [...statTokens(a.mods), when];
   }
   if (a.kind === "rage") return ["For ", num(() => a.dur, "s"), " after you lose a heart: +", // Rage Juice (item pass I2b)
