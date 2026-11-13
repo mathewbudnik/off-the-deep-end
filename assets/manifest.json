@@ -1893,13 +1893,13 @@
     },
     "hero/hero_weapon_trench_shotgun.png": {
       "file": "hero/hero_weapon_trench_shotgun.png",
-      "name": "Weapon: Trench Double-Barrel Shotgun",
-      "frameW": 48,
-      "frameH": 24,
+      "name": "Weapon: Quad-Barrel Shotgun (Mathew, 2026-11-12)",
+      "frameW": 56,
+      "frameH": 27,
       "frames": 1,
       "anchor": [
-        14,
-        12
+        17,
+        15
       ]
     },
     "hero/hero_s0_walk_80.png": {

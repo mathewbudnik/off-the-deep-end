@@ -47,7 +47,7 @@ export const BASE_SHOT = freeze({
 // Gun of the Day (Mathew, 2026-10-27; docs/2026-10-27 GDD): the day's weapon is the base record every augment modifies.
 // rateMult scales the build's fire rate, damageMult the build's damage per projectile. count projectiles leave per trigger in an
 // even fan `spread` radians wide (only the first one procs on-hit effects). sway is a deterministic per-trigger aim wobble.
-// procEvery: only every Nth trigger runs on-hit effects (the rifle's stream would otherwise proc twice as often as any other gun).
+// burst: see PISTOL_BURST. procEvery: only every Nth trigger runs on-hit effects (the rifle's stream would otherwise proc twice as often as any other gun).
 // gun is the held sprite and its muzzle point in sprite pixels (span: the drawn length bound, default 28). "dart" is the pre-weapon default (unit tests, bare worlds).
 const DEG = Math.PI / 180;
 // Range identity (cycle 2, provisional; Enter the Gungeon and Nuclear Throne guns set where you stand): a gun's first hit scales
@@ -60,14 +60,22 @@ export function rangeMult(spec, flown) {
   const k = Math.min(1, Math.max(0, (flown - f.near) / (f.far - f.near)));
   return f.at[0] + (f.at[1] - f.at[0]) * k;
 }
+// A burst gun fires n rounds `rate` times the build's fire rate apart (20 a second at the base 3), then waits `reload` more of those gaps
+// (40 gaps: 2 s at base) before the next burst. Fire-rate items shorten both. burstRate: the average trigger rate, as a rateMult.
+export const PISTOL_BURST = freeze({ n: 17, rate: 20 / 3, reload: 40 });
+export const burstRate = (b) => b.rate * b.n / (b.n + b.reload);
 export const WEAPONS = freeze({
   dart: BASE_SHOT,
-  pistol: { ...BASE_SHOT, weaponId: "plasma-pistol", rateMult: 1.6 / 3, damageMult: 2.4, speed: 360, length: 22, width: 9,
-    visual: { ...BASE_SHOT.visual, scale: 2.4 }, gun: { sprite: "hero/hero_weapon_plasma_pistol", tip: [55, 18], span: 34 } },
+  // Burst pistol (Mathew 2026-11-12): PISTOL_BURST rounds fast, then a reload. rateMult is the average over a whole cycle (gunDps, the
+  // "sniper is slowest" rule); damageMult keeps the old single-shot pistol's damage per second (2.4 x 1.6/3), so only the rhythm changed.
+  // Small fast rounds: the pistol's own bolt drawn at visual.spriteScale, so a burst reads as a stream of bullets, not a wall of arrows.
+  pistol: { ...BASE_SHOT, weaponId: "plasma-pistol", burst: PISTOL_BURST, rateMult: burstRate(PISTOL_BURST), damageMult: (2.4 * 1.6 / 3) / burstRate(PISTOL_BURST),
+    procEvery: 2, speed: 620, length: 12, width: 5,
+    visual: { ...BASE_SHOT.visual, scale: 1.2, spriteScale: 0.6 }, gun: { sprite: "hero/hero_weapon_plasma_pistol", tip: [55, 18], span: 26 } },
   rifle: { ...BASE_SHOT, weaponId: "plasma-rifle", rateMult: 5.5 / 3, damageMult: 0.6, procEvery: 2, speed: 560, length: 16, width: 5, sway: 6 * DEG, falloff: RIFLE_FALLOFF,
     visual: { ...BASE_SHOT.visual, scale: 1.2 }, gun: { sprite: "hero/hero_weapon_plasma_rifle", tip: [47, 12], span: 34 } },
   shotgun: { ...BASE_SHOT, weaponId: "trench-shotgun", rateMult: 1.3 / 3, damageMult: 0.95, count: 6, spread: 30 * DEG, speed: 450, range: 260, length: 12, width: 6, falloff: SHOTGUN_FALLOFF,
-    visual: { ...BASE_SHOT.visual, scale: 1.1 }, gun: { sprite: "hero/hero_weapon_trench_shotgun", tip: [47, 11], span: 34 } },
+    visual: { ...BASE_SHOT.visual, scale: 1.1 }, gun: { sprite: "hero/hero_weapon_trench_shotgun", tip: [55, 9], span: 34 } },
   // Bolt sniper (provisional, Mathew decides by playtest): one round per bolt cycle that kills a floor-1 regular in one hit and
   // goes through into the foe behind it. Slower than any gun, so a pack that closes in is its weakness (Nuclear Throne's sniper,
   // Brotato's sniper rifle: big single hits, low rate). Its own pierce stacks with pierce items.

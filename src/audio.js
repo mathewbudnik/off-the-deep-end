@@ -422,7 +422,7 @@ export function createMusic(src = "audio/theme.m4a") {
     playShoot(weapon = "dart", bolt = null) {
       if (!audioCtx || !sfxBus || muted || !unlocked()) return;
       const now = audioCtx.currentTime;
-      const minGap = weapon.includes("rifle") ? 0.05 : 0.08;
+      const minGap = weapon.includes("rifle") || weapon.includes("pistol") ? 0.045 : 0.08; // the burst pistol fires 20 a second
       if (!soundThrottle(lastShotBlipAt, now, minGap)) return;
       lastShotBlipAt = now;
       if (weapon.includes("sniper")) { // a hard crack over a low boom, then the bolt: lift-and-pull, push-and-lock
@@ -437,7 +437,7 @@ export function createMusic(src = "audio/theme.m4a") {
       } else if (weapon.includes("rifle")) {
         this.blip({ type: "sawtooth", from: 540, to: 280, peak: 0.05, duration: 0.06, force: true });
       } else if (weapon.includes("pistol")) {
-        this.blip({ type: "square", from: 380, to: 160, peak: 0.07, duration: 0.08, force: true });
+        this.blip({ type: "square", from: 520, to: 200, peak: 0.05, duration: 0.04, force: true }); // short and light: a burst is 17 of these
       } else {
         this.blip({ type: "triangle", from: 420, to: 220, peak: 0.05, duration: 0.05, force: true });
       }

@@ -2797,7 +2797,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
     ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(Math.atan2(q.vy, q.vx));
     const k = power * (q.spec?.heavy ? 1.6 : 1); // Deadeye Stance's heavy round reads bigger
     const body = () => {
-      if (sheet) drawSprite(ctx, spriteName, frameAt(sheet, world.t), 0, 0, { scale: (spriteName === "hero/shot_player" ? visual.scale : 1) * k });
+      if (sheet) drawSprite(ctx, spriteName, frameAt(sheet, world.t), 0, 0, { scale: (spriteName === "hero/shot_player" ? visual.scale : spriteName === "hero/shot_plasma_pistol" ? visual.spriteScale ?? 1 : 1) * k });
       else { ctx.fillStyle = visual.colour; circle(ctx, 0, 0, (q.spec?.width || 6) / 2 * k); ctx.fill(); }
     };
     if (echo && !drawLoop(ctx, "fx/echo_trail", -ECHO_GAP * power, 0, world.t)) { ctx.save(); ctx.globalAlpha = ECHO_ALPHA; ctx.translate(-ECHO_GAP * power, 0); body(); ctx.restore(); } // the ghost dart that strikes again (art hook fx/echo_trail)

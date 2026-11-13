@@ -152,7 +152,7 @@ export function createWorld(day, owned, rng) {
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [], grate: [], mythic: [] },
     vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, eventsWon: 0, heartsLost: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, frenzyT: 0, frenzyRegen: 0, pactUsed: 0, droneT: 0, droneStep: 0, droneShield: false, droneBoost: null, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null,
-    nextId: 1, spawnAcc: 0, lungerAcc: 0, specialAcc: 0, fireT: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
+    nextId: 1, spawnAcc: 0, lungerAcc: 0, specialAcc: 0, fireT: 0, burstN: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
   };
   refreshStats(world);
   world.player.hp = world.player.maxHp;
@@ -881,11 +881,14 @@ function autoFire(world, dt) {
   world.aimId = target ? target.id : null; // render: the aim target alone shows its status meter (Elden Ring lock-on)
   if (d > 0) world.facing = [(target.x - p.x) / d, (target.y - p.y) / d];
   p.backpedaling = p.moving && world.moveFacing[0] * world.facing[0] + world.moveFacing[1] * world.facing[1] < 0;
-  const spec = world.shotSpec, interval = 1 / (world.stats.fireRate * (spec.rateMult ?? 1));
-  world.fireT = Math.min(world.fireT + dt, interval + dt);
-  while (world.fireT >= interval) {
+  // A burst gun (spec.burst) fires its rounds `gap` apart; the round after the last one waits the reload too. burstN: rounds fired this burst.
+  const spec = world.shotSpec, b = spec.burst, gap = 1 / (world.stats.fireRate * (b ? b.rate : spec.rateMult ?? 1));
+  const wait = () => (b && world.burstN >= b.n ? gap * (1 + b.reload) : gap);
+  world.fireT = Math.min(world.fireT + dt, wait() + dt);
+  while (world.fireT >= wait()) {
     if (!world.enemies.some(alive) || world.shots.length >= MAX_PLAYER_SHOTS) break;
-    world.fireT -= interval;
+    world.fireT -= wait();
+    if (b && world.burstN >= b.n) world.burstN = 0;
     // One trigger: count projectiles in an even fan around the aim (plus the rifle's deterministic sway), all sharing this dart index.
     const heavy = steadyShot(world); // Deadeye Stance: held still, every dart this trigger is a heavy round (its beam: combat.js tickBeam)
     const n = Math.max(1, spec.count | 0), aim = M.atan2(world.facing[1], world.facing[0]) + (spec.sway ? M.sin(world.shotN * 2.3) * spec.sway : 0);
@@ -900,7 +903,7 @@ function autoFire(world, dt) {
       world.shots.push(shot);
       fired ||= !shot.done;
     }
-    if (fired) { fireLance(world, spec); world.shotN++; world.lastShotT = world.t; }
+    if (fired) { fireLance(world, spec); world.shotN++; world.lastShotT = world.t; if (b) world.burstN++; }
   }
   tickBeam(world, dt, spec);
 }

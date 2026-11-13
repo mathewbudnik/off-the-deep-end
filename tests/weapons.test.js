@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { buildDay } from "../src/daily.js";
 import { mulberry } from "../src/rng.js";
 import { createWorld, spawnEnemy, update } from "../src/world.js";
-import { WEAPONS, WEAPON_IDS, weaponForDay, rangeMult, boltWindow, composeShotSpec, SHOTGUN_FALLOFF, RIFLE_FALLOFF } from "../src/shots.js";
+import { WEAPONS, WEAPON_IDS, PISTOL_BURST, burstRate, weaponForDay, rangeMult, boltWindow, composeShotSpec, SHOTGUN_FALLOFF, RIFLE_FALLOFF } from "../src/shots.js";
 import { ENEMY_TYPES } from "../src/waves.js";
 import { buildStats } from "../src/augments.js";
 import { onKill, BLACK_HOLE_CAP } from "../src/combat.js";
@@ -45,9 +45,9 @@ test("the shotgun fires a fan of 6 pellets per trigger; only the first pellet pr
   assert.ok(Math.abs(angles.at(-1) - angles[0] - WEAPONS.shotgun.spread) < 1e-9);
 });
 
-test("the rifle fires fast and procs on every second dart; the pistol fires slow, heavy bolts", () => {
-  const r = world("rifle"), p = world("pistol");
-  assert.ok(r.shotSpec.rateMult > 1 && p.shotSpec.rateMult < 1 && p.shotSpec.damageMult > 2);
+test("the rifle fires fast and procs on every second dart", () => {
+  const r = world("rifle");
+  assert.ok(r.shotSpec.rateMult > 1);
   const procs = [];
   for (let i = 0; i < 4; i++) { r.shots = []; r.fireT = 1 / (r.stats.fireRate * r.shotSpec.rateMult); update(r, 0.0001, { mx: 0, my: 0, dash: false }); procs.push(r.shots.at(-1)?.spec.proc.coefficient > 0); }
   assert.deepEqual(procs.filter(Boolean).length, 2);
@@ -139,4 +139,54 @@ test("the bolt cycle sits inside the fire interval, squeezed when fire-rate item
   const quick = boltWindow(WEAPONS.sniper, 0.4);
   assert.ok(quick.at + quick.dur <= 0.9 * 0.4 + 1e-9);
   for (const id of ["dart", "pistol", "rifle", "shotgun"]) assert.equal(boltWindow(WEAPONS[id], 0.5), null);
+});
+
+// Burst pistol (Mathew 2026-11-12): 17 rounds very fast, a reload of about 2 s, then the next burst; the same damage per second as before.
+const pistolShotTimes = (owned = [], seconds = 6, out = {}) => {
+  const w = world("pistol"), times = [];
+  for (const [id, lvl] of owned) w.owned.set(id, lvl);
+  out.world = w;
+  for (let i = 0; i < Math.round(seconds * 600); i++) {
+    const before = w.shotN;
+    update(w, 1 / 600, { mx: 0, my: 0, dash: false });
+    if (w.shotN > before) times.push(w.t);
+    w.shots = [];
+  }
+  return times;
+};
+const bursts = (times) => times.reduce((out, t, i) => { if (!i || t - times[i - 1] > 0.5) out.push([]); out.at(-1).push(t); return out; }, []);
+
+test("the pistol fires 17-round bursts at 20 rounds a second, with a 2 s reload between them", () => {
+  const bs = bursts(pistolShotTimes());
+  assert.ok(bs.length >= 2, `bursts: ${bs.length}`);
+  for (const b of bs.slice(0, -1)) assert.equal(b.length, 17);
+  const inBurst = (bs[0].at(-1) - bs[0][0]) / 16;
+  assert.ok(Math.abs(inBurst - 1 / 20) < 0.003, `gap ${inBurst}`);
+  const reload = bs[1][0] - bs[0].at(-1);
+  assert.ok(Math.abs(reload - (2 + 1 / 20)) < 0.01, `reload ${reload}`);
+});
+
+test("fire-rate items speed up the pistol's bursts and its reload alike", () => {
+  const out = {}, bs = bursts(pistolShotTimes([["cheetah-glands", 3], ["overcharged-spleen", 3]], 6, out));
+  const k = out.world.stats.fireRate / 3;
+  assert.ok(k > 1.05, `fire rate x${k}`);
+  assert.equal(bs[0].length, 17);
+  const reload = bs[1][0] - bs[0].at(-1);
+  assert.ok(Math.abs(reload - (2 + 1 / 20) / k) < 0.01, `reload ${reload} at x${k}`);
+});
+
+test("the burst pistol keeps the old pistol's damage per second, and its rounds are small, fast and real", () => {
+  const p = WEAPONS.pistol;
+  assert.ok(Math.abs(p.damageMult * p.rateMult - 2.4 * 1.6 / 3) < 1e-9);
+  assert.equal(p.rateMult, burstRate(PISTOL_BURST));
+  assert.deepEqual([PISTOL_BURST.n, PISTOL_BURST.rate * 3, PISTOL_BURST.reload / (PISTOL_BURST.rate * 3)], [17, 20, 2]);
+  assert.ok(p.speed > WEAPONS.rifle.speed && p.width <= WEAPONS.rifle.width, "faster and no fatter than a rifle round");
+  const w = world("pistol");
+  for (let i = 0; i < 120; i++) update(w, 1 / 600, { mx: 0, my: 0, dash: false });
+  assert.ok(w.shots.length >= 3, "each round is its own projectile in flight");
+  assert.equal(new Set(w.shots.map((s) => s.n)).size, w.shots.length);
+});
+
+test("other guns have no burst", () => {
+  for (const id of ["dart", "rifle", "shotgun", "sniper"]) assert.equal(WEAPONS[id].burst, undefined);
 });
