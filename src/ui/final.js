@@ -1,23 +1,27 @@
 // Boss down: dive deeper (endless) or file the report (end the run). Waits for a tap (Mathew, 2026-11-04). No DOM access at import time.
 // It follows the kill beat (boss-to-ending design §3 beat 5): the NEUTRALISED stamp and the clear time carry on from it, so the choice reads as the win.
-// Drawn as a console over the frozen arena from the lab's existing parts (2026-11-12): the intake's dark panel, the dossier's red bar
-// (DIVE DEEPER) and settings' green plate (FILE THE REPORT). Gemini's own console plate (docs/2026-11-12-screens-art-audit.md G4) replaces the panel when it lands.
+// Drawn on Gemini's console (ui/final/console.png, 340x311, 2026-11-12) over the frozen arena: the stamp on its brown plate,
+// the clear time on its LCD, and the two choices lit inside its two bays (red DIVE DEEPER, green FILE THE REPORT).
+// Positions are the console's own pixels as percentages, so it scales with the screen; type is in container units.
 import { formatTime, h } from "./lab.js";
 import { ensureLabType } from "./lab-type.css.js";
 
+const CW = 340, CH = 311;
+const at = (x, y, w, hh) => `left:${(x / CW) * 100}%;top:${(y / CH) * 100}%;width:${(w / CW) * 100}%;height:${(hh / CH) * 100}%`;
 const CSS = `
 .fc-wrap{position:absolute;inset:0;z-index:1;pointer-events:auto;display:flex;align-items:center;justify-content:center;background:#07060FB0;animation:fc-dim .2s ease-out both}
 @keyframes fc-dim{from{opacity:0}}
-.fc-panel{box-sizing:border-box;width:min(340px,calc(100vw - 24px));display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px 10px;
-  border:22px solid transparent;border-image:url(assets/ui/parts/intake_panel.png) 30 fill / 22px stretch;image-rendering:pixelated;animation:fc-in .28s cubic-bezier(.2,1.4,.4,1) both}
+.fc-panel{position:relative;width:min(380px,calc(100vw - 16px));aspect-ratio:${CW}/${CH};container-type:inline-size;background:url(assets/ui/final/console.png) 0 0/100% 100% no-repeat;image-rendering:pixelated;animation:fc-in .28s cubic-bezier(.2,1.4,.4,1) both}
 @keyframes fc-in{from{transform:translateY(60px);opacity:0}}
-.fc-stamp{font-family:'Allerta Stencil',monospace;font-size:34px;letter-spacing:.06em;color:#5BE38A;border:4px solid #5BE38A;padding:2px 14px;transform:rotate(-7deg);margin:2px 0 10px;text-shadow:0 0 10px #5BE38A66}
-.fc-lbl{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.1em;color:#B8B29C;text-transform:uppercase}
-.fc-time{font:44px/1 VT323,monospace;letter-spacing:.06em;color:#E0A82E;background:#0B1410;box-shadow:inset 0 0 0 2px #07060F,inset 0 3px 0 #1D2A22;padding:4px 18px 2px;margin-bottom:10px;text-shadow:0 0 8px #E0A82E88}
-.fc-go{width:100%;height:96px;border:0;padding:0 0 4px;background:url(assets/ui/parts/dive_bar_up.png) center/315px 96px no-repeat;image-rendering:pixelated;color:#FFE8EC;font-family:'Allerta Stencil',monospace;font-size:22px;letter-spacing:.14em;text-shadow:2px 2px 0 #5A0F1F;cursor:pointer}
-.fc-go:active{background-image:url(assets/ui/parts/dive_bar_down.png);padding-top:4px}
-.fc-stop{width:100%;height:70px;border:0;padding:0 0 4px;background:url(assets/ui/prefs/btn_save_up.png) center/contain no-repeat;image-rendering:pixelated;color:#F4FFE8;font-family:'Allerta Stencil',monospace;font-size:16px;letter-spacing:.08em;text-shadow:1px 2px 0 #0C3A10;cursor:pointer}
-.fc-stop:active{background-image:url(assets/ui/prefs/btn_save_down.png);padding-top:4px}
+.fc-panel>*{position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;margin:0}
+.fc-stamp{font-family:'Allerta Stencil',monospace;font-size:7.6cqw;letter-spacing:.05em;color:#5BE38A;transform:rotate(-5deg);text-shadow:0 0 10px #5BE38A88,2px 2px 0 #07060F}
+.fc-time{font:12cqw/1 VT323,monospace;letter-spacing:.06em;color:#E0A82E;text-shadow:0 0 8px #E0A82E99}
+.fc-lbl{font-family:'IBM Plex Mono',monospace;font-size:2.6cqw;letter-spacing:.12em;color:#B8CFC8;text-transform:uppercase;text-shadow:1px 1px 0 #07060F}
+.fc-go,.fc-stop{border:0;padding:0;background:transparent;font-family:'Allerta Stencil',monospace;font-size:5.4cqw;letter-spacing:.1em;cursor:pointer}
+.fc-go{color:#FF5A6E;text-shadow:0 0 10px #FF405899,2px 2px 0 #07060F}
+.fc-stop{color:#5BE38A;text-shadow:0 0 10px #5BE38A88,2px 2px 0 #07060F;font-size:4.6cqw}
+.fc-go::before,.fc-stop::before{content:"";position:absolute;inset:-6px -4px}
+.fc-go:active,.fc-stop:active{transform:translateY(2px);filter:brightness(1.5)}
 @media (prefers-reduced-motion: reduce){.fc-wrap,.fc-panel{animation:none}}`;
 let styled = false;
 function ensureCss() { if (styled) return; styled = true; ensureLabType(); const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
@@ -29,13 +33,13 @@ export function showFinalChoice(root, onChoose, { time = null } = {}) {
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-label", "Strain neutralised");
   const panel = h("div", "fc-panel");
-  panel.append(h("div", "fc-stamp", "NEUTRALISED"));
-  if (time != null) panel.append(h("div", "fc-lbl", "clear time"), h("div", "fc-time", formatTime(time)));
-  const go = h("button", "fc-go", "DIVE DEEPER");
-  const stop = h("button", "fc-stop", "FILE THE REPORT");
+  const put = (e, x, y, w, hh) => { e.style.cssText += ";" + at(x, y, w, hh); panel.append(e); return e; };
+  put(h("div", "fc-stamp", "NEUTRALISED"), 82, 36, 176, 50); // the brown plate
+  if (time != null) { put(h("div", "fc-time", formatTime(time)), 114, 99, 106, 48); put(h("div", "fc-lbl", "clear time"), 114, 148, 106, 16); } // the LCD
+  const go = put(h("button", "fc-go", "DIVE DEEPER"), 72, 167, 190, 42); // bay 1
+  const stop = put(h("button", "fc-stop", "FILE THE REPORT"), 74, 229, 188, 42); // bay 2
   let chosen = false;
   const choose = (v) => { if (chosen) return; chosen = true; onChoose(v); };
-  panel.append(go, stop);
   box.append(panel);
   root.appendChild(box);
   go.addEventListener("click", () => choose(true));

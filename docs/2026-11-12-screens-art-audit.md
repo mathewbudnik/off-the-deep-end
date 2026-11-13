@@ -200,3 +200,26 @@ The browser Gemini can't see the repo, so the pack is self-contained, at `~/Desk
 - `GEMINI-BRIEF.md`: a context message, then one paste-ready job per image;
 - `refs/`: the style plates at 2×, the old screens being replaced, the diver and Dr. Vey;
 - `layouts/`: grey canvases with coloured keep-empty boxes for G1, G2, G4, G5 and G6.
+
+## Built from Gemini's art (2026-11-12, round 2)
+
+Raw images: `assets/ui/review/screens2_raw/` (g1 to g8). `tools/build_screens2.py` crops, keys, scales and registers them.
+
+- **G1 stats:** `ui/scenes/stats.png` replaces `crt.png`. The readout sits on the CRT glass (50, 207, 292 × 443) and "LAB-4 RECORDS" on the nameplate.
+- **G2 Archive:**
+  - the new room at `ui/scenes/archive.png`;
+  - jars stand on its shelves, whose top edges are at y 206, 403 and 610;
+  - lit jars are tinted with the entry's colour, the open jar lifts its lid while the entry's tag shows, and the paper tag is the back button.
+  - The note and the pager moved below the third shelf.
+- **G4 final choice:** on the console (`ui/final/console.png`), scaled to the screen. The stamp sits on its brown plate, the clear time on its LCD, and the two choices light up inside its bays.
+- **G5 boot:** the loader shows `ui/scenes/boot.png`, fitted like the lab scenes, with the title in its open water.
+- **G6 share:** the card is drawn on `ui/share/backdrop.png`. The photo is now the current diver holding the run's gun (`heroPortrait`), fitted rather than stretched. `silhouette.png` stays as the fallback.
+- **G7a dossier:**
+  - the sealed canister (`ui/dossier/sealed`) is the hidden strain;
+  - the three layers sit on shut slot plates;
+  - the reel pips are lamps lit in their rarity colour.
+- **G7a radio:** Vey's tutorial lines sit on the intercom frame (9-slice) with her ID photo. The slim strip on the pick screen hides the photo.
+- **G7b HUD:** only the pause key is used.
+  - The hearts stay code-drawn: at about 12 px, a downscaled 16 px sprite blurs, and the code heart is already crisp pixel art.
+  - Gemini's boss bar came back as a thick 4:1 plate, not a thin bar.
+- **Not delivered yet:** G3, the app icon. The app icons are unchanged.

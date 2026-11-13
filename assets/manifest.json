@@ -2230,13 +2230,6 @@
       "frameH": 844,
       "frames": 1
     },
-    "ui/scenes/crt.png": {
-      "file": "ui/scenes/crt.png",
-      "name": "Lab scene: crt",
-      "frameW": 390,
-      "frameH": 844,
-      "frames": 1
-    },
     "ui/scenes/archive.png": {
       "file": "ui/scenes/archive.png",
       "name": "Lab scene: archive",
@@ -10177,6 +10170,125 @@
         49,
         84
       ]
+    },
+    "ui/scenes/stats.png": {
+      "file": "ui/scenes/stats.png",
+      "name": "UI: scenes stats",
+      "frameW": 390,
+      "frameH": 844,
+      "frames": 1
+    },
+    "ui/scenes/boot.png": {
+      "file": "ui/scenes/boot.png",
+      "name": "UI: scenes boot",
+      "frameW": 390,
+      "frameH": 844,
+      "frames": 1
+    },
+    "ui/share/backdrop.png": {
+      "file": "ui/share/backdrop.png",
+      "name": "UI: share backdrop",
+      "frameW": 270,
+      "frameH": 337,
+      "frames": 1
+    },
+    "ui/final/console.png": {
+      "file": "ui/final/console.png",
+      "name": "UI: final console",
+      "frameW": 340,
+      "frameH": 311,
+      "frames": 1
+    },
+    "ui/archive/jar_dark.png": {
+      "file": "ui/archive/jar_dark.png",
+      "name": "UI: archive jar_dark",
+      "frameW": 32,
+      "frameH": 104,
+      "frames": 1
+    },
+    "ui/archive/jar_lit.png": {
+      "file": "ui/archive/jar_lit.png",
+      "name": "UI: archive jar_lit",
+      "frameW": 32,
+      "frameH": 104,
+      "frames": 1
+    },
+    "ui/archive/jar_open.png": {
+      "file": "ui/archive/jar_open.png",
+      "name": "UI: archive jar_open",
+      "frameW": 32,
+      "frameH": 89,
+      "frames": 1
+    },
+    "ui/archive/tag.png": {
+      "file": "ui/archive/tag.png",
+      "name": "UI: archive tag",
+      "frameW": 150,
+      "frameH": 61,
+      "frames": 1
+    },
+    "ui/dossier/sealed.png": {
+      "file": "ui/dossier/sealed.png",
+      "name": "UI: dossier sealed",
+      "frameW": 62,
+      "frameH": 68,
+      "frames": 1
+    },
+    "ui/dossier/slot_shut.png": {
+      "file": "ui/dossier/slot_shut.png",
+      "name": "UI: dossier slot_shut",
+      "frameW": 90,
+      "frameH": 27,
+      "frames": 1
+    },
+    "ui/dossier/slot_open.png": {
+      "file": "ui/dossier/slot_open.png",
+      "name": "UI: dossier slot_open",
+      "frameW": 90,
+      "frameH": 25,
+      "frames": 1
+    },
+    "ui/dossier/pip_off.png": {
+      "file": "ui/dossier/pip_off.png",
+      "name": "UI: dossier pip_off",
+      "frameW": 14,
+      "frameH": 14,
+      "frames": 1
+    },
+    "ui/dossier/pip_on.png": {
+      "file": "ui/dossier/pip_on.png",
+      "name": "UI: dossier pip_on",
+      "frameW": 14,
+      "frameH": 14,
+      "frames": 1
+    },
+    "ui/radio/frame.png": {
+      "file": "ui/radio/frame.png",
+      "name": "UI: radio frame",
+      "frameW": 358,
+      "frameH": 100,
+      "frames": 1
+    },
+    "ui/radio/vey.png": {
+      "file": "ui/radio/vey.png",
+      "name": "UI: radio vey",
+      "frameW": 44,
+      "frameH": 49,
+      "frames": 1
+    },
+    "ui/hud/pause_up.png": {
+      "file": "ui/hud/pause_up.png",
+      "name": "UI: hud pause_up",
+      "frameW": 44,
+      "frameH": 44,
+      "frames": 1
+    },
+    "ui/hud/pause_down.png": {
+      "file": "ui/hud/pause_down.png",
+      "name": "UI: hud pause_down",
+      "frameW": 44,
+      "frameH": 44,
+      "frames": 1
     }
   },
   "hero/diver_side_idle": {

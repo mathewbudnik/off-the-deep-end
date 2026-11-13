@@ -8,6 +8,7 @@ import { foundByPct } from "../rarity.js";
 import { ELEMENT_COLOUR } from "../render/palette.js";
 import { WEAPON_NAMES } from "../shots.js";
 import { FINAL_TIER } from "../waves.js";
+import { heroPortrait } from "../render/hero.js";
 import { formatTime } from "./lab.js";
 import { defaultShare, shareText } from "./result.js";
 export { bindTransmit } from "./transmit.js";
@@ -36,6 +37,7 @@ export function cardModel(result, { subject, table = null, title = null }) { // 
     time: formatTime(st.time ?? result.clearTime ?? 0),
     gun: (WEAPON_NAMES[st.weapon] ?? WEAPON_NAMES.pistol)[0] + (WEAPON_NAMES[st.weapon] ?? WEAPON_NAMES.pistol).slice(1).toLowerCase(),
     log, finds: ids.length, newFinds: table ? ids.filter((id) => foundByPct(id, table) < 5).length : 0,
+    weapon: st.weapon ?? "pistol", // for the photo: the diver as drawn in the fight, holding the run's gun
     glow: (els.length ? els : ["nanites"]).slice(0, 2).map((el) => ELEMENT_COLOUR[el]), // the build's colours, never its names
   };
 }
@@ -60,10 +62,14 @@ function tinted(img, colour) {
 }
 
 // Draws in the board's 540x675 design pixels; the caller scales the context (x2 for 1080x1350).
-export function drawShareCard(ctx, m, { silhouette } = {}) {
-  const bg = ctx.createRadialGradient(270, 270, 10, 270, 300, 420);
-  bg.addColorStop(0, "#2A3A6E"); bg.addColorStop(0.5, "#15133A"); bg.addColorStop(1, "#07060F");
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, 540, 675);
+// backdrop: Gemini's spotlit examination table (assets/ui/share/backdrop.png, 2026-11-12), else a teal spotlight gradient.
+export function drawShareCard(ctx, m, { silhouette, backdrop } = {}) {
+  if (backdrop) { ctx.imageSmoothingEnabled = false; ctx.drawImage(backdrop, 0, 0, 540, 675); }
+  else {
+    const bg = ctx.createRadialGradient(270, 270, 10, 270, 300, 420);
+    bg.addColorStop(0, "#2E5A56"); bg.addColorStop(0.5, "#12302E"); bg.addColorStop(1, "#07060F");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, 540, 675);
+  }
   ctx.save();
   ctx.translate(270, 338); ctx.rotate((-2 * Math.PI) / 180); ctx.translate(-206, -298); // the label: 412x596, centred
   ctx.fillStyle = "#07060F66"; ctx.fillRect(0, 10, 412, 596);
@@ -72,7 +78,7 @@ export function drawShareCard(ctx, m, { silhouette } = {}) {
   for (let i = 0; i <= 40; i++) ctx.lineTo((i / 40) * 412, i % 2 ? 0 : 7);
   for (let i = 40; i >= 0; i--) ctx.lineTo((i / 40) * 412, 596 - (i % 2 ? 0 : 7));
   ctx.closePath(); ctx.fillStyle = PAPERC; ctx.fill();
-  ctx.fillStyle = "#15133A"; ctx.beginPath(); ctx.arc(206, 21, 7, 0, Math.PI * 2); ctx.fill(); // hole punch
+  ctx.fillStyle = "#12302E"; ctx.beginPath(); ctx.arc(206, 21, 7, 0, Math.PI * 2); ctx.fill(); // hole punch
   const L = 26, R = 386, W = R - L;
   const text = (s, x, y, font, colour = INKC, align = "left") => { ctx.font = font; ctx.fillStyle = colour; ctx.textAlign = align; ctx.textBaseline = "alphabetic"; ctx.fillText(s, x, y); };
   const VT = (px) => `${px}px VT323, monospace`, ST = (px) => `${px}px "Allerta Stencil", monospace`;
@@ -97,10 +103,11 @@ export function drawShareCard(ctx, m, { silhouette } = {}) {
   ctx.fillStyle = "#E4E0D3"; ctx.fillRect(L, py, 136, 166); ctx.strokeStyle = INKC; ctx.lineWidth = 2; ctx.strokeRect(L + 1, py + 1, 134, 164);
   if (silhouette) {
     ctx.imageSmoothingEnabled = false;
-    const sx = L + 12, sy = py + 166 - 10 - 132;
-    ctx.drawImage(tinted(silhouette, m.glow[0]), sx + 3, sy, 112, 132);
-    ctx.drawImage(tinted(silhouette, m.glow[1] ?? m.glow[0]), sx - 3, sy, 112, 132);
-    ctx.drawImage(silhouette, sx, sy, 112, 132);
+    const k = Math.min(112 / silhouette.width, 132 / silhouette.height); // fitted, never stretched
+    const sw = silhouette.width * k, sh = silhouette.height * k, sx = L + 12 + (112 - sw) / 2, sy = py + 166 - 10 - sh;
+    ctx.drawImage(tinted(silhouette, m.glow[0]), sx + 3, sy, sw, sh);
+    ctx.drawImage(tinted(silhouette, m.glow[1] ?? m.glow[0]), sx - 3, sy, sw, sh);
+    ctx.drawImage(silhouette, sx, sy, sw, sh);
   }
   ctx.save(); ctx.translate(L + 10, py + 166 - 30); ctx.rotate((-14 * Math.PI) / 180);
   const ink = m.stamp === "NEUTRALISED" ? GREEN : RED;
@@ -159,7 +166,8 @@ export async function renderCardBlob(model) {
   c.width = 1080; c.height = 1350;
   const ctx = c.getContext("2d");
   ctx.scale(2, 2);
-  drawShareCard(ctx, model, { silhouette: await loadImg("assets/ui/scenes/silhouette.png") });
+  const [silhouette, backdrop] = await Promise.all([loadImg(heroPortrait(model.weapon) ?? "assets/ui/scenes/silhouette.png"), loadImg("assets/ui/share/backdrop.png")]);
+  drawShareCard(ctx, model, { silhouette, backdrop });
   return new Promise((res) => c.toBlob(res, "image/png"));
 }
 
