@@ -19,7 +19,7 @@ import { computeView, draw, drawStick, entranceCam, heartsRow } from "./render/d
 import { NumberPool, showNumber } from "./render/numbers.js";
 import { createPerf, perfFrame, perfStats } from "./render/perf.js";
 import { REACTIONS } from "./reactions.js";
-import { showLab, showReel, ensureStyle, h, applyUiArt } from "./ui/lab.js";
+import { ensureStyle, h, applyUiArt } from "./ui/lab.js";
 import { showDispensary } from "./ui/dispensary.js";
 import { reelCard } from "./offers.js";
 import { createDispenseAudio, createBuzz } from "./dispense-audio.js";
@@ -186,9 +186,7 @@ const style = document.createElement("style");
 style.textContent = `
 .dl-banner{position:absolute;left:0;right:0;top:30%;text-align:center;font:400 clamp(42px,13vw,83px)/1 ${FONT};
   color:${PALETTE.crit};paint-order:stroke fill;-webkit-text-stroke:6px ${PALETTE.ink};text-shadow:3px 3px 0 ${PALETTE.ink};letter-spacing:.04em;pointer-events:none;animation:dl-banner 1.5s ease-out forwards}
-@keyframes dl-banner{0%{transform:scale(.6);opacity:0}12%{transform:scale(1.15);opacity:1}25%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}
-.dl.dl-final{justify-content:center;align-items:center;gap:12px;background:${PALETTE.term.panel}D9}
-.dl-final .dl-btn{min-width:220px}`;
+@keyframes dl-banner{0%{transform:scale(.6);opacity:0}12%{transform:scale(1.15);opacity:1}25%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}`;
 document.head.appendChild(style);
 ensureStyle();
 

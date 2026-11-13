@@ -1,31 +1,31 @@
-// The pause sheet and the resume count (docs/2026-11-11-polish-audit.md P1): a clipboard sheet over the frozen arena with RESUME,
+// The pause sheet and the resume count (docs/2026-11-11-polish-audit.md P1): the amber clipboard (settings' 9-slice) over the frozen arena with RESUME,
 // the build with each item's real numbers (Vampire Survivors' and Brotato's pause screens), and LEAVE only outside the ranked daily.
 //   showPause(root, { title, items, extras? }, { onResume, onLeave? }) -> { destroy }   items: pause.js buildModel rows
 //   showCount(root) -> { set(n | null), destroy }   the 3-2-1 over the arena
 //   pauseButton(onPause) -> button element (two bars drawn in CSS, no glyph)
-import { ensureLabType, INK, PAPER } from "./lab-type.css.js";
+import { ensureLabType, INK } from "./lab-type.css.js";
 import { iconEl } from "./lab.js";
 
 const CSS = `
 .ps-wrap{position:fixed;inset:0;z-index:1000;pointer-events:auto;display:flex;align-items:center;justify-content:center;background:#07060FB8;animation:ps-dim .16s ease-out both}
 @keyframes ps-dim{from{opacity:0}}
-.ps-sheet{position:relative;box-sizing:border-box;width:min(340px,calc(100vw - 28px));max-height:calc(100vh - 56px);display:flex;flex-direction:column;
-  background:${PAPER.report};color:#2A2340;box-shadow:3px 6px 0 #07060F99;padding:16px 16px 14px 26px;font-family:'Special Elite',monospace;font-size:13px;line-height:1.35;
-  transform:rotate(-.6deg);animation:ps-in .2s cubic-bezier(.2,1.4,.4,1) both}
-.ps-sheet::before{content:"";position:absolute;left:14px;top:0;bottom:0;border-left:1.5px solid #D8263C66}
-@keyframes ps-in{from{transform:translateY(40px) rotate(2deg);opacity:0}}
-.ps-lbl{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;color:#6B6480;text-transform:uppercase}
-.ps-title{font-family:'Allerta Stencil',monospace;font-size:26px;letter-spacing:.06em;color:${INK.red};border:3px solid ${INK.red};width:fit-content;padding:0 10px;transform:rotate(-4deg);margin:4px 0 10px}
-.ps-items{overflow-y:auto;margin:6px 0 10px;display:flex;flex-direction:column;gap:8px;min-height:0}
+.ps-sheet{position:relative;box-sizing:border-box;width:min(340px,calc(100vw - 20px));max-height:calc(100vh - 40px);display:flex;flex-direction:column;color:#1A1626;
+  border-style:solid;border-width:58px 22px 30px;border-color:transparent;border-image:url(assets/ui/scenes/intake_desk.png) 58 22 30 fill / 58px 22px 30px stretch;image-rendering:pixelated;padding:12px 4px 4px;
+  font-family:'Special Elite',monospace;font-size:13px;line-height:1.35;animation:ps-in .2s cubic-bezier(.2,1.4,.4,1) both} /* Gemini's amber clipboard, as settings */
+@keyframes ps-in{from{transform:translateY(40px);opacity:0}}
+.ps-lbl{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;color:#4A2E08;text-transform:uppercase}
+.ps-title{font-family:'Allerta Stencil',monospace;font-size:26px;letter-spacing:.06em;color:${INK.red};border:3px solid ${INK.red};width:fit-content;padding:0 10px;transform:rotate(-4deg);margin:4px 0 8px}
+.ps-items{overflow-y:auto;margin:6px 0 10px;display:flex;flex-direction:column;gap:8px;min-height:0;padding:4px 6px 6px;border:22px solid transparent;border-image:url(assets/ui/parts/intake_panel.png) 30 fill / 22px stretch;image-rendering:pixelated;color:#E8E2CC;scrollbar-width:none}
 .ps-item{display:flex;gap:10px;align-items:flex-start}
 .ps-ic{flex:none;width:44px;display:flex;justify-content:center}
-.ps-item b{font-family:'Allerta Stencil',monospace;font-weight:400;font-size:13px;letter-spacing:.04em}
-.ps-item small{display:block;font-size:12px;color:#4A4360}
-.ps-row{display:flex;gap:10px;align-items:center}
-.ps-btn{min-height:46px;padding:0 14px;background:transparent;font-family:'Allerta Stencil',monospace;letter-spacing:.08em;cursor:pointer}
-.ps-go{flex:1;border:3px solid ${INK.green};color:${INK.green};font-size:20px}
-.ps-go:active,.ps-alt:active{transform:translate(1px,2px)}
-.ps-alt{border:2px dashed #6B6480;color:#4A4360;font-family:'Special Elite',monospace;font-size:13px;letter-spacing:0}
+.ps-item b{font-family:'Allerta Stencil',monospace;font-weight:400;font-size:13px;letter-spacing:.04em;color:#F4F1E8}
+.ps-item small{display:block;font-size:12px;color:#B8B29C}
+.ps-row{display:flex;gap:8px;align-items:center}
+.ps-btn{min-height:44px;padding:0 14px;background:transparent;font-family:'Allerta Stencil',monospace;letter-spacing:.08em;cursor:pointer}
+.ps-go{flex:none;height:70px;border:0;padding:0 0 4px;background:url(assets/ui/prefs/btn_save_up.png) center/contain no-repeat;image-rendering:pixelated;color:#F4FFE8;font-size:20px;text-shadow:1px 2px 0 #0C3A10}
+.ps-go:active{background-image:url(assets/ui/prefs/btn_save_down.png);padding-top:4px}
+.ps-alt{border:0;background:#23272B;box-shadow:inset 0 0 0 2px #07060F,inset 0 3px 0 #3A4148;color:#E8E2CC;font-family:'Special Elite',monospace;font-size:13px;letter-spacing:0} /* settings' dark metal slots */
+.ps-alt:active{transform:translate(1px,2px)}
 .ps-count{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;pointer-events:none;
   font:400 120px/1 'Allerta Stencil',monospace;color:#F4F1E8;text-shadow:4px 6px 0 #07060F}
 .ps-count span{animation:ps-tick 1s ease-out both}
@@ -77,7 +77,7 @@ export function showPause(root, { title = "", items = [], extras = [], leaveLabe
     row.append(ic, txt);
     list.appendChild(row);
   }
-  sheet.append(list);
+  if (items.length) sheet.append(list); // no empty dark panel before the first item
   const row = el("div", "ps-row");
   for (const x of extras) {
     const b = el("button", "ps-btn ps-alt", x.label());

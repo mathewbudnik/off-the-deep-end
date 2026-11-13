@@ -7,10 +7,33 @@
 import { getAugment } from "../augments.js";
 import { MAX_LEVEL } from "../career.js";
 import { RANK_TITLES, featBoard } from "../feats.js";
-import { SUITS } from "../suits.js";
+import { SUITS, MINT, recolourPixels } from "../suits.js";
 import { getSheet } from "../render/assets.js";
 import { heroPortrait } from "../render/hero.js";
 import { createScene } from "./scene.js";
+
+// A wardrobe slot shows the diver in that suit (2026-11-12): the first south idle frame, as loaded (mint), recoloured with
+// the suit's ramp exactly as the fight recolours it (render/assets.js applySuit). Browser only; null (the colour chip) without a canvas.
+const thumbs = new Map();
+function suitThumb(id) {
+  if (thumbs.has(id)) return thumbs.get(id);
+  const sheet = getSheet("hero/diver_s_idle"), src = sheet?.art ?? sheet?.img, suit = SUITS.find((x) => x.id === id);
+  let url = null;
+  try {
+    if (src?.width && suit && typeof document !== "undefined") {
+      const c = document.createElement("canvas");
+      const g = c.getContext?.("2d");
+      if (g) {
+        c.width = sheet.frameW; c.height = sheet.frameH ?? src.height;
+        g.drawImage(src, 0, 0, c.width, c.height, 0, 0, c.width, c.height);
+        if (suit.ramp !== MINT) { const px = g.getImageData(0, 0, c.width, c.height); recolourPixels(px.data, suit.ramp); g.putImageData(px, 0, 0); }
+        url = c.toDataURL();
+      }
+    }
+  } catch { url = null; } // a tainted canvas: the chip
+  if (url) thumbs.set(id, url);
+  return url;
+}
 
 const DAY = 86400000;
 function longestStreak(history) {
@@ -114,7 +137,8 @@ export function showCareer(root, m, h = {}) {
     b.setAttribute("aria-label", s.unlocked ? `${s.name}${s.worn ? ", worn" : ""}` : s.lock === "?" ? "Not issued" : `${s.name}, issued at Clearance ${s.lock.slice(1)}`);
     b.title = s.name;
     const swatch = big ? `linear-gradient(135deg,${s.colour} 0 55%,${s.shade} 55% 100%)` : `linear-gradient(180deg,${s.colour} 0 62%,${s.shade} 62% 100%)`;
-    if (s.unlocked) { b.appendChild(el("i", "", null, `background:${swatch};${big ? "" : "inset:8px"}`)); if (!s.worn && h.onSuit) b.addEventListener("click", () => h.onSuit(s.id)); }
+    const thumb = s.unlocked ? suitThumb(s.id) : null;
+    if (s.unlocked) { b.appendChild(el("i", "", null, thumb ? `inset:5px;background:url(${thumb}) center/contain no-repeat;image-rendering:pixelated` : `background:${swatch};${big ? "" : "inset:8px"}`)); if (!s.worn && h.onSuit) b.addEventListener("click", () => h.onSuit(s.id)); }
     else b.disabled = true;
     if (big) { const i = w++; P(b, { x: 42 + (i % 5) * 52.5, y: i < 5 ? 289 : 341, w: 44, h: 44 }); }
     else { const i = st++; P(b, { x: 42 + i * 44, y: 428, w: 38, h: 38 }); }
