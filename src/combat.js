@@ -419,9 +419,15 @@ export function onKill(world, enemy, source = "hit") {
         }
         break;
       }
-      case "helper":
-        if (roll(rng, h.chance)) for (let i = 0; i < h.n; i++) world.helpers.push({ x: player.x, y: player.y, life: h.dur, f });
+      case "helper": { // Gunbot Brood: every h.every fuelled kills hatch a gunbot; at h.max the oldest is refreshed instead
+        world.broodKills = (world.broodKills ?? 0) + 1;
+        if (world.broodKills < h.every) break;
+        world.broodKills = 0;
+        if (world.helpers.length < h.max) world.helpers.push({ x: player.x, y: player.y, life: h.dur, dmg: h.dmgMult, bornT: world.t });
+        else world.helpers.reduce((o, b) => (b.life < o.life ? b : o)).life = h.dur;
+        mythicFx(world, "fx/gunbot_hatch", player.x, player.y);
         break;
+      }
       case "blackHole":
         if (!roll(rng, h.chance) || !holeRoom(world)) break;
         if (h.r0) mythicFx(world, "fx/gut_vortex_open", enemy.x, enemy.y);
@@ -662,7 +668,8 @@ export function fireLance(world, spec) {
     const p = world.player, [ux, uy] = world.facing;
     mythicFx(world, "fx/needle_lance", p.x, p.y, { angle: M.atan2(uy, ux), r: h.reach, w: h.width });
     for (const e of foesOnLine(world, p.x, p.y, ux, uy, h.reach, h.width)) {
-      if (e.id !== world.aimId) applyDamage(world, e, world.stats.damage * spec.damageMult * h.dmgMult, { source: "augment", element: elementOf(id) });
+      const mult = e.id === world.aimId ? h.targetMult ?? 0 : h.dmgMult; // the dart's target takes targetMult on top of the dart (playtest 2026-11-12)
+      if (mult > 0) applyDamage(world, e, world.stats.damage * spec.damageMult * mult, { source: "augment", element: elementOf(id) });
     }
   }
 }

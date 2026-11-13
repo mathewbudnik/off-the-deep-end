@@ -157,3 +157,31 @@ Fizzy Legs and Barnacle Boots were raised a second time: Fizzy's recharge cut is
   2. Does the white pop tell you a dash is back?
   3. Does a 3-dash burst out of a crowd feel like a rare?
   4. Is Fizzy Legs L3's -35% worth a pick on its own?
+
+## 12. Healer Drone, Gunbot Brood and the laser cards (Mathew's playtest asks of 2026-11-12, provisional)
+
+- **Healer Drone** (rare). Mathew: "underwhelming", and its shield should look like the bubble shield.
+  - The shield is now Beefcake Gland's bubble sprite (`vfx/bubble`). It grows in when granted, and only one bubble is drawn if both are up. The old `fx/drone_shield` ring is no longer played.
+  - Each boon is now a visible hand-off, after Risk of Rain 2's Healing Drone beam and Isaac's familiars:
+    - for 0.35 s before the boon, the drone dives from its orbit to a point above the diver's head;
+    - a tether in the boon's colour joins them (cryo shield, mint fire rate, red heart, orange damage);
+    - the boon pops on the diver as a ring plus the existing `fx/drone_*` sheet;
+    - the drone swims back over 0.4 s.
+    - This is render-only (`droneFlight` in `src/render/draw.js`, worked out from `world.droneT`), so the sim keeps no extra state.
+  - Boons come every 6 / 5 / 4 s (was 8 / 7 / 6 s).
+  - Boosts are +35 / 50 / 70% for 4 / 5 / 6 s (was +30 / 40 / 50% for 4 s). Each level adds two or three boons a minute (10, then 12, then 15) plus a stronger, longer boost.
+- **Gunbot Brood** (was Mini-Me Maker; the id stays `mini-me-maker` for saves and runlogs). Mathew: retire "helper"; it "barely shoots".
+  - Before: 15% of kills spawned one bot for 8 s, which fired at half your fire rate.
+  - Now: every 8 / 6 / 5 dart kills hatch a gunbot (a fixed count, never a roll), up to 2 / 3 / 4 at once. A hatch at the cap refreshes the oldest.
+  - Each gunbot fires at your full fire rate for 60 / 75 / 90% of your damage, at the nearest foe within 240.
+  - After Risk of Rain 2's Gunner Drones and Brotato's turrets. A hatch plays `fx/gunbot_hatch`, code-drawn until the sprite lands.
+  - "Helper" is gone from every player-facing string.
+- **The laser cards.**
+  - **Why Deadeye Stance (prismatic) was rare:** it was the least-offered prismatic, on about 5% of days (200-day reel sample, a bot that picks blindly). It is Kinetic, so it never got the synergy lean and never counters a boss layer. It has no reaction partner. And owning Boing Bullets (a common opening-draft card) shuts it out.
+  - **Fix:** the laser side of `EXCLUSIVE` now leans together (`offers.js linkedIds`). Owning Needle Nose makes Deadeye Stance a lean card, and the reverse. Deadeye now shows on 10% of days in the same sample, in line with Meltdown Core and Bullet Hose Gland.
+  - **Needle Nose** (common; Mathew: "really weak"): the lance now also sears the dart's own target for +40 / 55 / 70%, after Nuclear Throne's laser pistol. Before, it only hit the other foes on the line, and auto-aim rarely lines them up. Reach is 200 / 240 / 280 (was 160 / 200 / 240), width 6 / 8 / 10.
+- **Sprites:** the Gemini brief is `~/Desktop/daily-lab-gemini/4 - gunbot and drone tether prompts.md`: `fx/gunbot_hatch` and `fx/drone_tether`, with five reference PNGs in `references/4-gunbot-tether/`. Both hooks already fall back to code-drawn art.
+- **Phone playtest target:**
+  1. Take the Healer Drone. Can you see each boon come from the drone, a dive, a tether and a pop, without looking away from the fight? Is the drone's bubble the same bubble as Beefcake Gland's?
+  2. Take Gunbot Brood and clear a swarm. Do the gunbots visibly fire all the time, and does a stack of 3–4 at L2–L3 feel like a rare?
+  3. Take Needle Nose L1 against single foes: is it now worth a pick on its own? With Needle Nose owned, does Deadeye Stance show up in later prismatic reels?

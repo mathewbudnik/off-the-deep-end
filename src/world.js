@@ -150,7 +150,7 @@ export function createWorld(day, owned, rng) {
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [], grate: [], mythic: [] },
-    vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, eventsWon: 0, heartsLost: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, frenzyT: 0, frenzyRegen: 0, pactUsed: 0, droneT: 0, droneStep: 0, droneShield: false, droneBoost: null, challenge: null, challenges: challengeSchedule(day.seedKey),
+    vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, eventsWon: 0, heartsLost: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, frenzyT: 0, frenzyRegen: 0, pactUsed: 0, droneT: 0, droneStep: 0, broodKills: 0, droneShield: false, droneBoost: null, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null,
     nextId: 1, spawnAcc: 0, lungerAcc: 0, specialAcc: 0, fireT: 0, burstN: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
   };
@@ -653,8 +653,8 @@ function tickDrone(world, dt) {
   const boon = DRONE_BOONS[world.droneStep++ % DRONE_BOONS.length];
   if (boon === "shield") world.droneShield = true;
   else if (boon === "heart") healPlayer(world, 1);
-  else world.droneBoost = { stat: DRONE_STAT[boon], until: world.t + a.boostDur };
-  mythicFx(world, `fx/drone_${boon}`, p.x, p.y);
+  else world.droneBoost = { stat: DRONE_STAT[boon], until: world.t + a.boostDur[Math.min(3, lvl) - 1] };
+  if (boon !== "shield") mythicFx(world, `fx/drone_${boon}`, p.x, p.y); // the shield shows as Beefcake Gland's bubble sprite instead (draw.js drawHealerDrone)
 }
 
 // A hit costs whole hearts and starts HURT_IFRAMES, so at most one hit lands per window. `from` ({x,y} or null) is the attacker, for the push.
@@ -910,9 +910,11 @@ function autoFire(world, dt) {
   tickBeam(world, dt, spec);
 }
 
-// Helpers orbit the player; clones stand still. Both shoot the nearest enemy.
+// Gunbots (Gunbot Brood, world.helpers) orbit the player and fire at the player's fire rate at the nearest foe within GUNBOT_RANGE, for
+// their dmg share of the player's damage. Shadow Legion's clones stand still and fire at half rate at the nearest foe anywhere.
+export const GUNBOT_RANGE = 240;
 function stepAllies(world, dt) {
-  const p = world.player, interval = 2 / world.stats.fireRate;
+  const p = world.player, cloneEvery = 2 / world.stats.fireRate, botEvery = 1 / world.stats.fireRate;
   const shooters = [];
   world.helpers.forEach((h, i) => {
     h.a = (h.a ?? (i * 2.1)) + dt * 2;
@@ -921,25 +923,19 @@ function stepAllies(world, dt) {
   });
   for (const fx of world.effects) if (fx.kind === "clone") shooters.push(fx);
   for (const a of shooters) {
-    const isClone = a.kind === "clone";
-    // Mythic shadow clones fire at the player's full fire rate!
-    const rateInterval = interval; // clones fire at the helpers' half rate: full rate broke the balance bounds (2026-11-03)
+    const isClone = a.kind === "clone", rateInterval = isClone ? cloneEvery : botEvery; // clones at half rate: full rate broke the balance bounds (2026-11-03)
     a.fireT = Math.min((a.fireT || 0) + dt, rateInterval);
     if (a.fireT < rateInterval) continue;
     const target = nearestEnemy(world, a);
-    if (!target) continue;
+    if (!target || (!isClone && dist(a, target) > GUNBOT_RANGE)) continue;
     a.fireT -= rateInterval;
-    if (!isClone) { // Mini-Me Maker: the helper's shot is a mint tracer and a muzzle flash (it dealt damage but showed nothing)
-      a.firedT = world.t;
-      world.events.blasts?.push({ kind: "arc", x: a.x, y: a.y, x2: target.x, y2: target.y, colour: "#7CF5D0", helper: true });
-    }
-    if (isClone) {
-      a.firedT = world.t; // drawing only: Shadow Legion's fire sheet (hero/shadow_clone_fire)
-      // Visceral holographic laser tracer beam + muzzle flash
+    a.firedT = world.t; // drawing only: the gunbot's muzzle flash, Shadow Legion's fire sheet (hero/shadow_clone_fire)
+    if (!isClone) world.events.blasts?.push({ kind: "arc", x: a.x, y: a.y, x2: target.x, y2: target.y, colour: "#7CF5D0", helper: true }); // a mint tracer
+    else { // Visceral holographic laser tracer beam + muzzle flash
       world.events.blasts?.push({ kind: "arc", x: a.x, y: a.y - 12, x2: target.x, y2: target.y, colour: "#7FE6FF" });
       world.events.blasts?.push({ kind: "shock", x: a.x, y: a.y - 12, r: 8, colour: "#7FE6FF" });
     }
-    applyDamage(world, target, world.stats.damage * (a.f || 1), { source: "augment", element: ELEMENTS.KINETIC, colour: "#7FE6FF" });
+    applyDamage(world, target, world.stats.damage * (isClone ? (a.f || 1) : (a.dmg ?? a.f ?? 1)), { source: "augment", element: ELEMENTS.KINETIC, colour: "#7FE6FF" });
   }
 }
 

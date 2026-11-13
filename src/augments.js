@@ -14,7 +14,7 @@
 //
 // Hook effect vocabulary (for combat.js):
 //   onHit : chain{n,dmgMult} pierce{n} lance{reach,width,dmgMult} bounce{n} split{n,dmgMult} burn{dps,dur} slow{pct,dur} doubleHit{dmgMult}
-//   onKill: explode{radius,dmgMult,shove?} gild{n,radius,dur,mult,shards,shardMult} heal{every} (+1 heart every N kills) helper{n,dur} blackHole{radius,dur,dps,r0?,coreMult?,pull?} (r0: grows to radius; coreMult: holds the core)
+//   onKill: explode{radius,dmgMult,shove?} gild{n,radius,dur,mult,shards,shardMult} heal{every} (+1 heart every N kills) helper{every,max,dur,dmgMult} (a gunbot every N kills) blackHole{radius,dur,dps,r0?,coreMult?,pull?} (r0: grows to radius; coreMult: holds the core)
 //   onDash: shockwave{radius,dmgMult} clones{n,dur} trail{dps,dur} dashRupture{amount} (each foe the dash passes through)
 //           rift{window,dmgMult} (the next dash rewinds along your path) bloodrush{dmgMult,chain,snap} (dash kills refresh the dash)
 //   burn, trail and blackHole dps are written at base damage (10); combat.js scales them with the build's damage
@@ -69,7 +69,8 @@ export const AUGMENTS = [
   { ...stat("fizzy-legs", "Fizzy Legs", "common", "🫧", "Shorter dash cooldown", { dashCdPct: 0.15 }),
     statLevels: [{ dashCdPct: 0.15 }, { dashCdPct: 0.24 }, { dashCdPct: 0.35 }] },
   hit("daisy-zapper", "Daisy Zapper", "common", "⚡", "Hits arc to one nearby foe", { effect: "chain", n: 1, dmgMult: 0.5, levels: [{ n: 1, dmgMult: 0.5 }, { n: 2, dmgMult: 0.6 }, { n: 3, dmgMult: 0.75 }] }), // absorbs Chain Gang Grin. L2/L3 0.55/0.6 -> 0.6/0.75 (Mathew 2026-11-09)
-  hit("needle-nose", "Needle Nose", "common", "📍", "Shots fire a flicker lance", { effect: "lance", reach: 160, width: 4, dmgMult: 1, levels: [{ reach: 160, width: 4 }, { reach: 200, width: 6 }, { reach: 240, width: 8 }] }), // absorbs Skewer Storm. Was pierce 1/2/3 (docs/2026-11-10-beam-items-design.md)
+  hit("needle-nose", "Needle Nose", "common", "NN", "Shots fire a flicker lance", { effect: "lance", reach: 200, width: 6, dmgMult: 1, targetMult: 0.4,
+    levels: [{ reach: 200, width: 6, targetMult: 0.4 }, { reach: 240, width: 8, targetMult: 0.55 }, { reach: 280, width: 10, targetMult: 0.7 }] }), // playtest 2026-11-12 ("really weak"): the lance also sears the dart's own target, after Nuclear Throne's laser pistol // absorbs Skewer Storm. Was pierce 1/2/3 (docs/2026-11-10-beam-items-design.md)
   hit("boing-bullets", "Boing Bullets", "common", "🏀", "Shots bounce off walls once", { effect: "bounce", n: 1, levels: [{ n: 1 }, { n: 2 }, { n: 3 }] }), // absorbs Ricochet Rapture
   hit("smoldering-spit", "Smoldering Spit", "common", "🔥", "Hits set foes on fire", { effect: "burn", dps: 3, dur: 3, levels: [{ dps: 3, dur: 3 }, { dps: 5, dur: 3.5 }, { dps: 8, dur: 4 }] }), // absorbs Pilot Light: L3 is its base burn
   // Item pass I1 (docs/2026-11-11-item-pass-design.md §4): the plain on-kill burst (Risk of Rain 2's Gasoline) that also shoves survivors
@@ -102,9 +103,14 @@ export const AUGMENTS = [
   kill("fountain-fangs", "Fountain Fangs", "rare", "🧛", "Every 8 kills: +1 heart", { effect: "heal", every: 8 }),
   // Healer Drone (Mathew 2026-11-11; provisional, after Risk of Rain 2's Healing Drone and Isaac's support familiars): a drone circles you and
   // every `every` s (by level) hands out the next boon in world.js DRONE_BOONS: a shield (one hit), +boost fire rate for boostDur s, +1 heart,
-  // +boost damage for boostDur s. A fixed rotation, never random.
-  A("healer-drone", "Healer Drone", "rare", "HD", "A drone shields, heals and boosts you", "drone", { every: [8, 7, 6], boost: [0.3, 0.4, 0.5], boostDur: 4 }),
-  kill("mini-me-maker", "Mini-Me Maker", "rare", "🤖", "Kills may spawn a helper", { effect: "helper", n: 1, dur: 8, chance: 0.15 }),
+  // +boost damage for boostDur s. A fixed rotation, never random. Playtest 2026-11-12 ("underwhelming"): every 8/7/6 -> 6/5/4 s,
+  // boosts 30/40/50% -> 35/50/70% and 4 s -> 4/5/6 s by level, so each level adds two or three boons a minute and a stronger, longer boost.
+  A("healer-drone", "Healer Drone", "rare", "HD", "A drone shields, heals and boosts you", "drone", { every: [6, 5, 4], boost: [0.35, 0.5, 0.7], boostDur: [4, 5, 6] }),
+  // Gunbot Brood (was Mini-Me Maker, Mathew 2026-11-12: "barely shoots", retire "helper"; after Risk of Rain 2's Gunner Drones and
+  // Brotato's turrets): every `every` dart kills hatch a gunbot that orbits you for `dur` s and fires at your fire rate for dmgMult of your
+  // damage, up to `max` at once (a hatch at max refreshes the oldest). A fixed count, never a roll. Provisional numbers.
+  kill("mini-me-maker", "Gunbot Brood", "rare", "GB", "Kills hatch gunbots that shoot with you", { effect: "helper", every: 8, max: 2, dur: 10, dmgMult: 0.6,
+    levels: [{ every: 8, max: 2, dmgMult: 0.6 }, { every: 6, max: 3, dmgMult: 0.75 }, { every: 5, max: 4, dmgMult: 0.9 }] }),
   // Item pass I2: the slam lands where the dash ENDS (Hades' Dash-Strike landing, Dead Cells' Ground Smash), so you aim it by where you stop.
   { ...dash("quake-boots", "Quake Boots", "rare", "🥾", "Your dash ends in a slam", { effect: "shockwave", radius: 80, dmgMult: 3.5,
     levels: [{ radius: 80, dmgMult: 3.5 }, { radius: 110, dmgMult: 4 }, { radius: 140, dmgMult: 4.5 }] }), dashCdLevels: DASH_CD_LEVELS }, // absorbs Phase Stomp (both x3; x3.5-4.5 since I2)

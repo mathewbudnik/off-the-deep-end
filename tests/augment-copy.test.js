@@ -55,12 +55,12 @@ test("scaling headlines identify what is counted, including per-kill damage", ()
   ]) assert.match(AUGMENT_COPY[id].headline, condition, id);
 });
 
-test("kill and dash headlines preserve their triggers and helper uncertainty", () => {
+test("kill and dash headlines preserve their triggers", () => {
   for (const a of AUGMENTS) {
     if (a.kind === "onKill") assert.match(AUGMENT_COPY[a.id].headline, /\bkills?\b/i, a.id);
     if (a.kind === "onDash") assert.match(AUGMENT_COPY[a.id].headline, /\bdash(?:ing)?\b/i, a.id);
   }
-  assert.match(AUGMENT_COPY["mini-me-maker"].headline, /\bmay\b.*\bhelpers?\b/i);
+  assert.match(AUGMENT_COPY["mini-me-maker"].headline, /\bgunbots?\b/i); // Gunbot Brood: a fixed kill count, no "may", no "helper" (playtest 2026-11-12)
   for (const id of ["fountain-fangs"]) {
     assert.match(AUGMENT_COPY[id].headline, /\bheal\b/i, id);
     assert.doesNotMatch(`${AUGMENT_COPY[id].headline} ${AUGMENT_COPY[id].flavor}`, /lifesteal|on hit/i, id);

@@ -28,18 +28,28 @@ test("foesOnLine: a foe counts when its body touches the segment, not behind the
   assert.deepEqual(foesOnLine(w, 0, 0, 1, 0, 160, 4).map((e) => e.id), [1, 2, 5]);
 });
 
-test("Needle Nose: each shot's lance hits every foe on the line within reach except the dart's target, with no procs", () => {
-  for (const [lvl, reach] of [[1, 160], [2, 200], [3, 240]]) {
+test("Needle Nose: each shot's lance hits every foe on the line within reach for 100%, and sears the dart's target too, with no procs", () => {
+  for (const [lvl, reach, sear] of [[1, 200, 0.4], [2, 240, 0.55], [3, 280, 0.7]]) {
     const w = world([["needle-nose", lvl]], [enemy(1, 150, 400), enemy(2, 100 + reach - 10, 400), enemy(3, 100 + reach + 30, 400)]);
     w.fireT = 10;
     update(w, 1 / 60, idle);
     assert.equal(w.aimId, 1);
-    assert.equal(hitsOn(w, 1).length, 0, "the aim target is the dart's, not the lance's");
+    const shot = w.stats.damage * w.shotSpec.damageMult;
+    const seared = hitsOn(w, 1).filter((d) => d.source === "augment");
+    assert.equal(seared.length, 1, `L${lvl}: the lance sears the dart's target once`);
+    assert.ok(Math.abs(seared[0].amount - shot * sear) < 1e-6, `L${lvl}: +${sear * 100}% on the target`);
     assert.equal(hitsOn(w, 2).length, 1, `L${lvl}: the foe inside ${reach} is lanced`);
     assert.equal(hitsOn(w, 2)[0].source, "augment");
     assert.equal(hitsOn(w, 3).length, 0, "past the reach");
-    assert.ok(Math.abs(hitsOn(w, 2)[0].amount - w.stats.damage * w.shotSpec.damageMult) < 1e-6, "100% of the shot's damage");
+    assert.ok(Math.abs(hitsOn(w, 2)[0].amount - shot) < 1e-6, "100% of the shot's damage");
   }
+});
+
+test("owning Needle Nose leans Deadeye Stance into offers (and the reverse): the laser family", async () => {
+  const { linkedIds } = await import("../src/offers.js");
+  assert.ok(linkedIds(new Map([["needle-nose", 1]])).has("deadeye-stance"));
+  assert.ok(linkedIds(new Map([["deadeye-stance", 1]])).has("needle-nose"));
+  assert.ok(!linkedIds(new Map([["boing-bullets", 1]])).has("deadeye-stance"));
 });
 
 test("Needle Nose no longer pierces; the lance flickers once per trigger", () => {

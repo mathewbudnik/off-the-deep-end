@@ -200,10 +200,14 @@ test("echo-of-violence: level 2 deals more total damage than level 1", () => {
   assert.ok(run(2) > run(1));
 });
 
-test("helpers and clones carry the owning augment's level factor (their shots scale by it)", () => {
-  const helper = (lvl) => { const d = enemy("d", 0, 0, { hp: 0 }); const w = makeWorld({ owned: [["mini-me-maker", lvl]], enemies: [d] }); w.rng = ALWAYS; onKill(w, d); return w.helpers[0]; };
+test("gunbots and clones carry their card's level (their shots scale by it)", () => {
+  const helper = (lvl) => { // Gunbot Brood hatches after a fixed number of kills; its dmg share grows by level
+    const w = makeWorld({ owned: [["mini-me-maker", lvl]] });
+    for (let i = 0; i < 10 && !w.helpers.length; i++) { const d = enemy("d" + i, 0, 0, { hp: 0 }); w.enemies.push(d); onKill(w, d); }
+    return w.helpers[0];
+  };
   const clone = (lvl) => { const w = makeWorld({ owned: [["shadow-legion", lvl]] }); onDash(w); return w.effects.find((e) => e.kind === "clone"); };
-  assert.ok(helper(2).f > helper(1).f);
+  assert.ok(helper(2).dmg > helper(1).dmg && helper(3).dmg > helper(2).dmg);
   assert.ok(clone(3).f > clone(2).f);
 });
 
