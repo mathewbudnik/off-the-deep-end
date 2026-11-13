@@ -2216,20 +2216,6 @@
       "frameH": 844,
       "frames": 1
     },
-    "ui/scenes/desk.png": {
-      "file": "ui/scenes/desk.png",
-      "name": "Lab scene: desk",
-      "frameW": 390,
-      "frameH": 844,
-      "frames": 1
-    },
-    "ui/scenes/desk_top.png": {
-      "file": "ui/scenes/desk_top.png",
-      "name": "Lab scene: desk top",
-      "frameW": 390,
-      "frameH": 844,
-      "frames": 1
-    },
     "ui/scenes/intake_desk.png": {
       "file": "ui/scenes/intake_desk.png",
       "name": "Lab scene: intake desk",
