@@ -36,6 +36,7 @@ export const AUGMENT_SLOTS = {
   "meltdown-core": "aura",
   "beefcake-gland": "back",
   "fizzy-legs": "legs",
+  "bubble-bladder": "back",
   "scald-aura": "aura",
   "slip-wake": "legs",
   "barnacle-orbit": "back",

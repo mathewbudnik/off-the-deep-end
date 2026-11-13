@@ -64,7 +64,7 @@ const SHOT_MARGIN = 32, MAX_COLLISIONS_PER_STEP = 32, MAX_PLAYER_SHOTS = 512;
 const DASH_TIME = 0.18, DASH_SPEED = 3.2;
 // A dash is invulnerable for DASH_IFRAMES. A build with a dash-through item (combat.js dashesThrough) gets DASH_THROUGH_IFRAMES, so it can
 // ram a crowd and swim clear (Mathew 2026-11-05: the items asked for it, the short window punished it). Keep it under the dash cooldown
-// (1.07 s at best), or chained dashes never end and endless has no floor.
+// (augments.js DASH_CD_FLOOR), or chained dashes never end and endless has no floor.
 export const DASH_IFRAMES = 0.3, DASH_THROUGH_IFRAMES = 0.5;
 export const BITE_SPEED = 5, BITE_REST = 0.15; // swarmer snap bite (Gemini 2026-11-03): x walking speed for its 0.16 s strike; rest before the next windup (was 0.65, then 0.25; see SLASH_REACH)
 export const SLASH_REACH = 6, SLASH_SPEED = 3; // runner slash (Gemini 2026-11-04): starts and lands this far past touch, so the claws hit where they flash, and lunges at SLASH_SPEED x walking speed for its 0.16 s strike. With BITE_REST 0.15 these hold the synergy bound after the slash merge (32% without, 28% with)
@@ -378,10 +378,12 @@ function movePlayer(world, dt, input) {
   p.hurtT += dt;
   world.dashT = Math.max(0, world.dashT - dt);
   world.iframes = Math.max(0, world.iframes - dt);
-  // Fizzy Legs' banked dashes (item pass I2): up to dashCharges - 1 beyond the main one, each refilled after a full cooldown of its own.
+  // Bubble Bladder's banked dashes: up to dashCharges - 1 beyond the main one. They refill one at a time, a full cooldown each, and only
+  // once the main dash is back (Mathew 2026-11-12), so charges add a burst, never more dashes per second (or chained i-frames never end).
   const bankMax = dashCharges(world.owned) - 1;
-  if ((world.dashBank ?? 0) < bankMax) { world.bankT = (world.bankT ?? stats.dashCd) - dt; if (world.bankT <= 0) { world.dashBank = (world.dashBank ?? 0) + 1; world.bankT = stats.dashCd; } }
-  else { world.dashBank = Math.min(world.dashBank ?? 0, Math.max(0, bankMax)); world.bankT = stats.dashCd; }
+  if ((world.dashBank ?? 0) < bankMax) { // a refill in progress pauses while the main dash is down
+    if (world.dashT <= 0) { world.bankT = (world.bankT ?? stats.dashCd) - dt; if (world.bankT <= 0) { world.dashBank = (world.dashBank ?? 0) + 1; world.bankT = stats.dashCd; } }
+  } else { world.dashBank = Math.min(world.dashBank ?? 0, Math.max(0, bankMax)); world.bankT = stats.dashCd; }
   if (input.dash && !world.prevDash && (world.dashT <= 0 || world.dashBank > 0)) {
     const rushed = world.rushReady && world.t <= world.rushUntil; // Bloodrush: a refreshed dash keeps the chain going, with only its own i-frames
     world.rushReady = false;

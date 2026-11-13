@@ -4,18 +4,21 @@
 import { DESCENT_S } from "../tutorial.js";
 const CSS = `
 .tn{position:fixed;inset:0;pointer-events:none;z-index:50}
-.tn-radio{position:absolute;left:16px;right:16px;top:calc(64px + env(safe-area-inset-top,0px));box-sizing:border-box;padding:8px 10px;
-  background:#07060F;border:2px solid #1D4A31;box-shadow:4px 4px 0 #0B0A1F}
-.tn-radio.slim{top:calc(50px + env(safe-area-inset-top,0px))}
+.tn-radio{position:absolute;left:16px;right:16px;top:calc(64px + env(safe-area-inset-top,0px));box-sizing:border-box;padding:0 2px 0 4px;min-height:100px;display:flex;gap:8px;align-items:flex-start;
+  border-style:solid;border-width:15px 18px 16px 87px;border-image:url(assets/ui/radio/frame.png) 15 18 16 87 fill / 15px 18px 16px 87px stretch;image-rendering:pixelated} /* Gemini's intercom strip: speaker grille left, screen right (2026-11-12) */
+.tn-vey{flex:none;width:44px;height:49px;margin-top:10px;background:url(assets/ui/radio/vey.png) 0 0/44px 49px no-repeat;image-rendering:pixelated;box-shadow:0 0 0 1px #07060F}
+.tn-col{flex:1;min-width:0}
+.tn-radio.slim{top:calc(50px + env(safe-area-inset-top,0px));min-height:0}
+.tn-radio.slim .tn-vey{display:none}
 .tn-radio.low{top:auto;bottom:calc(64px + env(safe-area-inset-bottom,0px))}
 .tn-row{display:flex;justify-content:space-between;align-items:center}
 .tn-label{font:16px VT323,monospace;color:#2F9E5C;letter-spacing:1px}
-.tn-text{font:22px/1.1 VT323,monospace;color:#5BE38A}
+.tn-text{font:20px/1.1 VT323,monospace;color:#5BE38A;text-shadow:0 0 5px #5BE38A55}
 .tn-ring{position:absolute;width:52px;height:52px;margin:-26px 0 0 -26px;border:3px solid #F4E04D;border-radius:50%;box-sizing:border-box;animation:tn-pulse 1.2s ease-in-out infinite}
 @keyframes tn-pulse{50%{transform:scale(1.15);opacity:.6}}
 .tn-zone{position:absolute;right:8%;bottom:22%;width:84px;height:84px;border:3px dashed #F4E04D;border-radius:50%;box-sizing:border-box;animation:tn-pulse 1.2s ease-in-out infinite}
 .tn-skip{pointer-events:auto;background:transparent;border:0;padding:0 0 0 12px;
-  font:18px VT323,monospace;color:#C9B8FF;text-decoration:underline;cursor:pointer}
+  font:18px VT323,monospace;color:#B8E8DA;text-decoration:underline;cursor:pointer}
 .tn-descent{position:absolute;inset:0;overflow:hidden;background:#07060F}
 .tn-descent{opacity:0;animation:tn-black ${DESCENT_S}s ease-in-out forwards}
 @keyframes tn-black{0%{opacity:0}40%,100%{opacity:1}}
@@ -48,7 +51,8 @@ export function showTutorialNotes(root, { onSkip }) {
   const skip = document.createElement("button"); skip.className = "tn-skip"; skip.textContent = "skip";
   skip.addEventListener("click", () => onSkip?.());
   const row = el("tn-row"); row.append(el("tn-label", "VEY · CH 16"), skip); // skip sits in the label row, so it follows the strip
-  radio.append(row, text);
+  const col = el("tn-col"); col.append(row, text);
+  radio.append(el("tn-vey"), col); // Dr. Vey's ID photo on the intercom's screen
   box.append(ring, zone, radio);
   root.appendChild(box);
   let shownId = null, placed = null, drop = null;

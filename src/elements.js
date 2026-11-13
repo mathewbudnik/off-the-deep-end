@@ -120,6 +120,7 @@ export const AUGMENT_ELEMENT_MAP = Object.freeze({
   "glass-cannon-heart": ELEMENTS.CRYO,
   "prism-splitter": ELEMENTS.CRYO,
   "fizzy-legs": ELEMENTS.CRYO,
+  "bubble-bladder": ELEMENTS.CRYO,
 
   // ⚙️ KINETIC (Stat / Utility / Currency — Deals pure Kinetic damage):
   "rage-juice": ELEMENTS.KINETIC,

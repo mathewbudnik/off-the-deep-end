@@ -21,8 +21,9 @@ export const TILES_NOTE = "three layers · find them on the way down";
 
 // A grey "unknown specimen" box: the boss stays hidden until its floor.
 function unknownBox() {
-  const src = getSheet("icons/icon_event_unknown_specimen")?.img?.src; // Gemini's specimen crate, else the grey "?" box
-  if (src) { const b = h("div", "dl-brief-unknown"); const i = h("img"); i.src = src; i.alt = ""; i.style.cssText = "width:80px;height:80px;image-rendering:pixelated"; b.appendChild(i); b.setAttribute("aria-label", "Unknown specimen"); return b; }
+  const sealed = getSheet("ui/dossier/sealed")?.img; // Gemini's frosted, taped canister (2026-11-12)
+  const src = sealed?.src ?? getSheet("icons/icon_event_unknown_specimen")?.img?.src; // else the specimen crate, else the grey "?" box
+  if (src) { const b = h("div", "dl-brief-unknown"); const i = h("img"); i.src = src; i.alt = ""; i.style.cssText = sealed ? `width:${sealed.width}px;height:${sealed.height}px;image-rendering:pixelated` : "width:80px;height:80px;image-rendering:pixelated"; b.appendChild(i); b.setAttribute("aria-label", "Unknown specimen"); return b; }
   const b = h("div", "dl-brief-unknown", "?");
   b.setAttribute("aria-label", "Unknown specimen");
   return b;
@@ -45,13 +46,14 @@ const CSS = `
 .bf-classified{position:absolute;right:0;top:-2px;padding:1px 6px;border:3px solid #FF4058;color:#FF4058;font-family:'Allerta Stencil',monospace;font-size:13px;letter-spacing:.08em;transform:rotate(12deg);opacity:.9;animation:bf-stamp .2s .3s ease-out both}
 @keyframes bf-stamp{from{transform:rotate(12deg) scale(1.8);opacity:0}}
 .dl-brief-tiles{display:flex;flex-direction:column;align-items:center;gap:4px}
-.dl-brief-tiles div{display:flex;gap:8px}
-.dl-brief-tiles i{font-style:normal;width:58px;padding:1px 0;text-align:center;font-size:18px;border:2px dashed #5E7A74;color:#9FB3AE}
+.dl-brief-tiles div{display:flex;gap:6px}
+.dl-brief-tiles i{font-style:normal;width:90px;height:27px;line-height:27px;text-align:center;font-family:'Allerta Stencil',monospace;font-size:15px;color:#E0A82E;text-shadow:1px 1px 0 #07060F;background:url(assets/ui/dossier/slot_shut.png) 0 0/90px 27px no-repeat;image-rendering:pixelated} /* Gemini's shut slot plates */
 .dl-brief-tiles span{font-size:15px;color:#9FB3AE}
 .dl-brief-reels{display:flex;align-items:center;justify-content:center;gap:6px;font-family:'Allerta Stencil',monospace;font-size:11px;letter-spacing:.12em;color:#9FB3AE}
-.dl-brief-pip{width:12px;height:12px;border:2px solid #07060F}
-.dl-brief-pip.common{background:${PALETTE.loot.common}}.dl-brief-pip.rare{background:${PALETTE.loot.rare}}
-.dl-brief-pip.prismatic{background:${PALETTE.loot.prismatic}}.dl-brief-pip.mythic{background:${PALETTE.loot.mythic}}
+.dl-brief-pip{position:relative;width:14px;height:14px;background:url(assets/ui/dossier/pip_on.png) 0 0/14px 14px no-repeat;image-rendering:pixelated;filter:drop-shadow(0 0 4px var(--c))}
+.dl-brief-pip::after{content:"";position:absolute;inset:2px;border-radius:50%;background:var(--c);mix-blend-mode:multiply} /* Gemini's lamp, lit in the reel's rarity */
+.dl-brief-pip.common{--c:${PALETTE.loot.common}}.dl-brief-pip.rare{--c:${PALETTE.loot.rare}}
+.dl-brief-pip.prismatic{--c:${PALETTE.loot.prismatic}}.dl-brief-pip.mythic{--c:${PALETTE.loot.mythic}}
 .dl-brief-gun{position:relative;display:flex;align-items:center;gap:10px;padding:2px 4px;border:14px solid transparent;border-image:url(assets/ui/parts/gun_card.png) 16 fill / 14px stretch;image-rendering:pixelated;text-align:left}
 .dl-brief-gun img,.dl-brief-gun-icon{height:36px;image-rendering:pixelated}
 .dl-brief-gun-icon{background-repeat:no-repeat;background-position:0 0;flex-shrink:0}

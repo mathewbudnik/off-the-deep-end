@@ -15,6 +15,7 @@ import { createScene } from "./scene.js";
 import { INK } from "./lab-type.css.js";
 
 export const JARS_PER_PAGE = 12; // three shelves of four
+const SHELF_TOPS = [206, 403, 610]; // the top edge of each shelf on ui/scenes/archive.png (Gemini 2026-11-12)
 export const TABS = ["reactions", "mutations", "specimens", "guns"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const TRIGGER = { onKill: "Kills", onHit: "Hits", onDash: "Dashes" };
@@ -59,14 +60,15 @@ export function archiveModel(discoveries, tab, table) {
 
 const CSS = `
 .ar-tape{border:0;padding:3px 9px;font-family:'Special Elite',monospace;font-size:13px;background:#F4F1E8E6;color:#07060F}
-.ar-tape.off{background:#8A86A8B3;color:#1A1745}
-.ar-jar{position:absolute;width:52px;height:96px;background:transparent;border:0;padding:0}
-.ar-lid{position:absolute;left:4px;top:0;width:44px;height:12px;border:2px solid #07060F;box-sizing:border-box}
-.ar-glass{position:absolute;left:0;top:12px;width:52px;height:82px;border:2px solid #07060F;border-radius:8px;box-sizing:border-box;overflow:hidden}
-.ar-label{position:absolute;left:8px;top:70px;width:36px;height:14px;font-family:'Special Elite',monospace;font-size:10px;line-height:14px;text-align:center}
+.ar-tape.off{background:#5F7A78B3;color:#0B1A18}
+.ar-jar{position:absolute;width:52px;height:104px;background:transparent;border:0;padding:0;image-rendering:pixelated}
+.ar-jar>img{position:absolute;left:10px;bottom:0;width:32px;image-rendering:pixelated;pointer-events:none}
+.ar-tint{position:absolute;left:15px;top:13px;width:22px;height:73px;mix-blend-mode:multiply;pointer-events:none}
+.ar-blob{position:absolute;left:18px;top:38px;width:16px;height:16px;border-radius:50%;pointer-events:none}
+.ar-label{position:absolute;left:14px;top:87px;width:24px;height:11px;font-family:VT323,monospace;font-size:11px;line-height:11px;text-align:center;color:#E8E2CC;text-shadow:1px 1px 0 #07060F;pointer-events:none}
 .ar-tag{background:#D9C39A;clip-path:polygon(14% 0,100% 0,100% 100%,14% 100%,0 50%);box-shadow:0 6px 0 #07060F55;box-sizing:border-box;padding:12px 16px 10px 64px;display:flex;flex-direction:column;
   font-family:'Special Elite',monospace;color:#2A2340;font-size:13px;line-height:1.4}
-.ar-pg{border:0;background:transparent;color:#C9B8FF;font-family:'Special Elite',monospace;font-size:14px;padding:4px 8px;min-width:44px;min-height:44px}
+.ar-pg{border:0;background:transparent;color:#B8E8DA;font-family:'Special Elite',monospace;font-size:14px;padding:4px 8px;min-width:44px;min-height:44px}
 .ar-pg:disabled{opacity:.3}`;
 let styled = false;
 function ensureCss() { if (styled) return; styled = true; const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
@@ -79,20 +81,23 @@ function el(tag, cls, text, style) {
   return e;
 }
 
-// A jar drawn in hard-edged boxes: lit glass with the specimen inside, or dark and dusty.
+// A jar from Gemini's sheet (ui/archive/jar_*.png, 2026-11-12): lit glass tinted with the entry's colour and the specimen
+// inside, or dark and dusty. open swaps in the jar with its lid lifted (the entry's tag is showing).
+const IMG = (name) => `assets/ui/archive/${name}.png`;
 function jar(j) {
   const b = el("button", "ar-jar");
   b.setAttribute("aria-label", j.found ? j.name.toLowerCase() : "Uncatalogued entry");
-  const lid = el("div", "ar-lid", null, `background:${j.found ? "#8A86A8" : "#46425F"}`);
-  const glass = el("div", "ar-glass", null, j.found ? `background:color-mix(in srgb, ${j.colour} 35%, #15133A);box-shadow:0 0 18px ${j.colour}55` : "background:#1E1C46");
-  if (j.found) {
-    glass.append(el("div", "", null, `position:absolute;left:2px;right:2px;top:18px;bottom:2px;border-radius:5px;background:color-mix(in srgb, ${j.colour} 70%, #000)`),
-      el("div", "", null, `position:absolute;left:16px;top:34px;width:20px;height:20px;border-radius:50%;background:${j.colour}`),
-      el("div", "", null, "position:absolute;left:4px;top:6px;width:2px;height:58px;background:#D9FFF35A"));
-  } else {
-    for (let i = 0; i < 6; i++) glass.appendChild(el("div", "", null, `position:absolute;left:${6 + ((i * 13) % 36)}px;top:${8 + ((i * 23) % 50)}px;width:2px;height:2px;background:#2D2A5C`));
-  }
-  b.append(lid, glass, el("div", "ar-label", j.found ? j.code : "?", `background:${j.found ? "#F4F1E8" : "#6E6A82"};color:${j.found ? "#2A2340" : "#3A3550"}`));
+  const img = el("img");
+  img.src = IMG(j.found ? "jar_lit" : "jar_dark");
+  img.alt = "";
+  b.append(img);
+  if (j.found) b.append(el("div", "ar-tint", null, `background:${j.colour};opacity:.75`), el("div", "ar-blob", null, `background:${j.colour};box-shadow:0 0 10px ${j.colour}`));
+  b.append(el("div", "ar-label", j.found ? j.code : "?"));
+  b.style.filter = j.found ? `drop-shadow(0 0 8px ${j.colour}66)` : "";
+  b.setOpen = (open) => {
+    img.src = IMG(open ? "jar_open" : "jar_lit");
+    for (const c of b.children) if (c !== img) c.style.display = open ? "none" : "";
+  };
   return b;
 }
 
@@ -103,7 +108,7 @@ export function showArchive(root, m, h = {}) {
   const { place } = scene;
   place(el("div", "", "THE ARCHIVE", "font-family:'Allerta Stencil',monospace;font-size:34px;letter-spacing:.06em;color:#F4F1E8;opacity:.9;text-shadow:2px 3px 0 #07060F"), { x: 20, y: 22, rot: -1 });
   // under the tabs, clear of the title and of the mute button in the top-right corner
-  place(el("div", "", `${m.found} of ${m.total} catalogued`, "font-family:'Special Elite',monospace;font-size:12px;line-height:14px;color:#C9B8FF"), { x: 22, y: 96 });
+  place(el("div", "", `${m.found} of ${m.total} catalogued`, "font-family:'Special Elite',monospace;font-size:12px;line-height:14px;color:#B8E8DA;text-shadow:1px 1px 0 #07060F"), { x: 22, y: 96 });
   const tabs = el("div", "", null, "display:flex;gap:8px");
   TABS.forEach((t, i) => {
     const b = el("button", "ar-tape" + (t === m.tab ? "" : " off"), TAB_LABELS[t], `transform:rotate(${[-2, 1, -1, 2][i]}deg)`);
@@ -113,17 +118,17 @@ export function showArchive(root, m, h = {}) {
   });
   place(tabs, { x: 20, y: 70, w: 350 });
 
-  let page = 0, slots = [], tag = null;
+  let page = 0, slots = [], tag = null, openJar = null;
   const pages = Math.max(1, Math.ceil(m.jars.length / JARS_PER_PAGE));
-  const pager = el("div", "", null, "display:flex;align-items:center;gap:4px;font-family:'Special Elite',monospace;font-size:13px;color:#C9B8FF");
+  const pager = el("div", "", null, "display:flex;align-items:center;gap:4px;font-family:'Special Elite',monospace;font-size:13px;color:#B8E8DA");
   const prev = el("button", "ar-pg", "◀"), next = el("button", "ar-pg", "▶"), label = el("span", "");
   prev.setAttribute("aria-label", "Previous shelf"); next.setAttribute("aria-label", "Next shelf");
   pager.append(prev, label, next);
-  if (pages > 1) place(pager, { x: 262, y: 586 });
-  place(el("div", "", "dark jars: not yet seen by you", "font-family:'Gochi Hand',cursive;font-size:14px;color:#C9B8FF;opacity:.8"), { x: 20, y: 590, rot: -3 });
-  const back = el("button", "ar-pg", "back to lab", "position:absolute;border:2px dashed #8A86A8;color:#C9B8FF");
+  if (pages > 1) place(pager, { x: 262, y: 652 });
+  place(el("div", "", "dark jars: not yet seen by you", "font-family:'Gochi Hand',cursive;font-size:14px;color:#B8E8DA;opacity:.85"), { x: 20, y: 660, rot: -3 });
+  const back = el("button", "ar-pg", "back to lab", "position:absolute;width:150px;height:61px;padding:0 0 0 38px;background:url(assets/ui/archive/tag.png) 0 0/150px 61px no-repeat;image-rendering:pixelated;color:#2A2340;font-size:15px"); // Gemini's paper tag
   back.addEventListener("click", () => h.onBack?.());
-  place(back, { x: 20, y: 790 });
+  place(back, { x: 16, y: 770 });
 
   function showTag(j) {
     tag?.remove(); tag = null;
@@ -139,7 +144,7 @@ export function showArchive(root, m, h = {}) {
     t.appendChild(seen);
     t.appendChild(el("div", "", "CATALOGUED", `align-self:flex-end;margin-top:auto;padding:2px 8px;border:3px solid ${INK.green};color:${INK.green};font-family:'Allerta Stencil',monospace;font-size:13px;letter-spacing:.06em;transform:rotate(-8deg)`));
     tag = el("div", "", null, "pointer-events:none");
-    tag.appendChild(el("div", "", null, "position:absolute;left:150px;top:612px;width:2px;height:24px;background:#C9B8FF88;transform:rotate(18deg);transform-origin:top"));
+    tag.appendChild(el("div", "", null, "position:absolute;left:150px;top:612px;width:2px;height:24px;background:#B8E8DA88;transform:rotate(18deg);transform-origin:top"));
     const holder = el("div", "", null, "position:absolute;left:34px;top:628px;width:330px;min-height:186px;transform:rotate(-2deg)");
     holder.appendChild(t); t.style.cssText += ";width:100%;min-height:186px;position:relative"; // grows for long effect lines; the stamp follows the text
     tag.appendChild(holder);
@@ -148,15 +153,18 @@ export function showArchive(root, m, h = {}) {
   }
   function render() {
     for (const s of slots) s.remove();
-    slots = [];
+    slots = []; openJar = null;
     tag?.remove(); tag = null; back.style.display = "";
     label.textContent = `${page + 1}/${pages}`;
     prev.disabled = page === 0; next.disabled = page === pages - 1;
     m.jars.slice(page * JARS_PER_PAGE, (page + 1) * JARS_PER_PAGE).forEach((j, i) => {
-      const slot = { x: 26 + (i % 4) * 96, y: 112 + Math.floor(i / 4) * 184 };
+      const slot = { x: 37 + (i % 4) * 88, y: SHELF_TOPS[Math.floor(i / 4)] + 5 - 104 }; // standing on the plate's shelves
       const b = place(jar(j), slot);
-      let open = false;
-      if (j.found) b.addEventListener("click", () => { open = !open; if (open) showTag(j); else { tag?.remove(); tag = null; back.style.display = ""; } });
+      if (j.found) b.addEventListener("click", () => {
+        const open = openJar !== b;
+        openJar?.setOpen(false); openJar = open ? b : null;
+        if (open) { b.setOpen(true); showTag(j); } else { tag?.remove(); tag = null; back.style.display = ""; }
+      });
       slots.push(b);
     });
   }

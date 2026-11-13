@@ -57,8 +57,8 @@ export function statsModel(history, todayKey, subject) {
 }
 
 const CSS = `
-.st-glass{background:radial-gradient(ellipse at 50% 45%,#0B2A1C 0%,#06140F 70%,#030A07 100%);border-radius:16px;overflow:hidden}
-.st-ph{font-family:VT323,monospace;font-size:17px;line-height:18px;color:${CRT};text-shadow:0 0 5px #5BE38A88;padding:14px 14px 8px 16px;position:absolute;inset:0 0 40px 0;overflow-y:auto;scrollbar-width:none;animation:st-flicker 4s steps(2) infinite}
+.st-glass{background:radial-gradient(ellipse at 50% 45%,#0B2A1C 0%,#06140F 70%,#030A07 100%);border-radius:12px;overflow:hidden}
+.st-ph{font-family:VT323,monospace;font-size:16px;line-height:17px;color:${CRT};text-shadow:0 0 5px #5BE38A88;padding:10px 10px 8px 12px;position:absolute;inset:0 0 40px 0;overflow-y:auto;scrollbar-width:none;animation:st-flicker 4s steps(2) infinite}
 @keyframes st-flicker{0%,100%{opacity:1}50%{opacity:.97}}
 .st-scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(180deg,#00000000 0 2px,#00000038 2px 3px)}
 .st-vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,#00000000 60%,#000000A0 100%)}
@@ -85,9 +85,9 @@ const box = (w, h, filled, dim = false) => el("span", "", null, `display:inline-
 
 export function showStats(root, m, h = {}) {
   ensureCss();
-  const scene = createScene(root, { art: "ui/scenes/crt.png", label: "Stats terminal" });
-  scene.place(el("div", "", "LAB-4 RECORDS", "text-align:center;font-family:VT323,monospace;font-size:15px;line-height:20px;color:#8A86A8"), { x: 142, y: 21, w: 108 });
-  const glass = scene.place(el("div", "st-glass"), { x: 22, y: 60, w: 346, h: 660 });
+  const scene = createScene(root, { art: "ui/scenes/stats.png", label: "Stats terminal" }); // Gemini's records terminal (2026-11-12)
+  scene.place(el("div", "", "LAB-4 RECORDS", "text-align:center;font-family:'Allerta Stencil',monospace;font-size:18px;letter-spacing:.12em;line-height:70px;color:#1B2A28;text-shadow:1px 1px 0 #9FC4B488"), { x: 70, y: 66, w: 250, h: 70 }); // on the nameplate
+  const glass = scene.place(el("div", "st-glass"), { x: 50, y: 207, w: 292, h: 443 }); // the CRT's glass
   const ph = el("div", "st-ph");
   glass.append(ph, el("div", "st-scan"), el("div", "st-vig"));
   const add = (...kids) => { for (const k of kids) ph.appendChild(k); };
@@ -103,20 +103,20 @@ export function showStats(root, m, h = {}) {
   const most = Math.max(1, ...m.depth.map((d) => d.count));
   for (const d of m.depth) {
     const r = el("div", "", null, "display:flex;align-items:center;gap:8px");
-    r.append(el("span", "", d.label, "width:52px"), el("span", "", null, `display:inline-block;height:11px;width:${Math.round((d.count / most) * 170)}px;background:${CRT};box-shadow:0 0 6px #5BE38A88`), el("span", "", String(d.count)));
+    r.append(el("span", "", d.label, "width:52px"), el("span", "", null, `display:inline-block;height:11px;width:${Math.round((d.count / most) * 150)}px;background:${CRT};box-shadow:0 0 6px #5BE38A88`), el("span", "", String(d.count)));
     if (d.today) r.appendChild(el("span", "st-hi", "◀ TODAY"));
     add(r);
   }
   add(el("div", "st-rule"), el("div", "", "LAST 28 DAYS"));
   const days = el("div", "", null, "margin-top:3px");
-  for (const d of m.days) days.appendChild(box(8, 12, d === "dived", d === "future"));
+  for (const d of m.days) days.appendChild(box(7, 12, d === "dived", d === "future"));
   add(days, el("div", "", "filled dived · outline missed · dim still to come", "color:#2F8F57;font-size:15px"), el("div", "st-rule"));
   const sh = el("div", "st-row"); sh.append(el("span", "", "SPECIMEN RECORD"), el("span", "", "DOWN / MET")); add(sh);
   for (const s of m.specimens) {
     const r = el("div", "", null, "display:flex;align-items:center;gap:8px");
     const marks = el("span", "", null, "flex:1;overflow:hidden;white-space:nowrap");
     for (let i = 0; i < Math.min(s.met, 14); i++) marks.appendChild(box(9, 11, i < s.down));
-    r.append(el("span", "", s.name, "width:112px"), marks, el("span", "", `${s.down}/${s.met}`));
+    r.append(el("span", "", s.name, "width:104px;flex:none"), marks, el("span", "", `${s.down}/${s.met}`));
     add(r);
   }
   add(el("div", "st-rule"));
@@ -125,7 +125,7 @@ export function showStats(root, m, h = {}) {
   }
   const prompt = el("div", "", "> ", "margin-top:8px"); prompt.appendChild(el("span", "st-blink", " ", `background:${CRT};color:#06140F`)); add(prompt);
 
-  const cmds = el("div", "", null, `position:absolute;left:16px;right:14px;bottom:12px;display:flex;justify-content:space-between;font-family:VT323,monospace;font-size:17px;line-height:18px;color:${CRT};text-shadow:0 0 5px #5BE38A88`); // below the scrolling records, never over them
+  const cmds = el("div", "", null, `position:absolute;left:10px;right:10px;bottom:10px;display:flex;justify-content:space-between;font-family:VT323,monospace;font-size:16px;line-height:18px;color:${CRT};text-shadow:0 0 5px #5BE38A88`); // below the scrolling records, never over them
   const keys = { n: h.onNotebook, s: h.onShare, l: h.onLab };
   for (const [k, label, fn] of [["n", "[N] NOTEBOOK", h.onNotebook], ["s", "[S] SHARE", h.onShare], ["l", "[L] LAB", h.onLab]]) {
     const b = el("button", "st-cmd", label);

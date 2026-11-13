@@ -19,7 +19,7 @@ test("retired cards stay readable as data (history, the archive, old saves)", ()
     assert.ok(a, id);
     assert.equal(a.retired, true, id);
   }
-  assert.equal(AUGMENTS.filter((a) => !a.retired).length, 53 - RETIRED.length); // + Battle Scars (item pass I2c), + Healer Drone (2026-11-11)
+  assert.equal(AUGMENTS.filter((a) => !a.retired).length, 54 - RETIRED.length); // + Battle Scars (item pass I2c), + Healer Drone (2026-11-11), + Bubble Bladder (2026-11-12)
 });
 
 test("no offer pool ever holds a retired card", () => {

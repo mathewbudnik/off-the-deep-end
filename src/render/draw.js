@@ -3,7 +3,7 @@
 // The hero is drawn by hero.js (layered suit, or a mint circle without art);
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
 import { ARENA, DRONE_ID, SHIELD_ID, SHIELD_REGROW, FRENZY_COLOUR, RECALL_TIME, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS, bossStrain, BOSS_STRAFE } from "../world.js";
-import { lowHeartActive, rageActive, baseStats, getAugment } from "../augments.js";
+import { lowHeartActive, rageActive, baseStats, getAugment, dashCharges } from "../augments.js";
 import { TENTACLE, AMALGAM, amalgamTune, bloomRect } from "../tentacles.js";
 import { WARDEN, wardenTune } from "../warden.js";
 import { LENS, lensTune } from "../lens.js";
@@ -2136,8 +2136,45 @@ export function dashMeter(world) {
   const cd = world.stats?.dashCd ?? baseStats().dashCd;
   return { k: Math.min(1, Math.max(0, 1 - world.dashT / cd)) };
 }
+// Held dashes (Bubble Bladder): pips under the feet in place of the bar, after Hollow Knight's soul vessels and Hades' dash charges.
+// dashPips(world) -> { n, have, k } or null with one dash: n held at most, have ready now, k the refill of the next pip (null when full).
+// Charges come back one at a time, main dash first (world.js), so only one pip ever fills.
+export function dashPips(world) {
+  const n = world.owned ? dashCharges(world.owned) : 1;
+  if (n <= 1 || !(world.player?.hp > 0)) return null;
+  const cd = world.stats?.dashCd ?? baseStats().dashCd, bank = world.dashBank ?? 0;
+  const have = (world.dashT > 0 ? 0 : 1) + bank;
+  const left = world.dashT > 0 ? world.dashT : have < n ? (world.bankT ?? cd) : null;
+  return { n, have: Math.min(n, have), k: left == null ? null : Math.min(1, Math.max(0, 1 - left / cd)) };
+}
+const PIP_W = 6, PIP_GAP = 3, PIP_FLASH = 0.35; // a pip that comes back flashes white and rings for PIP_FLASH s
+const pipSeen = new WeakMap(); // world -> { have, at }: drawing state only, never read by the sim
+function drawDashPips(ctx, world, m) {
+  const seen = pipSeen.get(world) ?? { have: m.have, at: -Infinity };
+  if (m.have > seen.have) seen.at = world.t;
+  seen.have = m.have;
+  pipSeen.set(world, seen);
+  const p = world.player, w = m.n * PIP_W + (m.n - 1) * PIP_GAP, x0 = p.x - w / 2, y = p.y + DASH_BAR_Y;
+  const flash = world.t - seen.at < PIP_FLASH ? 1 - (world.t - seen.at) / PIP_FLASH : 0;
+  for (let i = 0; i < m.n; i++) {
+    const x = x0 + i * (PIP_W + PIP_GAP);
+    ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - 1, y - 1, PIP_W + 2, DASH_BAR_H + 2);
+    ctx.fillStyle = PALETTE.hero.shade; ctx.globalAlpha = 0.35; ctx.fillRect(x, y, PIP_W, DASH_BAR_H); ctx.globalAlpha = 1;
+    if (i < m.have) {
+      const fresh = flash > 0 && i === m.have - 1;
+      ctx.fillStyle = fresh ? PALETTE.hero.hi : PALETTE.hero.main; ctx.fillRect(x, y, PIP_W, DASH_BAR_H);
+      if (fresh) { // the cue: a ring opening off the pip that just came back
+        ctx.globalAlpha = flash; ctx.strokeStyle = PALETTE.hero.hi; ctx.lineWidth = 1;
+        ctx.strokeRect(x - 1 - 4 * (1 - flash), y - 1 - 4 * (1 - flash), PIP_W + 2 + 8 * (1 - flash), DASH_BAR_H + 2 + 8 * (1 - flash));
+        ctx.globalAlpha = 1;
+      }
+    } else if (i === m.have && m.k != null) { ctx.fillStyle = PALETTE.hero.main; ctx.fillRect(x, y, PIP_W * m.k, DASH_BAR_H); }
+  }
+}
 const DASH_BAR_W = 24, DASH_BAR_H = 3, DASH_BAR_Y = 19; // under the feet (the sprite's anchor is 14 below the centre, hero.js FEET)
 export function drawDashMeter(ctx, world) {
+  const pips = dashPips(world);
+  if (pips) return drawDashPips(ctx, world, pips);
   const m = dashMeter(world);
   if (!m) return;
   const p = world.player, x = p.x - DASH_BAR_W / 2, y = p.y + DASH_BAR_Y;
