@@ -113,7 +113,7 @@ function nearestEnemy(world, from) {
 
 export function refreshStats(world) {
   const { player } = world;
-  world.stats = buildStats(world.owned, player.level, { kills: world.kills, tiersSurvived: world.tiersSurvived, hpFrac: player.hp / player.maxHp, hearts: player.hp, frenzy: world.frenzyT > 0,
+  world.stats = buildStats(world.owned, player.level, { kills: world.kills, tiersSurvived: world.tiersSurvived, hpFrac: player.hp / player.maxHp, hearts: player.hp, maxHearts: player.maxHp, frenzy: world.frenzyT > 0,
     hurtAgo: world.t - world.lastHurtT, heartsLost: world.heartsLost, droneBoost: world.droneBoost && world.t < world.droneBoost.until ? world.droneBoost.stat : null });
   world.stats.maxHp += world.bonusMaxHp;
   player.maxHp = world.stats.maxHp;
@@ -150,7 +150,7 @@ export function createWorld(day, owned, rng) {
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [], grate: [], mythic: [] },
-    vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, eventsWon: 0, heartsLost: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, frenzyT: 0, frenzyRegen: 0, pactUsed: 0, droneT: 0, droneStep: 0, droneShield: false, droneBoost: null, challenge: null, challenges: challengeSchedule(day.seedKey),
+    vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, eventsWon: 0, heartsLost: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, frenzyT: 0, frenzyRegen: 0, pactUsed: 0, droneT: 0, droneStep: 0, broodKills: 0, droneShield: false, droneBoost: null, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null,
     nextId: 1, spawnAcc: 0, lungerAcc: 0, specialAcc: 0, fireT: 0, burstN: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
   };
@@ -345,10 +345,19 @@ export function handleLayerBreaks(world) {
 // Rewind Rift (Tracer's Recall): the recall replays the path swum since the rift opened, backwards, over RECALL_TIME with an ease in and
 // out (never a snap), cutting foes within RIFT_REACH of the diver's line. world.recall {path (latest first), lens, total, t}.
 export const RECALL_TIME = 0.55, RIFT_REACH = 36, RIFT_PATH_STEP = 6, RIFT_PATH_MAX = 200;
+// Dash synergy (Mathew 2026-11-12: dash cards must add to one dash, never cancel each other; Hades' dash boons all ride the same dash):
+// only a dash aimed back toward the rift (within RIFT_AIM_COS) rewinds. Any other dash is a normal dash and the rift stays open, so a
+// Bloodrush chain or a held Bubble Bladder dash is never turned into a rewind. Overwatch's Recall is its own button; on one button the aim
+// is the choice. Within RIFT_HOME of the rift there is no direction to read, so any dash rewinds.
+export const RIFT_AIM_COS = 0.5, RIFT_HOME = 12;
+export function aimsAtRift(rift, p, facing) {
+  const dx = rift.x - p.x, dy = rift.y - p.y, d = M.hypot(dx, dy);
+  return d < RIFT_HOME || (dx * facing[0] + dy * facing[1]) / d >= RIFT_AIM_COS;
+}
 function startRecall(world, rift) {
   const path = [...rift.path, { x: world.player.x, y: world.player.y }].reverse(), lens = [0];
   for (let i = 1; i < path.length; i++) lens.push(lens[i - 1] + M.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y));
-  world.recall = { path, lens, total: lens.at(-1), t: 0, from: { x: rift.x, y: rift.y } };
+  world.recall = { path, lens, total: lens.at(-1), t: 0, from: { x: rift.x, y: rift.y }, links: rift.links ?? 0 }; // links: Bloodrush links cut while it was open
   world.rift = null;
 }
 function stepRecall(world, dt) {
@@ -389,10 +398,11 @@ function movePlayer(world, dt, input) {
     world.rushReady = false;
     if (!rushed) { world.rushChain = 0; world.rushBossUsed = false; }
     world.rushing = rushed; // drawing reads it: the blade line and afterimages of a rush
-    const rift = world.rift && world.t < world.rift.until && world.rift.path.length > 1 ? world.rift : null; // Rewind Rift: this dash is the recall
+    const live = world.rift && world.t < world.rift.until && world.rift.path.length > 1 ? world.rift : null;
+    const rift = live && aimsAtRift(live, p, world.moveFacing || [0, -1]) ? live : null; // Rewind Rift: this dash is the recall
     if (world.dashT <= 0) world.dashT = stats.dashCd; else world.dashBank--; // the main dash first, then a banked one
     world.dashLeft = rift ? RECALL_TIME : DASH_TIME;
-    world.iframes = Math.max(world.iframes, rushed ? DASH_TIME : rift ? RECALL_TIME + 0.1 : dashesThrough(world.owned) ? DASH_THROUGH_IFRAMES : DASH_IFRAMES);
+    world.iframes = Math.max(world.iframes, rift ? RECALL_TIME + 0.1 : rushed ? DASH_TIME : dashesThrough(world.owned) ? DASH_THROUGH_IFRAMES : DASH_IFRAMES); // a rushed rewind keeps the whole rewind's i-frames (it was 0.18 s of a 0.55 s rewind)
     if (rift) startRecall(world, rift);
     world.dashCount++;
     world.events.dash.push({ x: p.x, y: p.y, dx: world.moveFacing[0], dy: world.moveFacing[1], ...(rift ? { recall: true } : {}) });
@@ -653,8 +663,8 @@ function tickDrone(world, dt) {
   const boon = DRONE_BOONS[world.droneStep++ % DRONE_BOONS.length];
   if (boon === "shield") world.droneShield = true;
   else if (boon === "heart") healPlayer(world, 1);
-  else world.droneBoost = { stat: DRONE_STAT[boon], until: world.t + a.boostDur };
-  mythicFx(world, `fx/drone_${boon}`, p.x, p.y);
+  else world.droneBoost = { stat: DRONE_STAT[boon], until: world.t + a.boostDur[Math.min(3, lvl) - 1] };
+  if (boon !== "shield") mythicFx(world, `fx/drone_${boon}`, p.x, p.y); // the shield shows as Beefcake Gland's bubble sprite instead (draw.js drawHealerDrone)
 }
 
 // A hit costs whole hearts and starts HURT_IFRAMES, so at most one hit lands per window. `from` ({x,y} or null) is the attacker, for the push.
@@ -910,9 +920,11 @@ function autoFire(world, dt) {
   tickBeam(world, dt, spec);
 }
 
-// Helpers orbit the player; clones stand still. Both shoot the nearest enemy.
+// Gunbots (Gunbot Brood, world.helpers) orbit the player and fire at the player's fire rate at the nearest foe within GUNBOT_RANGE, for
+// their dmg share of the player's damage. Shadow Legion's clones stand still and fire at half rate at the nearest foe anywhere.
+export const GUNBOT_RANGE = 240;
 function stepAllies(world, dt) {
-  const p = world.player, interval = 2 / world.stats.fireRate;
+  const p = world.player, cloneEvery = 2 / world.stats.fireRate, botEvery = 1 / world.stats.fireRate;
   const shooters = [];
   world.helpers.forEach((h, i) => {
     h.a = (h.a ?? (i * 2.1)) + dt * 2;
@@ -921,25 +933,19 @@ function stepAllies(world, dt) {
   });
   for (const fx of world.effects) if (fx.kind === "clone") shooters.push(fx);
   for (const a of shooters) {
-    const isClone = a.kind === "clone";
-    // Mythic shadow clones fire at the player's full fire rate!
-    const rateInterval = interval; // clones fire at the helpers' half rate: full rate broke the balance bounds (2026-11-03)
+    const isClone = a.kind === "clone", rateInterval = isClone ? cloneEvery : botEvery; // clones at half rate: full rate broke the balance bounds (2026-11-03)
     a.fireT = Math.min((a.fireT || 0) + dt, rateInterval);
     if (a.fireT < rateInterval) continue;
     const target = nearestEnemy(world, a);
-    if (!target) continue;
+    if (!target || (!isClone && dist(a, target) > GUNBOT_RANGE)) continue;
     a.fireT -= rateInterval;
-    if (!isClone) { // Mini-Me Maker: the helper's shot is a mint tracer and a muzzle flash (it dealt damage but showed nothing)
-      a.firedT = world.t;
-      world.events.blasts?.push({ kind: "arc", x: a.x, y: a.y, x2: target.x, y2: target.y, colour: "#7CF5D0", helper: true });
-    }
-    if (isClone) {
-      a.firedT = world.t; // drawing only: Shadow Legion's fire sheet (hero/shadow_clone_fire)
-      // Visceral holographic laser tracer beam + muzzle flash
+    a.firedT = world.t; // drawing only: the gunbot's muzzle flash, Shadow Legion's fire sheet (hero/shadow_clone_fire)
+    if (!isClone) world.events.blasts?.push({ kind: "arc", x: a.x, y: a.y, x2: target.x, y2: target.y, colour: "#7CF5D0", helper: true }); // a mint tracer
+    else { // Visceral holographic laser tracer beam + muzzle flash
       world.events.blasts?.push({ kind: "arc", x: a.x, y: a.y - 12, x2: target.x, y2: target.y, colour: "#7FE6FF" });
       world.events.blasts?.push({ kind: "shock", x: a.x, y: a.y - 12, r: 8, colour: "#7FE6FF" });
     }
-    applyDamage(world, target, world.stats.damage * (a.f || 1), { source: "augment", element: ELEMENTS.KINETIC, colour: "#7FE6FF" });
+    applyDamage(world, target, world.stats.damage * (isClone ? (a.f || 1) : (a.dmg ?? a.f ?? 1)), { source: "augment", element: ELEMENTS.KINETIC, colour: "#7FE6FF" });
   }
 }
 

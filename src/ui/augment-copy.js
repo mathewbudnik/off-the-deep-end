@@ -1,7 +1,7 @@
 import { getAugment, levelFactor, baseStats, buildStats, hookAt, statsAt, factorFor } from "../augments.js";
 import { WEAPONS, WEAPON_NAMES } from "../shots.js";
 import { healGap, CHAIN_RANGE, TRAIL_RADIUS, SPREAD_RANGE, AOE_HOOK, CHAIN_PROC, BLACK_HOLE_CAP, LAYER_CURVE, ELEMENT_STATUS, RUSH_WINDOW, RUSH_RAMP, QUAKE_PASS, GILD_SHARD_RANGE } from "../combat.js";
-import { SHIELD_REGROW, RECALL_TIME, RIFT_REACH } from "../world.js";
+import { SHIELD_REGROW, RECALL_TIME, RIFT_REACH, GUNBOT_RANGE } from "../world.js";
 import { STATUS, BASE_THRESHOLD } from "../status.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENTS, LAYERS, calculateDamage } from "../elements.js";
 
@@ -124,7 +124,7 @@ export const AUGMENT_COPY = {
     flavor: "Bedside manner was not in the procurement order.",
   },
   "mini-me-maker": {
-    headline: "Kills May Spawn Helpers",
+    headline: "Kills Hatch Gunbots",
     flavor: "Temporary staff occasionally arrive without personnel files.",
   },
   "quake-boots": {
@@ -196,7 +196,7 @@ export const AUGMENT_COPY = {
     flavor: "Three additional signatures appeared on the attendance sheet.",
   },
   "rewind-rift": {
-    headline: "Dash Again To Rewind",
+    headline: "Dash Back To Rewind",
     flavor: "The diver was logged leaving the room twice and entering it once.",
   },
   "scald-aura": {
@@ -252,7 +252,8 @@ const power = [{ ...pctOf((f) => f), prefix: ", power ", hideAt: 100 }]; // the 
 const HOOK_FORMAT = {
   chain: (h) => ["Hits arc to ", num(at(h, "n"), plural("foe", "foes")), " for ", pctOf((f, lvl) => at(h, "dmgMult")(lvl) * f), " damage"],
   pierce: (h) => ["Shots pass through ", num(at(h, "n"), plural("enemy", "enemies")), ...power],
-  lance: (h) => ["Each shot fires a lance ", num(at(h, "reach"), " long"), " that hits every foe on it for ", pctOf(() => h.dmgMult), " damage"],
+  lance: (h) => ["Each shot fires a lance ", num(at(h, "reach"), " long"), " that hits every foe on it for ", pctOf(() => h.dmgMult), " damage and your target for +",
+    num((lvl) => Math.round(at(h, "targetMult")(lvl) * 100), "%")],
   bounce: (h) => ["Shots bounce ", num(at(h, "n"), plural("time", "times")), ...power],
   split: (h) => ["Hits release ", num(() => h.n, plural("shard", "shards")), " for ", pctOf((f) => h.dmgMult * f), " damage"],
   burn: (h) => ["Hits burn foes for ", pctOf((f, lvl) => at(h, "dps")(lvl) * f / BASE_DAMAGE), ` of your damage per second over ${h.dur}s`],
@@ -263,11 +264,12 @@ const HOOK_FORMAT = {
   gild: (h) => ["Kills gild ", num(() => h.n, plural("foe", "foes")), ` within ${h.radius} for ${h.dur}s: held, x${h.mult} damage taken, then ${h.shards} shards for `,
     pctOf((f) => h.shardMult * f), " damage each"],
   heal: (h) => ["Every ", num((lvl) => Math.max(1, Math.round(h.every / levelFactor(lvl))), " kills"), ", at most once per ", num((lvl) => healGap(lvl), "s"), ": +1 heart"],
-  helper: (h) => [`${Math.round(h.chance * 100)}% of kills spawn a helper`, ...power],
+  helper: (h) => ["Every ", num(at(h, "every"), " kills"), " hatch a gunbot for ", `${h.dur}s, up to `, num(at(h, "max"), ""), " at once. Each fires at your fire rate for ",
+    num((lvl) => Math.round(at(h, "dmgMult")(lvl) * 100), "% damage")],
   blackHole: (h) => [`${Math.round(h.chance * 100)}% of kills open a black hole for `, pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
   shockwave: (h) => ["Your dash ends in a slam ", num((lvl) => Math.round(at(h, "radius")(lvl) * AOE_HOOK), " wide"), " for ", pctOf((f, lvl) => at(h, "dmgMult")(lvl) * f), " damage"],
   clones: (h) => ["Dashing leaves ", num(() => h.n, plural("clone", "clones")), ...power],
-  rift: (h) => [`Dash again within ${h.window}s to rewind along your path, cutting foes for `, pctOf((f) => h.dmgMult * f), " damage"],
+  rift: (h) => [`Dash back toward the rift within ${h.window}s to rewind along your path, cutting foes for `, pctOf((f) => h.dmgMult * f), " damage"],
   bloodrush: (h) => ["Dashing cuts foes for ", pctOf((f, lvl) => at(h, "dmgMult")(lvl) * f), " damage; a dash kill refreshes your dash, ", num(at(h, "chain"), " in a row")],
   trail: (h) => ["Dashing leaves a burning streak for ", pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
   dashRupture: (h) => ["Dashing through foes cuts each for ", pctOf((f, lvl) => at(h, "cut")(lvl) * f), " damage and builds ", num((lvl) => Math.round(at(h, "amount")(lvl) * FACTOR(lvl)), " rupture")],
@@ -290,13 +292,13 @@ function tokens(a) {
     { v: (lvl) => round1(statsAt(a, lvl).dashCdPct * 100), unit: "% dash cooldown", prefix: ", -", hideAt: 0 }];
   if (a.kind === "stat") return statTokens(a.stats, a);
   if (a.kind === "conditional") {
-    const when = a.when === "hpFull" ? " at full health" : a.value === 1 ? " on your last heart" : ` at ${a.value} hearts or less`;
+    const when = a.when === "hpFull" ? " at full health" : a.value === 1 ? " on your last heart" : a.half ? ` at ${a.value} hearts or less (half your max, if more)` : ` at ${a.value} hearts or less`;
     return [...statTokens(a.mods), when];
   }
   if (a.kind === "rage") return ["For ", num(() => a.dur, "s"), " after you lose a heart: +", // Rage Juice (item pass I2b)
     num((lvl) => Math.round(a.modLevels[lvl - 1].damagePct * 100), "% damage, fire rate and speed")];
   if (a.kind === "drone") return ["Every ", num((lvl) => a.every[lvl - 1], "s"), " a drone shields one hit, then +", // Healer Drone
-    num((lvl) => Math.round(a.boost[lvl - 1] * 100), "% fire rate"), `, +1 heart, then +`, num((lvl) => Math.round(a.boost[lvl - 1] * 100), "% damage"), ` (${a.boostDur}s boosts)`];
+    num((lvl) => Math.round(a.boost[lvl - 1] * 100), "% fire rate"), `, +1 heart, then +`, num((lvl) => Math.round(a.boost[lvl - 1] * 100), "% damage"), " (", num((lvl) => a.boostDur[lvl - 1], "s"), " boosts)"];
   if (a.kind === "shield") return ["A bubble blocks one hit of any size, then regrows after ", num((lvl) => SHIELD_REGROW[lvl - 1], "s")];
   if (a.kind === "lastStand") return ["Survive a killing blow: ", num(() => a.frenzy.dur, "s"), " unhurt, +",
     num(() => Math.round(a.frenzy.mods.damagePct * 100), "% damage"), ", +", num(() => Math.round(a.frenzy.mods.fireRatePct * 100), "% fire rate"),
@@ -343,12 +345,12 @@ const HOOK_STATS = {
   doubleHit: () => ["Every dart hit"],
   explode: (h, lvl) => [`Radius ${Math.round(hookAt(h, lvl).radius * AOE_HOOK)}`, DART_KILLS],
   heal: (h, lvl) => [`At most once per ${round1(healGap(lvl))}s`, "Counts every kill"],
-  helper: (h) => [`${h.n} helper, lasts ${h.dur}s`, DART_KILLS],
+  helper: () => [`Shoots the nearest foe within ${GUNBOT_RANGE}`, "A hatch at the cap refreshes the oldest", DART_KILLS],
   blackHole: (h) => [h.r0 ? `Grows from radius ${h.r0} to ${h.radius} over ${h.dur}s` : `Radius ${h.radius}, lasts ${h.dur}s`, `At most ${BLACK_HOLE_CAP} at once`,
     ...(h.coreMult ? [`Holds foes in its core, which grinds ${h.coreMult}x`, "Never pulls or holds a boss"] : ["Pulls foes in"]), "Grows with your damage"],
   shockwave: (h, lvl) => [`Radius ${Math.round(hookAt(h, lvl).radius * AOE_HOOK)}`, "Lands where the dash ends", `Foes dashed through take ${QUAKE_PASS * 100}%`, `Every dash (cooldown ${DASH_CD}s)`],
   gild: () => [`Shards reach ${GILD_SHARD_RANGE}`, "Never gilds a boss", DART_KILLS],
-  clones: (h) => [`Lasts ${h.dur}s`, `Every dash (cooldown ${DASH_CD}s)`],
+  clones: (h) => [`Lasts ${h.dur}s`, `Every dash (cooldown ${DASH_CD}s)`, `At most ${h.n} at once: a dash's clones replace the last ones`],
   trail: (h) => [`Lasts ${h.dur}s, ${TRAIL_RADIUS * 2} wide`, `Every dash (cooldown ${DASH_CD}s)`, "Grows with your damage"],
   build: (h) => [
     ...(h.status === "rupture"
@@ -359,7 +361,7 @@ const HOOK_STATS = {
   spray: (h) => [`Radius ${h.radius}`, "One splash per rupture"],
   expose: (h) => [`Lasts ${h.dur}s`, "Every source of damage"],
   dashRupture: () => ["Once per foe per dash", `Every dash (cooldown ${DASH_CD}s)`],
-  rift: () => [`The rewind takes ${RECALL_TIME}s and can't be hurt`, `Cuts ${RIFT_REACH} past the diver either side`, "A new rift opens with every plain dash"],
+  rift: () => [`The rewind takes ${RECALL_TIME}s and can't be hurt`, `Cuts ${RIFT_REACH} past the diver either side`, "Dashing any other way keeps the rift open"],
   aura: (h) => [`Radius ${h.radius}`, "Always on, moves with you", "Grows with your damage"],
   wake: (h) => [`Lasts ${h.dur}s where you swam`, "Only while swimming", "Grows with your damage"],
   orbit: (h) => [`Radius ${h.r}`, `Hits each foe at most every ${h.gap}s`],

@@ -419,9 +419,15 @@ export function onKill(world, enemy, source = "hit") {
         }
         break;
       }
-      case "helper":
-        if (roll(rng, h.chance)) for (let i = 0; i < h.n; i++) world.helpers.push({ x: player.x, y: player.y, life: h.dur, f });
+      case "helper": { // Gunbot Brood: every h.every fuelled kills hatch a gunbot; at h.max the oldest is refreshed instead
+        world.broodKills = (world.broodKills ?? 0) + 1;
+        if (world.broodKills < h.every) break;
+        world.broodKills = 0;
+        if (world.helpers.length < h.max) world.helpers.push({ x: player.x, y: player.y, life: h.dur, dmg: h.dmgMult, bornT: world.t });
+        else world.helpers.reduce((o, b) => (b.life < o.life ? b : o)).life = h.dur;
+        mythicFx(world, "fx/gunbot_hatch", player.x, player.y);
         break;
+      }
       case "blackHole":
         if (!roll(rng, h.chance) || !holeRoom(world)) break;
         if (h.r0) mythicFx(world, "fx/gut_vortex_open", enemy.x, enemy.y);
@@ -445,6 +451,9 @@ export function onDash(world) {
           [-dy * spread, dx * spread],
           [dy * spread, -dx * spread]
         ];
+        // At most h.n clones at once (dash synergy 2026-11-12: a Bloodrush chain stacked 3 a dash, 27 at L3): a dash's clones replace the last ones.
+        for (const c of world.effects) if (c.kind === "clone") mythicFx(world, "fx/clone_fade", c.x, c.y);
+        world.effects = world.effects.filter((c) => c.kind !== "clone");
         for (let i = 0; i < h.n; i++) {
           const off = offsets[i % offsets.length] || [0, 0];
           world.effects.push({ kind: "clone", x: player.x + off[0], y: player.y + off[1], life: h.dur, f, cloneId: i });
@@ -453,7 +462,10 @@ export function onDash(world) {
         break;
       }
       case "rift": // world.js starts the recall before onDash when a rift is live; a plain dash opens a new one
-        if (!world.recall) { world.rift = { x: player.x, y: player.y, until: world.t + h.window, path: [{ x: player.x, y: player.y }] }; mythicFx(world, "fx/rift_open", player.x, player.y); }
+        if (!world.recall && !(world.rift && world.t < world.rift.until)) { // a dash away from a live rift keeps it open (dash synergy 2026-11-12)
+          world.rift = { x: player.x, y: player.y, until: world.t + h.window, path: [{ x: player.x, y: player.y }], links: 0 };
+          mythicFx(world, "fx/rift_open", player.x, player.y);
+        }
         break;
       case "bloodrush": { // bend the dash toward the nearest foe within snap that it is already aimed near
         const [fx, fy] = world.moveFacing || [0, -1];
@@ -532,7 +544,8 @@ export function onDashThrough(world, e) {
       else applyDamage(world, e, stats.damage * QUAKE_PASS * f, { source: "augment", dash: true, element: ELEMENTS.GRAVITY }); // item pass I2: no quarter-scale on grunts
     } else if (h.effect === "rift" && isRecall) { // the rewind cuts what it passes
       mythicFx(world, "fx/recall_cut", e.x, e.y);
-      const dmg = applyDamage(world, e, stats.damage * h.dmgMult * f * (e.boss ? RIFT_BOSS_SCALE : 1), { source: "augment", dash: true, element: elementOf(id), bossDashMult: 3.5 });
+      const ramp = 1 + RUSH_RAMP * (world.recall.links ?? 0); // the rewind replays a Bloodrush chain: each link cut while the rift was open adds RUSH_RAMP
+      const dmg = applyDamage(world, e, stats.damage * h.dmgMult * ramp * f * (e.boss ? RIFT_BOSS_SCALE : 1), { source: "augment", dash: true, element: elementOf(id), bossDashMult: 3.5 });
       if (dmg && (e.hp <= 0 || e.dead)) killedByDash = true;
     } else if (h.effect === "bloodrush") {
       const [mx, my] = world.moveFacing || [0, -1];
@@ -558,6 +571,7 @@ export function onDashThrough(world, e) {
     const br = hookAt(getAugment("bloodrush").hooks[0], owned.get("bloodrush"));
     if (br && !world.rushReady && (world.rushChain ?? 0) < br.chain) {
       world.rushChain = (world.rushChain ?? 0) + 1;
+      if (world.rift && !isRecall) world.rift.links = (world.rift.links ?? 0) + 1; // counted toward the rewind's cut
       world.rushReady = true; world.rushUntil = world.t + RUSH_WINDOW; world.dashT = 0;
       world.events.blasts?.push({ kind: "shock", x: e.x, y: e.y, r: 26, colour: RUSH_COLOUR });
       mythicFx(world, "fx/rush_refresh", world.player.x, world.player.y);
@@ -662,7 +676,8 @@ export function fireLance(world, spec) {
     const p = world.player, [ux, uy] = world.facing;
     mythicFx(world, "fx/needle_lance", p.x, p.y, { angle: M.atan2(uy, ux), r: h.reach, w: h.width });
     for (const e of foesOnLine(world, p.x, p.y, ux, uy, h.reach, h.width)) {
-      if (e.id !== world.aimId) applyDamage(world, e, world.stats.damage * spec.damageMult * h.dmgMult, { source: "augment", element: elementOf(id) });
+      const mult = e.id === world.aimId ? h.targetMult ?? 0 : h.dmgMult; // the dart's target takes targetMult on top of the dart (playtest 2026-11-12)
+      if (mult > 0) applyDamage(world, e, world.stats.damage * spec.damageMult * mult, { source: "augment", element: elementOf(id) });
     }
   }
 }

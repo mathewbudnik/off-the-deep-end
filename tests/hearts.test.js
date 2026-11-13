@@ -154,30 +154,38 @@ test("hearts: an event heal restores 1 heart; the endless reward restores 2", ()
   assert.equal(w.player.hp, 5);
 });
 
-test("hearts: Desperado Dose is active at 2 hearts or fewer, Last Gasp Glory at 1, Glass Cannon Heart only when full", () => {
-  const dmg = (id, hearts, maxHp = 5) => buildStats(new Map([[id, 1]]), 1, { hearts, hpFrac: hearts / maxHp }).damage;
-  assert.ok(dmg("desperado-dose", 2) > 10);
-  assert.equal(dmg("desperado-dose", 3), 10);
+test("hearts: Desperado Dose is active at 3 hearts or fewer (half the max once that is more), Last Gasp Glory at 1, Glass Cannon Heart only when full", () => {
+  const dmg = (id, hearts, maxHp = 5) => buildStats(new Map([[id, 1]]), 1, { hearts, maxHearts: maxHp, hpFrac: hearts / maxHp }).damage;
+  assert.ok(dmg("desperado-dose", 3) > 10);
+  assert.equal(dmg("desperado-dose", 4), 10);
+  assert.equal(dmg("desperado-dose", 4, 7), 10, "7 max: half is 3");
+  assert.ok(dmg("desperado-dose", 4, 8) > 10, "8 max: half is 4");
+  assert.equal(dmg("desperado-dose", 5, 8), 10);
+  assert.ok(dmg("desperado-dose", 5, 10) > 10, "10 max: half is 5");
   assert.ok(dmg("last-gasp-glory", 1) > 10);
   assert.equal(dmg("last-gasp-glory", 2), 10);
   assert.ok(dmg("glass-cannon-heart", 5) > 10);
   assert.equal(dmg("glass-cannon-heart", 4), 10);
 });
 
-// Low-heart payoffs (Mathew, 2026-11-01): playing at 1-2 hearts must be worth it, and with 2-heart hits it is deadlier
-// than ever, so the reward goes past Isaac's Whore of Babylon or Dark Souls' Red Tearstone Ring.
-test("hearts: Desperado Dose doubles damage and adds 30% fire rate at 2 hearts or fewer", () => {
-  const st = (hearts) => buildStats(new Map([["desperado-dose", 1]]), 1, { hearts, hpFrac: hearts / 5 });
-  assert.equal(st(2).damage, 20);
-  assert.equal(st(2).fireRate, 3.9); // 3 shots/s +30%
-  assert.equal(st(3).damage, 10);
+// Low-heart payoffs (Mathew, 2026-11-12): "borderline game-breaking", high risk high reward, past the hard bounds if need be.
+// Slay the Spire's Red Skull (a big payoff at half HP), Isaac's Whore of Babylon (a burst on the last heart).
+test("hearts: Desperado Dose triples damage and adds 60% fire rate and 15% speed at 3 hearts or fewer", () => {
+  const st = (hearts) => buildStats(new Map([["desperado-dose", 1]]), 1, { hearts, maxHearts: 5, hpFrac: hearts / 5 });
+  assert.equal(st(3).damage, 30);
+  assert.equal(st(3).fireRate, 4.8); // 3 shots/s +60%
+  assert.equal(st(3).speed, 140 * 1.15);
+  assert.equal(st(4).damage, 10);
 });
 
-test("hearts: Last Gasp Glory gives +150% damage, +30% crit and +30% speed on the last heart", () => {
-  const st = (hearts) => buildStats(new Map([["last-gasp-glory", 1]]), 1, { hearts, hpFrac: hearts / 5 });
-  assert.equal(st(1).damage, 25);
-  assert.equal(st(1).crit, 0.05 + 0.3);
-  assert.equal(st(1).speed, 140 * 1.3);
+test("hearts: Last Gasp Glory gives +500% damage, +100% fire rate, +50% crit, +1 crit damage, +40% speed and -30% dash cooldown on the last heart", () => {
+  const st = (hearts) => buildStats(new Map([["last-gasp-glory", 1]]), 1, { hearts, maxHearts: 5, hpFrac: hearts / 5 });
+  assert.equal(st(1).damage, 60);
+  assert.equal(st(1).fireRate, 6);
+  assert.equal(st(1).crit, 0.55);
+  assert.equal(st(1).critMult, 3);
+  assert.equal(st(1).speed, 140 * 1.4);
+  assert.equal(st(1).dashCd, 1.12);
   assert.equal(st(2).damage, 10);
 });
 

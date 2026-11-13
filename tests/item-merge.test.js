@@ -36,7 +36,7 @@ test("no offer pool ever holds a retired card", () => {
 });
 
 test("merged cards grow through the absorbed cards' numbers by level", () => {
-  assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("needle-nose"), l).reach), [160, 200, 240]);
+  assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("needle-nose"), l).reach), [200, 240, 280]); // longer since the 2026-11-12 playtest
   assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("boing-bullets"), l).n), [1, 2, 3]);
   assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("daisy-zapper"), l).n), [1, 2, 3]);
   const read = (h, k) => [1, 2, 3].map((l) => hookAt(h, l)[k]); // a merged card's numbers are exact: no level factor on top
@@ -59,7 +59,7 @@ test("the levels reach the shot and the stats", () => {
 });
 
 test("cards show the next level's real numbers", () => {
-  assert.match(cardLine("needle-nose", 1), /160→200/);
+  assert.match(cardLine("needle-nose", 1), /200→240/);
   assert.match(cardLine("pocket-boom", 2), /→/);
   assert.match(cardLine("rage-juice", 1), /→/);
 });
@@ -122,5 +122,5 @@ test("the reel card carries the reel's rarity and its level gain for the screen"
   assert.deepEqual(reelCard(day, 1, "pocket-boom"), { id: "pocket-boom", tier: "prismatic", gain: 2 });
   assert.deepEqual(reelCard(day, 2, "pocket-boom"), { id: "pocket-boom", tier: "common", gain: 1 });
   assert.match(cardLine("pocket-boom", 0, 2), /^Lv2: /);
-  assert.match(cardLine("needle-nose", 1, 3), /^Lv1→Lv3: .*160→240/);
+  assert.match(cardLine("needle-nose", 1, 3), /^Lv1→Lv3: .*200→280/);
 });

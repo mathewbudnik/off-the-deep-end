@@ -55,12 +55,12 @@ test("scaling headlines identify what is counted, including per-kill damage", ()
   ]) assert.match(AUGMENT_COPY[id].headline, condition, id);
 });
 
-test("kill and dash headlines preserve their triggers and helper uncertainty", () => {
+test("kill and dash headlines preserve their triggers", () => {
   for (const a of AUGMENTS) {
     if (a.kind === "onKill") assert.match(AUGMENT_COPY[a.id].headline, /\bkills?\b/i, a.id);
     if (a.kind === "onDash") assert.match(AUGMENT_COPY[a.id].headline, /\bdash(?:ing)?\b/i, a.id);
   }
-  assert.match(AUGMENT_COPY["mini-me-maker"].headline, /\bmay\b.*\bhelpers?\b/i);
+  assert.match(AUGMENT_COPY["mini-me-maker"].headline, /\bgunbots?\b/i); // Gunbot Brood: a fixed kill count, no "may", no "helper" (playtest 2026-11-12)
   for (const id of ["fountain-fangs"]) {
     assert.match(AUGMENT_COPY[id].headline, /\bheal\b/i, id);
     assert.doesNotMatch(`${AUGMENT_COPY[id].headline} ${AUGMENT_COPY[id].flavor}`, /lifesteal|on hit/i, id);
@@ -96,7 +96,7 @@ test("cardLine: every item shows the numbers it really uses, current→next whil
   assert.equal(cardLine("bubble-bladder", 2), "Lv2→Lv3: Hold 3 dashes, -0→50% dash cooldown");
   assert.equal(cardLine("quake-boots", 1), "Lv1→Lv2: Your dash ends in a slam 60→83 wide for 350→400% damage, -0→12% dash cooldown");
   // the condition stays visible, and its numbers level too
-  assert.equal(cardLine("desperado-dose", 1), "Lv1→Lv2: +100→160% damage, +30→48% fire rate at 2 hearts or less");
+  assert.equal(cardLine("desperado-dose", 1), "Lv1→Lv2: +200→320% damage, +60→96% fire rate, +15→24% speed at 3 hearts or less (half your max, if more)");
   // the playtest reports: heal thresholds, per-kill scaling, capped slow
   assert.match(cardLine("fountain-fangs", 2), /Every 5→4 kills/);
   assert.equal(cardLine("fountain-fangs", 0), "Every 8 kills, at most once per 8s: +1 heart");

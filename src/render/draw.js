@@ -2,7 +2,7 @@
 // 360x640 virtual strip, centred horizontally and anchored to the top, in screen space.
 // The hero is drawn by hero.js (layered suit, or a mint circle without art);
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
-import { ARENA, DRONE_ID, SHIELD_ID, SHIELD_REGROW, FRENZY_COLOUR, RECALL_TIME, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS, bossStrain, BOSS_STRAFE } from "../world.js";
+import { ARENA, DRONE_ID, DRONE_BOONS, SHIELD_ID, SHIELD_REGROW, FRENZY_COLOUR, RECALL_TIME, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS, bossStrain, BOSS_STRAFE } from "../world.js";
 import { lowHeartActive, rageActive, baseStats, getAugment, dashCharges } from "../augments.js";
 import { TENTACLE, AMALGAM, amalgamTune, bloomRect } from "../tentacles.js";
 import { WARDEN, wardenTune } from "../warden.js";
@@ -2090,7 +2090,7 @@ export function drawEndlessBosses(ctx, world, layer) {
 const FURY_SHEET = "vfx/fury";
 export function drawFury(ctx, world) {
   const p = world.player;
-  if (!lowHeartActive(world.owned, p.hp) && !rageActive(world.owned, world.t - (world.lastHurtT ?? -Infinity))) return; // or Rage Juice's rage (item pass I2b)
+  if (!lowHeartActive(world.owned, p.hp, p.maxHp) && !rageActive(world.owned, world.t - (world.lastHurtT ?? -Infinity))) return; // or Rage Juice's rage (item pass I2b)
   const sheet = getSheet("fx/fx_desperado_surge") || getSheet(FURY_SHEET);
   if (sheet) {
     const name = getSheet("fx/fx_desperado_surge") ? "fx/fx_desperado_surge" : FURY_SHEET;
@@ -2332,16 +2332,66 @@ export function drawDashMythics(ctx, world) {
 // arc fills back toward a full ring, so the player can see it coming back.
 const BUBBLE_SHEET = "vfx/bubble"; // art hook (docs/ART-HOOKS.md)
 // Healer Drone (art hook hero/healer_drone, any frame size, anchor at its centre): it circles the diver opposite the helpers. Placeholder:
-// a white pod with a heart-red cross. Its shield is a thin cyan ring on the diver until a hit takes it.
-const DRONE_SHEET = "hero/healer_drone", DRONE_ORBIT = 24;
-function drawHealerDrone(ctx, world) {
-  if (!world.owned.get(DRONE_ID)) return;
-  const p = world.player, a = world.t * 1.8 + Math.PI, x = p.x + Math.cos(a) * DRONE_ORBIT, y = p.y - 10 + Math.sin(a) * DRONE_ORBIT * 0.5;
+// a white pod with a heart-red cross. Its shield is Beefcake Gland's bubble sprite (vfx/bubble) until a hit takes it (Mathew 2026-11-12).
+// Hand-off (playtest 2026-11-12, "underwhelming"; after Risk of Rain 2's Healing Drone beam and Isaac's familiars flying to Isaac): in the
+// last DRONE_LEAD s before a boon the drone dives in to the diver, a tether in the boon's colour joins them, the boon pops on the diver,
+// and it swims back to its orbit over DRONE_BACK s. Render-only: worked out from world.droneT, so the sim keeps no extra state.
+const DRONE_SHEET = "hero/healer_drone", TETHER_SHEET = "fx/drone_tether", DRONE_ORBIT = 24, DRONE_LEAD = 0.35, DRONE_BACK = 0.4, DRONE_TETHER = 0.25;
+export const DRONE_BOON_COLOUR = { shield: PALETTE.element.cryo, rally: PALETTE.hero.main, heart: PALETTE.heart.full, fury: PALETTE.element.plasma };
+const easeInOut = (u) => u * u * (3 - 2 * u);
+// -> { k (0 at its orbit, 1 at the diver), tether (0..1 alpha), boon (the boon being handed over), since (s since it landed, or null) }.
+export function droneFlight(world) {
+  const lvl = world.owned.get(DRONE_ID);
+  if (!lvl) return null;
+  const gap = getAugment(DRONE_ID).every[Math.min(3, lvl) - 1], t = world.droneT ?? 0, step = world.droneStep ?? 0;
+  const left = gap - t, boons = DRONE_BOONS.length;
+  if (left <= DRONE_LEAD) { // diving in for the next boon
+    const u = 1 - left / DRONE_LEAD;
+    return { k: easeInOut(u), tether: u > 0.5 ? (u - 0.5) * 2 : 0, boon: DRONE_BOONS[step % boons], since: null };
+  }
+  if (step > 0 && t < DRONE_BACK) { // just handed one over: the tether fades and the drone swims back
+    const u = t / DRONE_BACK;
+    return { k: 1 - easeInOut(u), tether: t < DRONE_TETHER ? 1 - t / DRONE_TETHER : 0, boon: DRONE_BOONS[(step - 1) % boons], since: t };
+  }
+  return { k: 0, tether: 0, boon: null, since: null };
+}
+export function drawHealerDrone(ctx, world) {
+  const fl = droneFlight(world);
+  if (!fl) return;
+  const p = world.player, a = world.t * 1.8 + Math.PI, ox = p.x + Math.cos(a) * DRONE_ORBIT, oy = p.y - 10 + Math.sin(a) * DRONE_ORBIT * 0.5;
+  const tx = p.x + (ox > p.x ? 6 : -6), ty = p.y - 34; // it docks above the diver's head, so the tether down to the diver reads
+  const x = ox + (tx - ox) * fl.k, y = oy + (ty - oy) * fl.k;
   ctx.save();
-  if (world.droneShield) { ctx.globalAlpha = 0.6; ctx.strokeStyle = PALETTE.water; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y - 4, 22, 0, Math.PI * 2); ctx.stroke(); }
+  if (world.droneShield && !bubbleUp(world)) { // the drone's shield is the gland's bubble (one bubble drawn if both are up)
+    const since = fl.boon === "shield" && fl.since != null ? fl.since : Infinity, grow = since < 0.18 ? 0.55 + 0.45 * (since / 0.18) : 1;
+    const sheet = getSheet(BUBBLE_SHEET);
+    if (!sheet || !drawSprite(ctx, BUBBLE_SHEET, frameAt(sheet, world.t), p.x, p.y - 4, { scale: grow })) {
+      ctx.globalAlpha = 0.7; ctx.strokeStyle = PALETTE.hero.main; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y - 4, 25 * grow, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+  const tsh = fl.tether > 0 && fl.boon && getSheet(TETHER_SHEET);
+  if (tsh) { // art hook fx/drone_tether (anchor at its left end): one strip stretched from the drone to the diver
+    const bx = p.x, by = p.y - 6, len = Math.hypot(bx - x, by - y);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(by - y, bx - x)); ctx.scale(len / (tsh.frameW * SPRITE_K), 1);
+    drawSprite(ctx, TETHER_SHEET, frameAt(tsh, world.t), 0, 0, { alpha: fl.tether });
+    ctx.restore();
+  } else if (fl.tether > 0 && fl.boon) { // the tether: a glow, a bright core and a few travelling beads from the drone to the diver
+    const c = DRONE_BOON_COLOUR[fl.boon], bx = p.x, by = p.y - 6;
+    ctx.lineCap = "round";
+    ctx.globalAlpha = 0.35 * fl.tether; ctx.strokeStyle = c; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(bx, by); ctx.stroke();
+    ctx.globalAlpha = 0.95 * fl.tether; ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(bx, by); ctx.stroke();
+    ctx.fillStyle = c;
+    for (let i = 0; i < 3; i++) { const u = (world.t * 4 + i / 3) % 1; ctx.fillRect(x + (bx - x) * u - 1.5, y + (by - y) * u - 1.5, 3, 3); }
+  }
+  if (fl.boon && fl.since != null && fl.since < 0.22) { // the pop on the diver as the boon lands
+    const u = fl.since / 0.22;
+    ctx.globalAlpha = 1 - u; ctx.strokeStyle = DRONE_BOON_COLOUR[fl.boon]; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(p.x, p.y - 4, 8 + 26 * u, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
   const sh = getSheet(DRONE_SHEET);
   if (!sh || !drawSprite(ctx, DRONE_SHEET, frameAt(sh, world.t), x, y, { scale: 1 })) {
-    ctx.globalAlpha = 1; ctx.fillStyle = PALETTE.ink; circle(ctx, x, y, 6); ctx.fill();
+    ctx.fillStyle = PALETTE.ink; circle(ctx, x, y, 6); ctx.fill();
     ctx.fillStyle = PALETTE.loot.common; circle(ctx, x, y, 5); ctx.fill();
     ctx.fillStyle = PALETTE.heart.full; ctx.fillRect(x - 1, y - 3.5, 2, 7); ctx.fillRect(x - 3.5, y - 1, 7, 2);
   }

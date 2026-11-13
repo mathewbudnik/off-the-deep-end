@@ -574,8 +574,8 @@ test("the low-heart fury aura (placeholder ring) shows only while Desperado or L
     drawFury(ctx, w);
     return calls.filter((c) => c[0] === "arc").length;
   };
-  assert.ok(arcs([["desperado-dose", 1]], 2) > 0, "Desperado at 2 hearts");
-  assert.equal(arcs([["desperado-dose", 1]], 3), 0, "not at 3");
+  assert.ok(arcs([["desperado-dose", 1]], 3) > 0, "Desperado at 3 hearts");
+  assert.equal(arcs([["desperado-dose", 1]], 4), 0, "not at 4");
   assert.ok(arcs([["last-gasp-glory", 1]], 1) > 0, "Last Gasp at 1 heart");
   assert.equal(arcs([["last-gasp-glory", 1]], 2), 0);
   assert.equal(arcs([], 1), 0, "no item, no aura");

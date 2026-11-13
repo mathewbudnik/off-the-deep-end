@@ -46,6 +46,7 @@ export function linkedIds(owned) {
   for (const [id, lvl] of owned) {
     if (lvl < 1) continue;
     for (const r of REACTIONS) if (r.needs.includes(id)) for (const other of r.needs) if (other !== id) out.add(other);
+    for (const side of EXCLUSIVE) if (side.includes(id)) for (const o of side) if (o !== id) out.add(o); // the laser family leans together (playtest 2026-11-12: Deadeye was on 5% of days)
     const el = AUGMENT_ELEMENT_MAP[id];
     if (el && el !== ELEMENTS.KINETIC) for (const a of AUGMENTS) if (AUGMENT_ELEMENT_MAP[a.id] === el) out.add(a.id);
   }
