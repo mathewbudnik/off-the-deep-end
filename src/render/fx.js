@@ -215,6 +215,10 @@ export function fxEvents(fx, world) {
   if (!fx.low && world.shotSpec?.weaponId === "bolt-sniper") for (const d of ev.damage ?? []) {
     if (d.gun && okXY(d)) push(fx.shots, { sheet: "fx/sniper_impact", x: d.x, y: d.y, age: 0, life: shotLife("fx/sniper_impact") }, CAPS.shots);
   }
+  // A burst pistol round's hit: a small white flash ring on the foe (white, not an element colour), so a burst visibly chews into it.
+  if (!fx.low && world.shotSpec?.weaponId === "plasma-pistol") for (const d of ev.damage ?? []) {
+    if (d.gun && okXY(d)) push(fx.blasts, { kind: "status", x: d.x, y: d.y, r: 7, colour: PALETTE.flash, age: 0, life: POP_LIFE * 0.7 }, CAPS.blasts);
+  }
   for (const st of ev.status ?? []) if (okXY(st)) push(fx.blasts, { kind: "status", x: st.x, y: st.y, r: st.kind === "rupture" ? 22 : 16, colour: PALETTE.status[st.kind], age: 0, life: POP_LIFE }, CAPS.blasts); // a status trigger: a code-drawn ring in its colour (rupture: red, bigger), never the kill-burst sprite
   if (ev.status) ev.status.length = 0;
   for (const w of ev.words ?? []) if (okXY(w)) push(fx.words, { ...w, age: 0, life: WORD_LIFE }, 6); // VULNERABLE / RESISTED over the foe (specimens.js)

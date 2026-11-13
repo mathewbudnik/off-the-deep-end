@@ -665,7 +665,9 @@ function frame(dt) {
     }
   }
   if (w.shotN > lastShotN) {
-    playShoot(w.shotSpec?.weaponId || "dart", boltWindow(w.shotSpec, 1 / (w.stats.fireRate * (w.shotSpec?.rateMult ?? 1))));
+    const b = w.shotSpec?.burst, gap = b ? 1 / (w.stats.fireRate * b.rate) : 0; // the burst pistol's round count, and its reload after the last round
+    playShoot(w.shotSpec?.weaponId || "dart", boltWindow(w.shotSpec, 1 / (w.stats.fireRate * (w.shotSpec?.rateMult ?? 1))),
+      b ? { n: w.burstN, reload: w.burstN >= b.n ? gap * (1 + b.reload) : 0 } : null);
     const kick = shotKickFor(w.shotSpec), left = shake ? shake.amp * Math.max(0, 1 - (now - shake.at) / shake.dur) : 0;
     if (kick && kick.amp > left) shake = { ...kick, at: now }; // the sniper's recoil kick, never over a bigger shake
     lastShotN = w.shotN;

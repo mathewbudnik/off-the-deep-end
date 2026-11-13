@@ -106,7 +106,7 @@ export function playPodWarn() { activeMusicInstance?.playPodWarn?.(); }
 export function playPodLand() { activeMusicInstance?.playPodLand?.(); }
 export function playGrateThud() { activeMusicInstance?.playGrateThud?.(); }
 export function playGrateBurst() { activeMusicInstance?.playGrateBurst?.(); }
-export function playShoot(weaponId = "dart", bolt = null) { activeMusicInstance?.playShoot?.(weaponId, bolt); }
+export function playShoot(weaponId = "dart", bolt = null, burst = null) { activeMusicInstance?.playShoot?.(weaponId, bolt, burst); }
 export function playPropBreak(type = "crate") { activeMusicInstance?.playPropBreak?.(type); }
 export function playWord(tone = "strong") { activeMusicInstance?.playWord?.(tone); }
 
@@ -188,7 +188,7 @@ export function createMusic(src = "audio/theme.m4a") {
   let track = src, pendingTrack = null; // setTrack fades the music out, swaps the source at silence, and fades back in
 
   // Web Audio and the element are created lazily on the first gesture.
-  let audioCtx = null, musicBus = null, sfxBus = null, audio = null, lastBlipAt = -Infinity, lastShotBlipAt = -Infinity;
+  let audioCtx = null, musicBus = null, sfxBus = null, audio = null, lastBlipAt = -Infinity, lastShotBlipAt = -Infinity, noiseBuf = null;
   let playing = false; // play() has resolved
   let listening = false;
   let applied = -1; // last gain/volume written, to skip redundant writes
@@ -419,7 +419,8 @@ export function createMusic(src = "audio/theme.m4a") {
       }
     },
     // bolt: the sniper's bolt-cycle window ({at, dur} seconds after the shot, shots.js boltWindow) for its two clacks.
-    playShoot(weapon = "dart", bolt = null) {
+    // burst: the burst pistol's { n: rounds fired so far this burst, reload: seconds until the next burst, set on its last round }.
+    playShoot(weapon = "dart", bolt = null, burst = null) {
       if (!audioCtx || !sfxBus || muted || !unlocked()) return;
       const now = audioCtx.currentTime;
       const minGap = weapon.includes("rifle") || weapon.includes("pistol") ? 0.045 : 0.08; // the burst pistol fires 20 a second
@@ -437,7 +438,19 @@ export function createMusic(src = "audio/theme.m4a") {
       } else if (weapon.includes("rifle")) {
         this.blip({ type: "sawtooth", from: 540, to: 280, peak: 0.05, duration: 0.06, force: true });
       } else if (weapon.includes("pistol")) {
-        this.blip({ type: "square", from: 520, to: 200, peak: 0.05, duration: 0.04, force: true }); // short and light: a burst is 17 of these
+        // Machine-gun burst (Mathew 2026-11-12: "punchy", like the sniper): a noise crack, a low thump and a short plasma zap per round.
+        // The pitch walks a little round to round so 17 in a row sound like a gun, not a buzzer.
+        const wob = 1 + 0.07 * Math.sin((burst?.n ?? 0) * 2.4);
+        this.noiseHit({ freq: 2600 * wob, q: 0.9, peak: 0.11, duration: 0.05 });
+        this.blip({ type: "square", from: 190 * wob, to: 52, peak: 0.1, duration: 0.07, force: true });
+        this.blip({ type: "sawtooth", from: 1400 * wob, to: 420, peak: 0.03, duration: 0.03, force: true });
+        if (burst?.reload > 0.5) { // empty: the cell drops out, then the new one charges up and locks just before the next burst
+          this.noiseHit({ freq: 1500, q: 5, peak: 0.07, duration: 0.03, at: 0.12 });
+          this.blip({ type: "square", from: 700, to: 320, peak: 0.05, duration: 0.04, at: 0.13, force: true });
+          this.blip({ type: "sawtooth", from: 180, to: 1100, peak: 0.025, duration: 0.45, at: burst.reload - 0.6, force: true });
+          this.noiseHit({ freq: 2200, q: 4, peak: 0.08, duration: 0.03, at: burst.reload - 0.12 });
+          this.blip({ type: "square", from: 1300, to: 800, peak: 0.06, duration: 0.035, at: burst.reload - 0.12, force: true });
+        }
       } else {
         this.blip({ type: "triangle", from: 420, to: 220, peak: 0.05, duration: 0.05, force: true });
       }
@@ -465,6 +478,26 @@ export function createMusic(src = "audio/theme.m4a") {
       if (phrase) for (const v of phrase) this.blip({ ...v, force: true });
       if (name === "kill") this.duck(0.95, 2.5); // silence under the kill beat, the music back by the choice
       if (name === "warning") this.duck(0.9, 3.5); // the music drops out for the warning and creeps back after the entrance
+    },
+    // A burst of band-passed white noise: the crack and clack that oscillators can't make. v: { freq, q, peak, duration, at? }.
+    noiseHit(v) {
+      if (!audioCtx || !sfxBus || muted || !unlocked()) return;
+      if (!noiseBuf) {
+        noiseBuf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * 0.25), audioCtx.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0, x = 1; i < d.length; i++) { x = (x * 16807) % 2147483647; d[i] = x / 1073741823.5 - 1; }
+      }
+      const now = audioCtx.currentTime + (v.at ?? 0);
+      const src = audioCtx.createBufferSource(), filter = audioCtx.createBiquadFilter(), envelope = audioCtx.createGain();
+      src.buffer = noiseBuf;
+      filter.type = "bandpass"; filter.frequency.setValueAtTime(v.freq, now); filter.Q.setValueAtTime(v.q ?? 1, now);
+      envelope.gain.setValueAtTime(0, now);
+      envelope.gain.linearRampToValueAtTime(v.peak, now + 0.002);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, now + v.duration);
+      src.connect(filter); filter.connect(envelope); envelope.connect(sfxBus);
+      src.onended = () => { src.disconnect(); filter.disconnect(); envelope.disconnect(); };
+      src.start(now, 0.25 * ((v.freq * 7) % 1)); // a different stretch of the buffer each time
+      src.stop(now + v.duration);
     },
     blip(v) {
       if (!audioCtx || !sfxBus || muted || !unlocked()) return;

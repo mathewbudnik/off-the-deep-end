@@ -37,6 +37,9 @@ export const BORROWED_TINT = 0.5, SLOW_TINT = 0.4;
 export const burnAlpha = (t, id) => 0.35 + 0.15 * Math.sin(t * 18 + id * 1.7);
 import { levelStats } from "../progression.js";
 import { depthOf } from "../depth.js";
+// The burst pistol's round (Mathew 2026-11-12: the small bolts felt insignificant): its bolt at 0.9 size, a tracer up to 30 units back
+// toward the muzzle with a long white core, and an additive glow on the head. Drawing only (shots.js visual.spriteScale is unused).
+const PISTOL_ROUND = { scale: 0.9, trail: 30, width: 2.6, glow: PALETTE.element.cryo, glowR: 4 }; // cryo: the bolt's own cyan core
 
 const OUTLINE_DARK = 0.45;
 const HUD_W = 360, HUD_H = 640, HUD_RIGHT = HUD_W - 48, TILES_RIGHT = HUD_W - 104, CULL = 40; // HUD_RIGHT keeps the mute button's corner clear; TILES_RIGHT (104 = FX button at right 64 + its 36 px + a gap, scaled) also clears the FX button beside it
@@ -2757,9 +2760,11 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   const els = [...buildElements(world.owned)].sort(), power = shotPower(world), echo = hasEcho(world.owned);
   for (const q of shots) { // trail first: the build's element for this dart (same cycle as combat), longer with pierce and bounce, wider with level
     const sp = Math.hypot(q.vx, q.vy) || 1, spec = q.spec, colour = els.length ? ELEMENT_COLOUR[els[(q.n ?? 0) % els.length]] : PALETTE.hero.hi;
+    const burst = spec?.weaponId === "plasma-pistol";
     const len = spec?.weaponId === "bolt-sniper" ? Math.min(90, Math.hypot(q.x - (q.ox ?? q.x), q.y - (q.oy ?? q.y))) * power // the sniper's tracer streak back toward the muzzle
+      : burst ? Math.min(PISTOL_ROUND.trail, Math.hypot(q.x - (q.ox ?? q.x), q.y - (q.oy ?? q.y))) * power // a tracer from the muzzle, like a machine gun's
       : (12 + 6 * ((spec?.pierce ?? 0) + (spec?.bounce ?? 0)) + (spec?.body === "shard" ? -4 : 0)) * power;
-    const w = Math.min(3, (spec?.width ?? 6) * (spec?.visual?.scale ?? 1.5) / 5) * power;
+    const w = (burst ? PISTOL_ROUND.width : Math.min(3, (spec?.width ?? 6) * (spec?.visual?.scale ?? 1.5) / 5)) * power;
     const nx = q.vx / sp, ny = q.vy / sp;
     const px = -ny, py = nx;
     ctx.save();
@@ -2774,7 +2779,11 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
     ctx.fill();
     // Bright razor-sharp white core beam
     ctx.globalAlpha = 0.95; ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = Math.max(1, w * 0.6); ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(q.x - nx * len * 0.5, q.y - ny * len * 0.5); ctx.lineTo(q.x, q.y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(q.x - nx * len * (burst ? 0.8 : 0.5), q.y - ny * len * (burst ? 0.8 : 0.5)); ctx.lineTo(q.x, q.y); ctx.stroke();
+    if (burst) { // the hot head of the round: an additive glow, so a burst reads as a stream of bright tracers
+      ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.55; ctx.fillStyle = PISTOL_ROUND.glow;
+      circle(ctx, q.x, q.y, PISTOL_ROUND.glowR * power); ctx.fill();
+    }
     ctx.restore();
   }
   for (const q of shots) {
@@ -2797,7 +2806,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
     ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(Math.atan2(q.vy, q.vx));
     const k = power * (q.spec?.heavy ? 1.6 : 1); // Deadeye Stance's heavy round reads bigger
     const body = () => {
-      if (sheet) drawSprite(ctx, spriteName, frameAt(sheet, world.t), 0, 0, { scale: (spriteName === "hero/shot_player" ? visual.scale : spriteName === "hero/shot_plasma_pistol" ? visual.spriteScale ?? 1 : 1) * k });
+      if (sheet) drawSprite(ctx, spriteName, frameAt(sheet, world.t), 0, 0, { scale: (spriteName === "hero/shot_player" ? visual.scale : spriteName === "hero/shot_plasma_pistol" ? PISTOL_ROUND.scale : 1) * k });
       else { ctx.fillStyle = visual.colour; circle(ctx, 0, 0, (q.spec?.width || 6) / 2 * k); ctx.fill(); }
     };
     if (echo && !drawLoop(ctx, "fx/echo_trail", -ECHO_GAP * power, 0, world.t)) { ctx.save(); ctx.globalAlpha = ECHO_ALPHA; ctx.translate(-ECHO_GAP * power, 0); body(); ctx.restore(); } // the ghost dart that strikes again (art hook fx/echo_trail)

@@ -13,7 +13,9 @@ test("a pod breach freezes and shakes hard, a landing only thumps, a warning nei
 
 test("only the bolt sniper kicks the screen on each shot, and less than a pod breach", () => {
   assert.deepEqual(shotKickFor(WEAPONS.sniper), SHOT_KICK["bolt-sniper"]);
-  for (const id of ["dart", "pistol", "rifle", "shotgun"]) assert.equal(shotKickFor(WEAPONS[id]), null, id);
+  assert.deepEqual(shotKickFor(WEAPONS.pistol), SHOT_KICK["plasma-pistol"]); // the burst rattles, a little on every round
+  assert.ok(SHOT_KICK["plasma-pistol"].amp < SHOT_KICK["bolt-sniper"].amp);
+  for (const id of ["dart", "rifle", "shotgun"]) assert.equal(shotKickFor(WEAPONS[id]), null, id);
   assert.equal(shotKickFor(undefined), null);
   assert.ok(SHOT_KICK["bolt-sniper"].amp < POD_FEEL.breach.amp);
 });

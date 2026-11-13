@@ -237,7 +237,8 @@ function drawWeapon(ctx, world, x, y, flip) {
   ctx.rotate(Math.atan2(world.facing[1], world.facing[0]));
   if (flip) ctx.scale(1, -1); // Keep the grip below the barrel on the left, without reversing aim.
   if (beat) drawScopeLine(ctx, world, x, y, muzzleX, muzzleY, beat.ready);
-  ctx.translate(-recoil * (beat ? 2.5 : 1), 0); // the sniper kicks harder
+  const burst = !!world.shotSpec?.burst;
+  ctx.translate(-recoil * (beat ? 2.5 : burst ? 2 : 1), 0); // the sniper kicks harder, the burst pistol bucks with every round
   // Bolt art: frame 0 at rest, frames 1.. play through the bolt cycle. Authentic DSR-50 sprite always takes precedence.
   if (gun) drawSprite(ctx, gunName, beat?.bolt != null && gun.frames > 1 ? 1 + Math.min(gun.frames - 2, Math.floor(beat.bolt * (gun.frames - 1))) : 0, 0, 0, { scale });
   else {
@@ -246,7 +247,7 @@ function drawWeapon(ctx, world, x, y, flip) {
     ctx.fillStyle = PALETTE.hero.shade; ctx.fillRect(0, 1 * scale, 7 * scale, 3 * scale);
     ctx.fillStyle = PALETTE.hero.main; ctx.fillRect(-1 * scale, 1 * scale, 3 * scale, 4 * scale);
   }
-  if (flash) drawSpark(ctx, muzzleX, muzzleY, beat ? 2 : 1);
+  if (flash) drawSpark(ctx, muzzleX, muzzleY, beat ? 2 : burst ? 1.7 : 1);
   ctx.restore();
 }
 
