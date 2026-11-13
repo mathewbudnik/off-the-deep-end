@@ -44,8 +44,12 @@ export const AUGMENT_COPY = {
     flavor: "The specimen now ships in its own bubble wrap.",
   },
   "fizzy-legs": {
-    headline: "Hold An Extra Dash",
+    headline: "Shorter Dash Cooldown",
     flavor: "Rest periods have been disputed by the knees.",
+  },
+  "bubble-bladder": {
+    headline: "Hold Extra Dashes",
+    flavor: "Staff are asked not to squeeze the specimen.",
   },
   "daisy-zapper": {
     headline: "Arc Hits To Nearby Foes",
@@ -282,7 +286,7 @@ const PER_UNIT = { kill: ["kill", "kills"], tier: ["tier survived", "tiers"], le
 let FACTOR = levelFactor;
 function tokens(a) {
   FACTOR = (lvl) => factorFor(a, lvl);
-  if (a.charges) return ["Hold ", num((lvl) => a.charges[lvl - 1], plural("dash", "dashes")), // Fizzy Legs (item pass I2)
+  if (a.charges) return ["Hold ", num((lvl) => a.charges[lvl - 1], plural("dash", "dashes")), // Bubble Bladder (dash split, 2026-11-12)
     { v: (lvl) => round1(statsAt(a, lvl).dashCdPct * 100), unit: "% dash cooldown", prefix: ", -", hideAt: 0 }];
   if (a.kind === "stat") return statTokens(a.stats, a);
   if (a.kind === "conditional") {

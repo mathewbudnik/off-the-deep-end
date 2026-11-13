@@ -9949,6 +9949,17 @@
         12
       ]
     },
+    "icons/icon_bubble-bladder.png": {
+      "file": "icons/icon_bubble-bladder.png",
+      "name": "Bubble Bladder Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
     "icons/icon_healer-drone.png": {
       "file": "icons/icon_healer-drone.png",
       "name": "Healer Drone Icon",

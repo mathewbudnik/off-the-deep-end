@@ -64,10 +64,10 @@ export const AUGMENTS = [
   A("rage-juice", "Rage Juice", "common", "🧃", "Getting hit enrages you for 3s", "rage", { dur: 3,
     modLevels: [{ damagePct: 0.2, fireRatePct: 0.2, speedPct: 0.2 }, { damagePct: 0.3, fireRatePct: 0.3, speedPct: 0.3 }, { damagePct: 0.4, fireRatePct: 0.4, speedPct: 0.4 }] }),
   A("beefcake-gland", "Beefcake Gland", "common", "🥩", "A bubble blocks one hit, then regrows", "shield"), // world.js SHIELD_REGROW: §12.4
-  // Item pass I2 (§5): extra dashes, each recharging on its own (Hades' Greatest Reflex), not a plain cooldown cut (it measured 4.18,
-  // about no item at all). charges: dashes held at L1-L3 (dashCharges); its L2 and L3 also cut the recharge.
-  { ...stat("fizzy-legs", "Fizzy Legs", "common", "🫧", "Hold an extra dash", { dashCdPct: 0.15 }),
-    statLevels: [{ dashCdPct: 0.1 }, { dashCdPct: 0.2 }, { dashCdPct: 0.25 }], charges: [2, 2, 3] }, // 0/15/15% measured 4.74 at L2
+  // Dash split (Mathew 2026-11-12): Fizzy Legs is the plain dash-cooldown card again, -15/24/35% by level; the held dashes it carried
+  // since item pass I2 moved to Bubble Bladder (rare).
+  { ...stat("fizzy-legs", "Fizzy Legs", "common", "🫧", "Shorter dash cooldown", { dashCdPct: 0.15 }),
+    statLevels: [{ dashCdPct: 0.15 }, { dashCdPct: 0.24 }, { dashCdPct: 0.35 }] },
   hit("daisy-zapper", "Daisy Zapper", "common", "⚡", "Hits arc to one nearby foe", { effect: "chain", n: 1, dmgMult: 0.5, levels: [{ n: 1, dmgMult: 0.5 }, { n: 2, dmgMult: 0.6 }, { n: 3, dmgMult: 0.75 }] }), // absorbs Chain Gang Grin. L2/L3 0.55/0.6 -> 0.6/0.75 (Mathew 2026-11-09)
   hit("needle-nose", "Needle Nose", "common", "📍", "Shots fire a flicker lance", { effect: "lance", reach: 160, width: 4, dmgMult: 1, levels: [{ reach: 160, width: 4 }, { reach: 200, width: 6 }, { reach: 240, width: 8 }] }), // absorbs Skewer Storm. Was pierce 1/2/3 (docs/2026-11-10-beam-items-design.md)
   hit("boing-bullets", "Boing Bullets", "common", "🏀", "Shots bounce off walls once", { effect: "bounce", n: 1, levels: [{ n: 1 }, { n: 2 }, { n: 3 }] }), // absorbs Ricochet Rapture
@@ -108,6 +108,10 @@ export const AUGMENTS = [
   // Item pass I2: the slam lands where the dash ENDS (Hades' Dash-Strike landing, Dead Cells' Ground Smash), so you aim it by where you stop.
   { ...dash("quake-boots", "Quake Boots", "rare", "🥾", "Your dash ends in a slam", { effect: "shockwave", radius: 80, dmgMult: 3.5,
     levels: [{ radius: 80, dmgMult: 3.5 }, { radius: 110, dmgMult: 4 }, { radius: 140, dmgMult: 4.5 }] }), dashCdLevels: DASH_CD_LEVELS }, // absorbs Phase Stomp (both x3; x3.5-4.5 since I2)
+  // Dash split (Mathew 2026-11-12): extra dashes held at once (Hades' Greatest Reflex, Hollow Knight's dash charms), 2/3/3 by level; its L3
+  // also cuts the dash cooldown by 50%. Charges come back one at a time, a full cooldown each (world.js), so it is a burst, not more dashes.
+  { ...stat("bubble-bladder", "Bubble Bladder", "rare", "BL", "Hold extra dashes", { dashCdPct: 0 }),
+    statLevels: [{ dashCdPct: 0 }, { dashCdPct: 0 }, { dashCdPct: 0.5 }], charges: [2, 3, 3] },
   scale("veterans-itch", "Veteran's Itch", "rare", "🎖️", "+10% damage per tier survived", "tier", { damagePct: 0.1 }, 6),
   cond("glass-cannon-heart", "Glass Cannon Heart", "rare", "🔮", "+25% damage at full health", "hpFull", 1, { damagePct: 0.25 }),
 
@@ -180,9 +184,12 @@ export const hookAt = (h, lvl) => (h.levels ? { ...h, ...h.levels[lvlIndex(lvl)]
 // A card's stat mods at a level, before the level factor: statLevels[] if it has them, else its stats.
 export const statsAt = (a, lvl) => (a.statLevels ? a.statLevels[lvlIndex(lvl)] : a.stats);
 export const getAugment = (id) => BY_ID.get(id);
-// Dashes held at once (Fizzy Legs' charges at its level), 1 without it.
+// Dashes held at once (Bubble Bladder's charges at its level), 1 without it.
 export const dashCharges = (owned) => Math.max(1, ...[...owned].map(([id, lvl]) => BY_ID.get(id)?.charges?.[lvlIndex(lvl)] ?? 1));
 
+// The dash cooldown never drops under DASH_CD_FLOOR s: it must stay above the longest dash i-frames (world.js DASH_THROUGH_IFRAMES 0.5),
+// or chained dashes never end. Was 0.3, which nothing reached until Fizzy Legs L3 met Bubble Bladder L3 (dash split, 2026-11-12).
+export const DASH_CD_FLOOR = 0.6;
 const KEYS = ["damagePct", "fireRatePct", "crit", "critMult", "maxHp", "speedPct", "dashCdPct"];
 const round = (x) => Math.round(x * 1e9) / 1e9;
 
@@ -224,6 +231,6 @@ export function buildStats(owned, playerLevel, ctx = {}) {
     critMult: round(b.critMult + sum.critMult),
     maxHp: Math.min(MAX_HEARTS, Math.round(b.maxHp + sum.maxHp)),
     speed: round(b.speed * (1 + sum.speedPct)),
-    dashCd: round(Math.max(0.3, b.dashCd * (1 - sum.dashCdPct))),
+    dashCd: round(Math.max(DASH_CD_FLOOR, b.dashCd * (1 - sum.dashCdPct))),
   };
 }

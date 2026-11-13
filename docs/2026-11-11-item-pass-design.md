@@ -143,3 +143,17 @@ Fizzy Legs and Barnacle Boots were raised a second time: Fizzy's recharge cut is
 - **Captures:** `captures/itempass/rush-*.png`, drawn by the game's own draw code from a staged chain.
 - **Measured:** about 5.9 mean tier with aimed dashes (was 5.82); Shadow Legion is 8.8. The bot's dash timing, not the cut damage, limits it: raising the cut from ×3 to ×4 barely moved it, and ×4/6/8 broke the endless bound, so the cut stays ×3/4.8/6.6. **Bloodrush's power is left to the playtest.** If it is still weak in hand, the next lever is gun fire rate during a chain.
 - **Sound (built 2026-11-11, second pass):** each cut is a short sawtooth slice, `RUSH_PITCH_STEP` (2) semitones higher per link already cut, capped at `RUSH_PITCH_TOP` (8) links (`rushCutPitch`, `playRushCut` in `src/audio.js`). The cut event carries `link`; `main.js` plays one cut a frame, at the highest link.
+
+## 11. Dash split: Fizzy Legs and Bubble Bladder (Mathew 2026-11-12, provisional)
+
+- **Fizzy Legs** (common) is the plain dash-cooldown card again: -15/24/35% by level. It holds no extra dashes.
+- **Bubble Bladder** (new rare) holds the extra dashes: 2 at L1, 3 at L2, and 3 plus -50% dash cooldown at L3. After Hades' Greatest Reflex and Hollow Knight's dash charms. Cryo, like Fizzy Legs. Its icon is code-drawn (`tools/build_bubble_bladder_icon.py`): a tied flesh sac holding three mint bubbles.
+- **Recharge:** held dashes come back one at a time, a full cooldown each, and the main dash comes back first. Before this, each bank charge refilled in parallel with the main dash. With 3 charges at -50%, that would mean a dash about every 0.27 s, and with 0.3 s of i-frames the diver would never be hittable. Charges are a burst; they don't add dashes per second.
+- **Dash floor 0.3 → 0.6 s** (`DASH_CD_FLOOR`). Fizzy Legs L3 plus Bubble Bladder L3 would otherwise reach the floor: a dash every 0.3 s against 0.5 s dash-through i-frames is permanent invulnerability. No build that existed before reached under 0.62 s, so only the new pairing feels the floor. This tightens a bound; it does not loosen one.
+- **HUD:** with Bubble Bladder, the bar under the diver's feet becomes one pip per held dash. The next pip fills over the cooldown. When a pip comes back it flashes white and a ring opens off it for 0.35 s (`dashPips`, `drawDashPips` in `src/render/draw.js`, drawing-only state).
+- **Measured** (rough guide: 50 forced-build runs, random-pick bot, mean tier): Bubble Bladder 5.42 at L2 and 6.06 at L3, Fizzy Legs 4.56 at L2, Rage Juice 6.72 at L2. As a plain cooldown card, Fizzy measures weak again, as it did before I2 (4.18). That is Mathew's spec; it is left to the playtest.
+- **Phone playtest target:** take Bubble Bladder early, then on one floor:
+  1. Is the "3 pips, spend 2, one comes back" pattern readable under the diver without looking away from the fight?
+  2. Does the white pop tell you a dash is back?
+  3. Does a 3-dash burst out of a crowd feel like a rare?
+  4. Is Fizzy Legs L3's -35% worth a pick on its own?
