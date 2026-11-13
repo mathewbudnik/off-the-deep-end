@@ -1297,3 +1297,9 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - **Client:** `showBriefing(..., { onClaim })` adds "Claim a name" (the result screen's label) above DIVE for a guest; `main.js` passes it when there is a board client, no account, and not board practice. The ticket is still asked at DIVE. Test: `tests/briefing.test.js`.
 - **Server:** `src/runs.js` `NET_CAP = 3`, `netKey(salt, day, ip)`: `/runs/start` refuses a 4th account from one network a day with `{ practice: true }`. Column `runs.net` (migration `server/migrations/2026-11-11-net-cap.sql`), secret `IP_SALT`. Test: `tests/server/net-cap.test.js`.
 - **Ship branch `ship/2026-11-11`:** `items/finish` + `b/onboarding` + `art/new-pistol`, SIM_VERSION restamped.
+
+### 2026-11-12 · Claude · Burst pistol, quad-barrel shotgun, gun held at the torso
+- **Pistol (Mathew 2026-11-12):** `PISTOL_BURST` in `src/shots.js`: 17 rounds at 20/s, then a 2 s reload (at base fire rate; fire-rate items shorten both). `world.burstN` counts the burst in `autoFire`. Same DPS as the old pistol (rateMult is the cycle average). Small fast rounds; the bolt is drawn at `visual.spriteScale` 0.6. Copy: "Fires in quick bursts, then has a reload." Per-gun bench: 40.3% synergy clears (rifle 38.9%, old pistol 37.8%).
+- **Art:** the pistol sprite was rebuilt brighter (`tools/build_pistol_v2.py` LIFT) and is held smaller (span 26). The shotgun is Mathew's Gemini quad-barrel (`tools/build_shotgun_v2.py`, source in `assets/hero_review/shotgun_v2/`).
+- **Grip:** `GRIP_TORSO` in `src/render/hero.js` keeps the gun no higher than 29 art px above the feet; the east sheets' raised fist had it in front of the face. If you rebuild the diver's grip slots, this floor still applies.
+- SIM_VERSION `ab1c4ce09be0`. Pages deployed at `70c13f9`. **The board Worker still needs a redeploy with this SIM_VERSION** (server/README.md "Playtest deploy"); until then ranked dives are told to reload.
