@@ -162,6 +162,7 @@ function applyBossDamage(world, enemy, amount, meta) {
   if (element || meta.element) ev.element = element || meta.element;
   if (meta.tick) ev.tick = true;
   if (meta.gun) ev.gun = true;
+  if (meta.ally) ev.ally = true;
   if (meta.reactionId) { ev.reactionId = meta.reactionId; ev.colour = meta.colour; }
   enemy.hp = boss.hp; enemy.maxHp = boss.maxHp;
   if (!meta.tick) enemy.hitT = world.t;
@@ -231,6 +232,7 @@ function dealDamage(world, enemy, amount, meta = {}) {
   if (meta.element) ev.element = meta.element;
   if (meta.tick) ev.tick = true;
   if (meta.gun) ev.gun = true; // the gun's own projectile (every pellet, every stream shot), whether or not it procs: report only
+  if (meta.ally) ev.ally = true; // a gunbot's shot: its own number, never merged into the diver's darts (render/numbers.js)
   if (meta.reactionId) { ev.reactionId = meta.reactionId; ev.colour = meta.colour; }
   enemy.hp -= amount;
   if (!meta.tick) enemy.hitT = world.t; // render: white flash and squash

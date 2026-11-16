@@ -108,7 +108,11 @@ export const AUGMENTS = [
   // every `every` s (by level) hands out the next boon in world.js DRONE_BOONS: a shield (one hit), +boost fire rate for boostDur s, +1 heart,
   // +boost damage for boostDur s. A fixed rotation, never random. Playtest 2026-11-12 ("underwhelming"): every 8/7/6 -> 6/5/4 s,
   // boosts 30/40/50% -> 35/50/70% and 4 s -> 4/5/6 s by level, so each level adds two or three boons a minute and a stronger, longer boost.
-  A("healer-drone", "Healer Drone", "rare", "HD", "A drone shields, heals and boosts you", "drone", { every: [6, 5, 4], boost: [0.35, 0.5, 0.7], boostDur: [4, 5, 6] }),
+  // Playtest 2026-11-15 ("can't tell when it's placing abilities", "upgrades should feel more important"): each level now changes what a
+  // boost does, not only its size. cross: a boost also raises the other stat by this much (L2+), so fire rate and damage can be up together.
+  // heart: hearts the heart boon restores (L3: 2). With Beefcake Gland owned the shield slot regrows the gland's bubble instead (world.js).
+  A("healer-drone", "Healer Drone", "rare", "HD", "A drone shields, heals and boosts you", "drone", { every: [6, 5, 4], boost: [0.35, 0.5, 0.7], boostDur: [4, 5, 6],
+    cross: [0, 0.25, 0.35], heart: [1, 1, 2] }),
   // Gunbot Brood (was Mini-Me Maker, Mathew 2026-11-12: "barely shoots", retire "helper"; after Risk of Rain 2's Gunner Drones and
   // Brotato's turrets): every `every` dart kills hatch a gunbot that orbits you for `dur` s and fires at your fire rate for dmgMult of your
   // damage, up to `max` at once (a hatch at max refreshes the oldest). A fixed count, never a roll. Provisional numbers.
@@ -228,8 +232,8 @@ export function buildStats(owned, playerLevel, ctx = {}) {
       add(a.mods, f * Math.min(units[a.per], a.cap));
     } else if (a.kind === "rage" && ctx.hurtAgo < a.dur) {
       add(a.modLevels[lvlIndex(lvl)]);
-    } else if (a.kind === "drone" && ctx.droneBoost) { // Healer Drone's timed boost: ctx.droneBoost is the stat it raises
-      add({ [ctx.droneBoost]: a.boost[lvlIndex(lvl)] });
+    } else if (a.kind === "drone" && ctx.droneBoost) { // Healer Drone's timed boosts: ctx.droneBoost is { stat: amount } for the live ones
+      add(ctx.droneBoost);
     } else if (a.kind === "lastStand" && ctx.frenzy) {
       add(a.frenzy.mods);
     }

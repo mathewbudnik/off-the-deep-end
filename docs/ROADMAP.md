@@ -88,6 +88,7 @@ Suggested order: P1, then P2 and P3, then P4 and P5, then P6–P8. P9 can go alo
 - Needle Nose's lance also sears your target, and owning it leans Deadeye Stance into offers.
 - See item-pass doc §12. Waits on the phone playtest.
 - **Dash synergy (2026-11-12):** only a dash aimed back at the rift rewinds, so Bloodrush chains and held dashes are never taken over. A rewind after a chain cuts +25% per link and keeps its full i-frames. Shadow Legion keeps at most 3 clones (item-pass doc §13).
+- **Drones you can read (2026-11-15):** gunbot hits float their own big mint numbers, with thick tracers and hit flashes. The Healer Drone charges up, dives, tethers, pops and names each boon above the diver, and live boosts show as rings at the feet. Its levels now change what a boost does (both stats from L2, 2 hearts at L3). With Beefcake Gland there is one bubble: the drone regrows it instead of giving a second shield (item-pass doc §14).
 
 ### Phase 1 · The lab career (a reason to come back)
 

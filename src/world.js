@@ -83,6 +83,12 @@ export const SHIELD_REGROW = [8, 6, 4], SHIELD_ID = "beefcake-gland";
 // Healer Drone's rotation (augments.js): shield (world.droneShield blocks one hit), rally (fire rate), heart (+1), fury (damage).
 export const DRONE_ID = "healer-drone", DRONE_BOONS = ["shield", "rally", "heart", "fury"];
 const DRONE_STAT = { rally: "fireRatePct", fury: "damagePct" };
+// The Healer Drone's live boosts as { stat: amount }, or null (world.droneBoosts: { stat: { v, until } }, each stat on its own clock).
+export function droneBoostNow(world) {
+  const out = {};
+  for (const [k, b] of Object.entries(world.droneBoosts ?? {})) if (world.t < b.until) out[k] = b.v;
+  return Object.keys(out).length ? out : null;
+}
 export const bubbleUp = (world) => (world.owned.get(SHIELD_ID) || 0) > 0 && !(world.bubbleT > 0);
 export const BOSS_ENRAGE_MAX = 4; // a stalled boss speeds up by finalEscalation, at most 4x
 // At full enrage the boss shrugs off slows and flinches and chases at least this x the diver's speed, so no build kites it forever
@@ -114,7 +120,7 @@ function nearestEnemy(world, from) {
 export function refreshStats(world) {
   const { player } = world;
   world.stats = buildStats(world.owned, player.level, { kills: world.kills, tiersSurvived: world.tiersSurvived, hpFrac: player.hp / player.maxHp, hearts: player.hp, maxHearts: player.maxHp, frenzy: world.frenzyT > 0,
-    hurtAgo: world.t - world.lastHurtT, heartsLost: world.heartsLost, droneBoost: world.droneBoost && world.t < world.droneBoost.until ? world.droneBoost.stat : null });
+    hurtAgo: world.t - world.lastHurtT, heartsLost: world.heartsLost, droneBoost: droneBoostNow(world) });
   world.stats.maxHp += world.bonusMaxHp;
   player.maxHp = world.stats.maxHp;
   player.hp = Math.min(player.hp, player.maxHp);
@@ -150,7 +156,7 @@ export function createWorld(day, owned, rng) {
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [], grate: [], mythic: [] },
-    vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, eventsWon: 0, heartsLost: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, frenzyT: 0, frenzyRegen: 0, pactUsed: 0, droneT: 0, droneStep: 0, broodKills: 0, droneShield: false, droneBoost: null, challenge: null, challenges: challengeSchedule(day.seedKey),
+    vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, eventsWon: 0, heartsLost: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, frenzyT: 0, frenzyRegen: 0, pactUsed: 0, droneT: 0, droneStep: 0, broodKills: 0, droneShield: false, droneBoosts: {}, droneLastBoon: null, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null,
     nextId: 1, spawnAcc: 0, lungerAcc: 0, specialAcc: 0, fireT: 0, burstN: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
   };
@@ -653,18 +659,40 @@ function tickFrenzy(world, dt) {
 }
 
 // Healer Drone: the next boon in the rotation every `every` s (by level). Each boon pushes fx/drone_<boon> for drawing.
+// One bubble (playtest 2026-11-15: the drone's shield and Beefcake Gland's bubble "fight each other"; after Risk of Rain 2, where every shield
+// item fills one shared shield bar): with the gland owned the drone never gives its own shield. Its shield slot regrows the gland's bubble
+// at once if it is down ("regrow"), and if the bubble is already up it hands over the next boon instead, so no slot is wasted.
+// world.droneLastBoon is the boon actually given (drawing reads it for the label on the diver).
+// droneNextBoon: the boon the drone would hand over now and how many rotation steps it uses (pure; drawing calls it too).
+export function droneNextBoon(world) {
+  const n = DRONE_BOONS.length, first = DRONE_BOONS[(world.droneStep ?? 0) % n];
+  if (first !== "shield" || !((world.owned.get(SHIELD_ID) || 0) > 0)) return { boon: first, steps: 1 };
+  return bubbleUp(world) ? { boon: DRONE_BOONS[((world.droneStep ?? 0) + 1) % n], steps: 2 } : { boon: "regrow", steps: 1 };
+}
 function tickDrone(world, dt) {
   const lvl = world.owned.get(DRONE_ID);
   if (!lvl) return;
-  const a = getAugment(DRONE_ID), gap = a.every[Math.min(3, lvl) - 1], p = world.player;
+  const a = getAugment(DRONE_ID), L = Math.min(3, lvl) - 1, gap = a.every[L], p = world.player;
   world.droneT += dt;
   if (world.droneT < gap - 1e-9) return;
   world.droneT -= gap;
-  const boon = DRONE_BOONS[world.droneStep++ % DRONE_BOONS.length];
+  const { boon, steps } = droneNextBoon(world);
+  world.droneStep += steps;
+  if ((world.owned.get(SHIELD_ID) || 0) > 0) world.droneShield = false;
+  if (boon === "regrow") world.bubbleT = 0;
+  const boost = (stat, v) => {
+    const b = (world.droneBoosts ??= {}), cur = b[stat], live = cur && world.t < cur.until;
+    b[stat] = { v: Math.max(v, live ? cur.v : 0), until: Math.max(world.t + a.boostDur[L], live ? cur.until : 0) };
+  };
   if (boon === "shield") world.droneShield = true;
-  else if (boon === "heart") healPlayer(world, 1);
-  else world.droneBoost = { stat: DRONE_STAT[boon], until: world.t + a.boostDur[Math.min(3, lvl) - 1] };
-  if (boon !== "shield") mythicFx(world, `fx/drone_${boon}`, p.x, p.y); // the shield shows as Beefcake Gland's bubble sprite instead (draw.js drawHealerDrone)
+  else if (boon === "heart") healPlayer(world, a.heart[L]);
+  else if (boon === "rally" || boon === "fury") {
+    const main = DRONE_STAT[boon], other = DRONE_STAT[boon === "rally" ? "fury" : "rally"];
+    boost(main, a.boost[L]);
+    if (a.cross[L] > 0) boost(other, a.cross[L]);
+  }
+  world.droneLastBoon = boon;
+  if (boon === "heart" || boon === "rally" || boon === "fury") mythicFx(world, `fx/drone_${boon}`, p.x, p.y); // shield and regrow show as the bubble sprite (draw.js)
 }
 
 // A hit costs whole hearts and starts HURT_IFRAMES, so at most one hit lands per window. `from` ({x,y} or null) is the attacker, for the push.
@@ -939,13 +967,16 @@ function stepAllies(world, dt) {
     const target = nearestEnemy(world, a);
     if (!target || (!isClone && dist(a, target) > GUNBOT_RANGE)) continue;
     a.fireT -= rateInterval;
-    a.firedT = world.t; // drawing only: the gunbot's muzzle flash, Shadow Legion's fire sheet (hero/shadow_clone_fire)
-    if (!isClone) world.events.blasts?.push({ kind: "arc", x: a.x, y: a.y, x2: target.x, y2: target.y, colour: "#7CF5D0", helper: true }); // a mint tracer
+    a.firedT = world.t; a.tx = target.x; a.ty = target.y; // drawing only: the gunbot's muzzle flash, recoil and facing; Shadow Legion's fire sheet (hero/shadow_clone_fire)
+    if (!isClone) { // a thick straight mint tracer and a hit flash on the foe (playtest 2026-11-15: the shots were "very, very subtle")
+      world.events.blasts?.push({ kind: "arc", x: a.x, y: a.y, x2: target.x, y2: target.y, colour: "#7CF5D0", helper: true, straight: true, wide: true });
+      mythicFx(world, "fx/gunbot_hit", target.x, target.y);
+    }
     else { // Visceral holographic laser tracer beam + muzzle flash
       world.events.blasts?.push({ kind: "arc", x: a.x, y: a.y - 12, x2: target.x, y2: target.y, colour: "#7FE6FF" });
       world.events.blasts?.push({ kind: "shock", x: a.x, y: a.y - 12, r: 8, colour: "#7FE6FF" });
     }
-    applyDamage(world, target, world.stats.damage * (isClone ? (a.f || 1) : (a.dmg ?? a.f ?? 1)), { source: "augment", element: ELEMENTS.KINETIC, colour: "#7FE6FF" });
+    applyDamage(world, target, world.stats.damage * (isClone ? (a.f || 1) : (a.dmg ?? a.f ?? 1)), { source: "augment", element: ELEMENTS.KINETIC, colour: "#7FE6FF", ...(isClone ? {} : { ally: true }) });
   }
 }
 

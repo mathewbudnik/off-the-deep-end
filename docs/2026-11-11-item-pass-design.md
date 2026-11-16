@@ -210,3 +210,38 @@ Mathew: the dash cards should synergize, not cancel each other, especially Rewin
   1. Chain 2–3 kills forward, then dash back toward where the chain started. Does the rewind read as the finisher?
   2. Does dashing away ever rewind when you didn't mean it to?
   3. With Shadow Legion, do three clones following the chain feel better than a pile?
+
+## 14. Drones you can read (Mathew's playtest of 2026-11-15, provisional)
+
+Mathew: both drones are "underwhelming and hard to read". With Gunbot Brood, "it's hard to tell that the damage is significant". With the Healer Drone, "you can't tell when it's placing abilities on you". And the drone's shield and Beefcake Gland's bubble "fight each other".
+
+- **Gunbot Brood: seeing the damage.**
+  - **The cause:** gunbot hits were Kinetic like your own darts, so their numbers merged into your dart numbers on the same foe, at the smallest size.
+  - **Numbers:** gunbot hits are now tagged `ally`. They float as their own numbers, never merged, in the diver's mint, at crit size (12).
+  - **Shots:** each shot is a thick straight mint tracer (it was a thin jagged zap that read as Daisy Zapper), plus a white-and-mint hit flash on the foe (`fx/gunbot_hit`).
+  - **The gunbots themselves:**
+    - drawn 1.3× larger;
+    - each faces its target and kicks back on every shot;
+    - a bigger muzzle flash at the barrel;
+    - a mint ring underneath that runs down with its life.
+- **Healer Drone: seeing the hand-off.** After Hades' boon-pickup callouts and Risk of Rain 2's buff icons:
+  1. For 1 s before a boon, the drone glows in that boon's colour (charging).
+  2. It dives in over 0.5 s to dock above the diver's head.
+  3. A thick tether joins them, with beads flowing down it.
+  4. The boon lands as a white flash and two rings.
+  5. A label rises above the diver for 1.1 s with the real numbers ("+50% FIRE RATE / +25% DAMAGE", "+2 HEARTS", "SHIELD", "BUBBLE BACK").
+  6. While a boost is live, a ring at the diver's feet runs down with it: mint for fire rate, orange for damage.
+- **Healer Drone: level-ups that change what it does.**
+  - L1: every 6 s; boosts +35% for 4 s.
+  - L2: every 5 s; boosts +50% for 5 s, and each boost also raises the other stat by 25%. Fire rate and damage are now separate timers, so both can be up at once.
+  - L3: every 4 s; boosts +70% (other stat +35%) for 6 s, and the heart boon restores 2 hearts.
+- **One bubble (with Beefcake Gland).** After Risk of Rain 2, where every shield item fills one shared shield bar rather than drawing a second shield: with the gland owned, the drone never gives its own shield.
+  - If the gland's bubble is down, the shield boon regrows it at once ("BUBBLE BACK").
+  - If the bubble is already up, the drone hands over the next boon instead, so no slot is wasted.
+  - The card says so in neutral words, without naming the other card.
+- **Tests:** `tests/healer-drone.test.js`.
+- **Phone playtest target:**
+  1. With the Healer Drone, can you name the last boon without looking at the HUD? Do you notice the charge-up before it dives?
+  2. At L2, does seeing both feet rings at once feel like an upgrade?
+  3. With Beefcake Gland as well, is there ever more than one bubble, and does "BUBBLE BACK" read?
+  4. With Gunbot Brood, can you tell gunbot damage from your own? Does it look like a strong damage source?

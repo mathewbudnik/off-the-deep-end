@@ -128,10 +128,10 @@ export function fxEvents(fx, world) {
   for (const b of ev.blasts ?? []) { // area hits: rings (blasts, dash shocks, reactions) and jagged arcs (chains, lightning, shards, beams)
     if (!okXY(b)) continue;
     if (b.kind === "arc") {
-      const pts = [], n = 5;
+      const pts = [], n = b.straight ? 1 : 5; // straight: a gunbot's tracer, not a jagged zap
       for (let i = 0; i <= n; i++) { const k = i / n, j = i === 0 || i === n ? 0 : (fx.rng() - 0.5) * 14; pts.push([b.x + (b.x2 - b.x) * k - (b.y2 - b.y) / (Math.hypot(b.x2 - b.x, b.y2 - b.y) || 1) * j, b.y + (b.y2 - b.y) * k + (b.x2 - b.x) / (Math.hypot(b.x2 - b.x, b.y2 - b.y) || 1) * j]); }
       push(fx.arcs, { pts, colour: b.colour, wide: !!b.wide, age: 0, life: ARC_LIFE }, CAPS.arcs);
-      if (getSheet("fx/fx_zapper_impact")) {
+      if (!b.straight && getSheet("fx/fx_zapper_impact")) {
         push(fx.shots, { sheet: "fx/fx_zapper_impact", x: b.x2, y: b.y2, age: 0, life: shotLife("fx/fx_zapper_impact") }, CAPS.shots);
       }
       continue;

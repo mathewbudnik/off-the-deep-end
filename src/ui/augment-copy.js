@@ -297,8 +297,12 @@ function tokens(a) {
   }
   if (a.kind === "rage") return ["For ", num(() => a.dur, "s"), " after you lose a heart: +", // Rage Juice (item pass I2b)
     num((lvl) => Math.round(a.modLevels[lvl - 1].damagePct * 100), "% damage, fire rate and speed")];
-  if (a.kind === "drone") return ["Every ", num((lvl) => a.every[lvl - 1], "s"), " a drone shields one hit, then +", // Healer Drone
-    num((lvl) => Math.round(a.boost[lvl - 1] * 100), "% fire rate"), `, +1 heart, then +`, num((lvl) => Math.round(a.boost[lvl - 1] * 100), "% damage"), " (", num((lvl) => a.boostDur[lvl - 1], "s"), " boosts)"];
+  if (a.kind === "drone") { // Healer Drone; cross (L2+) is hidden while it is 0
+    const pct = (k) => (lvl) => Math.round(a[k][lvl - 1] * 100), cross = (unit) => ({ v: pct("cross"), unit, prefix: " and +", hideAt: 0 });
+    return ["Every ", num((lvl) => a.every[lvl - 1], "s"), " a drone shields one hit, then +", num(pct("boost"), "% fire rate"), cross("% damage"), ", +",
+      num((lvl) => a.heart[lvl - 1], plural("heart", "hearts")), ", then +", num(pct("boost"), "% damage"), cross("% fire rate"), " (", num((lvl) => a.boostDur[lvl - 1], "s"), " boosts).",
+      " If you have a bubble, its shield boon regrows the bubble, or skips ahead while it is up"];
+  }
   if (a.kind === "shield") return ["A bubble blocks one hit of any size, then regrows after ", num((lvl) => SHIELD_REGROW[lvl - 1], "s")];
   if (a.kind === "lastStand") return ["Survive a killing blow: ", num(() => a.frenzy.dur, "s"), " unhurt, +",
     num(() => Math.round(a.frenzy.mods.damagePct * 100), "% damage"), ", +", num(() => Math.round(a.frenzy.mods.fireRatePct * 100), "% fire rate"),

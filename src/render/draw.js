@@ -2,7 +2,7 @@
 // 360x640 virtual strip, centred horizontally and anchored to the top, in screen space.
 // The hero is drawn by hero.js (layered suit, or a mint circle without art);
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
-import { ARENA, DRONE_ID, DRONE_BOONS, SHIELD_ID, SHIELD_REGROW, FRENZY_COLOUR, RECALL_TIME, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS, bossStrain, BOSS_STRAFE } from "../world.js";
+import { ARENA, DRONE_ID, DRONE_BOONS, droneNextBoon, SHIELD_ID, SHIELD_REGROW, FRENZY_COLOUR, RECALL_TIME, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS, bossStrain, BOSS_STRAFE } from "../world.js";
 import { lowHeartActive, rageActive, baseStats, getAugment, dashCharges } from "../augments.js";
 import { TENTACLE, AMALGAM, amalgamTune, bloomRect } from "../tentacles.js";
 import { WARDEN, wardenTune } from "../warden.js";
@@ -2336,61 +2336,101 @@ const BUBBLE_SHEET = "vfx/bubble"; // art hook (docs/ART-HOOKS.md)
 // Hand-off (playtest 2026-11-12, "underwhelming"; after Risk of Rain 2's Healing Drone beam and Isaac's familiars flying to Isaac): in the
 // last DRONE_LEAD s before a boon the drone dives in to the diver, a tether in the boon's colour joins them, the boon pops on the diver,
 // and it swims back to its orbit over DRONE_BACK s. Render-only: worked out from world.droneT, so the sim keeps no extra state.
-const DRONE_SHEET = "hero/healer_drone", TETHER_SHEET = "fx/drone_tether", DRONE_ORBIT = 24, DRONE_LEAD = 0.35, DRONE_BACK = 0.4, DRONE_TETHER = 0.25;
-export const DRONE_BOON_COLOUR = { shield: PALETTE.element.cryo, rally: PALETTE.hero.main, heart: PALETTE.heart.full, fury: PALETTE.element.plasma };
+const GUNBOT_LIFE_SHOWN = getAugment("mini-me-maker").hooks[0].dur; // the life ring under a gunbot is full at its whole life
+const DRONE_SHEET = "hero/healer_drone", TETHER_SHEET = "fx/drone_tether", DRONE_ORBIT = 24;
+// Playtest 2026-11-15 ("you can't tell when it's placing abilities on you"), after Hades' boon-pickup callouts and Risk of Rain 2's buff
+// icons: the drone glows in the coming boon's colour for DRONE_CHARGE s, dives in over DRONE_LEAD s, holds a thick tether, lands a double
+// pop, and a label names the boon above the diver for DRONE_LABEL s. Live boosts show as rings at the diver's feet that run down.
+export const DRONE_CHARGE = 1, DRONE_LEAD = 0.5, DRONE_BACK = 0.45, DRONE_TETHER = 0.3, DRONE_LABEL = 1.1;
+export const DRONE_BOON_COLOUR = { shield: PALETTE.element.cryo, regrow: PALETTE.element.cryo, rally: PALETTE.hero.main, heart: PALETTE.heart.full, fury: PALETTE.element.plasma };
+const BOOST_RING = { fireRatePct: { r: 13, colour: PALETTE.hero.main }, damagePct: { r: 17, colour: PALETTE.element.plasma } };
 const easeInOut = (u) => u * u * (3 - 2 * u);
-// -> { k (0 at its orbit, 1 at the diver), tether (0..1 alpha), boon (the boon being handed over), since (s since it landed, or null) }.
+// The label for a boon at the drone's level: [main line, second line or ""], with the real numbers.
+export function droneBoonLabel(boon, lvl) {
+  const a = getAugment(DRONE_ID), L = Math.min(3, Math.max(1, lvl)) - 1, pct = (v) => Math.round(v * 100);
+  if (boon === "shield") return ["SHIELD", ""];
+  if (boon === "regrow") return ["BUBBLE BACK", ""];
+  if (boon === "heart") return [`+${a.heart[L]} HEART${a.heart[L] > 1 ? "S" : ""}`, ""];
+  const cross = a.cross[L] > 0 ? `+${pct(a.cross[L])}% ${boon === "rally" ? "DAMAGE" : "FIRE RATE"}` : "";
+  return [`+${pct(a.boost[L])}% ${boon === "rally" ? "FIRE RATE" : "DAMAGE"}`, cross];
+}
+// -> { k (0 at its orbit, 1 at the diver), tether (0..1 alpha), charge (0..1 glow), boon (being handed over), since (s since it landed, or null) }.
 export function droneFlight(world) {
   const lvl = world.owned.get(DRONE_ID);
   if (!lvl) return null;
-  const gap = getAugment(DRONE_ID).every[Math.min(3, lvl) - 1], t = world.droneT ?? 0, step = world.droneStep ?? 0;
-  const left = gap - t, boons = DRONE_BOONS.length;
+  const gap = getAugment(DRONE_ID).every[Math.min(3, lvl) - 1], t = world.droneT ?? 0, step = world.droneStep ?? 0, left = gap - t;
+  const next = droneNextBoon(world).boon, last = world.droneLastBoon ?? DRONE_BOONS[(step - 1 + DRONE_BOONS.length) % DRONE_BOONS.length];
   if (left <= DRONE_LEAD) { // diving in for the next boon
     const u = 1 - left / DRONE_LEAD;
-    return { k: easeInOut(u), tether: u > 0.5 ? (u - 0.5) * 2 : 0, boon: DRONE_BOONS[step % boons], since: null };
+    return { k: easeInOut(u), tether: u > 0.4 ? (u - 0.4) / 0.6 : 0, charge: 1, boon: next, since: null };
   }
   if (step > 0 && t < DRONE_BACK) { // just handed one over: the tether fades and the drone swims back
     const u = t / DRONE_BACK;
-    return { k: 1 - easeInOut(u), tether: t < DRONE_TETHER ? 1 - t / DRONE_TETHER : 0, boon: DRONE_BOONS[(step - 1) % boons], since: t };
+    return { k: 1 - easeInOut(u), tether: t < DRONE_TETHER ? 1 - t / DRONE_TETHER : 0, charge: 0, boon: last, since: t };
   }
-  return { k: 0, tether: 0, boon: null, since: null };
+  if (left <= DRONE_LEAD + DRONE_CHARGE) return { k: 0, tether: 0, charge: 1 - (left - DRONE_LEAD) / DRONE_CHARGE, boon: next, since: null }; // charging up
+  return { k: 0, tether: 0, charge: 0, boon: null, since: step > 0 ? t : null };
 }
 export function drawHealerDrone(ctx, world) {
   const fl = droneFlight(world);
   if (!fl) return;
+  const lvl = world.owned.get(DRONE_ID), L = Math.min(3, lvl) - 1, card = getAugment(DRONE_ID);
   const p = world.player, a = world.t * 1.8 + Math.PI, ox = p.x + Math.cos(a) * DRONE_ORBIT, oy = p.y - 10 + Math.sin(a) * DRONE_ORBIT * 0.5;
-  const tx = p.x + (ox > p.x ? 6 : -6), ty = p.y - 34; // it docks above the diver's head, so the tether down to the diver reads
+  const tx = p.x + (ox > p.x ? 6 : -6), ty = p.y - 38; // it docks above the diver's head, so the tether down to the diver reads
   const x = ox + (tx - ox) * fl.k, y = oy + (ty - oy) * fl.k;
   ctx.save();
-  if (world.droneShield && !bubbleUp(world)) { // the drone's shield is the gland's bubble (one bubble drawn if both are up)
+  for (const [stat, b] of Object.entries(world.droneBoosts ?? {})) { // live boosts: a ring at the feet per stat, running down with its time
+    const ring = BOOST_RING[stat], left = (b.until - world.t) / card.boostDur[L];
+    if (!ring || left <= 0) continue;
+    ctx.save(); ctx.translate(p.x, p.y + 9); ctx.scale(1, 0.4);
+    ctx.globalAlpha = 0.3; ctx.strokeStyle = ring.colour; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, 0, ring.r, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 0.95; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, ring.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, left)); ctx.stroke();
+    ctx.restore();
+  }
+  if (world.droneShield && !bubbleUp(world)) { // the drone's shield is the gland's bubble sprite
     const since = fl.boon === "shield" && fl.since != null ? fl.since : Infinity, grow = since < 0.18 ? 0.55 + 0.45 * (since / 0.18) : 1;
     const sheet = getSheet(BUBBLE_SHEET);
     if (!sheet || !drawSprite(ctx, BUBBLE_SHEET, frameAt(sheet, world.t), p.x, p.y - 4, { scale: grow })) {
       ctx.globalAlpha = 0.7; ctx.strokeStyle = PALETTE.hero.main; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y - 4, 25 * grow, 0, Math.PI * 2); ctx.stroke();
     }
   }
-  const tsh = fl.tether > 0 && fl.boon && getSheet(TETHER_SHEET);
+  const c = fl.boon && DRONE_BOON_COLOUR[fl.boon];
+  const tsh = fl.tether > 0 && c && getSheet(TETHER_SHEET);
   if (tsh) { // art hook fx/drone_tether (anchor at its left end): one strip stretched from the drone to the diver
     const bx = p.x, by = p.y - 6, len = Math.hypot(bx - x, by - y);
     ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(by - y, bx - x)); ctx.scale(len / (tsh.frameW * SPRITE_K), 1);
     drawSprite(ctx, TETHER_SHEET, frameAt(tsh, world.t), 0, 0, { alpha: fl.tether });
     ctx.restore();
-  } else if (fl.tether > 0 && fl.boon) { // the tether: a glow, a bright core and a few travelling beads from the drone to the diver
-    const c = DRONE_BOON_COLOUR[fl.boon], bx = p.x, by = p.y - 6;
+  } else if (fl.tether > 0 && c) { // the tether: a wide glow, a bright core and travelling beads from the drone to the diver
+    const bx = p.x, by = p.y - 6;
     ctx.lineCap = "round";
-    ctx.globalAlpha = 0.35 * fl.tether; ctx.strokeStyle = c; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(bx, by); ctx.stroke();
-    ctx.globalAlpha = 0.95 * fl.tether; ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(bx, by); ctx.stroke();
+    ctx.globalAlpha = 0.45 * fl.tether; ctx.strokeStyle = c; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(bx, by); ctx.stroke();
+    ctx.globalAlpha = fl.tether; ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(bx, by); ctx.stroke();
     ctx.fillStyle = c;
-    for (let i = 0; i < 3; i++) { const u = (world.t * 4 + i / 3) % 1; ctx.fillRect(x + (bx - x) * u - 1.5, y + (by - y) * u - 1.5, 3, 3); }
+    for (let i = 0; i < 4; i++) { const u = (world.t * 4 + i / 4) % 1; ctx.fillRect(x + (bx - x) * u - 2, y + (by - y) * u - 2, 4, 4); }
   }
-  if (fl.boon && fl.since != null && fl.since < 0.22) { // the pop on the diver as the boon lands
-    const u = fl.since / 0.22;
-    ctx.globalAlpha = 1 - u; ctx.strokeStyle = DRONE_BOON_COLOUR[fl.boon]; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(p.x, p.y - 4, 8 + 26 * u, 0, Math.PI * 2); ctx.stroke();
+  if (c && fl.since != null && fl.since < 0.35) { // the pop on the diver as the boon lands: a white flash and two rings
+    const u = fl.since / 0.35;
+    if (u < 0.3) { ctx.globalAlpha = 0.8 * (1 - u / 0.3); ctx.fillStyle = PALETTE.flash; circle(ctx, p.x, p.y - 4, 14); ctx.fill(); }
+    ctx.globalAlpha = 1 - u; ctx.strokeStyle = c; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(p.x, p.y - 4, 10 + 36 * u, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y - 4, 6 + 22 * u, 0, Math.PI * 2); ctx.stroke();
+  }
+  const lastBoon = world.droneLastBoon;
+  if (lastBoon && fl.since != null && fl.since < DRONE_LABEL) { // the boon's name and real numbers rise above the diver
+    const u = fl.since / DRONE_LABEL, [main, second] = droneBoonLabel(lastBoon, lvl), ly = p.y - 54 - 10 * u; // above the docked drone
+    ctx.globalAlpha = u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3;
+    ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+    ctx.font = font(10); outlined(ctx, main, p.x, ly, DRONE_BOON_COLOUR[lastBoon], 10);
+    if (second) { ctx.font = font(8); outlined(ctx, second, p.x, ly + 10, DRONE_BOON_COLOUR[lastBoon === "rally" ? "fury" : "rally"], 8); }
+  }
+  if (c && fl.charge > 0) { // charging up: a ring in the coming boon's colour tightens on the drone
+    ctx.globalAlpha = 0.4 + 0.5 * fl.charge; ctx.strokeStyle = c; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y, 12 - 5 * fl.charge + Math.sin(world.t * 20) * fl.charge, 0, Math.PI * 2); ctx.stroke();
   }
   ctx.globalAlpha = 1;
   const sh = getSheet(DRONE_SHEET);
-  if (!sh || !drawSprite(ctx, DRONE_SHEET, frameAt(sh, world.t), x, y, { scale: 1 })) {
+  if (!sh || !drawSprite(ctx, DRONE_SHEET, frameAt(sh, world.t), x, y, { scale: 1.25 })) {
     ctx.fillStyle = PALETTE.ink; circle(ctx, x, y, 6); ctx.fill();
     ctx.fillStyle = PALETTE.loot.common; circle(ctx, x, y, 5); ctx.fill();
     ctx.fillStyle = PALETTE.heart.full; ctx.fillRect(x - 1, y - 3.5, 2, 7); ctx.fillRect(x - 3.5, y - 1, 7, 2);
@@ -2942,11 +2982,23 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
       ctx.restore();
     }
 
-    // 3. High-contrast drone sprite with thruster exhaust flame and flight direction flip
-    if (!ds || !drawSprite(ctx, "hero/hero_drone_companion", frameAt(ds, world.t), h.x, h.y, { flip, scale: 1 })) {
-      ctx.fillStyle = PALETTE.hero.hi; circle(ctx, h.x, h.y, 4); ctx.fill();
+    // 3. The gunbot (playtest 2026-11-15: "very hard to tell what they're doing"): drawn 1.3x, faces its last target, kicks back 2 units
+    // on each shot, and a mint ring under it runs down with its life, so each one reads as yours and you can see it leave.
+    const since = world.t - (h.firedT ?? -1), aim = h.tx != null ? Math.atan2(h.ty - h.y, h.tx - h.x) : 0, kick = since < 0.08 ? 2 * (1 - since / 0.08) : 0;
+    const bx = h.x - Math.cos(aim) * kick, by = h.y - Math.sin(aim) * kick, life = Math.min(1, h.life / GUNBOT_LIFE_SHOWN);
+    ctx.save();
+    ctx.globalAlpha = 0.35; ctx.strokeStyle = PALETTE.hero.main; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(h.x, h.y, 11, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 0.95; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(h.x, h.y, 11, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * life); ctx.stroke();
+    ctx.restore();
+    const face = h.tx != null ? h.tx < h.x : flip;
+    if (!ds || !drawSprite(ctx, "hero/hero_drone_companion", frameAt(ds, world.t), bx, by, { flip: face, scale: 1.3 })) {
+      ctx.fillStyle = PALETTE.hero.hi; circle(ctx, bx, by, 5); ctx.fill();
     }
-    if (world.t - (h.firedT ?? -1) < 0.07) { ctx.save(); ctx.globalAlpha = 0.9; ctx.fillStyle = PALETTE.flash; circle(ctx, h.x, h.y, 3); ctx.fill(); ctx.restore(); } // muzzle flash
+    if (since < 0.09) { // muzzle flash: a white core and a mint ring at the barrel, toward the target
+      const mx = bx + Math.cos(aim) * 9, my = by + Math.sin(aim) * 9, u = since / 0.09;
+      ctx.save(); ctx.globalAlpha = 1 - u; ctx.fillStyle = PALETTE.flash; circle(ctx, mx, my, 5 * (1 - u) + 2); ctx.fill();
+      ctx.strokeStyle = PALETTE.hero.main; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(mx, my, 5 + 6 * u, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
   }
   drawBeam(ctx, world);
   drawHero(ctx, world);

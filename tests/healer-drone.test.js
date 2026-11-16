@@ -5,7 +5,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createWorld, spawnEnemy, refreshStats, update, DRONE_BOONS, GUNBOT_RANGE } from "../src/world.js";
 import { onKill } from "../src/combat.js";
-import { droneFlight } from "../src/render/draw.js";
+import { droneFlight, droneBoonLabel } from "../src/render/draw.js";
+import { NumberPool } from "../src/render/numbers.js";
 import { getAugment } from "../src/augments.js";
 import { effectLine } from "../src/ui/augment-copy.js";
 import { buildDay } from "../src/daily.js";
@@ -82,15 +83,17 @@ test("levels shorten the gap between boons", () => {
 test("the drone dives to the diver for each boon, tethers, then swims back", () => {
   const w = quiet(), gap = DRONE.every[0];
   run(w, gap - 0.5);
-  assert.deepEqual(droneFlight(w), { k: 0, tether: 0, boon: null, since: null }, "orbiting between boons");
-  run(w, 0.4);
+  assert.equal(droneFlight(w).k, 0, "in its orbit before the boon");
+  assert.ok(droneFlight(w).charge > 0 && droneFlight(w).boon === "shield", "charging up in the coming boon's colour");
+  run(w, 0.45);
   const inbound = droneFlight(w);
   assert.ok(inbound.k > 0.5 && inbound.tether > 0 && inbound.boon === "shield", JSON.stringify(inbound));
-  run(w, 0.15);
+  run(w, 0.07);
   const landed = droneFlight(w);
   assert.ok(landed.since != null && landed.since < 0.1 && landed.k > 0.8 && landed.tether > 0.5 && landed.boon === "shield", JSON.stringify(landed));
   run(w, 0.5);
   assert.equal(droneFlight(w).k, 0, "back in its orbit");
+  assert.equal(w.droneLastBoon, "shield");
 });
 
 test("Gunbot Brood hatches a gunbot every N dart kills, up to its cap, and it shoots", () => {
@@ -143,4 +146,62 @@ test("Gunbot Brood's gunbots show each shot: a tracer from the gunbot to its tar
   }
   assert.ok(tracers.size >= 2, `tracers: ${tracers.size}`);
   assert.ok(h.firedT > 0, "the helper remembers when it fired, for its muzzle flash");
+});
+
+test("each drone level changes what a boost does: L2+ raises both stats, L3 heals 2 hearts", () => {
+  assert.deepEqual(DRONE.cross, [0, 0.25, 0.35]);
+  assert.deepEqual(DRONE.heart, [1, 1, 2]);
+  const w = quiet(2), base = { ...w.stats };
+  run(w, DRONE.every[1] * 2 + 0.05); // shield, then rally
+  assert.ok(Math.abs(w.stats.fireRate / base.fireRate - 1.5) < 1e-6 && Math.abs(w.stats.damage / base.damage - 1.25) < 1e-6, "L2 rally raises both");
+  const w3 = quiet(3);
+  run(w3, DRONE.every[2] * 2 + 0.05);
+  w3.player.hp = w3.player.maxHp - 3;
+  run(w3, DRONE.every[2]);
+  assert.equal(w3.player.hp, w3.player.maxHp - 1, "L3 heart boon restores 2");
+});
+
+test("the drone names each boon above the diver with its real numbers", () => {
+  assert.deepEqual(droneBoonLabel("rally", 1), ["+35% FIRE RATE", ""]);
+  assert.deepEqual(droneBoonLabel("fury", 2), ["+50% DAMAGE", "+25% FIRE RATE"]);
+  assert.deepEqual(droneBoonLabel("heart", 3), ["+2 HEARTS", ""]);
+  assert.deepEqual(droneBoonLabel("shield", 1), ["SHIELD", ""]);
+  assert.deepEqual(droneBoonLabel("regrow", 1), ["BUBBLE BACK", ""]);
+});
+
+test("one bubble: with Beefcake Gland the drone never gives its own shield; it regrows the gland's bubble, or skips ahead while it is up", () => {
+  const day = buildDay("2026-10-24");
+  const mk = () => { const w = skipCue(createWorld(day, new Map([["healer-drone", 1], ["beefcake-gland", 1]]), rngFor(day.seedKey, "run"))); w.plan.spawnRate = () => 0; w.spawnAcc = 0; w.enemies = []; refreshStats(w); return w; };
+  const down = mk();
+  down.bubbleT = 99; // the bubble is regrowing
+  run(down, DRONE.every[0] + 0.05);
+  assert.equal(down.droneShield, false, "no second shield");
+  assert.equal(down.bubbleT, 0, "the gland's bubble is back at once");
+  assert.equal(down.droneLastBoon, "regrow");
+  const up = mk();
+  run(up, DRONE.every[0] + 0.05);
+  assert.equal(up.droneShield, false);
+  assert.equal(up.droneLastBoon, "rally", "the bubble was up: the drone handed over the next boon");
+  run(up, DRONE.every[0]);
+  assert.equal(up.droneLastBoon, "heart", "the rotation carries on from there");
+});
+
+test("a gunbot's hit is its own big mint number, never merged into the diver's darts", () => {
+  const day = buildDay("2026-10-24");
+  const w = skipCue(createWorld(day, new Map([["mini-me-maker", 1]]), rngFor(day.seedKey, "run")));
+  w.plan.spawnRate = () => 0; w.spawnAcc = 0; w.enemies = []; refreshStats(w);
+  const e = Object.assign(spawnEnemy(w, "swarmer", 1, 1), { x: w.player.x + 80, y: w.player.y, hp: 1e6, maxHp: 1e6, speedMult: 0 });
+  w.helpers.push({ x: w.player.x, y: w.player.y, life: 8, dmg: 0.6 });
+  const hits = [], fx = new Set();
+  for (let i = 0; i < 40; i++) { w.tierT = 0; update(w, DT, idle); hits.push(...w.events.damage.filter((d) => d.targetId === e.id)); for (const m of w.events.mythic) fx.add(m.sheet); }
+  const ally = hits.filter((d) => d.ally);
+  assert.ok(ally.length > 0 && ally.every((d) => Math.abs(d.amount - w.stats.damage * 0.6) < 1e-6), "gunbot hits are tagged ally");
+  assert.ok(fx.has("fx/gunbot_hit"), "a hit flash on the foe");
+  const tracer = w.events.blasts.find((b) => b.helper);
+  assert.ok(!tracer || (tracer.straight && tracer.wide), "a thick straight tracer");
+  const pool = new NumberPool();
+  pool.spawn({ targetId: 1, amount: 10, element: "kinetic", x: 0, y: 0 });
+  pool.spawn({ targetId: 1, amount: 6, element: "kinetic", x: 0, y: 0, ally: true });
+  assert.equal(pool.items.length, 2, "the gunbot's number stands alone");
+  assert.equal(pool.items[1].kind, "ally");
 });

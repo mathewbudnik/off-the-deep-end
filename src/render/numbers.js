@@ -21,8 +21,10 @@ export function formatDamage(n) {
   return v.toLocaleString("en-US");
 }
 
-const kindOf = (ev) => (ev.reactionId ? "reaction" : ev.source === "rupture" ? "rupture" : ev.crit ? "crit" : ev.tick ? "tick" : "normal");
-const SIZE = { kinetic: 8, normal: 10, crit: 12, reaction: 14, tick: 10, rupture: 13 }; // under the diver's height so a number never outshouts the fight (loop 2026-11-04: hierarchy 2 → see docs/loop-log.md)
+// ally: a gunbot's hit (Gunbot Brood), drawn bigger than a plain dart and in the diver's mint, never merged, so its damage reads as its own
+// (playtest 2026-11-15: "hard to tell that the damage is significant").
+const kindOf = (ev) => (ev.reactionId ? "reaction" : ev.ally ? "ally" : ev.source === "rupture" ? "rupture" : ev.crit ? "crit" : ev.tick ? "tick" : "normal");
+const SIZE = { kinetic: 8, normal: 10, crit: 12, reaction: 14, tick: 10, rupture: 13, ally: 12 }; // under the diver's height so a number never outshouts the fight (loop 2026-11-04: hierarchy 2 → see docs/loop-log.md)
 
 // Every hit floats a number (Mathew 2026-11-09: hiding plain hits, from the 2026-11-04 declutter, left element hits and DoT unreadable).
 // Clutter is handled by rolling numbers instead: plain hits per foe and element, ticks per foe, and plain kinetic hits drawn smallest
@@ -77,7 +79,7 @@ export class NumberPool {
       const px = Math.round(base * (1 + 0.4 * Math.max(0, 1 - it.age / 0.12)));
       ctx.globalAlpha = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
       const fill = it.tone === "strong" ? ELEMENT_COLOUR[it.element] || PALETTE.loot.common : it.tone === "resist" ? PALETTE.term.dim
-        : it.kind === "reaction" ? it.colour || PALETTE.hope.orange : it.kind === "rupture" ? PALETTE.status.rupture : it.kind === "crit" ? PALETTE.crit : ELEMENT_COLOUR[it.element] || ELEMENT_COLOUR.kinetic;
+        : it.kind === "reaction" ? it.colour || PALETTE.hope.orange : it.kind === "ally" ? PALETTE.hero.main : it.kind === "rupture" ? PALETTE.status.rupture : it.kind === "crit" ? PALETTE.crit : ELEMENT_COLOUR[it.element] || ELEMENT_COLOUR.kinetic;
       ctx.font = font(px);
       outlined(ctx, formatDamage(it.amount), it.x, it.y, fill, px);
       if (it.kind === "crit" || it.kind === "rupture") { // a rupture burst names itself, like a crit (2026-11-09)

@@ -20,7 +20,8 @@ export const SHOTS = {
   "fx/frenzy_heal": { life: 0.33, ph: (ctx, s, u) => { disc(ctx, s.x - 2.5, s.y - 14 - 6 * u, 3, MEAT, 1 - u); disc(ctx, s.x + 2.5, s.y - 14 - 6 * u, 3, MEAT, 1 - u); } },
   // Gunbot Brood: a gunbot hatches beside the diver (art hook fx/gunbot_hatch, see the Gemini brief 2026-11-12).
   "fx/gunbot_hatch": { life: 0.3, ph: (ctx, s, u) => { ring(ctx, s.x, s.y - 4, 6 + 22 * u, MINT, 2.5, 1 - u); disc(ctx, s.x, s.y - 4, 5 * (1 - u), "#FFFFFF", 1 - u); } },
-  // Healer Drone's boons (world.js tickDrone): shield, rally (fire rate), heart, fury (damage).
+  "fx/gunbot_hit": { life: 0.16, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 7 * (1 - u), "#FFFFFF", 1 - u); ring(ctx, s.x, s.y, 5 + 10 * u, MINT, 2.5, 1 - u); } },
+    // Healer Drone's boons (world.js tickDrone): shield, rally (fire rate), heart, fury (damage).
   "fx/drone_shield": { life: 0.4, ph: (ctx, s, u) => ring(ctx, s.x, s.y - 4, 10 + 14 * u, CRYO, 2.5, 1 - u) },
   "fx/drone_rally": { life: 0.4, ph: (ctx, s, u) => ring(ctx, s.x, s.y - 4, 10 + 18 * u, MINT, 2.5, 1 - u) },
   "fx/drone_heart": { life: 0.5, ph: (ctx, s, u) => { disc(ctx, s.x, s.y - 16 - 10 * u, 3.5, MEAT, 1 - u); ring(ctx, s.x, s.y - 4, 8 + 12 * u, MEAT, 2, 1 - u); } },
