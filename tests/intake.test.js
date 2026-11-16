@@ -93,7 +93,7 @@ async function intake(t, opts = {}, h = {}) {
   return { ...mod, root, all, find, svg, sign, rows, checked, tickAll, enter: find((e) => e.className === "in-enter") };
 }
 
-test("each box is ticked by hand with a pop and a sound; the pad and BEGIN DIVE wait for all three", async (t) => {
+test("each box is ticked by hand with a pop and a sound; the pad and ENTER THE LAB wait for all three", async (t) => {
   let ticked = 0;
   const f = await intake(t, {}, { onTick: () => ticked++ });
   assert.equal(f.rows.length, 3);
@@ -111,7 +111,7 @@ test("each box is ticked by hand with a pop and a sound; the pad and BEGIN DIVE 
   assert.equal(f.enter.style.visibility, "visible");
 });
 
-test("the flag points at the pad once it opens and peels off when signed; BEGIN DIVE tears the copy off before onDone", async (t) => {
+test("the flag points at the pad once it opens and peels off when signed; ENTER THE LAB tears the copy off before onDone", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   let done = null;
   const f = await intake(t, {}, { onDone: (s) => { done = s; } });

@@ -16,14 +16,14 @@
 // The boss keeps its state in e.lens; e.busy keeps world.js's chase off it while it holds still. Random choices come from rngFor(seedKey, "lens").
 import { rngFor } from "./rng.js";
 import { ARENA } from "./world.js"; // read at call time: world.js imports this module too
-import { pickMove } from "./boss_moves.js";
+import { BOSS_SHOT, aimShot, pacedGap, paced, pickMove } from "./boss_moves.js";
 import { PROP_DEFS } from "./props.js";
 import * as M from "./dmath.js";
 
 export const LENS = Object.freeze({
   gap: [1.6, 1.3, 1.0], firstAt: 1.2, afterBreak: 0.9,
-  tell: 0.8, sweep: 2.0, sweepArc: Math.PI / 2, length: 220, width: 12, beamHearts: 2, recover: 0.4,
-  fanTell: 0.4, fanSpread: Math.PI / 3, shardSpeed: 195, maxBullets: 10,
+  tell: 0.8, sweep: 2.0, sweepArc: Math.PI / 2, length: 220, width: 16, beamHearts: 2, recover: 0.4, // harder pass 2026-11-15: width 16 (12), shards 215 (195)
+  fanTell: 0.4, fanSpread: Math.PI / 3, shardSpeed: 215, maxBullets: 10,
   chase: 1.5, // its chase speed between moves, x the boss's own (2.0 before the balance pass: more moves meant more chasing, and more contact hits)
   far: 220,
   crystals: 2, crystalR: [100, 150], crystalAimJitter: 0.6,
@@ -33,14 +33,15 @@ export const LENS = Object.freeze({
 });
 const DIVER_R = 8;
 // LENS with the day's mutation over it (bosses.js MUTATIONS), kept on the boss.
-export const lensTune = (e) => (e.tune ??= Object.freeze({ ...LENS, ...e.boss?.mutation?.set }));
+const LENS_TELLS = ["tell", "fanTell", "spiralTell", "cageTell", "overloadTell"]; // shorter each layer (boss_moves.js paced)
+export const lensTune = (e) => paced(e, (e.tune ??= Object.freeze({ ...LENS, ...e.boss?.mutation?.set })), LENS_TELLS);
 export const lensMoves = (layer) => (layer === 0 ? ["sweep", "fan", "refract"] : layer === 1 ? ["sweep", "twin", "spiral", "fan", "refract"] : ["cage", "twin", "spiral", "fan", "refract"]);
 export const lensBeams = (layer) => (layer >= 2 ? 2 : 1); // kept for the twin: two beams 180° apart
 export const lensFan = (layer) => (layer === 0 ? 3 : 5);
 const crystalsOf = (world) => world.props.filter((q) => q.type === "crystal");
 
 function toIdle(e, l, layer) {
-  Object.assign(l, { phase: "idle", t: LENS.gap[Math.min(2, layer)] * Math.max(0.5, 1 / (e.enrage ?? 1)) });
+  Object.assign(l, { phase: "idle", t: pacedGap(LENS.gap[0], layer) * Math.max(0.5, 1 / (e.enrage ?? 1)) });
   e.busy = false; e.contactHearts = undefined;
 }
 
@@ -165,11 +166,11 @@ export function tickLens(world, dt, { hurt }) {
     case "fan": {
       l.t += dt;
       if (l.t < K.fanTell) return;
-      const n = lensFan(layer), aim = M.atan2(p.y - e.y, p.x - e.x);
+      const n = lensFan(layer), speed = K.shardSpeed * BOSS_SHOT.speed[Math.min(2, layer)], aim = aimShot(world, e.x, e.y, speed, layer); // the middle shard meets the swimming diver
       const room = K.maxBullets - world.enemyShots.filter((s) => s.crystal && !s.spiral).length;
       for (let i = 0; i < Math.min(n, room); i++) {
         const a = aim + K.fanSpread * (i / (n - 1) - 0.5);
-        world.enemyShots.push({ x: e.x, y: e.y, vx: M.cos(a) * K.shardSpeed, vy: M.sin(a) * K.shardSpeed, life: 4, crystal: true });
+        world.enemyShots.push({ x: e.x, y: e.y, vx: M.cos(a) * speed, vy: M.sin(a) * speed, life: 4, crystal: true, r: BOSS_SHOT.r });
       }
       toIdle(e, l, layer);
       return;
@@ -183,7 +184,8 @@ export function tickLens(world, dt, { hurt }) {
           const base = l.spin + l.fired * K.spiralEvery * K.spiralTurn, live = world.enemyShots.filter((s) => s.spiral).length;
           for (let i = 0; i < K.spiralArms && live + i < K.spiralCap; i++) {
             const a = base + (i * Math.PI * 2) / K.spiralArms;
-            world.enemyShots.push({ x: e.x, y: e.y, vx: M.cos(a) * K.shardSpeed, vy: M.sin(a) * K.shardSpeed, life: K.spiralLife, crystal: true, spiral: true });
+            const v = K.shardSpeed * BOSS_SHOT.speed[Math.min(2, layer)];
+            world.enemyShots.push({ x: e.x, y: e.y, vx: M.cos(a) * v, vy: M.sin(a) * v, life: K.spiralLife, crystal: true, spiral: true, r: BOSS_SHOT.r });
           }
           l.fired++;
         }

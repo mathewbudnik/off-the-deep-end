@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS accounts (
   feats TEXT,               -- JSON { featId: day }
   found TEXT,               -- JSON ["kind:id"]: Archive entries, for the receipt's NEW TO THE ARCHIVE line
   title TEXT,               -- the worn title (null: the rank title)
-  suit TEXT                 -- the worn suit id (null: mint)
+  suit TEXT,                -- the worn suit id (null: mint)
+  named INT DEFAULT 1       -- 0: a guest's given name (Subject_1234), which it may change once (POST /me/name)
 );
 
 CREATE TABLE IF NOT EXISTS days (
@@ -48,5 +49,26 @@ CREATE TABLE IF NOT EXISTS run_chunks (
   PRIMARY KEY(run_id, seq)
 );
 
+-- Friend labs (server/src/labs.js, viral loop V5): a code, its owner, and its members.
+CREATE TABLE IF NOT EXISTS labs (
+  id TEXT PRIMARY KEY,
+  code TEXT UNIQUE,
+  owner_id TEXT,
+  created_at INT
+);
+
+CREATE TABLE IF NOT EXISTS lab_members (
+  lab_id TEXT,
+  account_id TEXT,
+  joined_at INT,
+  PRIMARY KEY(lab_id, account_id)
+);
+
 CREATE INDEX IF NOT EXISTS runs_rank ON runs(day, status, tier DESC, killed DESC, tiebreak DESC);
 CREATE INDEX IF NOT EXISTS runs_net ON runs(day, net);
+CREATE INDEX IF NOT EXISTS lab_members_account ON lab_members(account_id);
+
+-- Counting the loop (viral loop V9, server/src/counts.js): one row per (board day, kind, src) with its count; no personal data.
+CREATE TABLE IF NOT EXISTS day_counts (day TEXT, kind TEXT, src TEXT, n INT, PRIMARY KEY(day, kind, src));
+-- The per-network cap on counts: key = netKey hash|kind|src (never an address), n so far that day. Cleared when the day closes.
+CREATE TABLE IF NOT EXISTS count_nets (day TEXT, key TEXT, n INT, PRIMARY KEY(day, key));

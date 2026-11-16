@@ -65,13 +65,13 @@ export const MUTATIONS = Object.freeze({
   ]),
   dread_maw: Object.freeze([
     { id: "twin_prowl", name: "TWIN PROWL", set: { prowlRepeat: 2 } }, // every prowl rushes twice before it beaches
-    { id: "deep_lure", name: "DEEP LURE", set: { lurePull: 85 } },
-    { id: "long_prowl", name: "LONG PROWL", set: { prowlLen: 170 } },
+    { id: "deep_lure", name: "DEEP LURE", set: { lurePull: 160 } },
+    { id: "long_prowl", name: "LONG PROWL", set: { prowlLen: 230 } },
     { id: "feeding_frenzy", name: "FEEDING FRENZY", set: { bites: 4 } },
   ]),
   pyroclast: Object.freeze([
     { id: "wide_vent", name: "WIDE VENT", set: { ventReach: 52 } },
-    { id: "geyser_field", name: "GEYSER FIELD", set: { geysers: 3 } },
+    { id: "geyser_field", name: "GEYSER FIELD", set: { geysers: 4 } }, // 4 since the base went to 3 (harder bosses 2026-11-15)
     { id: "slow_cooling", name: "SLOW COOLING", set: { poolLife: 5 } },
     { id: "magma_rain", name: "MAGMA RAIN", set: { globs: 5 } },
   ]),
@@ -82,8 +82,8 @@ export const MUTATIONS = Object.freeze({
     { id: "live_wires", name: "LIVE WIRES", set: { gridTime: 2.6 } },
   ]),
   rime_stalker: Object.freeze([
-    { id: "deep_frost", name: "DEEP FROST", set: { spikes: 3 } },
-    { id: "long_scythe", name: "LONG SCYTHE", set: { scytheReach: 40 } },
+    { id: "deep_frost", name: "DEEP FROST", set: { spikes: 4 } },
+    { id: "long_scythe", name: "LONG SCYTHE", set: { scytheReach: 46 } },
     { id: "wide_cleave", name: "WIDE CLEAVE", set: { blinkArc: Math.PI } },
     { id: "quick_blink", name: "QUICK BLINK", set: { blinkTell: 0.6 } },
   ]),

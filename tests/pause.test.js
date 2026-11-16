@@ -68,8 +68,9 @@ test("buildModel lists the build in pick order with each item's rule at its leve
 
 test("main.js gates every frame on the pause and shows the button only in a fight", () => {
   const src = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
-  assert.match(src, /frame\(pauseTick\(now\) \?/);
+  assert.match(src, /const dt = pauseTick\(now\) \?[^\n]*: 0;\n[^\n]*watchTick\(dt\);\n\s*frame\(dt\);/, "the fight and a watched run both take the paused dt");
   assert.match(src, /visibilitychange[^\n]*openPause/);
+  assert.match(src, /function openPause\(\) \{\n\s*if \(watch \|\| /, "a watched run (and the clip it records) never opens the fight's pause");
   assert.match(src, /syncPause\(\)/);
   assert.ok(!/forfeit/.test(src), "no new game action: the replay log is unchanged");
 });

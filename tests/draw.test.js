@@ -647,15 +647,17 @@ test("the boss card names the strain and its layer order during the entrance, th
   assert.deepEqual(bossCard({ ...entrance(1), enemies: [next] }).layers, ["SWARM", "BARRIER", "PLATING"]);
 });
 
-// Hit-word deduction D2: three "?" tiles on the HUD flip to the layer's name when a hit first reads it.
+// Hit-word deduction D2: three "?" tiles on the HUD flip to the layer's name (with color-blind geometric glyph) when a hit first reads it.
 import { layerTiles } from "../src/render/draw.js";
 import { ALL_BOSS_LAYERS as ALL_LAYERS, bossForDay as dayBoss } from "../src/bosses.js";
+import { LAYER_GLYPHS } from "../src/elements.js";
 test("the HUD's layer tiles are hidden until a hit reads the layer, then show its name and the read's tone; none in endless", () => {
   const w = make(), today = ALL_LAYERS[dayBoss(w.day.key)];
   assert.deepEqual(layerTiles(w).map((t) => t.label), ["?", "?", "?"]);
   w.layerReads = { [today[1]]: "resist" };
-  assert.deepEqual(layerTiles(w).map((t) => [t.label, t.tone]), [["?", null], [today[1].toUpperCase(), "resist"], ["?", null]]);
-  assert.ok(run(w).texts.includes(today[1].toUpperCase()), "drawn on the HUD");
+  const glyph = LAYER_GLYPHS[today[1]] ?? "";
+  assert.deepEqual(layerTiles(w).map((t) => [t.label, t.tone]), [["?", null], [`${glyph} ${today[1].toUpperCase()}`, "resist"], ["?", null]]);
+  assert.ok(run(w).texts.includes(`${glyph} ${today[1].toUpperCase()}`), "drawn on the HUD");
   w.endless = true;
   assert.equal(layerTiles(w), null);
 });
@@ -665,4 +667,14 @@ test("a swarmer or runner winding up its bite draws without a lunge def (crashed
     const w = make(), e = spawnEnemy(w, type, 1, 1);
     for (const modeT of [MELEE_WINDUP, MELEE_WINDUP / 2, 0]) { Object.assign(e, { mode: "windup", modeT, bx: 1, by: 0 }); run(w); }
   }
+});
+
+// Endless boss attack sheets (Gemini 2026-11-15) are timed from the start of the phase, counting up: the sim's timers count down.
+import { phaseAge } from "../src/render/draw.js";
+test("an endless boss's attack animation clock counts up from the phase start and restarts on the next phase", () => {
+  const e = {};
+  assert.equal(phaseAge(e, "prowl_tell", 10), 0);
+  assert.ok(Math.abs(phaseAge(e, "prowl_tell", 10.3) - 0.3) < 1e-9);
+  assert.equal(phaseAge(e, "prowl_rush", 10.7), 0);
+  assert.ok(Math.abs(phaseAge(e, "prowl_rush", 11) - 0.3) < 1e-9);
 });

@@ -54,12 +54,31 @@ Phases run in order. Inside a phase, slices can run in parallel when they don't 
 | --- | --- | --- |
 | 0.1 Green main | Fix the 10 `draw survives…` failures from dad921a; restamp `SIM_VERSION` | `verify_build.mjs` says ALL GATES PASSED on `main` |
 | 0.2 Item rework R2–R5 | Dash verbs, one shape per mechanic, ramps, art (`2026-11-09-item-rework-plan.md`) | that plan's tests |
-| 0.3 Featured items (S7) | 3–4 items weighted up each day, so the day has a name | quality design S7 |
-| 0.4 Onboarding (S8) | Orientation teaches the loop; one-time lab notes; autopsy teaches one thing | a first-time bot and a first-time human reach floor 3 |
+| 0.3 Featured items (S7) | 3–4 items weighted up each day, so the day has a name (built 2026-11-15, see below) | quality design S7 |
+| 0.4 Onboarding (S8) | Orientation teaches the loop; one-time lab notes; autopsy teaches one thing (death lessons built 2026-11-15, see below) | a first-time bot and a first-time human reach floor 3 |
 | 0.5 Colour-blind cue | Every element gets a symbol as well as a colour, on boss layers, cards and hit numbers | the boss puzzle is solvable in greyscale (test renders greyscale and checks symbols) |
 | 0.6 Diver art | 8-direction diver approved and live (`2026-11-08-art-brief-diver-8dir.md`) | `check_diver.py` passes, Mathew approves |
 
 0.5 sits here because the core puzzle is "match the colour", which shuts out colour-blind players today.
+
+**0.5 built (2026-11-15), waiting on a phone check:**
+- `src/elements.js` `ELEMENT_GLYPHS` / `LAYER_GLYPHS`: a layer wears its counter element's symbol (Gemini).
+- The symbols are on the boss bar, the HUD layer tiles, the item file's element chip (`dispensary.js` `elementChip`) and every element hit number (`numbers.js` `numberText`: "▲120"; kinetic has none).
+- `tests/colourblind.test.js` renders each strain's fight through a canvas with no colour. It reads each layer's symbol off the HUD, finds the one item chip and hit number that wear it, and checks that is the counter element. Strong and resisted hits differ by size, not only colour.
+- The symbols are Unicode characters, probably drawn in a system fallback font rather than the pixel fonts. They render in desktop Chrome; check them on a phone.
+
+**0.3 built (2026-11-15, provisional), waiting on a phone playtest:**
+- `src/daily.js` `featuredItems(key)`: each day features one common, one rare and one prismatic item, none with a prerequisite. The rare names the day ("Slip Wake day").
+- `src/offers.js`: in every reel, pod and reward offer, a featured item is `FEATURE_WEIGHT` (3) times as likely as the other cards of its rarity; rarity odds don't change. Reel 1 always shows one featured item when one fits the reel's rarity and the build, never in place of the only counter or the lean card. Every other item stays possible.
+- The briefing's specimen file shows "FEATURED TODAY", the day's name and the three items (icon and name); on a first dive it waits behind SPECIMEN FILE with the layers and reels. Cards carry no featured tag (no hints on cards).
+- Borrowed from Slay the Spire's daily modifiers and Balatro's challenge decks. Tests: `tests/featured.test.js`.
+- Playtest target: does the day's name change what you go for, and does reel 1's featured card feel like a gift or a nudge?
+
+**0.4 status (2026-11-15):** most of S8 was already built: the orientation tank (`src/tutorial.js`: swim, enemy, dash, hearts, pod, pick, try it), the one-time first-sighting lines (`src/ui/hints.js`) and the newcomer's briefing and autopsy (flow design T2).
+- **Built today, provisional:** the autopsy teaches one thing per death. A newcomer killed on floors 2–5 had a blank margin, because the layer lesson waits in the full file. Now Dr. V's margin note gives the one move that beats the killer, e.g. "a lunger glows before it throws itself. step sideways, not back." (`result.js` `DEATH_LESSONS`; `killerOf` now carries the type). Borrowed from Dead Cells (it names the killer) and Hades (one line after each death).
+- **Bot gate met:** the random-pick bot reaches floor 3 on 19/20 days, the first-card bot on 20/20 (2026-11-01..20).
+- **Not built:** mercy on floors 1–2. The bots don't need it, so it waits on the fresh-human playtest rather than moving balance blind. Also not built: a specimen read in the orientation tank.
+- Playtest target: give the game to someone who has never played. Do they reach floor 3, and after a death, can they say what to do differently?
 
 ### Phase 0b · Polish pass (feel and front door)
 
@@ -89,6 +108,21 @@ Suggested order: P1, then P2 and P3, then P4 and P5, then P6–P8. P9 can go alo
 - See item-pass doc §12. Waits on the phone playtest.
 - **Dash synergy (2026-11-12):** only a dash aimed back at the rift rewinds, so Bloodrush chains and held dashes are never taken over. A rewind after a chain cuts +25% per link and keeps its full i-frames. Shadow Legion keeps at most 3 clones (item-pass doc §13).
 - **Drones you can read (2026-11-15):** gunbot hits float their own big mint numbers, with thick tracers and hit flashes. The Healer Drone charges up, dives, tethers, pops and names each boon above the diver, and live boosts show as rings at the feet. Its levels now change what a boost does (both stats from L2, 2 hearts at L3). With Beefcake Gland there is one bubble: the drone regrows it instead of giving a second shield (item-pass doc §14).
+
+### Phase 0c · The loop (Mathew 2026-11-15: top priority, build all of it)
+
+See `docs/2026-11-15-viral-loop-design.md`. The goal: diving in seconds from a link, a moment worth sharing, a dare share with a watchable replay, friends on their own board, and counts that show where the loop leaks. Slices V1–V9, in order:
+- **V1** instant start;
+- **V2** the dare share;
+- **V3** watching a run;
+- **V4** the clip;
+- **V5** friend labs;
+- **V6** banked pods;
+- **V7** earned screen layers;
+- **V8** one callout at a time;
+- **V9** counting the loop.
+
+**Status:** started 2026-11-15. All nine slices (V1–V9) are built (see the design doc's "Built"); V7 (earned screen layers) and V8 (one callout at a time) are UI only. V6 changed the sim (SIM_VERSION restamped) and moved balance a little (numbers in the doc). Before going live, the Worker needs a redeploy and three migrations: `server/migrations/2026-11-15-named.sql` (given names), `2026-11-15-labs.sql` (friend labs) and `2026-11-16-counts.sql` (V9 day counts; read with `GET /admin/counts`). The redeploy also brings `/runs/:id/replay`.
 
 ### Phase 1 · The lab career (a reason to come back)
 
@@ -146,12 +180,32 @@ Borrowed from the Hades codex and Monster Hunter's hunter notes: **pages fill in
 
 Unseen pages are "?" (principle 5). Each stage pays Clearance (1.1).
 
+**2.1 built (2026-11-15), provisional, waiting on a phone check:**
+- The Archive's specimens tab reads "bestiary". It holds the seven enemies, then the seven bosses. The tab key stays `specimens`, so saves and feats are unchanged.
+- Kills per enemy type are counted from the frames (`postmortem.js` tally) and saved on each dive as `killsByType` (`storage.js`). This is not a sim change.
+- Stages, thresholds and lab-voice habits live in `src/ui/archive.js` (`STAGES`, `STUDY_AT`, `HABITS`). An enemy is sighted at its first kill, not on first sight; dives filed before this slice carry no counts.
+- Every found jar shows the real thing: an item's icon, a reaction's two items, a creature's idle frame, a gun. The open tag shows it large. Battle Scars' icon landed from Gemini on 2026-11-15, so every item has its art.
+- Not done: stage Clearance pay, enemy arrival floors, bosses' attacks and mutations met.
+
 **2.2 Archive pages get depth.** Today a jar is found or not found. Each found page gains:
 - times taken, highest level reached, best run with it;
 - for reactions: times fired, the first day you found it;
 - for guns: dives, clears and best floor with that gun.
 
+**2.2 built (2026-11-15), provisional:** a found tag carries a record line from saved dives (`archive.js` `pageRecord`): items "taken on 3 dives · best L3 · deepest 6/6 +2", reactions "fired on 1 dive · deepest …", guns "issued 2 dives · 1 clear · deepest …". Each dive now saves its item levels (`storage.js` `levels`); dives filed before this show no best level. Not done: times a reaction fired within a dive (only whether it fired is saved), and syncing the counts to the server (1.5).
+
 **2.3 New Archive tabs.** Floor events (seen, won, best), daily mutations met, and Dr. V's notes: short lore entries unlocked by milestones (first clear, each strain's first kill, level marks).
+
+**2.3 started (2026-11-15), provisional: the events tab.** The Archive has a fifth tape, "events": one jar per floor event (10). An event is met the first dive one ends, won or failed. Its tag gives the lab's one-line rule, "won X of Y" and the deepest floor won. Each event wears the sprite it uses in the fight; No Dash, Untouched and Close Call have none and show the blob. Counted from the frames (`postmortem.js` tally, saved as `eventsByType`), not by the sim; dives filed before this count nothing.
+
+**2.3 finished (2026-11-15), provisional:**
+- **Daily mutations met** (shown as "variants", since players never read "mutation") live on each boss's Bestiary page: "variants met 2 of 4: TWIN CHARGE, IRON RAIN". A mutation is met on a dive that reached the boss floor that day. It is worked out from the day key (`bosses.js` `mutationForDay`), so nothing new is saved and old dives count too. Unmet mutations are never named.
+- **Dr. Vey's notes** are a sixth tape, "notes": 15 entries in her hand (dry, lowercase; dose bible §1).
+  - Each is written on the first dive that meets its milestone: first dive, deck 3, reaching the boss, first clear, each strain's first kill (7), below six, 10 dives, 7 days running, 30 dives (`archive.js` `VEY_NOTES`).
+  - All come from saved dives, so old dives count. Each jar shows her ID photo from the intercom.
+  - Borrowed from the Hades codex and Hollow Knight's lore tablets.
+  - The copy is a draft for the copy pass. Clearance level marks were left out, because the history doesn't date them.
+- The six tapes are tighter (12px, 4px gaps) to fit a 375px phone.
 
 **2.4 Completion.** Each tab shows a count ("14 of 33"). Full tabs grant feat titles (1.2). The home screen shows total completion.
 
@@ -175,7 +229,7 @@ Done when: the synergy bot uses each choice; the balance test passes without loo
 
 Ordered by surprise per unit of work:
 1. **Biomes.** Three looks with one rule each (flooded: currents push you; dark: short sight, glowing foes; vents: timed steam lanes). They are what the section doors (3.1) lead to. Needs floor art from Gemini.
-2. **Boss mutations and attacks.** More daily twists on the 7 strains before any new strain.
+2. **Boss mutations and attacks.** More daily twists on the 7 strains before any new strain. A retune landed 2026-11-15 (`docs/2026-11-15-boss-retune-design.md`): tells and pauses shorten each layer, boss shots are bigger and led, and the week's bosses are within 50-75% bot kill rate. **Harder bosses (2026-11-15, `docs/2026-11-15-harder-bosses-design.md`, provisional):** bosses are now measured by player skill (`tools/boss_skill.mjs`: ace, gamer, casual reaction times). Later layers warn faster and hit for one more heart, and the stall clock starts at 45 s and also shortens warnings. Boss kill rate: casual 5%, gamer 36%, ace 36% (was 42/63/61%). Open, Mathew's call: sustain builds out-heal Prism Core and Pyroclast.
 3. **Enemies.** From 7 to about 12, each a new movement problem (a shielded foe you must flank, a splitter, a healer you must reach first).
 4. **Items.** From 33 to about 45, one at a time, each a new way of moving to attack, each passing the item rework plan's rules.
 5. **Guns.** One or two more daily guns once the item shapes are done.
@@ -194,7 +248,7 @@ Pulled forward for playtests (2026-11-10, `docs/2026-11-10-board-views-design.md
 ### Phase 6 · Ship basics
 
 - **Settings screen:** music and effects volume, haptics, reduced motion, colour-blind symbols always on, left-handed layout. Pulled forward as Phase 0b P2 (with pause, P1); what stays here is syncing settings to the account (1.5).
-- **Install and offline:** installable to the home screen; the daily plays offline and uploads the run later.
+- **Install and offline:** installable to the home screen; the daily plays offline and uploads the run later. Art is cached per build since 2026-11-15 (`assets.js` `bustFor`); the service worker is still open (`docs/2026-11-15-game-audit.md`).
 - **Performance:** steady frame rate on a mid-range phone in a floor-5 surge (`src/render/perf.js` budget test).
 - **Funnel numbers:** how many first-time players finish orientation, reach floor 3, come back on day 2 and day 7. No personal data.
 - **Accessibility pass:** text size, contrast, screen-shake switch. Text size, flashing and the shake switch go first in Phase 0b (P2, P10).

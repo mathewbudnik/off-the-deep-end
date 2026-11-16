@@ -1303,3 +1303,18 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - **Art:** the pistol sprite was rebuilt brighter (`tools/build_pistol_v2.py` LIFT) and is held smaller (span 26). The shotgun is Mathew's Gemini quad-barrel (`tools/build_shotgun_v2.py`, source in `assets/hero_review/shotgun_v2/`).
 - **Grip:** `GRIP_TORSO` in `src/render/hero.js` keeps the gun no higher than 29 art px above the feet; the east sheets' raised fist had it in front of the face. If you rebuild the diver's grip slots, this floor still applies.
 - SIM_VERSION `ab1c4ce09be0`. Pages deployed at `70c13f9`. **The board Worker still needs a redeploy with this SIM_VERSION** (server/README.md "Playtest deploy"); until then ranked dives are told to reload.
+
+### 2026-11-15 · Claude · Game audit and first fixes (docs/2026-11-15-game-audit.md)
+- **Ask (Mathew):** a brutal audit of everything, then fix what a successful daily game is missing.
+- **Fixed:** the debrief opens the practice tank in one tap (`result.js` `onPractice`, `main.js` `toPractice`); art is cached per build, not re-downloaded every visit (`assets.js` `bustFor`, keyed on `/__build`); a shared result ends with the page's link on a deployed host (`result.js` `withLink`); the element chip reads NANO, not NAN (`dispensary.js` `ELEMENT_TAG`); a favicon, a description and link-preview tags in `index.html`.
+- **Found, not fixed (the audit's §2):** boss kill rate swings from 84% to 5% by weekday for the bots, and the harness bot only reads three of the seven bosses' tells, so the tool cannot yet say which days are unfair; item power is spread very wide; no service worker; the 1.5 s boot timeout; lopsided events; endless boss walls.
+- **Limit:** played through a hidden browser pane with the autopilot steering. Feel, sound and the boss fights were not judged by hand.
+- No sim file changed; `SIM_VERSION` stands. New bot report: `docs/playtests/2026-11-15-playtest-report.md`.
+- **Later the same day · the reading bot:** `src/harness.js` `bossTells` teaches the bot every boss's tells: the four newer bosses, all of the Hive Mother's moves (it dashes through the sweep) and keeping off any boss's body. It is opt-in (`autopilot(..., { tells: true })`, `simulateRun(..., { tells: true })`) and the default in `tools/playtest_report.mjs` (`--harness-bot` stays blind). Kill rate on reaching the boss now runs 38% (Hive Mother) to 100% (Rime Stalker); Sunday's 5% was the bot. `tests/balance.test.js` still uses the blind bot: with the reading bot it breaks its upper bounds, and moving it is Mathew's call (audit §2.1). Tests: `tests/bot-tells.test.js`.
+
+### 2026-11-15 · Claude · Boss retune (docs/2026-11-15-boss-retune-design.md)
+- **Mathew:** layer 1 calm, layers 2-3 with much shorter dodge windows, even out the bosses, bigger and more accurate boss shots.
+- **Built:** `src/boss_moves.js` `LAYER_PACE` (tells x1/0.75/0.55, floor 0.4 s; gaps x1/0.65/0.4) through each boss's tune function; `BOSS_SHOT` (hit radius 7, speed by layer, aimed ahead of a swimming diver; marked spots led on layers 2-3). Per boss: Sentinel's pound gap 120°; Rime Stalker and Dread Maw get reach (a kiting diver was out of every attack) and chain their signature move once more per layer. Four mutations raised to stay harder than the base.
+- **Bot:** the reading bot has a 0.25 s reaction time (`REACT`) and reads the Warden's plates. Kill rate on reaching the boss is now 50-75% across the week (was 38-100%).
+- **Gates:** `tests/balance.test.js` still uses the blind bot and passes unchanged. The reading bot would need wider bounds: Mathew's call.
+- SIM_VERSION restamped (`a66dda1d1cb7`). **The board Worker needs a redeploy with it.**

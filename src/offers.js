@@ -5,7 +5,7 @@
 //   Reel tier      : reel n has the day's rarity day.reelTiers[n-1]. Rarity is power (Hades; Mathew 2026-11-09): a reel offers cards of its
 //                    rarity and below (mythic reels only mythics), and a card taken from a higher reel gains the extra levels (offerGain).
 import { AUGMENTS, TIERS, getAugment } from "./augments.js";
-import { weightsFor } from "./daily.js";
+import { weightsFor, featuredOf } from "./daily.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENTS, calculateDamage } from "./elements.js";
 import { BOSS_LAYERS, bossForDay } from "./bosses.js";
 import { REACTIONS } from "./reactions.js";
@@ -65,25 +65,31 @@ export function counterIds(dayKey, layerIndex) {
   return out;
 }
 
-// One id from `pool` (already filtered), rarity chosen by `weights` among the rarities present.
-function drawOne(rng, weights, pool) {
+// A featured item (S7) is FEATURE_WEIGHT times as likely as each other card of its rarity; rarity odds are unchanged.
+export const FEATURE_WEIGHT = 3;
+
+// One id from `pool` (already filtered), rarity chosen by `weights` among the rarities present, then a card of that rarity
+// with the day's featured ids weighted up.
+function drawOne(rng, weights, pool, featured = []) {
   const left = {};
   for (const t of TIERS) if (pool.some((id) => getAugment(id).tier === t)) left[t] = weights[t];
   if (!Object.keys(left).length) return null;
   const tier = pickType(rng, left);
-  return pick(rng, pool.filter((id) => getAugment(id).tier === tier));
+  const mix = {};
+  for (const id of pool) if (getAugment(id).tier === tier) mix[id] = featured.includes(id) ? FEATURE_WEIGHT : 1;
+  return pickType(rng, mix);
 }
 
 // Up to 3 distinct offers: lean slot first, then weighted draws, then shuffled. `only` limits every slot (and the repair) to one tier.
-function build(rng, weights, owned, repair, only = null, skip = []) {
+function build(rng, weights, owned, repair, only = null, skip = [], featured = []) {
   const valid = (id) => offerable(id, owned) && level(owned, id) < 3 && (!only || fitsReel(id, only)) && !skip.includes(id);
   const linked = linkedIds(owned);
   const out = [];
   let lean = null;
   const linkedPool = AUGMENTS.map((a) => a.id).filter((id) => linked.has(id) && valid(id));
-  if (linkedPool.length) { lean = drawOne(rng, weights, linkedPool); out.push(lean); }
+  if (linkedPool.length) { lean = drawOne(rng, weights, linkedPool, featured); out.push(lean); }
   while (out.length < 3) {
-    const id = drawOne(rng, weights, AUGMENTS.map((a) => a.id).filter((x) => valid(x) && !out.includes(x)));
+    const id = drawOne(rng, weights, AUGMENTS.map((a) => a.id).filter((x) => valid(x) && !out.includes(x)), featured);
     if (id == null) break;
     out.push(id);
   }
@@ -98,30 +104,41 @@ export function reelOffers(day, picks, n, owned, roll = 0, skip = []) {
   const weights = weightsFor(Math.min(typeof n === "number" ? n : 5, 5) - 1);
   const counterLayer = n === 1 || n === 2 || n === 3 ? n - 1 : -1;
   const only = day.reelTiers?.[(typeof n === "number" ? n : 0) - 1] ?? null; // the day's rarity for this reel
+  const featured = featuredOf(day);
   return build(rng, weights, owned, counterLayer < 0 ? null : (offers, { rng: r, linked, lean, valid }) => {
     const counters = counterIds(day.key, counterLayer);
-    if (offers.some((id) => counters.has(id))) return offers;
-    const pool = [...counters].filter((id) => valid(id) && !offers.includes(id));
-    if (!pool.length) return offers;
-    // Replace the last slot that is not linked; failing that, the last slot that is not the lean card.
-    let at = -1;
-    for (let i = offers.length - 1; i >= 0 && at < 0; i--) if (!linked.has(offers[i])) at = i;
-    for (let i = offers.length - 1; i >= 0 && at < 0; i--) if (offers[i] !== lean) at = i;
-    const out = [...offers];
-    out[at] = pick(r, pool);
+    let out = [...offers];
+    if (!out.some((id) => counters.has(id))) {
+      const pool = [...counters].filter((id) => valid(id) && !out.includes(id));
+      if (pool.length) {
+        // Replace the last slot that is not linked; failing that, the last slot that is not the lean card.
+        let at = -1;
+        for (let i = out.length - 1; i >= 0 && at < 0; i--) if (!linked.has(out[i])) at = i;
+        for (let i = out.length - 1; i >= 0 && at < 0; i--) if (out[i] !== lean) at = i;
+        out[at] = pick(r, pool);
+      }
+    }
+    // Reel 1 always shows one of the day's featured items when one fits (S7), never in place of the only counter or the lean card.
+    if (n === 1 && !out.some((id) => featured.includes(id))) {
+      const pool = featured.filter((id) => valid(id) && !out.includes(id));
+      const keep = (id) => id === lean || (counters.has(id) && out.filter((x) => counters.has(x)).length === 1);
+      let at = -1;
+      for (let i = out.length - 1; i >= 0 && at < 0; i--) if (!keep(out[i])) at = i;
+      if (pool.length && at >= 0) out[at] = pick(r, pool);
+    }
     return out;
-  }, only, skip);
+  }, only, skip, featured);
 }
 
 // Drop-pod offers in tier `tier`, pod number `podIndex` (same lean, no counter rule).
 export function podOffers(day, picks, tier, podIndex, owned) {
   const rng = rngFor(day.seedKey, "pod" + tier + "#" + podIndex + "|" + picks);
-  return build(rng, weightsFor(Math.min(tier - 1, 4)), owned);
+  return build(rng, weightsFor(Math.min(tier - 1, 4)), owned, null, null, [], featuredOf(day));
 }
 
 // Endless boss reward `k` (last-floor weights).
 // A reroll (roll 1, 2, ...) redraws from its own seed without the `skip` cards just shown.
 export function rewardOffers(day, picks, k, owned, roll = 0, skip = []) {
   const rng = rngFor(day.seedKey, "reward" + k + "|" + picks + (roll ? "|r" + roll : ""));
-  return build(rng, weightsFor(4), owned, null, null, skip);
+  return build(rng, weightsFor(4), owned, null, null, skip, featuredOf(day));
 }

@@ -13,21 +13,25 @@ import { SIM_VERSION } from "./sim-version.js";
 import { encodeLog, recordGame } from "./runlog.js";
 import { createStorage } from "./storage.js";
 import { createHintQueue, fightHints, reelNote, REEL_NOTES } from "./ui/hints.js";
+import { createCallouts, screenBeat, screenCut } from "./ui/callouts.js";
 import { FINAL_TIER } from "./waves.js";
 import { createInput } from "./input.js";
-import { computeView, draw, drawStick, entranceCam, heartsRow } from "./render/draw.js";
+import { computeView, draw, drawStick, entranceCam, heartsRow, setVariantShown } from "./render/draw.js";
 import { NumberPool, showNumber } from "./render/numbers.js";
 import { createPerf, perfFrame, perfStats } from "./render/perf.js";
 import { REACTIONS } from "./reactions.js";
+import { disclosure } from "./disclosure.js";
+import { createCounter, linkSource } from "./counts.js";
 import { ensureStyle, h, applyUiArt } from "./ui/lab.js";
 import { showDispensary } from "./ui/dispensary.js";
 import { reelCard } from "./offers.js";
 import { createDispenseAudio, createBuzz } from "./dispense-audio.js";
 import { createDoseMemory } from "./dose-brain.js";
-import { showResult } from "./ui/result.js";
+import { showResult, shareOut, withLink } from "./ui/result.js";
+import { cleanCode, inviteText } from "./ui/lab-board.js";
 import { careerModel, showCareer } from "./ui/career.js";
 import { resultRankLine, showBoard } from "./ui/board.js";
-import { showClaim } from "./ui/claim.js";
+import { showClaim, givenNames } from "./ui/claim.js";
 import { shareCard } from "./ui/sharecard.js";
 import { homeModel, showHome } from "./ui/home.js";
 import { streak } from "./journey.js";
@@ -61,6 +65,10 @@ import { canvasRatio, createCamera, updateCamera, worldToScreen } from "./render
 import { podPos } from "./pods.js";
 import { boltWindow } from "./shots.js";
 import { hash, mulberry } from "./rng.js";
+import { createReplayer, loadReplay, pack, unpack, watchable, LAST_LOG_KEY, PENDING_WATCH_KEY } from "./replay.js";
+import { endModel, pickCard, showPickCard, showWatchBar, showWatchEnd, showWatchNote } from "./ui/watch.js";
+import { bestMoment, clipLines, momentLabel } from "./clip.js";
+import { clipMime, showClipBadge, showClipReady, startClipRecorder } from "./ui/clip.js";
 import { freezeForFrame, shakeFor, critShakeFor, shakeOffset, podFeel, shotKickFor } from "./render/feel.js";
 import { createMusic, musicTrack, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playRushCut, playLayerBreak, playPodWarn, playPodLand, playGrateThud, playGrateBurst, playShoot, playPropBreak, playWord, soundCues, playCue, playUi } from "./audio.js";
 
@@ -71,8 +79,12 @@ const dev = local && params.has("dev");
 // Playtest build: the dev kit and a "Reset run" button are available everywhere (the published link too), except that the dev kit (god
 // mode) never loads once the board is on (a client exists), so it cannot reach a ranked run. Set false for release.
 const PLAYTEST = true;
-const practice = isPracticeKey(params.get("practice")) ? params.get("practice") : null;
+// ?retry (viral loop V2): today's seed again, unranked, on in-memory storage, only once today's attempt is filed (so it never shows the day early).
+const retryToday = (() => { if (!params.has("retry")) return null; const d = boardDayKey(new Date()); try { return createStorage(window.localStorage).getAttempt(d)?.result ? d : null; } catch { return null; } })();
+const practice = isPracticeKey(params.get("practice")) ? params.get("practice") : retryToday;
 const tutorial = !practice && params.has("tutorial"); // the orientation tank (src/tutorial.js): its own key and storage, never the daily
+// ?watch=<runId> plays a shared run back, ?watch=mine this device's last dive (viral loop V3); the daily itself is never touched.
+const watch = !practice && !tutorial ? params.get("watch") || null : null;
 const key = tutorial ? TUTORIAL_KEY : practice ?? (((sim || dev) && /^\d{4}-\d{2}-\d{2}$/.test(params.get("key") || "") && params.get("key")) || boardDayKey(new Date()));
 let backend;
 try { backend = dev || (sim && params.has("fresh")) ? undefined : window.localStorage; } catch { backend = undefined; }
@@ -82,8 +94,16 @@ if (sim && params.has("fresh") && !params.has("intake")) lab.saveProfile({ ...la
 let game = createGame(key, storage); // a board practice answer (diveAsked) swaps in a fresh game on in-memory storage
 const liveGame = new Proxy({}, { get: (_, k) => game[k], set: (_, k, v) => { game[k] = v; return true; } }); // the dev kit follows that swap
 // The daily board: only a real daily run on the player's own storage, and only once BOARD_URL is set (empty: no board calls at all).
-const client = BOARD_URL && !sim && !dev && !practice && !tutorial ? createBoardClient({ base: BOARD_URL, fetch: (...a) => fetch(...a), store: backend }) : null;
-const rec = sim || client ? recordGame(game, { simVersion: SIM_VERSION }) : null; // ?sim records the run; L downloads the log (tools/replay.mjs, tools/replay-proof.html)
+const client = BOARD_URL && !sim && !dev && !practice && !tutorial && !watch ? createBoardClient({ base: BOARD_URL, fetch: (...a) => fetch(...a), store: backend }) : null;
+// Counting the loop (viral loop V9, src/counts.js): day counts of shares, link opens, first dives from a link, dives and next-day returns.
+// Counts only, once per device a day; a watched replay counts its link and its clip, a practice or the tank counts nothing.
+const counter = BOARD_URL && !sim && !dev && !practice && !tutorial ? createCounter({
+  send: (kind, src) => fetch(BOARD_URL + "/counts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, src }), keepalive: true }).catch(() => {}),
+  store: backend, today: boardDayKey(new Date()),
+}) : null;
+if (linkSource(params)) counter?.arrived(linkSource(params));
+// ?sim records the run; L downloads the log (tools/replay.mjs, tools/replay-proof.html). Every daily is recorded, so it can be watched (V3).
+const rec = !watch && (sim || client || (!practice && !tutorial)) ? recordGame(game, { simVersion: SIM_VERSION }) : null;
 let logs = 0;
 if (sim) window.addEventListener("keydown", (e) => {
   if (e.key !== "l" && e.key !== "L") return;
@@ -96,8 +116,25 @@ if (sim) window.addEventListener("keydown", (e) => {
 // Every player-facing handoff fades to black, then navigates; the next page's loader starts black.
 const goCut = (url) => cutTo(() => { location.href = url; }, { reduced: !!matchMedia?.("(prefers-reduced-motion: reduce)").matches });
 const toTutorial = () => goCut(`${location.pathname}?${sim ? "sim&" : ""}tutorial`);
-const needsTutorial = () => !practice && !tutorial && lab.getProfile().onboarded && !lab.getProfile().coached && game.state === "briefing";
-if (needsTutorial()) toTutorial();
+// Viral loop V1 (docs/2026-11-15-viral-loop-design.md): the daily dive is the tutorial. A first visit opens on the briefing, one tap from
+// the first pick; the intake form waits until after the first dive, and the orientation tank is only ever opened from home's "how to".
+const onboarded = () => practice || tutorial || watch || lab.getProfile().onboarded;
+// A shared link (?r=<runId>, viral loop V2/V3): the run waits for the reader's own dive today; if that is already filed, it plays now.
+const sharedRun = !watch && !practice && !tutorial ? params.get("r") : null;
+// Friend labs (V5): the invite's code waits here until there is an account to join it with (joinPendingLab, by giveName).
+const PENDING_LAB_KEY = "dailylab:lab-pending", LAB_AT_KEY = "dailylab:lab-at";
+const local1 = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { return null; } return null; };
+const labLink = !watch && !practice && !tutorial ? cleanCode(params.get("lab")) : "";
+if (/^[A-HJ-NP-Z2-9]{6}$/.test(labLink)) { // a lab invite: kept, the link cleaned, and joined now or after the first dive's name (joinPendingLab)
+  local1(PENDING_LAB_KEY, labLink);
+  if (!sharedRun) try { history.replaceState(null, "", location.pathname + (sim ? "?sim" : "")); } catch { /* a test stand-in */ }
+  joinPendingLab(); // an account already: joined now
+}
+if (sharedRun) {
+  try { localStorage.setItem(PENDING_WATCH_KEY, sharedRun); } catch { /* private mode: the link still opens the dive */ }
+  try { history.replaceState(null, "", location.pathname + (sim ? "?sim" : "")); } catch { /* a test stand-in */ }
+  if (game.result) goCut(`${location.pathname}?${sim ? "sim&" : ""}watch=${encodeURIComponent(sharedRun)}`);
+}
 // Journey: a dive already on file (also from before history existed) is recorded; the day's rarity table loads in the background.
 let award = null; // the dive's Clearance (storage.awardDive's answer), for the result screen's receipt
 if (game.result && !practice && !tutorial) award = storage.awardDive(game.result); // records the dive, its discoveries and its Clearance (career.js), each once
@@ -109,10 +146,16 @@ if (!practice && !tutorial) loadRarity(key).then((t) => {
   if (a) { game.result.anomaly = a; storage.saveResult(key, game.result); storage.recordDive(game.result); }
   if (RARITY_VIEWS.has(labView)) { shown = null; sync(); }
 });
-const hints = createHintQueue(document.getElementById("ui"), storage, () => !!game.world?.enemies.some((e) => e.busy)); // a toast waits out a boss attack
+// One callout at a time in the fight (viral loop V8): banners and toasts share this channel, and wait out the canvas's beats (a cue card,
+// the boss warning, a boss attack, a layer break, the kill, the death).
+const callouts = createCallouts(document.getElementById("ui"), { hold: () => screenBeat(game.world), cut: () => screenCut(game.world) });
+const hints = createHintQueue(document.getElementById("ui"), storage, undefined, callouts);
 // Onboarding (flow design §3): the first dive's briefing is short, and the layer line on cards waits until the player has met a boss.
 const firstDive = () => !storage.history().some((r) => r.key !== key);
-const metBoss = () => storage.history().some((r) => r.cleared || r.tierReached >= FINAL_TIER) || (game.world?.tier ?? 0) >= FINAL_TIER;
+// What the screen shows (viral loop V7): labels wait until the player has met what they explain. metBoss: elements against layers.
+const reveal = () => disclosure(lab.history(), { deepNow: (game.world?.tier ?? 0) >= FINAL_TIER });
+const metBoss = () => reveal().layers;
+setVariantShown(reveal().variant); // the boss card's variant name; set again at every DIVE (history only changes between dives)
 // One reel line at a time, once each (the level squares, then the reroll); never on a card, never in the tutorial tank.
 function reelOpts(offers, rerolls = 0) {
   const kind = tutorial ? null : reelNote({ offers, owned: game.owned, rerolls }, storage.hintSeen);
@@ -172,7 +215,7 @@ let assetsReady = false;
 // The worn suit (career): the diver's sheets are redrawn in its colours before the first screen.
 settleOrTimeout(loadAssets().then(() => applySuit(getSuit(lab.getCareer().suit))).then(() => applyUiArt()), 1500).then(() => { assetsReady = true; sync(); });
 // iOS Safari ignores touch-action for pinch and still rubber-bands the page: swallow both, except inside screens that scroll.
-const SCROLLERS = ".dl-draft, .dl-scroll, .rp-sheet";
+const SCROLLERS = ".dl-draft, .dl-scroll, .dl-scroll-x, .rp-sheet"; // every screen that scrolls opts in here (index.html touch-action)
 document.addEventListener?.("gesturestart", (e) => e.preventDefault(), { passive: false });
 document.addEventListener?.("touchmove", (e) => { if (e.touches?.length > 1 || !e.target?.closest?.(SCROLLERS)) e.preventDefault(); }, { passive: false });
 const cv = document.getElementById("cv");
@@ -235,7 +278,7 @@ const pauseBtn = pauseButton(() => (pauseSheet ? closePause() : openPause()));
 pauseBtn.style.display = "none";
 (cv.parentElement || document.body).appendChild(pauseBtn);
 function openPause() {
-  if (!pausable(game.state) || pauseSheet) return;
+  if (watch || !pausable(game.state) || pauseSheet) return; // a watched run is a recording: the bar has its own controls
   pause(pz);
   playUi("open");
   pauseCount?.destroy(); pauseCount = null;
@@ -304,11 +347,13 @@ window.addEventListener("resize", resize);
 // labView: "intake" | "howto" | "home" | "report" | "stats" | "archive" | "board" | null. A first launch opens the intake form before home. Home sits in front of the briefing before the dive and of the locked state after it.
 let shown = null, screen = null, toReport = false;
 let archiveTab = "reactions";
-let labView = practice || tutorial ? null : !lab.getProfile().onboarded && game.state === "briefing" ? "intake" : game.state === "briefing" || game.state === "locked" ? "home" : null;
+let labView = practice || tutorial || watch ? null : !onboarded() ? (game.state === "briefing" ? null : game.state === "locked" ? "intake" : null) : game.state === "briefing" || game.state === "locked" ? "home" : null;
+const goHome = () => { labView = onboarded() ? "home" : "intake"; sync(); }; // after a first dive, the lab's door is the intake form
 function sync() {
   const want = tutorial && (toReport || game.state === "result") ? "intro" : labView ?? game.state; // the intro dive ends in the lab's report, never the autopsy
   music.setState(want === "intro" ? "result" : game.state);
   music.setTrack(musicTrack(game.state, game.world));
+  if (watch) return syncWatch();
   if (want === shown) return;
   if ((want === "home" || game.state === "briefing" || game.state === "lab") && !assetsReady) return;
   const loader = document.getElementById("dl-loader");
@@ -327,14 +372,14 @@ function sync() {
     const p = lab.getProfile();
     screen = showIntake(ui, { date: intakeDate(), count: null, signature: shown === "howto" ? p.signature : null, readOnly: shown === "howto", reduced: reducedMotion() }, {
       onTick: () => playUi("tick"), // the living intake (polish P7)
-      onDone: (strokes) => { lab.saveProfile({ ...lab.getProfile(), onboarded: true, signature: strokes }); if (needsTutorial()) toTutorial(); else { labView = "home"; sync(); } },
+      onDone: (strokes) => { lab.saveProfile({ ...lab.getProfile(), onboarded: true, coached: true, signature: strokes }); labView = "home"; sync(); },
       onBack: () => { labView = "home"; sync(); },
     });
   } else if (shown === "home") {
     screen = showLabHome();
   } else if (shown === "stats") {
     const goHome = () => { labView = "home"; sync(); };
-    screen = showStats(ui, statsModel(storage.history(), key, storage.getProfile().subject), { onLab: goHome, onShare: game.result ? transmit : null, onNotebook: () => { labView = "archive"; sync(); } });
+    screen = showStats(ui, statsModel(storage.history(), key, storage.getProfile().subject, storage.getCareer()), { onLab: goHome, onShare: game.result ? transmit : null, onNotebook: () => { labView = "archive"; sync(); } });
   } else if (shown === "career") {
     const redraw = () => { shown = null; sync(); };
     screen = showCareer(ui, careerModel(storage.getCareer(), storage.history(), storage.getProfile().subject), {
@@ -344,15 +389,15 @@ function sync() {
       weapon: game.day?.weapon,
     });
   } else if (shown === "archive") {
-    screen = showArchive(ui, archiveModel(storage.discoveries(), archiveTab, rarity), { onTab: (t) => { archiveTab = t; playUi("page"); shown = null; sync(); }, onBack: () => { labView = "home"; sync(); } });
+    screen = showArchive(ui, archiveModel(storage.discoveries(), archiveTab, rarity, storage.history()), { onTab: (t) => { archiveTab = t; playUi("page"); shown = null; sync(); }, onBack: () => { labView = "home"; sync(); } });
   } else if (shown === "board") {
     screen = openBoard();
   } else if (shown === "report") {
     screen = showReport();
   } else if (shown === "briefing") {
-    screen = showBriefing(ui, game.day, () => { game.dive(); sync(); }, { firstDive: firstDive(), // the dossier (polish P8): today's top three and the streak fill the space
-      streakDays: practice || tutorial || boardPractice ? null : streak(storage.history(), key) + 1, boardTop: client?.board && !practice && !tutorial ? client.board(key, 3).catch(() => null) : null, onOpen: () => playUi("stamp"),
-      onClaim: client && !client.account() && !boardPractice ? (done) => openClaim(done) : null }); // a guest names themself before the dive, so it ranks
+    // The dossier (polish P8): today's top three and the streak fill the space. Its DIVE asks for the ticket (a guest is given a name first, V1).
+    screen = showBriefing(ui, game.day, () => diveAsked(() => { setVariantShown(reveal().variant); if (!boardPractice) counter?.dived(lab.history()); game.dive(); sync(); }), { firstDive: firstDive(), featured: reveal().featured,
+      streakDays: practice || tutorial || boardPractice ? null : streak(storage.history(), key) + 1, boardTop: client?.board && !practice && !tutorial ? client.board(key, 3).catch(() => null) : null, onOpen: () => playUi("stamp") });
   } else if (shown === "lab") {
     const { audio: dAudio, audioCtx: dCtx } = getDispensaryAudio();
     const views = getDispensaryViews();
@@ -481,19 +526,44 @@ function fileResult(result) {
   if (practice || boardPractice) { result.practice = true; award = null; return; }
   const a = anomalyFor(result, rarity);
   if (a) { result.anomaly = a; storage.saveResult(key, result); }
+  result.killsByType = { ...tally.kills }; // the Bestiary's kill counts: counted from the frames, never by the sim
+  result.eventsByType = structuredClone(tally.events); // the Archive's events tab (ROADMAP 2.3), counted the same way
+  const k = killerOf(tally, bossForDay(key)); // the share's dare says how it ended (viral loop V2); never the strain
+  if (k && !result.cleared) result.endedBy = k.boss ? { boss: true } : { type: k.type };
+  if (rankedRunId) result.runId = rankedRunId; // the share link opens this run's replay (V3)
+  storage.saveResult(key, result);
   award = storage.awardDive(result); // history, discoveries and the dive's Clearance (career.js)
+  if (rec) pack(rec.log()).then((b64) => { try { localStorage.setItem(LAST_LOG_KEY, JSON.stringify({ key, b64 })); } catch { /* full: no own replay */ } }).catch(() => {}); // "watch your dive" (V3)
 }
 
-const transmit = () => shareCard(game.result, { subject: lab.getProfile().subject, table: rarity, title: lab.getCareer().title });
+// The Anomaly class waits for a first clear (V7), on the shared card too.
+const transmit = async () => {
+  const out = await shareCard(reveal().anomaly ? game.result : { ...game.result, anomaly: null }, { subject: lab.getProfile().subject, table: rarity, title: lab.getCareer().title });
+  if (sent(out)) counter?.count("share", "dare");
+  return out;
+};
+const sent = (out) => out === "shared" || out === "copied" || out === "downloaded"; // a share that left the page (V9 counts these)
 const toLab = () => goCut(location.pathname + (sim ? "?sim" : "")); // leaves practice for the real lab
+const toPractice = () => goCut(`${location.pathname}?${sim ? "sim&" : ""}practice=${practiceKey(Math.random)}`); // a fresh unranked seed
+const toRetry = () => goCut(`${location.pathname}?${sim ? "sim&" : ""}retry`); // today's seed again, unranked (V2)
 
 const postmortem = () => ({ killer: killerOf(tally, bossForDay(key)), rows: damageRows(tally, game.result?.stats?.weapon) });
 
+// The autopsy's watch buttons (V3): this dive back (its log is saved as it is filed) and a shared run that waited for it.
+const toWatch = (id) => goCut(`${location.pathname}?${sim ? "sim&" : ""}watch=${encodeURIComponent(id)}`);
+function watchProps() {
+  let sent = null;
+  try { sent = localStorage.getItem(PENDING_WATCH_KEY); } catch { sent = null; }
+  let own = null;
+  try { own = JSON.parse(localStorage.getItem(LAST_LOG_KEY))?.key ?? null; } catch { own = null; }
+  // (the log is packed as the dive is filed, a moment before this screen; on a later visit it is on disk)
+  return { onWatch: own === key || (rec && game.world && game.result) ? () => toWatch("mine") : null, onWatchSent: sent && BOARD_URL ? () => toWatch(sent) : null };
+}
 function showReport() {
   const p = lab.getProfile();
-  if (practice || boardPractice) return showResult(ui, game.result, { subject: p.subject, signature: p.signature, transmit: false, onBack: toLab });
-  return showResult(ui, game.result, { subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, metBoss: metBoss(), share: transmit, onReset, onBack: () => { labView = "home"; sync(); },
-    streakDays: streak(storage.history(), key), career: award, onBoard: client ? openBoardPage : null, postmortem: postmortem(), ...rankProps() });
+  if (practice || boardPractice) return showResult(ui, game.result, { subject: p.subject, signature: p.signature, transmit: false, onBack: toLab, onPractice: retryToday ? toRetry : practice ? toPractice : null });
+  return showResult(ui, game.result, { subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, metBoss: metBoss(), anomaly: reveal().anomaly, reactions: reveal().reactions, share: transmit, onReset, onBack: goHome,
+    streakDays: streak(storage.history(), key), career: award, onBoard: client ? openBoardPage : null, onPractice: toRetry, ...watchProps(), postmortem: postmortem(), ...rankProps() });
 }
 
 let build = null;
@@ -509,14 +579,14 @@ function showLabHome() {
   return showHome(ui, model, {
     reduced: reducedMotion(), firstShow, suitIssued, onGlass: () => { playUi("clunk"); doseBuzz([12]); }, // the living home (polish P6)
     weapon: game.day.weapon, printFile: printed,
-    onDive: () => diveAsked(() => { labView = null; sync(); }),
+    onDive: () => { labView = null; sync(); }, // the briefing's DIVE asks for the ticket
     onOpenFile: () => { labView = "report"; sync(); },
     build, // the local server's last commit, when it says (a static host does not)
     onStats: () => { labView = "stats"; sync(); },
     onCareer: () => { labView = "career"; sync(); },
     onNotebook: () => { labView = "archive"; sync(); },
     onHowTo: toTutorial, // replays the orientation tank
-    onPractice: () => goCut(`${location.pathname}?${sim ? "sim&" : ""}practice=${practiceKey(Math.random)}`),
+    onPractice: toPractice,
     onSettings: openSettings,
     onTransmit: transmit, onBoard: client ? openBoardPage : undefined,
     boardTop: client && model.after ? client.board(key, 3).catch(() => null) : null, // the monitor's top three (polish P3)
@@ -530,8 +600,10 @@ function showLabHome() {
 // A ticket that answers after the wait still ranks the run if it has barely begun (lateTicket); otherwise it is ignored.
 let boardPractice = false, asking = false, rankedRunId = client?.account() ? loadRunId(backend, key) : null; // kept across a reload for the result's rank line
 async function diveAsked(go) {
-  if (!client?.account() || game.state !== "briefing") return go();
+  if (!client || game.state !== "briefing" || boardPractice) return go();
   if (asking) return;
+  if (!client.account()) { asking = true; await giveName(); asking = false; }
+  if (!client.account()) return go(); // offline or refused: the run plays unranked, as a guest's always did
   if (rankedRunId) { trackRankedRun({ game, rec, client, runId: rankedRunId }); return go(); }
   asking = true;
   const t = await askTicket(client, { day: key, onLate: lateTicket });
@@ -541,6 +613,43 @@ async function diveAsked(go) {
   else if (t?.runId) { rankedRunId = t.runId; saveRunId(backend, key, t.runId); trackRankedRun({ game, rec, client, runId: t.runId }); }
   go();
 }
+// A guest dives under a given name (viral loop V1): Subject_1234, or with a short tail when that is taken. At most GIVE_NAME_MS, then the
+// run plays unranked. The result's "pick your name" swaps it for a chosen one, once (client.rename).
+const GIVE_NAME_MS = 3000;
+async function giveName() {
+  const deadline = Date.now() + GIVE_NAME_MS;
+  for (const name of givenNames(lab.getProfile().subject)) {
+    const left = deadline - Date.now();
+    if (left <= 0) return;
+    const r = await Promise.race([client.claim(name, { given: true }), new Promise((res) => setTimeout(() => res({ error: "slow" }), left))]);
+    if (r?.ok) return joinPendingLab();
+    if (r?.error !== "taken") return;
+  }
+}
+// Friend labs (viral loop V5): an invite link (?lab=CODE) is kept until there is an account to join with (a guest gets one at its first
+// DIVE: giveName), then joined once. A code that can't be joined (gone, full, too many labs) is dropped; an outage keeps it for next time.
+async function joinPendingLab() {
+  const code = local1(PENDING_LAB_KEY);
+  if (!code || !client?.account()) return;
+  const r = await client.joinLab(code);
+  if (r.lab) local1(LAB_AT_KEY, r.lab.code);
+  if (r.lab || ["not_found", "full", "too_many", "failed"].includes(r.error)) local1(PENDING_LAB_KEY, null);
+}
+async function labState() {
+  if (!client.account()) return { kind: "guest" };
+  const labs = await client.myLabs();
+  if (!labs) return { kind: "offline" };
+  if (!labs.length) return { kind: "none" };
+  const at = labs.find((l) => l.code === local1(LAB_AT_KEY)) ?? labs[0];
+  const board = await client.labBoard(at.code, key);
+  if (board?.gone) { local1(LAB_AT_KEY, null); return { kind: "gone" }; }
+  return { kind: "lab", labs, lab: at, board };
+}
+const labHandlers = () => ({
+  load: labState, make: () => client.makeLab(), join: (code) => client.joinLab(code), leave: (code) => client.leaveLab(code),
+  choose: (code) => local1(LAB_AT_KEY, code), invite: async (code) => { const how = await shareOut(inviteText(code, location)); if (sent(how)) counter?.count("share", "invite"); return how; },
+  watch: (runId) => runId && goCut(`${location.pathname}?${sim ? "sim&" : ""}watch=${encodeURIComponent(runId)}`),
+});
 // Attached while the run is still in the lab or on floor 1 within its first 10 s of world time; any other late answer is dropped.
 const LATE_TICKET_SECONDS = 10;
 function lateTicket(t) {
@@ -554,10 +663,12 @@ function sessionStorageOrNull() { try { return sessionStorage; } catch { return 
 // The result's rank line (a guest sees what the run would have placed, with a Claim a name button) and the board page.
 function rankProps() {
   if (!client || !game.result) return {};
-  return { rankLine: resultRankLine(client, game.result, rankedRunId), onClaim: client.account() ? null : (done) => openClaim(done) };
+  const acct = client.account();
+  return { rankLine: resultRankLine(client, game.result, rankedRunId), onClaim: acct ? null : (done) => openClaim(done),
+    onName: acct?.given ? (done) => showClaim(ui, (name) => client.rename(name), (named) => { if (named) done?.(); }, { given: acct.username }) : null };
 }
 function openClaim(done) {
-  showClaim(ui, (name) => client.claim(name), (claimed) => { if (claimed) done?.(); });
+  showClaim(ui, (name) => client.claim(name), (claimed) => { if (claimed) { joinPendingLab(); done?.(); } });
 }
 function openBoardPage() { labView = "board"; sync(); }
 // TODAY is the day's board; ALL TIME is each player's best (docs/2026-11-10-board-views-design.md); MINE is this device's history.
@@ -565,7 +676,7 @@ function openBoard() {
   const rowsFor = (tab) => (tab === "today" ? client.board(key, 50) : client.allTime(50));
   const rowOf = (name, tab) => (tab === "today" ? client.player(name, key) : client.best(name));
   const view = showBoard(ui, { rows: null, history: lab.history(), onBack: () => { labView = "home"; sync(); }, onStats: () => { labView = "stats"; sync(); },
-    onTab: (tab) => load(tab), onSearch: (q) => client.search(q), onPlayer: rowOf });
+    onTab: (tab) => load(tab), onSearch: (q) => client.search(q), onPlayer: rowOf, labs: labHandlers() });
   const me = client.account()?.username;
   function load(tab) {
     rowsFor(tab).then(async (rows) => {
@@ -604,12 +715,10 @@ function deathBeat(w) {
   if (!deathFx.stamped && w.deathT >= DEATH_STAMP_AT && !w.intro) { deathFx.stamped = true; playStamp(); }
 }
 
+const BANNER_SECONDS = 1.6, BANNER_STALE_SECONDS = 4;
 function showBanner(id) {
   const r = REACTIONS.find((x) => x.id === id);
-  if (!r) return;
-  const b = h("div", "dl-banner", r.name);
-  ui.appendChild(b);
-  setTimeout(() => b.remove(), 1600);
+  if (r) callouts.push({ key: "banner:" + id, text: r.name, className: "dl-banner", seconds: BANNER_SECONDS, stale: BANNER_STALE_SECONDS, priority: 1 }); // ahead of any toast
 }
 
 // ---- frame loop ----
@@ -647,8 +756,8 @@ function frame(dt) {
       const taught = taughtHint(tut.beat); if (taught) lab.markHint(taught);
     }
   }
-  if (dt > 0 && (sim || now >= freeze.until) && (game.state === "fight" || game.state === "endless")) game.step(dt, readInput());
-  else if (dt > 0 && game.state === "dying") game.step(dt, null);
+  if (!watch && dt > 0 && (sim || now >= freeze.until) && (game.state === "fight" || game.state === "endless")) game.step(dt, readInput());
+  else if (!watch && dt > 0 && game.state === "dying") game.step(dt, null); // (a watched run is stepped from its log: watchTick)
   if (tut && dt > 0) tutorialAfterStep(tut, game); // the suit visibly holds its floor
   if (game.state === "dying") deathBeat(w);
   tallyFrame(tally, w); // the autopsy's killer and damage table (polish P5), read before anything drains
@@ -696,20 +805,20 @@ function frame(dt) {
   if (w.events.damage.some((ev) => ev.crit)) playCrit(); // one combat sound per frame: crit over kill over hit
   else if (w.events.kills.length) playKill();
   else if (w.events.damage.some((ev) => ev.amount > 0 && !ev.tick)) playHit();
-  if (!tutorial) for (const k of fightHints(w)) hints.push(k); // read before fxEvents drains the status events and before layerBreak is cleared
-  hints.poke(); // a toast held by a boss attack shows once it ends
+  if (!tutorial && !watch) for (const k of fightHints(w)) hints.push(k); // read before fxEvents drains the status events and before layerBreak is cleared
+  callouts.poke(); // a callout held by a beat shows once it ends
   fx.noFlash = !flashOn(settings); // no full-screen white flashes, no white kill pops (polish P10); before the events become FX
   fxEvents(fx, w);
   w.events.heal.length = 0;
   for (const ev of w.events.damage) if (settings.numbers && showNumber(ev, reduceFx)) pool.spawn(ev);
   w.events.damage.length = 0;
   w.events.layerBreak.length = 0;
-  if (!tutorial) for (const k of w.events.hint) hints.push(k); // the tank has its own notes
+  if (!tutorial && !watch) for (const k of w.events.hint) hints.push(k); // the tank has its own notes; a watched run teaches nothing
   w.events.hint.length = 0;
   pool.update(dt);
   fx.low = reduceFx;
   fxUpdate(fx, ["clear", "kill", "break"].includes(w.cue?.kind) ? dt * 0.35 : dt, w); // the floor-clear breather, the boss-kill beat and a layer break slow time
-  if (w.events.firstReaction) { showBanner(w.events.firstReaction); w.events.firstReaction = null; }
+  if (w.events.firstReaction) { if (reveal().reactions) showBanner(w.events.firstReaction); w.events.firstReaction = null; } // reaction names from dive 3 (V7)
   if (w.events.challenge) { w.hud = { since: w.t, kind: w.events.challenge.status }; w.events.challenge = null; }
   const raw = shake && shakeOffset(shake, now, shakeRng), k = shakeScale(settings);
   const off = raw && k > 0 ? { x: raw.x * k, y: raw.y * k } : null; // the shake setting scales every shake; the rng is drawn either way
@@ -740,7 +849,10 @@ function startLoop() {
   last = performance.now();
   const tick = (now) => {
     if (perfFrame(perf, now - last) && !reduceFx) { reduceFx = true; applySettings(); } // a struggling machine sheds effects (this session only)
-    frame(pauseTick(now) ? Math.min(0.05, (now - last) / 1000) : 0);
+    const dt = pauseTick(now) ? Math.min(0.05, (now - last) / 1000) : 0;
+    if (watching) watchTick(dt);
+    frame(dt);
+    watching?.clip?.rec.frame(); // the clip copies the frame just drawn (V4)
     last = now;
     requestAnimationFrame(tick);
   };
@@ -755,6 +867,95 @@ function practiceTag() { // also on a board "practice" answer (diveAsked)
   document.body.appendChild(tag);
 }
 if (practice) practiceTag();
+// ---- watching a run (viral loop V3) ----
+// The run plays in the real renderer at its logged pace (1x, 2x or 4x), held by the same hit-stops as a live fight. Each pick stops it
+// for a card showing the three offers and the one taken; the end card compares it with your own dive that day and hands you the next one.
+let watching = null;
+const WATCH_SPEEDS = [1, 2, 4];
+const today = boardDayKey(new Date());
+function watchNote(note) {
+  document.getElementById("dl-loader")?.remove();
+  showWatchNote(document.body, note, { onGo: toLab });
+}
+async function bootWatch() {
+  let got = null;
+  if (watch === "mine") {
+    try { const s = JSON.parse(localStorage.getItem(LAST_LOG_KEY)); if (s?.b64) { const log = await unpack(s.b64); got = { meta: { username: "your dive", day: log.key, simVersion: log.simVersion, runId: storage.getAttempt(log.key)?.result?.runId }, log }; } } catch { got = null; }
+  } else if (BOARD_URL) got = await loadReplay(BOARD_URL, watch);
+  if (!got) return watchNote({ title: "RUN NOT FOUND", text: "This run has gone from the lab's tapes: they keep a week.", cta: "DIVE TODAY" });
+  const can = watchable(got.meta, { today, filedToday: !!storage.getAttempt(today)?.result });
+  if (can === "after-dive") {
+    try { localStorage.setItem(PENDING_WATCH_KEY, watch); } catch { /* the note still says what to do */ }
+    return watchNote({ title: "DIVE FIRST", text: `${got.meta.username}'s run is today's. It opens after your own dive.`, cta: "DIVE" });
+  }
+  if (can === "old-sim") return watchNote({ title: "AN OLDER LAB BUILD", text: `${got.meta.username} dived this on an older build of the lab, so it can't play back.`, cta: "DIVE TODAY" });
+  try { if (localStorage.getItem(PENDING_WATCH_KEY) === watch) localStorage.removeItem(PENDING_WATCH_KEY); } catch { /* fine */ }
+  watching = { got, meta: got.meta, speed: 0 };
+  playWatch();
+  watching.bar = showWatchBar(document.body, { name: got.meta.username, dive: String(diveNumber(got.log.key)).padStart(3, "0") }, {
+    onSpeed: () => { watching.speed = (watching.speed + 1) % WATCH_SPEEDS.length; watching.bar.setSpeed(WATCH_SPEEDS[watching.speed]); },
+    onSkip: () => { if (watching.ended) return; watching.card?.destroy(); watching.card = null; watching.r.seek(Infinity); endWatch(); },
+    onExit: toLab,
+  });
+  startLoop();
+}
+function playWatch() { // from the top, on the log already loaded ("watch again" doesn't fetch or reload)
+  watching.end?.destroy();
+  watching.card?.destroy();
+  Object.assign(watching, { r: createReplayer(watching.got.log), card: null, ended: false, end: null });
+  game = watching.r.game;
+}
+function watchTick(dt) {
+  if (!assetsReady || watching.card || watching.ended || dt <= 0 || performance.now() / 1000 < freeze.until) return; // the first pick shows once the loader goes
+  const clip = watching.clip;
+  const k = clip ? 1 : WATCH_SPEEDS[watching.speed], out = watching.r.advance(dt * k);
+  if (clip) { // a clip plays at 1x, takes picks without a card (they'd be off the video), and stops at the moment's end
+    clip.badge.set(clip.until - watching.r.clock);
+    if (out?.action) watching.r.act();
+    if (out?.done || watching.r.clock >= clip.until) finishClip();
+    return;
+  }
+  if (out?.done) return endWatch();
+  if (!out?.action) return;
+  const m = pickCard(out.action, out.arg, game);
+  if (!m) return watching.r.act();
+  const card = watching.card = showPickCard(document.body, m);
+  setTimeout(() => { if (watching.card !== card) return; card.destroy(); watching.card = null; watching.r.act(); }, (m.offers.length ? 1700 : 1100) / k);
+}
+function endWatch() {
+  if (watching.ended) return;
+  watching.ended = true;
+  const mine = watch === "mine" ? null : storage.getAttempt(watching.meta.day)?.result ?? null;
+  watching.result = game.result;
+  watching.end = showWatchEnd(document.body, endModel(watching.meta, game.result, mine, { today }), { onTurn: toLab, onExit: toLab, onAgain: playWatch, onClip: clipMime() ? makeClip : undefined });
+}
+// The clip (V4): the run's best moment (clip.js bestMoment), replayed at 1x from 7 s before it and recorded with a title band.
+function makeClip() {
+  const { got, meta, result } = watching, m = bestMoment(got.log);
+  playWatch();
+  watching.r.skipTo(m.from);
+  watching.bar.hide(true);
+  const host = local ? "daily-lab.pages.dev" : location.host;
+  const lines = clipLines(meta, result, diveNumber(got.log.key), host);
+  watching.clip = { until: m.to, lines, badge: showClipBadge(document.body), rec: startClipRecorder(cv, { lines, kicker: momentLabel(m.kind) }) };
+}
+async function finishClip() {
+  const clip = watching.clip;
+  watching.clip = null;
+  watching.ended = true; // holds the replay still while the video is made
+  clip.badge.destroy();
+  const blob = await clip.rec.stop();
+  const file = new File([blob], `daily-lab-dive-${String(diveNumber(watching.got.log.key)).padStart(3, "0")}.${clip.rec.ext}`, { type: blob.type });
+  const ready = showClipReady(document.body, { file, text: withLink(`${clip.lines.top} · ${clip.lines.name} ${clip.lines.line}`, location, watching.meta.runId) }, {
+    onClose: () => { ready.destroy(); watching.bar.hide(false); watching.r.skipTo(Infinity); watching.ended = false; endWatch(); },
+    onSent: () => counter?.count("share", "clip"),
+  });
+}
+function syncWatch() { // no lab screens while watching: the canvas is the screen; the loader goes once the art is in
+  readInput.enabled = false;
+  if (assetsReady) document.getElementById("dl-loader")?.remove();
+}
+if (watch) bootWatch();
 // ---- the orientation tank ----
 let tut = null, notes = null;
 function finishTutorial() { lab.saveProfile({ ...lab.getProfile(), coached: true }); goCut(`${location.pathname}${sim ? "?sim" : ""}`); }

@@ -11,7 +11,7 @@
 // linearly from SHOP_FIRST to SHOP_LAST, so later reels favour rarer augments. Task 14 may tune these.
 //   reel 1 (first):  common 6, rare 3,   prismatic 1,   mythic 0.3
 //   reel last:       common 2, rare 4,   prismatic 3,   mythic 1.5
-import { TIERS, getAugment } from "./augments.js";
+import { AUGMENTS, TIERS, getAugment } from "./augments.js";
 import { counterIds, offerable } from "./offers.js";
 import { rngFor, pick } from "./rng.js";
 import { FINAL_TIER, pickType } from "./waves.js";
@@ -60,8 +60,19 @@ export function reelTiers(key) {
   return out;
 }
 
+// Featured items of the day (S7; Slay the Spire's daily modifiers, Balatro's challenge decks): one common, one rare and one
+// prismatic, each with no prerequisite, weighted up in every offer and one guaranteed in reel 1. Every other item stays possible.
+// The rare one names the day ("Barnacle Orbit day"). Order: [common, rare, prismatic].
+export const FEATURED_TIERS = ["common", "rare", "prismatic"];
+export function featuredItems(key) {
+  const rng = rngFor(key, "featured");
+  return FEATURED_TIERS.map((tier) => pick(rng, AUGMENTS.filter((a) => a.tier === tier && !a.retired && !a.requires).map((a) => a.id)));
+}
+export const featuredOf = (day) => day.featured ?? featuredItems(day.key ?? day.seedKey);
+export const dayName = (day) => `${getAugment(featuredOf(day)[1]).name} day`;
+
 export function buildDay(key) {
-  return { key, seedKey: key, draft: buildDraft(key), reelTiers: reelTiers(key) };
+  return { key, seedKey: key, draft: buildDraft(key), reelTiers: reelTiers(key), featured: featuredItems(key) };
 }
 
 const FIRST_DIVE = Date.UTC(2026, 9, 27);

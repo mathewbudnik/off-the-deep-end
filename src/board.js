@@ -96,22 +96,33 @@ export function createBoardClient({ base, fetch, store }) {
   }
 
   return {
-    account: () => (acct ? { id: acct.id, username: acct.username } : null),
+    account: () => (acct ? { id: acct.id, username: acct.username, ...(acct.given ? { given: true } : {}) } : null),
 
-    async claim(username) {
+    // given: a name the game picked for a guest (Subject_1234, viral loop V1), which rename() may change once.
+    async claim(username, { given = false } = {}) {
       let secret;
       try {
         const bytes = new Uint8Array(32);
         crypto.getRandomValues(bytes);
         secret = hex(bytes);
       } catch { return { error: "failed" }; }
-      const r = await call("POST", "/accounts", { username, secret }, false);
+      const r = await call("POST", "/accounts", given ? { username, secret, given: true } : { username, secret }, false);
       if (!r) return { error: "offline" };
       if (r.status === 201 && r.data?.id) {
-        acct = { id: r.data.id, username: r.data.username, secret };
+        acct = { id: r.data.id, username: r.data.username, secret, ...(given ? { given: true } : {}) };
         save(ACCOUNT_KEY, acct);
         return { ok: true };
       }
+      return { error: r.data?.error ?? "failed" };
+    },
+
+    // Swaps a given name for a chosen one (POST /me/name): { ok } | { error: "taken" | "invalid" | "named" | "offline" | "failed" }.
+    async rename(username) {
+      if (!acct) return { error: "failed" };
+      const r = await call("POST", "/me/name", { username }, true);
+      if (!r) return { error: "offline" };
+      if (r.status === 200 && r.data?.username) { acct = { ...acct, username: r.data.username }; delete acct.given; save(ACCOUNT_KEY, acct); return { ok: true }; }
+      if (r.data?.error === "named") { delete acct.given; save(ACCOUNT_KEY, acct); } // already chosen elsewhere: stop offering it
       return { error: r.data?.error ?? "failed" };
     },
 
@@ -180,5 +191,25 @@ export function createBoardClient({ base, fetch, store }) {
       const r = await call("GET", `/players?q=${encodeURIComponent(q)}`, null, false);
       return r && r.status === 200 ? r.data : null;
     },
+    // Friend labs (viral loop V5, server/src/labs.js). makeLab / joinLab -> { lab: { code, owner, members } } | { error }:
+    // "not_found" | "full" | "too_many" | "offline" | "failed" ("failed" too with no account). leaveLab -> true | false.
+    async makeLab() { return labAnswer(acct ? await call("POST", "/labs", null, true) : undefined, 201); },
+    async joinLab(code) { return labAnswer(acct ? await call("POST", `/labs/${encodeURIComponent(code)}/join`, null, true) : undefined, 200); },
+    async leaveLab(code) { return !!acct && (await call("POST", `/labs/${encodeURIComponent(code)}/leave`, null, true))?.status === 200; },
+    async myLabs() {
+      if (!acct) return [];
+      const r = await call("GET", "/me/labs", null, true);
+      return r && r.status === 200 && Array.isArray(r.data) ? r.data : null;
+    },
+    async labBoard(code, day) {
+      const r = await call("GET", `/labs/${encodeURIComponent(code)}/days/${encodeURIComponent(day)}/board`, null, false);
+      return r && r.status === 200 ? r.data : r?.status === 404 ? { gone: true } : null;
+    },
   };
+  function labAnswer(r, ok) {
+    if (r === undefined) return { error: "failed" };
+    if (!r) return { error: "offline" };
+    if (r.status === ok && r.data?.code) return { lab: r.data };
+    return { error: ["not_found", "full", "too_many"].includes(r.data?.error) ? r.data.error : "failed" };
+  }
 }

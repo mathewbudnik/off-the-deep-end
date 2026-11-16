@@ -13,12 +13,19 @@ const LABELS = { items: "Items", reactions: "Reactions", status: "Burns and toxi
 const ENEMY_NAMES = { swarmer: "SWARMER", runner: "RUNNER", lunger: "LUNGER", marked: "MARKED TARGET", spitter: "SPITTER", eel: "EEL", puffer: "PUFFER" };
 const BOSS_SPRITES = { sentinel: "warden", hive_mother: "amalgam", prism_core: "lens", dread_maw: "dread_maw", pyroclast: "pyroclast", vector: "vector", rime_stalker: "rime_stalker" };
 
-export const createTally = () => ({ damage: Object.fromEntries(BUCKETS.map((b) => [b, 0])), killer: null });
+export const createTally = () => ({ damage: Object.fromEntries(BUCKETS.map((b) => [b, 0])), killer: null, kills: {}, events: {} }); // kills: type -> count, for the Bestiary; events: type -> { seen, won, best } for the Archive (2.3)
 
 export const bucketOf = (ev) => (ev.gun ? "weapon" : ev.source === "reaction" ? "reactions" : ev.source === "status" ? "status" : ev.source === "pod" || ev.source === "event" ? "lab" : "items");
 
 export function tallyFrame(t, world) {
   for (const ev of world.events?.damage ?? []) if (ev.amount > 0) t.damage[bucketOf(ev)] += ev.amount;
+  for (const k of world.events?.kills ?? []) if (k.type) t.kills[k.type] = (t.kills[k.type] ?? 0) + 1;
+  const ch = world.events?.challenge; // a floor event ends: seen, and won with the deepest floor it was won on
+  if (ch && (ch.status === "won" || ch.status === "failed")) {
+    const e = (t.events[ch.type] ??= { seen: 0, won: 0, best: 0 });
+    e.seen++;
+    if (ch.status === "won") { e.won++; e.best = Math.max(e.best, world.tier); }
+  }
   const hurt = world.events?.hurt;
   if (!hurt?.length) return;
   const at = hurt[hurt.length - 1];
@@ -45,5 +52,5 @@ export function killerOf(t, bossId) {
   if (k.type === "boss") return { boss: true, name: null, sprite: `mutants/boss_${BOSS_SPRITES[bossId] ?? "warden"}_idle.png`, depth: k.depth };
   const base = ENEMY_NAMES[k.type] ?? k.type.toUpperCase();
   const name = k.specimen ? `${k.specimen.toUpperCase()} SPECIMEN` : k.elite ? `ELITE ${base}` : base;
-  return { name, sprite: `mutants/${k.type === "marked" ? "marked_target" : k.type}_idle.png`, depth: k.depth };
+  return { name, type: k.type, sprite: `mutants/${k.type === "marked" ? "marked_target" : k.type}_idle.png`, depth: k.depth }; // type: the autopsy's lesson (S8)
 }

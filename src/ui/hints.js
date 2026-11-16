@@ -4,11 +4,12 @@
 // clear() drops the current and queued toasts (main.js calls it when the fight hands off to a menu).
 import { CHALLENGE_TYPES } from "../challenges.js";
 import { TEXT_FONT } from "../render/type.js";
+import { createCallouts } from "./callouts.js";
 
 export const HINT_SECONDS = 2.5;
 export const HINT_STALE_SECONDS = 3;
 export const HINTS = {
-  pod: "Swim into a supply pod for a free pick",
+  pod: "Swim into a pod: its pick opens when the floor ends",
   boss: "Each boss layer is weak to one element",
   "event:holdZone": "Stay inside the ring until it fills",
   "event:noDash": "Dashing now fails the event",
@@ -58,44 +59,24 @@ export function fightHints(world) {
 }
 for (const t of CHALLENGE_TYPES) if (!HINTS["event:" + t]) throw new Error("missing hint for " + t);
 
-// z-index 0 keeps the toast under the .dl overlays (z-index 1 in lab.js): it never covers a pick screen's cards.
-const STYLE = `position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:92%;box-sizing:border-box;padding:6px 10px;
+// z-index 0 keeps the toast under the .dl overlays (z-index 1 in lab.js): it never covers a pick screen's cards. It sits 36px up, clear of the
+// PRACTICE · UNRANKED tag (main.js practiceTag: 10px up, ~21px tall), so the two never overlap (viral loop V8).
+export const TOAST_BOTTOM = 36;
+const STYLE = `position:absolute;left:50%;bottom:calc(${TOAST_BOTTOM}px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:92%;box-sizing:border-box;padding:6px 10px;
   font:400 17px/1.15 ${TEXT_FONT};font-variant-ligatures:none;color:#e8f4f0;background:rgba(10,24,32,.85);border:2px solid #0a1820;text-align:center;pointer-events:none;z-index:0`;
 
-// hold(): while true (a boss attack is on), the next toast waits; poke() (each frame) shows it once the hold ends.
-export function createHintQueue(root, storage, hold = () => false) {
-  const pending = [];
-  let current = null, el = null, timer = null, dead = false;
-
-  function next() {
-    while (pending.length && Date.now() - pending[0].at > HINT_STALE_SECONDS * 1000) pending.shift();
-    if (dead || current || !pending.length || hold()) return;
-    current = pending.shift().kind;
-    storage.markHint(current);
-    el = (root.ownerDocument ?? document).createElement("div");
-    el.className = "dl-hint";
-    el.style.cssText = STYLE;
-    el.textContent = HINTS[current];
-    root.appendChild(el);
-    timer = setTimeout(() => { el.remove(); el = null; current = null; timer = null; next(); }, HINT_SECONDS * 1000);
-  }
-
+// The toast is one client of the fight's callout channel (callouts.js, viral loop V8): it waits behind a banner and behind the canvas's beats.
+// hold(): while true, the next toast waits; poke() (each frame) shows it once the hold ends. channel: a shared createCallouts (main.js
+// shares one with the banners); without one the queue makes its own on hold.
+export function createHintQueue(root, storage, hold = () => false, channel = createCallouts(root, { hold })) {
+  let dead = false;
   return {
     push(kind) {
-      if (dead || !HINTS[kind] || kind === current || pending.some((p) => p.kind === kind) || storage.hintSeen(kind)) return;
-      pending.push({ kind, at: Date.now() });
-      next();
+      if (dead || !HINTS[kind] || storage.hintSeen(kind)) return;
+      channel.push({ key: "hint:" + kind, text: HINTS[kind], className: "dl-hint", style: STYLE, seconds: HINT_SECONDS, stale: HINT_STALE_SECONDS, onShow: () => storage.markHint(kind) });
     },
-    poke: () => next(),
-    clear() {
-      pending.length = 0;
-      if (timer) clearTimeout(timer);
-      if (el) el.remove();
-      el = null; current = null; timer = null;
-    },
-    destroy() {
-      dead = true;
-      this.clear();
-    },
+    poke: () => channel.poke(),
+    clear: () => channel.clear(),
+    destroy() { dead = true; channel.clear(); },
   };
 }

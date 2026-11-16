@@ -6,6 +6,7 @@ import { handle } from '../../server/src/index.js';
 import { decodeLog, encodeLog } from '../../src/runlog.js';
 import { AUGMENTS } from '../../src/augments.js';
 import { gzip } from '../../server/src/chunks.js';
+import { REPLAY_DAYS } from '../../server/src/admin.js';
 
 const SECRET = 'ab'.repeat(32);
 const TOKEN = 'admin-token-' + 'x'.repeat(20);
@@ -120,22 +121,23 @@ test('top lists counted runs in board order with their chunks as base64 in seq o
   assert.equal((await get(e, `/admin/days/${DAY}/top?n=0`, ADMIN)).status, 400);
 });
 
-test('close deletes the chunks of every run outside the top 200, keeping the top ones', async () => {
+// Viral loop V3: players watch runs, so close keeps the day's chunks (rejected runs lose theirs) and drops those a week old.
+test('close drops rejected chunks and those REPLAY_DAYS old, keeping the rest of the week watchable', async () => {
   const e = env();
-  const seed = (id, tier, status = 'passed') => e.DB.prepare('INSERT INTO runs (id, account_id, day, status, tier, killed, tiebreak, time_alive) VALUES (?, ?, ?, ?, ?, 0, ?, ?)')
-    .bind(id, 'acc-' + id, DAY, status, tier, 10, 10).run();
+  const seed = (id, day, status = 'passed') => e.DB.prepare('INSERT INTO runs (id, account_id, day, status, tier, killed, tiebreak, time_alive) VALUES (?, ?, ?, ?, 3, 0, 10, 10)')
+    .bind(id, 'acc-' + id, day, status).run();
   const put = async (id) => e.DB.prepare('INSERT INTO run_chunks (run_id, seq, data) VALUES (?, 0, ?)').bind(id, await gzip(new Uint8Array([1, 2]))).run();
-  for (let i = 0; i < 205; i++) { await seed('r' + String(i).padStart(3, '0'), 300 - i); await put('r' + String(i).padStart(3, '0')); }
-  await seed('cheat', 999, 'rejected'); await put('cheat');
-  await e.DB.prepare("INSERT INTO runs (id, account_id, day, status, tier) VALUES ('other', 'x', '2026-11-04', 'passed', 1)").run();
-  await put('other');
+  const back = (n) => new Date(Date.parse(DAY + 'T00:00:00Z') - n * 86400000).toISOString().slice(0, 10);
+  for (let i = 0; i < 205; i++) { await seed('r' + i, DAY); await put('r' + i); }
+  await seed('cheat', DAY, 'rejected'); await put('cheat');
+  await seed('week', back(6), 'verified'); await put('week');
+  await seed('old', back(7), 'verified'); await put('old');
   assert.equal((await post(e, `/admin/days/${DAY}/close`, ADMIN, {})).status, 200);
-  assert.equal(await chunkCount(e, 'r000'), 1);
-  assert.equal(await chunkCount(e, 'r199'), 1);
-  assert.equal(await chunkCount(e, 'r200'), 0);
-  assert.equal(await chunkCount(e, 'r204'), 0);
-  assert.equal(await chunkCount(e, 'cheat'), 0, 'rejected runs are outside the top');
-  assert.equal(await chunkCount(e, 'other'), 1, 'another day is untouched');
+  assert.equal(await chunkCount(e, 'r0'), 1);
+  assert.equal(await chunkCount(e, 'r204'), 1, 'past the top 200 still watchable');
+  assert.equal(await chunkCount(e, 'cheat'), 0, 'a rejected run is not');
+  assert.equal(await chunkCount(e, 'week'), 1, '6 days back: still watchable');
+  assert.equal(await chunkCount(e, 'old'), 0, `${REPLAY_DAYS} days back: dropped`);
   assert.equal((await (await get(e, `/admin/days/${DAY}/top?n=500`, ADMIN)).json()).length, 200, 'n caps at 200');
 });
 
@@ -154,9 +156,9 @@ test('verify and reject are manual rulings on a review run: verified or rejected
   assert.deepEqual(await (await post(e, `/admin/runs/${runId}/verdict`, ADMIN, { verdict: 'verify', detail: 'y' })).json(), { status: 'rejected' }, 'rejected stays rejected');
 });
 
-test('a verdict that marks a run verified or rejected deletes its chunks; review keeps them', async () => {
-  const cases = [[{ verdict: 'verified' }, {}, 0], [{ verdict: 'mismatch', detail: 'd' }, {}, 2], [{ verdict: 'mismatch', detail: 'd' }, { REPLAY_PROVEN: 'true' }, 0],
-    [{ verdict: 'verify', detail: 'd' }, {}, 0], [{ verdict: 'reject', detail: 'd' }, {}, 0]];
+test('a verdict that rejects a run deletes its chunks; verified and review runs keep them (players watch them, V3)', async () => {
+  const cases = [[{ verdict: 'verified' }, {}, 2], [{ verdict: 'mismatch', detail: 'd' }, {}, 2], [{ verdict: 'mismatch', detail: 'd' }, { REPLAY_PROVEN: 'true' }, 0],
+    [{ verdict: 'verify', detail: 'd' }, {}, 2], [{ verdict: 'reject', detail: 'd' }, {}, 0]];
   for (const [body, over, left] of cases) {
     const e = env(over); const { runId } = await finished(e, 'Mat');
     const other = await finished(e, 'Other');
@@ -165,4 +167,24 @@ test('a verdict that marks a run verified or rejected deletes its chunks; review
     assert.equal(await chunkCount(e, runId), left, JSON.stringify([body, over]));
     assert.equal(await chunkCount(e, other.runId), 2, 'other runs keep theirs');
   }
+});
+
+// Viral loop V3: GET /runs/:id/replay is public: a counted run's name, outcome and gzipped chunks in seq order; a rejected or unknown run is 404.
+test('replay serves a counted run with its chunks in seq order; rejected, unknown and chunkless runs are 404', async () => {
+  const { gunzip } = await import('../../server/src/chunks.js');
+  const e = env(); const r = await finished(e, 'Mat');
+  const res = await get(e, `/runs/${r.runId}/replay`);
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.deepEqual([body.runId, body.day, body.username, body.simVersion, body.status, body.finished, body.tier >= 3, body.killed], [r.runId, DAY, 'Mat', 'abc123def456', 'passed', true, true, false]);
+  const logs = await Promise.all(body.chunks.map(async (c) => decodeLog(await gunzip(fromB64(c)))));
+  assert.deepEqual(logs.map((l) => l.entries.length), [3, 2]);
+  assert.equal((await get(e, '/runs/nope/replay')).status, 404);
+  await post(e, `/admin/runs/${r.runId}/verdict`, ADMIN, { verdict: 'verified' });
+  assert.equal((await get(e, `/runs/${r.runId}/replay`)).status, 200, 'verified: still watchable');
+  const bad = await finished(e, 'Cheat');
+  await post(e, `/admin/runs/${bad.runId}/verdict`, ADMIN, { verdict: 'reject', detail: 'x' });
+  assert.equal((await get(e, `/runs/${bad.runId}/replay`)).status, 404);
+  const open = await started(e, 'Open');
+  assert.equal((await get(e, `/runs/${open.runId}/replay`)).status, 404, 'a run still being dived is not served');
 });

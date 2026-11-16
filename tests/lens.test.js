@@ -4,7 +4,7 @@
 // death. Layer breaks reset it; other strains never do this.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, startTier, update, handleLayerBreaks } from "../src/world.js";
+import { createWorld, startTier, update, handleLayerBreaks, BOSS_HIT_EXTRA } from "../src/world.js";
 import { bossForDay } from "../src/bosses.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
@@ -191,7 +191,7 @@ test("overload: once on layer 3 under a quarter of its hp; only a crystal's shad
     const hp = w.player.hp;
     for (let i = 0; i < (LENS.overloadTell + 0.1) / DT; i++) { pin(w, spot.x, spot.y); b.hp = b.maxHp * 0.2; update(w, DT, idle); }
     assert.equal(inShadow(b, spot, [c]), hide);
-    assert.equal(hp - w.player.hp, hide ? 0 : LENS.overloadHearts);
+    assert.equal(hp - w.player.hp, hide ? 0 : LENS.overloadHearts + BOSS_HIT_EXTRA[2]); // a later layer's hit costs its extra heart
     assert.equal(b.lens.overloadDone, true);
   }
 });

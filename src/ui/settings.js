@@ -75,7 +75,7 @@ export function showSettings(root, settings, { onChange, onClose, onCredits } = 
   const wrap = el("div", "st-wrap");
   wrap.setAttribute("role", "dialog");
   wrap.setAttribute("aria-label", "Settings");
-  const sheet = el("div", "st-sheet");
+  const sheet = el("div", "st-sheet dl-scroll");
   sheet.append(el("div", "st-lbl", "Station 4 · form 07 · maintenance"), el("div", "st-head", "SUBJECT PREFERENCES"));
   for (const r of settingsRows(settings)) {
     const row = el("div", "st-row");

@@ -69,10 +69,16 @@ const SHEETS_WITH_SLOTS = new Set([
   "hero/hero_s0_dash", "hero/hero_s0_flinch", "hero/hero_s0_idle", "hero/hero_s0_sheet_4f", "hero/hero_s0_walk"
 ]);
 
+// The art's cache key: one per deployed commit (the /__build stamp tools/stage_pages.mjs writes), so a returning phone
+// revalidates its 570 sheets instead of downloading 5 MB again on every visit. No stamp: plain URLs, left to the host's
+// own revalidation. The local server sends no-store, so art edited on disk is always fresh there.
+export const bustFor = (build) => (/^[0-9a-f]{4,40}$/i.test(build?.hash ?? "") ? `?v=${build.hash}` : "");
+const buildStamp = () => fetch("__build", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+
 export async function loadAssets(base = "assets/") {
   try {
-    const bust = (typeof window !== "undefined") ? `?v=${Date.now()}` : "";
-    const res = await fetch(base + "manifest.json" + bust);
+    const bust = typeof window !== "undefined" ? bustFor(await buildStamp()) : "";
+    const res = await fetch(base + "manifest.json" + bust, bust ? undefined : { cache: "no-cache" });
     if (!res.ok) return;
     const manifest = parseManifest(await res.json());
     assetBase = base; assetBust = bust;

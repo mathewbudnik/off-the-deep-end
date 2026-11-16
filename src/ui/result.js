@@ -75,13 +75,27 @@ function solvedText(result) {
   return lines.join("\n");
 }
 
+// The dare (viral loop V2; Wordle's grid invites a reply, Spelunky's daily a comparison): how it ended, never what killed you by name when
+// that names today's strain, then one question back at the reader. Old results without a killer still read.
+const ENEMY_WORDS = { swarmer: "a swarmer", runner: "a runner", lunger: "a lunger", marked: "the marked one", spitter: "a spitter", eel: "an eel", puffer: "a puffer" };
+// A death shows no time: depth is its score (the board ranks a death by depth).
+export function endLine(result) {
+  if (result.endedBy?.boss) return `the boss took me on layer ${Math.min(3, (result.layersBroken ?? 0) + 1)} of 3`;
+  const who = ENEMY_WORDS[result.endedBy?.type];
+  return who ? `killed by ${who} on deck ${result.tierReached}` : "terminated";
+}
+export function dareLine(result) {
+  if (result.cleared) return result.endless ? `go deeper than +${Math.max(0, result.endless.tier - FINAL_TIER)}?` : `beat ${formatTime(result.clearTime ?? 0)}?`;
+  return result.tierReached >= FINAL_TIER ? "can you break it?" : "can you get deeper?";
+}
+
 // result = { key, build: id[], tierReached, cleared, clearTime?, endless?: { tier, bosses }, reactions?: string[], path?: pickLog, dive?: number, stats? }
 export function shareText(result) {
   const a = result.anomaly;
   const line = a ? `\nAnomaly class ${["I", "II", "III", "IV", "V"][a.cls - 1]} · 1 in ${a.oneIn.toLocaleString("en-US")}` : "";
-  if (result.cleared) return solvedText(result) + line;
+  if (result.cleared) return solvedText(result) + line + "\n" + dareLine(result);
   const n = result.build.length;
-  return `DAILY LAB #${result.dive ?? result.key} · LAB DEPTH ${labDepth(result)}\n${floorBar(result.tierReached)}  terminated${result.cracked ? "\n" + crackLine(result.cracked) : ""}\nBuild: ${n ? `${n} item${n === 1 ? "" : "s"}` : "no items"}${line}`;
+  return `DAILY LAB #${result.dive ?? result.key} · LAB DEPTH ${labDepth(result)}\n${floorBar(result.tierReached)}  ${endLine(result)}${result.cracked ? "\n" + crackLine(result.cracked) : ""}\nBuild: ${n ? `${n} item${n === 1 ? "" : "s"}` : "no items"}${line}\n${dareLine(result)}`;
 }
 
 // Each boss layer with the drafted elements that beat it (empty: the layer resisted the whole build).
@@ -90,8 +104,18 @@ export function layerVerdicts(result) {
   return BOSS_LAYERS[bossForDay(result.key)].map((layer) => ({ layer: cap(layer), by: [...counts].filter((el) => calculateDamage(el, layer, 1).isStrong).map(cap) }));
 }
 
+// A shared file ends with the page it came from, so whoever reads it can dive the same day (Wordle's grid travelled with
+// its link). Only a deployed https page has one: a local server or a test has none, and the text goes out as it is.
+// A ranked run's link carries its id (viral loop V3: ?r= opens that run's replay once the reader has dived the day).
+export function withLink(text, loc = globalThis.location, runId = null) {
+  const local = !loc || loc.protocol !== "https:" || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(loc.hostname) || /\.(localhost|test)$/.test(loc.hostname);
+  return local ? text : `${text}\n${loc.origin}${loc.pathname}${runId ? `?r=${encodeURIComponent(runId)}` : ""}`;
+}
+
 // Returns "shared" | "copied" | "cancelled" | "failed". Native share first, then clipboard, then execCommand.
-export async function defaultShare(text) {
+export const defaultShare = (plain, runId = null) => shareOut(withLink(plain, globalThis.location, runId));
+// The same, for text that already carries its link (a lab invite, ui/lab-board.js).
+export async function shareOut(text) {
   if (navigator.share) {
     try {
       await navigator.share({ text });
@@ -135,8 +159,20 @@ const SIGNOFF_CLEAR = [
   "that's the one. stay where you are.",
 ];
 
-// opts: { subject, discoveries, table?, metBoss? } (metBoss: any saved run has reached the final tier). Old saved results (no layersBroken / reactionIds / stats) still read.
-export function reportModel(result, { subject, table = null, metBoss = false } = {}) {
+// One thing per death (S8; Dead Cells names the killer, Hades says one line after each death): a newcomer killed on floors 2-5
+// has no layer lesson in the margin, so the margin teaches the one move that beats what killed them. Dr. V's hand: lowercase, no "tip".
+export const DEATH_LESSONS = {
+  swarmer: "packs come straight on. swim round the edge, not through the middle.",
+  runner: "runners nick and run. keep moving and they miss.",
+  lunger: "a lunger glows before it throws itself. step sideways, not back.",
+  marked: "the marked one bites when cornered. give it room.",
+  spitter: "spitters glow before they spit. move when they light up.",
+  eel: "an eel fires down the line it locked. step off the line.",
+  puffer: "a puffer bursts in a ring. be elsewhere when it swells.",
+};
+
+// opts: { subject, discoveries, table?, metBoss?, killer? } (killer: postmortem's killerOf, for the death lesson) (metBoss: any saved run has reached the final tier). Old saved results (no layersBroken / reactionIds / stats) still read.
+export function reportModel(result, { subject, table = null, metBoss = false, killer = null, anomaly: showAnomaly = true, reactions: showReactions = true } = {}) { // viral loop V7: the class waits for a first clear, reaction names for dive 3
   const st = result.stats ?? {};
   const [, m, d] = result.key.split("-");
   const layers = BOSS_LAYERS[bossForDay(result.key)];
@@ -153,7 +189,7 @@ export function reportModel(result, { subject, table = null, metBoss = false } =
     : verdicts[broken].by.length ? `the ${at} held` : `needed ${need.toLowerCase()} for the ${at}`;
   const layersOnSheet = metBoss || result.tierReached >= FINAL_TIER || !!result.cleared;
   const layerLesson = !layersOnSheet && !result.cleared && result.tierReached >= 2; // a newcomer's sheet has no layer lesson: it sits with the layers in the full file
-  const margin = layerLesson ? "" : lesson;
+  const margin = layerLesson ? (!killer?.boss && DEATH_LESSONS[killer?.type]) || "" : lesson;
   const ids = result.reactionIds ?? REACTIONS.filter((r) => (result.reactions ?? []).includes(r.name)).map((r) => r.id);
   const lines = result.cleared ? SIGNOFF_CLEAR : SIGNOFF_LOSS;
   return {
@@ -175,8 +211,8 @@ export function reportModel(result, { subject, table = null, metBoss = false } =
     fileLesson: layerLesson ? lesson : "",
     mutations: [...result.build],
     levels: st.levels ?? {},
-    reactions: ids.map((id) => ({ name: (REACTIONS.find((r) => r.id === id)?.name ?? id).toUpperCase(), newToScience: table ? foundByPct(id, table) < NEW_TO_SCIENCE_PCT : false })),
-    anomaly: result.anomaly ? { name: result.anomaly.name.toUpperCase(), cls: ROMAN[result.anomaly.cls - 1], oneIn: result.anomaly.oneIn } : null,
+    reactions: !showReactions ? [] : ids.map((id) => ({ name: (REACTIONS.find((r) => r.id === id)?.name ?? id).toUpperCase(), newToScience: table ? foundByPct(id, table) < NEW_TO_SCIENCE_PCT : false })),
+    anomaly: showAnomaly && result.anomaly ? { name: result.anomaly.name.toUpperCase(), cls: ROMAN[result.anomaly.cls - 1], oneIn: result.anomaly.oneIn } : null,
     signoff: `${lines[hash(result.key) % lines.length]} — Dr. V`,
   };
 }
@@ -270,8 +306,10 @@ function signature(strokes) {
 // opts: { subject, signature, discoveries, table, onShare, onBack, onReset, transmit = true, share = defaultShare, rankLine, onClaim }
 // rankLine: a promise of { text, top, guest } (ui/board.js resultRankLine) for the daily board's line; absent with the board off.
 // The line is re-read once after recheckMs (r.recheck), so a verdict that arrives late still shows.
+// onPractice(): a practice dive straight from the debrief (a bordered line under the countdown).
 // onBoard(): the daily board's page (polish P3): a BOARD button by TRANSMIT, and the placing line opens it too.
 // onClaim(done): a guest's "Claim a name" button; the caller opens the claim sheet and calls done() after a successful claim.
+// onName(done): the same for a given name (viral loop V1): "pick your name" renames it once.
 // The line that closes the file (cycle 8; Wordle's result card shows the streak and the time to the next puzzle). UI clock only.
 // The Clearance receipt (career design §5) from storage.awardDive's answer, or null without one (practice).
 // rows: lines that paid, plus DEPTH REACHED always. notes: a new rank title, each feat first met and each suit issued on this dive. bar: the level the dive ends in, filled from..to (0..1); a level-up fills from empty.
@@ -304,9 +342,9 @@ export const nextLine = (days, ms) => `streak ${days} day${days === 1 ? "" : "s"
 
 // streakDays: the daily streak including today, or null (practice, the come-back-tomorrow view) for no line.
 // reveal: false shows the whole file at once (a returning view of a file already read).
-export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare, streakDays = null, reveal = true, career = null, rankLine = null, onClaim = null, onBoard = null, recheckMs = 3000, postmortem = null, metBoss = false } = {}) {
+export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare, streakDays = null, reveal = true, career = null, rankLine = null, onClaim = null, onName = null, onBoard = null, onPractice = null, onWatch = null, onWatchSent = null, recheckMs = 3000, postmortem = null, metBoss = false, anomaly = true, reactions = true } = {}) {
   ensureCss();
-  const m = reportModel(result, { subject, discoveries, table, metBoss });
+  const m = reportModel(result, { subject, discoveries, table, metBoss, killer: postmortem?.killer, anomaly, reactions });
   // Two pages in one scene (Mathew's mock-ups, 2026-11-11): the autopsy on the diagnostics terminal, then the debrief console with the buttons.
   const scene = createScene(root, { art: "ui/scenes/autopsy.png", label: "Autopsy report" });
   const sheet = el("div", "rp-sheet");
@@ -414,7 +452,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   }
 
   // The debrief console (the second page): the level bar, Vey's note, then the board line, the streak and the full file.
-  const console_ = el("div", "rp-screen", null, "left:42px;top:346px;width:314px;height:280px;padding:4px 6px;overflow-y:auto;scrollbar-width:none;font-size:18px;line-height:1.08");
+  const console_ = el("div", "rp-screen dl-scroll", null, "left:42px;top:346px;width:314px;height:280px;padding:4px 6px;overflow-y:auto;scrollbar-width:none;font-size:18px;line-height:1.08");
   if (clearanceBar) console_.appendChild(clearanceBar);
   console_.appendChild(el("div", "rp-vey", result.cleared ? DEBRIEF_NOTE.clear : DEBRIEF_NOTE.loss, `margin-top:10px;padding:6px 10px;border:2px solid ${CRT.line};border-style:none solid;font-size:20px;line-height:1.1;color:${CRT.text}`));
   const close = step("close", undefined, console_);
@@ -429,9 +467,9 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
       slot.appendChild(first);
       if (r.recheck) recheck = setTimeout(() => { if (alive) first.textContent = r.recheck(); }, recheckMs);
       if (r.top) slot.appendChild(el("div", "", r.top, `color:${CRT.dim}`));
-      if (r.guest && onClaim) {
-        const b = el("button", "rp-act", "Claim a name", `flex:none;height:44px;padding:0 12px;margin-top:4px;border:2px dashed ${CRT.dim};color:${CRT.text};font-family:VT323,monospace;font-size:18px`);
-        b.addEventListener("click", () => onClaim(() => b.remove()));
+      if ((r.guest && onClaim) || onName) { // a guest claims a name; a given name (Subject_1234, viral loop V1) is swapped once
+        const b = el("button", "rp-act", onName ? "pick your name" : "Claim a name", `flex:none;height:44px;padding:0 12px;margin-top:4px;border:2px dashed ${CRT.dim};color:${CRT.text};font-family:VT323,monospace;font-size:18px`);
+        b.addEventListener("click", () => (onName ?? onClaim)(() => b.remove()));
         slot.appendChild(b);
       }
     }).catch(() => {});
@@ -441,6 +479,21 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     const next = el("div", "rp-next", nextLine(streakDays, msUntilNextDay(new Date())), `margin-top:8px;font-size:18px;letter-spacing:.04em;color:${CRT.green}`);
     tick = setInterval(() => { next.textContent = nextLine(streakDays, msUntilNextDay(new Date())); }, 30000);
     close.appendChild(next);
+  }
+  if (onPractice) { // the daily is spent, the practice tank is not: one tap from the debrief (Spelunky 2 and Slay the Spire both leave a run open beside the daily)
+    // Viral loop V2: the daily's own seed again, unranked (Spelunky's daily leaves you itching to retry; here you can, once it counts for nothing).
+    const again = el("button", "rp-practice", result.practice ? "dive again \u203a" : "dive today again \u00b7 unranked \u203a", `display:block;width:100%;min-height:34px;margin-top:8px;padding:2px 6px;text-align:left;background:transparent;border:2px solid ${CRT.green};color:${CRT.green};font-family:VT323,monospace;font-size:19px;letter-spacing:.04em;cursor:pointer`);
+    again.setAttribute("aria-label", result.practice ? "Dive again, unranked" : "Dive today's run again. It does not count");
+    again.addEventListener("click", onPractice);
+    close.appendChild(again);
+  }
+  // Viral loop V3: watch your own dive back, and the run a friend sent you, which waited for this dive (Spelunky's daily: compare runs).
+  for (const [go, label, aria] of [[onWatchSent, "watch the run you were sent \u203a", "Watch the run you were sent"], [onWatch, "watch your dive \u203a", "Watch your dive back"]]) {
+    if (!go) continue;
+    const b = el("button", "rp-watch", label, `display:block;width:100%;min-height:34px;margin-top:8px;padding:2px 6px;text-align:left;background:transparent;border:2px solid ${CRT.violet};color:${CRT.violet};font-family:VT323,monospace;font-size:19px;letter-spacing:.04em;cursor:pointer`);
+    b.setAttribute("aria-label", aria);
+    b.addEventListener("click", go);
+    close.appendChild(b);
   }
 
   // The full file: everything for the expert, folded so a newcomer never has to read it (quality plan P10).
@@ -483,8 +536,8 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     const tx = el("button", "rp-socket", "TRANSMIT"); tx.key = "transmit";
     tx.setAttribute("aria-label", "Transmit the file (share)");
     bindTransmit(tx, async () => {
-      const text = shareText(result);
-      const outcome = await share(text);
+      const text = shareText(anomaly ? result : { ...result, anomaly: null }); // the class waits for a first clear here too (V7)
+      const outcome = await share(text, result.runId ?? null);
       if (outcome !== "failed" && outcome !== "cancelled" && onShare) onShare(text);
       return outcome;
     });
@@ -545,7 +598,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     if (onDebrief) return; onDebrief = true; clearTimeout(toDebrief);
     showAll();
     deb.style.display = "";
-    if (!reducedMotion()) for (const e of [monitor, console_]) { e.className = "rp-screen"; void e.offsetWidth; e.className = "rp-screen rp-crt-on"; } // the CRTs power on
+    if (!reducedMotion()) for (const e of [monitor, console_]) { const keep = e === console_ ? " dl-scroll" : ""; e.className = "rp-screen" + keep; void e.offsetWidth; e.className = "rp-screen rp-crt-on" + keep; } // the CRTs power on
   };
   const goAutopsy = () => { onDebrief = false; deb.style.display = "none"; };
   key.addEventListener("click", goDebrief);

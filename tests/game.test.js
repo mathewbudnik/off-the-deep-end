@@ -312,34 +312,72 @@ function enterPod(g) {
   g.step(DT, idle);
 }
 
-test("takePick resumes the fight and logs source pod", () => {
+// Viral loop V6: a pod on the six floors is banked; its pick opens at the floor's end, before the reel (Brotato's between-waves shop).
+const toFloorEnd = (g) => { g.world.bonusMaxHp = 1e9; g.world.player.hp = 1e9; for (let i = 0; i < 40000 && g.state === "fight"; i++) g.step(DT, idle); };
+
+test("a pod on a floor is banked: the fight goes on, and its pick opens at the floor's end, then the reel", () => {
   const g = started();
   enterPod(g);
-  assert.equal(g.state, "pick");
-  assert.equal(g.world.pendingPick.source, "pod");
+  assert.equal(g.state, "fight", "no stop mid-fight");
+  assert.equal(g.world.state, "fight");
+  assert.equal(g.world.pod, null, "collected");
+  assert.deepEqual(g.world.banked, [{ source: "pod", offers: ["rage-juice", "fizzy-legs", "beefcake-gland"] }]);
+  assert.ok(g.world.events.pod.some((e) => e.kind === "bank"), "the clip-on beat (sound and HUD)");
   const t = g.world.t;
   g.step(DT, idle);
-  assert.equal(g.world.t, t, "the clock is frozen while picking");
+  assert.ok(g.world.t > t, "the clock runs on");
+  toFloorEnd(g);
+  assert.equal(g.state, "pick");
+  assert.equal(g.world.pendingPick.source, "pod");
   const offers = [...g.world.pendingPick.offers], id = offers[0];
   g.takePick(id);
-  assert.equal(g.state, "fight");
-  assert.equal(g.world.state, "fight");
+  assert.equal(g.state, "reel", "then the reel");
+  assert.equal(g.world.state, "tierClear");
   assert.equal(g.world.pendingPick, null);
   assert.deepEqual(g.world.pickLog.at(-1), { source: "pod", offers, pick: id });
   assert.ok(g.owned.get(id) >= 1);
+  assert.equal(g.world.tier, 1, "the reel is still floor 1's");
   g.takePick(offers[1]); // not in a pick: ignored
   assert.equal(g.world.pickLog.filter((p) => p.source === "pod").length, 1);
 });
 
-test("takePick(null) and a rejected id both resume with one skip logged", () => {
-  for (const id of [null, "no-such-augment"]) {
-    const g = started();
-    enterPod(g);
-    g.takePick(id);
-    assert.equal(g.state, "fight");
-    assert.equal(g.world.pendingPick, null);
-    assert.deepEqual(g.world.pickLog.filter((p) => p.source === "pod").map((p) => p.pick), [null]);
-  }
+test("banked picks open in the order collected; a card a pick before it maxed is left out; a skip and a bad id each log one skip", () => {
+  const g = started();
+  enterPod(g);
+  g.world.banked.push({ source: "event", offers: ["rage-juice", "daisy-zapper"] });
+  toFloorEnd(g);
+  assert.equal(g.world.pendingPick.source, "pod");
+  g.owned.set("rage-juice", 2);
+  g.takePick("rage-juice"); // now level 3
+  assert.equal(g.state, "pick", "the second banked pick");
+  assert.deepEqual(g.world.pendingPick, { source: "event", offers: ["daisy-zapper"] });
+  g.takePick("no-such-augment");
+  assert.equal(g.state, "reel");
+  assert.deepEqual(g.world.pickLog.slice(-2).map((p) => [p.source, p.pick]), [["pod", "rage-juice"], ["event", null]]);
+  const h = started();
+  enterPod(h);
+  toFloorEnd(h);
+  h.takePick(null);
+  assert.equal(h.state, "reel");
+  assert.deepEqual(h.world.pickLog.filter((p) => p.source === "pod").map((p) => p.pick), [null]);
+});
+
+test("a banked pick whose cards are all maxed by then is logged as a skip, with no screen", () => {
+  const g = started();
+  g.world.banked.push({ source: "pod", offers: ["rage-juice"] });
+  g.owned.set("rage-juice", 3);
+  toFloorEnd(g);
+  assert.equal(g.state, "reel");
+  assert.deepEqual(g.world.pickLog.at(-1), { source: "pod", offers: ["rage-juice"], pick: null });
+});
+
+test("death loses the banked picks", () => {
+  const g = started();
+  enterPod(g);
+  g.world.player.hp = 0;
+  for (let i = 0; i < 200 && g.state !== "result"; i++) g.step(DT, idle);
+  assert.equal(g.state, "result");
+  assert.equal(g.world.pickLog.filter((p) => p.source === "pod").length, 0);
 });
 
 test("a pod pick in endless resumes endless", () => {
@@ -387,19 +425,19 @@ test("death plays out before the autopsy (playtest: dying felt anticlimactic)", 
   assert.equal(g.world.deathT >= DEATH_SECONDS - DT * 2, true);
 });
 
-test("a mid-fight pick resumes with PICK_GRACE seconds of i-frames, never shortening longer ones", async () => {
+test("a mid-fight pick (endless) resumes with PICK_GRACE seconds of i-frames, never shortening longer ones", async () => {
   const { PICK_GRACE } = await import("../src/game.js");
   assert.equal(PICK_GRACE, 1.5);
-  const g = started();
-  enterPod(g);
-  g.world.iframes = 0;
-  g.takePick(null);
-  assert.equal(g.world.iframes, PICK_GRACE);
-  const h = started();
-  enterPod(h);
-  h.world.iframes = 3;
-  h.takePick(null);
-  assert.equal(h.world.iframes, 3);
+  for (const [before, after] of [[0, PICK_GRACE], [3, 3]]) {
+    const g = started();
+    playTo(g, "finalChoice");
+    g.chooseEndless(true);
+    enterPod(g);
+    assert.equal(g.state, "pick");
+    g.world.iframes = before;
+    g.takePick(null);
+    assert.equal(g.world.iframes, after);
+  }
 });
 
 test("reel rerolls: REROLLS per run, each one redraws in tier, none left means no reroll", async () => {

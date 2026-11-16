@@ -34,7 +34,7 @@ test("careerModel: level, bar, the next rank, titles, suits and the service reco
   assert.equal(m.header, "SUBJECT 4821");
   assert.equal(m.level, c.level);
   assert.equal(m.bar.text, `${c.into} / ${c.need}`);
-  assert.equal(m.nextRank, "NEXT RANK · SENIOR DIVER AT CLEARANCE 20");
+  assert.equal(m.nextRank, "NEXT RANK · SENIOR DIVER AT C20");
   assert.deepEqual(m.titles.filter((t) => t.worn).map((t) => t.text), ["FIELD DIVER"]);
   assert.deepEqual(m.suits.filter((x) => x.unlocked).map((x) => x.id), ["mint", "burn-team", "tagged"]);
   assert.deepEqual(m.suits.filter((x) => x.worn).map((x) => x.name), ["TAGGED"]);

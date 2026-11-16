@@ -11,7 +11,14 @@
   <meta name="theme-color" content="#07060F">
   <link rel="manifest" href="app.webmanifest">
   <link rel="apple-touch-icon" href="assets/ui/app-icon-180.png">
+  <link rel="icon" type="image/png" href="assets/ui/app-icon-180.png">
   <title>Daily Lab</title>
+  <!-- What a pasted link shows in a chat or a feed. og:image needs the live site's full address, so it waits for the final domain. -->
+  <meta name="description" content="One specimen a day. Same dive for everyone.">
+  <meta property="og:title" content="Daily Lab">
+  <meta property="og:description" content="One specimen a day. Same dive for everyone.">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&display=swap">
@@ -23,6 +30,7 @@
     html, body { overscroll-behavior: none; touch-action: none; }
     body { position: fixed; inset: 0; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
     .dl-draft, .dl-scroll, .rp-sheet { touch-action: pan-y; overscroll-behavior: contain; }
+    .dl-scroll-x { touch-action: pan-x; overscroll-behavior: contain; }
     #cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
     #ui { position: fixed; inset: 0; pointer-events: none; }
   </style>

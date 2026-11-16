@@ -4,7 +4,7 @@
 // leaves it open (the punish window: still, and harmless to touch).
 // 1. The Dread Maw (Abyssal Angler), Thursday
 //    lure  -> (far) its lure draws the diver towards the jaws for `lureTell` s, then it lunges a step and snaps (snapHearts)
-//    prowl -> tracks the diver for `prowlTell` s, rushes `prowlLen` along the line (prowlHearts), then lies BEACHED for
+//    prowl -> tracks the diver for `prowlTell` s, rushes `prowlLen` along the line (prowlHearts; one more rush per layer), then lies BEACHED for
 //             `beached` s: the opening (Hollow Knight's Hornet skids after her lunge)
 //    gnash -> (close, new) `bites` bites in a row, each stepping forward and snapping a cone in front (gnashHearts each);
 //             Monster Hunter's Deviljho chains bites the same way
@@ -22,16 +22,16 @@
 //                 Monster Hunter's Teostra charges its supernova the same way: get out, or dash through at the end
 // 4. The Rime Stalker (Cryo Phantom), Sunday
 //    scythe -> (close) steps in and cleaves around it (scytheHearts)
-//    spikes -> (far) glacial spikes erupt at marked spots around the diver (spikeHearts)
+//    spikes -> (far) glacial spikes erupt at marked spots around the diver (spikeHearts; one more spike per layer)
 //    blink  -> (new) fades, marks a spot `blinkPast` beyond the diver, reappears there and cleaves a cone back towards
-//              the diver (blinkHearts); then it is FROZEN for `frozen` s: the opening (Hollow Knight's Soul Master
+//              the diver (blinkHearts), once per layer in a row; then it is FROZEN for `frozen` s: the opening (Hollow Knight's Soul Master
 //              teleports before it strikes)
 // Rules (§12.2): no attack for the first 1.5 s; every attack has a tell of at least 0.6 s, then commits; escape lanes stay
 // open. A layer break resets the boss to idle. Each boss's constants can be changed by the day's mutation (bosses.js
 // MUTATIONS) through tune(e). Random choices come from rngFor(seedKey, "endless_bosses") only.
 import { rngFor } from "./rng.js";
 import { ARENA } from "./world.js"; // read at call time: world.js imports this module too
-import { pickMove } from "./boss_moves.js";
+import { BOSS_SHOT, aimShot, markAt, pacedGap, paced, pickMove } from "./boss_moves.js";
 import * as M from "./dmath.js";
 
 const DIVER_R = 8;
@@ -41,19 +41,22 @@ const DIVER_R = 8;
 export const LURCH = Object.freeze({ speed: 170, stop: 10, hold: 0.3 }); // speed beats the diver's 140, so standing still never escapes
 const clamp = (v, max, min = 0) => Math.min(max, Math.max(min, v));
 const angleGap = (a, b) => Math.abs(((a - b + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-const gapFor = (layer, top, step, min) => Math.max(min, top - layer * step); // the idle gap after a move, shorter each layer
+const gapFor = (layer, top) => pacedGap(top, layer); // the idle gap after a move, shorter each layer (boss_moves.js LAYER_PACE)
 
 export const DREAD_MAW = Object.freeze({
   chase: 1.2, close: 90, far: 220, firstAt: 1.5, gap: [2.0, 0.3, 1.3], // gap: [top, per layer, min]
-  lureTell: 0.8, lurePull: 55, lurePullLayer: 15, snapStep: 45, snapTime: 0.5, snapReach: 20, snapHearts: 1,
-  prowlTell: 0.7, prowlTime: 0.45, prowlLen: 120, prowlReach: 12, prowlHearts: 1, prowlRepeat: 1, beached: 1.0,
-  gnashTell: 0.6, biteTell: 0.45, bites: 3, biteStep: 18, biteReach: 40, biteArc: (Math.PI * 5) / 9, gnashHearts: 1,
+  // retune 2026-11-15: a kiting diver was out of reach (bot kill rate 87%): a stronger lure, a longer prowl, bites that step in
+  lureTell: 0.8, lurePull: 125, lurePullLayer: 30, snapStep: 70, snapTime: 0.5, snapReach: 26, snapHearts: 1,
+  prowlTell: 0.7, prowlTime: 0.45, prowlLen: 190, prowlReach: 16, prowlHearts: 1, prowlRepeat: 1, beached: 1.0,
+  gnashTell: 0.6, biteTell: 0.45, bites: 3, biteStep: 34, biteReach: 48, biteArc: (Math.PI * 5) / 9, gnashHearts: 1,
 });
+// Harder pass 2026-11-15 (Mathew: bosses should be hard; boss_skill.mjs had a 0.3 s gamer winning every Pyroclast fight): 3 geysers (2),
+// 4 globs (3), pools that last 4 s (3). The Rime Stalker had gone unbeatable once later hits cost an extra heart: scythe 1 heart (2), 2 spikes (3), the blink cleaves 50 (64).
 export const PYROCLAST = Object.freeze({
   chase: 1.6, close: 90, far: 220, firstAt: 1.5, gap: [2.2, 0.35, 1.4],
   ventTell: 0.85, ventTime: 0.65, ventReach: 32, safeArc: Math.PI / 2, ventHearts: 2, overheat: 1.0,
-  geyserTell: 0.75, geyserTime: 0.65, geysers: 2, geyserR: 22, geyserHearts: 1,
-  magmaTell: 0.8, globs: 3, globSpread: 70, poolR: 20, poolLife: 3.0, poolHearts: 1,
+  geyserTell: 0.75, geyserTime: 0.65, geysers: 3, geyserR: 22, geyserHearts: 1,
+  magmaTell: 0.8, globs: 4, globSpread: 70, poolR: 20, poolLife: 4.0, poolHearts: 1,
 });
 export const VECTOR = Object.freeze({
   chase: 2.0, close: 90, far: 220, firstAt: 1.4, gap: [2.2, 0.35, 1.4],
@@ -63,9 +66,10 @@ export const VECTOR = Object.freeze({
 });
 export const RIME_STALKER = Object.freeze({
   chase: 1.2, close: 90, far: 220, firstAt: 1.5, gap: [2.0, 0.3, 1.3],
-  scytheTell: 0.75, scytheStep: 38, scytheTime: 0.6, scytheReach: 26, scytheHearts: 2,
-  spikesTell: 0.7, spikesTime: 0.65, spikes: 2, spikeR: 18, spikeHearts: 1,
-  blinkTell: 0.75, blinkPast: 50, blinkTime: 0.4, blinkReach: 35, blinkArc: (Math.PI * 2) / 3, blinkHearts: 1, frozen: 1.0,
+  // retune 2026-11-15: a kiting diver (about 190 away) was out of every reach: the scythe lunges in, the blink lands closer and cleaves further
+  scytheTell: 0.75, scytheStep: 80, scytheTime: 0.6, scytheReach: 36, scytheHearts: 1,
+  spikesTell: 0.7, spikesTime: 0.65, spikes: 2, spikeR: 22, spikeHearts: 1,
+  blinkTell: 0.75, blinkPast: 30, blinkTime: 0.4, blinkReach: 50, blinkArc: (Math.PI * 2) / 3, blinkHearts: 1, frozen: 1.0,
 });
 const BASE = { dread_maw: DREAD_MAW, pyroclast: PYROCLAST, vector: VECTOR, rime_stalker: RIME_STALKER };
 export const ENDLESS_MOVES = Object.freeze({
@@ -79,7 +83,9 @@ export const ENDLESS_MOVES = Object.freeze({
 const BODY_MOVES = new Set(["lure", "prowl", "gnash", "vent", "nova", "scythe", "blink"]);
 
 // The boss's constants with the day's mutation over it (bosses.js MUTATIONS), kept on the boss.
-export const endlessTune = (e) => (e.tune ??= Object.freeze({ ...BASE[e.boss.strainId], ...e.boss?.mutation?.set }));
+// Every warning before a hit, shorter each layer (boss_moves.js paced).
+const ENDLESS_TELLS = ["lureTell", "prowlTell", "gnashTell", "biteTell", "ventTell", "geyserTell", "magmaTell", "castTime", "gridTell", "novaTell", "scytheTell", "spikesTell", "blinkTell"];
+export const endlessTune = (e) => paced(e, (e.tune ??= Object.freeze({ ...BASE[e.boss.strainId], ...e.boss?.mutation?.set })), ENDLESS_TELLS);
 
 function toIdle(e, st, K, layer) {
   Object.assign(st, { phase: "idle", t: gapFor(layer, ...K.gap) });
@@ -113,20 +119,20 @@ export function startEndlessMove(world, e, move) {
   Object.assign(st, { move, hit: false, aimX, aimY });
   if (strain === "dread_maw") {
     if (move === "lure") Object.assign(st, { phase: "tell", t: K.lureTell });
-    else if (move === "prowl") Object.assign(st, { phase: "prowl_tell", t: K.prowlTell, left: K.prowlRepeat });
+    else if (move === "prowl") Object.assign(st, { phase: "prowl_tell", t: K.prowlTell, left: K.prowlRepeat + layer }); // one more rush each layer (retune 2026-11-15)
     else Object.assign(st, { phase: "gnash", t: K.gnashTell, bitesLeft: K.bites });
   } else if (strain === "pyroclast") {
     st.blastAngle = aim;
     if (move === "vent") Object.assign(st, { phase: "tell", t: K.ventTell });
-    else if (move === "geysers") Object.assign(st, { phase: "geyser_tell", t: K.geyserTell, geysers: spotsAround(p.x, p.y, K.geysers, 30, 85, rng) });
-    else Object.assign(st, { phase: "magma_tell", t: K.magmaTell, globs: spotsAround(p.x, p.y, K.globs, 40, K.globSpread, rng) });
+    else if (move === "geysers") { const c = markAt(world, K.geyserTell, layer); Object.assign(st, { phase: "geyser_tell", t: K.geyserTell, geysers: spotsAround(c.x, c.y, K.geysers, 30, 85, rng) }); }
+    else { const c = markAt(world, K.magmaTell, layer); Object.assign(st, { phase: "magma_tell", t: K.magmaTell, globs: spotsAround(c.x, c.y, K.globs, 40, K.globSpread, rng) }); }
   } else if (strain === "vector") {
     if (move === "artillery") {
       Object.assign(st, { phase: "cast", t: K.castTime });
-      const count = K.globs + layer, speed = K.globSpeed + layer * K.globSpeedLayer;
+      const count = K.globs + layer, speed = (K.globSpeed + layer * K.globSpeedLayer) * BOSS_SHOT.speed[Math.min(2, layer)], led = aimShot(world, e.x, e.y, speed, layer);
       for (let i = 0; i < count; i++) {
-        const a = aim + (i - (count - 1) / 2) * K.globSpread;
-        world.enemyShots.push({ x: e.x, y: e.y, vx: M.cos(a) * speed, vy: M.sin(a) * speed, dmg: 1, colour: "#C06BFF", life: 3.5, acid: true });
+        const a = led + (i - (count - 1) / 2) * K.globSpread;
+        world.enemyShots.push({ x: e.x, y: e.y, vx: M.cos(a) * speed, vy: M.sin(a) * speed, dmg: 1, colour: "#C06BFF", life: 3.5, acid: true, r: BOSS_SHOT.r });
       }
     } else if (move === "grid") {
       // Two wires crossing on the diver's spot at the cast, at ±45° to the boss's aim: step off before they go live (was a fixed pair at the boss)
@@ -136,8 +142,8 @@ export function startEndlessMove(world, e, move) {
   } else {
     st.slashAngle = aim;
     if (move === "scythe") Object.assign(st, { phase: "tell", t: K.scytheTell });
-    else if (move === "spikes") Object.assign(st, { phase: "spikes_tell", t: K.spikesTell, spikes: spotsAround(p.x, p.y, K.spikes, 28, 60, rng) });
-    else { Object.assign(st, { phase: "blink_tell", t: K.blinkTell, bx: clamp(p.x + aimX * K.blinkPast, ARENA.w - e.radius, e.radius), by: clamp(p.y + aimY * K.blinkPast, ARENA.h - e.radius, e.radius) }); } // faded: harmless while it blinks
+    else if (move === "spikes") { const c = markAt(world, K.spikesTell, layer); Object.assign(st, { phase: "spikes_tell", t: K.spikesTell, spikes: spotsAround(c.x, c.y, K.spikes + layer, 28, 60, rng) }); } // one more spike each layer
+    else { Object.assign(st, { phase: "blink_tell", t: K.blinkTell, left: 1 + layer, bx: clamp(p.x + aimX * K.blinkPast, ARENA.w - e.radius, e.radius), by: clamp(p.y + aimY * K.blinkPast, ARENA.h - e.radius, e.radius) }); } // faded: harmless while it blinks
   }
 }
 
@@ -196,7 +202,7 @@ export function tickEndlessBosses(world, dt, { hurt }) {
     case "dread_maw:gnash": { // a bite each time the clock runs out: step in, snap the cone in front
       if (st.t > 0) return;
       const a = M.atan2(p.y - e.y, p.x - e.x);
-      st.biteAngle = a; step(K.biteStep, a);
+      st.biteAngle = a; step(Math.min(K.biteStep, Math.max(0, dist - e.radius - DIVER_R)), a); // steps in, never through the diver
       if (inCone(a, K.biteArc, K.biteReach)) hurt(world, K.gnashHearts, { x: e.x, y: e.y });
       st.bitesLeft--;
       if (st.bitesLeft > 0) st.t = K.biteTell; else toIdle(e, st, K, layer);
@@ -282,7 +288,12 @@ export function tickEndlessBosses(world, dt, { hurt }) {
       return;
     case "rime_stalker:blink_slash":
       if (inCone(st.slashAngle, K.blinkArc, K.blinkReach)) hitOnce(K.blinkHearts);
-      if (st.t <= 0) open("frozen", K.frozen);
+      if (st.t > 0) return;
+      if ((st.left ?? 1) > 1) { // layers 2 and 3 chain blinks (retune 2026-11-15): a fresh mark beyond the diver, then the next cleave
+        const d = M.hypot(p.x - e.x, p.y - e.y) || 1, ax = (p.x - e.x) / d, ay = (p.y - e.y) / d;
+        Object.assign(st, { phase: "blink_tell", t: K.blinkTell, left: st.left - 1, hit: false,
+          bx: clamp(p.x + ax * K.blinkPast, ARENA.w - e.radius, e.radius), by: clamp(p.y + ay * K.blinkPast, ARENA.h - e.radius, e.radius) });
+      } else open("frozen", K.frozen);
       return;
     case "rime_stalker:frozen":
       if (st.t <= 0) toIdle(e, st, K, layer);

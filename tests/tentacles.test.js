@@ -3,7 +3,7 @@
 // It also lobs egg sacs (far), gulps (close), sweeps and burrows from layer 2, cages on layer 3, and blooms once near death.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, startTier, update, handleLayerBreaks } from "../src/world.js";
+import { createWorld, startTier, update, handleLayerBreaks, BOSS_HIT_EXTRA } from "../src/world.js";
 import { bossForDay } from "../src/bosses.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
@@ -125,7 +125,7 @@ test("the sweep hits a diver in the half facing them and spares one behind", () 
     const place = () => { w.player.x = b.x + Math.cos(dir) * r; w.player.y = b.y + Math.sin(dir) * r; };
     const hp = w.player.hp;
     for (let i = 0; i < (AMALGAM.sweepTell + AMALGAM.sweepTime + 0.1) / DT; i++) { place(); b.hp = b.maxHp; update(w, DT, idle); }
-    assert.equal(hp - w.player.hp, behind ? 0 : AMALGAM.sweepHearts);
+    assert.equal(hp - w.player.hp, behind ? 0 : AMALGAM.sweepHearts + BOSS_HIT_EXTRA[b.boss.phaseIndex]);
   }
 });
 
@@ -138,7 +138,7 @@ test("the burrow trails the diver, erupts on its locked spot, and leaves the bos
     assert.ok(b.amalgam.under, "under the floor");
     if (moved) { w.player.x += AMALGAM.burrowR + 30; }
     for (let i = 0; i < (AMALGAM.burrowLock + 0.05) / DT; i++) { b.hp = b.maxHp; update(w, DT, idle); }
-    assert.equal(hp - w.player.hp, moved ? 0 : AMALGAM.burrowHearts, moved ? "stepped out of the ring" : "in the ring");
+    assert.equal(hp - w.player.hp, moved ? 0 : AMALGAM.burrowHearts + BOSS_HIT_EXTRA[b.boss.phaseIndex], moved ? "stepped out of the ring" : "in the ring");
     assert.equal(b.contactHearts, 0, "stuck and harmless");
   }
 });
@@ -154,7 +154,7 @@ test("the cage rings the diver with one gap, every tentacle aimed at its centre"
   const exit = { x: c.x + Math.cos(b.amalgam.gapAngle) * (TENTACLE.ringR + 10), y: c.y + Math.sin(b.amalgam.gapAngle) * (TENTACLE.ringR + 10) };
   w.enemies = [b];
   const hp = w.player.hp;
-  for (let i = 0; i < 3 / DT; i++) { w.player.x = exit.x; w.player.y = exit.y; b.hp = b.maxHp; b.x = 20; b.y = 20; update(w, DT, idle); }
+  for (let i = 0; i < 3 / DT && w.tentacles.length; i++) { w.player.x = exit.x; w.player.y = exit.y; b.hp = b.maxHp; b.x = 20; b.y = 20; update(w, DT, idle); } // the cage's life only: layer 3's next move comes sooner (boss_moves.js LAYER_PACE)
   assert.equal(w.player.hp, hp, "out through the gap");
 });
 
@@ -169,7 +169,7 @@ test("the bloom: once on layer 3 under a quarter of its hp, the walls close in a
   for (let i = 0; i < (AMALGAM.bloomTell + 0.1) / DT; i++) { b.hp = b.maxHp * 0.2; if (i < 5) { w.player.x = 10; w.player.y = 10; } update(w, DT, idle); }
   const r = bloomRect(w);
   assert.ok(w.player.x >= r.x0 && w.player.y >= r.y0, "pushed inside the bloom");
-  assert.equal(hp - w.player.hp, AMALGAM.bloomHearts, "caught as it rose");
+  assert.equal(hp - w.player.hp, AMALGAM.bloomHearts + BOSS_HIT_EXTRA[2], "caught as it rose");
   assert.deepEqual([r.x0, r.x1], [AMALGAM.bloomInset, ARENA.w - AMALGAM.bloomInset]);
   b.boss.dead = true; update(w, DT, idle); // the Amalgam falls: its wall must not stay up into endless (Mathew 2026-11-09)
   assert.equal(w.bloom, null, "the bloom goes with the boss");

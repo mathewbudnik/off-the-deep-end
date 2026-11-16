@@ -46,7 +46,7 @@ route('GET', '/days/:day/board', async ({ env, params, url }) => {
 });
 
 // Competition ranking, matching /rank: rows are sorted best first, so a row's position is 1 + the rows before it unless it ties the previous row.
-function numbered(results, extra = () => ({})) {
+export function numbered(results, extra = () => ({})) { // (labs.js ranks a lab's rows the same way)
   let pos = 0, prev = null;
   return results.map((r, i) => {
     const same = prev && prev.tier === r.tier && prev.killed === r.killed && prev.tiebreak === r.tiebreak;

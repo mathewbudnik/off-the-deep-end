@@ -26,7 +26,7 @@ ASSETS_DIR = os.path.join(PROJECT_DIR, "assets")
 HERO_DIR = os.path.join(ASSETS_DIR, "hero")
 FX_DIR = os.path.join(ASSETS_DIR, "fx")
 REVIEW_DIR = os.path.join(ASSETS_DIR, "hero_review")
-BRAIN_DIR = "/Users/mathewbudnik/.gemini/antigravity/brain/3670f79d-3c89-49fe-829b-5a7c74bcd317"
+BRAIN_DIR = "/Users/mathewbudnik/.gemini/antigravity/brain/bf4574fb-efe4-46e7-bc0a-416eb8c04074"
 MANIFEST_PATH = os.path.join(ASSETS_DIR, "manifest.json")
 
 os.makedirs(HERO_DIR, exist_ok=True)
@@ -35,23 +35,34 @@ os.makedirs(REVIEW_DIR, exist_ok=True)
 os.makedirs(BRAIN_DIR, exist_ok=True)
 
 # -------------------------------------------------------------------------
-# PALETTE DEFINITIONS
+# PALETTE DEFINITIONS (Vivid Authentic Marksman: Warm Timber, Steel & Brass)
 # -------------------------------------------------------------------------
 INK         = (11, 10, 31, 255)     # #0B0A1F 1px unbroken comic ink
-GUN_DARK    = (15, 23, 42, 255)     # #0F172A Deep receiver shadow / core
-GUN_MID     = (30, 41, 59, 255)     # #1E293B Primary gunmetal navy
-GUN_LIGHT   = (51, 65, 85, 255)     # #334155 Mid tone steel body
-STEEL_DARK  = (71, 85, 105, 255)    # #475569 Shadow accents / monopod / ports
-STEEL_MID   = (100, 116, 139, 255)  # #64748B Mechanical steel
-STEEL_LIGHT = (148, 163, 184, 255)  # #94A3B8 Highlight edges / top rail
-STEEL_GLINT = (226, 232, 240, 255)  # #E2E8F0 Specular glints
-WHITE_HOT   = (255, 255, 255, 255)  # #FFFFFF White-hot core flash / lens glint
-TRACER_PALE = (242, 247, 240, 255)  # #F2F7F0 Pale tracer round
-MINT_ACCENT = (124, 245, 208, 255)  # #7CF5D0 Diver suit containment accent
-MINT_GLINT  = (217, 255, 243, 255)  # #D9FFF3 Mint scope reflection
-BRASS_DARK  = (217, 119, 6, 255)    # #D97706 Bolt handle shadow
-BRASS_MID   = (251, 191, 36, 255)   # #FBBF24 Bolt handle / brass cartridge
-BRASS_LIGHT = (253, 230, 138, 255)  # #FDE68A Bolt handle highlight
+GUN_DARK    = (18, 20, 32, 255)     # Receiver shadow / core
+GUN_MID     = (38, 44, 62, 255)     # Primary gunmetal navy
+GUN_LIGHT   = (62, 72, 98, 255)     # Mid tone steel body
+STEEL_DARK  = (75, 88, 110, 255)    # Shadow accents / monopod / ports
+STEEL_MID   = (125, 142, 168, 255)  # Mechanical steel
+STEEL_LIGHT = (200, 214, 232, 255)  # Fluted stainless highlight
+STEEL_GLINT = (255, 255, 255, 255)  # Specular glints
+WHITE_HOT   = (255, 255, 255, 255)  # White-hot core flash / lens glint
+TRACER_PALE = (242, 247, 240, 255)  # Pale tracer round
+MINT_ACCENT = (124, 245, 208, 255)  # Diver suit containment accent
+
+# Warm Timber (Walnut / Mahogany Furniture)
+WOOD_DARK   = (90, 40, 20, 255)     # Walnut shadow
+WOOD_MID    = (148, 68, 32, 255)    # Rich mahogany tone
+WOOD_LIGHT  = (205, 105, 48, 255)   # Walnut warmth highlight
+WOOD_HI     = (240, 145, 75, 255)   # Timber rim glow
+
+# Multi-coated Ruby Optic Glare
+RUBY_DARK   = (255, 45, 85, 255)    # Ruby lens coating
+RUBY_LIGHT  = (255, 140, 165, 255)  # Iridescent ruby reflection
+
+# Radiant Polished Brass Ammo & Hardware
+BRASS_DARK  = (195, 100, 5, 255)    # Casing shadow / bolt handle shadow
+BRASS_MID   = (255, 195, 30, 255)   # Polished .50 BMG brass
+BRASS_LIGHT = (255, 240, 130, 255)  # Specular brass / gold trigger
 
 # Vivid Muzzle Flash Palette
 FLASH_WHITE = (255, 255, 255, 255)  # Incandescent white-hot core
@@ -93,11 +104,15 @@ def render_dsr50_extended(bolt_state='rest'):
         pix[0, y] = INK; pix[1, y] = GUN_DARK
     for x in range(2, 6):
         pix[x, 6] = INK; pix[x, 7] = STEEL_DARK
+    # Warm Timber Cheek Rest
     for y in range(8, 17):
         for x in range(2, 6):
-            pix[x, y] = GUN_MID
+            pix[x, y] = WOOD_MID
     for x in range(2, 6):
-        pix[x, 8] = STEEL_LIGHT
+        pix[x, 8] = WOOD_LIGHT
+    for y in range(14, 17):
+        for x in range(2, 5):
+            pix[x, y] = WOOD_DARK
     pix[1, 19] = STEEL_DARK; pix[1, 20] = INK; pix[2, 19] = INK
 
     # Rear bullpup magazine
@@ -117,21 +132,28 @@ def render_dsr50_extended(bolt_state='rest'):
         pix[x, 8] = STEEL_LIGHT
     pix[11, 13] = INK; pix[12, 13] = INK
 
-    # Pistol grip & trigger guard (anchor [14, 14])
+    # Pistol grip & trigger guard (anchor [14, 14]) with timber panel & gold trigger
     for y in range(13, 20):
-        pix[13, y] = GUN_DARK; pix[14, y] = GUN_MID; pix[15, y] = GUN_MID
-    pix[13, 19] = INK; pix[14, 19] = INK; pix[15, 19] = INK; pix[16, 14] = STEEL_LIGHT
-    pix[17, 14] = INK; pix[18, 14] = INK; pix[19, 14] = INK; pix[20, 13] = INK; pix[18, 13] = STEEL_LIGHT
+        pix[13, y] = GUN_DARK
+        pix[14, y] = WOOD_MID
+        pix[15, y] = WOOD_LIGHT
+    pix[13, 19] = INK; pix[14, 19] = INK; pix[15, 19] = INK
+    pix[16, 14] = BRASS_LIGHT  # Gleaming gold trigger!
+    pix[17, 14] = INK; pix[18, 14] = INK; pix[19, 14] = INK; pix[20, 13] = INK
+    pix[18, 13] = STEEL_LIGHT
 
-    # Forward spare magazine holder
+    # Forward spare magazine holder with loaded brass .50 BMG cartridges
     for y in range(13, 17):
         for x in range(21, 26):
             pix[x, y] = GUN_DARK
     pix[22, 14] = STEEL_DARK; pix[24, 14] = STEEL_DARK
     for x in range(21, 26):
         pix[x, 16] = INK
+    # Gleaming brass rounds in spare holder
+    pix[22, 15] = BRASS_MID; pix[23, 15] = BRASS_LIGHT; pix[24, 15] = BRASS_MID
+    pix[23, 16] = BRASS_DARK
 
-    # Ventilated handguard & heat shield
+    # Ventilated handguard with timber lower grip
     for y in range(8, 13):
         for x in range(17, 42):
             pix[x, y] = GUN_MID
@@ -140,23 +162,27 @@ def render_dsr50_extended(bolt_state='rest'):
     for sx in [20, 24, 28, 32, 36, 40]:
         pix[sx, 10] = INK; pix[sx + 1, 10] = INK
         pix[sx, 11] = GUN_DARK; pix[sx + 1, 11] = GUN_DARK
+    # Warm Timber under-grip
     for x in range(26, 42):
-        pix[x, 12] = STEEL_DARK
-    pix[21, 9] = MINT_ACCENT; pix[21, 10] = MINT_ACCENT
-    pix[41, 9] = MINT_ACCENT; pix[41, 10] = MINT_ACCENT
+        pix[x, 12] = WOOD_MID
+        pix[x, 11] = WOOD_LIGHT
+    # Brass chassis screws
+    pix[21, 9] = BRASS_MID; pix[21, 10] = BRASS_MID
+    pix[41, 9] = BRASS_MID; pix[41, 10] = BRASS_MID
 
     # Folded bipod
     for x in range(32, 41):
         pix[x, 13] = STEEL_DARK
     pix[33, 14] = INK; pix[37, 14] = INK; pix[40, 14] = INK
 
-    # Extended match fluted barrel (x: 42..65, length 24px)
+    # Extended match fluted barrel (x: 42..65, length 24px) with polished stainless highlights
     for x in range(42, 66):
         pix[x, 9] = STEEL_LIGHT
         pix[x, 10] = STEEL_MID
         pix[x, 11] = GUN_DARK
     for fx in [44, 48, 52, 56, 60, 64]:
         pix[fx, 10] = INK
+        pix[fx - 1, 9] = STEEL_GLINT  # Stainless fluting specular glints!
 
     # Tank muzzle brake (x: 66..74, y: 7..13)
     for y in range(7, 14):
@@ -170,8 +196,9 @@ def render_dsr50_extended(bolt_state='rest'):
     pix[74, 9] = STEEL_LIGHT
     pix[74, 10] = INK       # bore tip at [73, 10]
     pix[74, 11] = STEEL_DARK
+    pix[67, 8] = STEEL_GLINT; pix[71, 8] = STEEL_GLINT; pix[73, 8] = STEEL_GLINT
 
-    # Tactical scope
+    # Tactical precision scope with multi-coated ruby optic glare & brass turret caps
     pix[27, 6] = INK; pix[28, 6] = INK; pix[27, 7] = STEEL_DARK; pix[28, 7] = STEEL_DARK
     pix[39, 6] = INK; pix[40, 6] = INK; pix[39, 7] = STEEL_DARK; pix[40, 7] = STEEL_DARK
     for y in range(3, 6):
@@ -179,33 +206,43 @@ def render_dsr50_extended(bolt_state='rest'):
             pix[x, y] = GUN_DARK
     for x in range(27, 43):
         pix[x, 3] = STEEL_LIGHT
-    pix[33, 1] = INK; pix[34, 1] = INK; pix[33, 2] = STEEL_LIGHT; pix[34, 2] = STEEL_LIGHT
+    # Brass elevation turret knob
+    pix[33, 1] = INK; pix[34, 1] = INK
+    pix[33, 2] = BRASS_LIGHT; pix[34, 2] = BRASS_MID
+    # Multi-coated Ruby objective lens
     for y in range(2, 7):
         pix[42, y] = STEEL_LIGHT; pix[43, y] = GUN_DARK; pix[44, y] = GUN_DARK; pix[45, y] = INK
-    pix[43, 2] = MINT_ACCENT; pix[43, 6] = MINT_ACCENT
-    pix[44, 3] = MINT_GLINT; pix[44, 4] = WHITE_HOT
+    pix[43, 2] = RUBY_DARK; pix[43, 6] = RUBY_DARK
+    pix[43, 3] = RUBY_DARK; pix[43, 4] = RUBY_DARK; pix[43, 5] = RUBY_DARK
+    pix[44, 3] = RUBY_LIGHT; pix[44, 4] = WHITE_HOT; pix[44, 5] = RUBY_LIGHT
+    # Eyepiece with ruby lens reflection
     for y in range(2, 7):
         pix[24, y] = INK; pix[25, y] = GUN_DARK; pix[26, y] = STEEL_LIGHT
     pix[25, 2] = STEEL_LIGHT; pix[25, 6] = INK
+    pix[25, 3] = RUBY_DARK; pix[25, 4] = RUBY_LIGHT
 
-    # Bolt cycle
+    # Bolt cycle with gleaming brass .50 BMG cartridges & polished handle
     if bolt_state == 'rest' or bolt_state == 'lock':
         for x in range(8, 13):
             pix[x, 9] = STEEL_MID; pix[x, 10] = STEEL_DARK
-        pix[9, 10] = BRASS_LIGHT; pix[9, 11] = BRASS_MID; pix[10, 11] = BRASS_DARK
+        pix[8, 10] = BRASS_LIGHT; pix[9, 10] = BRASS_LIGHT
+        pix[9, 11] = BRASS_MID; pix[10, 11] = BRASS_DARK; pix[10, 10] = BRASS_DARK
         if bolt_state == 'lock':
             pix[9, 9] = STEEL_GLINT
     elif bolt_state == 'lift':
         for x in range(8, 13):
             pix[x, 9] = STEEL_MID; pix[x, 10] = STEEL_DARK
         pix[9, 8] = BRASS_LIGHT; pix[9, 7] = BRASS_MID; pix[9, 6] = BRASS_LIGHT
+        pix[8, 7] = BRASS_DARK
     elif bolt_state == 'pull':
         for x in range(9, 13):
             pix[x, 9] = INK; pix[x, 10] = INK
         for x in range(5, 9):
             pix[x, 9] = STEEL_LIGHT
         pix[5, 8] = BRASS_LIGHT; pix[5, 7] = BRASS_MID; pix[5, 6] = BRASS_LIGHT
+        # Spinning ejected gleaming brass casing with white-hot specular glint
         pix[13, 6] = BRASS_LIGHT; pix[14, 5] = BRASS_MID; pix[13, 5] = WHITE_HOT
+        pix[14, 6] = BRASS_DARK
     elif bolt_state == 'push':
         for x in range(8, 13):
             pix[x, 9] = STEEL_LIGHT; pix[x, 10] = STEEL_MID

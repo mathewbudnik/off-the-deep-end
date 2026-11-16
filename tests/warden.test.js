@@ -4,7 +4,7 @@
 // near death. Layer breaks reset it; other strains never do this.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, startTier, update, handleLayerBreaks } from "../src/world.js";
+import { createWorld, startTier, update, handleLayerBreaks, BOSS_HIT_EXTRA } from "../src/world.js";
 import { bossForDay } from "../src/bosses.js";
 import { buildDay } from "../src/daily.js";
 import { rngFor } from "../src/rng.js";
@@ -115,7 +115,7 @@ test("the pound's ring hits a diver it reaches outside its gap, and spares one i
     const r = WARDEN.ringMax * 0.6, a = inGap ? 0 : Math.PI;
     const hp = w.player.hp;
     for (let i = 0; i < (WARDEN.poundWindup + WARDEN.ringTime + 0.05) / DT; i++) { w.player.x = b.x + Math.cos(a) * r; w.player.y = b.y + Math.sin(a) * r; tick(w); }
-    assert.equal(hp - w.player.hp, inGap ? 0 : WARDEN.poundHearts, inGap ? "in the gap" : "outside the gap");
+    assert.equal(hp - w.player.hp, inGap ? 0 : WARDEN.poundHearts + BOSS_HIT_EXTRA[b.boss.phaseIndex], inGap ? "in the gap" : "outside the gap");
   }
 });
 

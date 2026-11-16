@@ -122,7 +122,7 @@ test("pod schedule: every regular pod lands in the build window", () => {
   for (const k of keys(50)) for (const list of podSchedule(buildDay(k).seedKey)) for (const p of list) assert.ok(p.at >= OPEN_SECONDS && p.at <= BUILD_END, `${k} ${p.at}`);
 });
 
-test("a pod under the diver does not open a pick during an event card, only after it", () => {
+test("a pod under the diver is not collected during an event card, only after it (banked, V6)", () => {
   const { key, spec } = withEvent();
   const w = quiet(key);
   const { x, y } = w.player;
@@ -134,9 +134,10 @@ test("a pod under the diver does not open a pick during an event card, only afte
   update(w, EVENT_CARD_SECONDS, idle);
   assert.equal(w.state, "fight");
   assert.equal(w.pendingPick, null);
+  assert.equal(w.banked.length, 0);
   update(w, DT, idle);
-  assert.equal(w.state, "pick");
-  assert.equal(w.pendingPick.source, "pod");
+  assert.equal(w.state, "fight");
+  assert.deepEqual(w.banked.map((b) => b.source), ["pod"]);
 });
 
 test("an open pick is never replaced by a cue", () => {

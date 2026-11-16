@@ -254,3 +254,65 @@ test("allTime and best read the all-time board and a player's best, or null", as
   assert.equal(await client.best("Ghost"), null);
   assert.equal(await client.allTime(), null);
 });
+
+// Viral loop V1: a guest is given a name (Subject_1234) and may rename it once.
+test("a given name is marked, kept across a reload, and rename swaps it once", async () => {
+  let renamed = 0;
+  const fetch = fakeFetch((c) => (c.url === "/accounts" ? reply(201, { id: "g1", username: c.body.username })
+    : c.url === "/me/name" ? (renamed++ ? reply(409, { error: "named" }) : reply(200, { username: c.body.username })) : reply(500, {})));
+  const store = memStore();
+  const client = createBoardClient({ base: BASE, fetch, store });
+  assert.deepEqual(await client.claim("Subject_1234", { given: true }), { ok: true });
+  assert.equal(fetch.calls[0].body.given, true);
+  assert.deepEqual(client.account(), { id: "g1", username: "Subject_1234", given: true });
+  assert.deepEqual(createBoardClient({ base: BASE, fetch, store }).account().given, true, "kept across a reload");
+  assert.deepEqual(await client.rename("Diver_Ace"), { ok: true });
+  assert.ok(fetch.calls.at(-1).headers.authorization.startsWith("Bearer g1."));
+  assert.deepEqual(client.account(), { id: "g1", username: "Diver_Ace" }, "chosen now");
+  assert.deepEqual(await client.rename("Again"), { error: "named" });
+  assert.equal(createBoardClient({ base: BASE, fetch, store }).account().username, "Diver_Ace");
+});
+
+test("givenNames: Subject_<subject>, then two tailed names within the 16-character rule", async () => {
+  const { givenNames } = await import("../src/ui/claim.js");
+  let i = 0;
+  const names = givenNames("0427", () => (i++ % 31) / 31);
+  assert.equal(names[0], "Subject_0427");
+  for (const n of names) assert.match(n, /^[A-Za-z0-9_]{3,16}$/);
+  assert.notEqual(names[1], names[2]);
+});
+
+// Viral loop V5: friend labs. Each call says what happened and never throws; a guest sends nothing.
+test("labs: make, join, leave, list and a lab's board; errors by name; a guest sends nothing", async () => {
+  const guest = fakeFetch(() => reply(200, {}));
+  const g = createBoardClient({ base: BASE, fetch: guest, store: memStore() });
+  assert.deepEqual(await g.makeLab(), { error: "failed" });
+  assert.deepEqual(await g.joinLab("ABCDEF"), { error: "failed" });
+  assert.deepEqual(await g.myLabs(), []);
+  assert.equal(await g.leaveLab("ABCDEF"), false);
+  assert.equal(guest.calls.length, 0);
+  const lab = { code: "K7QX2M", owner: "Mat", members: 1 };
+  const { client, fetch } = await claimed((c) => {
+    if (c.url === "/labs") return reply(201, lab);
+    if (c.url === "/labs/K7QX2M/join") return reply(200, { ...lab, members: 2 });
+    if (c.url === "/labs/FULLLL/join") return reply(409, { error: "full" });
+    if (c.url === "/labs/NOPE22/join") return reply(404, { error: "not_found" });
+    if (c.url === "/labs/K7QX2M/leave") return reply(200, { ok: true });
+    if (c.url === "/me/labs") return reply(200, [lab]);
+    if (c.url === "/labs/K7QX2M/days/2026-11-15/board") return reply(200, { ...lab, rows: [], waiting: ["Mat"] });
+    if (c.url === "/labs/GONE22/days/2026-11-15/board") return reply(404, { error: "not_found" });
+    throw new Error("offline");
+  });
+  assert.deepEqual(await client.makeLab(), { lab });
+  assert.equal(fetch.calls[0].method, "POST");
+  assert.match(fetch.calls[0].headers.authorization, /^Bearer acc1\./);
+  assert.deepEqual(await client.joinLab("K7QX2M"), { lab: { ...lab, members: 2 } });
+  assert.deepEqual(await client.joinLab("FULLLL"), { error: "full" });
+  assert.deepEqual(await client.joinLab("NOPE22"), { error: "not_found" });
+  assert.deepEqual(await client.joinLab("DOWN22"), { error: "offline" });
+  assert.equal(await client.leaveLab("K7QX2M"), true);
+  assert.deepEqual(await client.myLabs(), [lab]);
+  assert.deepEqual((await client.labBoard("K7QX2M", "2026-11-15")).waiting, ["Mat"]);
+  assert.deepEqual(await client.labBoard("GONE22", "2026-11-15"), { gone: true });
+  assert.equal(await client.labBoard("DOWN22", "2026-11-15"), null);
+});

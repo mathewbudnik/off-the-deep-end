@@ -6,6 +6,9 @@ import './runs.js';
 import './board.js';
 import './admin.js';
 import './career.js';
+import './replays.js';
+import './labs.js';
+import './counts.js';
 
 export { handle };
 export default { fetch: (request, env) => handle(request, env) };

@@ -91,7 +91,7 @@ function push(world, type, status, reward) {
   world.events.challenge = { type, status, reward };
 }
 
-export const HUNT_ESCAPE = 12, VIP_SPEED = 80, VIP_HOLD = 8, VIP_HP = 3, VIP_SAFE = 0.6, VIP_FOLLOW = 30, VIP_KNOCK = 24, CANISTER_REACH = 20, CANISTER_FADE = 12, NO_DASH_HOLD = 12, VENT_HOLD = 8;
+export const HUNT_ESCAPE = 12, VIP_SPEED = 80, VIP_HOLD = 8, VIP_HP = 3, VIP_SAFE = 0.6, VIP_FOLLOW = 30, VIP_KNOCK = 24, CANISTER_REACH = 20, CANISTER_FADE = 14, NO_DASH_HOLD = 12, VENT_HOLD = 8;
 
 // Makes room for a challenge enemy on a full field by replacing the oldest plain grunt.
 function makeRoom(world) {

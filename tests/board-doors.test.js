@@ -92,3 +92,39 @@ test("main.js gives the autopsy and home the board door only with a client", () 
   assert.match(src, /onBoard: client \? openBoardPage : undefined/);
   assert.match(src, /boardTop: client && model\.after/);
 });
+
+test("the debrief dives today again (unranked) in one tap, and says nothing without it", async (t) => {
+  const { El, all } = fakeDom(t);
+  const { showResult } = await import("../src/ui/result.js");
+  let dives = 0;
+  const root = new El("div");
+  const view = showResult(root, loss, { reveal: false, streakDays: 1, onPractice: () => dives++ });
+  const btn = all(root).find((e) => e.className === "rp-practice");
+  assert.ok(btn && btn.tagName === "button", "a practice button under the countdown");
+  assert.match(btn.text, /^dive today again · unranked/, "today's seed again (viral loop V2)");
+  assert.ok(!/[!]|tip/i.test(btn.text), "the lab's voice");
+  btn.listeners.click();
+  assert.equal(dives, 1);
+  view.destroy();
+  const again = new El("div");
+  showResult(again, { ...loss, practice: true }, { reveal: false, onPractice: () => {} });
+  assert.match(all(again).find((e) => e.className === "rp-practice").text, /^dive again/);
+  const off = new El("div");
+  showResult(off, loss, { reveal: false }).destroy();
+  assert.ok(!all(off).some((e) => e.className === "rp-practice"));
+});
+
+test("the debrief offers to watch your dive and the run you were sent (viral loop V3), and neither without them", async (t) => {
+  const { El, all } = fakeDom(t);
+  const { showResult } = await import("../src/ui/result.js");
+  const went = [];
+  const root = new El("div");
+  showResult(root, loss, { reveal: false, onWatch: () => went.push("mine"), onWatchSent: () => went.push("sent") });
+  const btns = all(root).filter((e) => e.className === "rp-watch");
+  assert.deepEqual(btns.map((b) => b.text), ["watch the run you were sent ›", "watch your dive ›"], "the friend's run first");
+  for (const b of btns) b.listeners.click();
+  assert.deepEqual(went, ["sent", "mine"]);
+  const off = new El("div");
+  showResult(off, loss, { reveal: false });
+  assert.ok(!all(off).some((e) => e.className === "rp-watch"));
+});

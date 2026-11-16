@@ -3,7 +3,8 @@
 // specimens and the VULNERABLE / RESISTED reads (docs/2026-11-03-hit-word-deduction-design.md, slice D2). Around it: the subject
 // (the diver's idle frame) facing the specimen box, the Gun of the Day card pinned on, today's top three and the streak.
 // No DOM access at import time, so Node tests can import this module.
-import { diveNumber } from "../daily.js";
+import { diveNumber, featuredOf, dayName } from "../daily.js";
+import { getAugment } from "../augments.js";
 import { bossForDay } from "../bosses.js";
 import { PALETTE } from "../render/palette.js";
 import { STRAIN_NAMES } from "./result.js";
@@ -54,6 +55,11 @@ const CSS = `
 .dl-brief-pip::after{content:"";position:absolute;inset:2px;border-radius:50%;background:var(--c);mix-blend-mode:multiply} /* Gemini's lamp, lit in the reel's rarity */
 .dl-brief-pip.common{--c:${PALETTE.loot.common}}.dl-brief-pip.rare{--c:${PALETTE.loot.rare}}
 .dl-brief-pip.prismatic{--c:${PALETTE.loot.prismatic}}.dl-brief-pip.mythic{--c:${PALETTE.loot.mythic}}
+.bf-feat{display:flex;flex-direction:column;align-items:center;gap:4px}
+.bf-feat-name{font-family:'Allerta Stencil',monospace;font-size:16px;letter-spacing:.06em;color:#F4C542;text-shadow:2px 2px 0 #07060F}
+.bf-feat-row{display:flex;justify-content:center;gap:8px}
+.bf-feat-row div{display:flex;flex-direction:column;align-items:center;width:96px;font-size:15px;line-height:1;text-align:center;color:#C9D6D2}
+.bf-feat-row img{width:32px;height:32px;image-rendering:pixelated}
 .dl-brief-gun{position:relative;display:flex;align-items:center;gap:10px;padding:2px 4px;border:14px solid transparent;border-image:url(assets/ui/parts/gun_card.png) 16 fill / 14px stretch;image-rendering:pixelated;text-align:left}
 .dl-brief-gun img,.dl-brief-gun-icon{height:36px;image-rendering:pixelated}
 .dl-brief-gun-icon{background-repeat:no-repeat;background-position:0 0;flex-shrink:0}
@@ -109,13 +115,28 @@ function gunCard(weapon = "pistol", firstDive = false) {
   return card;
 }
 
+// The day's featured items (S7; Slay the Spire's daily modifiers): the day's name and the three items, icon and name only.
+// They turn up more often today; the block says which, never which to take.
+export function featuredBlock(day) {
+  const box = h("div", "bf-feat"), row = h("div", "bf-feat-row");
+  box.setAttribute("aria-label", "Featured today");
+  for (const id of featuredOf(day)) {
+    const cell = h("div"), src = getSheet(`icons/icon_${id}`)?.img?.src;
+    if (src) { const i = h("img"); i.src = src; i.alt = ""; cell.appendChild(i); }
+    cell.appendChild(h("span", "", getAugment(id).name));
+    row.appendChild(cell);
+  }
+  box.append(h("div", "bf-lbl", "FEATURED TODAY"), h("div", "bf-feat-name", dayName(day).toUpperCase()), row);
+  return box;
+}
+
 // The briefing as a lab dossier on the desk (docs/2026-11-11-polish-audit.md P8; Hades' boss title card, Slay the Spire's daily panel):
 // the dive, the subject facing the classified specimen, the strain, its hidden layers, the reel pips, the gun card pinned on,
 // and in the space below today's top three (board on) and your streak.
 // opts: { firstDive, streakDays (null for none), boardTop (a promise of board rows, or null), onOpen (the sting) }
 // onClaim(done): a guest's "Claim a name" before DIVE (Mathew 2026-11-11: name yourself off the bat, so the first run ranks); the caller
 // opens the claim sheet and calls done() after a successful claim, which removes the button. The ticket is asked at DIVE, after the claim.
-export function showBriefing(root, day, onDive, { firstDive = false, streakDays = null, boardTop = null, onOpen, onClaim } = {}) {
+export function showBriefing(root, day, onDive, { firstDive = false, featured = true, streakDays = null, boardTop = null, onOpen, onClaim } = {}) {
   ensureStyle();
   if (!document.getElementById?.("dl-brief-style")) {
     const s = h("style"); s.id = "dl-brief-style"; s.textContent = CSS;
@@ -123,7 +144,7 @@ export function showBriefing(root, day, onDive, { firstDive = false, streakDays 
   }
   const strain = bossForDay(day.key);
   const scene = createScene(root, { art: "ui/scenes/dossier.png", label: "Specimen dossier" });
-  const sheet = h("div", "bf-sheet bf-in");
+  const sheet = h("div", "bf-sheet bf-in dl-scroll");
   scene.place(sheet, { x: 26, y: 86, w: 338, h: 576 }); // the dark board's face (ui/scenes/dossier.png, Gemini 2026-11-11)
   const head = h("div");
   head.append(h("div", "bf-lbl", "STATION 4 · SPECIMEN DOSSIER"), h("div", "bf-dive", diveNumber(day.key) >= 1 ? `DIVE #${diveNumber(day.key)}` : "PRACTICE"));
@@ -140,13 +161,14 @@ export function showBriefing(root, day, onDive, { firstDive = false, streakDays 
   const reels = h("div", "dl-brief-reels");
   reels.appendChild(h("span", "", "REELS"));
   (day.reelTiers ?? []).forEach((tier, i) => { const p = h("i", `dl-brief-pip ${tier}`); p.setAttribute("aria-label", `Reel ${i + 1}: ${tier}`); reels.appendChild(p); });
-  // First dive (Hades-style, flow design §3): name and gun only; the hidden layers and reels wait behind SPECIMEN FILE.
-  const file = h("div", "dl-brief-file");
+  // First dive (Hades-style, flow design §3): name and gun only; the hidden layers and reels wait behind SPECIMEN FILE. The featured
+  // items wait for a first clear (viral loop V7: disclosure.js), when the build they nudge toward means something.
+  const file = h("div", "dl-brief-file"), more = () => [tiles, reels, ...(featured ? [featuredBlock(day)] : [])];
   if (firstDive) {
     const open = h("button", "bf-alt", "SPECIMEN FILE");
-    open.addEventListener("click", () => { open.remove(); file.append(tiles, reels); });
+    open.addEventListener("click", () => { open.remove(); file.append(...more()); });
     file.appendChild(open);
-  } else file.append(tiles, reels);
+  } else file.append(...more());
   file.style.cssText = "display:flex;flex-direction:column;gap:8px";
   sheet.append(head, vs, h("div", "bf-strain", STRAIN_NAMES[strain]), file, gunCard(day.weapon, firstDive));
   if (boardTop) { // filled when the board answers; nothing waits on it

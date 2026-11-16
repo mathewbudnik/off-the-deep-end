@@ -9,9 +9,11 @@ import { formatTime } from "./lab.js";
 import { createScene } from "./scene.js";
 import { CRT } from "./lab-type.css.js";
 import { ROMAN } from "./home.js";
+import { depthOf } from "../depth.js";
 import { bindTransmit } from "./transmit.js";
 
-const DEPTH = [["f1", "FL1"], ["f2", "FL2"], ["f3", "FL3"], ["f4", "FL4"], ["f5", "FL5"], ["boss", "BOSS"], ["clear", "CLEAR"]];
+// Rows in lab depth, the score every other screen says (depth.js): where each dive ended, "6/6" lost at the boss, DOWN the specimen.
+const DEPTH = [["f1", depthOf(1)], ["f2", depthOf(2)], ["f3", depthOf(3)], ["f4", depthOf(4)], ["f5", depthOf(5)], ["boss", depthOf(FINAL_TIER)], ["clear", "DOWN"]];
 const STRAIN_LABEL = {
   sentinel: "SENTINEL",
   hive_mother: "HIVE MOTHER",
@@ -43,11 +45,15 @@ function highlights(history) {
   };
 }
 
-export function statsModel(history, todayKey, subject) {
+// career: storage.getCareer() (optional): the Clearance line under the header.
+export function statsModel(history, todayKey, subject, career = null) {
   const t = totals(history), depth = depthCounts(history), rec = specimenRecord(history);
   const today = history.find((r) => r.key === todayKey);
+  const deepest = Math.max(0, ...history.map((r) => r.endlessTier ?? (r.cleared ? FINAL_TIER : Math.min(r.tierReached ?? 1, FINAL_TIER))));
   return {
     header: `DIVER ${subject} · ${t.dives} DIVE${t.dives === 1 ? "" : "S"} ON FILE`,
+    clearance: career ? `CLEARANCE ${career.level} · ${career.title}` : null,
+    deepest: deepest ? depthOf(deepest) : "--",
     big: { dives: String(t.dives), clearedPct: `${t.clearedPct}%`, streak: String(streak(history, todayKey)), best: t.best == null ? "--" : formatTime(t.best) },
     depth: DEPTH.map(([k, label]) => ({ label, count: depth[k], today: !!today && bucket(today) === k })),
     days: last28(history, todayKey),
@@ -88,10 +94,12 @@ export function showStats(root, m, h = {}) {
   const scene = createScene(root, { art: "ui/scenes/stats.png", label: "Stats terminal" }); // Gemini's records terminal (2026-11-12)
   scene.place(el("div", "", "LAB-4 RECORDS", "text-align:center;font-family:'Allerta Stencil',monospace;font-size:18px;letter-spacing:.12em;line-height:70px;color:#1B2A28;text-shadow:1px 1px 0 #9FC4B488"), { x: 70, y: 66, w: 250, h: 70 }); // on the nameplate
   const glass = scene.place(el("div", "st-glass"), { x: 50, y: 207, w: 292, h: 443 }); // the CRT's glass
-  const ph = el("div", "st-ph");
+  const ph = el("div", "st-ph dl-scroll"); // dl-scroll: the page swallows every other drag (main.js SCROLLERS)
   glass.append(ph, el("div", "st-scan"), el("div", "st-vig"));
   const add = (...kids) => { for (const k of kids) ph.appendChild(k); };
-  add(el("div", "st-hi", "STATION 4 // RECORDS"), el("div", "", m.header), el("div", "st-rule"));
+  add(el("div", "st-hi", "STATION 4 // RECORDS"), el("div", "", m.header));
+  if (m.clearance) add(el("div", "", m.clearance));
+  add(el("div", "st-rule"));
 
   const big = el("div", "", null, "display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center");
   for (const [v, k] of [[m.big.dives, "DIVES"], [m.big.clearedPct, "CLEARED"], [m.big.streak, "STREAK"], [m.big.best, "BEST"]]) {
@@ -99,14 +107,15 @@ export function showStats(root, m, h = {}) {
     c.append(el("div", "st-hi", v, "font-size:30px;line-height:30px;white-space:nowrap;overflow:hidden"), k);
     big.appendChild(c);
   }
-  add(big, el("div", "st-rule"), el("div", "", "DEPTH REACHED"));
+  add(big, el("div", "st-rule"), el("div", "", "LAB DEPTH"));
   const most = Math.max(1, ...m.depth.map((d) => d.count));
   for (const d of m.depth) {
     const r = el("div", "", null, "display:flex;align-items:center;gap:8px");
-    r.append(el("span", "", d.label, "width:52px"), el("span", "", null, `display:inline-block;height:11px;width:${Math.round((d.count / most) * 150)}px;background:${CRT};box-shadow:0 0 6px #5BE38A88`), el("span", "", String(d.count)));
+    r.append(el("span", "", d.label, "width:52px"), el("span", "", null, `display:inline-block;height:11px;width:${Math.round((d.count / most) * 110)}px;background:${CRT};box-shadow:0 0 6px #5BE38A88`), el("span", "", String(d.count)));
     if (d.today) r.appendChild(el("span", "st-hi", "◀ TODAY"));
     add(r);
   }
+  const deep = el("div", "st-row"); deep.append(el("span", "", "DEEPEST"), el("span", "st-hi", m.deepest)); add(deep); // endless counts on past 6/6
   add(el("div", "st-rule"), el("div", "", "LAST 28 DAYS"));
   const days = el("div", "", null, "margin-top:3px");
   for (const d of m.days) days.appendChild(box(7, 12, d === "dived", d === "future"));

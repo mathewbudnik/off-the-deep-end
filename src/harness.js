@@ -2,7 +2,7 @@
 //   simulateRun(key, strategy, seed, opts?) -> { tierReached, cleared, clearTime, endlessTier, bosses, endlessT, kills,
 //                                                augments, challengesWon, build, session, picks, path }
 // strategy: "synergy" | "firstCard" | "random" (only synergy spends reel rerolls). seed varies the random strategy and the world rng.
-// opts: { dt = 1/20, owned = Map (forces a build, skips the opening draft), onGame(game) (called before the dive, e.g. to record the run) }.
+// opts: { dt = 1/20, owned = Map (forces a build, skips the opening draft), onGame(game) (called before the dive, e.g. to record the run), tells (the bot reads every boss's tells; see autopilot) }.
 // Strategies are { draft(day) -> id, reel(offers, owned) -> id | null, pod(offers, owned, tier) -> id | null } (pods are free picks taken instantly in the pick state; null falls back to the first offer). The autopilot kites, and also steers to a holdZone
 // circle, the nearest collector canister, or a drop pod whose offer the strategy wants; it never dashes during noDash.
 // The finalChoice is always Continue and the endless reward is the first offer.
@@ -16,9 +16,10 @@ import { ARENA, refreshStats } from "./world.js";
 import { CHALLENGE_DEFS } from "./challenges.js";
 import { ENEMY_TYPES, FINAL_TIER } from "./waves.js";
 import { counterIds, linkedIds } from "./offers.js";
-import { TENTACLE } from "./tentacles.js";
-import { WARDEN } from "./warden.js";
+import { AMALGAM, TENTACLE, amalgamTune } from "./tentacles.js";
+import { WARDEN, wardenTune } from "./warden.js";
 import { LENS } from "./lens.js";
+import { endlessTune } from "./endless_boss_attacks.js";
 
 const REEL_SECONDS = 3; // estimated menu time per reel pick, for the session estimate
 const NEAR = 220, CROWD = 70, CROWD_N = 4, GOAL_WEIGHT = 1.2;
@@ -44,10 +45,11 @@ function goal(world, podWant) {
 // Sidestep: for each enemy shot heading at the player, push sideways away from its path; for an aiming or firing eel, a
 // winding-up lunger, a tentacle or the Warden's lane, step off its line; for the Warden's pound, make for the gap; for the
 // Lens's sweep, get past the end of its arc. The bot reads the same tells a player sees.
-function dodge(world) {
-  const p = world.player;
+function dodge(world, tells = false, react = REACT) {
+  const p = world.player, seen = tells ? sightFor(world, react) : () => true; // the reading bot only answers a threat once it has had time to see it
   let dx = 0, dy = 0, urgent = false;
   for (const s of world.enemyShots) {
+    if (!seen(s)) continue;
     const rx = p.x - s.x, ry = p.y - s.y, v2 = s.vx * s.vx + s.vy * s.vy;
     const t = (rx * s.vx + ry * s.vy) / (v2 || 1); // time of closest approach
     if (t < 0 || t > DODGE_LOOK) continue;
@@ -62,17 +64,17 @@ function dodge(world) {
     const def = ENEMY_TYPES[e.type];
     const line = def?.beam && (e.mode === "aim" || e.mode === "beam") ? { ux: e.bx, uy: e.by, len: def.beam.length, now: e.mode === "beam" }
       : def?.lunge && (e.mode === "windup" || e.mode === "lunge") ? { ux: e.lx, uy: e.ly, len: def.lunge.speed * def.lunge.time + def.lunge.cone, now: e.mode === "lunge" } : null;
-    if (line) lines.push({ x: e.x, y: e.y, margin: BEAM_MARGIN, ...line });
+    if (line && seen(`e${e.id}:${def.beam ? "beam" : "lunge"}`)) lines.push({ x: e.x, y: e.y, margin: BEAM_MARGIN, ...line });
     const w = e.warden; // the Warden's lane, as wide as the boss
-    if (w && (w.phase === "brace" || w.phase === "charge")) lines.push({ x: e.x, y: e.y, ux: w.dx, uy: w.dy, len: WARDEN.chargeLen + e.radius, margin: e.radius + BEAM_MARGIN, now: w.phase === "charge" });
-    if (w?.phase === "pound") { // head for the ring's gap, a little outside the boss; dash through the ring as it arrives
+    if (w && (w.phase === "brace" || w.phase === "charge") && seen(`w:charge${w.left}`)) lines.push({ x: e.x, y: e.y, ux: w.dx, uy: w.dy, len: WARDEN.chargeLen + e.radius, margin: e.radius + BEAM_MARGIN, now: w.phase === "charge" });
+    if (w?.phase === "pound" && seen(`w:pound${w.pounds ?? 1}`)) { // head for the ring's gap, a little outside the boss; dash through the ring as it arrives
       const gx = e.x + Math.cos(w.gapAngle) * (e.radius + 40), gy = e.y + Math.sin(w.gapAngle) * (e.radius + 40), gd = Math.hypot(gx - p.x, gy - p.y) || 1;
       dx += ((gx - p.x) / gd) * 1.5; dy += ((gy - p.y) / gd) * 1.5;
       const r = Math.max(0, (w.t - WARDEN.poundWindup) / WARDEN.ringTime) * WARDEN.ringMax, arrive = (Math.hypot(p.x - e.x, p.y - e.y) - r) / (WARDEN.ringMax / WARDEN.ringTime);
       if (!w.hit && w.t >= WARDEN.poundWindup && arrive > -0.05 && arrive < 0.12) urgent = true;
     }
     const l = e.lens; // the Lens's sweep: get ahead of the beam and past the end of its arc, or out of its reach
-    if (l && (l.phase === "tell" || l.phase === "sweep")) {
+    if (l && (l.phase === "tell" || l.phase === "sweep") && seen("l:sweep")) {
       const px = p.x - e.x, py = p.y - e.y, d = Math.hypot(px, py) || 1, sign = Math.sign(l.to - l.from);
       if (d < LENS.length + BEAM_MARGIN && [0, Math.PI].slice(0, l.beams.length).some((off) => sign * angleTo(l.beams[0] + off, Math.atan2(py, px)) >= -0.2)) {
         dx += (-py / d) * sign * 1.5 + (px / d); dy += (px / d) * sign * 1.5 + (py / d);
@@ -80,8 +82,12 @@ function dodge(world) {
       }
     }
   }
+  if (tells) { // the reading bot (playtest reports): every boss's tells, not only the Warden's, the Lens's and the tentacle lines
+    const tell = bossTells(world, seen);
+    dx += tell.dx; dy += tell.dy; urgent ||= tell.urgent; lines.push(...tell.lines);
+  }
   for (const t of world.tentacles ?? []) // a tentacle's aim and slam: its line
-    if (t.phase === "aim" || t.phase === "slam") lines.push({ x: t.x, y: t.y, ux: t.dx, uy: t.dy, len: TENTACLE.length, margin: BEAM_MARGIN,
+    if ((t.phase === "aim" || t.phase === "slam") && seen(t)) lines.push({ x: t.x, y: t.y, ux: t.dx, uy: t.dy, len: TENTACLE.length, margin: BEAM_MARGIN,
       now: t.phase === "slam" || t.t > TENTACLE.warn + TENTACLE.aim - 0.12 }); // dash just as it comes down
   for (const line of lines) {
     const px = p.x - line.x, py = p.y - line.y, along = px * line.ux + py * line.uy, side = px * line.uy - py * line.ux;
@@ -92,11 +98,111 @@ function dodge(world) {
   }
   return { dx, dy, urgent };
 }
+// The Dread Maw, Pyroclast, Vector and Rime Stalker, read from what the player sees: the marked spots (geysers, globs, spikes,
+// lava pools), the boss winding up a move around itself, the blink mark, the prowl's line and the two wires. Each pushes the bot
+// clear, and asks for a dash when the hit is about to land and the bot is still inside it. -> { dx, dy, urgent, lines }
+const SOON = 0.15, SPOT_MARGIN = 8, DIVER = 8;
+export function bossTells(world, seen = () => true) {
+  const p = world.player, out = { dx: 0, dy: 0, urgent: false, lines: [] };
+  const boss = world.enemies.find((q) => q.type === "boss" && q.boss && !q.boss.dead);
+  if (boss && boss.contactHearts !== 0) { // every boss: keep off its body, which costs hearts to touch whenever a move does not say otherwise
+    const rx = p.x - boss.x, ry = p.y - boss.y, d = Math.hypot(rx, ry) || 1, touch = boss.radius + DIVER;
+    if (d < touch + 2 * SPOT_MARGIN) { out.dx += (rx / d) * 1.5; out.dy += (ry / d) * 1.5; if (d < touch + 2) out.urgent = true; }
+  }
+  const e = boss && (boss[boss.boss.strainId] || boss.amalgam) ? boss : null;
+  // Get out of a circle around (x, y); dash if it goes off within SOON s and the bot is still in it.
+  const away = (x, y, r, soon) => {
+    const rx = p.x - x, ry = p.y - y, d = Math.hypot(rx, ry);
+    if (d > r + SPOT_MARGIN) return;
+    const ux = d > 0.5 ? rx / d : 1, uy = d > 0.5 ? ry / d : 0;
+    out.dx += ux * 1.5; out.dy += uy * 1.5;
+    if (soon && d <= r) out.urgent = true;
+  };
+  const spots = (list, r, soon) => { for (const q of list ?? []) if (!q.hit) away(q.x, q.y, r, soon); };
+  const wd = boss?.warden; // the Warden's plates: each landing spot is marked from the throw
+  if (wd?.phase === "toss" && !wd.landed && seen("w:toss")) { const K = wardenTune(boss); for (const q of wd.spots) away(q.x, q.y, K.plateLanding + DIVER, wd.t >= K.tossWindup + K.tossFlight - SOON); }
+  if (!e) return out;
+  const body = (reach) => e.radius + DIVER + reach; // a move around the boss itself
+  if (e.amalgam) { amalgamTells(world, e, away, spots, body, out, seen); return out; }
+  const st = e[e.boss.strainId], K = endlessTune(e);
+  const ending = st.t <= SOON;
+  if (st.phase !== "idle" && !seen(`${e.boss.strainId}:${st.move}`)) return out; // not seen long enough to answer
+  switch (e.boss.strainId + ":" + st.phase) {
+    case "dread_maw:tell": away(e.x, e.y, body(K.snapStep + K.snapReach), ending); break; // swim against the lure
+    case "dread_maw:prowl_tell": case "dread_maw:prowl_rush":
+      out.lines.push({ x: e.x, y: e.y, ux: st.aimX, uy: st.aimY, len: K.prowlLen + e.radius, margin: e.radius + K.prowlReach + DIVER, now: st.phase === "prowl_rush" || ending }); break;
+    case "dread_maw:gnash": away(e.x, e.y, body(K.biteStep + K.biteReach), ending); break;
+    case "pyroclast:tell": case "pyroclast:vent": away(e.x, e.y, body(K.ventReach), st.phase === "vent" || ending); break;
+    case "pyroclast:geyser_tell": case "pyroclast:geyser_erupt": spots(st.geysers, K.geyserR + DIVER, st.phase === "geyser_erupt" || ending); break;
+    case "pyroclast:magma_tell": spots(st.globs, K.poolR + DIVER, false); break; // a glob makes a pool: never walk onto it
+    case "vector:grid_tell":
+      for (const w of st.wires ?? []) {
+        const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1) || 1;
+        out.lines.push({ x: w.x1, y: w.y1, ux: (w.x2 - w.x1) / len, uy: (w.y2 - w.y1) / len, len, margin: DIVER + 4 + SPOT_MARGIN, now: ending });
+      }
+      break;
+    case "vector:nova_tell": case "vector:nova": away(e.x, e.y, K.novaR + DIVER, st.phase === "nova" || ending); break;
+    case "rime_stalker:tell": case "rime_stalker:slash": away(e.x, e.y, body(K.scytheStep + K.scytheReach), st.phase === "slash" || ending); break;
+    case "rime_stalker:spikes_tell": case "rime_stalker:spikes_erupt": spots(st.spikes, K.spikeR + DIVER, st.phase === "spikes_erupt" || ending); break;
+    case "rime_stalker:blink_tell": case "rime_stalker:blink_slash": away(st.bx ?? e.x, st.by ?? e.y, body(K.blinkReach), st.phase === "blink_slash" || ending); break;
+  }
+  if (e.boss.strainId === "pyroclast") spots(st.pools?.filter(seen), K.poolR + DIVER, false); // standing lava
+  return out;
+}
+
+// The Hive Mother beyond its tentacle lines (dodge reads those): sac landing marks, the gulp, the sweep's half-disc (get behind
+// it), the burrow's eruption ring, and the bloom's band along the walls.
+function amalgamTells(world, e, away, spots, body, out, seen) {
+  const p = world.player, a = e.amalgam, K = amalgamTune(e);
+  if (a.phase === "idle" || a.phase === "tentacles" || !seen(`a:${a.phase}`)) { /* nothing new to answer */ }
+  else if (a.phase === "sacs") spots(a.spots, K.sacLanding + DIVER, a.t >= K.sacFlight - SOON);
+  else if (a.phase === "gulp" && a.t < K.gulpPull) away(e.x, e.y, body(K.gulpReach), a.t >= K.gulpPull - SOON);
+  else if (a.phase === "sweep" && a.t < K.sweepTell + K.sweepTime) { // the half-disc faces where the diver was: swim out, and dash through the arm
+    const rx = p.x - e.x, ry = p.y - e.y, d = Math.hypot(rx, ry) || 1, rel = angleTo(a.facing - Math.PI / 2, Math.atan2(ry, rx));
+    if (rel >= -0.15 && rel <= Math.PI + 0.15 && d < K.sweepLen + SPOT_MARGIN) {
+      out.dx += (rx / d) * 1.5; out.dy += (ry / d) * 1.5;
+      const arrives = K.sweepTell + Math.min(1, Math.max(0, rel / Math.PI)) * K.sweepTime; // when the arm crosses the diver's bearing
+      if (arrives - a.t <= SOON && arrives - a.t > -0.03) out.urgent = true;
+    }
+  } else if (a.phase === "burrow") {
+    const lockEnd = K.burrowSink + K.burrowTrail + K.burrowLock;
+    if (a.t >= K.burrowSink + K.burrowTrail && a.t < lockEnd) away(e.x, e.y, K.burrowR + DIVER, a.t >= lockEnd - SOON); // the ring is marked: leave it
+  }
+  const b = world.bloom;
+  if (b && !b.up && seen("bloom")) { // the band rises along every wall: stand inside it
+    const m = AMALGAM.bloomInset + SPOT_MARGIN, soon = b.t >= AMALGAM.bloomTell - SOON;
+    const ix = p.x < m ? 1 : p.x > ARENA.w - m ? -1 : 0, iy = p.y < m ? 1 : p.y > ARENA.h - m ? -1 : 0;
+    if (ix || iy) { out.dx += ix * 1.5; out.dy += iy * 1.5; if (soon) out.urgent = true; }
+  }
+}
+
+// A human's reaction time: the reading bot answers a threat only REACT s after it first showed. Threats are objects (a shot, a
+// tentacle, a spot) or strings (a boss's move); a string not seen this frame is forgotten, so the next time that move comes it counts again.
+// SKILL: reaction times for the playtest players (Mathew 2026-11-15: the 0.25 s bot beat bosses no ordinary player should).
+// A phone thumb that has to see, decide and swipe: a practised gamer ~0.3 s, a casual player ~0.5 s (choice reaction, not a button tap).
+export const REACT = 0.25;
+export const SKILL = Object.freeze({ ace: 0.25, gamer: 0.3, casual: 0.5 });
+// How each playtest player drafts: the ace and the gamer chase synergies like a roguelike player; a casual player picks cards at random.
+export const SKILL_DRAFT = Object.freeze({ ace: "synergy", gamer: "synergy", casual: "random" });
+const SIGHT = new WeakMap();
+function sightFor(world, react = REACT) {
+  let m = SIGHT.get(world);
+  if (!m || m.t !== world.t) { m = { t: world.t, objs: m?.objs ?? new WeakMap(), prev: m?.now ?? new Map(), now: new Map() }; SIGHT.set(world, m); }
+  return (key) => {
+    let at;
+    if (typeof key === "object") { at = m.objs.get(key); if (at === undefined) m.objs.set(key, (at = world.t)); }
+    else { at = m.now.get(key) ?? m.prev.get(key) ?? world.t; m.now.set(key, at); }
+    return world.t - at >= react - 1e-9;
+  };
+}
+
 // The signed angle from a to b, in (-π, π].
 const angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 // Kite: flee the weighted centroid of nearby enemies, drift toward the arena centre, sidestep shots and beams, dash when crowded or about to be hit (aim is automatic).
-export function autopilot(world, podWant = null) {
+// tells: false is the bot the balance gates were set against (tests/balance.test.js); true also reads every boss's tells (bossTells).
+// The two disagree by weekday (docs/2026-11-15-game-audit.md §2.1), so moving the gates to the reading bot is Mathew's call.
+export function autopilot(world, podWant = null, { tells = false, react = REACT } = {}) {
   const p = world.player;
   let fx = 0, fy = 0, close = 0;
   for (const e of world.enemies) {
@@ -117,7 +223,7 @@ export function autopilot(world, podWant = null) {
     const gd = Math.hypot(g.x - p.x, g.y - p.y) || 1;
     mx += ((g.x - p.x) / gd) * GOAL_WEIGHT; my += ((g.y - p.y) / gd) * GOAL_WEIGHT;
   }
-  const dg = dodge(world), dl = Math.hypot(dg.dx, dg.dy);
+  const dg = dodge(world, tells, react), dl = Math.hypot(dg.dx, dg.dy);
   if (dl > 0) { mx += (dg.dx / dl) * DODGE_WEIGHT; my += (dg.dy / dl) * DODGE_WEIGHT; }
   const l = Math.hypot(mx, my);
   if (l > 1) { mx /= l; my /= l; }
@@ -204,7 +310,7 @@ export function simulateRun(key, strategy, seed = 0, opts = {}) {
     if (game.state === "dying") game.step(dt, null);
     else if (game.state === "fight" || game.state === "endless") {
       const w0 = game.world;
-      game.step(dt, autopilot(w0, podWant));
+      game.step(dt, autopilot(w0, podWant, { tells: !!opts.tells, react: opts.react ?? REACT }));
       const ev = w0.events.challenge;
       if (ev) { if (ev.status === "won") challengesWon++; w0.events.challenge = null; }
     } else if (game.state === "pick") {

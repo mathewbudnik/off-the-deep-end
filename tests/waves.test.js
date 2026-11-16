@@ -182,8 +182,8 @@ test('endlessPressure is flat before 180 s and doubles every 45 s after', () => 
   assert.equal(endlessPressure(270).mult, 4);
 });
 
-test('stall backstop: the final boss escalates after its 90 s grace, endless bosses after a shorter one', () => {
-  assert.equal(FINAL_GRACE_SECONDS, 90);
+test('stall backstop: the final boss escalates after its 45 s grace, endless bosses after a shorter one', () => {
+  assert.equal(FINAL_GRACE_SECONDS, 45); // was 90 (Mathew 2026-11-15: kiting a boss for 5+ minutes must not win)
   assert.ok(ENDLESS_GRACE_SECONDS < FINAL_GRACE_SECONDS);
   assert.equal(finalEscalation(TIER_SECONDS + FINAL_GRACE_SECONDS), 1);
   assert.equal(finalEscalation(TIER_SECONDS + FINAL_GRACE_SECONDS + 16), 2);

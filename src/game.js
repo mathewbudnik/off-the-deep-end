@@ -2,7 +2,9 @@
 // A death holds "dying" for DEATH_SECONDS (world.deathT counts up; the world itself is frozen) before the result.
 //   createGame(key, storage, {rngSeed?, firstMeet?}) -> game (firstMeet overrides the history-derived value; a replay passes the logged one)
 //   briefing --dive()--> lab --release(id)--> fight --step--> reel --takeReel(id|null)--> fight ... --> finalChoice
-//   fight|endless --step (landed pod entered)--> pick --takePick(id|null)--> back to fight|endless (game.resumeState). The world is frozen meanwhile; world.pendingPick = { source, offers }.
+//   fight --step (landed pod entered, or an event's pick won)--> banked: world.banked, and the fight goes on (viral loop V6). At the floor's end
+//   (tierClear, or the boss down) each banked pick opens: pick --takePick--> the next one, then reel (or finalChoice).
+//   endless --step (landed pod entered)--> pick --takePick(id|null)--> back to endless (game.resumeState). The world is frozen meanwhile; world.pendingPick = { source, offers }.
 //   finalChoice --chooseEndless(true)--> endless, --chooseEndless(false)--> result; death anywhere -> result.
 //   endless --boss dies--> finalChoice --chooseEndless(true)--> reward --takeReward(id|null)--> endless (healed REWARD_HEAL hearts).
 // A world cue (floor card, event card, clear breather: world.state "cue") keeps game.state at "fight"/"endless", so step keeps running it; only a finished clear cue (tierClear) moves the game to "reel".
@@ -15,7 +17,7 @@ import { FINAL_TIER } from "./waves.js";
 import { reelOffers, rewardOffers, reelGain } from "./offers.js";
 import { hash, mulberry } from "./rng.js";
 import { REACTIONS } from "./reactions.js";
-import { createWorld, resumeEndless, startEndless, startTier, takePick, update } from "./world.js";
+import { createWorld, nextBanked, resumeEndless, startEndless, startTier, takePick, update } from "./world.js";
 
 const REWARD_HEAL = 2; // hearts
 export const REROLLS = 2; // rerolls per run, one pool for the opening draft, the reels and endless rewards (League Arena style: a reel reroll stays in the reel's rarity)
@@ -81,8 +83,15 @@ export function createGame(key, storage, { rngSeed, firstMeet: meet } = {}) {
     update(w, dt, input);
     if (w.state === "dead") { w.deathT = 0; game.state = "dying"; }
     else if (w.state === "pick") { game.resumeState = game.state; game.state = "pick"; }
-    else if (w.state === "tierClear") { game.reelRoll = 0; game.reelOffers = reelOffers(game.day, w.picks, w.tier, game.owned); game.state = "reel"; }
-    else if (w.state === "finalClear" || w.state === "bossClear") game.state = "finalChoice";
+    else if (w.state === "tierClear" || w.state === "finalClear" || w.state === "bossClear") floorEnd(w);
+  };
+  // A floor's end: the picks banked during it open one after another (viral loop V6), then the reel (or, after the boss, the final choice).
+  // Death loses them, like a run's unspent shop.
+  const floorEnd = (w) => {
+    const next = nextBanked(w);
+    if (next) { game.ending = w.state; w.pendingPick = next; w.state = "pick"; game.resumeState = "floorEnd"; game.state = "pick"; return; }
+    if (w.state === "tierClear") { game.reelRoll = 0; game.reelOffers = reelOffers(game.day, w.picks, w.tier, game.owned); game.state = "reel"; }
+    else game.state = "finalChoice";
   };
 
   game.takePick = (id) => {
@@ -90,6 +99,7 @@ export function createGame(key, storage, { rngSeed, firstMeet: meet } = {}) {
     const w = game.world, { source, offers } = w.pendingPick;
     takePick(w, source, offers, id ?? null); // a rejected id logs a skip and still resumes
     w.pendingPick = null;
+    if (game.resumeState === "floorEnd") { w.state = game.ending; return floorEnd(w); } // the next banked pick, or the reel
     w.state = "fight";
     w.iframes = Math.max(w.iframes, PICK_GRACE);
     game.state = game.resumeState;

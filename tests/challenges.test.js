@@ -376,16 +376,17 @@ test("winning a heal event heals 1 heart", () => {
   assert.equal(w.player.hp, 3);
 });
 
-test("winning a pick event enters pick state with event offers", () => {
+test("winning a pick event banks its offers for the floor's end (V6), and the fight goes on", () => {
   const w = quiet("holdZone");
   w.challenge.reward = "pick";
-  for (let i = 0; i < 7 / DT && w.state === "fight"; i++) { w.player.x = 100; w.player.y = 100; update(w, DT, idle); }
-  assert.equal(w.state, "pick");
-  assert.equal(w.pendingPick.source, "event");
-  assert.deepEqual(w.pendingPick.offers, rewardOffers(w.day, w.picks, "ev" + w.challenge.tier + "holdZone", w.owned));
+  for (let i = 0; i < 7 / DT && !w.banked.length; i++) { w.player.x = 100; w.player.y = 100; update(w, DT, idle); }
+  assert.equal(w.challenge.status, "won");
+  assert.equal(w.state, "fight");
+  assert.equal(w.pendingPick, null);
+  assert.deepEqual(w.banked, [{ source: "event", offers: rewardOffers(w.day, w.picks, "ev" + w.challenge.tier + "holdZone", w.owned) }]);
   const before = w.t;
   update(w, DT, idle);
-  assert.equal(w.t, before); // frozen
+  assert.ok(w.t > before, "not frozen");
 });
 
 test("a pick event won on the tier's last frame does not start a pick", () => {

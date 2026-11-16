@@ -398,3 +398,24 @@ test('fully expired Cryo stacks cannot contribute to a later shatter', () => {
   apply(target, 'cryo');
   assert.deepEqual(tick(target, 0), { tickDamage: 0, speedMultiplier: 0.65, shattered: false });
 });
+
+test('color-blind elemental and layer glyphs enable greyscale puzzle solving (Phase 0.5)', () => {
+  const { ELEMENT_GLYPHS, LAYER_GLYPHS, counterElement, ELEMENTS, LAYERS } = elements;
+  assert.ok(ELEMENT_GLYPHS, 'ELEMENT_GLYPHS is exported');
+  assert.ok(LAYER_GLYPHS, 'LAYER_GLYPHS is exported');
+  
+  // Every element has a distinct glyph
+  for (const el of Object.values(ELEMENTS)) {
+    assert.equal(typeof ELEMENT_GLYPHS[el], 'string', `glyph for element ${el}`);
+    assert.ok(ELEMENT_GLYPHS[el].length > 0, `glyph non-empty for ${el}`);
+  }
+
+  // Every layer has a distinct glyph
+  for (const l of Object.values(LAYERS)) {
+    assert.equal(typeof LAYER_GLYPHS[l], 'string', `glyph for layer ${l}`);
+    assert.ok(LAYER_GLYPHS[l].length > 0, `glyph non-empty for ${l}`);
+    // The layer glyph exactly matches its counter element glyph so greyscale matching works 1:1
+    const counter = counterElement(l);
+    assert.equal(ELEMENT_GLYPHS[counter], LAYER_GLYPHS[l], `layer ${l} glyph matches counter ${counter}`);
+  }
+});

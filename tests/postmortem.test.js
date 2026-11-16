@@ -43,7 +43,7 @@ test("the killer is whatever stood nearest the diver when the last heart went", 
   assert.equal(killerOf(t).name, "SWARMER", "a frame without a hurt keeps the last one");
   tallyFrame(t, world([], [{ x: 195, y: 200 }], [swarmer, runner], 4));
   const k = killerOf(t);
-  assert.deepEqual(k, { name: "ELITE RUNNER", sprite: "mutants/runner_idle.png", depth: 4 });
+  assert.deepEqual(k, { name: "ELITE RUNNER", type: "runner", sprite: "mutants/runner_idle.png", depth: 4 });
   // The boss's edge, not its centre: a big boss whose body touches the diver beats a small foe whose centre is closer.
   const boss = { type: "boss", hp: 500, x: 300, y: 100, radius: 40 };
   tallyFrame(t, world([], [{ x: 255, y: 100 }], [boss, { ...swarmer, x: 255, y: 125 }], 6));
@@ -59,5 +59,7 @@ test("the post-mortem is presentation only: not a sim file, not in the stored re
   const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
   assert.match(main, /tallyFrame\(tally, w\);[^\n]*\n\s*freeze = freezeForFrame/, "tallied before the freeze, numbers and FX drain the events");
   assert.match(main, /postmortem: postmortem\(\)/);
+  // The kill table and the killer's sprite stay out of the stored result. Only the share's endedBy ({ type } or { boss }, viral loop V2) is saved,
+  // so a file shared later from home still says how the dive ended.
   assert.ok(!/result\.(killer|postmortem|damage)\s*=/.test(main), "the stored result is not touched");
 });

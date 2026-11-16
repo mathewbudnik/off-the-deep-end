@@ -56,7 +56,7 @@ export function careerModel(career, history, subject) {
     header: `SUBJECT ${subject}`,
     level: career.level, title: career.title,
     bar: { pct: career.need ? Math.min(1, career.into / career.need) : 1, text: career.need ? `${career.into} / ${career.need}` : `${career.total} · CLEARANCE ${MAX_LEVEL} HELD` },
-    nextRank: next ? `NEXT RANK · ${next[1]} AT CLEARANCE ${next[0]}` : null, // the rank track is the visible one
+    nextRank: next ? `NEXT RANK · ${next[1]} AT C${next[0]}` : null, // "C20", as the badge: the long form ran off the plate // the rank track is the visible one
     titles: career.titles.map((text) => ({ text, worn: text === career.title })),
     suits: SUITS.map((s) => {
       const unlocked = career.suits.includes(s.id);
@@ -112,15 +112,19 @@ export function showCareer(root, m, h = {}) {
   else if (sh?.img?.src) Object.assign(photo.style, { backgroundImage: `url(${sh.img.src})`, backgroundSize: `${(sh.img.width / sh.frameW) * 64}px 64px`, backgroundPosition: "2px 2px" });
   P(photo, { x: 46, y: 142, w: 68, h: 66 }); // in the plate's portrait socket
 
-  const lvl = el("div", "cr-level", `CLEARANCE ${m.level}`, `${stencil};font-size:15px;letter-spacing:.06em;color:#F4F1E8`);
-  P(lvl, { x: 132, y: 138, w: 110 });
-  P(el("div", "cr-title", m.title, `${stencil};font-size:12px;letter-spacing:.08em;color:#5FE08A;text-align:right;white-space:nowrap`), { x: 232, y: 140, w: 68 });
-  P(el("div", "", null, `height:14px;width:${(m.bar.pct * 148).toFixed(1)}px;background:#5FE08A;box-shadow:0 0 8px #5FE08A`), { x: 142, y: 172 }); // fills the plate's bar
-  P(el("div", "", m.bar.text, `${crt};font-size:16px;line-height:14px;text-align:center;color:#E8FFF0;text-shadow:1px 1px 0 #07060F,0 0 3px #07060F;white-space:nowrap`), { x: 136, y: 172, w: 160 });
+  const lvl = el("div", "cr-level", `CLEARANCE ${m.level}`, `${stencil};font-size:15px;letter-spacing:.06em;color:#F4F1E8;white-space:nowrap`);
+  P(lvl, { x: 140, y: 144, w: 160 });
+  // The plate's bar slot is x 140-300, y 166-178 in the art; the worn title sits on the small plate under it (x 138-232, y 188-200).
+  P(el("div", "", null, `height:12px;width:${(m.bar.pct * 160).toFixed(1)}px;background:#5FE08A;box-shadow:0 0 8px #5FE08A`), { x: 140, y: 166 }); // fills the plate's bar
+  P(el("div", "", m.bar.text, `${crt};font-size:15px;line-height:12px;text-align:center;color:#E8FFF0;text-shadow:1px 1px 0 #07060F,0 0 3px #07060F;white-space:nowrap`), { x: 140, y: 166, w: 160 });
+  const title = P(el("div", "cr-title", null, `${stencil};font-size:11px;line-height:12px;letter-spacing:.02em;color:#5FE08A;text-align:center;white-space:nowrap`), { x: 138, y: 188, w: 94, h: 12 });
+  const words = title.appendChild(el("span", "", m.title, "display:inline-block;transform-origin:left"));
+  const wide = words.offsetWidth; // a long title ("CHIEF OF THE DEEP") is squeezed onto the plate, never shrunk under 11px
+  if (wide > 94) { title.style.textAlign = "left"; words.style.transform = `scaleX(${(94 / wide).toFixed(3)})`; }
   P(el("div", "", `C${m.level}`, `${crt};font-size:26px;line-height:44px;text-align:center;color:#E0A82E;text-shadow:0 0 6px #E0A82E88`), { x: 304, y: 150, w: 46, h: 46 });
-  if (m.nextRank) P(el("div", "", m.nextRank, `${crt};font-size:15px;line-height:1;color:#9FB3AE;white-space:nowrap`), { x: 132, y: 208, w: 220 });
+  if (m.nextRank) P(el("div", "", m.nextRank, `${crt};font-size:15px;line-height:1;color:#9FB3AE;white-space:nowrap`), { x: 140, y: 208, w: 204 });
 
-  const titles = el("div", "", null, "display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none;height:100%;padding:0 6px");
+  const titles = el("div", "dl-scroll-x", null, "display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none;height:100%;padding:0 6px");
   for (const t of m.titles) {
     const b = el("button", t.worn ? "cr-chip on" : "cr-chip", t.text);
     b.setAttribute("aria-pressed", String(t.worn));
@@ -150,7 +154,7 @@ export function showCareer(root, m, h = {}) {
   P(el("div", "cr-lbl", "STRAIN COLOURS"), { x: 42, y: 398 });
 
   // Feats: the plate's dashed boxes are covered by a panel holding one pip per feat, then the earned titles.
-  const fp = el("div", "", null, "box-sizing:border-box;height:100%;padding:5px 8px;background:#262D31;box-shadow:inset 0 0 0 2px #07060F,inset 0 3px 0 #39434A;overflow-y:auto;scrollbar-width:none");
+  const fp = el("div", "dl-scroll", null, "box-sizing:border-box;height:100%;padding:5px 8px;background:#262D31;box-shadow:inset 0 0 0 2px #07060F,inset 0 3px 0 #39434A;overflow-y:auto;scrollbar-width:none");
   fp.appendChild(el("div", "cr-lbl", `FEATS ON RECORD (${m.featCount})`));
   const pips = el("div", "", null, "margin-top:5px;display:flex;flex-wrap:wrap;gap:3px");
   const earned = m.feats.filter((x) => x.earned);

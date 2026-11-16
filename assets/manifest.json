@@ -1871,23 +1871,23 @@
     },
     "hero/hero_weapon_plasma_pistol.png": {
       "file": "hero/hero_weapon_plasma_pistol.png",
-      "name": "Weapon: Plasma Pistol (Mathew, 2026-11-15, cyberpunk redesign)",
+      "name": "Weapon: Plasma Pistol (Mathew, 2026-11-11)",
       "frameW": 56,
-      "frameH": 37,
+      "frameH": 34,
       "frames": 1,
       "anchor": [
-        3,
-        23
+        16,
+        18
       ]
     },
     "hero/hero_weapon_plasma_rifle.png": {
       "file": "hero/hero_weapon_plasma_rifle.png",
-      "name": "Weapon: Plasma Rifle (Mathew, 2026-11-15, redraw)",
-      "frameW": 56,
-      "frameH": 25,
+      "name": "Weapon: Rapid Plasma Carbine",
+      "frameW": 48,
+      "frameH": 24,
       "frames": 1,
       "anchor": [
-        10,
+        14,
         12
       ]
     },
@@ -10300,6 +10300,17 @@
       "frameW": 44,
       "frameH": 44,
       "frames": 1
+    },
+    "icons/icon_battle-scars.png": {
+      "file": "icons/icon_battle-scars.png",
+      "name": "Battle Scars Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
     }
   },
   "hero/diver_side_idle": {

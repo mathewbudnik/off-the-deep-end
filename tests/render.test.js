@@ -711,3 +711,12 @@ test("slot marker sheets carry the gun's grip point in orange (255,128,0) (8-dir
   rgba.set([255, 128, 0, 255], (1 * w + 2) * 4); // frame 1 (frameW 2), local x 0, y 1
   assert.deepEqual(slotsFromMarkers(rgba, w, 2, 2, 2)[1].grip, [0, 1]);
 });
+
+test("the art's cache key is the deployed build, never the clock (a returning phone must not download every sheet again)", async () => {
+  const { bustFor } = await import("../src/render/assets.js");
+  assert.equal(bustFor({ hash: "905ad78", time: "2026-11-12T21:53:00Z" }), "?v=905ad78");
+  assert.equal(bustFor(null), "");
+  assert.equal(bustFor({}), "");
+  assert.equal(bustFor({ hash: "x&y=1" }), "", "only a commit hash goes in the URL");
+  assert.doesNotMatch(readFileSync(new URL("../src/render/assets.js", import.meta.url), "utf8"), /Date\.now/);
+});

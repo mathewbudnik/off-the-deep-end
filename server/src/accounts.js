@@ -1,4 +1,6 @@
 // Accounts: POST /accounts makes a username + device secret (only the SHA-256 is stored); authed() checks `Authorization: Bearer <id>.<secret>`.
+// { given: true } marks a name the game gave a guest (Subject_1234, viral loop V1): no one has to name themself before their first dive.
+// POST /me/name { username } renames a given name, once; a chosen name is kept (409 named).
 import { route, json } from './router.js';
 import { blocklist } from './blocklist.js';
 
@@ -33,17 +35,35 @@ export async function authed(request, env) {
 route('POST', '/accounts', async ({ request, env, now }) => {
   let body;
   try { body = await request.json(); } catch { return json({ error: 'invalid' }, 400); }
-  const { username, secret } = body || {};
+  const { username, secret, given } = body || {};
   if (!validUsername(username) || typeof secret !== 'string' || !SECRET_RE.test(secret)) {
     return json({ error: 'invalid' }, 400);
   }
   const id = crypto.randomUUID();
   try {
-    await env.DB.prepare('INSERT INTO accounts (id, username, username_lc, key_hash, created_at) VALUES (?, ?, ?, ?, ?)')
-      .bind(id, username, username.toLowerCase(), await sha256Hex(secret), now.getTime()).run();
+    await env.DB.prepare('INSERT INTO accounts (id, username, username_lc, key_hash, created_at, named) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(id, username, username.toLowerCase(), await sha256Hex(secret), now.getTime(), given === true ? 0 : 1).run();
   } catch (e) {
     if (String(e && e.message).includes('UNIQUE constraint failed')) return json({ error: 'taken' }, 409);
     throw e;
   }
   return json({ id, username }, 201);
+});
+
+route('POST', '/me/name', async ({ request, env }) => {
+  const acc = await authed(request, env);
+  if (!acc) return json({ error: 'unauthorized' }, 401);
+  let body;
+  try { body = await request.json(); } catch { return json({ error: 'invalid' }, 400); }
+  const username = body?.username;
+  if (!validUsername(username)) return json({ error: 'invalid' }, 400);
+  const row = await env.DB.prepare('SELECT named FROM accounts WHERE id = ?').bind(acc.id).first();
+  if (row?.named !== 0) return json({ error: 'named' }, 409);
+  try {
+    await env.DB.prepare('UPDATE accounts SET username = ?, username_lc = ?, named = 1 WHERE id = ?').bind(username, username.toLowerCase(), acc.id).run();
+  } catch (e) {
+    if (String(e && e.message).includes('UNIQUE constraint failed')) return json({ error: 'taken' }, 409);
+    throw e;
+  }
+  return { username };
 });

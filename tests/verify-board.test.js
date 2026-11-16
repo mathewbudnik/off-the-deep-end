@@ -139,7 +139,7 @@ test('a run whose chunk seqs skip one gets mismatch "chunk gap"', async () => {
 });
 
 // A run on 2026-10-02 (harness seed 19 since element statuses, 2026-11-09; seed 24 before that; was seed 7 until the movement items joined the reels, 2026-11-08, and seed 10 on 2026-10-18 before Rewind Rift and Bloodrush) that the first-offer bot plays onto the boss floor, cut off as it enters tier 6.
-const SIX = '2026-10-02', deep = botRun(SIX, { rngSeed: 1 * 7919 + 1, stopAt: 6 }); // harness seed 1 since the burst pistol (2026-11-12; 8 since the item pass's Bloodrush, 2026-11-11); 5 since the narrowed rarity gain, 2026-11-09 (6 after the R1 merge, 19 before)
+const SIX = '2026-10-02', deep = botRun(SIX, { rngSeed: 9 * 7919 + 1, stopAt: 6 }); // harness seed 9 since banked pods (viral loop V6, 2026-11-15); 1 since the burst pistol (2026-11-12; 8 since the item pass's Bloodrush, 2026-11-11); 5 since the narrowed rarity gain, 2026-11-09 (6 after the R1 merge, 19 before)
 test('an abandoned run cut at the entry to tier 6 verifies honestly, and is a mismatch when stored as killed with a fake clearTime', async () => {
   const c = deep.cuts.at(-1);
   assert.equal(c.tier, 6);
@@ -215,15 +215,15 @@ test('the loop stops after 10 passes, and a version with no sim is checked out o
   assert.equal(checkouts, 1);
 });
 
-const KILL = '2026-10-09'; // re-picked when balance moves (2026-10-14 until the boss tuning of 2026-11-09); 2026-10-18's boss beats this bot
-// The synergy bot kills the KILL day's boss with harness seed 0 (rngSeed 1). The run is tracked by src/ranked.js as main.js would, its
+const KILL = '2026-10-07'; // re-picked when balance moves, scanning with the recorder on (it snaps dt and the stick, so a plain harness run differs) (2026-10-09 until banked pods, 2026-11-15; 2026-10-14 until the boss tuning of 2026-11-09); 2026-10-18's boss beats this bot
+// The synergy bot kills the KILL day's boss with harness seed 1 (rngSeed 7920). The run is tracked by src/ranked.js as main.js would, its
 // checkpoints posted through the real routes up to the boss-kill one; the player then walks away at the choice (no finish).
 test('an abandoned run whose last checkpoint is the boss kill verifies and ranks [6, 1, -clearTime]', async () => {
   const { simulateRun } = await import('../src/harness.js');
   const { trackRankedRun } = await import('../src/ranked.js');
   const posts = [];
   const client = { checkpoint: (runId, cp, chunk) => posts.push({ cp, chunk }), finish: () => {} };
-  simulateRun(KILL, 'synergy', 0, { onGame: (game) => trackRankedRun({ game, rec: recordGame(game, { simVersion: SIM, rngSeed: 1 }), client, runId: 'x' }) });
+  simulateRun(KILL, 'synergy', 1, { onGame: (game) => trackRankedRun({ game, rec: recordGame(game, { simVersion: SIM, rngSeed: 1 * 7919 + 1 }), client, runId: 'x' }) });
   const kill = posts.findIndex((p) => p.cp.killed);
   assert.ok(kill > 0, 'the bot killed the boss');
   const { cp: last } = posts[kill];

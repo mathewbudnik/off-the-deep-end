@@ -47,7 +47,9 @@ MID = H("#2E8C7A")  # between DEEP and SHADE, for the darker olive and yellow sh
 GREY_LIFT, GREY_TINT, GREY_HUE = 1.14, 0.11, 0.5
 HEAD = 0.36  # the top of the body counted as helmet, for the black accents
 FACE_PAD = 3
-BLACK = [H("#1A1D22"), H("#262A31"), H("#353B44"), H("#4C535E")]  # helmet accents and earmuffs (Mathew 2026-11-11), above the outline's value
+PACK_E = 10  # the side view's pack: this many pixels from the back edge
+VIEW = "e"  # the direction being built
+HOSE = 0.42  # olive above this line is the respirator hose, not the pack
 LAV_HUE = 0.71  # the old mint diver's lavender (#8B76D9, #B9A4FF)
 
 # (dir, anim): (frames, fps, loop)
@@ -58,7 +60,7 @@ SHEETS = {
 }
 
 
-def recolour(r, g, b):
+def recolour(r, g, b, bright=False):
     h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
     if 0.06 <= h <= 0.2 and ((s > 0.4 and v > 0.2) or (s > 0.2 and v > 0.6)):  # yellow, pale yellow highlights
         if v >= 0.9:
@@ -69,7 +71,8 @@ def recolour(r, g, b):
     if 0.18 < h <= 0.34 and s > 0.15 and v > 0.25:  # olive pack and belt
         return MAIN if v >= 0.55 else (SHADE if v >= 0.45 else MID)
     if 0.11 <= v < 0.45 and s < 0.45 and (0.5 <= h <= 0.75 or s < 0.1):  # dark mask, joints and undersuit: the old diver's lavender
-        return tuple(round(c * 255) for c in colorsys.hsv_to_rgb(LAV_HUE, 0.45, min(1, v * 1.9 + 0.1)))
+        lift = (1.3, 0.45) if bright else (1.9, 0.1)  # bright on the respirator and pack, still shaded (Mathew 2026-11-12)
+        return tuple(round(c * 255) for c in colorsys.hsv_to_rgb(LAV_HUE, 0.45, min(1, v * lift[0] + lift[1])))
     if 0.18 <= v < 0.95 and s < 0.33 and (0.5 <= h <= 0.75 or s < 0.1):  # blue-grey armour: lighter, a touch of teal
         return tuple(round(c * 255) for c in colorsys.hsv_to_rgb(GREY_HUE, min(0.5, s * 0.6 + GREY_TINT), min(1, v * GREY_LIFT + 0.03)))
     return (r, g, b)
@@ -109,18 +112,37 @@ def is_lens(r, g, b):
     return (h < 0.03 or h > 0.95) and s > 0.6 and v > 0.5
 
 
-def accent(r, g, b):
-    """Helmet hardware (the front mount, the band over the ear, the earmuffs): grey in the raw art -> tactical black."""
+def is_olive(r, g, b):
     h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
-    if 0.11 <= v < 0.95 and s < 0.45 and (0.5 <= h <= 0.75 or s < 0.1):
-        return BLACK[max(0, min(3, int((v - 0.11) / 0.7 * 4)))]
+    return 0.18 < h <= 0.34 and s > 0.15 and v > 0.25
+
+
+def accent(r, g, b):
+    """Helmet hardware (the front mount, the band over the ear, the earmuffs) keeps the raw art's gunmetal shading."""
+    h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+    if 0.11 <= v < 0.97 and s < 0.45 and (0.5 <= h <= 0.75 or s < 0.1):
+        return (r, g, b)  # Mathew 2026-11-12: the raw gunmetal as drawn (white glints, greys, near-black), not a flat black
     return None
+
+
+def in_pack(x, y, bb):
+    """The backpack: behind the body on the side view, the middle of the back on the north view."""
+    if not bb:
+        return False
+    w, h = bb[2] - bb[0], bb[3] - bb[1]
+    if VIEW == "e":
+        return x < bb[0] + PACK_E and bb[1] + h * 0.2 <= y < bb[1] + h * 0.72
+    if VIEW == "n":
+        cx = (bb[0] + bb[2]) / 2
+        return abs(x - cx) <= w * 0.3 and bb[1] + h * 0.38 <= y < bb[1] + h * 0.72
+    return False
 
 
 def clean(im):
     px = im.load()
     bb = im.split()[3].point(lambda a: 255 if a >= 128 else 0).getbbox()
     head = bb[1] + round((bb[3] - bb[1]) * HEAD) if bb else 0
+    hose = bb[1] + round((bb[3] - bb[1]) * HOSE) if bb else 0
     # The face (lenses and respirator) keeps its lavender: a box from the red lenses, widened, down to the head line.
     red = {(x, y) for y in range(bb[1] if bb else 0, head) for x in range(im.width) if px[x, y][3] >= 128 and is_lens(*px[x, y][:3])}
     lens = []  # the eyes are red blobs of 4+ pixels; the pack's 1-2 pixel lights are not
@@ -144,7 +166,10 @@ def clean(im):
                 continue
             on_face = face and face[0] <= x <= face[2] and y >= face[1]
             black = accent(r, g, b) if y < head and not on_face else None
-            px[x, y] = (*(black or recolour(r, g, b)), 255)
+            if y < hose and is_olive(r, g, b):
+                black = (r, g, b)  # the hose from the respirator to the pack keeps its drawn colour, like the helmet hardware
+            bright = (on_face and y < hose) or in_pack(x, y, bb)
+            px[x, y] = (*(black or recolour(r, g, b, bright)), 255)
     return im, drop_specks(px, im.width, im.height)
 
 
@@ -222,7 +247,9 @@ def slots(im, raised=False):
 def main():
     manifest = json.load(open(MANIFEST, encoding="utf-8"))
     sprites = manifest["sprites"]
+    global VIEW
     for (d, anim), (n, fps, loop) in SHEETS.items():
+        VIEW = d
         sheet = Image.new("RGBA", (80 * n, 80), (0, 0, 0, 0))
         slot_list, specks = [], 0
         for i, (im, dropped) in enumerate(frames_for(d, anim, n)):

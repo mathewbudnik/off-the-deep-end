@@ -15,14 +15,14 @@
 // Random choices come from rngFor(seedKey, "warden") only.
 import { rngFor } from "./rng.js";
 import { ARENA, hitProp } from "./world.js"; // read at call time: world.js imports this module too
-import { pickMove } from "./boss_moves.js";
+import { markAt, pacedGap, paced, pickMove } from "./boss_moves.js";
 import { PROP_DEFS } from "./props.js";
 import * as M from "./dmath.js";
 
 export const WARDEN = Object.freeze({
   gap: [1.8, 1.4, 1.0], firstAt: 1.2, afterBreak: 0.9,
   brace: 0.85, track: 0.35, chargeSpeed: 520, chargeLen: 260, chargeHearts: 3, stun: 1.1,
-  poundWindup: 0.7, ringTime: 0.6, ringMax: 190, ringBand: 14, gapArc: Math.PI / 3, poundHearts: 2,
+  poundWindup: 0.7, ringTime: 0.6, ringMax: 190, ringBand: 14, gapArc: (Math.PI * 2) / 3, poundHearts: 2, // retune 2026-11-15: a 120° gap (was 60°), so the shorter windup on layers 2-3 still leaves a way out
   chase: 1.8, // its chase speed between attacks, x the boss's own: it presses (2.2 before the balance pass: with short moves it ran the diver down)
   close: 100, far: 210, // range rules, centre to centre
   bashWindup: 0.6, bashLock: 0.45, bashArc: (Math.PI * 2) / 3, bashReach: 55, bashHearts: 1, bashRecover: 0.5,
@@ -34,7 +34,9 @@ export const WARDEN = Object.freeze({
 const DIVER_R = 8;
 // WARDEN with the day's mutation over it (bosses.js MUTATIONS), kept on the boss: chargeRepeat runs every charge and ricochet
 // that many times, pounds rings every pound that many times.
-export const wardenTune = (e) => (e.tune ??= Object.freeze({ ...WARDEN, chargeRepeat: 1, pounds: 1, ...e.boss?.mutation?.set }));
+// Its warnings shorten each layer (boss_moves.js paced).
+const WARDEN_TELLS = ["brace", "track", "poundWindup", "bashWindup", "bashLock", "tossWindup", "tossFlight", "comboBrace", "comboTrack"];
+export const wardenTune = (e) => paced(e, (e.tune ??= Object.freeze({ ...WARDEN, chargeRepeat: 1, pounds: 1, ...e.boss?.mutation?.set })), WARDEN_TELLS);
 export const wardenMoves = (layer) => (layer === 0 ? ["charge", "bash", "toss"] : layer === 1 ? ["ricochet", "pound", "bash", "toss"] : ["triple", "pound", "bash", "toss"]);
 
 const angleGap = (a, b) => Math.abs(((a - b + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
@@ -62,7 +64,7 @@ function tossSpots(p, rng, plates) {
 }
 
 function toIdle(e, w, layer) {
-  Object.assign(w, { phase: "idle", t: WARDEN.gap[Math.min(2, layer)] * Math.max(0.5, 1 / (e.enrage ?? 1)) });
+  Object.assign(w, { phase: "idle", t: pacedGap(WARDEN.gap[0], layer) * Math.max(0.5, 1 / (e.enrage ?? 1)) });
   e.busy = false; e.contactHearts = undefined;
 }
 function toBrace(w, kind, left = 1) { Object.assign(w, { phase: "brace", kind, left, t: 0, locked: false, bounced: false }); }
@@ -94,7 +96,7 @@ export function tickWarden(world, dt, { hurt }) {
       else if (next === "triple") { toBrace(w, "triple", K.comboCharges); aim(); }
       else if (next === "pound") Object.assign(w, { phase: "pound", t: 0, hit: false, pounds: K.pounds, gapAngle: world.wardenRng() * Math.PI * 2 });
       else if (next === "bash") { Object.assign(w, { phase: "bash", t: 0, hit: false }); aim(); }
-      else Object.assign(w, { phase: "toss", t: 0, spots: tossSpots(p, world.wardenRng, K.plates), landed: false });
+      else Object.assign(w, { phase: "toss", t: 0, spots: tossSpots(markAt(world, K.tossWindup + K.tossFlight, layer), world.wardenRng, K.plates), landed: false });
       return;
     }
     case "brace": {

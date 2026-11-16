@@ -8,6 +8,7 @@
 
 import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
 import { font, outlined } from "./type.js";
+import { ELEMENT_GLYPHS } from "../elements.js";
 
 const LIFE = 0.9, TICK_LIFE = 1.3;
 const MERGE_WINDOW = 1.0, HIT_MERGE = 0.25, TICK_RISE = -18, TICK_LIFT = 14, MAX_LIVE = 24, SPREAD_VX = 40, LAUNCH_VY = -90, GRAVITY = 260;
@@ -20,6 +21,12 @@ export function formatDamage(n) {
   }
   return v.toLocaleString("en-US");
 }
+
+// An element's hit wears its symbol before the number (Roadmap 0.5, colour-blind cue): "▲12" for plasma. Kinetic has none.
+export const numberText = (it) => {
+  const glyph = it.element && it.element !== "kinetic" ? ELEMENT_GLYPHS[it.element] ?? "" : "";
+  return glyph + formatDamage(it.amount);
+};
 
 // ally: a gunbot's hit (Gunbot Brood), drawn bigger than a plain dart and in the diver's mint, never merged, so its damage reads as its own
 // (playtest 2026-11-15: "hard to tell that the damage is significant").
@@ -81,7 +88,7 @@ export class NumberPool {
       const fill = it.tone === "strong" ? ELEMENT_COLOUR[it.element] || PALETTE.loot.common : it.tone === "resist" ? PALETTE.term.dim
         : it.kind === "reaction" ? it.colour || PALETTE.hope.orange : it.kind === "ally" ? PALETTE.hero.main : it.kind === "rupture" ? PALETTE.status.rupture : it.kind === "crit" ? PALETTE.crit : ELEMENT_COLOUR[it.element] || ELEMENT_COLOUR.kinetic;
       ctx.font = font(px);
-      outlined(ctx, formatDamage(it.amount), it.x, it.y, fill, px);
+      outlined(ctx, numberText(it), it.x, it.y, fill, px);
       if (it.kind === "crit" || it.kind === "rupture") { // a rupture burst names itself, like a crit (2026-11-09)
         const tag = it.kind === "crit" ? "CRIT!" : "RUPTURE", c = it.kind === "crit" ? PALETTE.crit : PALETTE.status.rupture;
         ctx.font = font(9);

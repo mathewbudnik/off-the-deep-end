@@ -15,6 +15,24 @@ export const LAYERS = Object.freeze({
   SWARM: "swarm",
 });
 
+// Color-blind geometric glyphs (Roadmap Phase 0.5): every element and layer wears a distinct geometric shape
+// so the boss puzzle is completely readable in greyscale or without color cues.
+export const ELEMENT_GLYPHS = Object.freeze({
+  plasma: "▲",      // Fire / Upward Triangle
+  radiation: "❖",   // Biohazard / Diamond-Cross
+  nanites: "◇",     // Hologram / Hollow Diamond
+  gravity: "●",     // Singularity / Swarm Core
+  cryo: "⬡",        // Snowflake / Hexagon
+  kinetic: "⟫",     // Double Chevron
+});
+
+export const LAYER_GLYPHS = Object.freeze({
+  flesh: "▲",       // Countered by Plasma
+  plating: "❖",     // Countered by Radiation
+  barrier: "◇",     // Countered by Nanites
+  swarm: "●",       // Countered by Gravity
+});
+
 const MULTIPLIERS = {
   [ELEMENTS.PLASMA]: { [LAYERS.FLESH]: 1.5, [LAYERS.BARRIER]: 0.75 },
   [ELEMENTS.RADIATION]: { [LAYERS.PLATING]: 1.5, [LAYERS.SWARM]: 0.75 },

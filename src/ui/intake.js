@@ -1,9 +1,10 @@
-// First-run waiver: a diver release on a desk. Tick three boxes, then sign with a finger to begin the dive.
+// The diver release on a desk. Tick three boxes, then sign with a finger. Since viral loop V1 it is signed after the first dive, on the way
+// into the lab (the paperwork catches up with you), so ENTER THE LAB replaces BEGIN DIVE.
 // A read-only mode (all ticked, signature shown) exists but nothing opens it today.
 //   inkLength(strokes) / isSigned(strokes) / waiverState / countLine (pure, tested); WAIVER holds all the copy
 //   showIntake(root, { date, count?, signature?, readOnly?, reduced? }, { onDone(strokes), onBack, onTick }) -> { destroy }
 // The living form (polish P7): it slides out of the tray, a tick pops in with a sound, a pen follows the finger, the SIGN HERE
-// flag peels off once the signature counts, and BEGIN DIVE tears the copy away. Read-only and reduced motion skip all of it.
+// flag peels off once the signature counts, and ENTER THE LAB tears the copy away. Read-only and reduced motion skip all of it.
 import { createScene } from "./scene.js";
 import { INK, PAPER } from "./lab-type.css.js";
 
@@ -130,7 +131,7 @@ export function showIntake(root, { date, count = null, signature = null, readOnl
   form.appendChild(sigWrap);
 
   const foot = el("div", "", null, "position:absolute;left:14px;right:14px;bottom:8px");
-  const enter = el("button", "in-enter", readOnly ? "BACK TO LAB" : "BEGIN DIVE");
+  const enter = el("button", "in-enter", readOnly ? "BACK TO LAB" : "ENTER THE LAB");
   foot.append(enter, el("div", "", WAIVER.footer, "margin-top:2px;font-family:'IBM Plex Mono',monospace;font-size:8.5px;line-height:1.3;color:#4A2E08;opacity:.7"));
   form.appendChild(foot);
 

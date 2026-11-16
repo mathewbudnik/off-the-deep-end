@@ -64,7 +64,7 @@ export function showPause(root, { title = "", items = [], extras = [], leaveLabe
   go.addEventListener("click", () => onResume?.());
   sheet.append(go);
   sheet.append(el("div", "ps-lbl", items.length ? `Items on the subject (${items.length})` : "No items yet"));
-  const list = el("div", "ps-items");
+  const list = el("div", "ps-items dl-scroll"); // dl-scroll: the page swallows every other drag (main.js SCROLLERS)
   list.style.marginTop = "6px";
   for (const it of items) {
     const row = el("div", "ps-item");

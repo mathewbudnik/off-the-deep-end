@@ -2,12 +2,14 @@
 //   rankLine({ ranked, rank, verdict }) -> string       topLine(top) -> "#1 name · 6/6 · 5:00"
 //   resultRankLine(client, result, runId) -> Promise<{ text, top, guest } | null>   (null: nothing to say, no call made without a client)
 //   mineModel(history) -> { best, rows }                 (MINE: this device's dives, docs/2026-11-10-board-views-design.md)
-//   showBoard(root, { rows, mine, failed, history, onTab, onSearch, onPlayer, onBack }) -> { set({ rows, mine, failed }), tab(), destroy }
+//   showBoard(root, { rows, mine, failed, history, onTab, onSearch, onPlayer, onBack, labs }) -> { set({ rows, mine, failed }), tab(), destroy }
+//     labs: the LAB tab's handlers (ui/lab-board.js showLabPanel); without them the board keeps its three tabs
 import { getSuit } from "../suits.js";
 import { depthOf, labDepth } from "../depth.js";
 import { compareRank, rankOf, rankOfResult } from "../rank.js";
 import { ensureStyle, formatTime, h } from "./lab.js";
 import { createScene } from "./scene.js";
+import { showLabPanel } from "./lab-board.js";
 
 export function rankLine({ ranked, rank, verdict = null }) {
   if (verdict?.status === "rejected") return "this run couldn't be verified";
@@ -85,13 +87,17 @@ let styled = false;
 
 // onSearch(q) -> Promise<usernames | null>; onPlayer(name, tab) -> Promise<row | null> (that player's row for today, or their all-time best).
 // onTab("today" | "alltime") asks for that board; the caller answers with set(). MINE draws `history` and makes no call.
-const TABS = [["today", "TODAY"], ["alltime", "ALL TIME"], ["mine", "MINE"]];
+const TABS3 = [["today", "TODAY"], ["alltime", "ALL TIME"], ["mine", "MINE"]];
+const TABS4 = [["today", "TODAY"], ["alltime", "ALL TIME"], ["lab", "LAB"], ["mine", "MINE"]]; // friend labs (viral loop V5)
 const BOARD_TABS = [{ x: 4, y: 186, w: 112, h: 36 }, { x: 139, y: 186, w: 112, h: 36 }, { x: 274, y: 186, w: 112, h: 36 }]; // the plate's three tab sockets
-export function showBoard(root, { rows, mine = null, failed = false, history = [], onTab, onSearch, onPlayer, onBack, onStats } = {}) {
+const BOARD_TABS4 = [0, 1, 2, 3].map((i) => ({ x: 4 + i * 96, y: 186, w: 94, h: 36 })); // four tabs over the same strip (the tab art covers it)
+export function showBoard(root, { rows, mine = null, failed = false, history = [], onTab, onSearch, onPlayer, onBack, onStats, labs = null } = {}) {
+  const TABS = labs ? TABS4 : TABS3;
+  let panel = null;
   ensureStyle();
   if (!styled && document.head) { styled = true; const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
   const page = h("div", "dl bd-page");
-  const list = h("div", "bd-list");
+  const list = h("div", "bd-list dl-scroll");
   const pinned = h("div", "bd-pin");
   const names = h("div", "bd-names");
   const found = h("div", "bd-note", "");
@@ -116,8 +122,10 @@ export function showBoard(root, { rows, mine = null, failed = false, history = [
       tabBtns.forEach((x, i) => { x.className = TABS[i][0] === tab ? "dl-btn bd-tab on" : "dl-btn bd-tab"; });
       title.textContent = label;
       q.value = ""; names.replaceChildren(); found.textContent = ""; found.className = "bd-note";
-      q.style.display = tab === "mine" ? "none" : "";
-      if (tab === "mine") showMine();
+      q.style.display = tab === "mine" || tab === "lab" ? "none" : "";
+      panel?.destroy(); panel = null;
+      if (tab === "lab") { pinned.replaceChildren(); panel = showLabPanel(list, labs); panel.load(); }
+      else if (tab === "mine") showMine();
       else { set({ rows: null }); onTab?.(tab); }
     });
     return b;
@@ -145,7 +153,7 @@ export function showBoard(root, { rows, mine = null, failed = false, history = [
   root.appendChild(page);
   const scene = createScene(page, { art: "ui/scenes/board.png", label: "Daily board" });
   scene.place(title, { x: 56, y: 88, w: 278 });
-  tabBtns.forEach((b, i) => scene.place(b, BOARD_TABS[i]));
+  tabBtns.forEach((b, i) => scene.place(b, (labs ? BOARD_TABS4 : BOARD_TABS)[i]));
   const screen = h("div", "bd-screen");
   screen.append(list, pinned, names, found);
   scene.place(screen, { x: 22, y: 280, w: 346, h: 310 });
@@ -162,7 +170,7 @@ export function showBoard(root, { rows, mine = null, failed = false, history = [
     pinned.replaceChildren();
   }
   function set({ rows, mine = null, failed = false }) {
-    if (tab === "mine") return;
+    if (tab === "mine" || tab === "lab") return;
     let meEl = null;
     if (!rows) list.replaceChildren(h("div", "bd-note", failed ? "board unavailable" : "loading"));
     else if (!rows.length) list.replaceChildren(h("div", "bd-note", tab === "today" ? "no runs yet today" : "no runs yet"));
@@ -172,5 +180,5 @@ export function showBoard(root, { rows, mine = null, failed = false, history = [
     if (inList) meEl?.scrollIntoView?.({ block: "center" }); // opened from the autopsy: land on your row (polish P3)
   }
   set({ rows, mine, failed });
-  return { set, tab: () => tab, destroy: () => { gone = true; scene.destroy(); page.remove(); } };
+  return { set, tab: () => tab, destroy: () => { gone = true; panel?.destroy(); scene.destroy(); page.remove(); } };
 }

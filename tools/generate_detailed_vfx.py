@@ -519,25 +519,8 @@ def create_shot_plasma_rifle():
 # 6. TRENCH SHOTGUN HEAVY SHARDS (hero/shot_trench_shotgun.png, 16x16, 4 frames)
 # -------------------------------------------------------------------------
 def create_shot_trench_shotgun():
-    fw, fh, n = 16, 16, 4
-    img = Image.new("RGBA", (fw * n, fh), PAL["trans"])
-    draw = ImageDraw.Draw(img)
-    cy = 8
-
-    for f in range(n):
-        ox = f * fw
-        # Heavy tungsten buckshot pellet with searing heat
-        hx = ox + 11
-        draw.rectangle([hx - 3, cy - 3, hx + 3, cy + 3], fill=PAL["ink"])
-        draw.rectangle([hx - 2, cy - 2, hx + 2, cy + 2], fill=PAL["el_plasma"])
-        draw.rectangle([hx - 1, cy - 1, hx + 1, cy + 1], fill=PAL["danger"])
-        set_px(draw, hx + 1, cy, PAL["white"])
-        # Trailing combustion sparks
-        set_px(draw, ox + 5 - (f % 2), cy - 1, PAL["hope_orange"])
-        set_px(draw, ox + 3 - (f % 2), cy + 2, PAL["crit"])
-        set_px(draw, ox + 1, cy, PAL["ink"])
-
-    return img
+    from tools.craft_shotgun_projectile import craft_shot_trench_shotgun
+    return craft_shot_trench_shotgun()
 
 # -------------------------------------------------------------------------
 # 7. SKID MARKS THERMITE DASH TRAIL (vfx/fx_skid_marks.png, 32x32, 6 frames)

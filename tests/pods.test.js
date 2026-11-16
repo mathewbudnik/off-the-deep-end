@@ -221,19 +221,34 @@ const landedOnPlayer = (w) => {
   land(w);
 };
 
-test("walking into a landed pod pauses the world in pick state", () => {
+test("walking into a landed pod banks it and the fight goes on (V6); on the boss floor, in endless and in the tank it pauses in pick state", () => {
   const w = make();
   w.bonusMaxHp = 1e9; w.player.hp = w.player.maxHp;
   landedOnPlayer(w);
   const offers = [...w.pod.offers];
   update(w, DT, idle);
-  assert.equal(w.state, "pick");
-  assert.deepEqual(w.pendingPick, { source: "pod", offers });
+  assert.equal(w.state, "fight");
+  assert.equal(w.pendingPick, null);
+  assert.deepEqual(w.banked, [{ source: "pod", offers }]);
   assert.equal(w.pod, null);
-  const t = w.t, tierT = w.tierT;
-  update(w, DT, idle); update(w, DT, idle);
-  assert.equal(w.t, t);
-  assert.equal(w.tierT, tierT);
+  const t = w.t;
+  update(w, DT, idle);
+  assert.ok(w.t > t, "the clock runs on");
+  for (const flag of ["endless", "intro", "boss floor"]) {
+    const v = make();
+    v.bonusMaxHp = 1e9; v.player.hp = v.player.maxHp;
+    if (flag === "boss floor") v.tier = FINAL_TIER; else v[flag] = true;
+    landedOnPlayer(v);
+    const o = [...v.pod.offers];
+    update(v, DT, idle);
+    assert.equal(v.state, "pick", flag);
+    assert.deepEqual(v.pendingPick, { source: "pod", offers: o });
+    assert.deepEqual(v.banked, []);
+    const t2 = v.t, tierT = v.tierT;
+    update(v, DT, idle); update(v, DT, idle);
+    assert.equal(v.t, t2);
+    assert.equal(v.tierT, tierT);
+  }
 });
 
 test("a landed pod the player is not in does not pause", () => {

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildDay } from "../src/daily.js";
+import { buildDay, dayName } from "../src/daily.js";
+import { getAugment } from "../src/augments.js";
 import { bossForDay } from "../src/bosses.js";
 import { STRAIN_NAMES } from "../src/ui/result.js";
 import { ELEMENTS, LAYERS } from "../src/elements.js";
@@ -41,11 +42,13 @@ test("diveNumber counts days since 2026-10-27, starting at 1", () => {
 // Hit-word deduction D2: the briefing names the strain and hides its layers; the diver finds them on the way down.
 const TILES = `???${TILES_NOTE}`;
 const HEAD = "STATION 4 · SPECIMEN DOSSIERDIVE #8"; // polish P8: the briefing is a dossier on the desk
+// S7: the day's featured items sit in the file, after the reel pips: the day's name, then each item's name.
+const FEAT = (() => { const day = buildDay("2026-11-03"); return `FEATURED TODAY${dayName(day).toUpperCase()}${day.featured.map((id) => getAugment(id).name).join("")}`; })();
 
 test("briefing shows DIVE #n, diver vs ? strain, the strain, three hidden layer tiles, the reel pips, the Gun of the Day, one button", (t) => {
   const { root } = setup(t, "2026-11-03");
   const strain = bossForDay("2026-11-03");
-  assert.equal(root.textContent, `${HEAD}DIVERVS?STRAINCLASSIFIED${STRAIN_NAMES[strain]}${TILES}REELSGUN OF THE DAYPLASMA PISTOLFires in quick bursts, then has a reloadDIVE`);
+  assert.equal(root.textContent, `${HEAD}DIVERVS?STRAINCLASSIFIED${STRAIN_NAMES[strain]}${TILES}REELS${FEAT}GUN OF THE DAYPLASMA PISTOLFires in quick bursts, then has a reloadDIVE`);
   assert.equal(root.all((e) => e.tagName === "button").length, 1);
   assert.equal(root.all((e) => e.tagName === "canvas" || e.tagName === "img").length, 0, "no boss picture");
 });
@@ -57,13 +60,13 @@ test("the briefing never gives the answer: no layer name, no element, no WEAK TO
   assert.doesNotMatch(text, /\p{Extended_Pictographic}/u);
 });
 
-test("the first dive's briefing shows the name and the gun; SPECIMEN FILE opens the hidden tiles and reels", (t) => {
+test("the first dive's briefing shows the name and the gun; SPECIMEN FILE opens the hidden tiles, reels and featured items", (t) => {
   const { root, taps } = setup(t, "2026-11-03", { firstDive: true });
   const strain = bossForDay("2026-11-03");
   assert.equal(root.textContent, `${HEAD}DIVERVS?STRAINCLASSIFIED${STRAIN_NAMES[strain]}SPECIMEN FILEGUN OF THE DAYPLASMA PISTOLFires in quick bursts, then has a reload.DIVE`);
   const file = root.all((e) => e.tagName === "button" && e.textContent === "SPECIMEN FILE")[0];
   file.dispatchEvent(new Event("click"));
-  assert.equal(root.textContent, `${HEAD}DIVERVS?STRAINCLASSIFIED${STRAIN_NAMES[strain]}${TILES}REELSGUN OF THE DAYPLASMA PISTOLFires in quick bursts, then has a reload.DIVE`);
+  assert.equal(root.textContent, `${HEAD}DIVERVS?STRAINCLASSIFIED${STRAIN_NAMES[strain]}${TILES}REELS${FEAT}GUN OF THE DAYPLASMA PISTOLFires in quick bursts, then has a reload.DIVE`);
   assert.equal(root.all((e) => e.tagName === "button").length, 1, "only DIVE is left");
   assert.equal(taps.length, 0, "opening the file never starts the dive");
 });

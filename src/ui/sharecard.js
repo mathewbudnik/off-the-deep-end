@@ -10,7 +10,7 @@ import { WEAPON_NAMES } from "../shots.js";
 import { FINAL_TIER } from "../waves.js";
 import { heroPortrait } from "../render/hero.js";
 import { formatTime } from "./lab.js";
-import { defaultShare, shareText } from "./result.js";
+import { defaultShare, shareText, withLink } from "./result.js";
 export { bindTransmit } from "./transmit.js";
 
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
@@ -180,9 +180,9 @@ export async function shareCard(result, { subject, table = null, title = null, n
   try { blob = await render(model); } catch { blob = null; }
   const file = blob ? new File([blob], `daily-lab-${model.dive}.png`, { type: "image/png" }) : null;
   if (file && nav?.canShare?.({ files: [file] })) {
-    try { await nav.share({ files: [file], text }); return "shared"; } catch (err) { if (err?.name === "AbortError") return "cancelled"; }
+    try { await nav.share({ files: [file], text: withLink(text, globalThis.location, result.runId ?? null) }); return "shared"; } catch (err) { if (err?.name === "AbortError") return "cancelled"; }
   }
-  const out = await textShare(text);
+  const out = await textShare(text, result.runId ?? null);
   if (out !== "failed" || !file) return out;
   const a = document.createElement("a");
   a.href = URL.createObjectURL(file); a.download = file.name; a.click();

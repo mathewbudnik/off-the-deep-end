@@ -77,6 +77,10 @@ export const HURT_IFRAMES = 1.0, HURT_PUSH = 14;
 const BUBBLE_COLOUR = "#9FE8FF";
 export const FRENZY_COLOUR = "#FF3D6E"; // Fight For Your Life (Immortal Meat Pact): warm red, the Blood Opera family
 // Damage tiers (design 2026-11-01 §12.1): heavy hits only for heavy tells. Grunt touches and enemy shots cost 1.
+// A boss's own hits (its moves and its shots, not its adds or its body) cost this many more hearts on layers 1, 2, 3
+// (Mathew 2026-11-15: a casual player should not beat the boss; one mistake late in the fight should hurt). Provisional.
+export const BOSS_HIT_EXTRA = Object.freeze([0, 1, 1]);
+export const bossHitExtra = (world) => { const b = world.enemies.find((e) => e.type === "boss" && e.hp > 0 && e.boss); return b ? BOSS_HIT_EXTRA[Math.min(2, b.boss.phaseIndex ?? 0)] : 0; };
 export const BOSS_TOUCH_HEARTS = 2, ELITE_TOUCH_HEARTS = 2, LUNGE_HEARTS = 2, BEAM_HEARTS = 2;
 // Beefcake Gland's bubble (design 2026-11-01 §12.4): absorbs one hit of any size, regrows this many seconds after it pops (by level).
 export const SHIELD_REGROW = [8, 6, 4], SHIELD_ID = "beefcake-gland";
@@ -157,7 +161,7 @@ export function createWorld(day, owned, rng) {
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [], grate: [], mythic: [] },
     vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, eventsWon: 0, heartsLost: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, frenzyT: 0, frenzyRegen: 0, pactUsed: 0, droneT: 0, droneStep: 0, broodKills: 0, droneShield: false, droneBoosts: {}, droneLastBoon: null, challenge: null, challenges: challengeSchedule(day.seedKey),
-    pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null,
+    pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null, banked: [],
     nextId: 1, spawnAcc: 0, lungerAcc: 0, specialAcc: 0, fireT: 0, burstN: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
   };
   refreshStats(world);
@@ -252,6 +256,10 @@ export function spawnPoint(world, edge, along, margin) {
 // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 170-220 s. The day's boss only: endless bosses stay at
 // 4.9 so the endless clock (and a god build's death before 600 s) is unchanged by daily-boss tuning.
 const BOSS_HP_MULT = 6.2, ENDLESS_BOSS_HP_MULT = 4.9;
+// The daily boss's health by strain, to even the weekdays (harder pass 2026-11-15, tools/boss_skill.mjs: the Prism Core and the Pyroclast
+// died before their later layers could punish (a 0.3 s gamer won 63% and 83%); the Dread Maw and the Hive Mother went too far the
+// other way once later hits cost an extra heart (8% and 10%). Provisional; 1 when not listed.
+export const STRAIN_HP = Object.freeze({ prism_core: 1.35, pyroclast: 1.35, dread_maw: 0.85, hive_mother: 0.85 });
 
 // The strain of the next boss: the day's (bossForDay) on a daily run, the endless cycle of all seven after it.
 const ENDLESS_STRAINS = ["sentinel", "hive_mother", "prism_core", "dread_maw", "pyroclast", "vector", "rime_stalker"];
@@ -264,7 +272,7 @@ export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) 
   const hp = def.hp * hpMult;
   const e = { id: world.nextId++, type, x, y, hp, maxHp: hp, radius: def.radius, xp: def.xp, status: {}, dmg: def.damage * dmgMult, dmgMult, speedMult: world.endless ? endlessPressure(world.endlessT).speedMult : 1, fireT: def.fireEvery || 0 };
   if (type === "boss") { // 3 layers of today's strain, each hpMult x its share; hp/maxHp mirror the current layer (see applyDamage)
-    e.boss = createBoss(bossStrain(world), 1, hpMult * (world.endless ? ENDLESS_BOSS_HP_MULT : BOSS_HP_MULT));
+    e.boss = createBoss(bossStrain(world), 1, hpMult * (world.endless ? ENDLESS_BOSS_HP_MULT : BOSS_HP_MULT * (STRAIN_HP[bossStrain(world)] ?? 1)));
     if (!world.endless) e.boss.mutation = mutationForDay(world.day.key); // the day's twist; endless bosses have none
     e.hp = e.boss.hp; e.maxHp = e.boss.maxHp;
   }
@@ -909,8 +917,9 @@ function stepShots(world, dt) {
   const p = world.player;
   for (const s of world.enemyShots) {
     s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
-    if (world.props.some((q) => M.hypot(s.x - q.x, s.y - q.y) <= q.r + 3)) { s.life = 0; continue; } // props are cover
-    if (M.hypot(s.x - p.x, s.y - p.y) <= PLAYER_HURT + 3) { hurtPlayer(world, 1, s); s.life = 0; }
+    const sr = s.r ?? 3; // a boss shot is bigger (boss_moves.js BOSS_SHOT)
+    if (world.props.some((q) => M.hypot(s.x - q.x, s.y - q.y) <= q.r + sr)) { s.life = 0; continue; } // props are cover
+    if (M.hypot(s.x - p.x, s.y - p.y) <= PLAYER_HURT + sr) { hurtPlayer(world, 1 + (s.crystal || s.acid ? bossHitExtra(world) : 0), s); s.life = 0; } // a boss shot costs the layer's extra
   }
   world.enemyShots = world.enemyShots.filter((s) => s.life > 0);
 }
@@ -1023,13 +1032,31 @@ function contactDamage(world, dt) {
   }
 }
 
-// A landed pod with the player inside opens a free pick and freezes the world. Runs after the tier-end check, so a pick never starts on a tier's last frame.
+// A landed pod with the player inside is collected. On floors 1-5 it clips onto the suit and the fight goes on (banked, viral loop V6:
+// Brotato banks a wave's level-ups for the shop between waves); its cards open at the floor's end, before the reel (game.js). On the boss floor, in endless
+// (which rolls floors with no breather and lands one pod a floor) and in the orientation tank, it opens at once and freezes the world, as before. Runs after the
+// tier-end check, so a pick never starts on a tier's last frame.
 function openPod(world) {
   const pod = world.pod;
   if (world.state !== "fight" || !pod || pod.state !== "landed" || !pod.open) return;
-  world.pendingPick = { source: "pod", offers: pod.offers };
   world.pod = null;
+  if (banks(world)) { world.banked.push({ source: "pod", offers: pod.offers }); world.events.pod.push({ kind: "bank", x: pod.x, y: pod.y }); return; }
+  world.pendingPick = { source: "pod", offers: pod.offers };
   world.state = "pick";
+}
+// Banking is for floors 1-5. The boss floor would open at once (a pick there is a lifeline against the boss; banked, it would open only
+// once the boss is dead), though today no pod or event pick lands there (pods.js PODS_PER_TIER, challenges are tiers 1-5).
+// Endless and the orientation tank (world.intro, whose script teaches the pod's cards there and then) open at once too.
+const banks = (world) => !world.endless && !world.intro && world.tier < FINAL_TIER;
+// The next banked pick at a floor's end: { source, offers } with any card a pick before it has maxed left out, or null when none is left.
+// A pick whose every card is now maxed is logged as a skip.
+export function nextBanked(world) {
+  while (world.banked.length) {
+    const b = world.banked.shift(), offers = b.offers.filter((id) => (world.owned.get(id) || 0) < 3);
+    if (offers.length) return { source: b.source, offers };
+    world.pickLog.push({ source: b.source, offers: [...b.offers], pick: null });
+  }
+  return null;
 }
 
 // A cue is a presentation pause: world.state "cue", no fight time. kind "floor" (floor card) and "event" (event card) end in "fight", "clear" (floor-clear breather) in "tierClear",
@@ -1072,6 +1099,7 @@ function openEventPick(world) {
   world.eventPickDue = null;
   const offers = rewardOffers(world.day, world.picks, "ev" + c.tier + c.type, world.owned);
   if (!offers.length) { c.reward = "heal"; applyHeal(world); return; }
+  if (banks(world)) { world.banked.push({ source: "event", offers }); world.events.pod.push({ kind: "bank", x: world.player.x, y: world.player.y }); return; } // banked like a pod (V6)
   world.pendingPick = { source: "event", offers };
   world.state = "pick";
 }
@@ -1105,11 +1133,12 @@ function advance(world, dt, input) {
   stepAllies(world, dt);
   tickPassives(world, dt);
   tickEffects(world, dt);
-  tickWarden(world, dt, { hurt: hurtPlayer }); // before contact damage, so a charge hits for its own 3 hearts
-  tickLens(world, dt, { hurt: hurtPlayer });
-  tickEndlessBosses(world, dt, { hurt: hurtPlayer, spawn: spawnEnemy });
+  const bossHurt = (w, hearts, from) => hurtPlayer(w, hearts + bossHitExtra(w), from); // a boss move costs the layer's extra (BOSS_HIT_EXTRA)
+  tickWarden(world, dt, { hurt: bossHurt }); // before contact damage, so a charge hits for its own 3 hearts
+  tickLens(world, dt, { hurt: bossHurt });
+  tickEndlessBosses(world, dt, { hurt: bossHurt, spawn: spawnEnemy });
   contactDamage(world, dt);
-  tickTentacles(world, dt, { hurt: hurtPlayer, spawn: spawnEnemy }); // the Amalgam's attacks (Hive Mother days)
+  tickTentacles(world, dt, { hurt: bossHurt, spawn: spawnEnemy }); // the Amalgam's attacks (Hive Mother days)
   scheduleEvents(world);
   tickChallenge(world, dt);
   const pspec = world.podSpecs[world.podNext];

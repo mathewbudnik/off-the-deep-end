@@ -9,7 +9,7 @@ import { createDoseMemory, noteTaken, doseLine, doseBand, stationHealth, decayLi
 import { BOOP_LINES, BOOP_NOTE, VEY_STICKIES, SMALL_PRINT } from "./dose-lines.js";
 import { TIERS, getAugment } from "../augments.js";
 import { cardLine, effectLine, statLines, AUGMENT_COPY } from "./augment-copy.js";
-import { AUGMENT_ELEMENT_MAP } from "../elements.js";
+import { AUGMENT_ELEMENT_MAP, ELEMENT_GLYPHS } from "../elements.js";
 import { ELEMENT_COLOUR } from "../render/palette.js";
 import { getSheet } from "../render/assets.js";
 
@@ -32,6 +32,14 @@ const FACES = ["neutral", "happy", "sparkle", "wink", "suspicious", "worried", "
 
 // opts: { offers: [{ id, tier }], kind, depth, rng, plan?, views, refills, memory, reroll() -> offers, reducedMotion, reduceFx,
 //         audio, audioCtx, buzz, reserve }
+// The element chip on an item's file: four letters, so nanites never reads "NAN".
+export const ELEMENT_TAG = Object.freeze({ plasma: "PLAS", radiation: "RAD", nanites: "NANO", gravity: "GRAV", cryo: "CRYO" });
+// The chip's text: the element's symbol, then its tag (Roadmap 0.5, colour-blind cue).
+export const elementChip = (el) => {
+  const tag = ELEMENT_TAG[el] ?? el.slice(0, 4).toUpperCase(), glyph = ELEMENT_GLYPHS[el] || "";
+  return glyph ? `${glyph} ${tag}` : tag;
+};
+
 export function showDispensary(root, opts, onPick) {
   const { kind = "reel", depth = 1, rng = Math.random, audio = null, audioCtx = null, buzz = () => {}, reducedMotion = false, views = 0 } = opts;
   const owned = opts.owned ?? new Map();
@@ -1283,9 +1291,10 @@ export function showDispensary(root, opts, onPick) {
       T(a.name.toUpperCase(), dx + 6, dy + 11, 9, CREAM, "left");
       if (el && el !== "kinetic") {
         const elCol = ELEMENT_COLOUR[el] || col;
-        RR(dx + dw - 58, dy + 3, 22, 9, 2, INK);
-        R(dx + dw - 58, dy + 3, 22, 1, elCol);
-        T(el.slice(0, 3).toUpperCase(), dx + dw - 47, dy + 10, 7, elCol, "center");
+        const tag = elementChip(el), badgeW = ELEMENT_GLYPHS[el] ? 26 : 22;
+        RR(dx + dw - 35 - badgeW, dy + 3, badgeW, 9, 2, INK);
+        R(dx + dw - 35 - badgeW, dy + 3, badgeW, 1, elCol);
+        T(tag, dx + dw - 35 - badgeW / 2, dy + 10, 7, elCol, "center");
       }
       RR(dx + dw - 33, dy + 3, 27, 9, 2, col);
       T("BSL-" + CLASS_OF[o.tier], dx + dw - 19.5, dy + 10, 7.5, INK, "center");

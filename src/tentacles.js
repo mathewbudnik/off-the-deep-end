@@ -19,7 +19,7 @@
 // Random choices come from rngFor(seedKey, "tentacles") only, so a day's Amalgam is the same for everyone.
 import { rngFor } from "./rng.js";
 import { ARENA } from "./world.js"; // read at call time: world.js imports this module too (like challenges.js)
-import { pickMove } from "./boss_moves.js";
+import { LAYER_PACE, markAt, pacedGap, paced, pickMove } from "./boss_moves.js";
 import { PROP_DEFS } from "./props.js";
 import * as M from "./dmath.js";
 
@@ -40,7 +40,8 @@ export const AMALGAM = Object.freeze({
 });
 const DIVER_R = 8;
 // AMALGAM with the day's mutation over it (bosses.js MUTATIONS), kept on the boss: slamExtra adds tentacles to every slam.
-export const amalgamTune = (e) => (e.tune ??= Object.freeze({ ...AMALGAM, slamExtra: 0, ...e.boss?.mutation?.set }));
+const AMALGAM_TELLS = ["sacFlight", "gulpPull", "sweepTell", "burrowLock", "bloomTell"]; // shorter each layer (boss_moves.js paced)
+export const amalgamTune = (e) => paced(e, (e.tune ??= Object.freeze({ ...AMALGAM, slamExtra: 0, ...e.boss?.mutation?.set })), AMALGAM_TELLS);
 export const amalgamMoves = (layer) => (layer === 0 ? ["slam", "sacs", "gulp"] : layer === 1 ? ["slam", "sweep", "burrow", "sacs", "gulp"] : ["cage", "sweep", "burrow", "sacs", "gulp"]);
 export const tentaclesPerCycle = (layer) => Math.min(2, layer + 1);
 export const tentaclePhase = (t) => t < 0 ? "wait" : t < TENTACLE.warn ? "warn" : t < TENTACLE.warn + TENTACLE.aim ? "aim"
@@ -59,7 +60,7 @@ export const bloomRect = (world) => {
 };
 
 function toIdle(boss, a, layer) {
-  Object.assign(a, { phase: "idle", t: AMALGAM.gap[Math.min(2, layer)] * Math.max(0.5, 1 / (boss.enrage ?? 1)) });
+  Object.assign(a, { phase: "idle", t: pacedGap(AMALGAM.gap[0], layer) * Math.max(0.5, 1 / (boss.enrage ?? 1)) });
   boss.busy = false; boss.contactHearts = undefined;
 }
 const tentacle = (x, y, t0, extra = {}) => ({ x: inside(x, 0, ARENA.w), y: inside(y, 0, ARENA.h), t: t0, phase: tentaclePhase(t0), dx: 0, dy: 0, locked: false, hit: false, ...extra });
@@ -133,7 +134,7 @@ export function tickTentacles(world, dt, { hurt, spawn }) {
       break;
     }
   }
-  tickTentacleLines(world, dt, p, hurt);
+  tickTentacleLines(world, dt / LAYER_PACE.tell[Math.min(2, layer)], p, hurt); // a tentacle's whole life runs faster each layer
   if (a.phase === "tentacles") boss.busy = world.tentacles.some((t) => t.phase === "wait" || t.phase === "warn" || t.phase === "aim"); // it roots while it summons, like Illaoi
 }
 
@@ -154,8 +155,8 @@ export function startAmalgamMove(world, boss, next) {
     }
     Object.assign(a, { phase: "tentacles", gapAngle: base + (gapAt * Math.PI * 2) / K.cageRing });
   } else if (next === "sacs") {
-    const spots = [{ x: p.x, y: p.y }], a0 = rng() * Math.PI * 2;
-    for (let i = 1; i < K.sacs; i++) { const ang = a0 + (i * Math.PI * 2) / (K.sacs - 1); spots.push({ x: inside(p.x + M.cos(ang) * K.sacSpread, 20, ARENA.w), y: inside(p.y + M.sin(ang) * K.sacSpread, 20, ARENA.h) }); }
+    const c = markAt(world, K.sacFlight, layer), spots = [{ x: c.x, y: c.y }], a0 = rng() * Math.PI * 2;
+    for (let i = 1; i < K.sacs; i++) { const ang = a0 + (i * Math.PI * 2) / (K.sacs - 1); spots.push({ x: inside(c.x + M.cos(ang) * K.sacSpread, 20, ARENA.w), y: inside(c.y + M.sin(ang) * K.sacSpread, 20, ARENA.h) }); }
     Object.assign(a, { phase: "sacs", t: 0, spots });
   } else if (next === "gulp") Object.assign(a, { phase: "gulp", t: 0, hit: false });
   else if (next === "sweep") Object.assign(a, { phase: "sweep", t: 0, hit: false, facing: M.atan2(p.y - boss.y, p.x - boss.x) });
@@ -193,7 +194,7 @@ function tickBloom(world, dt, boss, hurt) {
   const b = world.bloom;
   if (!b) return;
   b.t += dt;
-  if (b.t < AMALGAM.bloomTell) return;
+  if (b.t < amalgamTune(boss).bloomTell) return;
   const p = world.player, r = (b.up = true, bloomRect(world));
   const x = Math.min(r.x1, Math.max(r.x0, p.x)), y = Math.min(r.y1, Math.max(r.y0, p.y));
   if (!b.hit && (x !== p.x || y !== p.y)) hurt(world, AMALGAM.bloomHearts, { x: boss.x, y: boss.y }); // caught as it rises

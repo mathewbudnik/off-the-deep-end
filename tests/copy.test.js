@@ -28,3 +28,9 @@ test("the small copy fixes stay fixed", async () => {
   assert.equal(Object.fromEntries(m.stats)["Longest streak"], "1 day");
   assert.match(read("../src/dev.js"), /\.dl-devbtn\{position:fixed;top:46%;left:0;/, "the DEV tab sits mid-left, off the archive's back button");
 });
+
+test("the item file's element chip never abbreviates nanites to NAN", async () => {
+  const src = (await import("node:fs")).readFileSync(new URL("../src/ui/dispensary.js", import.meta.url), "utf8");
+  assert.match(src, /nanites: "NANO"/);
+  assert.doesNotMatch(src, /el\.slice\(0, 3\)\.toUpperCase\(\)/);
+});

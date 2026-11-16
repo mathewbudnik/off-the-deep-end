@@ -20,9 +20,11 @@ const runsOf = (strategy) => cache[strategy] ??= SEEDS.flatMap((seed) =>
   Array.from({ length: DAYS }, (_, i) => simulateRun(sampleKey(i), strategy, seed, { dt: DT })));
 const rate = (rs) => rs.filter((r) => r.cleared).length / rs.length;
 
+// Floor 0.01 (was 0.02): Mathew 2026-11-15, the harder bosses: "your average mom playing the game probably can't beat the boss. It
+// shouldn't." A blind random drafter clearing about 1 day in 50 is that target, not a regression (tools/boss_skill.mjs: casual 10%).
 test("random clears now and then, and almost never dies on floor 1", () => {
   const rs = runsOf("random"), r = rate(rs);
-  assert.ok(r >= 0.02 && r <= 0.15, `random clear rate ${r}`);
+  assert.ok(r >= 0.01 && r <= 0.15, `random clear rate ${r}`);
   const f1 = rs.filter((x) => !x.cleared && x.tierReached === 1).length / rs.length;
   assert.ok(f1 < 0.1, `random floor 1 deaths ${f1}`);
 });

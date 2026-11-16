@@ -60,6 +60,9 @@ export function createStorage(backend) {
       layersBroken: result.layersBroken ?? (result.cleared ? 3 : 0), time: st.time ?? null, clearTime: result.clearTime ?? null,
       kills: st.kills ?? 0, weapon: st.weapon ?? null, build: [...(result.build ?? [])], reactionIds: [...(result.reactionIds ?? [])], anomaly: result.anomaly ?? null,
       eventsWon: result.eventsWon ?? 0, endlessTier: result.endless?.tier ?? null, dashes: st.dashes ?? null, heartsLost: st.heartsLost ?? null, // career (career.js)
+      killsByType: result.killsByType ?? null, // the Bestiary (ui/archive.js): enemy type -> kills on this dive
+      eventsByType: result.eventsByType ?? null, // the Archive's events tab: type -> { seen, won, best floor }
+      levels: st.levels ? { ...st.levels } : null, // the Archive's best level per item (ui/archive.js pageRecord)
     });
     write("history", list);
   }

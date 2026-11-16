@@ -38,7 +38,7 @@ test("autopsyText follows the classified briefing wording", () => {
 test("victory share card leads with Lab depth 6/6 and is spoiler-free", () => {
   const r = { key: "2026-01-01", build: ["smoldering-spit", "daisy-zapper"], tierReached: 6, cleared: true, clearTime: 164 };
   const t = shareText(r);
-  assert.equal(t, "DAILY LAB #2026-01-01 · LAB DEPTH 6/6\n■■■■■■  solved in 2:44");
+  assert.equal(t, "DAILY LAB #2026-01-01 · LAB DEPTH 6/6\n■■■■■■  solved in 2:44\nbeat 2:44?");
   for (const word of ["Sentinel", "SENTINEL", "Radiation", "Nanites", "Plasma", "Smoldering", "Daisy"]) assert.ok(!t.includes(word), word);
   assert.ok(!/\p{Extended_Pictographic}/u.test(t), "no emoji");
 });
@@ -46,7 +46,7 @@ test("victory share card leads with Lab depth 6/6 and is spoiler-free", () => {
 test("victory share card adds the endless line when endless was played", () => {
   const t = shareText({ key: "2026-01-01", build: [], tierReached: 14, cleared: true, clearTime: 164, endless: { tier: 14, bosses: 1 } });
   assert.ok(t.startsWith("DAILY LAB #2026-01-01 · LAB DEPTH 6/6 +8\n"), "endless counts on past 6/6");
-  assert.ok(t.endsWith("\nEndless: 1 boss beaten"));
+  assert.ok(t.endsWith("\nEndless: 1 boss beaten\ngo deeper than +8?"));
 });
 
 test("shareText falls back to the key when result.dive is missing", () => {
@@ -438,4 +438,40 @@ test("the bay's keys: TRANSMIT, BOARD and back to lab sit in their sockets; a ke
   showResult(root, lossResult, { reveal: false, onBack() {} }).destroy();
   const keys = all(root).filter((e) => e.className === "rp-socket").map((e) => e.text);
   assert.deepEqual(keys, ["TRANSMIT", "back to lab"]);
+});
+
+// S8: one thing per death. A newcomer killed on floors 2-5 gets the one move that beats what killed them, in Dr. V's hand.
+test("a newcomer's death on floors 2-5 teaches the move against its killer; the layer lesson stays in the file", async () => {
+  const { DEATH_LESSONS } = await import("../src/ui/result.js");
+  const { ENEMY_TYPES } = await import("../src/waves.js");
+  assert.deepEqual(Object.keys(DEATH_LESSONS).sort(), Object.keys(ENEMY_TYPES).filter((t) => t !== "boss").sort(), "every enemy type has its lesson (a boss death is past the newcomer's floors)");
+  for (const line of Object.values(DEATH_LESSONS)) {
+    assert.equal(line, line.toLowerCase(), "Dr. V writes lowercase");
+    assert.doesNotMatch(line, /!|tip|→/i, "no exclamation, no 'tip', no arrows");
+    assert.ok(line.length <= 72, line);
+  }
+  const run = { key: "2026-10-28", dive: 8, cleared: false, tierReached: 3, build: [] };
+  const m = reportModel(run, { subject: "1", discoveries: [], killer: { type: "lunger", name: "LUNGER", depth: 3 } });
+  assert.equal(m.margin, DEATH_LESSONS.lunger);
+  assert.match(m.fileLesson, /^the [a-z]+ falls to [a-z]+$/, "the layer lesson still sits in the full file");
+  assert.equal(reportModel({ ...run, tierReached: 1 }, { subject: "1", discoveries: [], endedBy: { type: "lunger" } }).margin, "keep swimming. standing still is how they reach you.", "floor 1 keeps its own line");
+  assert.equal(reportModel(run, { subject: "1", discoveries: [], metBoss: true, endedBy: { type: "lunger" } }).margin, m.fileLesson, "a diver who has met the boss gets the layer lesson instead");
+});
+
+// Viral loop V2: the share is a dare. It says how the run ended (never naming the strain), then asks the reader back; a ranked run's link carries its id.
+test("the share ends on a dare and says how it ended, never naming the strain", async () => {
+  const { endLine, dareLine, withLink } = await import("../src/ui/result.js");
+  const base = { key: "2026-01-05", dive: 9, build: [], cleared: false };
+  assert.equal(endLine({ ...base, tierReached: 3, endedBy: { type: "lunger" } }), "killed by a lunger on deck 3");
+  assert.equal(endLine({ ...base, tierReached: 6, layersBroken: 1, endedBy: { boss: true } }), "the boss took me on layer 2 of 3");
+  assert.equal(endLine({ ...base, tierReached: 2 }), "terminated", "an old result has no killer");
+  assert.equal(dareLine({ ...base, tierReached: 4 }), "can you get deeper?");
+  assert.equal(dareLine({ ...base, tierReached: 6 }), "can you break it?");
+  assert.equal(dareLine({ ...base, cleared: true, clearTime: 200 }), "beat 3:20?");
+  const t = shareText({ ...base, tierReached: 6, layersBroken: 2, endedBy: { boss: true } });
+  assert.equal(t, "DAILY LAB #9 · LAB DEPTH 6/6\n■■■■■■  the boss took me on layer 3 of 3\nBuild: no items\ncan you break it?");
+  assert.doesNotMatch(t, /SENTINEL|Sentinel/);
+  const loc = { protocol: "https:", hostname: "daily-lab.pages.dev", origin: "https://daily-lab.pages.dev", pathname: "/" };
+  assert.equal(withLink("x", loc, "run-1"), "x\nhttps://daily-lab.pages.dev/?r=run-1");
+  assert.equal(withLink("x", loc), "x\nhttps://daily-lab.pages.dev/");
 });

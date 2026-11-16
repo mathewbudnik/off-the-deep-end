@@ -97,6 +97,7 @@ async function boot(t, sim = false) {
   home.children.find((c) => c.className === "lab-stage").children.find((c) => c.textContent === "DIVE").dispatchEvent(new Event("click"));
   const find = (el) => (el.className === "bf-go" ? el : (el.children ?? []).map(find).find(Boolean));
   find(ui.children.at(-1)).dispatchEvent(new Event("click")); // the briefing dossier's DIVE (polish P8) dives into the lab
+  for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve)); // a guest is given a name first (viral loop V1): async
   state.release(new Map()); skipCue(state.game.world); // Normal lab release starts the actual RAF loop.
   return {
     game: state.game, input, musicUpdates, renders, sounds, motion,

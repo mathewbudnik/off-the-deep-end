@@ -58,3 +58,22 @@ test('the secret is never stored in plain text', async () => {
   assert.notEqual(row.key_hash, secret);
   assert.match(row.key_hash, /^[0-9a-f]{64}$/);
 });
+
+// Viral loop V1: a guest dives under a given name (Subject_1234) and may swap it for a chosen one, once.
+test('a given name can be renamed once; a chosen name cannot', async () => {
+  const e = env();
+  const named = (id, s, username) => handle(new Request('https://w.test/me/name', { method: 'POST', body: JSON.stringify({ username }),
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${id}.${s}` } }), e);
+  const guest = await (await handle(mk({ username: 'Subject_1234', secret, given: true }), e)).json();
+  const other = await (await handle(mk({ username: 'Taken', secret: 'cd'.repeat(32) }), e)).json();
+  assert.equal((await named(guest.id, secret, 'taken')).status, 409, 'a name someone holds');
+  assert.equal((await named(guest.id, secret, 'a b')).status, 400);
+  const r = await named(guest.id, secret, 'Diver_Ace');
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { username: 'Diver_Ace' });
+  assert.deepEqual(await (await named(guest.id, secret, 'Again')).json(), { error: 'named' }, 'only once');
+  assert.equal((await named(other.id, 'cd'.repeat(32), 'Renamed')).status, 409, 'a chosen name stays');
+  assert.equal((await named(other.id, secret, 'Renamed')).status, 401);
+  const row = await e.DB.prepare('SELECT username_lc FROM accounts WHERE id = ?').bind(guest.id).first();
+  assert.equal(row.username_lc, 'diver_ace');
+});

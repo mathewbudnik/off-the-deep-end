@@ -1,0 +1,1969 @@
+{
+ "date": "2026-11-15",
+ "commit": "905ad78",
+ "quick": false,
+ "harnessBot": false,
+ "runs": 2246,
+ "baseline": {
+  "synergy": {
+   "runs": 90,
+   "clear": 0.178,
+   "meanFloor": 5.244,
+   "deaths": [
+    2,
+    2,
+    4,
+    17,
+    4,
+    45
+   ],
+   "medianClearS": 217.25,
+   "healPerMin": 1.087,
+   "hurtPerMin": 4.053,
+   "share": {
+    "dart": 0.324,
+    "hook": 0.395,
+    "ally": 0,
+    "reaction": 0.281
+   }
+  },
+  "firstCard": {
+   "runs": 90,
+   "clear": 0.3,
+   "meanFloor": 5.244,
+   "deaths": [
+    0,
+    2,
+    11,
+    9,
+    9,
+    32
+   ],
+   "medianClearS": 222.4,
+   "healPerMin": 1.079,
+   "hurtPerMin": 4.195,
+   "share": {
+    "dart": 0.38,
+    "hook": 0.424,
+    "ally": 0,
+    "reaction": 0.197
+   }
+  },
+  "random": {
+   "runs": 90,
+   "clear": 0.211,
+   "meanFloor": 4.678,
+   "deaths": [
+    0,
+    10,
+    16,
+    13,
+    5,
+    27
+   ],
+   "medianClearS": 238.95,
+   "healPerMin": 1.102,
+   "hurtPerMin": 4.866,
+   "share": {
+    "dart": 0.413,
+    "hook": 0.432,
+    "ally": 0,
+    "reaction": 0.155
+   }
+  }
+ },
+ "boss": {
+  "sentinel": {
+   "runs": 36,
+   "reached": 21,
+   "killed": 0.71,
+   "medianTTK": 81.9,
+   "diedOnF6": 6
+  },
+  "hive_mother": {
+   "runs": 36,
+   "reached": 27,
+   "killed": 0.26,
+   "medianTTK": 103.3,
+   "diedOnF6": 20
+  },
+  "prism_core": {
+   "runs": 36,
+   "reached": 21,
+   "killed": 0.76,
+   "medianTTK": 97.4,
+   "diedOnF6": 5
+  }
+ },
+ "firstPick": {
+  "immortal-meat-pact": {
+   "runs": 20,
+   "clear": 0.95,
+   "meanFloor": 6,
+   "deaths": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    1
+   ],
+   "medianClearS": 219.1,
+   "healPerMin": 4.422,
+   "hurtPerMin": 6.506,
+   "share": {
+    "dart": 0.441,
+    "hook": 0.319,
+    "ally": 0,
+    "reaction": 0.24
+   }
+  },
+  "desperado-dose": {
+   "runs": 20,
+   "clear": 0.8,
+   "meanFloor": 5.85,
+   "deaths": [
+    0,
+    0,
+    1,
+    0,
+    0,
+    3
+   ],
+   "medianClearS": 208.7,
+   "healPerMin": 3.746,
+   "hurtPerMin": 6.074,
+   "share": {
+    "dart": 0.457,
+    "hook": 0.342,
+    "ally": 0,
+    "reaction": 0.201
+   }
+  },
+  "overcharged-spleen": {
+   "runs": 20,
+   "clear": 0.65,
+   "meanFloor": 5.85,
+   "deaths": [
+    0,
+    0,
+    0,
+    1,
+    1,
+    5
+   ],
+   "medianClearS": 198.6,
+   "healPerMin": 3.01,
+   "hurtPerMin": 4.859,
+   "share": {
+    "dart": 0.405,
+    "hook": 0.356,
+    "ally": 0,
+    "reaction": 0.239
+   }
+  },
+  "daisy-zapper": {
+   "runs": 20,
+   "clear": 0.6,
+   "meanFloor": 5.6,
+   "deaths": [
+    0,
+    0,
+    1,
+    2,
+    1,
+    4
+   ],
+   "medianClearS": 193.05,
+   "healPerMin": 1.637,
+   "hurtPerMin": 3.59,
+   "share": {
+    "dart": 0.274,
+    "hook": 0.379,
+    "ally": 0,
+    "reaction": 0.347
+   }
+  },
+  "bloodlust-meter": {
+   "runs": 20,
+   "clear": 0.6,
+   "meanFloor": 5.25,
+   "deaths": [
+    0,
+    3,
+    0,
+    1,
+    1,
+    3
+   ],
+   "medianClearS": 206.75,
+   "healPerMin": 3.177,
+   "hurtPerMin": 5.203,
+   "share": {
+    "dart": 0.419,
+    "hook": 0.364,
+    "ally": 0,
+    "reaction": 0.217
+   }
+  },
+  "fountain-fangs": {
+   "runs": 20,
+   "clear": 0.5,
+   "meanFloor": 5.2,
+   "deaths": [
+    0,
+    4,
+    0,
+    0,
+    0,
+    6
+   ],
+   "medianClearS": 221.55,
+   "healPerMin": 4.176,
+   "hurtPerMin": 6.03,
+   "share": {
+    "dart": 0.424,
+    "hook": 0.361,
+    "ally": 0,
+    "reaction": 0.214
+   }
+  },
+  "echo-of-violence": {
+   "runs": 20,
+   "clear": 0.5,
+   "meanFloor": 5.2,
+   "deaths": [
+    0,
+    0,
+    3,
+    2,
+    3,
+    2
+   ],
+   "medianClearS": 217.2,
+   "healPerMin": 1.405,
+   "hurtPerMin": 4.872,
+   "share": {
+    "dart": 0.242,
+    "hook": 0.422,
+    "ally": 0,
+    "reaction": 0.336
+   }
+  },
+  "wrecking-skull": {
+   "runs": 20,
+   "clear": 0.45,
+   "meanFloor": 5.15,
+   "deaths": [
+    0,
+    3,
+    0,
+    2,
+    1,
+    5
+   ],
+   "medianClearS": 204.8,
+   "healPerMin": 3.323,
+   "hurtPerMin": 6.231,
+   "share": {
+    "dart": 0.485,
+    "hook": 0.286,
+    "ally": 0,
+    "reaction": 0.229
+   }
+  },
+  "meltdown-core": {
+   "runs": 20,
+   "clear": 0.45,
+   "meanFloor": 4.9,
+   "deaths": [
+    0,
+    5,
+    0,
+    1,
+    0,
+    5
+   ],
+   "medianClearS": 213.5,
+   "healPerMin": 4.136,
+   "hurtPerMin": 7.658,
+   "share": {
+    "dart": 0.469,
+    "hook": 0.298,
+    "ally": 0,
+    "reaction": 0.234
+   }
+  },
+  "lucky-tooth": {
+   "runs": 20,
+   "clear": 0.4,
+   "meanFloor": 5.15,
+   "deaths": [
+    0,
+    0,
+    2,
+    4,
+    3,
+    3
+   ],
+   "medianClearS": 167.45,
+   "healPerMin": 1.159,
+   "hurtPerMin": 4.741,
+   "share": {
+    "dart": 0.242,
+    "hook": 0.36,
+    "ally": 0,
+    "reaction": 0.398
+   }
+  },
+  "kill-spree-fever": {
+   "runs": 20,
+   "clear": 0.4,
+   "meanFloor": 5.15,
+   "deaths": [
+    0,
+    3,
+    0,
+    2,
+    1,
+    6
+   ],
+   "medianClearS": 164.45,
+   "healPerMin": 0.702,
+   "hurtPerMin": 3.897,
+   "share": {
+    "dart": 0.393,
+    "hook": 0.37,
+    "ally": 0,
+    "reaction": 0.237
+   }
+  },
+  "mini-me-maker": {
+   "runs": 20,
+   "clear": 0.4,
+   "meanFloor": 5,
+   "deaths": [
+    0,
+    1,
+    4,
+    2,
+    0,
+    5
+   ],
+   "medianClearS": 193,
+   "healPerMin": 2.089,
+   "hurtPerMin": 4.563,
+   "share": {
+    "dart": 0.25,
+    "hook": 0.45,
+    "ally": 0,
+    "reaction": 0.3
+   }
+  },
+  "healer-drone": {
+   "runs": 20,
+   "clear": 0.35,
+   "meanFloor": 5.7,
+   "deaths": [
+    0,
+    0,
+    1,
+    1,
+    1,
+    10
+   ],
+   "medianClearS": 209.75,
+   "healPerMin": 1.443,
+   "hurtPerMin": 3.813,
+   "share": {
+    "dart": 0.323,
+    "hook": 0.414,
+    "ally": 0,
+    "reaction": 0.263
+   }
+  },
+  "plague-pustule": {
+   "runs": 20,
+   "clear": 0.35,
+   "meanFloor": 4.85,
+   "deaths": [
+    0,
+    5,
+    1,
+    0,
+    0,
+    7
+   ],
+   "medianClearS": 252.35,
+   "healPerMin": 3.709,
+   "hurtPerMin": 7.13,
+   "share": {
+    "dart": 0.462,
+    "hook": 0.313,
+    "ally": 0,
+    "reaction": 0.224
+   }
+  },
+  "barnacle-orbit": {
+   "runs": 20,
+   "clear": 0.35,
+   "meanFloor": 4.5,
+   "deaths": [
+    0,
+    1,
+    3,
+    8,
+    1,
+    0
+   ],
+   "medianClearS": 212.3,
+   "healPerMin": 1.122,
+   "hurtPerMin": 4.261,
+   "share": {
+    "dart": 0.265,
+    "hook": 0.434,
+    "ally": 0,
+    "reaction": 0.301
+   }
+  },
+  "ricochet-rapture": {
+   "runs": 20,
+   "clear": 0.3,
+   "meanFloor": 5.8,
+   "deaths": [
+    0,
+    0,
+    0,
+    1,
+    2,
+    11
+   ],
+   "medianClearS": 177.05,
+   "healPerMin": 0.724,
+   "hurtPerMin": 2.943,
+   "share": {
+    "dart": 0.232,
+    "hook": 0.625,
+    "ally": 0,
+    "reaction": 0.143
+   }
+  },
+  "bullet-hose-gland": {
+   "runs": 20,
+   "clear": 0.3,
+   "meanFloor": 5.5,
+   "deaths": [
+    0,
+    0,
+    2,
+    1,
+    2,
+    9
+   ],
+   "medianClearS": 237.8,
+   "healPerMin": 0.573,
+   "hurtPerMin": 3.526,
+   "share": {
+    "dart": 0.378,
+    "hook": 0.34,
+    "ally": 0,
+    "reaction": 0.281
+   }
+  },
+  "skewer-storm": {
+   "runs": 20,
+   "clear": 0.3,
+   "meanFloor": 5.35,
+   "deaths": [
+    0,
+    1,
+    0,
+    3,
+    3,
+    7
+   ],
+   "medianClearS": 237.65,
+   "healPerMin": 1.351,
+   "hurtPerMin": 4.888,
+   "share": {
+    "dart": 0.267,
+    "hook": 0.454,
+    "ally": 0,
+    "reaction": 0.279
+   }
+  },
+  "popped-rivets": {
+   "runs": 20,
+   "clear": 0.3,
+   "meanFloor": 4.85,
+   "deaths": [
+    0,
+    3,
+    1,
+    3,
+    2,
+    5
+   ],
+   "medianClearS": 243.8,
+   "healPerMin": 0.78,
+   "hurtPerMin": 4.931,
+   "share": {
+    "dart": 0.334,
+    "hook": 0.417,
+    "ally": 0,
+    "reaction": 0.249
+   }
+  },
+  "chain-gang-grin": {
+   "runs": 20,
+   "clear": 0.3,
+   "meanFloor": 4.75,
+   "deaths": [
+    0,
+    0,
+    4,
+    6,
+    1,
+    3
+   ],
+   "medianClearS": 216.7,
+   "healPerMin": 1.736,
+   "hurtPerMin": 5.034,
+   "share": {
+    "dart": 0.276,
+    "hook": 0.432,
+    "ally": 0,
+    "reaction": 0.292
+   }
+  },
+  "needle-nose": {
+   "runs": 20,
+   "clear": 0.3,
+   "meanFloor": 4.2,
+   "deaths": [
+    0,
+    5,
+    1,
+    6,
+    1,
+    1
+   ],
+   "medianClearS": 214.95,
+   "healPerMin": 1.287,
+   "hurtPerMin": 5.272,
+   "share": {
+    "dart": 0.25,
+    "hook": 0.389,
+    "ally": 0,
+    "reaction": 0.36
+   }
+  },
+  "midas-apocalypse": {
+   "runs": 20,
+   "clear": 0.25,
+   "meanFloor": 5.9,
+   "deaths": [
+    0,
+    0,
+    0,
+    1,
+    0,
+    14
+   ],
+   "medianClearS": 240.95,
+   "healPerMin": 0.755,
+   "hurtPerMin": 3.345,
+   "share": {
+    "dart": 0.357,
+    "hook": 0.442,
+    "ally": 0,
+    "reaction": 0.201
+   }
+  },
+  "rage-juice": {
+   "runs": 20,
+   "clear": 0.25,
+   "meanFloor": 5.85,
+   "deaths": [
+    0,
+    0,
+    1,
+    0,
+    0,
+    14
+   ],
+   "medianClearS": 205.55,
+   "healPerMin": 0.792,
+   "hurtPerMin": 3.624,
+   "share": {
+    "dart": 0.375,
+    "hook": 0.365,
+    "ally": 0,
+    "reaction": 0.26
+   }
+  },
+  "last-gasp-glory": {
+   "runs": 20,
+   "clear": 0.25,
+   "meanFloor": 5.25,
+   "deaths": [
+    0,
+    2,
+    1,
+    1,
+    2,
+    9
+   ],
+   "medianClearS": 184.75,
+   "healPerMin": 1.06,
+   "hurtPerMin": 5.108,
+   "share": {
+    "dart": 0.389,
+    "hook": 0.372,
+    "ally": 0,
+    "reaction": 0.238
+   }
+  },
+  "beefcake-gland": {
+   "runs": 20,
+   "clear": 0.25,
+   "meanFloor": 5,
+   "deaths": [
+    0,
+    2,
+    1,
+    4,
+    1,
+    7
+   ],
+   "medianClearS": 259.7,
+   "healPerMin": 0.386,
+   "hurtPerMin": 2.736,
+   "share": {
+    "dart": 0.349,
+    "hook": 0.404,
+    "ally": 0,
+    "reaction": 0.247
+   }
+  },
+  "toxic-drool": {
+   "runs": 20,
+   "clear": 0.25,
+   "meanFloor": 4.6,
+   "deaths": [
+    0,
+    3,
+    2,
+    4,
+    2,
+    4
+   ],
+   "medianClearS": 166.25,
+   "healPerMin": 2.934,
+   "hurtPerMin": 7.152,
+   "share": {
+    "dart": 0.487,
+    "hook": 0.276,
+    "ally": 0,
+    "reaction": 0.237
+   }
+  },
+  "rewind-rift": {
+   "runs": 20,
+   "clear": 0.2,
+   "meanFloor": 5.2,
+   "deaths": [
+    0,
+    0,
+    1,
+    4,
+    5,
+    6
+   ],
+   "medianClearS": 206.95,
+   "healPerMin": 0.442,
+   "hurtPerMin": 5.5,
+   "share": {
+    "dart": 0.419,
+    "hook": 0.384,
+    "ally": 0,
+    "reaction": 0.197
+   }
+  },
+  "veterans-itch": {
+   "runs": 20,
+   "clear": 0.2,
+   "meanFloor": 5.05,
+   "deaths": [
+    0,
+    1,
+    3,
+    3,
+    0,
+    9
+   ],
+   "medianClearS": 236.75,
+   "healPerMin": 0.766,
+   "hurtPerMin": 4.891,
+   "share": {
+    "dart": 0.395,
+    "hook": 0.434,
+    "ally": 0,
+    "reaction": 0.171
+   }
+  },
+  "rusty-hook": {
+   "runs": 20,
+   "clear": 0.2,
+   "meanFloor": 4.65,
+   "deaths": [
+    0,
+    3,
+    2,
+    4,
+    1,
+    6
+   ],
+   "medianClearS": 228.2,
+   "healPerMin": 0.792,
+   "hurtPerMin": 5.436,
+   "share": {
+    "dart": 0.368,
+    "hook": 0.435,
+    "ally": 0,
+    "reaction": 0.197
+   }
+  },
+  "battle-scars": {
+   "runs": 20,
+   "clear": 0.15,
+   "meanFloor": 4.65,
+   "deaths": [
+    0,
+    3,
+    1,
+    4,
+    4,
+    5
+   ],
+   "medianClearS": 213.65,
+   "healPerMin": 0.772,
+   "hurtPerMin": 5.596,
+   "share": {
+    "dart": 0.337,
+    "hook": 0.413,
+    "ally": 0,
+    "reaction": 0.25
+   }
+  },
+  "level-up-lunacy": {
+   "runs": 20,
+   "clear": 0.15,
+   "meanFloor": 4.55,
+   "deaths": [
+    0,
+    2,
+    3,
+    5,
+    2,
+    5
+   ],
+   "medianClearS": 180.9,
+   "healPerMin": 1.079,
+   "hurtPerMin": 6.227,
+   "share": {
+    "dart": 0.35,
+    "hook": 0.458,
+    "ally": 0,
+    "reaction": 0.191
+   }
+  },
+  "scald-aura": {
+   "runs": 20,
+   "clear": 0.1,
+   "meanFloor": 5.35,
+   "deaths": [
+    0,
+    0,
+    1,
+    3,
+    4,
+    10
+   ],
+   "medianClearS": 202.95,
+   "healPerMin": 0.643,
+   "hurtPerMin": 4.571,
+   "share": {
+    "dart": 0.239,
+    "hook": 0.444,
+    "ally": 0,
+    "reaction": 0.317
+   }
+  },
+  "skid-marks": {
+   "runs": 20,
+   "clear": 0.1,
+   "meanFloor": 5.3,
+   "deaths": [
+    0,
+    1,
+    0,
+    4,
+    2,
+    11
+   ],
+   "medianClearS": 214.7,
+   "healPerMin": 0.474,
+   "hurtPerMin": 4.389,
+   "share": {
+    "dart": 0.281,
+    "hook": 0.418,
+    "ally": 0,
+    "reaction": 0.301
+   }
+  },
+  "volcano-burp": {
+   "runs": 20,
+   "clear": 0.1,
+   "meanFloor": 5.2,
+   "deaths": [
+    0,
+    0,
+    1,
+    5,
+    3,
+    9
+   ],
+   "medianClearS": 204.8,
+   "healPerMin": 0.78,
+   "hurtPerMin": 4.359,
+   "share": {
+    "dart": 0.245,
+    "hook": 0.513,
+    "ally": 0,
+    "reaction": 0.242
+   }
+  },
+  "smoldering-spit": {
+   "runs": 20,
+   "clear": 0.1,
+   "meanFloor": 5.1,
+   "deaths": [
+    0,
+    1,
+    2,
+    3,
+    2,
+    10
+   ],
+   "medianClearS": 167.15,
+   "healPerMin": 1.017,
+   "hurtPerMin": 5.166,
+   "share": {
+    "dart": 0.22,
+    "hook": 0.414,
+    "ally": 0,
+    "reaction": 0.366
+   }
+  },
+  "revenge-pinata": {
+   "runs": 20,
+   "clear": 0.1,
+   "meanFloor": 5,
+   "deaths": [
+    0,
+    1,
+    2,
+    4,
+    2,
+    9
+   ],
+   "medianClearS": 179.45,
+   "healPerMin": 0.911,
+   "hurtPerMin": 5.296,
+   "share": {
+    "dart": 0.3,
+    "hook": 0.477,
+    "ally": 0,
+    "reaction": 0.223
+   }
+  },
+  "pilot-light": {
+   "runs": 20,
+   "clear": 0.1,
+   "meanFloor": 4.55,
+   "deaths": [
+    0,
+    2,
+    1,
+    7,
+    4,
+    4
+   ],
+   "medianClearS": 208.2,
+   "healPerMin": 0.939,
+   "hurtPerMin": 6.327,
+   "share": {
+    "dart": 0.25,
+    "hook": 0.404,
+    "ally": 0,
+    "reaction": 0.346
+   }
+  },
+  "crit-cathedral": {
+   "runs": 20,
+   "clear": 0.1,
+   "meanFloor": 4.35,
+   "deaths": [
+    0,
+    4,
+    3,
+    3,
+    2,
+    6
+   ],
+   "medianClearS": 249.05,
+   "healPerMin": 0.733,
+   "hurtPerMin": 5.635,
+   "share": {
+    "dart": 0.343,
+    "hook": 0.469,
+    "ally": 0,
+    "reaction": 0.188
+   }
+  },
+  "deadeye-stance": {
+   "runs": 20,
+   "clear": 0.1,
+   "meanFloor": 3.55,
+   "deaths": [
+    0,
+    6,
+    4,
+    6,
+    1,
+    1
+   ],
+   "medianClearS": 293,
+   "healPerMin": 1.425,
+   "hurtPerMin": 7.257,
+   "share": {
+    "dart": 0.313,
+    "hook": 0.379,
+    "ally": 0,
+    "reaction": 0.308
+   }
+  },
+  "cheetah-glands": {
+   "runs": 20,
+   "clear": 0.05,
+   "meanFloor": 5.25,
+   "deaths": [
+    0,
+    1,
+    0,
+    3,
+    5,
+    10
+   ],
+   "medianClearS": 232.6,
+   "healPerMin": 0.448,
+   "hurtPerMin": 4.406,
+   "share": {
+    "dart": 0.276,
+    "hook": 0.397,
+    "ally": 0,
+    "reaction": 0.327
+   }
+  },
+  "barnacle-boots": {
+   "runs": 20,
+   "clear": 0.05,
+   "meanFloor": 4.55,
+   "deaths": [
+    0,
+    2,
+    4,
+    4,
+    1,
+    8
+   ],
+   "medianClearS": 166.8,
+   "healPerMin": 0.715,
+   "hurtPerMin": 5.247,
+   "share": {
+    "dart": 0.36,
+    "hook": 0.435,
+    "ally": 0,
+    "reaction": 0.205
+   }
+  },
+  "boing-bullets": {
+   "runs": 20,
+   "clear": 0,
+   "meanFloor": 5.8,
+   "deaths": [
+    0,
+    0,
+    0,
+    1,
+    2,
+    17
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.31,
+   "hurtPerMin": 3.288,
+   "share": {
+    "dart": 0.218,
+    "hook": 0.582,
+    "ally": 0,
+    "reaction": 0.2
+   }
+  },
+  "quake-boots": {
+   "runs": 20,
+   "clear": 0,
+   "meanFloor": 5.5,
+   "deaths": [
+    0,
+    1,
+    1,
+    1,
+    1,
+    16
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.277,
+   "hurtPerMin": 3.873,
+   "share": {
+    "dart": 0.259,
+    "hook": 0.487,
+    "ally": 0,
+    "reaction": 0.254
+   }
+  },
+  "shadow-legion": {
+   "runs": 20,
+   "clear": 0,
+   "meanFloor": 5.5,
+   "deaths": [
+    0,
+    0,
+    0,
+    4,
+    2,
+    14
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.281,
+   "hurtPerMin": 3.533,
+   "share": {
+    "dart": 0.217,
+    "hook": 0.583,
+    "ally": 0,
+    "reaction": 0.199
+   }
+  },
+  "bloodrush": {
+   "runs": 20,
+   "clear": 0,
+   "meanFloor": 5.15,
+   "deaths": [
+    0,
+    0,
+    1,
+    5,
+    4,
+    10
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.291,
+   "hurtPerMin": 4.613,
+   "share": {
+    "dart": 0.183,
+    "hook": 0.613,
+    "ally": 0,
+    "reaction": 0.205
+   }
+  },
+  "phase-stomp": {
+   "runs": 20,
+   "clear": 0,
+   "meanFloor": 4.9,
+   "deaths": [
+    0,
+    1,
+    3,
+    3,
+    3,
+    10
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.346,
+   "hurtPerMin": 4.429,
+   "share": {
+    "dart": 0.226,
+    "hook": 0.545,
+    "ally": 0,
+    "reaction": 0.228
+   }
+  },
+  "black-hole-burps": {
+   "runs": 20,
+   "clear": 0,
+   "meanFloor": 4.85,
+   "deaths": [
+    0,
+    1,
+    3,
+    2,
+    6,
+    8
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.363,
+   "hurtPerMin": 4.697,
+   "share": {
+    "dart": 0.219,
+    "hook": 0.501,
+    "ally": 0,
+    "reaction": 0.28
+   }
+  },
+  "pocket-boom": {
+   "runs": 20,
+   "clear": 0,
+   "meanFloor": 4.6,
+   "deaths": [
+    0,
+    4,
+    0,
+    4,
+    4,
+    8
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.403,
+   "hurtPerMin": 4.528,
+   "share": {
+    "dart": 0.24,
+    "hook": 0.531,
+    "ally": 0,
+    "reaction": 0.229
+   }
+  },
+  "frostbite-fang": {
+   "runs": 20,
+   "clear": 0,
+   "meanFloor": 4.5,
+   "deaths": [
+    0,
+    5,
+    1,
+    2,
+    3,
+    9
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.226,
+   "hurtPerMin": 4.961,
+   "share": {
+    "dart": 0.232,
+    "hook": 0.485,
+    "ally": 0,
+    "reaction": 0.283
+   }
+  },
+  "fizzy-legs": {
+   "runs": 20,
+   "clear": 0,
+   "meanFloor": 4.3,
+   "deaths": [
+    1,
+    4,
+    1,
+    4,
+    2,
+    8
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.339,
+   "hurtPerMin": 6.006,
+   "share": {
+    "dart": 0.206,
+    "hook": 0.44,
+    "ally": 0,
+    "reaction": 0.354
+   }
+  },
+  "prism-splitter": {
+   "runs": 20,
+   "clear": 0,
+   "meanFloor": 4.2,
+   "deaths": [
+    0,
+    6,
+    1,
+    4,
+    1,
+    8
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.35,
+   "hurtPerMin": 5.203,
+   "share": {
+    "dart": 0.266,
+    "hook": 0.542,
+    "ally": 0,
+    "reaction": 0.192
+   }
+  },
+  "bubble-bladder": {
+   "runs": 20,
+   "clear": 0,
+   "meanFloor": 4.05,
+   "deaths": [
+    1,
+    4,
+    2,
+    5,
+    2,
+    6
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.296,
+   "hurtPerMin": 6.128,
+   "share": {
+    "dart": 0.281,
+    "hook": 0.474,
+    "ally": 0,
+    "reaction": 0.245
+   }
+  },
+  "slip-wake": {
+   "runs": 20,
+   "clear": 0,
+   "meanFloor": 3.85,
+   "deaths": [
+    0,
+    5,
+    4,
+    5,
+    1,
+    5
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.391,
+   "hurtPerMin": 5.745,
+   "share": {
+    "dart": 0.278,
+    "hook": 0.533,
+    "ally": 0,
+    "reaction": 0.189
+   }
+  },
+  "glass-cannon-heart": {
+   "runs": 20,
+   "clear": 0,
+   "meanFloor": 3.8,
+   "deaths": [
+    1,
+    5,
+    5,
+    2,
+    0,
+    7
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.49,
+   "hurtPerMin": 6.404,
+   "share": {
+    "dart": 0.303,
+    "hook": 0.46,
+    "ally": 0,
+    "reaction": 0.237
+   }
+  }
+ },
+ "reactions": {
+  "pinball-blast": {
+   "runs": 10,
+   "clear": 0,
+   "meanFloor": 5.7,
+   "deaths": [
+    0,
+    0,
+    0,
+    1,
+    1,
+    8
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.205,
+   "hurtPerMin": 3.456,
+   "share": {
+    "dart": 0.205,
+    "hook": 0.556,
+    "ally": 0,
+    "reaction": 0.239
+   },
+   "ownShare": 0.02
+  },
+  "afterburner": {
+   "runs": 10,
+   "clear": 0,
+   "meanFloor": 5.6,
+   "deaths": [
+    0,
+    0,
+    0,
+    1,
+    2,
+    7
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.326,
+   "hurtPerMin": 4.642,
+   "share": {
+    "dart": 0.307,
+    "hook": 0.373,
+    "ally": 0,
+    "reaction": 0.32
+   },
+   "ownShare": 0.143
+  },
+  "shish-kebab": {
+   "runs": 10,
+   "clear": 0.2,
+   "meanFloor": 4.5,
+   "deaths": [
+    0,
+    1,
+    1,
+    3,
+    2,
+    1
+   ],
+   "medianClearS": 195.35,
+   "healPerMin": 1.393,
+   "hurtPerMin": 5.478,
+   "share": {
+    "dart": 0.221,
+    "hook": 0.401,
+    "ally": 0,
+    "reaction": 0.378
+   },
+   "ownShare": 0.083
+  },
+  "blood-bloom": {
+   "runs": 10,
+   "clear": 0.6,
+   "meanFloor": 5.9,
+   "deaths": [
+    0,
+    0,
+    0,
+    0,
+    1,
+    3
+   ],
+   "medianClearS": 219.35,
+   "healPerMin": 3.693,
+   "hurtPerMin": 4.924,
+   "share": {
+    "dart": 0.365,
+    "hook": 0.408,
+    "ally": 0,
+    "reaction": 0.227
+   },
+   "ownShare": 0.042
+  },
+  "sugar-rush": {
+   "runs": 10,
+   "clear": 0.3,
+   "meanFloor": 5.9,
+   "deaths": [
+    0,
+    0,
+    0,
+    0,
+    1,
+    6
+   ],
+   "medianClearS": 180.25,
+   "healPerMin": 0.869,
+   "hurtPerMin": 3.123,
+   "share": {
+    "dart": 0.385,
+    "hook": 0.379,
+    "ally": 0,
+    "reaction": 0.236
+   },
+   "ownShare": 0.157
+  },
+  "soda-geyser": {
+   "runs": 10,
+   "clear": 0,
+   "meanFloor": 4.9,
+   "deaths": [
+    0,
+    2,
+    0,
+    1,
+    1,
+    6
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.388,
+   "hurtPerMin": 4.652,
+   "share": {
+    "dart": 0.236,
+    "hook": 0.49,
+    "ally": 0,
+    "reaction": 0.274
+   },
+   "ownShare": 0.045
+  },
+  "bloodbath": {
+   "runs": 10,
+   "clear": 0.9,
+   "meanFloor": 5.8,
+   "deaths": [
+    0,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "medianClearS": 206.85,
+   "healPerMin": 1.929,
+   "hurtPerMin": 3.266,
+   "share": {
+    "dart": 0.374,
+    "hook": 0.301,
+    "ally": 0,
+    "reaction": 0.325
+   },
+   "ownShare": 0.147
+  },
+  "dead-eye": {
+   "runs": 10,
+   "clear": 0.2,
+   "meanFloor": 4.3,
+   "deaths": [
+    0,
+    0,
+    5,
+    0,
+    2,
+    1
+   ],
+   "medianClearS": 224.5,
+   "healPerMin": 1.403,
+   "hurtPerMin": 5.073,
+   "share": {
+    "dart": 0.196,
+    "hook": 0.349,
+    "ally": 0,
+    "reaction": 0.455
+   },
+   "ownShare": 0.059
+  },
+  "flash-freeze": {
+   "runs": 10,
+   "clear": 0,
+   "meanFloor": 5.4,
+   "deaths": [
+    0,
+    1,
+    0,
+    0,
+    2,
+    7
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.208,
+   "hurtPerMin": 3.772,
+   "share": {
+    "dart": 0.239,
+    "hook": 0.434,
+    "ally": 0,
+    "reaction": 0.328
+   },
+   "ownShare": 0.075
+  },
+  "sonic-boom": {
+   "runs": 10,
+   "clear": 0,
+   "meanFloor": 5.3,
+   "deaths": [
+    0,
+    0,
+    1,
+    2,
+    0,
+    7
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.277,
+   "hurtPerMin": 3.881,
+   "share": {
+    "dart": 0.278,
+    "hook": 0.465,
+    "ally": 0,
+    "reaction": 0.258
+   },
+   "ownShare": 0.027
+  },
+  "phantom-quake": {
+   "runs": 10,
+   "clear": 0,
+   "meanFloor": 5.2,
+   "deaths": [
+    0,
+    1,
+    0,
+    1,
+    2,
+    6
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.365,
+   "hurtPerMin": 3.684,
+   "share": {
+    "dart": 0.233,
+    "hook": 0.512,
+    "ally": 0,
+    "reaction": 0.254
+   },
+   "ownShare": 0.014
+  },
+  "napalm-pinata": {
+   "runs": 10,
+   "clear": 0,
+   "meanFloor": 5.4,
+   "deaths": [
+    0,
+    0,
+    0,
+    2,
+    2,
+    6
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.248,
+   "hurtPerMin": 3.763,
+   "share": {
+    "dart": 0.226,
+    "hook": 0.368,
+    "ally": 0,
+    "reaction": 0.405
+   },
+   "ownShare": 0.221
+  },
+  "thunder-crit": {
+   "runs": 10,
+   "clear": 0.7,
+   "meanFloor": 5.7,
+   "deaths": [
+    0,
+    0,
+    1,
+    0,
+    0,
+    2
+   ],
+   "medianClearS": 176.5,
+   "healPerMin": 1.08,
+   "hurtPerMin": 3.03,
+   "share": {
+    "dart": 0.287,
+    "hook": 0.338,
+    "ally": 0,
+    "reaction": 0.375
+   },
+   "ownShare": 0.113
+  },
+  "echo-storm": {
+   "runs": 10,
+   "clear": 0.6,
+   "meanFloor": 5.4,
+   "deaths": [
+    0,
+    0,
+    1,
+    1,
+    1,
+    1
+   ],
+   "medianClearS": 178.85,
+   "healPerMin": 1.468,
+   "hurtPerMin": 3.553,
+   "share": {
+    "dart": 0.218,
+    "hook": 0.404,
+    "ally": 0,
+    "reaction": 0.378
+   },
+   "ownShare": 0.137
+  },
+  "kaleidoscope": {
+   "runs": 10,
+   "clear": 0,
+   "meanFloor": 5.6,
+   "deaths": [
+    0,
+    0,
+    0,
+    0,
+    4,
+    6
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.236,
+   "hurtPerMin": 3.978,
+   "share": {
+    "dart": 0.156,
+    "hook": 0.548,
+    "ally": 0,
+    "reaction": 0.296
+   },
+   "ownShare": 0.159
+  },
+  "pinball-apocalypse": {
+   "runs": 10,
+   "clear": 0,
+   "meanFloor": 5.7,
+   "deaths": [
+    0,
+    0,
+    0,
+    1,
+    1,
+    8
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.205,
+   "hurtPerMin": 3.456,
+   "share": {
+    "dart": 0.205,
+    "hook": 0.556,
+    "ally": 0,
+    "reaction": 0.239
+   },
+   "ownShare": 0.011
+  },
+  "perfect-storm": {
+   "runs": 10,
+   "clear": 0.2,
+   "meanFloor": 4.3,
+   "deaths": [
+    0,
+    0,
+    5,
+    0,
+    2,
+    1
+   ],
+   "medianClearS": 224.5,
+   "healPerMin": 1.403,
+   "hurtPerMin": 5.073,
+   "share": {
+    "dart": 0.196,
+    "hook": 0.349,
+    "ally": 0,
+    "reaction": 0.455
+   },
+   "ownShare": 0.001
+  },
+  "last-stand": {
+   "runs": 10,
+   "clear": 0.5,
+   "meanFloor": 5.8,
+   "deaths": [
+    0,
+    0,
+    0,
+    1,
+    0,
+    4
+   ],
+   "medianClearS": 207.05,
+   "healPerMin": 0.675,
+   "hurtPerMin": 5.016,
+   "share": {
+    "dart": 0.478,
+    "hook": 0.381,
+    "ally": 0,
+    "reaction": 0.141
+   },
+   "ownShare": 0.058
+  },
+  "absolute-zero": {
+   "runs": 10,
+   "clear": 0,
+   "meanFloor": 4.7,
+   "deaths": [
+    0,
+    0,
+    3,
+    1,
+    2,
+    4
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.336,
+   "hurtPerMin": 4.662,
+   "share": {
+    "dart": 0.246,
+    "hook": 0.439,
+    "ally": 0,
+    "reaction": 0.315
+   },
+   "ownShare": 0.049
+  },
+  "event-horizon": {
+   "runs": 10,
+   "clear": 0,
+   "meanFloor": 4.6,
+   "deaths": [
+    0,
+    1,
+    2,
+    1,
+    2,
+    4
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.341,
+   "hurtPerMin": 4.133,
+   "share": {
+    "dart": 0.24,
+    "hook": 0.472,
+    "ally": 0,
+    "reaction": 0.288
+   },
+   "ownShare": 0.042
+  },
+  "eclipse": {
+   "runs": 10,
+   "clear": 0,
+   "meanFloor": 5.2,
+   "deaths": [
+    0,
+    1,
+    0,
+    1,
+    2,
+    6
+   ],
+   "medianClearS": null,
+   "healPerMin": 0.365,
+   "hurtPerMin": 3.684,
+   "share": {
+    "dart": 0.233,
+    "hook": 0.512,
+    "ally": 0,
+    "reaction": 0.254
+   },
+   "ownShare": 0
+  },
+  "golden-age": {
+   "runs": 10,
+   "clear": 0.5,
+   "meanFloor": 5.9,
+   "deaths": [
+    0,
+    0,
+    0,
+    0,
+    1,
+    4
+   ],
+   "medianClearS": 216.2,
+   "healPerMin": 1.493,
+   "hurtPerMin": 3.466,
+   "share": {
+    "dart": 0.394,
+    "hook": 0.393,
+    "ally": 0,
+    "reaction": 0.213
+   },
+   "ownShare": 0.037
+  },
+  "blood-opera": {
+   "runs": 10,
+   "clear": 1,
+   "meanFloor": 6,
+   "deaths": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "medianClearS": 225.6,
+   "healPerMin": 4.266,
+   "hurtPerMin": 6.075,
+   "share": {
+    "dart": 0.426,
+    "hook": 0.32,
+    "ally": 0,
+    "reaction": 0.254
+   },
+   "ownShare": 0.085
+  }
+ },
+ "events": {
+  "holdZone": {
+   "events": 60,
+   "won": 0.533,
+   "diedDuring": 0,
+   "hurtPerMin": 14.071,
+   "runClear": 0.2
+  },
+  "noDash": {
+   "events": 66,
+   "won": 0.864,
+   "diedDuring": 0,
+   "hurtPerMin": 10.952,
+   "runClear": 0.2
+  },
+  "untouched": {
+   "events": 76,
+   "won": 0.592,
+   "diedDuring": 0,
+   "hurtPerMin": 6.383,
+   "runClear": 0.2
+  },
+  "hunt": {
+   "events": 63,
+   "won": 0.857,
+   "diedDuring": 0,
+   "hurtPerMin": 17.649,
+   "runClear": 0.15
+  },
+  "frenzy": {
+   "events": 74,
+   "won": 0.959,
+   "diedDuring": 0,
+   "hurtPerMin": 5.286,
+   "runClear": 0.25
+  },
+  "collector": {
+   "events": 72,
+   "won": 0.889,
+   "diedDuring": 0,
+   "hurtPerMin": 8.857,
+   "runClear": 0.2
+  },
+  "closeCall": {
+   "events": 75,
+   "won": 0.907,
+   "diedDuring": 0,
+   "hurtPerMin": 7.77,
+   "runClear": 0.1
+  },
+  "keepAway": {
+   "events": 61,
+   "won": 0.082,
+   "diedDuring": 0,
+   "hurtPerMin": 18.315,
+   "runClear": 0.1
+  },
+  "elite": {
+   "events": 72,
+   "won": 0.958,
+   "diedDuring": 0,
+   "hurtPerMin": 18.421,
+   "runClear": 0.15
+  },
+  "vent": {
+   "events": 75,
+   "won": 1,
+   "diedDuring": 0,
+   "hurtPerMin": 6.8,
+   "runClear": 0.15
+  }
+ },
+ "endless": {
+  "mortal": {
+   "runs": 10,
+   "minEndlessS": 0,
+   "maxEndlessS": 578.5,
+   "maxTier": 26,
+   "maxEnemies": 39
+  },
+  "god": {
+   "runs": 3,
+   "minEndlessS": 600,
+   "maxEndlessS": 600,
+   "maxTier": 21,
+   "maxEnemies": 39
+  },
+  "godDrafted": {
+   "runs": 3,
+   "minEndlessS": 600,
+   "maxEndlessS": 600,
+   "maxTier": 16,
+   "maxEnemies": 35
+  }
+ },
+ "outliers": {
+  "broken": [],
+  "neverDie": [
+   "pair Immortal Meat Pact + Desperado Dose",
+   "pair Immortal Meat Pact + Daisy Zapper",
+   "pair Immortal Meat Pact + Fountain Fangs",
+   "pair Desperado Dose + Daisy Zapper",
+   "pair Desperado Dose + Wrecking Skull",
+   "pair Desperado Dose + Lucky Tooth",
+   "pair Daisy Zapper + Meltdown Core"
+  ],
+  "hotFirst": [
+   "immortal-meat-pact",
+   "desperado-dose",
+   "overcharged-spleen",
+   "daisy-zapper",
+   "bloodlust-meter",
+   "fountain-fangs",
+   "echo-of-violence",
+   "wrecking-skull",
+   "meltdown-core"
+  ],
+  "alwaysEarly": [
+   "black-hole-burps",
+   "pocket-boom",
+   "frostbite-fang",
+   "fizzy-legs",
+   "prism-splitter",
+   "bubble-bladder",
+   "slip-wake",
+   "glass-cannon-heart"
+  ],
+  "deadReactions": [
+   "eclipse"
+  ],
+  "lopsidedEvents": [
+   "frenzy",
+   "keepAway",
+   "elite",
+   "vent"
+  ],
+  "endlessStalls": [
+   "god mythics 2026-10-01 tier 11",
+   "god mythics 2026-10-01 tier 16",
+   "god mythics 2026-10-02 tier 21 (boss layer 1 (flesh) at 129570/269278 hp)",
+   "god mythics 2026-10-03 tier 16",
+   "god mythics 2026-10-03 tier 21 (boss layer 1 (flesh) at 292397/427122 hp)",
+   "god drafted 2026-10-01 tier 11",
+   "god drafted 2026-10-01 tier 16 (boss layer 1 (barrier) at 195928/209489 hp)",
+   "god drafted 2026-10-02 tier 11",
+   "god drafted 2026-10-02 tier 16 (boss layer 1 (barrier) at 69955/123512 hp)",
+   "god drafted 2026-10-03 tier 11",
+   "god drafted 2026-10-03 tier 16 (boss layer 1 (barrier) at 463600/669711 hp)"
+  ]
+ }
+}

@@ -26,6 +26,16 @@ Nothing here deploys; deploying is a separate step.
     wrangler d1 execute daily-lab-board --remote --file migrations/2026-11-11-net-cap.sql
     wrangler secret put IP_SALT     # any long random string; without it there is no cap
 
+**Viral loop (2026-11-15/16).** On a database created before then, run each once, before deploying a Worker with these routes:
+
+    wrangler d1 execute daily-lab-board --remote --file migrations/2026-11-15-named.sql    # given names, POST /me/name
+    wrangler d1 execute daily-lab-board --remote --file migrations/2026-11-15-labs.sql     # friend labs
+    wrangler d1 execute daily-lab-board --remote --file migrations/2026-11-16-counts.sql   # day counts, POST /counts
+
+Read the counts (shares, link opens, first dives from a link, dives, next-day returns and the return rate, newest day first):
+
+    curl "$BOARD_URL/admin/counts?days=14" -H "authorization: Bearer $ADMIN_TOKEN"
+
 ## Playtest deploy (live since 2026-11-10)
 
 The board runs at `https://daily-lab-board.dailylab.workers.dev` (D1 `daily-lab-board`, `ADMIN_TOKEN` kept in `~/.daily-lab-admin-token`

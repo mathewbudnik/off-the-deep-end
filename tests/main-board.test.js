@@ -6,12 +6,15 @@ import { boardDayKey } from "../src/clock.js";
 // main.js booted as in main-feel.test.js, with board-config.js and board.js replaced by loader hooks. No other src module that main.js
 // imports may be loaded at the top of this file, or the hooks could not replace it. The per-floor checkpoints are in ranked.test.js.
 // A client that records every call; startRun answers `ticket`.
-function stubClient({ account = { id: "acc", username: "diver" }, ticket = null } = {}) {
-  const calls = { startRun: 0, checkpoint: [], finish: [] };
+function stubClient({ account = { id: "acc", username: "diver" }, ticket = null, claim = (name) => ({ ok: true, account: { id: "g", username: name, given: true } }) } = {}) {
+  const calls = { startRun: 0, checkpoint: [], finish: [], claim: [], joinLab: [] };
   return {
     calls,
     account: () => account,
+    board: async () => null,
+    claim: async (name, opts) => { calls.claim.push({ name, opts }); const r = claim(name); if (r.ok) account = r.account; return r.ok ? { ok: true } : r; },
     startRun: async () => { calls.startRun++; return ticket; },
+    joinLab: async (code) => { calls.joinLab.push({ code, as: account?.username ?? null }); return { lab: { code, owner: "Kim", members: 2 } }; },
     checkpoint: async (runId, cp, chunk) => { calls.checkpoint.push({ runId, cp, chunk }); return { ok: true }; },
     finish: async (runId, body, chunk) => { calls.finish.push({ runId, body, chunk }); return { status: "passed" }; },
   };
@@ -29,7 +32,7 @@ class Element extends EventTarget {
 const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); };
 
 let instance = 0;
-async function boot(t, { boardUrl = "https://board.test", client = stubClient(), session = new Map(), blockSession = false, stored = {} } = {}) {
+async function boot(t, { boardUrl = "https://board.test", client = stubClient(), session = new Map(), blockSession = false, stored = {}, search = "" } = {}) {
   const state = { client, made: 0, music: { muted: false, setState() {}, setTrack() {}, update() {} } };
   const cv = new Element(), ui = new Element(), win = new EventTarget();
   Object.assign(win, { innerWidth: 360, innerHeight: 640, devicePixelRatio: 1 });
@@ -41,7 +44,8 @@ async function boot(t, { boardUrl = "https://board.test", client = stubClient(),
     document: { head: new Element(), body: new Element(), createElement: () => new Element(), getElementById: (id) => id === "cv" ? cv : id === "ui" ? ui : null },
     window: win,
     sessionStorage: blockSession ? { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } } : { getItem: (k) => session.get(k) ?? null, setItem: (k, v) => session.set(k, String(v)) },
-    location: { hostname: "example.com", search: "", pathname: "/", reload: () => reloads.push(1) },
+    location: { hostname: "example.com", search, pathname: "/", reload: () => reloads.push(1) },
+    localStorage: win.localStorage,
     performance: { now: () => 10_000 },
     matchMedia: () => ({ matches: false }),
     requestAnimationFrame: () => {},
@@ -70,6 +74,8 @@ async function boot(t, { boardUrl = "https://board.test", client = stubClient(),
       export function draw() {}
       export function drawStick() {}`],
     [url("dev.js"), "export function showDevKit(root, opts) { globalThis.__mainBoard.devKit = opts; }"],
+    [url("ui/intake.js"), `export * from ${JSON.stringify(url("ui/intake.js?real"))};
+      export function showIntake(root, opts, handlers) { globalThis.__mainBoard.intake = { opts, handlers }; return { destroy() {} }; }`],
     [url("ui/dispensary.js"), `export * from ${JSON.stringify(url("ui/dispensary.js?real"))};
       export function showDispensary(root, opts, onPick) { globalThis.__mainBoard.release = onPick; return { destroy() {}, remove() {} }; }`],
     [url("ui/lab.js"), `export * from ${JSON.stringify(url("ui/lab.js?real"))};
@@ -93,16 +99,19 @@ async function boot(t, { boardUrl = "https://board.test", client = stubClient(),
   const key = boardDayKey(new Date());
   return {
     state, saved, reloads, key, first: state.game, body: globalThis.document.body,
-    // Home's DIVE (which asks for the ticket), then the briefing's button and the lab release. `wait` ms pass after DIVE (the ticket wait).
-    async dive({ wait = 0 } = {}) {
-      ui.children.at(-1).children.find((c) => c.className === "lab-stage").children.find((c) => c.textContent === "DIVE").dispatchEvent(new Event("click"));
+    // Home's DIVE (skipped on a first visit, which opens on the briefing), then the briefing's DIVE (which gives a guest a name and asks
+    // for the ticket; `wait` ms pass after it) and the lab release.
+    async dive({ wait = 0, home = true } = {}) {
+      if (home) ui.children.at(-1).children.find((c) => c.className === "lab-stage").children.find((c) => c.textContent === "DIVE").dispatchEvent(new Event("click"));
+      await settle();
+      const find = (el) => (el.className === "bf-go" ? el : (el.children ?? []).map(find).find(Boolean));
+      find(ui.children.at(-1)).dispatchEvent(new Event("click")); // the briefing dossier's DIVE (polish P8)
       if (wait) await new Promise((r) => setTimeout(r, wait));
       await settle();
       if (reloads.length) return;
-      const find = (el) => (el.className === "bf-go" ? el : (el.children ?? []).map(find).find(Boolean));
-      find(ui.children.at(-1)).dispatchEvent(new Event("click")); // the briefing dossier's DIVE (polish P8)
       state.release(new Map());
     },
+    ui,
   };
 }
 
@@ -160,14 +169,42 @@ test("main: with session storage blocked a reload answer plays unranked, never r
   assert.equal(client.calls.checkpoint.length, 0, "unranked");
 });
 
-test("main: a guest makes no ticket request and plays unranked", async (t) => {
+// Viral loop V1: no one names themself before a dive. A guest is given Subject_<subject> at DIVE, then asks for the ticket, so the first run ranks.
+test("main: a guest is given a name at DIVE and the run ranks", async (t) => {
   const client = stubClient({ account: null, ticket: { runId: "r1", day: boardDayKey(new Date()) } });
   const app = await boot(t, { client });
   await app.dive();
-  assert.equal(client.calls.startRun, 0);
-  assert.equal(client.calls.checkpoint.length, 0);
+  assert.deepEqual(client.calls.claim, [{ name: "Subject_0427", opts: { given: true } }]);
+  assert.equal(client.calls.startRun, 1);
+  assert.deepEqual(client.calls.checkpoint.map((c) => c.runId), ["r1"]);
   assert.equal(app.state.game.state, "fight");
-  assert.ok(app.saved.has("dailylab:" + app.key));
+});
+
+test("main: a taken given name tries a tailed one; offline plays unranked with no ticket", async (t) => {
+  const taken = stubClient({ account: null, ticket: { runId: "r1", day: boardDayKey(new Date()) }, claim: (name) => (name === "Subject_0427" ? { error: "taken" } : { ok: true, account: { id: "g", username: name, given: true } }) });
+  const a = await boot(t, { client: taken });
+  await a.dive();
+  assert.equal(taken.calls.claim.length, 2);
+  assert.match(taken.calls.claim[1].name, /^Subject_0427_[a-z2-9]{3}$/);
+  assert.equal(taken.calls.startRun, 1);
+  const offline = stubClient({ account: null, ticket: { runId: "r1", day: boardDayKey(new Date()) }, claim: () => ({ error: "offline" }) });
+  const b = await boot(t, { client: offline });
+  await b.dive();
+  assert.equal(offline.calls.claim.length, 1);
+  assert.equal(offline.calls.startRun, 0);
+  assert.equal(b.state.game.state, "fight");
+  assert.ok(b.saved.has("dailylab:" + b.key));
+});
+
+// Viral loop V1: a first visit (no intake signed) opens on the briefing, one tap from the first pick: no form and no orientation tank first.
+test("main: a first visit opens on the briefing and dives in one tap; the intake waits until after the dive", async (t) => {
+  const client = stubClient({ account: null, ticket: { runId: "r1", day: boardDayKey(new Date()) } });
+  const app = await boot(t, { client, stored: { "dailylab:profile": JSON.stringify({ subject: "0427", signature: null, onboarded: false, coached: false }) } });
+  assert.equal(app.reloads.length, 0, "no redirect to the orientation tank");
+  assert.equal(app.state.game.state, "briefing");
+  await app.dive({ home: false });
+  assert.equal(app.state.game.state, "fight", "one tap on the briefing, then the first pick");
+  assert.equal(JSON.parse(app.saved.get("dailylab:profile")).onboarded, false, "the intake has not been asked yet");
 });
 
 test("main: offline (a null ticket) plays unranked with no uploads", async (t) => {
@@ -250,4 +287,36 @@ test("main: a ticket that answers after 10 s of the run is ignored", async (t) =
   app.state.game.step(1 / 20, still);
   assert.equal(client.calls.checkpoint.length + client.calls.finish.length, 0);
   assert.equal(app.saved.has(`dailylab:board-run:${key}`), false);
+});
+
+test("main: after a first dive the way into the lab is the intake form, and signing it opens home with no orientation tank", async (t) => {
+  const key = boardDayKey(new Date());
+  const result = { key, build: [], tierReached: 2, cleared: false, reactions: [], reactionIds: [], layersBroken: 0, cracked: [null, null, null], path: [], dive: 1, stats: { kills: 3, time: 40, weapon: "pistol", levels: {} } };
+  const app = await boot(t, { client: stubClient({ account: null }), stored: {
+    "dailylab:profile": JSON.stringify({ subject: "0427", signature: null, onboarded: false, coached: false }),
+    ["dailylab:" + key]: JSON.stringify({ started: true, v: 2, result }) } });
+  assert.ok(app.state.intake, "the intake form is up");
+  app.state.intake.handlers.onDone([[[0, 0], [200, 0]]]);
+  const p = JSON.parse(app.saved.get("dailylab:profile"));
+  assert.equal(p.onboarded, true);
+  assert.equal(p.coached, true, "the orientation tank is never forced; home's how-to still opens it");
+  assert.equal(app.reloads.length, 0);
+});
+
+// Viral loop V5: a lab invite (?lab=CODE) joins at once with an account, or after the first DIVE gives a guest its name.
+test("main: a lab invite joins now with an account, and waits for a guest's given name", async (t) => {
+  const client = stubClient();
+  const app = await boot(t, { client, search: "?lab=k7qx2m" });
+  assert.deepEqual(client.calls.joinLab, [{ code: "K7QX2M", as: "diver" }]);
+  assert.equal(app.saved.get("dailylab:lab-at"), "K7QX2M");
+  assert.equal(app.saved.has("dailylab:lab-pending"), false, "joined: nothing left waiting");
+  const guest = stubClient({ account: null, ticket: { runId: "r1", day: boardDayKey(new Date()) } });
+  const g = await boot(t, { client: guest, search: "?lab=K7QX2M" });
+  assert.deepEqual(guest.calls.joinLab, [], "a guest has no account yet");
+  assert.equal(g.saved.get("dailylab:lab-pending"), "K7QX2M");
+  await g.dive();
+  assert.deepEqual(guest.calls.joinLab, [{ code: "K7QX2M", as: "Subject_0427" }], "joined under the given name, before the fight");
+  const bad = stubClient();
+  await boot(t, { client: bad, search: "?lab=NOT-A-CODE-0" });
+  assert.deepEqual(bad.calls.joinLab, []);
 });

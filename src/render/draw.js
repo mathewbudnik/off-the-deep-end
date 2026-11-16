@@ -6,7 +6,8 @@ import { ARENA, DRONE_ID, DRONE_BOONS, droneNextBoon, SHIELD_ID, SHIELD_REGROW, 
 import { lowHeartActive, rageActive, baseStats, getAugment, dashCharges } from "../augments.js";
 import { TENTACLE, AMALGAM, amalgamTune, bloomRect } from "../tentacles.js";
 import { WARDEN, wardenTune } from "../warden.js";
-import { LENS, lensTune } from "../lens.js";
+import { LENS, lensTune, lensFan } from "../lens.js";
+import { aimShot, BOSS_SHOT } from "../boss_moves.js";
 import { ENDLESS_MOVES, endlessTune } from "../endless_boss_attacks.js";
 import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER, BUILD_END, BOSS_AT, phaseAt } from "../waves.js";
 import { formatTime } from "../ui/lab.js";
@@ -14,7 +15,7 @@ import { CHALLENGE_DEFS, EVENT_MAX, CANISTER_FADE } from "../challenges.js";
 import { POD, podPos, BREACH_WARN, ARRIVE_SECONDS } from "../pods.js";
 import { GRATE } from "../grates.js";
 import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
-import { LAYERS, counterElement } from "../elements.js";
+import { LAYERS, counterElement, LAYER_GLYPHS, ELEMENT_GLYPHS } from "../elements.js";
 import { STATUS_KINDS, meterFrac } from "../status.js";
 import { buildElements, HOLE_CORE, RIFT_COLOUR, RUSH_COLOUR, RUSH_WINDOW, ORBITER_R, ORBIT_COLOUR, steadyShot } from "../combat.js";
 import { drawLoop, vortexLook } from "./mythic-fx.js";
@@ -586,16 +587,22 @@ function drawPodBeacon(ctx, x, y, t) {
   ctx.globalAlpha = 1;
 }
 
-const CANISTER_BEACON = { height: 75, width: 12, ripple: 1.0, reach: 36 };
+const CANISTER_BEACON = { height: 95, width: 14, ripple: 1.1, reach: 48 };
 function drawCanisterBeacon(ctx, x, y, t, lifeFrac = 1) {
   const g = typeof ctx.createLinearGradient === "function" ? ctx.createLinearGradient(x, y, x, y - CANISTER_BEACON.height) : null;
   if (g?.addColorStop) { g.addColorStop(0, PALETTE.pod.main); g.addColorStop(1, PALETTE.pod.main + "00"); }
   ctx.save();
-  ctx.globalAlpha = 0.38 + 0.16 * Math.sin(t * 8); ctx.fillStyle = g || PALETTE.pod.main;
+  // Radiant ground aura
+  ctx.globalAlpha = 0.25 + 0.08 * Math.sin(t * 7); ctx.fillStyle = PALETTE.pod.main;
+  circle(ctx, x, y, 22); ctx.fill();
+  // High-visibility vertical beacon light beam
+  ctx.globalAlpha = 0.45 + 0.18 * Math.sin(t * 8); ctx.fillStyle = g || PALETTE.pod.main;
   ctx.fillRect(x - CANISTER_BEACON.width / 2, y - CANISTER_BEACON.height, CANISTER_BEACON.width, CANISTER_BEACON.height);
+  // Concentric ground ripples
   const u = (t % CANISTER_BEACON.ripple) / CANISTER_BEACON.ripple;
-  ctx.globalAlpha = 0.8 * (1 - u); ctx.strokeStyle = PALETTE.pod.main; ctx.lineWidth = 2.5;
+  ctx.globalAlpha = 0.85 * (1 - u); ctx.strokeStyle = PALETTE.pod.main; ctx.lineWidth = 3;
   circle(ctx, x, y, 6 + u * (CANISTER_BEACON.reach - 6)); ctx.stroke();
+  // Timed progress perimeter
   ctx.globalAlpha = 0.95; ctx.strokeStyle = PALETTE.pod.main; ctx.lineWidth = 2.5; ctx.beginPath();
   ctx.arc(x, y, 14, -Math.PI / 2, -Math.PI / 2 + Math.max(0, lifeFrac) * Math.PI * 2); ctx.stroke();
   ctx.restore();
@@ -741,6 +748,13 @@ const BOSS_BASE = {
   vector: "mutants/boss_vector",
   rime_stalker: "mutants/boss_rime_stalker",
 }, WARDEN_ANIM = { charge: "brace", bash: "pound", toss: "brace" }, LENS_ANIM = { tell: "sweep", twin: "sweep", cage: "sweep" }; // a Warden or Lens move without its own sheet borrows one
+// Seconds since an endless boss entered its current phase: their sim timers count down, so an attack sheet timed on them plays backwards.
+const PHASE_START = new WeakMap();
+export function phaseAge(e, phase, now) {
+  let s = PHASE_START.get(e);
+  if (!s || s.phase !== phase) PHASE_START.set(e, (s = { phase, start: now }));
+  return Math.max(0, now - s.start);
+}
 const SPECIAL_SCALE = { puffer: 1.3 }, EEL_ANIM = { aim: "windup", beam: "lunge" }, SPIT_TELL = 0.35; // spitter glows this long before a shot
 
 const FLASH_SECONDS = 0.05, SQUASH_SECONDS = 0.1, SQUASH = 0.15;
@@ -976,6 +990,8 @@ export function drawEnemy(ctx, world, e) {
     a.t = def.burst.windup - e.burstT;
   }
   const attack = bossPhase(e);
+  const endlessMove = e.dread_maw ?? e.pyroclast ?? e.vector ?? e.rime_stalker;
+  const moveAge = endlessMove ? phaseAge(e, endlessMove.phase, world.t) : 0;
   if (e.warden && attack) { // brace, charge, stunned, pound; a charge without its own sheet runs on the brace sheet
     a.name = attack.name; a.t = attack.t;
     if (!getSheet(`${base}_${a.name}`) && WARDEN_ANIM[a.name]) a.name = WARDEN_ANIM[a.name];
@@ -993,29 +1009,29 @@ export function drawEnemy(ctx, world, e) {
     }
   } else if (e.dread_maw) {
     if ((e.dread_maw.phase === "snap" || e.dread_maw.phase === "prowl_rush") && getSheet(`${base}_snap`)) {
-      a.name = "snap";
+      a.name = "snap"; a.t = moveAge;
     } else if (e.dread_maw.phase === "gnash" && getSheet(`${base}_gnash`)) {
-      a.name = "gnash";
+      a.name = "gnash"; a.t = moveAge;
     } else if (e.dread_maw.phase === "beached" && getSheet(`${base}_beached`)) {
-      a.name = "beached";
+      a.name = "beached"; a.t = moveAge;
     }
   } else if (e.pyroclast) {
     if ((e.pyroclast.phase === "vent" || e.pyroclast.phase === "geyser_erupt") && getSheet(`${base}_vent`)) {
-      a.name = "vent";
+      a.name = "vent"; a.t = moveAge;
     } else if (e.pyroclast.phase === "overheated" && getSheet(`${base}_overheated`)) {
-      a.name = "overheated";
+      a.name = "overheated"; a.t = moveAge;
     }
   } else if (e.vector) {
     if ((e.vector.phase === "cast" || e.vector.phase === "grid_active") && getSheet(`${base}_cast`)) {
-      a.name = "cast";
+      a.name = "cast"; a.t = moveAge;
     } else if (e.vector.phase === "reboot" && getSheet(`${base}_reboot`)) {
-      a.name = "reboot";
+      a.name = "reboot"; a.t = moveAge;
     }
   } else if (e.rime_stalker) {
     if ((e.rime_stalker.phase === "slash" || e.rime_stalker.phase === "spikes_erupt") && getSheet(`${base}_slash`)) {
-      a.name = "slash";
+      a.name = "slash"; a.t = moveAge;
     } else if (e.rime_stalker.phase === "frozen" && getSheet(`${base}_frozen`)) {
-      a.name = "frozen";
+      a.name = "frozen"; a.t = moveAge;
     }
   }
   if (e.type === "boss" && !e.busy && (e.hopT ?? 0) > 0 && (a.name === "move" || a.name === "idle") && getSheet(`${base}_hop`)) { // the strafe's hop (world.js strafeBoss)
@@ -1621,31 +1637,101 @@ function drawAmalgam(ctx, world, layer) {
     ctx.strokeStyle = PALETTE.danger; ctx.fillStyle = PALETTE.danger;
     if (a.phase === "sacs") { // where each sac lands, then the sac on a hop from the boss
       const k = Math.min(1, a.t / K.sacFlight);
+      const burstSheet = getSheet("boss/amalgam_sac_burst");
       for (const sp of a.spots) {
-        ctx.setLineDash([4, 4]); ctx.globalAlpha = 0.4 + 0.5 * k; ctx.lineWidth = 2; circle(ctx, sp.x, sp.y, K.sacLanding + 10 * (1 - k)); ctx.stroke(); ctx.setLineDash([]);
-        const x = e.x + (sp.x - e.x) * k, y = e.y + (sp.y - e.y) * k - Math.sin(k * Math.PI) * 50;
-        ctx.globalAlpha = 1; ctx.fillStyle = PROP_DEFS.sac.colour; circle(ctx, x, y, 6); ctx.fill(); ctx.fillStyle = PALETTE.danger;
+        // High-contrast biological hazard reticle on floor
+        ctx.save();
+        ctx.strokeStyle = PALETTE.danger; ctx.fillStyle = PALETTE.danger;
+        ctx.globalAlpha = 0.22 + 0.12 * Math.sin(world.t * 20);
+        circle(ctx, sp.x, sp.y, K.sacLanding); ctx.fill();
+        ctx.setLineDash([5, 4]); ctx.globalAlpha = 0.85; ctx.lineWidth = 2.5;
+        circle(ctx, sp.x, sp.y, K.sacLanding + 12 * (1 - k)); ctx.stroke();
+        ctx.setLineDash([]);
+        // Rotating hazard marks
+        ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 1.8; ctx.globalAlpha = 0.75;
+        for (let i = 0; i < 4; i++) {
+          const ta = world.t * 3 + (i * Math.PI) / 2;
+          ctx.beginPath();
+          ctx.moveTo(sp.x + Math.cos(ta) * (K.sacLanding - 4), sp.y + Math.sin(ta) * (K.sacLanding - 4));
+          ctx.lineTo(sp.x + Math.cos(ta) * (K.sacLanding + 6), sp.y + Math.sin(ta) * (K.sacLanding + 6));
+          ctx.stroke();
+        }
+        ctx.restore();
+        // Flying egg sac with drop shadow
+        const x = e.x + (sp.x - e.x) * k, y = e.y + (sp.y - e.y) * k - Math.sin(k * Math.PI) * 55;
+        const groundY = e.y + (sp.y - e.y) * k;
+        ctx.save();
+        ctx.fillStyle = PALETTE.world.abyss; ctx.globalAlpha = 0.35 + 0.35 * k;
+        ctx.beginPath(); ctx.ellipse(x, groundY, 7 * k + 2, 4 * k + 1, 0, 0, Math.PI * 2); ctx.fill();
+        if (k >= 0.92 && burstSheet) {
+          drawSprite(ctx, "boss/amalgam_sac_burst", frameAt(burstSheet, a.t - 0.92 * K.sacFlight), sp.x, sp.y); // played once from the landing
+        } else {
+          const sacSheet = getSheet("boss/amalgam_sac");
+          if (sacSheet) {
+            drawSprite(ctx, "boss/amalgam_sac", frameAt(sacSheet, world.t), x, y);
+          } else {
+            ctx.globalAlpha = 1; ctx.fillStyle = PROP_DEFS.sac.colour; circle(ctx, x, y, 7); ctx.fill();
+          }
+        }
+        ctx.restore();
       }
     } else if (a.phase === "gulp") { // the reach of the bite, dashed through the inhale, a flash as it closes
       const reach = e.radius + K.gulpReach, bit = a.t >= K.gulpPull;
-      ctx.globalAlpha = bit ? 0.5 * (1 - (a.t - K.gulpPull) / K.gulpRecover) : 0.1 + 0.2 * (a.t / K.gulpPull);
+      ctx.globalAlpha = bit ? 0.6 * (1 - (a.t - K.gulpPull) / K.gulpRecover) : 0.16 + 0.2 * (a.t / K.gulpPull);
       circle(ctx, e.x, e.y, reach); ctx.fill();
-      ctx.setLineDash(bit ? [] : [5, 4]); ctx.globalAlpha = 0.8; ctx.lineWidth = 2; circle(ctx, e.x, e.y, reach); ctx.stroke(); ctx.setLineDash([]);
-      if (!bit) { // the inhale: streaks drawn in towards the maw
-        ctx.strokeStyle = PALETTE.flash; ctx.globalAlpha = 0.5; ctx.lineWidth = 1.5;
-        for (let i = 0; i < 8; i++) { const ang = (i * Math.PI) / 4 + world.t, f = (world.t * 2 + i / 8) % 1, r0 = reach + 60 * (1 - f); ctx.beginPath(); ctx.moveTo(e.x + Math.cos(ang) * r0, e.y + Math.sin(ang) * r0); ctx.lineTo(e.x + Math.cos(ang) * (r0 - 14), e.y + Math.sin(ang) * (r0 - 14)); ctx.stroke(); }
+      ctx.setLineDash(bit ? [] : [6, 4]); ctx.globalAlpha = bit ? 0.95 : 0.85; ctx.lineWidth = bit ? 3.5 : 2.5; circle(ctx, e.x, e.y, reach); ctx.stroke(); ctx.setLineDash([]);
+      if (!bit) { // the inhale: vortex rings and converging suction streaks
+        ctx.save();
+        ctx.strokeStyle = PALETTE.water; ctx.globalAlpha = 0.55; ctx.lineWidth = 2.5;
+        const spin = world.t * 4;
+        for (let i = 0; i < 6; i++) {
+          const ang = spin + (i * Math.PI) / 3;
+          const r0 = reach * (0.4 + 0.6 * ((world.t * 2 + i / 6) % 1));
+          ctx.beginPath(); ctx.arc(e.x, e.y, r0, ang, ang + 0.8); ctx.stroke();
+        }
+        ctx.strokeStyle = PALETTE.flash; ctx.globalAlpha = 0.7; ctx.lineWidth = 1.8;
+        for (let i = 0; i < 8; i++) {
+          const ang = (i * Math.PI) / 4 + world.t * 1.5, f = (world.t * 2.5 + i / 8) % 1, r0 = reach + 60 * (1 - f);
+          ctx.beginPath(); ctx.moveTo(e.x + Math.cos(ang) * r0, e.y + Math.sin(ang) * r0); ctx.lineTo(e.x + Math.cos(ang) * (r0 - 16), e.y + Math.sin(ang) * (r0 - 16)); ctx.stroke();
+        }
+        ctx.restore();
+      } else { // biting snap impact: jaw snap shockwave
+        const snapSheet = getSheet("boss/fx_abyssal_snap");
+        if (snapSheet) {
+          ctx.save(); ctx.globalAlpha = 0.95;
+          drawSprite(ctx, "boss/fx_abyssal_snap", frameAt(snapSheet, a.t - K.gulpPull), e.x, e.y, { scale: 1.4 });
+          ctx.restore();
+        }
       }
     } else if (a.phase === "sweep") { // the half-disc it will sweep, then the arm crossing it
       const from = a.facing - Math.PI / 2, k = (a.t - K.sweepTell) / K.sweepTime;
+      const tellFrac = Math.max(0, Math.min(1, a.t / K.sweepTell));
       ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, K.sweepLen, from, from + Math.PI); ctx.closePath();
-      ctx.globalAlpha = k < 0 ? 0.12 + 0.18 * (a.t / K.sweepTell) : 0.12; ctx.fill();
-      ctx.setLineDash(k < 0 ? [6, 5] : []); ctx.globalAlpha = 0.85; ctx.lineWidth = 2.5; ctx.stroke(); ctx.setLineDash([]);
+      ctx.globalAlpha = k < 0 ? 0.22 + 0.16 * tellFrac + 0.08 * Math.sin(world.t * 30) : 0.15; ctx.fill();
+      ctx.setLineDash(k < 0 ? [8, 6] : []); ctx.globalAlpha = 0.95; ctx.lineWidth = 3; ctx.stroke(); ctx.setLineDash([]);
       if (k < 0) {
-        ctx.setLineDash([4, 6]); ctx.lineWidth = 1.5; ctx.globalAlpha = 0.35;
+        ctx.setLineDash([5, 5]); ctx.lineWidth = 2; ctx.globalAlpha = 0.5;
         for (const dist of [K.sweepLen * 0.33, K.sweepLen * 0.66]) {
           ctx.beginPath(); ctx.arc(e.x, e.y, dist, from, from + Math.PI); ctx.stroke();
         }
         ctx.setLineDash([]);
+        // Animated directional danger chevrons along the perimeter arc pointing in sweep rotation direction
+        ctx.save();
+        ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.85;
+        for (let ai = 0.25; ai < Math.PI - 0.2; ai += 0.5) {
+          const ang = from + ai;
+          const ax = e.x + Math.cos(ang) * (K.sweepLen - 12), ay = e.y + Math.sin(ang) * (K.sweepLen - 12);
+          const tang = ang + Math.PI / 2;
+          ctx.beginPath();
+          ctx.moveTo(ax - Math.cos(tang) * 7 - Math.cos(ang) * 4, ay - Math.sin(tang) * 7 - Math.sin(ang) * 4);
+          ctx.lineTo(ax + Math.cos(tang) * 7, ay + Math.sin(tang) * 7);
+          ctx.lineTo(ax - Math.cos(tang) * 7 + Math.cos(ang) * 4, ay - Math.sin(tang) * 7 + Math.sin(ang) * 4);
+          ctx.stroke();
+        }
+        // White-hot cavitation strike line along starting sweep angle
+        ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 3.5; ctx.globalAlpha = 0.9;
+        ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + Math.cos(from) * K.sweepLen, e.y + Math.sin(from) * K.sweepLen); ctx.stroke();
+        ctx.restore();
       }
       const arm = from + Math.max(0, Math.min(1, k)) * Math.PI; // the arm: where it starts during the tell, then turning
       const sweepArmSheet = getSheet("boss/amalgam_sweep_arm");
@@ -1653,9 +1739,9 @@ function drawAmalgam(ctx, world, layer) {
         const wakeFrom = Math.max(from, arm - 0.75);
         if (arm > wakeFrom) {
           ctx.beginPath(); ctx.arc(e.x, e.y, K.sweepLen * 0.85, wakeFrom, arm);
-          ctx.strokeStyle = PALETTE.water; ctx.lineWidth = 12; ctx.globalAlpha = 0.45; ctx.stroke();
+          ctx.strokeStyle = PALETTE.water; ctx.lineWidth = 14; ctx.globalAlpha = 0.55; ctx.stroke();
           ctx.beginPath(); ctx.arc(e.x, e.y, K.sweepLen * 0.95, wakeFrom, arm);
-          ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 3; ctx.globalAlpha = 0.8; ctx.stroke();
+          ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 3.5; ctx.globalAlpha = 0.9; ctx.stroke();
         }
         ctx.save();
         ctx.translate(e.x, e.y);
@@ -1668,9 +1754,31 @@ function drawAmalgam(ctx, world, layer) {
       }
     } else if (a.phase === "burrow") { // the ripple trailing the diver, then the ring it will erupt in
       const lockAt = K.burrowSink + K.burrowTrail;
-      ctx.strokeStyle = PALETTE.mutant[5]; ctx.lineWidth = 2;
-      for (let i = 0; i < 3; i++) { const f = (world.t * 1.5 + i / 3) % 1; ctx.globalAlpha = 0.7 * (1 - f); circle(ctx, e.x, e.y, 10 + 30 * f); ctx.stroke(); }
-      if (a.t >= lockAt && !a.hit) { const k = (a.t - lockAt) / K.burrowLock; ctx.strokeStyle = PALETTE.danger; ctx.globalAlpha = 0.15 + 0.2 * k; circle(ctx, e.x, e.y, K.burrowR); ctx.fill(); ctx.globalAlpha = 0.9; circle(ctx, e.x, e.y, K.burrowR); ctx.stroke(); }
+      ctx.save();
+      ctx.strokeStyle = PALETTE.mutant[5]; ctx.lineWidth = 2.5;
+      for (let i = 0; i < 4; i++) {
+        const f = (world.t * 1.8 + i / 4) % 1;
+        ctx.globalAlpha = 0.75 * (1 - f); circle(ctx, e.x, e.y, 8 + 36 * f); ctx.stroke();
+      }
+      ctx.restore();
+      if (a.t >= lockAt && !a.hit) {
+        const k = (a.t - lockAt) / K.burrowLock;
+        ctx.save();
+        ctx.strokeStyle = PALETTE.danger; ctx.fillStyle = PALETTE.danger;
+        ctx.globalAlpha = 0.25 + 0.18 * k + 0.08 * Math.sin(world.t * 30); circle(ctx, e.x, e.y, K.burrowR); ctx.fill();
+        ctx.setLineDash([6, 4]); ctx.globalAlpha = 0.95; ctx.lineWidth = 3; circle(ctx, e.x, e.y, K.burrowR); ctx.stroke();
+        ctx.setLineDash([]);
+        // Inward contracting countdown detonation ring
+        ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.9;
+        circle(ctx, e.x, e.y, K.burrowR * (1 - k * 0.8)); ctx.stroke();
+        // Radial caution spokes
+        for (let i = 0; i < 6; i++) {
+          const ang = (i * Math.PI) / 3 + world.t * 2;
+          ctx.beginPath(); ctx.moveTo(e.x + Math.cos(ang) * (K.burrowR - 8), e.y + Math.sin(ang) * (K.burrowR - 8));
+          ctx.lineTo(e.x + Math.cos(ang) * (K.burrowR + 10), e.y + Math.sin(ang) * (K.burrowR + 10)); ctx.stroke();
+        }
+        ctx.restore();
+      }
     }
   }
   ctx.restore();
@@ -1686,18 +1794,42 @@ export function drawTentacles(ctx, world, layer) {
       ctx.strokeStyle = PALETTE.danger; ctx.fillStyle = PALETTE.danger;
       if (t.phase === "warn") {
         const k = Math.min(1, t.t / TENTACLE.warn), ring = getSheet(RING_SHEET);
-        ctx.globalAlpha = 0.5 + 0.4 * k;
+        ctx.globalAlpha = 0.6 + 0.4 * k;
         if (!ring || !drawSprite(ctx, RING_SHEET, frameAt(ring, t.t), t.x, t.y)) {
-          ctx.lineWidth = 2; ctx.setLineDash([3, 3]);
-          ctx.beginPath(); ctx.arc(t.x, t.y, 6 + 8 * k, 0, Math.PI * 2); ctx.stroke();
+          ctx.lineWidth = 2.5; ctx.setLineDash([4, 4]);
+          ctx.beginPath(); ctx.arc(t.x, t.y, 8 + 12 * k, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
         }
+        // Seismic warning ripples radiating outward
+        ctx.save();
+        ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.5 * (1 - k);
+        ctx.beginPath(); ctx.arc(t.x, t.y, 14 + 28 * k, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
       } else if (t.phase === "aim") { // the full hit width, so the warning shows exactly what will be hit
         const hw = TENTACLE.width / 2, nx = -t.dy * hw, ny = t.dx * hw;
+        const d = Math.hypot(ex - t.x, ey - t.y) || 1, ux = (ex - t.x) / d, uy = (ey - t.y) / d;
         ctx.beginPath(); ctx.moveTo(t.x + nx, t.y + ny); ctx.lineTo(ex + nx, ey + ny); ctx.lineTo(ex - nx, ey - ny); ctx.lineTo(t.x - nx, t.y - ny); ctx.closePath();
-        ctx.globalAlpha = t.locked ? 0.35 : 0.18; ctx.fill();
-        ctx.setLineDash(t.locked ? [] : [4, 4]); ctx.globalAlpha = t.locked ? 0.95 : 0.65; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
-        ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(ex, ey);
-        ctx.strokeStyle = t.locked ? PALETTE.crit : PALETTE.danger; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.globalAlpha = t.locked ? 0.42 + 0.12 * Math.sin(world.t * 35) : 0.22 + 0.08 * Math.sin(world.t * 15); ctx.fill();
+        ctx.setLineDash(t.locked ? [] : [6, 4]); ctx.globalAlpha = t.locked ? 0.95 : 0.7; ctx.lineWidth = t.locked ? 3 : 2; ctx.stroke(); ctx.setLineDash([]);
+        // Centerline and animated directional attack chevrons pointing from base to tip
+        ctx.save();
+        ctx.strokeStyle = t.locked ? PALETTE.flash : PALETTE.danger;
+        ctx.lineWidth = t.locked ? 2.5 : 1.5; ctx.globalAlpha = t.locked ? 0.95 : 0.7;
+        ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(ex, ey); ctx.stroke();
+        const march = (world.t * 80) % 24;
+        for (let s = 14 + march; s < d - 12; s += 24) {
+          const cx = t.x + ux * s, cy = t.y + uy * s;
+          ctx.beginPath();
+          ctx.moveTo(cx - ux * 6 + nx * 0.5, cy - uy * 6 + ny * 0.5);
+          ctx.lineTo(cx + ux * 6, cy + uy * 6);
+          ctx.lineTo(cx - ux * 6 - nx * 0.5, cy - uy * 6 - ny * 0.5);
+          ctx.stroke();
+        }
+        // White-hot impact target cap at tip when locked
+        if (t.locked) {
+          ctx.fillStyle = PALETTE.flash; ctx.globalAlpha = 0.85;
+          ctx.beginPath(); ctx.arc(ex, ey, hw * 0.85, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
       }
     } else if (t.phase === "aim") {
       const since = t.t - TENTACLE.warn, erupt = getSheet(ERUPT_SHEET), eruptLen = erupt ? erupt.frames / erupt.fps : 0;
@@ -1712,9 +1844,20 @@ export function drawTentacles(ctx, world, layer) {
       const fade = t.phase === "slam" ? 1 : 1 - (t.t - TENTACLE.warn - TENTACLE.aim - TENTACLE.slam) / TENTACLE.recover;
       const sheet = getSheet(SLAM_SHEET);
       ctx.globalAlpha = Math.max(0, fade);
-      ctx.strokeStyle = PALETTE.mutant[0]; ctx.lineWidth = 9; ctx.lineCap = "round"; // the tentacle lying along its line
+      ctx.strokeStyle = PALETTE.mutant[0]; ctx.lineWidth = 10; ctx.lineCap = "round"; // the tentacle lying along its line
       ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(ex, ey); ctx.stroke();
-      if (t.phase === "slam") { ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(ex, ey); ctx.stroke(); }
+      if (t.phase === "slam") {
+        // High-energy white flash cavitation line down the slam axis
+        ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(ex, ey); ctx.stroke();
+        // Colossal water spray / fluid splash wake bursting laterally on impact
+        ctx.save();
+        ctx.strokeStyle = PALETTE.water; ctx.lineWidth = 14; ctx.globalAlpha = 0.65;
+        ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(ex, ey); ctx.stroke();
+        // Shockwave impact ring at slam tip
+        ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 3; ctx.globalAlpha = 0.9;
+        ctx.beginPath(); ctx.arc(ex, ey, 22, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
       if (sheet) { // played once from the start of the slam, then held on its last frame
         const since = t.t - TENTACLE.warn - TENTACLE.aim;
         ctx.translate(t.x, t.y); ctx.rotate(Math.atan2(t.dy, t.dx) + Math.PI / 2);
@@ -1766,30 +1909,73 @@ export function drawLens(ctx, world, layer) {
   if (layer === "floor" && (l.phase === "tell" || l.phase === "sweep")) {
     const k = l.phase === "sweep" ? Math.min(1, l.t / K.sweep) : 0, at = l.from + (l.to - l.from) * k;
     const lo = Math.min(at, l.to), hi = Math.max(at, l.to);
-    ctx.fillStyle = PALETTE.danger; ctx.globalAlpha = l.phase === "tell" ? 0.12 + 0.1 * (l.t / K.tell) : 0.08;
+    ctx.fillStyle = PALETTE.danger; ctx.globalAlpha = l.phase === "tell" ? 0.22 + 0.12 * Math.sin(world.t * 25) : 0.12;
     for (const off of l.twin ? [0, Math.PI] : [0]) {
       ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, K.length, lo + off, hi + off); ctx.closePath(); ctx.fill();
+      // Outer arc sweep border
+      ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.85;
+      ctx.beginPath(); ctx.arc(e.x, e.y, K.length, lo + off, hi + off); ctx.stroke();
+      // Animated sweep rotation chevrons along perimeter
+      const sweepDir = Math.sign(l.to - l.from) || 1;
+      const step = 0.35;
+      for (let a = lo + off + 0.15; a < hi + off - 0.1; a += step) {
+        const ax = e.x + Math.cos(a) * (K.length - 12), ay = e.y + Math.sin(a) * (K.length - 12);
+        const tang = a + (sweepDir > 0 ? Math.PI / 2 : -Math.PI / 2);
+        ctx.beginPath();
+        ctx.moveTo(ax - Math.cos(tang) * 6 - Math.cos(a) * 4, ay - Math.sin(tang) * 6 - Math.sin(a) * 4);
+        ctx.lineTo(ax + Math.cos(tang) * 6, ay + Math.sin(tang) * 6);
+        ctx.lineTo(ax - Math.cos(tang) * 6 + Math.cos(a) * 4, ay - Math.sin(tang) * 6 + Math.sin(a) * 4);
+        ctx.stroke();
+      }
     }
     if (l.phase === "tell" && l.paths) dashed(l.paths.flat()); // the start of the sweep, bends and all
   } else if (layer === "floor" && l.phase === "cage" && l.t <= K.cageTell && l.paths) dashed(l.paths.flat());
   else if (layer === "floor" && l.phase === "overload") { // the charge: light gathering across the arena, the crystals' shadows safe
     const k = Math.min(1, l.t / K.overloadTell), flash = l.t >= K.overloadTell;
-    ctx.fillStyle = PALETTE.flash; ctx.globalAlpha = flash ? 0.75 * (1 - (l.t - K.overloadTell) / K.overloadFlash) : 0.06 + 0.22 * k;
+    ctx.fillStyle = PALETTE.flash; ctx.globalAlpha = flash ? 0.85 * (1 - (l.t - K.overloadTell) / K.overloadFlash) : 0.08 + 0.25 * k;
     ctx.fillRect(0, 0, ARENA.w, ARENA.h);
-    ctx.fillStyle = PALETTE.world.abyss; ctx.globalAlpha = 0.7;
     for (const c of crystals) { // the shadow: the crystal's silhouette cast away from the Lens, 400 units long
       const a = Math.atan2(c.y - e.y, c.x - e.x), d = Math.hypot(c.x - e.x, c.y - e.y) || 1, half = Math.asin(Math.min(1, c.r / d)), far = d + 400;
+      ctx.save();
+      ctx.fillStyle = PALETTE.world.abyss; ctx.globalAlpha = 0.85;
       ctx.beginPath(); ctx.moveTo(c.x + Math.cos(a + Math.PI / 2) * c.r, c.y + Math.sin(a + Math.PI / 2) * c.r);
       ctx.lineTo(e.x + Math.cos(a + half) * far, e.y + Math.sin(a + half) * far); ctx.lineTo(e.x + Math.cos(a - half) * far, e.y + Math.sin(a - half) * far);
       ctx.lineTo(c.x + Math.cos(a - Math.PI / 2) * c.r, c.y + Math.sin(a - Math.PI / 2) * c.r); ctx.closePath(); ctx.fill();
+      // Safe zone highlight: green protective aura and border in shadow
+      ctx.strokeStyle = PALETTE.pod.main; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.9;
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.pod.main; ctx.globalAlpha = 0.12 + 0.08 * Math.sin(world.t * 15);
+      ctx.fill();
+      ctx.restore();
     }
   } else if (layer === "body" && l.phase === "sweep" && l.paths) beams(l.paths.flat());
   else if (layer === "body" && l.phase === "cage" && l.t > K.cageTell && l.paths) beams(l.paths.flat());
-  else if (layer === "body" && ((l.phase === "fan" && l.t < K.fanTell) || (l.phase === "spiral" && l.t < K.spiralTell))) { // a glow gathering on the core
+  else if (layer === "body" && ((l.phase === "fan" && l.t < K.fanTell) || (l.phase === "spiral" && l.t < K.spiralTell))) { // targeting sightlines and vortex
     const tell = l.phase === "fan" ? K.fanTell : K.spiralTell, k = l.t / tell;
-    ctx.strokeStyle = PALETTE.danger; ctx.globalAlpha = 0.4 + 0.5 * k; ctx.lineWidth = 2;
+    ctx.strokeStyle = PALETTE.danger; ctx.globalAlpha = 0.4 + 0.5 * k; ctx.lineWidth = 2.5;
     circle(ctx, e.x, e.y, e.radius + 14 * (1 - k) + 2); ctx.stroke();
-    if (l.phase === "spiral") { ctx.setLineDash([4, 4]); for (let i = 0; i < K.spiralArms; i++) { const a = l.spin + (i * Math.PI * 2) / K.spiralArms; ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a) * e.radius, e.y + Math.sin(a) * e.radius); ctx.lineTo(e.x + Math.cos(a) * (e.radius + 50), e.y + Math.sin(a) * (e.radius + 50)); ctx.stroke(); } }
+    // A sightline for each shard, aimed as lens.js will fire them (leading a swimming diver)
+    if (l.phase === "fan") {
+      ctx.save();
+      ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]); ctx.globalAlpha = 0.75 * k;
+      const layerI = Math.min(2, e.boss?.phaseIndex ?? 0), n = lensFan(layerI);
+      const pa = aimShot(world, e.x, e.y, K.shardSpeed * BOSS_SHOT.speed[layerI], layerI);
+      for (let i = 0; i < n; i++) {
+        const off = K.fanSpread * (i / (n - 1) - 0.5);
+        ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + Math.cos(pa + off) * 140, e.y + Math.sin(pa + off) * 140); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (l.phase === "spiral") {
+      ctx.save();
+      ctx.strokeStyle = PALETTE.element.cryo; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.globalAlpha = 0.8;
+      for (let i = 0; i < K.spiralArms; i++) {
+        const a = l.spin + (i * Math.PI * 2) / K.spiralArms;
+        ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a) * e.radius, e.y + Math.sin(a) * e.radius);
+        ctx.lineTo(e.x + Math.cos(a) * (e.radius + 60), e.y + Math.sin(a) * (e.radius + 60)); ctx.stroke();
+      }
+      ctx.restore();
+    }
   } else if (layer === "body" && l.phase === "overload") {
     const os = getSheet("boss/fx_lens_overload");
     if (os) {
@@ -1814,21 +2000,51 @@ export function drawWarden(ctx, world, layer) {
   // A lane as wide as the Warden from (x1, y1) to (x2, y2): dashed while it tracks, solid once locked.
   const lane = (x1, y1, x2, y2, locked) => {
     const d = Math.hypot(x2 - x1, y2 - y1) || 1, nx = (-(y2 - y1) / d) * r, ny = ((x2 - x1) / d) * r;
+    const ux = (x2 - x1) / d, uy = (y2 - y1) / d;
     ctx.beginPath(); ctx.moveTo(x1 + nx, y1 + ny); ctx.lineTo(x2 + nx, y2 + ny); ctx.lineTo(x2 - nx, y2 - ny); ctx.lineTo(x1 - nx, y1 - ny); ctx.closePath();
-    ctx.globalAlpha = locked ? 0.3 : 0.12; ctx.fill();
-    ctx.setLineDash(locked ? [] : [6, 5]); ctx.globalAlpha = locked ? 0.95 : 0.6; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+    ctx.globalAlpha = locked ? 0.38 + 0.1 * Math.sin(world.t * 35) : 0.18; ctx.fill();
+    ctx.setLineDash(locked ? [] : [6, 5]); ctx.globalAlpha = locked ? 0.95 : 0.7; ctx.lineWidth = locked ? 3 : 2.5; ctx.stroke(); ctx.setLineDash([]);
+    // Animated directional chevron arrows along the center of the runway
+    ctx.save();
+    ctx.strokeStyle = locked ? PALETTE.flash : PALETTE.danger;
+    ctx.lineWidth = locked ? 2.5 : 1.5; ctx.globalAlpha = locked ? 0.95 : 0.65;
+    const march = (world.t * 90) % 32;
+    for (let step = 16 + march; step < d - 16; step += 32) {
+      const cx = x1 + ux * step, cy = y1 + uy * step;
+      ctx.beginPath();
+      ctx.moveTo(cx - ux * 7 + nx * 0.6, cy - uy * 7 + ny * 0.6);
+      ctx.lineTo(cx + ux * 7, cy + uy * 7);
+      ctx.lineTo(cx - ux * 7 - nx * 0.6, cy - uy * 7 - ny * 0.6);
+      ctx.stroke();
+    }
+    // Terminal strike impact bracket at lane end (x2, y2)
+    if (locked) {
+      ctx.fillStyle = PALETTE.danger; ctx.globalAlpha = 0.4;
+      ctx.fillRect(x2 - 12, y2 - 12, 24, 24);
+      ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.95;
+      ctx.strokeRect(x2 - 12, y2 - 12, 24, 24);
+    }
+    ctx.restore();
   };
   if (layer === "floor" && w.phase === "brace" && w.ex != null) {
     lane(e.x, e.y, w.ex, w.ey, w.locked);
     if (w.kind === "ricochet") lane(w.ex, w.ey, w.bx, w.by, w.locked); // the bounce shows from the start: no surprise lanes
   } else if (layer === "floor" && w.phase === "charge" && w.kind === "ricochet" && !w.bounced) {
     lane(w.ex, w.ey, w.bx, w.by, true);
-  } else if (layer === "floor" && w.phase === "bash") { // the swipe's cone: dashed and filling during the windup, a flash as it lands
+  } else if (layer === "floor" && w.phase === "bash") { // the swipe's cone: radiant energy fins during windup, a flash and sprite as it lands
     const a = Math.atan2(w.dy, w.dx), half = K.bashArc / 2, reach = r + K.bashReach;
     const k = Math.min(1, w.t / K.bashWindup), struck = w.t >= K.bashWindup;
     ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, reach, a - half, a + half); ctx.closePath();
-    ctx.globalAlpha = struck ? 0.55 * (1 - (w.t - K.bashWindup) / K.bashRecover) : 0.1 + 0.25 * k; ctx.fill();
-    ctx.setLineDash(struck ? [] : [6, 5]); ctx.globalAlpha = struck ? 0.4 : 0.5 + 0.45 * k; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+    ctx.globalAlpha = struck ? 0.55 * (1 - (w.t - K.bashWindup) / K.bashRecover) : 0.18 + 0.28 * k; ctx.fill();
+    ctx.setLineDash(struck ? [] : [6, 4]); ctx.globalAlpha = struck ? 0.4 : 0.65 + 0.35 * k; ctx.lineWidth = struck ? 3.5 : 2.5; ctx.stroke(); ctx.setLineDash([]);
+    // Radiant outward energy pulse arc during windup
+    if (!struck) {
+      ctx.save();
+      ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 2; ctx.globalAlpha = 0.75;
+      const pulseR = reach * (0.3 + 0.7 * k);
+      ctx.beginPath(); ctx.arc(e.x, e.y, pulseR, a - half * 0.8, a + half * 0.8); ctx.stroke();
+      ctx.restore();
+    }
     if (struck) {
       const bashSheet = getSheet("boss/fx_warden_shield_bash");
       if (bashSheet) {
@@ -1838,13 +2054,21 @@ export function drawWarden(ctx, world, layer) {
         ctx.restore();
       }
     }
-  } else if (layer === "floor" && w.phase === "toss") { // where each plate lands: a ring closing in, then the plate falling onto it
+  } else if (layer === "floor" && w.phase === "toss") { // where each plate lands: target reticle closing in, then the plate falling onto it
     const k = Math.min(1, w.t / (K.tossWindup + K.tossFlight)), fly = Math.max(0, (w.t - K.tossWindup) / K.tossFlight);
     for (const sp of w.spots) {
-      ctx.setLineDash([4, 4]); ctx.globalAlpha = 0.4 + 0.5 * k; ctx.lineWidth = 2;
+      ctx.save();
+      ctx.setLineDash([5, 4]); ctx.globalAlpha = 0.5 + 0.45 * k; ctx.lineWidth = 2.5;
       circle(ctx, sp.x, sp.y, K.plateLanding + 12 * (1 - k)); ctx.stroke(); ctx.setLineDash([]);
+      // Magnetic target crosshairs
+      ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(sp.x - 8, sp.y); ctx.lineTo(sp.x + 8, sp.y);
+      ctx.moveTo(sp.x, sp.y - 8); ctx.lineTo(sp.x, sp.y + 8);
+      ctx.stroke();
+      ctx.restore();
       if (fly > 0) { // plate in flight (art hook boss/warden_plate): boss to spot on a hop
-        const x = e.x + (sp.x - e.x) * fly, y = e.y + (sp.y - e.y) * fly - Math.sin(fly * Math.PI) * 40;
+        const x = e.x + (sp.x - e.x) * fly, y = e.y + (sp.y - e.y) * fly - Math.sin(fly * Math.PI) * 45;
         if (!drawSprite(ctx, "boss/warden_plate", 0, x, y, { scale: PROP_DEFS.plate.scale })) {
           ctx.globalAlpha = 1; ctx.fillStyle = PROP_DEFS.plate.colour; ctx.fillRect(x - 6, y - 6, 12, 12); ctx.fillStyle = PALETTE.danger;
         }
@@ -1854,18 +2078,32 @@ export function drawWarden(ctx, world, layer) {
     const half = K.gapArc / 2, from = w.gapAngle + half, to = w.gapAngle - half + Math.PI * 2; // the arc that hurts: all but the gap
     if (w.t < K.poundWindup) { // windup: a dashed ring closing in on the boss
       const k = w.t / K.poundWindup;
-      ctx.setLineDash([5, 4]); ctx.globalAlpha = 0.4 + 0.5 * k; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(e.x, e.y, r + 6 + 40 * (1 - k), from, to); ctx.stroke();
+      ctx.setLineDash([5, 4]); ctx.globalAlpha = 0.5 + 0.5 * k; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(e.x, e.y, r + 6 + 40 * (1 - k), from, to); ctx.stroke(); ctx.setLineDash([]);
+      // Safe gap wedge indicated in bright green (PALETTE.pod.main) so the safe opening is unmistakable
+      ctx.save();
+      ctx.fillStyle = PALETTE.pod.main; ctx.globalAlpha = 0.14 + 0.08 * Math.sin(world.t * 15);
+      ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, r + 6 + 40 * (1 - k), w.gapAngle - half, w.gapAngle + half); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = PALETTE.pod.main; ctx.globalAlpha = 0.85; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.arc(e.x, e.y, r + 6 + 40 * (1 - k), w.gapAngle - half, w.gapAngle + half); ctx.stroke();
+      ctx.restore();
     } else { // the shockwave: a band growing to ringMax, fading on the way out
       const k = Math.min(1, (w.t - K.poundWindup) / K.ringTime);
       ctx.globalAlpha = 0.9 * (1 - k * 0.6); ctx.lineWidth = K.ringBand;
       ctx.beginPath(); ctx.arc(e.x, e.y, Math.max(1, k * K.ringMax), from, to); ctx.stroke();
+      // Secondary shockwave rim
+      ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 3; ctx.globalAlpha = 0.85 * (1 - k);
+      ctx.beginPath(); ctx.arc(e.x, e.y, Math.max(1, k * K.ringMax * 0.85), from, to); ctx.stroke();
       const impact = getSheet(POUND_SHEET); // the slam itself under the boss, played once as the ring leaves
       if (impact) { ctx.globalAlpha = 1; drawSprite(ctx, POUND_SHEET, Math.min(impact.frames - 1, Math.floor(k * K.ringTime * impact.fps)), e.x, e.y); }
     }
-  } else if (layer === "floor" && w.phase === "charge") { // under the boss, so its body stays readable
-    ctx.strokeStyle = PALETTE.mutant[3]; ctx.lineCap = "round"; ctx.globalAlpha = 0.45; ctx.lineWidth = r * 1.6;
-    ctx.beginPath(); ctx.moveTo(e.x - w.dx * 60, e.y - w.dy * 60); ctx.lineTo(e.x, e.y); ctx.stroke();
+  } else if (layer === "floor" && w.phase === "charge") { // under the boss, thruster jet flame spray and skid burn marks
+    ctx.save();
+    ctx.strokeStyle = PALETTE.siren; ctx.lineCap = "round"; ctx.globalAlpha = 0.55; ctx.lineWidth = r * 1.6;
+    ctx.beginPath(); ctx.moveTo(e.x - w.dx * 70, e.y - w.dy * 70); ctx.lineTo(e.x, e.y); ctx.stroke();
+    ctx.strokeStyle = PALETTE.flash; ctx.globalAlpha = 0.85; ctx.lineWidth = r * 0.6;
+    ctx.beginPath(); ctx.moveTo(e.x - w.dx * 40, e.y - w.dy * 40); ctx.lineTo(e.x, e.y); ctx.stroke();
+    ctx.restore();
   } else if (layer === "body" && w.phase === "stunned") { // three circles over its head: the opening (longer after a plate)
     ctx.fillStyle = PALETTE.flash; ctx.globalAlpha = 0.9;
     for (let i = 0; i < 3; i++) { const a = world.t * 4 + (i * Math.PI * 2) / 3; circle(ctx, e.x + Math.cos(a) * r * 0.7, e.y - r - 6 + Math.sin(a) * 4, 4); ctx.fill(); }
@@ -1919,10 +2157,26 @@ export function drawEndlessBosses(ctx, world, layer) {
         ctx.beginPath(); ctx.arc(e.x, e.y, r + 45, a - 0.7, a + 0.7); ctx.stroke();
         ctx.setLineDash([]);
       } else if (d.phase === "prowl_tell") {
-        ctx.lineWidth = 2;
-        ctx.setLineDash([6, 5]); ctx.globalAlpha = 0.65;
-        ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + d.aimX * K.prowlLen, e.y + d.aimY * K.prowlLen); ctx.stroke();
-        ctx.setLineDash([]);
+        const pLen = K.prowlLen, pw = r + K.prowlReach; // as wide as the rush hits (endless_boss_attacks.js near)
+        const nx = -d.aimY * pw, ny = d.aimX * pw;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(e.x + nx, e.y + ny); ctx.lineTo(e.x + d.aimX * pLen + nx, e.y + d.aimY * pLen + ny);
+        ctx.lineTo(e.x + d.aimX * pLen - nx, e.y + d.aimY * pLen - ny); ctx.lineTo(e.x - nx, e.y - ny); ctx.closePath();
+        ctx.fillStyle = PALETTE.danger; ctx.globalAlpha = 0.2 + 0.08 * Math.sin(world.t * 20); ctx.fill();
+        ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2.5; ctx.setLineDash([6, 5]); ctx.globalAlpha = 0.85; ctx.stroke(); ctx.setLineDash([]);
+        // Directional chevrons along prowl runway
+        ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 2; ctx.globalAlpha = 0.85;
+        const march = (world.t * 80) % 28;
+        for (let s = 16 + march; s < pLen - 16; s += 28) {
+          const cx = e.x + d.aimX * s, cy = e.y + d.aimY * s;
+          ctx.beginPath();
+          ctx.moveTo(cx - d.aimX * 6 + nx * 0.5, cy - d.aimY * 6 + ny * 0.5);
+          ctx.lineTo(cx + d.aimX * 6, cy + d.aimY * 6);
+          ctx.lineTo(cx - d.aimX * 6 - nx * 0.5, cy - d.aimY * 6 - ny * 0.5);
+          ctx.stroke();
+        }
+        ctx.restore();
       } else if (d.phase === "gnash") { // the next bite's cone, filling as it comes (placeholder: art hook boss/dread_maw_gnash)
         const tell = d.bitesLeft === K.bites ? K.gnashTell : K.biteTell;
         cone(e.x, e.y, Math.atan2(p.y - e.y, p.x - e.x), K.biteArc, r + K.biteReach, 0.4 + 0.5 * (1 - Math.max(0, d.t) / tell), true);
@@ -1961,12 +2215,20 @@ export function drawEndlessBosses(ctx, world, layer) {
         const from = rear + K.safeArc / 2, to = rear - K.safeArc / 2 + Math.PI * 2;
         const blastR = r + K.ventReach + 8; // as the hit: the boss, the reach and the diver's radius
         if (py.phase === "tell") {
-          ctx.lineWidth = 2;
-          ctx.setLineDash([6, 4]); ctx.globalAlpha = 0.75;
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([6, 4]); ctx.globalAlpha = 0.85;
           ctx.beginPath(); ctx.arc(e.x, e.y, blastR, from, to); ctx.stroke();
           ctx.setLineDash([]);
-          ctx.strokeStyle = PALETTE.hero.main; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.45;
-          ctx.beginPath(); ctx.arc(e.x, e.y, blastR * 0.7, rear - K.safeArc / 2, rear + K.safeArc / 2); ctx.stroke();
+          // Danger fill in blast zone
+          ctx.fillStyle = PALETTE.danger; ctx.globalAlpha = 0.16 + 0.08 * Math.sin(world.t * 20);
+          ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, blastR, from, to); ctx.closePath(); ctx.fill();
+          // High-contrast green safe wedge in rear 90 degrees
+          ctx.save();
+          ctx.fillStyle = PALETTE.pod.main; ctx.globalAlpha = 0.16 + 0.08 * Math.sin(world.t * 15);
+          ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, blastR, rear - K.safeArc / 2, rear + K.safeArc / 2); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = PALETTE.pod.main; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.9; ctx.setLineDash([4, 4]);
+          ctx.beginPath(); ctx.arc(e.x, e.y, blastR, rear - K.safeArc / 2, rear + K.safeArc / 2); ctx.stroke();
+          ctx.restore();
         } else if (py.phase === "vent") {
           const bs = getSheet("boss/fx_steam_blast");
           if (bs) {
@@ -2009,11 +2271,14 @@ export function drawEndlessBosses(ctx, world, layer) {
       if (v.phase === "grid_tell" || v.phase === "grid_active") {
         const active = v.phase === "grid_active";
         ctx.strokeStyle = active ? PALETTE.crit : PALETTE.danger;
-        ctx.lineWidth = active ? 2.5 : 1.5;
-        if (!active) ctx.setLineDash([5, 5]);
-        ctx.globalAlpha = active ? 0.85 : 0.55;
+        ctx.lineWidth = active ? 3 : 2;
+        if (!active) ctx.setLineDash([6, 4]);
+        ctx.globalAlpha = active ? 0.9 : 0.65;
         for (const w of (v.wires || [])) {
           ctx.beginPath(); ctx.moveTo(w.x1, w.y1); ctx.lineTo(w.x2, w.y2); ctx.stroke();
+          // Wire nodes
+          ctx.fillStyle = active ? PALETTE.flash : PALETTE.danger; ctx.globalAlpha = 0.85;
+          circle(ctx, w.x1, w.y1, 3); ctx.fill(); circle(ctx, w.x2, w.y2, 3); ctx.fill();
         }
         ctx.setLineDash([]);
         const ms = getSheet("boss/fx_filament_grid");
@@ -2044,10 +2309,22 @@ export function drawEndlessBosses(ctx, world, layer) {
     ctx.strokeStyle = PALETTE.loot.rare; ctx.fillStyle = PALETTE.loot.rare;
     if (layer === "floor") {
       if (rk.phase === "tell") {
-        ctx.lineWidth = 2;
-        ctx.setLineDash([5, 4]); ctx.globalAlpha = 0.7;
-        circle(ctx, e.x + Math.cos(rk.slashAngle) * K.scytheStep, e.y + Math.sin(rk.slashAngle) * K.scytheStep, r + K.scytheReach); ctx.stroke(); // where it will cleave, after its step
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([5, 4]); ctx.globalAlpha = 0.85;
+        const cx = e.x + Math.cos(rk.slashAngle) * K.scytheStep, cy = e.y + Math.sin(rk.slashAngle) * K.scytheStep;
+        circle(ctx, cx, cy, r + K.scytheReach); ctx.stroke(); // where it will cleave, after its step
         ctx.setLineDash([]);
+        // Frost cleave fill and runes
+        ctx.fillStyle = PALETTE.loot.rare; ctx.globalAlpha = 0.18 + 0.08 * Math.sin(world.t * 20);
+        circle(ctx, cx, cy, r + K.scytheReach); ctx.fill();
+        ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 1.8; ctx.globalAlpha = 0.75;
+        for (let i = 0; i < 4; i++) {
+          const fa = (i * Math.PI) / 2 + world.t * 2;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(fa) * (r + K.scytheReach - 6), cy + Math.sin(fa) * (r + K.scytheReach - 6));
+          ctx.lineTo(cx + Math.cos(fa) * (r + K.scytheReach + 6), cy + Math.sin(fa) * (r + K.scytheReach + 6));
+          ctx.stroke();
+        }
       } else if (rk.phase === "spikes_tell" || rk.phase === "spikes_erupt") {
         spots(rk.spikes, K.spikeR, PALETTE.loot.rare, rk.phase === "spikes_tell");
       } else if (rk.phase === "blink_tell") { // the mark where it will appear, and the cone it will cleave from there (art hook boss/rime_blink_mark)
@@ -2598,7 +2875,8 @@ export function layerTiles(world) {
   if (world.endless || !world.day?.key) return null;
   return ALL_BOSS_LAYERS[bossForDay(world.day.key)].map((layer) => {
     const tone = world.layerReads?.[layer] ?? null;
-    return { layer, label: tone ? layer.toUpperCase() : "?", tone };
+    const glyph = LAYER_GLYPHS[layer] ?? "";
+    return { layer, glyph, label: tone ? `${glyph} ${layer.toUpperCase()}` : "?", tone };
   });
 }
 const TILE_W = 40, TILE_H = 12, TILE_GAP = 3, TILE_Y = 50; // top right, below the FX and mute buttons (their bottom is ~49 css px: 12 + 34 + shadow)
@@ -2626,13 +2904,16 @@ export function bossWarning(world) {
 
 // The entrance band (playtesters 2026-11-03: "flash the boss's name"): the strain's name and its layer order on the entrance cue's own
 // clock, k 0..1. It slides in, holds, then slides off as the fight resumes. null outside the entrance cue.
+// The variant's name on the boss card waits for a first clear (viral loop V7, disclosure.js); main.js sets it, tools see everything.
+let showVariant = true;
+export const setVariantShown = (on) => { showVariant = !!on; };
 export function bossCard(world) {
   const cue = world.cue;
   if (world.state !== "cue" || cue?.kind !== "entrance") return null;
   const e = world.enemies.find((q) => q.type === "boss" && q.boss && !q.dead);
   if (!e) return null;
   const id = e.boss.strainId;
-  return { k: 1 - cue.left / cue.total, name: STRAIN_NAMES[id] ?? "THE BOSS", epithet: EPITHETS[id] ?? null, layers: (ALL_BOSS_LAYERS[id] ?? []).map((l) => l.toUpperCase()), mutation: e.boss.mutation?.name ?? null };
+  return { k: 1 - cue.left / cue.total, name: STRAIN_NAMES[id] ?? "THE BOSS", epithet: EPITHETS[id] ?? null, layers: (ALL_BOSS_LAYERS[id] ?? []).map((l) => l.toUpperCase()), mutation: showVariant ? e.boss.mutation?.name ?? null : null };
 }
 
 // The camera during the entrance: eased from where it is to the boss over the first 30% of the cue, held, and eased back over the last 25%,
@@ -2743,6 +3024,15 @@ function drawShockwave(ctx, world) {
 const HUD_TEXT_Y = 11; // the countdown bar fills y 4-9 and the text has a 1 px outline, so start below it
 const bossGhostState = new WeakMap();
 
+// Picks banked this floor (viral loop V6): a pod capsule clipped on, and how many, after the level. They open at the floor's end.
+function drawBanked(ctx, x, n) {
+  const y = HEARTS_MID - 6;
+  ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - 1, y - 1, 10, 14);
+  ctx.fillStyle = PALETTE.hero.hi; ctx.fillRect(x, y, 8, 12);
+  ctx.fillStyle = PALETTE.ink; ctx.fillRect(x + 1, y + 4, 6, 1); ctx.fillRect(x + 1, y + 7, 6, 1); // the pod's bands
+  outlined(ctx, `x${n}`, x + 12, HEARTS_MID, PALETTE.hero.hi, 12);
+}
+
 function drawHud(ctx, world, fx) {
   const p = world.player;
   // font(9) is 12 px of Jersey 10: the top line ends above the hearts (they start at y 23).
@@ -2759,6 +3049,7 @@ function drawHud(ctx, world, fx) {
   const lvX = heartsEnd(heartSlots(p.hp, p.maxHp).length) + 4 + pactPipsWidth(world), pop = levelPop(world, fx?.t ?? world.t);
   outlined(ctx, `Lv ${p.level}`, lvX, HEARTS_MID, pop ? PALETTE.hero.hi : TEXT, 12);
   if (pop) { ctx.globalAlpha = 1 - pop.k; outlined(ctx, pop.text, lvX + 30, HEARTS_MID - 6 * pop.k, PALETTE.hero.hi, 12); ctx.globalAlpha = 1; }
+  if (world.banked?.length) drawBanked(ctx, lvX + ctx.measureText(`Lv ${p.level}`).width + 8, world.banked.length);
   ctx.textBaseline = "top";
   const boss = world.enemies.find((e) => e.type === "boss");
   if (boss) {
@@ -2783,6 +3074,7 @@ function drawHud(ctx, world, fx) {
       const x = bossSegmentX(i, seg, gap);
       const lType = layers[i] || "flesh";
       const col = LAYER_COLOURS[lType] || PALETTE.mutant[5];
+      const glyph = LAYER_GLYPHS[lType] || "";
       ctx.fillStyle = PALETTE.shade; ctx.fillRect(x, BOSS_BAR_Y, seg, 8);
       ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 1; ctx.strokeRect(x, BOSS_BAR_Y, seg, 8);
       if (i < cur) continue;
@@ -2797,6 +3089,12 @@ function drawHud(ctx, world, fx) {
       ctx.fillStyle = PALETTE.flash; ctx.globalAlpha = (i === cur ? 0.3 : 0.15);
       ctx.fillRect(x, BOSS_BAR_Y, w, 2);
       ctx.globalAlpha = 1;
+      if (glyph) {
+        ctx.save();
+        ctx.font = font(6); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        outlined(ctx, glyph, x + seg / 2, BOSS_BAR_Y + 4, i === cur ? PALETTE.flash : PALETTE.shade, 6);
+        ctx.restore();
+      }
     }
   }
   drawChallengeHud(ctx, world);
@@ -2954,6 +3252,8 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   const cs = getSheet("boss/lens_crystal_shard");
   for (const q of enemyShots) {
     ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(Math.atan2(q.vy, q.vx));
+    const big = q.r ? 1 + (q.r - 3) / 6 : 1; // a boss shot is drawn as big as it hits (boss_moves.js BOSS_SHOT)
+    if (big !== 1) ctx.scale(big, big);
     if (q.crystal && cs) {
       drawSprite(ctx, "boss/lens_crystal_shard", frameAt(cs, world.t), 0, 0, { scale: 1 });
     } else if (!es || !drawSprite(ctx, "hero/shot_enemy", frameAt(es, world.t), 0, 0, { scale: 1 })) {

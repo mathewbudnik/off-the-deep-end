@@ -38,7 +38,7 @@ test("shareText for a cleared run with endless", () => {
   const build = ["prism-splitter", "pocket-boom", "needle-nose"];
   assert.equal(
     shareText({ key: "2026-10-24", build, tierReached: 6, cleared: true, clearTime: 372, endless: { tier: 8, bosses: 2 } }),
-    "DAILY LAB #2026-10-24 · LAB DEPTH 6/6 +2\n■■■■■■  solved in 6:12\nEndless: 2 bosses beaten"
+    "DAILY LAB #2026-10-24 · LAB DEPTH 6/6 +2\n■■■■■■  solved in 6:12\nEndless: 2 bosses beaten\ngo deeper than +2?"
   );
 });
 
@@ -61,7 +61,7 @@ test("a v1 attempt record without v still locks the day", () => {
 test("shareText for a death leads with Lab depth and shows no time", () => {
   const t = shareText({ key: "2026-10-24", build: ["rage-juice"], tierReached: 3, cleared: false });
   assert.ok(t.startsWith("DAILY LAB #2026-10-24 · LAB DEPTH 3/6\n■■■□□□  terminated\n"));
-  assert.ok(t.endsWith("\nBuild: 1 item"));
+  assert.ok(t.endsWith("\nBuild: 1 item\ncan you get deeper?"), "ends on the dare (viral loop V2)");
   assert.ok(!/\d:\d\d/.test(t));
   assert.ok(!/\p{Extended_Pictographic}/u.test(t), "no emoji");
 });
@@ -77,7 +77,7 @@ test("cardText has own name and line, never another augment or a reaction name",
 });
 
 test("shareText with an empty build says (none)", () => {
-  assert.ok(shareText({ key: "2026-10-24", build: [], tierReached: 1, cleared: false }).endsWith("Build: no items"));
+  assert.ok(shareText({ key: "2026-10-24", build: [], tierReached: 1, cleared: false }).includes("\nBuild: no items\n"));
 });
 
 test("defaultShare: cancel is silent, errors fall back to the clipboard, total failure is reported", async () => {
@@ -223,4 +223,14 @@ test("devStart: a picked boss and gun replace the day's, then Day's boss puts th
 
 test("DOM titles clear the mute button (44px side padding)", () => {
   assert.match(lab.TERMINAL_CSS, /\.dl-title\{[^}]*padding:0 44px/);
+});
+
+test("a shared file carries the page's link on a deployed host, and none on a local one", async () => {
+  const { withLink } = await import("../src/ui/result.js");
+  const live = { protocol: "https:", hostname: "daily-lab.pages.dev", origin: "https://daily-lab.pages.dev", pathname: "/" };
+  assert.equal(withLink("DAILY LAB #20", live), "DAILY LAB #20\nhttps://daily-lab.pages.dev/");
+  assert.equal(withLink("t", { ...live, pathname: "/play/", search: "?practice=2005-06-13" }), "t\nhttps://daily-lab.pages.dev/play/", "never the query: a practice or dev link is not the daily");
+  assert.equal(withLink("t", { protocol: "http:", hostname: "localhost", origin: "http://localhost:8790", pathname: "/" }), "t");
+  assert.equal(withLink("t", { protocol: "https:", hostname: "localhost", origin: "https://localhost", pathname: "/" }), "t");
+  assert.equal(withLink("t", undefined), "t");
 });
