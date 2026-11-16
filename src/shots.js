@@ -71,9 +71,9 @@ export const WEAPONS = freeze({
   // Small fast rounds: the pistol's own bolt drawn at visual.spriteScale, so a burst reads as a stream of bullets, not a wall of arrows.
   pistol: { ...BASE_SHOT, weaponId: "plasma-pistol", burst: PISTOL_BURST, rateMult: burstRate(PISTOL_BURST), damageMult: (2.4 * 1.6 / 3) / burstRate(PISTOL_BURST),
     procEvery: 2, speed: 620, length: 12, width: 5,
-    visual: { ...BASE_SHOT.visual, scale: 1.2, spriteScale: 0.6 }, gun: { sprite: "hero/hero_weapon_plasma_pistol", tip: [55, 18], span: 26 } },
+    visual: { ...BASE_SHOT.visual, scale: 1.2, spriteScale: 0.6 }, gun: { sprite: "hero/hero_weapon_plasma_pistol", tip: [55, 12], span: 26 } },
   rifle: { ...BASE_SHOT, weaponId: "plasma-rifle", rateMult: 5.5 / 3, damageMult: 0.6, procEvery: 2, speed: 560, length: 16, width: 5, sway: 6 * DEG, falloff: RIFLE_FALLOFF,
-    visual: { ...BASE_SHOT.visual, scale: 1.2 }, gun: { sprite: "hero/hero_weapon_plasma_rifle", tip: [47, 12], span: 34 } },
+    visual: { ...BASE_SHOT.visual, scale: 1.2 }, gun: { sprite: "hero/hero_weapon_plasma_rifle", tip: [55, 5], span: 34 } },
   shotgun: { ...BASE_SHOT, weaponId: "trench-shotgun", rateMult: 1.3 / 3, damageMult: 0.95, count: 6, spread: 30 * DEG, speed: 450, range: 260, length: 12, width: 6, falloff: SHOTGUN_FALLOFF,
     visual: { ...BASE_SHOT.visual, scale: 1.1 }, gun: { sprite: "hero/hero_weapon_trench_shotgun", tip: [55, 9], span: 34 } },
   // Bolt sniper (provisional, Mathew decides by playtest): one round per bolt cycle that kills a floor-1 regular in one hit and

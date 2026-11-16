@@ -1871,23 +1871,23 @@
     },
     "hero/hero_weapon_plasma_pistol.png": {
       "file": "hero/hero_weapon_plasma_pistol.png",
-      "name": "Weapon: Plasma Pistol (Mathew, 2026-11-11)",
+      "name": "Weapon: Plasma Pistol (Mathew, 2026-11-15, cyberpunk redesign)",
       "frameW": 56,
-      "frameH": 34,
+      "frameH": 37,
       "frames": 1,
       "anchor": [
-        16,
-        18
+        3,
+        23
       ]
     },
     "hero/hero_weapon_plasma_rifle.png": {
       "file": "hero/hero_weapon_plasma_rifle.png",
-      "name": "Weapon: Rapid Plasma Carbine",
-      "frameW": 48,
-      "frameH": 24,
+      "name": "Weapon: Plasma Rifle (Mathew, 2026-11-15, redraw)",
+      "frameW": 56,
+      "frameH": 25,
       "frames": 1,
       "anchor": [
-        14,
+        10,
         12
       ]
     },
