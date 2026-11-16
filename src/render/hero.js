@@ -224,15 +224,24 @@ export function sniperBeat(world) {
 const muzzleAt = new WeakMap();
 export const muzzleOf = (world) => muzzleAt.get(world) ?? null;
 
-function drawWeapon(ctx, world, x, y, flip) {
+function drawWeapon(ctx, world, x, y, flip, octant) {
   const { flash, recoil } = shotFlash(world);
   const held = world.shotSpec?.gun;
   const isSniper = world.weapon === "sniper" || held?.sprite?.includes("sniper");
   const fallbackGun = isSniper ? "hero/hero_weapon_bolt_sniper" : "hero/hero_weapon_plasma_pistol";
-  const gunName = held && getSheet(held.sprite) ? held.sprite : (getSheet(fallbackGun) ? fallbackGun : (held?.sprite ?? fallbackGun));
+  const levelName = held && getSheet(held.sprite) ? held.sprite : (getSheet(fallbackGun) ? fallbackGun : (held?.sprite ?? fallbackGun));
+  // Aimed due north or south, the gun is its own drawn pose instead of the side-view sprite stood on end (Mathew
+  // 2026-11-15: rotating it to vertical read as a random stick held in one hand). This falls back to the old rotated
+  // look until that gun's own "<name>_up.png" / "<name>_down.png" lands in the manifest, so it ships with no visual
+  // change today. `octant` is the diver's already-settled body facing (facing.js), not the raw continuous aim, so the
+  // gun switches poses exactly when the body does and never flickers independently of it.
+  const lean = octant === "n" ? "up" : octant === "s" ? "down" : null;
+  const leanName = lean && `${levelName}_${lean}`;
+  const gunName = lean && getSheet(leanName) ? leanName : levelName;
+  const drawnStraight = gunName === leanName;
   const gun = getSheet(gunName);
   const tip = gunName === held?.sprite ? held.tip : (isSniper ? [73, 10] : GUN_TIP);
-  const beat = sniperBeat(world);
+  const beat = drawnStraight ? null : sniperBeat(world); // the bolt cycle plays on the side-view pose only
   // Scale guns 20% larger in-game (+20% size per Mathew):
   const span = held ? (held.span ?? (isSniper ? 50 : 34)) : 28;
   const scale = gun ? (held ? Math.min(1.2, span / gun.frameW, (24 / gun.frameH) * 1.2) : Math.min(1, 28 / gun.frameW, 24 / gun.frameH)) : 1;
@@ -240,9 +249,13 @@ function drawWeapon(ctx, world, x, y, flip) {
   const muzzleY = gun ? (tip[1] - gun.anchor[1]) * 0.5 * scale : 0;
   const aim = Math.atan2(world.facing[1], world.facing[0]), my = flip ? -muzzleY : muzzleY;
   muzzleAt.set(world, { x: x + Math.cos(aim) * muzzleX - Math.sin(aim) * my, y: y + Math.sin(aim) * muzzleX + Math.cos(aim) * my });
+  // The flash's local position: along the gun's own reach, up or down for the straight pose (its exact tip isn't
+  // measured yet), else the usual rotated-sprite muzzle point.
+  const reach = Math.hypot(muzzleX, muzzleY);
+  const sparkX = drawnStraight ? 0 : muzzleX, sparkY = drawnStraight ? (lean === "up" ? -reach : reach) : muzzleY;
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(aim);
+  ctx.rotate(drawnStraight ? 0 : aim);
   if (flip) ctx.scale(1, -1); // Keep the grip below the barrel on the left, without reversing aim.
   if (beat) drawScopeLine(ctx, world, x, y, muzzleX, muzzleY, beat.ready);
   const burst = !!world.shotSpec?.burst;
@@ -255,7 +268,7 @@ function drawWeapon(ctx, world, x, y, flip) {
     ctx.fillStyle = PALETTE.hero.shade; ctx.fillRect(0, 1 * scale, 7 * scale, 3 * scale);
     ctx.fillStyle = PALETTE.hero.main; ctx.fillRect(-1 * scale, 1 * scale, 3 * scale, 4 * scale);
   }
-  if (flash) drawSpark(ctx, muzzleX, muzzleY, beat ? 2 : burst ? 1.7 : 1);
+  if (flash) drawSpark(ctx, sparkX, sparkY, beat ? 2 : burst ? 1.7 : 1);
   ctx.restore();
 }
 
@@ -319,7 +332,7 @@ export function drawHero(ctx, world) {
   let tinted = false;
   const frame = base ? heroFrame(base, anim, p.backpedaling) : 0;
   const gunBehind = !!diverName && AWAY.has(face.octant);
-  if (gunBehind) { const hand = gripAnchor(base, frame, flip); drawWeapon(ctx, world, fx + hand[0], fy + hand[1], flip); }
+  if (gunBehind) { const hand = gripAnchor(base, frame, flip); drawWeapon(ctx, world, fx + hand[0], fy + hand[1], flip, face?.octant); }
   if (!base) fallback(ctx, p);
   else {
     const seen = {};
@@ -370,7 +383,7 @@ export function drawHero(ctx, world) {
   if (muzzle) drawBakedFlash(ctx, world, base, muzzle, fx, fy, flip);
   else if (!gunBehind) {
     const hand = gripAnchor(base, frame, flip);
-    drawWeapon(ctx, world, fx + hand[0], fy + hand[1], flip);
+    drawWeapon(ctx, world, fx + hand[0], fy + hand[1], flip, face?.octant);
   }
   // On the wall clock (seconds, main.js flashHero), not world.t: a pick lands just before a tier card, when world.t stands
   // still, and the bloom froze at full over the diver for the whole 2 s countdown. Drawing only, so the clock is allowed here.
