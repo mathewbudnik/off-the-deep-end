@@ -204,8 +204,8 @@ export const AUGMENT_COPY = {
     flavor: "The suit now runs hotter than the coffee machine.",
   },
   "slip-wake": {
-    headline: "Your Path Stings Foes",
-    flavor: "Divers are asked not to swim behind the subject.",
+    headline: "Swim Path Bleeds and Poisons",
+    flavor: "A toxic arterial red wake churns behind the diver.",
   },
   "barnacle-orbit": {
     headline: "Barnacles Circle You",
@@ -278,7 +278,7 @@ const HOOK_FORMAT = {
   spray: (h) => ["A rupture flings rivets that build ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), " rupture"), " on every foe nearby"],
   expose: (h) => ["After a rupture or toxin triggers, the foe takes ", pctOf((f) => h.mult * f), ` more damage for ${h.dur}s`],
   aura: (h) => ["Foes near you take ", pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
-  wake: (h) => ["Your swim path stings foes for ", pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
+  wake: (h) => ["Swim path leaves a hazard trail building ", num((lvl) => Math.round(at(h, "rupture")(lvl) * FACTOR(lvl)), " rupture/s"), " and ", num((lvl) => Math.round(at(h, "toxin")(lvl) * FACTOR(lvl)), " toxin/s"), ", plus ", pctOf((f, lvl) => at(h, "dps")(lvl) * f / BASE_DAMAGE), " damage/s"],
   orbit: (h) => [`${h.n} barnacles circle you, hitting for `, pctOf((f) => h.dmgMult * f), " damage"],
   steady: (h) => [`Stand still ${h.still}s: `, pctOf((f) => h.dmgMult * f), " dart damage, and a beam hits all foes on it for ", pctOf((f) => h.beam * f), " of gun DPS"],
 };
@@ -367,7 +367,7 @@ const HOOK_STATS = {
   dashRupture: () => ["Once per foe per dash", `Every dash (cooldown ${DASH_CD}s)`],
   rift: () => [`The rewind takes ${RECALL_TIME}s and can't be hurt`, `Cuts ${RIFT_REACH} past the diver either side`, "Dashing any other way keeps the rift open"],
   aura: (h) => [`Radius ${h.radius}`, "Always on, moves with you", "Grows with your damage"],
-  wake: (h) => [`Lasts ${h.dur}s where you swam`, "Only while swimming", "Grows with your damage"],
+  wake: (h, lvl) => [`Radius ${hookAt(h, lvl).radius}, lasts ${hookAt(h, lvl).dur}s`, "Only while swimming", "Continuous rupture & toxin buildup", "Grows with your damage"],
   orbit: (h) => [`Radius ${h.r}`, `Hits each foe at most every ${h.gap}s`],
   steady: (h) => ["Moving or dashing breaks the stance", `Beam reach ${h.reach}, width ${h.width}`],
   bloodrush: (h) => [`Use a refreshed dash within ${RUSH_WINDOW}s`, `Aimed near a foe within ${h.snap}, the dash bends to it`, "Cutting a boss refreshes it once per chain", `Each link in a chain cuts ${Math.round(RUSH_RAMP * 100)}% harder`],

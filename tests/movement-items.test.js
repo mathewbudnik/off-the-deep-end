@@ -39,6 +39,18 @@ test("slip wake leaves stinging zones only while swimming", () => {
   assert.ok(w.effects.filter((fx) => fx.kind === "wake").length >= 2, "swimming leaves a wake");
 });
 
+test("slip wake builds rupture and toxin on foes in its trail until both trigger", () => {
+  const w = quiet(new Map([["slip-wake", 1]]));
+  const e = dummy(w, 8, 0); // foe right next to diver
+  w.fireT = -1e9; // no dart shots
+  run(w, 0.3, { mx: 1, my: 0, dash: false });
+  assert.ok(e.meters?.rupture?.v > 0, "rupture builds up");
+  assert.ok(e.meters?.toxin?.v > 0, "toxin builds up");
+  run(w, 1.2, { mx: 0.05, my: 0, dash: false });
+  assert.ok(w.events.damage.some((d) => d.targetId === e.id && d.source === "rupture"), "rupture bursts");
+  assert.ok(e.status?.toxin, "toxin DoT applied");
+});
+
 test("barnacle orbit hits a foe on its ring, at most once per gap", () => {
   const O = getAugment("barnacle-orbit").hooks[0];
   const w = quiet(new Map([["barnacle-orbit", 1]]));

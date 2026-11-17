@@ -615,7 +615,7 @@ function drain(o, dt) {
 // Movement items (augments.js `passive`), run every fight frame before tickEffects. Aura: one zone that rides on the diver. Wake: a short-lived
 // zone every `step` units swum (never while dashing: dash trails are their own items). Orbit: barnacles at fixed angles round the diver, each
 // foe hit at most every `gap` s; world.orbiters is their spots for drawing. Steady: p.stillT counts held-still time (world.js autoFire reads it).
-export const AURA_COLOUR = "#FF8A1A", WAKE_COLOUR = "#7FE6FF", ORBIT_COLOUR = "#C06BFF";
+export const AURA_COLOUR = "#FF8A1A", WAKE_COLOUR = "#FF2250", ORBIT_COLOUR = "#C06BFF";
 export function tickPassives(world, dt) {
   const p = world.player, swimming = p.moving && !(world.dashLeft > 0);
   p.stillT = p.moving || world.dashLeft > 0 ? 0 : (p.stillT ?? 0) + dt;
@@ -633,7 +633,11 @@ export function tickPassives(world, dt) {
       const last = world.wakeAt ?? { x: Infinity, y: Infinity };
       if (M.hypot(p.x - last.x, p.y - last.y) < h.step) continue;
       world.wakeAt = { x: p.x, y: p.y };
-      world.effects.push({ kind: "wake", x: p.x, y: p.y, radius: h.radius, dps: perDamage(world, h.dps * f), life: h.dur, maxLife: h.dur, acc: 0, source: "augment", element: elementOf(id), colour: WAKE_COLOUR });
+      world.effects.push({
+        kind: "wake", x: p.x, y: p.y, radius: h.radius, dps: perDamage(world, h.dps * f),
+        life: h.dur, maxLife: h.dur, acc: 0, source: "augment", element: elementOf(id),
+        colour: WAKE_COLOUR, rupture: (h.rupture ?? 80) * f, toxin: (h.toxin ?? 80) * f,
+      });
     } else if (h.effect === "orbit") {
       for (let i = 0; i < h.n; i++) {
         const a = world.t * h.spin + (i * Math.PI * 2) / h.n, o = { x: p.x + M.cos(a) * h.r, y: p.y + M.sin(a) * h.r };
@@ -731,6 +735,10 @@ export function tickEffects(world, dt) {
         if (n > 0) applyDamage(world, t, core ? n * fx.coreMult : n, { source: fx.source, reactionId: fx.reactionId, colour: fx.colour, element: fx.element, tick: true });
         if (fx.isTrail && alive(t)) {
           applyBurn(t, (fx.dps || 10) * TRAIL_BURN, 1.8, { source: fx.source, reactionId: fx.reactionId, colour: fx.colour, element: fx.element });
+        }
+        if (fx.kind === "wake" && alive(t)) {
+          if (fx.rupture) buildStatus(world, t, "rupture", fx.rupture * dt);
+          if (fx.toxin) buildStatus(world, t, "toxin", fx.toxin * dt);
         }
         if (fx.kind === "blackHole" && alive(t) && !t.boss && t.type !== "boss") { // a boss is never pulled or held: an enraged boss can't be stopped
           const d = dist(t, fx.x, fx.y);

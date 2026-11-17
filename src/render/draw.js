@@ -524,10 +524,16 @@ function drawPassiveZone(ctx, world, fx) {
     return;
   }
   const k = Math.max(0, fx.life / (fx.maxLife || 1)), ws = getSheet("fx/fx_slip_wake") || getSheet("fx/slip_wake");
+  ctx.save();
+  ctx.globalAlpha = 0.28 * k;
+  ctx.fillStyle = fx.colour;
+  circle(ctx, fx.x, fx.y, fx.radius * (0.7 + 0.3 * k));
+  ctx.fill();
+  ctx.restore();
   if (ws) { // art hook fx/slip_wake: its frames run once over the patch's life, bright to broken
     const wakeName = getSheet("fx/fx_slip_wake") ? "fx/fx_slip_wake" : "fx/slip_wake";
     const f = Math.min(ws.frames - 1, Math.floor((1 - k) * ws.frames));
-    if (drawSprite(ctx, wakeName, f, fx.x, fx.y, { scale: (fx.radius * 2) / (ws.frameW * SPRITE_K), alpha: 0.5 + 0.5 * k })) { ctx.globalAlpha = 1; return; }
+    if (drawSprite(ctx, wakeName, f, fx.x, fx.y, { scale: (fx.radius * 2) / (ws.frameW * SPRITE_K), alpha: 0.6 + 0.4 * k })) { ctx.globalAlpha = 1; return; }
   }
   ctx.globalAlpha = 0.45 * k; ctx.fillStyle = fx.colour; circle(ctx, fx.x, fx.y, fx.radius * (0.6 + 0.4 * k)); ctx.fill();
   ctx.globalAlpha = 1;
@@ -1328,7 +1334,8 @@ export function cueText(world) {
   const third = Math.min(2, Math.max(0, Math.floor(((cue.total - cue.left) / cue.total) * 3)));
   const spec = world.challenges?.[world.tier - 1]?.[0]; // the floor's event names the floor (design 2026-11-09 S4)
   return { big, small: String(3 - third), ...(spec && CHALLENGE_DEFS[spec.type] ? { event: CHALLENGE_DEFS[spec.type].label, eventType: spec.type } : {}),
-    ...(world.door && world.door !== "quiet" ? { door: DOORS[world.door].name } : {}) }; // the section door taken in (ROADMAP 3.1)
+    ...(world.door && world.door !== "quiet" ? { door: DOORS[world.door].name } : {}), // the section door taken in (ROADMAP 3.1)
+    ...(world.dashLockTier === world.tier ? { lock: "NO DASH" } : {}) }; // a contaminated dose's cost (ROADMAP 3.2)
 }
 
 // A stamp that scales in over its first third and fades out; age/life in seconds.
@@ -1546,6 +1553,7 @@ function drawCueCard(ctx, world, view) {
   ctx.font = font(48); outlined(ctx, text.big, HUD_W / 2, HUD_H * 0.3, PALETTE.crit, 48);
   if (!boss) { ctx.font = font(64); outlined(ctx, text.small, HUD_W / 2, HUD_H * 0.42, PALETTE.crit, 64); }
   if (!boss && text.door) { ctx.font = font(20); outlined(ctx, text.door, HUD_W / 2, HUD_H * 0.3 + 38, TEXT, 20); } // FLOODED / VENTS, under DEPTH n
+  if (!boss && text.lock) { ctx.font = font(20); outlined(ctx, text.lock, HUD_W / 2, HUD_H * 0.3 + (text.door ? 62 : 38), PALETTE.crit, 20); }
   if (!boss && text.event) { // this floor's event, under the count: the floor is themed from its first second
     eventIcon(ctx, text.eventType, HUD_W / 2, HUD_H * 0.6, 28); // below the diver, who stands at screen centre
     ctx.font = font(18); outlined(ctx, `THIS DEPTH: ${text.event}`, HUD_W / 2, HUD_H * 0.6 + 26, GOLD, 18);

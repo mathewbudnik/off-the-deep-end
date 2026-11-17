@@ -132,7 +132,14 @@ export const AUGMENTS = [
   { ...dash("barnacle-boots", "Barnacle Boots", "rare", "BB", "Dashing through foes cuts and builds rupture", { effect: "dashRupture", amount: 60, cut: 1.5,
     levels: [{ amount: 60, cut: 2.5 }, { amount: 90, cut: 3.5 }, { amount: 130, cut: 4.5 }] }), dashCdLevels: DASH_CD_LEVELS }, // cut 1.5/2/2.5 measured 4.58 at L2
   { ...kill("plague-pustule", "Plague Pustule", "rare", "PP", "Kills pass their buildup on", { effect: "spread", share: 0.6 }), requires: ["rusty-hook", "toxic-drool"] },
-  passive("slip-wake", "Slip Wake", "rare", "SW", "Your swim path stings foes", { effect: "wake", radius: 16, dps: 16, dur: 1.6, step: 18 }), // circle them
+  passive("slip-wake", "Slip Wake", "rare", "SW", "Your swim path bleeds and poisons foes", {
+    effect: "wake", radius: 34, dps: 24, dur: 2.6, step: 14, rupture: 80, toxin: 80,
+    levels: [
+      { radius: 34, dps: 24, dur: 2.6, rupture: 80, toxin: 80 },
+      { radius: 42, dps: 38, dur: 3.2, rupture: 120, toxin: 120 },
+      { radius: 50, dps: 55, dur: 3.8, rupture: 175, toxin: 175 },
+    ],
+  }),
   passive("barnacle-orbit", "Barnacle Orbit", "rare", "BO", "Barnacles circle you, build rupture", { effect: "orbit", n: 3, r: 56, spin: 3.4, dmgMult: 1.4, gap: 0.3, rupture: 25 }), // weave through packs. Buffed 2026-11-09 (Mathew: weak): was 2 small barnacles, x1, every 0.45 s
   { ...onStatus("popped-rivets", "Popped Rivets", "rare", "PR", "Ruptures fling rivets into nearby foes", { effect: "spray", radius: 60, amount: 40 }), requires: ["rusty-hook"] },
 
