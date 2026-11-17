@@ -41,9 +41,9 @@ stats = [
     ("TRAIL DURATION", "2.6s -> 3.2s -> 3.8s", (255, 200, 120, 255)),
     ("DEPOSITION STEP", "14px (No gaps, solid wall)", (140, 220, 255, 255)),
     ("RUPTURE BUILDUP", "80 / 120 / 175 / sec", (255, 60, 90, 255)),
-    ("RUPTURE BURST", "15% Max HP / 5% Boss Layer", (255, 100, 120, 255)),
+    ("RUPTURE BURST", "35% Max HP / 5% Boss Layer", (255, 100, 120, 255)),
     ("TOXIN BUILDUP", "80 / 120 / 175 / sec", (60, 255, 130, 255)),
-    ("TOXIN TRIGGER", "6s @ 150% DPS + 50 Puff", (120, 255, 170, 255)),
+    ("TOXIN TRIGGER", "6s @ 250% DPS + 50 Puff", (120, 255, 170, 255)),
     ("BASE DPS", "24 -> 38 -> 55 / sec", (255, 220, 100, 255)),
 ]
 for label, val, col in stats:
@@ -113,7 +113,7 @@ ex1, ey1 = sim_x + 240, sim_y + 115
 d.ellipse([ex1 - 10, ey1 - 10, ex1 + 10, ey1 + 10], fill=(220, 50, 50, 255), outline=(255, 255, 255, 255), width=2)
 # Rupture burst effect
 d.text((ex1 - 32, ey1 - 28), "RUPTURE BURST!", fill=(255, 60, 90, 255))
-d.text((ex1 - 18, ey1 - 16), "-15% HP", fill=(255, 220, 80, 255))
+d.text((ex1 - 18, ey1 - 16), "-35% HP", fill=(255, 220, 80, 255))
 
 # Swarmer 2 inside wake: suffering Toxin DoT + Contagion Puff!
 ex2, ey2 = sim_x + 180, sim_y + 140

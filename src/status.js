@@ -8,10 +8,11 @@ export const STATUS = {
   rise: 1.5,       // threshold growth per trigger
   decay: 12,       // meter drained per second on a grunt
   bossResist: 2,   // a boss's first threshold, x BASE_THRESHOLD
-  rupture: { pct: 0.15, bossPct: 0.05 },   // a trigger takes this share of max hp (a boss: of the current layer's)
+  rupture: { pct: 0.35, bossPct: 0.05 },   // a trigger takes this share of max hp (a boss: of the current layer's)
   // A trigger poisons for dur s at dmgMult x the diver's damage per second, and puffs `amount` toxin buildup onto foes
   // within `radius` (contagion: toxin is the crowd status, rupture the single-target burst). A puffed trigger never puffs.
-  toxin: { dur: 6, dmgMult: 1.5, puff: { radius: 40, amount: 50 } },
+  toxin: { dur: 6, dmgMult: 2.5, puff: { radius: 40, amount: 50 } },
+  burn: { dur: 3, dmgMult: 2.0 }, // baseline percentage of player damage per second
 };
 export const STATUS_KINDS = ["rupture", "toxin"];
 

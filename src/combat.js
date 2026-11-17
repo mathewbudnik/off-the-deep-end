@@ -17,6 +17,7 @@
 // damage never re-triggers them. Hook damage numbers (dmgMult, dps, amount, heal, pct) scale by levelFactor
 // of the owning augment (reaction: max of its two levels). Counts stay fixed; helpers and clones remember f.
 import { getAugment, levelFactor, baseStats, hookAt, factorFor } from "./augments.js";
+import { scoreKill } from "./score.js";
 import { WORDS } from "./specimens.js";
 import { activeReactions } from "./reactions.js";
 import { xpForKill, levelFromXp } from "./progression.js";
@@ -181,7 +182,7 @@ function applyBossDamage(world, enemy, amount, meta) {
 //   plasma: a burn of ELEMENT_STATUS.plasma.share x the hit per second    nanites: an arc of `share` x the hit to the nearest other foe
 //   gravity: foes within `radius` drawn `pull` units toward the target  cryo: a slow                radiation: toxin buildup
 export const ELEMENT_STATUS = {
-  plasma: { share: 0.12, dur: 1.5 },
+  plasma: { share: 0.25, dur: 2 },
   nanites: { share: 0.15, range: 70 },
   gravity: { radius: 55, pull: 4 },
   cryo: { pct: 0.15, dur: 1 },
@@ -346,7 +347,7 @@ function onHitHook(world, atk, target, base, { h, f, id }) {
     case "doubleHit": mythicFx(world, "fx/echo_hit", target.x, target.y, { id: target.id }); hitExtra(target, base * (h.dmgMult || 1) * f); break;
     case "burn":
       mythicFx(world, "fx/fx_spit_impact", target.x, target.y);
-      if (alive(target)) applyBurn(target, perDamage(world, h.dps * f), h.dur, { source: "augment", element: ELEMENTS.PLASMA });
+      if (alive(target)) applyBurn(target, perDamage(world, (h.dps ?? (STATUS.burn?.dmgMult ?? 2) * BASE_DAMAGE) * f), h.dur ?? STATUS.burn?.dur ?? 3, { source: "augment", element: ELEMENTS.PLASMA });
       break;
     case "slow":
       mythicFx(world, "fx/fx_frost_impact", target.x, target.y);
@@ -386,6 +387,7 @@ export function onKill(world, enemy, source = "hit") {
   player.xp += xpForKill(enemy);
   player.level = levelFromXp(player.xp);
   world.kills++;
+  scoreKill(world, enemy); // the chain and the run's score (score.js)
   world.events.kills?.push({ x: enemy.x, y: enemy.y, type: enemy.type, elite: !!enemy.elite || enemy.type === "boss" });
   world.killLog?.push({ t: world.t, id: enemy.id, near: M.hypot(enemy.x - player.x, enemy.y - player.y) });
 

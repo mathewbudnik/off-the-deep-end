@@ -21,7 +21,7 @@ function makeWorld({ owned = [], enemies = [] } = {}) {
 const atk = (w) => ({ stats: w.stats, owned: w.owned, rng: w.rng });
 const hitsToFill = (id, need = BASE_THRESHOLD) => Math.ceil(need / getAugment(id).hooks[0].amount);
 
-test("Rusty Hook: hits build rupture; the hit that fills it takes 15% of max health on top", () => {
+test("Rusty Hook: hits build rupture; the hit that fills it takes 35% of max health on top", () => {
   const e = enemy(1, 20, 0), w = makeWorld({ owned: ["rusty-hook"], enemies: [e] });
   const n = hitsToFill("rusty-hook");
   for (let i = 0; i < n - 1; i++) resolveHit(atk(w), e, 10, w);
@@ -44,7 +44,7 @@ test("rupture on a boss takes 5% of the current layer, through the layer matchup
   assert.ok(boss.hp < before);
 });
 
-test("Toxic Drool: a toxin trigger poisons for 6 s at 60% of the diver's damage per second", () => {
+test("Toxic Drool: a toxin trigger poisons for 6 s at 250% of the diver's damage per second", () => {
   const e = enemy(1, 20, 0), w = makeWorld({ owned: ["toxic-drool"], enemies: [e] });
   for (let i = 0; i < hitsToFill("toxic-drool"); i++) resolveHit(atk(w), e, 0, w);
   assert.ok(e.status.toxin, "poisoned");
