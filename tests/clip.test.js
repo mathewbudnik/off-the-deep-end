@@ -21,6 +21,7 @@ function botRun(key) {
     else if (game.state === "fight" || game.state === "endless") game.step(dt, autopilot(game.world, (p) => p.offers[0]));
     else if (game.state === "pick") game.takePick(game.world.pendingPick.offers[0] ?? null);
     else if (game.state === "reel") game.takeReel(game.reelOffers[0]);
+    else if (game.state === "door") game.takeDoor(0);
     else if (game.state === "finalChoice") game.chooseEndless(false);
   }
   return { game, log: rec.log() };

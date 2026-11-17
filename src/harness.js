@@ -320,7 +320,8 @@ export function simulateRun(key, strategy, seed = 0, opts = {}) {
     else if (game.state === "reel") {
       if (strat.reroll?.(game.reelOffers, game.owned) && game.reroll()) continue; // only the synergy bot rerolls
       game.takeReel(strat.reel(game.reelOffers, game.owned));
-    } else if (game.state === "finalChoice") game.chooseEndless(true);
+    } else if (game.state === "door") game.takeDoor(strat.door?.(game.doors, game) ?? 0); // a seeded random door unless the bot has a policy
+    else if (game.state === "finalChoice") game.chooseEndless(true);
     else if (game.state === "reward") game.takeReward(game.rewardOffers[0] ?? null);
     else break;
   }

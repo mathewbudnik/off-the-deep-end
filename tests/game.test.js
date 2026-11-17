@@ -25,7 +25,8 @@ function playTo(game, target, guard = 40000) {
   game.world.bonusMaxHp = 1e9; game.world.player.hp = 1e9;
   for (let i = 0; i < guard && game.state !== target; i++) {
     if (game.state === "pick") { game.takePick(null); continue; }
-    if (game.state === "reel") { game.takeReel(null); game.world.bonusMaxHp = 1e9; game.world.player.hp = 1e9; continue; }
+    if (game.state === "reel") { game.takeReel(null); continue; }
+    if (game.state === "door") { game.takeDoor(0); game.world.bonusMaxHp = 1e9; game.world.player.hp = 1e9; continue; }
     if (game.state === "finalChoice" || game.state === "reward") break; // callers choose
     for (const e of game.world.enemies) if (e.type === "boss") e.hp = 0; // keep the test fast
     game.step(DT, idle);
@@ -50,7 +51,7 @@ function playToEndlessBossClear(game) {
 // Plays a mortal run (no god mode) until the result screen, skipping reels.
 function playToResult(game, guard = 60000) {
   for (let i = 0; i < guard && game.state !== "result"; i++) {
-    if (game.state === "reel") game.takeReel(null); else if (game.state === "pick") game.takePick(null); else game.step(DT, idle);
+    if (game.state === "reel") game.takeReel(null); else if (game.state === "door") game.takeDoor(0); else if (game.state === "pick") game.takePick(null); else game.step(DT, idle);
   }
   assert.equal(game.state, "result");
 }
@@ -111,6 +112,9 @@ test("tier clear goes to reel; takeReel(id) starts the next tier and logs the pi
   assert.ok(g.reelOffers.length >= 1 && g.reelOffers.length <= 3);
   const offered = [...g.reelOffers], first = offered[0];
   g.takeReel(first);
+  assert.equal(g.state, "door", "reel 1 leads to the section doors");
+  assert.equal(g.world.tier, 1);
+  g.takeDoor(0);
   assert.equal(g.state, "fight");
   assert.equal(g.world.tier, 2);
   assert.equal(g.owned.get(first), 1);
@@ -121,6 +125,7 @@ test("takeReel(null) logs a skip and continues", () => {
   const g = started();
   playTo(g, "reel");
   g.takeReel(null);
+  g.takeDoor(1);
   assert.equal(g.state, "fight");
   assert.equal(g.world.tier, 2);
   assert.equal(g.world.pickLog.at(-1).pick, null);
@@ -135,6 +140,7 @@ test("takeReel with an id not offered is a skip; takeReel twice advances one tie
   g.takeReel(g.day.draft[2]);
   assert.equal(g.owned.has(g.day.draft[2]), false);
   g.takeReel(null);
+  g.takeDoor(0); g.takeDoor(0);
   assert.equal(g.world.tier, 2);
 });
 
@@ -398,6 +404,7 @@ test("finish records layersBroken, reactionIds and firstPick", () => {
   for (let i = 0; i < 1e5 && g.state !== "result"; i++) {
     if (g.state === "fight" || g.state === "dying") g.step(DT, idle);
     else if (g.state === "reel") g.takeReel(g.reelOffers[0] ?? null);
+    else if (g.state === "door") g.takeDoor(0);
     else if (g.state === "pick") g.takePick(g.world.pendingPick.offers[0] ?? null);
     else if (g.state === "finalChoice") g.chooseEndless(false);
     else break;
@@ -459,6 +466,9 @@ test("reel rerolls: REROLLS per run, each one redraws in tier, none left means n
   assert.equal(g.reroll(), false);
   assert.deepEqual(g.reelOffers, shown);
   g.takeReel(g.reelOffers[0]);
+  assert.equal(g.state, "door");
+  assert.equal(g.reroll(), false, "no reroll at the doors");
+  g.takeDoor(0);
   assert.equal(g.state, "fight");
   assert.equal(g.reroll(), false, "no reroll outside a reel");
 });

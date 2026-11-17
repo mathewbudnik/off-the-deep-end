@@ -189,7 +189,8 @@ export function playRun(key, strategy, seed = 1) {
     else if (game.state === "reel") {
       if (strat.reroll?.(game.reelOffers, game.owned) && game.reroll()) continue;
       game.takeReel(strat.reel(game.reelOffers, game.owned));
-    } else if (game.state === "finalChoice") game.chooseEndless(true);
+    } else if (game.state === "door") game.takeDoor(strat.door?.(game.doors, game) ?? 0);
+    else if (game.state === "finalChoice") game.chooseEndless(true);
     else if (game.state === "reward") game.takeReward(game.rewardOffers[0] ?? null);
     else if (game.state === "dying") break; // cannot happen at 1e9 hearts; stop rather than count the death
     else break;

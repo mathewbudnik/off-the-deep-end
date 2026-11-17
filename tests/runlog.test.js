@@ -56,7 +56,8 @@ function botRun(key, { rngSeed, dtAt = () => 1 / 20 } = {}) {
     else if (game.state === "reel") {
       if (strat.reroll(game.reelOffers, game.owned) && game.reroll()) continue;
       game.takeReel(strat.pick(game.reelOffers, game.owned));
-    } else if (game.state === "finalChoice") game.chooseEndless(true);
+    } else if (game.state === "door") game.takeDoor(1);
+    else if (game.state === "finalChoice") game.chooseEndless(true);
     else if (game.state === "reward") game.takeReward(game.rewardOffers[0] ?? null);
   }
   return { game, log: rec.log(), floors };
@@ -153,6 +154,7 @@ test("a run that rerolls its opening draft replays to the same result", () => {
   game.release(game.day.draft[2]);
   for (let i = 0; i < 4000 && game.state !== "result"; i++) {
     if (game.state === "reel") game.takeReel(game.reelOffers[0]);
+    else if (game.state === "door") game.takeDoor(0);
     else if (game.state === "pick") game.takePick(game.world.pendingPick.offers[0] ?? null);
     else if (game.state === "finalChoice") game.chooseEndless(false);
     else game.step(1 / 20, { mx: 1, my: 0, dash: false });

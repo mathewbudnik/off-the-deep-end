@@ -7,6 +7,7 @@
 import { rngFor } from "./rng.js";
 import { pickType, isBossTier } from "./waves.js";
 import { ARENA } from "./world.js";
+import { DOORS } from "./doors.js";
 import * as M from "./dmath.js";
 
 // first/every: seconds of floor time. near: never closer than this to the diver; reach: how far across and down the view a grate may sit
@@ -54,9 +55,9 @@ export function tickGrates(world, dt, spawn) {
   if (world.enemies.length + (world.vip ? 1 : 0) + GRATE.pack > world.cap) return; // full: try again next step
   const at = gratePoint(world, world.grateRng);
   if (!at) { world.grateNext += 1; return; }
-  world.grateNext += GRATE.every;
+  world.grateNext += DOORS[world.door]?.grateEvery ?? GRATE.every; // VENTS: a breach twice as often
   const types = Array.from({ length: GRATE.pack }, () => pickType(world.grateRng, world.plan.mix));
   world.grate = { ...at, t: 0, types, turn: world.grateRng() * Math.PI * 2 };
-  world.spawnAcc -= GRATE.pack; // the regular stream pays for the pack
+  if (!DOORS[world.door]?.grateFree) world.spawnAcc -= GRATE.pack; // the regular stream pays for the pack (VENTS: its packs come on top)
   world.events.grate.push({ kind: "alert", x: at.x, y: at.y });
 }

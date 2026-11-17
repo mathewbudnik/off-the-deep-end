@@ -47,6 +47,7 @@ import { isPracticeKey, practiceKey } from "./practice.js";
 import { ensureLabType } from "./ui/lab-type.css.js";
 import { showBriefing } from "./ui/briefing.js";
 import { showFinalChoice } from "./ui/final.js";
+import { showDoors, doorsModel } from "./ui/doors.js";
 import { buildModel, countLeft, createPause, pausable, pause, resume, tickPause } from "./pause.js";
 import { pauseButton, showCount, showPause } from "./ui/pause.js";
 import { flashOn, hapticsOn, loadSettings, musicGain, setSetting, sfxGain, shakeScale } from "./settings.js";
@@ -503,6 +504,8 @@ function sync() {
       flashHero();
       sync();
     });
+  } else if (shown === "door") { // section doors (ROADMAP 3.1): the next depth's hazard and reward
+    screen = showDoors(ui, doorsModel(game), (i) => { game.takeDoor(i); playCue("pick"); sync(); });
   } else if (shown === "finalChoice") {
     screen = showFinalChoice(ui, (cont) => { game.chooseEndless(cont); sync(); }, { time: game.world.clearTime });
   } else if (shown === "intro") {

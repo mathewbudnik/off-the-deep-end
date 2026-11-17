@@ -31,6 +31,7 @@ export const VIEWS = [
   { id: "settings-large-text", title: "Settings: larger text, flashes off", note: "Polish P10. Two new boxes: Screen flashes (off stops the full-screen white flashes and the white kill pops) and Larger paper text (paper sheets x1.15; the autopsy is behind)." },
   { id: "shutter-midframe", title: "Screen shutter, halfway", note: "Polish P4. Every change between lab screens drops a metal blind with a clunk and lifts it off the new screen (about a quarter second). Every lab button now presses in with a click and a tick of vibration; sheets open and close with a sound.", flag: "Held halfway for the photo. Reduced motion skips the shutter." },
   { id: "sharecard", title: "Share card", note: "The worn title beside the subject number." },
+  { id: "doors", title: "Section doors", note: "ROADMAP 3.1. After reels 1-4: two seeded doors into the next depth, each with its hazard and reward in real numbers. FLOODED (foes +20% speed, +1 pod), VENTS (a breach every 3.5 s, next reel one rarity up) or QUIET (neither).", flag: "Code-drawn hatches; no door art yet." },
 ];
 
 // The slice under review: the page heading and what changed (tools/review_page.mjs).

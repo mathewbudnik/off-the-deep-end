@@ -17,6 +17,8 @@ import { shutter, SHUTTER_MS } from "../src/ui/fx.js";
 import { showSettings } from "../src/ui/settings.js";
 import { showIntake } from "../src/ui/intake.js";
 import { showCredits } from "../src/ui/credits.js";
+import { showDoors } from "../src/ui/doors.js";
+import { doorLines } from "../src/doors.js";
 import { showStats, statsModel } from "../src/ui/stats.js";
 import { showBriefing } from "../src/ui/briefing.js";
 import { buildDay } from "../src/daily.js";
@@ -203,6 +205,9 @@ const RENDER = {
     const tiers = [1, 3, 6, 2, 4, 1, 5, 6, 3, 1];
     const history = tiers.map((t, i) => ({ key: day(i + 1), dive: i + 1, tierReached: t, cleared: t === 6 && i % 2 === 0, clearTime: 190, weapon: "pistol", kills: 80 }));
     showStats(ui, statsModel(history, day(10), "4821"), { onLab() {}, onNotebook() {} });
+  },
+  "doors"() {
+    showDoors(ui, { depth: 3, doors: [{ kind: "vents", name: "VENTS", ...doorLines("vents", "common") }, { kind: "quiet", name: "QUIET", ...doorLines("quiet", "common") }] }, () => {});
   },
   "credits"() {
     const history = Array.from({ length: 9 }, (_, i) => ({ key: day(i + 1), cleared: i % 2 === 0, tierReached: 5 }));

@@ -1318,3 +1318,10 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - **Bot:** the reading bot has a 0.25 s reaction time (`REACT`) and reads the Warden's plates. Kill rate on reaching the boss is now 50-75% across the week (was 38-100%).
 - **Gates:** `tests/balance.test.js` still uses the blind bot and passes unchanged. The reading bot would need wider bounds: Mathew's call.
 - SIM_VERSION restamped (`a66dda1d1cb7`). **The board Worker needs a redeploy with it.**
+
+## 2026-11-16 · Section doors (ROADMAP 3.1)
+
+- **Built (provisional):** after reels 1-4 the diver picks one of two seeded doors into the next depth: FLOODED (foes +20% speed, +1 banked pod), VENTS (a breach every 3.5 s on top of the stream, next reel one rarity up), QUIET (neither). Design: `docs/2026-11-16-section-doors-design.md`.
+- **Code:** `src/doors.js`; `game.js` state `"door"` and `takeDoor(i)` (logged: `runlog.js` ACTIONS, `ranked.js` WRAPPED); `world.door` read by `spawnEnemy` and `grates.js`; `src/ui/doors.js`; the floor card names FLOODED/VENTS; `result.doors`; the watch card shows the door taken; review view `doors`.
+- **Bots:** the harness and report tools take `strat.door` or door 0 (a seeded random door). Synergy clears on 62 October runs went 4 -> 7; benchmark kills 4609 -> 4930. Balance test passes unchanged. `verify-board.test.js` KILL day re-picked to 2026-09-02.
+- SIM_VERSION restamped (`1845349f4965`). **The board Worker needs a redeploy with it.**

@@ -1,7 +1,8 @@
-// Run state machine (no DOM). States: "locked" | "briefing" | "lab" | "fight" | "reel" | "pick" | "finalChoice" | "reward" | "endless" | "dying" | "result".
+// Run state machine (no DOM). States: "locked" | "briefing" | "lab" | "fight" | "reel" | "door" | "pick" | "finalChoice" | "reward" | "endless" | "dying" | "result".
 // A death holds "dying" for DEATH_SECONDS (world.deathT counts up; the world itself is frozen) before the result.
 //   createGame(key, storage, {rngSeed?, firstMeet?}) -> game (firstMeet overrides the history-derived value; a replay passes the logged one)
 //   briefing --dive()--> lab --release(id)--> fight --step--> reel --takeReel(id|null)--> fight ... --> finalChoice
+//   Reels 1-4 lead to section doors (doors.js, ROADMAP 3.1): reel --takeReel--> door --takeDoor(0|1)--> fight. game.doors = [kindA, kindB].
 //   fight --step (landed pod entered, or an event's pick won)--> banked: world.banked, and the fight goes on (viral loop V6). At the floor's end
 //   (tierClear, or the boss down) each banked pick opens: pick --takePick--> the next one, then reel (or finalChoice).
 //   endless --step (landed pod entered)--> pick --takePick(id|null)--> back to endless (game.resumeState). The world is frozen meanwhile; world.pendingPick = { source, offers }.
@@ -15,6 +16,7 @@ import { ALL_BOSS_LAYERS, bossForDay } from "./bosses.js";
 import { weaponForDay } from "./shots.js";
 import { FINAL_TIER } from "./waves.js";
 import { reelOffers, rewardOffers, reelGain } from "./offers.js";
+import { DOORS, doorsFor, raisedTier } from "./doors.js";
 import { hash, mulberry } from "./rng.js";
 import { REACTIONS } from "./reactions.js";
 import { createWorld, nextBanked, resumeEndless, startEndless, startTier, takePick, update } from "./world.js";
@@ -30,7 +32,7 @@ export function createGame(key, storage, { rngSeed, firstMeet: meet } = {}) {
   const firstMeet = meet ?? !(storage.history?.() ?? []).some((r) => r.key !== key && bossForDay(r.key) === bossForDay(key) && r.tierReached >= FINAL_TIER);
   const game = {
     key, day: { ...buildDay(key), weapon: weaponForDay(key), props: true, firstMeet }, owned: null, world: null, result: null, // day.weapon: the Gun of the Day, the same for everyone
-    state: attempt ? "locked" : "briefing", reelOffers: [], rerolls: REROLLS, reelRoll: 0,
+    state: attempt ? "locked" : "briefing", reelOffers: [], rerolls: REROLLS, reelRoll: 0, doors: null, route: [],
   };
   if (attempt) {
     game.result = attempt.result ?? null;
@@ -49,6 +51,7 @@ export function createGame(key, storage, { rngSeed, firstMeet: meet } = {}) {
       path: w.pickLog.map((e) => ({ source: e.source, offers: [...e.offers], pick: e.pick })), dive: diveNumber(key),
     };
     result.stats = { kills: w.kills, time: w.runTime, weapon: game.day.weapon ?? "dart", levels: Object.fromEntries(game.owned), dashes: w.dashCount, heartsLost: w.heartsLost }; // for the autopsy tiles and build strip; dashes and heartsLost feed career feats
+    result.doors = [...game.route]; // the section doors taken, in order (ROADMAP 3.1)
     result.eventsWon = w.eventsWon; // floor events won: a line on the career receipt (career.js)
     if (w.clearTime != null) result.clearTime = w.clearTime;
     if (w.endless) {
@@ -132,7 +135,20 @@ export function createGame(key, storage, { rngSeed, firstMeet: meet } = {}) {
     if (game.state !== "reel") return;
     takePick(game.world, "reel", game.reelOffers, id, id == null ? 1 : reelGain(game.day, game.world.tier, id)); // rarity is power
     game.reelOffers = [];
+    const doors = doorsFor(game.day, game.world.tier + 1);
+    if (doors) { game.doors = doors; game.state = "door"; return; }
     startTier(game.world, game.world.tier + 1);
+    game.state = "fight";
+  };
+
+  // Takes door i (0 or 1; anything else is door 0) into the next floor. VENTS raises the next reel's rarity for this game only.
+  game.takeDoor = (i) => {
+    if (game.state !== "door") return;
+    const kind = game.doors[i === 1 ? 1 : 0], next = game.world.tier + 1;
+    if (DOORS[kind].reelUp) game.day.reelTiers = game.day.reelTiers.map((t, j) => (j === next - 1 ? raisedTier(t, DOORS[kind].reelUp) : t));
+    game.route.push(kind);
+    game.doors = null;
+    startTier(game.world, next, kind);
     game.state = "fight";
   };
 

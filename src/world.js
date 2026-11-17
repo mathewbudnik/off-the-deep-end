@@ -41,6 +41,7 @@ import { PROP_DEFS, propSchedule } from "./props.js";
 import { podOffers, rewardOffers } from "./offers.js";
 import { endlessPod, landPod, podSchedule, tickPod } from "./pods.js";
 import { GRATE, gratesRng, tickGrates } from "./grates.js";
+import { DOORS } from "./doors.js";
 import { CHALLENGE_DEFS, EVENT_END_LIMIT, EVENT_GAP, EVENT_MAX, applyHeal, challengeSchedule, endTierChallenge, endlessChallenges, startChallenge, tickChallenge } from "./challenges.js";
 import { cancelTentacles, tickTentacles } from "./tentacles.js";
 import { cancelWarden, tickWarden } from "./warden.js";
@@ -176,8 +177,10 @@ function clearField(world) {
   world.challenge = null; world.vip = null; world.pod = null; world.eventPickDue = null; world.grate = null; world.breaches = [];
 }
 
-export function startTier(world, tier) {
+// door: the section door taken into this floor (doors.js), or null.
+export function startTier(world, tier, door = null) {
   world.tier = tier;
+  world.door = door;
   world.tierStartT = world.t;
   world.tierT = 0;
   world.endless = false;
@@ -198,6 +201,10 @@ export function startTier(world, tier) {
     for (const s of OPENING_PACK) spawnEnemy(world, s.type, world.plan.hpMult, world.plan.dmgMult, s.edge, s.along);
   }
   world.player.hp = world.player.maxHp;
+  for (let i = 0; i < (DOORS[door]?.pods ?? 0); i++) { // FLOODED's pod: banked from the start, it opens at the floor's end with the others (V6)
+    const offers = podOffers(world.day, world.picks, tier, "door" + i, world.owned);
+    if (offers.length) world.banked.push({ source: "pod", offers });
+  }
   startCue(world, "floor", FLOOR_CARD_SECONDS); // the floor card, last: the opening pack is already placed, nothing moves or spawns until it ends
 }
 
@@ -208,6 +215,7 @@ function rollEndlessTier(world, tier) {
   world.tierStartT = world.t;
   world.tierT = 0;
   world.bossSpawned = false;
+  world.door = null;
   world.podNext = 0;
   world.podSpecs = [endlessPod(key, tier)];
   world.grateNext = GRATE.first;
@@ -270,7 +278,7 @@ export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) 
   const edge = forceEdge ?? Math.floor(rng() * 4), along = forceAlong ?? rng();
   const { x, y } = spawnPoint(world, edge, along, def.radius + 6);
   const hp = def.hp * hpMult;
-  const e = { id: world.nextId++, type, x, y, hp, maxHp: hp, radius: def.radius, xp: def.xp, status: {}, dmg: def.damage * dmgMult, dmgMult, speedMult: world.endless ? endlessPressure(world.endlessT).speedMult : 1, fireT: def.fireEvery || 0 };
+  const e = { id: world.nextId++, type, x, y, hp, maxHp: hp, radius: def.radius, xp: def.xp, status: {}, dmg: def.damage * dmgMult, dmgMult, speedMult: world.endless ? endlessPressure(world.endlessT).speedMult : DOORS[world.door]?.speed ?? 1, fireT: def.fireEvery || 0 };
   if (type === "boss") { // 3 layers of today's strain, each hpMult x its share; hp/maxHp mirror the current layer (see applyDamage)
     e.boss = createBoss(bossStrain(world), 1, hpMult * (world.endless ? ENDLESS_BOSS_HP_MULT : BOSS_HP_MULT * (STRAIN_HP[bossStrain(world)] ?? 1)));
     if (!world.endless) e.boss.mutation = mutationForDay(world.day.key); // the day's twist; endless bosses have none

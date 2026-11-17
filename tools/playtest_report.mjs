@@ -182,6 +182,7 @@ function playRun(key, strategy, seed, o = {}) {
         if (o.endlessCap && w.endless && w.endlessT >= o.endlessCap) break;
       } else if (game.state === "pick") game.takePick(strat.pod(w.pendingPick.offers, game.owned, w.tier) ?? w.pendingPick.offers[0] ?? null);
       else if (game.state === "reel") game.takeReel(strat.reel(game.reelOffers, game.owned));
+      else if (game.state === "door") game.takeDoor(strat.door?.(game.doors, game) ?? 0);
       else if (game.state === "finalChoice") game.chooseEndless(!!o.endless);
       else if (game.state === "reward") game.takeReward(game.rewardOffers[0] ?? null);
       else break;

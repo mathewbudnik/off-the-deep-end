@@ -217,6 +217,12 @@ Today the only choice is the 3-card reel. Roguelike players expect a risk-or-rew
 
 **3.1 Section doors.** After each reel, choose one of two seeded next floors, each showing its hazard and its reward: "Flooded: faster foes, one extra pod" or "Vents: breach spawns, a rarer reel" (Hades doors, the Slay the Spire map). Both doors are the same for everyone that day, so the daily stays fair and the route becomes something to compare on the board.
 
+**3.1 built (2026-11-16), provisional, waiting on a phone playtest** (`docs/2026-11-16-section-doors-design.md`):
+- After reels 1-4, two seeded doors lead to the next depth: FLOODED (foes +20% speed, +1 pod), VENTS (a breach every 3.5 s on top of the stream, the next reel one rarity up) or QUIET (neither). The pair is the same for everyone that day; the boss floor has no doors.
+- `src/doors.js`, the `"door"` game state and `game.takeDoor(i)` (a logged action), the door screen `src/ui/doors.js`, the door named on the floor card, `result.doors`. Tests: `tests/doors.test.js`.
+- Bots take door 0 (a seeded random door) unless a strategy has a `door` policy. SIM_VERSION restamped; the board Worker needs a redeploy with it.
+- Not built: doors on the board (comparing routes), door art, the biome looks (Phase 4.1).
+
 **3.2 Contaminated doses.** Once or twice a run, a reel slot holds a contaminated dose: a strong effect with a real cost, such as a mythic-tier effect for one max heart, or a level-3 card that locks your dash for a floor (Isaac's devil deals, Hades' Chaos boons). Always shown with real numbers.
 
 **3.3 Something to spend.** A mid-run stop after floor 3 where you spend what the run gave you: trade a heart for a reroll charge, trade a reroll for a heal, or scrap an item for one level on another. No new currency unless playtests ask for one.

@@ -17,7 +17,7 @@ import { hash } from "./rng.js";
 
 const DT_STEP = 4096, STICK_STEP = 64;
 const snap = (v, n) => Math.round(v * n) / n;
-const ACTIONS = ["dive", "release", "takePick", "reroll", "takeReel", "chooseEndless", "takeReward"];
+const ACTIONS = ["dive", "release", "takePick", "reroll", "takeReel", "takeDoor", "chooseEndless", "takeReward"];
 
 export function recordGame(game, { simVersion, rngSeed } = {}) {
   const log = { v: 1, key: game.key, simVersion, firstMeet: game.day.firstMeet, entries: [] };

@@ -33,6 +33,7 @@ function botRun(key = DAY, { rngSeed, stopAt } = {}) {
     else if (game.state === 'fight' || game.state === 'endless') game.step(1 / 20, autopilot(w));
     else if (game.state === 'pick') game.takePick(w.pendingPick.offers[0] ?? null);
     else if (game.state === 'reel') game.takeReel(game.reelOffers[0] ?? null);
+    else if (game.state === 'door') game.takeDoor(0);
     else if (game.state === 'finalChoice') game.chooseEndless(true);
     else if (game.state === 'reward') game.takeReward(game.rewardOffers[0] ?? null);
   }
@@ -215,7 +216,7 @@ test('the loop stops after 10 passes, and a version with no sim is checked out o
   assert.equal(checkouts, 1);
 });
 
-const KILL = '2026-10-07'; // re-picked when balance moves, scanning with the recorder on (it snaps dt and the stick, so a plain harness run differs) (2026-10-09 until banked pods, 2026-11-15; 2026-10-14 until the boss tuning of 2026-11-09); 2026-10-18's boss beats this bot
+const KILL = '2026-09-02'; // re-picked when balance moves, scanning with the recorder on (it snaps dt and the stick, so a plain harness run differs) (2026-10-07 until section doors, 2026-11-16; 2026-10-09 until banked pods, 2026-11-15; 2026-10-14 until the boss tuning of 2026-11-09); 2026-10-18's boss beats this bot
 // The synergy bot kills the KILL day's boss with harness seed 1 (rngSeed 7920). The run is tracked by src/ranked.js as main.js would, its
 // checkpoints posted through the real routes up to the boss-kill one; the player then walks away at the choice (no finish).
 test('an abandoned run whose last checkpoint is the boss kill verifies and ranks [6, 1, -clearTime]', async () => {

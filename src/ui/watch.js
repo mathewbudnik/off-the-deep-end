@@ -1,11 +1,12 @@
 // The watch screens (viral loop V3): a run played back in the real renderer, with a bar over it, a card for each pick, and an end card
 // that turns watching into diving (Spelunky's daily: you watch a friend's run, then you want the same seed). Models are pure (tested).
-//   pickCard(action, arg, game) -> { title, offers: [{ id, name, picked }] } | null   (null: an action with nothing to show)
+//   pickCard(action, arg, game) -> { title, offers: [{ id, name, picked }] } | null   (null: an action with nothing to show; a door has no icon)
 //   endModel(meta, result, mine, { today }) -> { name, line, vs, turn }   mine: the viewer's own result for that day, or null
 //   showWatchBar(root, { name, dive }, { onSpeed, onSkip, onExit }) -> { setSpeed(n), hide(on), destroy }   (hidden while a clip records)
 //   showPickCard(root, model) -> { destroy }    showWatchEnd(root, model, { onTurn, onAgain, onClip, onExit }) -> { destroy }
 //   showWatchNote(root, { title, text, cta }, { onGo, onExit }) -> { destroy }   (dive first, an old sim, a run that's gone)
 import { getAugment } from "../augments.js";
+import { DOORS } from "../doors.js";
 import { labDepth } from "../depth.js";
 import { formatTime } from "./lab.js";
 import { getSheet } from "../render/assets.js";
@@ -15,6 +16,7 @@ const TITLES = { release: "FIRST PICK", takePick: "POD", takeReward: "BOSS REWAR
 export function pickCard(action, arg, game) {
   const offers = action === "release" ? game.day.draft : action === "takePick" ? game.world?.pendingPick?.offers
     : action === "takeReel" ? game.reelOffers : action === "takeReward" ? game.rewardOffers : null;
+  if (action === "takeDoor" && game.doors) return { title: `DOOR TO DEPTH ${game.world.tier + 1}`, offers: game.doors.map((k, i) => ({ id: "door_" + k, name: DOORS[k].name, picked: i === (arg === 1 ? 1 : 0) })), skipped: false };
   if (!offers) return action === "chooseEndless" ? { title: arg ? "ON INTO ENDLESS" : "FILED AT THE BOSS", offers: [] } : null;
   const title = action === "takeReel" ? `DECK ${game.world.tier} REEL` : TITLES[action];
   return { title, offers: offers.map((id) => ({ id, name: getAugment(id)?.name ?? id, picked: id === arg })), skipped: arg == null };

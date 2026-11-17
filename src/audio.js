@@ -40,7 +40,7 @@ export const MUSIC_THEME = "audio/theme.m4a", MUSIC_ENDLESS = "audio/endless.m4a
 export const BOSS_TRACKS = { sentinel: "audio/boss-sentinel.m4a", hive_mother: "audio/boss-hive-mother.m4a", prism_core: "audio/boss-prism-core.m4a" };
 export const BOSS_FINAL_TRACK = "audio/boss-final.m4a", BOSS_ENDLESS_TRACK = "audio/boss-endless.m4a";
 const BOSS_TRACK_SET = new Set([...Object.values(BOSS_TRACKS), BOSS_FINAL_TRACK, BOSS_ENDLESS_TRACK]);
-const BOSS_MUSIC_STATES = new Set(["fight", "endless", "pick"]), DIVE_STATES = new Set(["fight", "pick", "reel"]);
+const BOSS_MUSIC_STATES = new Set(["fight", "endless", "pick"]), DIVE_STATES = new Set(["fight", "pick", "reel", "door"]);
 export function musicTrack(gameState, world) {
   if (gameState === "dying" || (gameState === "result" && world?.state === "dead")) return MUSIC_DEATH;
   if (world?.state === "finalClear" && (gameState === "finalChoice" || gameState === "result")) return MUSIC_VICTORY;
