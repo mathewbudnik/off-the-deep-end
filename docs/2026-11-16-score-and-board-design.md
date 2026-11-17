@@ -1,6 +1,6 @@
 # Score, chain and a board worth opening
 
-**Status:** proposed (2026-11-16) for Mathew. Nothing here is built.
+**Status:** S1 sim side built 2026-11-16 (score, chain, stall clock; §3.1). The HUD, tally and board wait on art. Mathew chose to rank TODAY by score (2026-11-16).
 
 Mathew (2026-11-16): the game feels stale, and the leaderboard feels underwhelming. Players need more to chase in a run and more to compare after it. Everything has to look and feel finished, with proper sprites and animation from the art pipeline, not generic code or Python-drawn art.
 
@@ -44,35 +44,54 @@ A slice is done only when all of these hold. Today's slices end at "code plus te
 
 ### 3.1 Score and chain (in the sim, so the board can trust it)
 
+**Built (sim only), 2026-11-16:** `src/score.js`, wired in `world.js` and `combat.js`. `result.score` is the breakdown. Tests are in `tests/score.test.js`, and `tools/score_report.mjs` prints the balance picture. The HUD, tally and board aren't built yet; they wait on art (§4).
+
+Mathew's bar (2026-11-16): depth drives the score. A low-damage build that stalls on the boss must not pay, nor a dodge build that pushes deep with few kills. It has to reward every level of player.
+
+**The score has three parts**, each bounded so no single way of playing can farm it:
+
+| Part | What earns it | Points |
+| --- | --- | --- |
+| Progress (the backbone) | each depth survived (its clock ran out; reaching a depth isn't surviving it) | 2,500 |
+| | each boss layer broken | 3,000 |
+| | the clear | 6,000 |
+| | each endless floor | 2,500 |
+| | each endless boss | 6,000 |
+| Combat | each kill: its base × the chain multiplier. Bases: swarmer and runner 10, lunger and spitter 15, eel 20, puffer 25, marked 40. The boss scores 0 as a kill; it scores through layers and the clear. | |
+| Mastery | each floor survived without losing a heart | 1,000 |
+| | each floor event won | 800 |
+| | boss speed: per second under par (the stall clock) | 100 |
+
 **Chain.**
 - Each kill adds 1 to the chain and refreshes a 2.5 s timer.
-- The chain sets the multiplier in stages: x1 → x1.5 → x2 → x3 → x4 → x6 → x8, one stage every 12 kills.
-- If the timer runs out, you drop one stage. If you're hit, you lose half your stages, rounded down; it's never a full reset (Hi-Fi Rush).
-- Movement, the game's one skill, now pays every second. Staying close enough to keep killing and untouched enough to keep the stage is the decision.
+- The multiplier climbs in stages: x1 → x1.5 → x2 → x2.5 → x3 → x4, one stage every 20 kills.
+- If the timer runs out, you drop one stage. If a hit costs a heart, you keep half your stages, rounded down. It's never a full reset (Hi-Fi Rush).
+- I cut the first draft's x8 top and 12-kill stages: every bot reached x8, so it measured nothing, and combat came out at 60–80% of the score.
 
-**Score.**
-- Each kill scores its base times the multiplier:
+**Stall clock.** On a boss floor, once the floor runs past par (the floor clock plus its grace), kills there halve in value every 15 s. Kiting a boss to farm its adds stops paying within a minute. Boss speed pays the other way: each second under par is worth 100.
 
-  | Foe | Base |
-  | --- | --- |
-  | swarmer | 10 |
-  | runner | 15 |
-  | lunger | 25 |
-  | special | 30 |
+**Fair.**
+- The score is worked out in the sim from frames, so the same day and the same inputs give the same score.
+- The board's replay recomputes it, so it can't be forged. A test replays a run and gets the same breakdown.
+- The stall clock uses `dmath.pow`, like the rest of the sim.
 
-- Bonuses on top:
+**Evidence** (`node tools/score_report.mjs 28 2`: 28 days × 2 seeds per profile, after the Rupture and Toxin buff):
 
-  | Event | Score |
-  | --- | --- |
-  | floor event won | 300 |
-  | depth reached | 200 each |
-  | boss layer broken | 500 |
-  | clear | 2000 |
-  | clear time | 10 per second under 240 s |
+| Profile | Clear | Score p50 | Progress / combat / mastery | Best multiplier |
+| --- | --- | --- | --- | --- |
+| ace | 38% | 35.5k | 55 / 35 / 11% | x4 |
+| gamer | 27% | 36.7k | 52 / 37 / 13% | x4 |
+| casual | 14% | 26.5k | 59 / 27 / 14% | x4 |
+| stall (defence and dash cards only, gamer skill) | 4% | 10.9k | 71 / 9 / 21% | x1 |
+| dodge (mobility and defence only, ace skill) | 4% | 11.5k | 67 / 10 / 20% | x1.5 |
 
-- These numbers are starting points. Bots tune them so the board spreads and the median scores sit well apart.
-- **Fair:** worked out in `world.js` from frames, so the same day and the same inputs give the same score. The server's replay recomputes it, so a score can't be forged.
-- **Saved:** `result.score` and `result.bestChain`.
+- **Depth decides most days.** Median score for runs that ended in each band: d2 3.1k, d3 7.6k, d4 11.9k, d5 22.4k, boss 30.9k, endless 154k.
+  - A run one band further wins this often: 100% at d3 over d2 and d4 over d3, 93% at d5 over d4, 94% at the boss over d5, and 100% at endless over the boss.
+  - So a great shallow run can sometimes beat a poor deeper one, but not often.
+- **The exploits lose at their own depth.** At the boss, the stall build scores a median 20.0k and the dodge build 22.2k, against 30.9k for fair runs there; at d5 it is 13.9k and 14.3k against 22.4k.
+  - The one edge is death on d2 (3.9k against 3.1k, 9 fair runs). That comes from a clean depth 1, which is real play.
+- **Every level gets something.** Casual runs earn more of their score from progress and mastery, so a player who dives carefully still climbs. The chain is where aces pull away.
+- **Watch:** endless is about 5× the boss band. That's depth, which is the point, but if endless runs crowd the top of the board, cut `endlessFloor` before touching anything else.
 
 **On screen in the fight:**
 - the chain gauge (art), with the stage stamped beside it when you climb;
@@ -91,8 +110,7 @@ Each line ticks with a rising tally sound, and the shake grows with the total. A
 ### 3.3 The board (S3, S4)
 
 - **Ranking:** TODAY ranks by score. Depth and time still show on each row.
-  - This changes what wins the day, so it's Mathew's call.
-  - The other option is to keep depth first and break ties by score.
+  - Decided by Mathew (2026-11-16): rank by score. Depth still drives the score (§3.1).
 - **Your percentile:** "you beat 72% of divers today", over a small histogram of today's scores with your bar lit.
 - **Rival line:** "Kelp_Queen is 340 ahead". It names the player just above you, or the friend just above you once you have a lab.
 - **Tap a row to open their run file:**

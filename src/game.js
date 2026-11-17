@@ -18,6 +18,7 @@ import { FINAL_TIER } from "./waves.js";
 import { reelOffers, rewardOffers, reelGain } from "./offers.js";
 import { DOORS, doorsFor, raisedTier } from "./doors.js";
 import { DOSE_LEVEL, doseFor } from "./doses.js";
+import { breakdown } from "./score.js";
 import { hash, mulberry } from "./rng.js";
 import { REACTIONS } from "./reactions.js";
 import { createWorld, nextBanked, refreshStats, resumeEndless, startEndless, startTier, takePick, update } from "./world.js";
@@ -52,6 +53,7 @@ export function createGame(key, storage, { rngSeed, firstMeet: meet } = {}) {
       path: w.pickLog.map((e) => ({ source: e.source, offers: [...e.offers], pick: e.pick })), dive: diveNumber(key),
     };
     result.stats = { kills: w.kills, time: w.runTime, weapon: game.day.weapon ?? "dart", levels: Object.fromEntries(game.owned), dashes: w.dashCount, heartsLost: w.heartsLost }; // for the autopsy tiles and build strip; dashes and heartsLost feed career feats
+    result.score = breakdown(w); // the board ranks by result.score.total (score.js)
     result.doses = w.doses.map((d) => ({ ...d })); // contaminated doses taken (ROADMAP 3.2)
     result.doors = [...game.route]; // the section doors taken, in order (ROADMAP 3.1)
     result.eventsWon = w.eventsWon; // floor events won: a line on the career receipt (career.js)

@@ -239,7 +239,7 @@ Done when: the synergy bot uses each choice; the balance test passes without loo
 
 ### Phase 3b · Score, chain and the board (Mathew 2026-11-16: the game feels stale, the board underwhelming)
 
-Proposed, not built: `docs/2026-11-16-score-and-board-design.md` (research, the "complete" bar, slices S1-S5) and its art brief `docs/2026-11-16-art-brief-score-and-board.md` (Gemini: chain gauge, nixie digits, ledger, burn, board pieces, run file). A chain multiplier and a score in the sim, a Balatro-style tally, a board ranked by score with your percentile, a rival line, tappable run files and stat tabs, then a daily rule. Each slice is done only when its art is drawn and approved, not code-drawn. Open, Mathew's call: TODAY ranks by score, or depth first with score breaking ties.
+S1 sim side built 2026-11-16 (`src/score.js`: depth-driven progress, a chain multiplier to x4, mastery, a stall clock on boss floors; `result.score`; bot evidence in the design doc §3.1). Mathew chose TODAY ranked by score. The HUD, tally and board slices wait on art. Design: `docs/2026-11-16-score-and-board-design.md` (research, the "complete" bar, slices S1-S5) and its art brief `docs/2026-11-16-art-brief-score-and-board.md` (Gemini: chain gauge, nixie digits, ledger, burn, board pieces, run file). A chain multiplier and a score in the sim, a Balatro-style tally, a board ranked by score with your percentile, a rival line, tappable run files and stat tabs, then a daily rule. Each slice is done only when its art is drawn and approved, not code-drawn.
 
 ### Phase 4 · Breadth (week three still surprises)
 

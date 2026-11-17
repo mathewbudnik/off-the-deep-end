@@ -42,6 +42,7 @@ import { podOffers, rewardOffers } from "./offers.js";
 import { endlessPod, landPod, podSchedule, tickPod } from "./pods.js";
 import { GRATE, gratesRng, tickGrates } from "./grates.js";
 import { DOORS } from "./doors.js";
+import { createScore, scoreBossDown, scoreFloorEnd, scoreFloorStart, scoreHurt, tickChain } from "./score.js";
 import { CHALLENGE_DEFS, EVENT_END_LIMIT, EVENT_GAP, EVENT_MAX, applyHeal, challengeSchedule, endTierChallenge, endlessChallenges, startChallenge, tickChallenge } from "./challenges.js";
 import { cancelTentacles, tickTentacles } from "./tentacles.js";
 import { cancelWarden, tickWarden } from "./warden.js";
@@ -157,7 +158,7 @@ export function takePick(world, source, offers, id, gain = 1) {
 export function createWorld(day, owned, rng) {
   const world = {
     day, rng, spawnRng: rngFor(day.seedKey, "spawns"), grateRng: gratesRng(day.seedKey), grate: null, grateNext: 0, holes: [], owned, weapon: day.weapon ?? "dart", props: [], propsOn: !!day.props, t: 0, runTime: 0, tier: 1, tierT: 0, endless: false, endlessT: 0, bossesBeaten: 0, layersBroken: 0, state: "fight",
-    cue: null, bossFall: null, breakFx: null, breakAdds: 0, tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0, taintHp: 0, dashLockTier: null, doses: [],
+    cue: null, bossFall: null, breakFx: null, breakAdds: 0, tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0, taintHp: 0, dashLockTier: null, doses: [], score: createScore(),
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [], grate: [], mythic: [] },
@@ -181,6 +182,7 @@ function clearField(world) {
 export function startTier(world, tier, door = null) {
   world.tier = tier;
   world.door = door;
+  scoreFloorStart(world);
   world.tierStartT = world.t;
   world.tierT = 0;
   world.endless = false;
@@ -728,6 +730,7 @@ function hurtPlayer(world, hearts, from) {
     return;
   }
   p.hp -= hearts; world.heartsLost += hearts; // career feats (career.js): a bubble-absorbed hit costs none
+  scoreHurt(world); // the chain keeps half its stages
   world.iframes = HURT_IFRAMES;
   if (p.hp <= 0 && pactLeft(world) > 0) startFrenzy(world);
   world.lastHurtT = world.t; p.hurtT = 0; p.lastHitHearts = hearts;
@@ -1126,6 +1129,7 @@ function scheduleEvents(world) {
 function advance(world, dt, input) {
   if (world.hold) { refreshStats(world); movePlayer(world, dt, input); return; } // held (the orientation tank's last note): only the diver moves
   world.t += dt; world.runTime = world.t;
+  tickChain(world);
   if (world.bubbleT > 0) world.bubbleT = Math.max(0, world.bubbleT - dt);
   tickFrenzy(world, dt);
   tickDrone(world, dt);
@@ -1159,7 +1163,7 @@ function advance(world, dt, input) {
   handleLayerBreaks(world);
   for (const e of world.enemies) if (e.boss) tickBoss(e.boss, dt);
   const fell = world.enemies.find((e) => e.type === "boss" && !alive(e));
-  if (fell) world.bossFall = { ...fell, at: world.t }; // drawing only: the kill beat draws the boss where it died
+  if (fell) { world.bossFall = { ...fell, at: world.t }; scoreBossDown(world); } // bossFall: drawing only, the kill beat draws the boss where it died
   world.enemies = world.enemies.filter(alive);
 
   const d = world.events.damage;
@@ -1173,13 +1177,14 @@ function advance(world, dt, input) {
       if (!bossDown) return;
       world.bossesBeaten++; world.state = "bossClear";
       clearField(world);
-    } else if (world.tierT >= TIER_SECONDS) rollEndlessTier(world, world.tier + 1);
+    } else if (world.tierT >= TIER_SECONDS) { scoreFloorEnd(world); rollEndlessTier(world, world.tier + 1); }
     return;
   }
   if (world.tierT < TIER_SECONDS) return;
   if (world.tier < FINAL_TIER) {
     endTierChallenge(world);
     world.tiersSurvived++;
+    scoreFloorEnd(world);
     world.events.cleared = world.enemies.map((e) => ({ x: e.x, y: e.y, type: e.type })); // the breather pops them: no kills, xp or heals
     world.enemies = []; world.shots = []; world.enemyShots = []; world.pod = null; world.grate = null;
     startCue(world, "clear", CLEAR_SECONDS);

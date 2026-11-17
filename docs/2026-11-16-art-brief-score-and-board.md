@@ -28,7 +28,7 @@ A pressure vial clipped to the HUD's top left, under the hearts. The pressure in
 
 | File | Size per frame | Frames | What |
 | --- | --- | --- | --- |
-| `ui/hud/chain_gauge.png` | 40 × 64 | 7 | The vial at each stage (x1, x1.5, x2, x3, x4, x6, x8). The fill rises and grows warmer and brighter stage by stage: dim peach at x1, crit gold with a hot white core at x8. The brass cap and clamp stay the same in every frame. |
+| `ui/hud/chain_gauge.png` | 40 × 64 | 6 | The vial at each stage (x1, x1.5, x2, x2.5, x3, x4). The fill rises and grows warmer and brighter stage by stage: dim peach at x1, crit gold with a hot white core at x4. The brass cap and clamp stay the same in every frame. |
 | `ui/hud/chain_surge.png` | 40 × 64 | 4 | A stage up: the liquid surges to the cap, the glass flashes once, and the clamp jolts up 1 px. It plays over the new stage's frame. |
 | `ui/hud/chain_crack.png` | 40 × 64 | 5 | A hit costing stages: a crack runs up the glass, liquid spits from the crack, and the glass seals again (the crack fades by frame 5). |
 | `ui/hud/chain_timer.png` | 40 × 6 | 1 | A thin brass bar under the vial with an empty dark slot. The code fills the slot as the 2.5 s timer runs out. |
@@ -40,7 +40,7 @@ Keep empty: a 30 × 12 box at the vial's right (x 40–70 in the HUD), where the
 - binary alpha;
 - no `#7CF5D0` and no `#F4E04D`;
 - the outline colour on the silhouette's edge;
-- frame 7 of the gauge brighter than frame 1 (mean luminance of the fill).
+- frame 6 of the gauge brighter than frame 1 (mean luminance of the fill).
 
 ## A2. Nixie digits: `ui/font/nixie.png`
 

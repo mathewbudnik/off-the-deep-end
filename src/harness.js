@@ -296,7 +296,7 @@ function randomStrategy(key, seed) {
 
 export function simulateRun(key, strategy, seed = 0, opts = {}) {
   const dt = opts.dt ?? 1 / 20;
-  const strat = strategy === "random" ? randomStrategy(key, seed) : strategy === "synergy" ? synergyStrategy(key) : STRATEGIES[strategy];
+  const strat = opts.strategy ?? (strategy === "random" ? randomStrategy(key, seed) : strategy === "synergy" ? synergyStrategy(key) : STRATEGIES[strategy]); // opts.strategy: a caller's own { draft, reel, pod }
   if (!strat) throw new Error("unknown strategy " + strategy);
   const game = createGame(key, createStorage(), { rngSeed: seed * 7919 + 1 });
   opts.onGame?.(game);
