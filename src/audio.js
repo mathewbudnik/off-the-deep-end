@@ -94,8 +94,19 @@ export const UI_SOUNDS = {
   tick: [{ type: "square", from: 1900, to: 1900, peak: 0.025, duration: 0.018 }],
   clunk: [{ type: "square", from: 120, to: 48, peak: 0.12, duration: 0.12 }, { type: "triangle", from: 900, to: 400, peak: 0.03, duration: 0.05, at: 0.2 }],
   stamp: [{ type: "square", from: 95, to: 42, peak: 0.14, duration: 0.11 }],
+  cryoOpen: [
+    { type: "square", from: 140, to: 45, peak: 0.14, duration: 0.12 },
+    { type: "triangle", from: 480, to: 960, peak: 0.07, duration: 0.22, at: 0.06 },
+    { type: "sine", from: 1320, to: 1320, peak: 0.05, duration: 0.12, at: 0.24 },
+  ],
+  cryoClose: [
+    { type: "triangle", from: 920, to: 400, peak: 0.06, duration: 0.20 },
+    { type: "square", from: 160, to: 38, peak: 0.16, duration: 0.14, at: 0.16 },
+  ],
 };
 export function playUi(name) { activeMusicInstance?.playUi?.(name); }
+export function playCryoOpen() { activeMusicInstance?.playCryoOpen?.(); }
+export function playCryoClose() { activeMusicInstance?.playCryoClose?.(); }
 export function playDash() { activeMusicInstance?.playDash?.(); }
 // Bloodrush's cut (item pass I3, Katana Zero's chained kills): RUSH_PITCH_STEP semitones higher per link already cut, capped at
 // RUSH_PITCH_TOP links (Bloodrush L3's chain), so a long chain is heard climbing.
@@ -390,6 +401,26 @@ export function createMusic(src = "audio/theme.m4a") {
     playCrit() { this.blip({ type: "sine", from: 740, to: 1480, peak: 0.07, duration: 0.09 }); },
     playBoom() { this.blip({ type: "sawtooth", from: 160, to: 38, peak: 0.12, duration: 0.22, force: true }); this.duck(0.5, 0.3); }, // force: never swallowed by the blip throttle
     playStamp() { this.blip({ type: "square", from: 95, to: 42, peak: 0.14, duration: 0.11, force: true }); }, // a rubber stamp landing on paper
+    playCryoOpen() {
+      // 1. Heavy latch unlock thunk
+      this.blip({ type: "square", from: 140, to: 45, peak: 0.14, duration: 0.12, force: true });
+      this.noiseHit({ freq: 800, q: 2, peak: 0.08, duration: 0.06 });
+      // 2. High-pressure cryogenic steam decompression hiss
+      this.noiseHit({ freq: 3600, q: 0.8, peak: 0.09, duration: 0.28, at: 0.03 });
+      // 3. Hydraulic servo sleeve lift whining upward
+      this.blip({ type: "triangle", from: 480, to: 980, peak: 0.07, duration: 0.24, at: 0.06, force: true });
+      // 4. Harmonic stasis telemetry confirmation chime
+      this.blip({ type: "sine", from: 1320, to: 1320, peak: 0.05, duration: 0.12, at: 0.24, force: true });
+    },
+    playCryoClose() {
+      // 1. Descending servo sleeve lowering
+      this.blip({ type: "triangle", from: 920, to: 400, peak: 0.06, duration: 0.20, force: true });
+      // 2. Air displacement rush
+      this.noiseHit({ freq: 2400, q: 1.2, peak: 0.06, duration: 0.16, at: 0.08 });
+      // 3. Heavy hermetic clamp lock
+      this.blip({ type: "square", from: 160, to: 38, peak: 0.16, duration: 0.15, at: 0.16, force: true });
+      this.noiseHit({ freq: 600, q: 3, peak: 0.10, duration: 0.08, at: 0.16 });
+    },
     playUi(name) { for (const v of UI_SOUNDS[name] ?? []) this.blip({ ...v, force: true }); },
     playDash() { this.blip({ type: "sine", from: 280, to: 120, peak: 0.14, duration: 0.16, force: true }); }, // water surge whoosh
     playRushCut(link) { const f = rushCutPitch(link); this.blip({ type: "sawtooth", from: f, to: f * 0.6, peak: 0.09, duration: 0.08, force: true }); }, // a short bright slice

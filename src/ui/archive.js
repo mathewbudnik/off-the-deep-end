@@ -20,6 +20,7 @@ import { depthOf } from "../depth.js";
 import { CHALLENGE_TYPES, CHALLENGE_DEFS } from "../challenges.js";
 import { HINTS } from "./hints.js";
 import { FINAL_TIER } from "../waves.js";
+import { playCryoOpen, playCryoClose, playUi } from "../audio.js";
 
 export const JARS_PER_PAGE = 12; // three shelves of four
 const SHELF_TOPS = [206, 403, 610]; // the top edge of each shelf on ui/scenes/archive.png (Gemini 2026-11-12)
@@ -199,17 +200,80 @@ export function archiveModel(discoveries, tab, table, history = []) {
 }
 
 const CSS = `
-.ar-tape{border:0;padding:3px 5px;font-family:'Special Elite',monospace;font-size:12px;background:#F4F1E8E6;color:#07060F}
+.ar-tape{border:0;padding:3px 6px;font-family:'Special Elite',monospace;font-size:12px;background:#F4F1E8E6;color:#07060F;transition:transform .12s,background .12s;cursor:pointer}
 .ar-tape.off{background:#5F7A78B3;color:#0B1A18}
-.ar-jar{position:absolute;width:52px;height:104px;background:transparent;border:0;padding:0;image-rendering:pixelated}
+.ar-tape:hover{transform:scale(1.05);background:#FFF}
+.ar-jar{position:absolute;width:52px;height:104px;background:transparent;border:0;padding:0;image-rendering:pixelated;cursor:pointer;outline:none}
 .ar-jar>img{position:absolute;left:10px;bottom:0;width:32px;image-rendering:pixelated;pointer-events:none}
-.ar-tint{position:absolute;left:15px;top:13px;width:22px;height:73px;mix-blend-mode:multiply;pointer-events:none}
+.ar-tint{position:absolute;left:14px;top:20px;width:24px;height:65px;mix-blend-mode:multiply;pointer-events:none;border-radius:2px}
 .ar-blob{position:absolute;left:18px;top:38px;width:16px;height:16px;border-radius:50%;pointer-events:none}
-.ar-label{position:absolute;left:14px;top:87px;width:24px;height:11px;font-family:VT323,monospace;font-size:11px;line-height:11px;text-align:center;color:#E8E2CC;text-shadow:1px 1px 0 #07060F;pointer-events:none}
-.ar-tag{background:#D9C39A;clip-path:polygon(14% 0,100% 0,100% 100%,14% 100%,0 50%);box-shadow:0 6px 0 #07060F55;box-sizing:border-box;padding:12px 16px 10px 64px;display:flex;flex-direction:column;
-  font-family:'Special Elite',monospace;color:#2A2340;font-size:13px;line-height:1.4}
-.ar-pg{border:0;background:transparent;color:#B8E8DA;font-family:'Special Elite',monospace;font-size:14px;padding:4px 8px;min-width:44px;min-height:44px}
-.ar-pg:disabled{opacity:.3}`;
+.ar-label{position:absolute;left:14px;top:93px;width:24px;height:10px;font-family:VT323,monospace;font-size:11px;line-height:10px;text-align:center;color:#E8E2CC;text-shadow:1px 1px 0 #07060F;pointer-events:none;letter-spacing:-.04em}
+
+/* Ambient lit cryo-tube animations */
+.ar-jar.lit{animation:cryoBreathe 3.5s ease-in-out infinite}
+.ar-jar.lit .ar-art{animation:specimenHover 3s ease-in-out infinite}
+@keyframes specimenHover{
+  0%, 100%{transform:translateY(0)}
+  50%{transform:translateY(-2px)}
+}
+@keyframes cryoBreathe{
+  0%, 100%{filter:drop-shadow(0 0 5px var(--glow-col,#7CF5D044))}
+  50%{filter:drop-shadow(0 0 11px var(--glow-col,#7CF5D077))}
+}
+
+/* Rising micro-bubbles in fluid column */
+.ar-bubble{position:absolute;width:2px;height:2px;background:#E2FBF6;border-radius:50%;opacity:0;pointer-events:none}
+.b1{left:18px;bottom:26px;animation:bubbleRise 3s infinite linear}
+.b2{left:24px;bottom:22px;animation:bubbleRise 3.6s infinite linear 1.2s}
+.b3{left:29px;bottom:28px;animation:bubbleRise 2.6s infinite linear 0.6s}
+@keyframes bubbleRise{
+  0%{transform:translateY(0);opacity:0}
+  15%{opacity:.85}
+  85%{opacity:.85}
+  100%{transform:translateY(-48px);opacity:0}
+}
+
+/* Decompression shock recoil on click */
+.ar-jar.opening{animation:cryoRecoil .22s cubic-bezier(.2,.8,.4,1.4)}
+@keyframes cryoRecoil{
+  0%{transform:translateY(0) scale(1)}
+  30%{transform:translateY(3px) scale(1.03)}
+  60%{transform:translateY(-1px) scale(0.99)}
+  100%{transform:translateY(0) scale(1)}
+}
+
+/* Cryo-steam exhaust vents from top relief valves */
+.ar-steam{position:absolute;top:10px;width:6px;height:6px;background:#D4F8F2;border-radius:50%;filter:blur(1px);opacity:0;pointer-events:none}
+.ar-steam.left{left:4px;animation:steamVentL .42s ease-out forwards}
+.ar-steam.right{right:4px;animation:steamVentR .42s ease-out forwards}
+@keyframes steamVentL{
+  0%{opacity:.95;transform:translate(0,0) scale(.5)}
+  50%{opacity:.75;transform:translate(-8px,-4px) scale(1.4)}
+  100%{opacity:0;transform:translate(-14px,-8px) scale(2)}
+}
+@keyframes steamVentR{
+  0%{opacity:.95;transform:translate(0,0) scale(.5)}
+  50%{opacity:.75;transform:translate(8px,-4px) scale(1.4)}
+  100%{opacity:0;transform:translate(14px,-8px) scale(2)}
+}
+
+/* Elevated specimen presentation in open mode */
+.ar-jar.open .ar-art{animation:specimenInspectPulse 2s ease-in-out infinite}
+@keyframes specimenInspectPulse{
+  0%, 100%{filter:drop-shadow(0 0 6px var(--glow-col,#7CF5D0)) brightness(1.1)}
+  50%{filter:drop-shadow(0 0 14px var(--glow-col,#7CF5D0)) brightness(1.35)}
+}
+
+/* High-contrast forensic dossier tag */
+.ar-tag{background:linear-gradient(135deg,#1E1C2B,#12111E);border:2px solid #5A5274;box-shadow:0 8px 24px #07060F99,inset 0 0 16px #0B0A14;box-sizing:border-box;padding:12px 16px 12px 64px;display:flex;flex-direction:column;
+  font-family:'Special Elite',monospace;color:#E8E2CC;font-size:13px;line-height:1.4;border-radius:4px;clip-path:polygon(14% 0,100% 0,100% 100%,14% 100%,0 50%);animation:tagSlide .22s ease-out}
+@keyframes tagSlide{
+  0%{opacity:0;transform:translateY(12px) scale(.96)}
+  100%{opacity:1;transform:translateY(0) scale(1)}
+}
+.ar-pg{border:0;background:transparent;color:#B8E8DA;font-family:'Special Elite',monospace;font-size:14px;padding:4px 8px;min-width:44px;min-height:44px;cursor:pointer;transition:transform .1s,color .1s}
+.ar-pg:not(:disabled):hover{transform:scale(1.1);color:#FFF}
+.ar-pg:disabled{opacity:.3;cursor:default}`;
 let styled = false;
 function ensureCss() { if (styled) return; styled = true; const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
 
@@ -242,24 +306,42 @@ function artEl(art, size, colour) {
   return wrap;
 }
 function jar(j) {
-  const b = el("button", "ar-jar");
-  b.setAttribute("aria-label", j.found ? j.name.toLowerCase() : "Uncatalogued entry");
+  const b = el("button", "ar-jar" + (j.found ? " lit" : ""));
+  b.setAttribute("aria-label", j.found ? j.name.toLowerCase() : "Uncatalogued cryo-tube");
+  if (j.found) b.style.setProperty("--glow-col", j.colour + "88");
   const img = el("img");
   img.src = IMG(j.found ? "jar_lit" : "jar_dark");
   img.alt = "";
   b.append(img);
+  let inside = null, tint = null, bubbles = null;
+  const artSpec = j.reactionIcon ? { icons: [j.reactionIcon] } : j.noteIcon ? { icons: [j.noteIcon] } : j.specimenIcon ? { icons: [j.specimenIcon] } : j.art;
+  const pair = artSpec?.icons?.length > 1;
   if (j.found) {
-    const artSpec = j.reactionIcon ? { icons: [j.reactionIcon] } : j.noteIcon ? { icons: [j.noteIcon] } : j.specimenIcon ? { icons: [j.specimenIcon] } : j.art;
-    const pair = artSpec?.icons?.length > 1;
-    const inside = artEl(artSpec, pair ? 24 : 32, j.colour);
-    inside.style.cssText += `;position:absolute;left:10px;top:${pair ? 18 : 28}px;width:32px;pointer-events:none;filter:drop-shadow(0 0 4px ${j.colour}AA)`;
-    b.append(el("div", "ar-tint", null, `background:${j.colour};opacity:.35`), inside);
+    inside = artEl(artSpec, pair ? 24 : 32, j.colour);
+    inside.style.cssText += `;position:absolute;left:10px;top:${pair ? 18 : 28}px;width:32px;pointer-events:none;filter:drop-shadow(0 0 5px ${j.colour}AA)`;
+    tint = el("div", "ar-tint", null, `background:${j.colour};opacity:.32`);
+    bubbles = el("div", "ar-bubbles", null, "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none");
+    bubbles.append(el("div", "ar-bubble b1"), el("div", "ar-bubble b2"), el("div", "ar-bubble b3"));
+    b.append(tint, bubbles, inside);
   }
   b.append(el("div", "ar-label", j.found ? j.code : "?"));
   b.style.filter = j.found ? `drop-shadow(0 0 8px ${j.colour}66)` : "";
   b.setOpen = (open) => {
+    b.classList.toggle("open", open);
     img.src = IMG(open ? "jar_open" : "jar_lit");
-    for (const c of b.children) if (c !== img) c.style.display = open ? "none" : "";
+    if (open) {
+      b.classList.add("opening");
+      setTimeout(() => b.classList.remove("opening"), 250);
+      const sL = el("div", "ar-steam left"), sR = el("div", "ar-steam right");
+      b.append(sL, sR);
+      setTimeout(() => { sL.remove(); sR.remove(); }, 450);
+    }
+    if (tint) tint.style.display = open ? "none" : "";
+    if (bubbles) bubbles.style.display = open ? "none" : "";
+    if (inside) {
+      inside.style.top = open ? "16px" : (pair ? "18px" : "28px");
+      inside.style.filter = open ? `drop-shadow(0 0 10px ${j.colour}) brightness(1.2)` : `drop-shadow(0 0 5px ${j.colour}AA)`;
+    }
   };
   return b;
 }
@@ -276,7 +358,10 @@ export function showArchive(root, m, h = {}) {
   TABS.forEach((t, i) => {
     const b = el("button", "ar-tape" + (t === m.tab ? "" : " off"), TAB_LABELS[t], `transform:rotate(${[-2, 1, -1, 2, -1, 1][i]}deg)`);
     b.setAttribute("aria-pressed", String(t === m.tab));
-    b.addEventListener("click", () => h.onTab?.(t));
+    b.addEventListener("click", () => {
+      playUi("page");
+      h.onTab?.(t);
+    });
     tabs.appendChild(b);
   });
   place(tabs, { x: 20, y: 70, w: 350 });
@@ -288,9 +373,12 @@ export function showArchive(root, m, h = {}) {
   prev.setAttribute("aria-label", "Previous shelf"); next.setAttribute("aria-label", "Next shelf");
   pager.append(prev, label, next);
   if (pages > 1) place(pager, { x: 262, y: 652 });
-  place(el("div", "", m.tab === "specimens" ? "dark jars: not yet met by you" : m.tab === "notes" ? "dark jars: not yet written" : "dark jars: not yet seen by you", "font-family:'Gochi Hand',cursive;font-size:14px;color:#B8E8DA;opacity:.85"), { x: 20, y: 660, rot: -3 });
+  place(el("div", "", m.tab === "specimens" ? "dark tubes: not yet met by you" : m.tab === "notes" ? "dark tubes: not yet written" : "dark tubes: not yet seen by you", "font-family:'Gochi Hand',cursive;font-size:14px;color:#B8E8DA;opacity:.85"), { x: 20, y: 660, rot: -3 });
   const back = el("button", "ar-pg", "back to lab", "position:absolute;width:150px;height:61px;padding:0 0 0 38px;background:url(assets/ui/archive/tag.png) 0 0/150px 61px no-repeat;image-rendering:pixelated;color:#2A2340;font-size:15px"); // Gemini's paper tag
-  back.addEventListener("click", () => h.onBack?.());
+  back.addEventListener("click", () => {
+    playUi("close");
+    h.onBack?.();
+  });
   place(back, { x: 16, y: 770 });
 
   function showTag(j) {
@@ -300,17 +388,17 @@ export function showArchive(root, m, h = {}) {
     const big = artEl(tagArt, tagArt?.icons?.length > 1 ? 32 : 64, j.colour); // the specimen itself, large, pinned to the tag
     big.style.cssText += ";position:absolute;right:14px;top:10px;flex-direction:row";
     t.append(el("div", "", null, "position:absolute;left:22px;top:82px;width:14px;height:14px;border-radius:50%;background:#15133A;box-shadow:inset 0 0 0 2px #8A6E44"), big,
-      el("div", "", `${KIND_LABELS[m.tab]} ${j.code}${j.stage ? " · " + j.stage : ""}`, "font-size:11px;letter-spacing:.1em;color:#5A4A30"),
-      el("div", "", j.name, "margin-top:3px;font-size:20px;line-height:1.1;padding-right:70px"));
-    if (j.recipe) t.appendChild(el("div", "", j.recipe, "margin-top:6px;padding-right:70px"));
-    if (j.effect) t.appendChild(el("div", "", j.effect, (j.recipe ? "" : "margin-top:6px;") + "padding-right:70px")); // clear of the art pinned top-right
-    if (j.progress) t.appendChild(el("div", "", j.progress, "margin-top:4px;color:#5A4A30"));
-    if (j.record) t.appendChild(el("div", "", j.record, "margin-top:4px;color:#5A4A30"));
-    const seen = el("div", "", null, "margin-top:6px;color:#5A4A30");
-    seen.append(`${m.tab === "notes" ? "Written" : "First seen"} ${j.firstSeen}`);
+      el("div", "", `${KIND_LABELS[m.tab]} ${j.code}${j.stage ? " · " + j.stage : ""}`, "font-size:11px;letter-spacing:.1em;color:#A89EB8"),
+      el("div", "", j.name, "margin-top:3px;font-size:20px;line-height:1.1;padding-right:70px;color:#F4F1E8;text-shadow:0 0 8px " + j.colour + "66"));
+    if (j.recipe) t.appendChild(el("div", "", j.recipe, "margin-top:6px;padding-right:70px;color:#C8C2D8"));
+    if (j.effect) t.appendChild(el("div", "", j.effect, (j.recipe ? "" : "margin-top:6px;") + "padding-right:70px;color:#B8B2C8")); // clear of the art pinned top-right
+    if (j.progress) t.appendChild(el("div", "", j.progress, "margin-top:4px;color:#78D8C0"));
+    if (j.record) t.appendChild(el("div", "", j.record, "margin-top:4px;color:#E8C568"));
+    const seen = el("div", "", null, "margin-top:6px;color:#8A829E;font-size:12px");
+    seen.append(`${m.tab === "notes" ? "Logged" : "First logged"} ${j.firstSeen}`);
     if (j.foundBy != null) seen.append(el("br"), `Found by ${j.foundBy}% of divers`);
     t.appendChild(seen);
-    t.appendChild(el("div", "", "CATALOGUED", `align-self:flex-end;margin-top:auto;padding:2px 8px;border:3px solid ${INK.green};color:${INK.green};font-family:'Allerta Stencil',monospace;font-size:13px;letter-spacing:.06em;transform:rotate(-8deg)`));
+    t.appendChild(el("div", "", "CATALOGUED", `align-self:flex-end;margin-top:auto;padding:2px 8px;border:2px solid ${INK.green};color:${INK.green};font-family:'Allerta Stencil',monospace;font-size:13px;letter-spacing:.08em;transform:rotate(-6deg);box-shadow:0 0 8px ${INK.green}55`));
     tag = el("div", "", null, "pointer-events:none");
     tag.appendChild(el("div", "", null, "position:absolute;left:150px;top:612px;width:2px;height:24px;background:#B8E8DA88;transform:rotate(18deg);transform-origin:top"));
     const holder = el("div", "", null, "position:absolute;left:34px;top:628px;width:330px;min-height:186px;transform:rotate(-2deg)");
@@ -329,15 +417,27 @@ export function showArchive(root, m, h = {}) {
       const slot = { x: 37 + (i % 4) * 88, y: SHELF_TOPS[Math.floor(i / 4)] + 5 - 104 }; // standing on the plate's shelves
       const b = place(jar(j), slot);
       if (j.found) b.addEventListener("click", () => {
-        const open = openJar !== b;
-        openJar?.setOpen(false); openJar = open ? b : null;
-        if (open) { b.setOpen(true); showTag(j); } else { tag?.remove(); tag = null; back.style.display = ""; }
+        const opening = openJar !== b;
+        if (openJar && openJar !== b) {
+          openJar.setOpen(false);
+        }
+        if (opening) {
+          openJar = b;
+          b.setOpen(true);
+          showTag(j);
+          playCryoOpen();
+        } else {
+          openJar = null;
+          b.setOpen(false);
+          tag?.remove(); tag = null; back.style.display = "";
+          playCryoClose();
+        }
       });
       slots.push(b);
     });
   }
-  prev.addEventListener("click", () => { page = Math.max(0, page - 1); render(); });
-  next.addEventListener("click", () => { page = Math.min(pages - 1, page + 1); render(); });
+  prev.addEventListener("click", () => { playUi("tick"); page = Math.max(0, page - 1); render(); });
+  next.addEventListener("click", () => { playUi("tick"); page = Math.min(pages - 1, page + 1); render(); });
   render();
   return { destroy: () => scene.destroy() };
 }
