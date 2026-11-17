@@ -225,11 +225,21 @@ Today the only choice is the 3-card reel. Roguelike players expect a risk-or-rew
 
 **3.2 Contaminated doses.** Once or twice a run, a reel slot holds a contaminated dose: a strong effect with a real cost, such as a mythic-tier effect for one max heart, or a level-3 card that locks your dash for a floor (Isaac's devil deals, Hades' Chaos boons). Always shown with real numbers.
 
+**3.2 built (2026-11-16), provisional, waiting on a phone playtest** (`docs/2026-11-16-contaminated-doses-design.md`):
+- One or two reels a day (2-5, seeded) carry one CONTAMINATED card: it arrives at level 3, for -1 max heart for the rest of the run or no dash on the next depth (reel 5 always costs a heart). Never on a mythic reel, never a card the reel would max anyway; a reroll redraws it.
+- `src/doses.js`, `game.reelDose`, `world.taintHp` / `world.dashLockTier`, `result.doses`. The card wears red hazard stripes and its file states the cost; the depth card says NO DASH. No new logged action. Tests: `tests/doses.test.js`.
+- The bots take a dose when their normal pick lands on it (16 doses over 62 October runs). SIM_VERSION restamped; the board Worker needs a redeploy with it.
+- Not checked on screen: the dispensary's stripes and cost line (the browser pane was hidden, which pauses the machine's animation); code tests only.
+
 **3.3 Something to spend.** A mid-run stop after floor 3 where you spend what the run gave you: trade a heart for a reroll charge, trade a reroll for a heal, or scrap an item for one level on another. No new currency unless playtests ask for one.
 
 Each of these changes offers or spawns, so each goes behind the balance gates and gets its own retune entry in the `src/waves.js` ledger.
 
 Done when: the synergy bot uses each choice; the balance test passes without loosened bounds; a playtester can say why they picked a door.
+
+### Phase 3b · Score, chain and the board (Mathew 2026-11-16: the game feels stale, the board underwhelming)
+
+Proposed, not built: `docs/2026-11-16-score-and-board-design.md` (research, the "complete" bar, slices S1-S5) and its art brief `docs/2026-11-16-art-brief-score-and-board.md` (Gemini: chain gauge, nixie digits, ledger, burn, board pieces, run file). A chain multiplier and a score in the sim, a Balatro-style tally, a board ranked by score with your percentile, a rival line, tappable run files and stat tabs, then a daily rule. Each slice is done only when its art is drawn and approved, not code-drawn. Open, Mathew's call: TODAY ranks by score, or depth first with score breaking ties.
 
 ### Phase 4 · Breadth (week three still surprises)
 

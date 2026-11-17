@@ -48,6 +48,7 @@ import { ensureLabType } from "./ui/lab-type.css.js";
 import { showBriefing } from "./ui/briefing.js";
 import { showFinalChoice } from "./ui/final.js";
 import { showDoors, doorsModel } from "./ui/doors.js";
+import { DOSE_COSTS, DOSE_LEVEL } from "./doses.js";
 import { buildModel, countLeft, createPause, pausable, pause, resume, tickPause } from "./pause.js";
 import { pauseButton, showCount, showPause } from "./ui/pause.js";
 import { flashOn, hapticsOn, loadSettings, musicGain, setSetting, sfxGain, shakeScale } from "./settings.js";
@@ -350,6 +351,11 @@ let shown = null, screen = null, toReport = false;
 let archiveTab = "reactions";
 let labView = practice || tutorial || watch ? null : !onboarded() ? (game.state === "briefing" ? null : game.state === "locked" ? "intake" : null) : game.state === "briefing" || game.state === "locked" ? "home" : null;
 const goHome = () => { labView = onboarded() ? "home" : "intake"; sync(); }; // after a first dive, the lab's door is the intake form
+// The open reel's cards; the contaminated one (doses.js) arrives at level 3 and shows its cost.
+const reelCards = () => game.reelOffers.map((id) => {
+  const c = reelCard(game.day, game.world.tier, id), d = game.reelDose;
+  return d?.id === id ? { ...c, gain: DOSE_LEVEL - (game.owned.get(id) || 0), dose: DOSE_COSTS[d.cost] } : c;
+});
 function sync() {
   const want = tutorial && (toReport || game.state === "result") ? "intro" : labView ?? game.state; // the intro dive ends in the lab's report, never the autopsy
   music.setState(want === "intro" ? "result" : game.state);
@@ -431,7 +437,7 @@ function sync() {
     const views = getDispensaryViews();
     const rng = mulberry(hash(key + "|reel" + game.world.tier));
     screen = showDispensary(ui, {
-      offers: game.reelOffers.map((id) => reelCard(game.day, game.world.tier, id)), // rarity is power: shown at the reel's rarity and level gain
+      offers: reelCards(), // rarity is power: shown at the reel's rarity and level gain; a contaminated dose with its cost
       kind: "reel",
       depth: game.world.tier,
       rng,
@@ -441,7 +447,7 @@ function sync() {
       layers: metBoss(),
       gun: game.world?.weapon ?? game.day.weapon,
       refills: game.rerolls,
-      reroll: () => (game.reroll() ? game.reelOffers.map((id) => reelCard(game.day, game.world.tier, id)) : null),
+      reroll: () => (game.reroll() ? reelCards() : null),
       audio: dAudio,
       audioCtx: dCtx,
       buzz: doseBuzz,

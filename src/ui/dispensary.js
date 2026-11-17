@@ -65,7 +65,7 @@ export function showDispensary(root, opts, onPick) {
   function load(list, planOverride) {
     offers = (list || []).map((o) => {
       if (typeof o === "string") return { id: o, tier: getAugment(o)?.tier ?? "common" };
-      return { id: o.id, tier: o.tier ?? getAugment(o.id)?.tier ?? "common", gain: o.gain ?? 1 }; // gain: levels taking it gives (rarity is power)
+      return { id: o.id, tier: o.tier ?? getAugment(o.id)?.tier ?? "common", gain: o.gain ?? 1, dose: o.dose ?? null }; // gain: levels taking it gives (rarity is power); dose: a contaminated card's cost text (doses.js)
     });
     tier = bestTier(offers); cls = CLASS_OF[tier];
     plan = planOverride ?? revealPlan({ tier, kind, rng });
@@ -1158,6 +1158,11 @@ export function showDispensary(root, opts, onPick) {
       R(x - 23, y + 21, 3, 3, BRASS); R(x - 22, y + 22, 1, 1, BRASS_HI);
       R(x + 20, y + 21, 3, 3, BRASS); R(x + 21, y + 22, 1, 1, BRASS_HI);
 
+      if (o.dose) { // a contaminated dose (ROADMAP 3.2): red and black hazard stripes across the pedestal's foot
+        R(x - 23, y + 17, 46, 6, INK);
+        for (let sx = -23; sx < 23; sx += 6) R(x + sx, y + 17, 3, 6, RED);
+      }
+
       // Selected active border & energy glow
       if (isSelected) {
         alpha(0.28 + 0.12 * Math.sin(now / 150), () => R(x - 20, y - 21, 40, 42, col));
@@ -1349,7 +1354,8 @@ export function showDispensary(root, opts, onPick) {
 
       // 6. Action Bar (y = dy + 107..118)
       const pulse = Math.floor(now / 350) % 2 === 0;
-      T("TAP TWICE TO TAKE", dx + 6, dy + 115, 7, pulse ? PEACH : PEACH_LO, "left");
+      if (o.dose) T("CONTAMINATED: " + o.dose, dx + 6, dy + 115, 6.5, pulse ? RED : PINK, "left"); // the dose's cost, in place of the tap line
+      else T("TAP TWICE TO TAKE", dx + 6, dy + 115, 7, pulse ? PEACH : PEACH_LO, "left");
       const bx = dx + dw - 40, by = dy + 105, bw = 34, bh = 12;
       RR(bx, by, bw, bh, 2, BRASS);
       R(bx, by, bw, 1, BRASS_HI);

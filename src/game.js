@@ -17,9 +17,10 @@ import { weaponForDay } from "./shots.js";
 import { FINAL_TIER } from "./waves.js";
 import { reelOffers, rewardOffers, reelGain } from "./offers.js";
 import { DOORS, doorsFor, raisedTier } from "./doors.js";
+import { DOSE_LEVEL, doseFor } from "./doses.js";
 import { hash, mulberry } from "./rng.js";
 import { REACTIONS } from "./reactions.js";
-import { createWorld, nextBanked, resumeEndless, startEndless, startTier, takePick, update } from "./world.js";
+import { createWorld, nextBanked, refreshStats, resumeEndless, startEndless, startTier, takePick, update } from "./world.js";
 
 const REWARD_HEAL = 2; // hearts
 export const REROLLS = 2; // rerolls per run, one pool for the opening draft, the reels and endless rewards (League Arena style: a reel reroll stays in the reel's rarity)
@@ -32,7 +33,7 @@ export function createGame(key, storage, { rngSeed, firstMeet: meet } = {}) {
   const firstMeet = meet ?? !(storage.history?.() ?? []).some((r) => r.key !== key && bossForDay(r.key) === bossForDay(key) && r.tierReached >= FINAL_TIER);
   const game = {
     key, day: { ...buildDay(key), weapon: weaponForDay(key), props: true, firstMeet }, owned: null, world: null, result: null, // day.weapon: the Gun of the Day, the same for everyone
-    state: attempt ? "locked" : "briefing", reelOffers: [], rerolls: REROLLS, reelRoll: 0, doors: null, route: [],
+    state: attempt ? "locked" : "briefing", reelOffers: [], reelDose: null, rerolls: REROLLS, reelRoll: 0, doors: null, route: [],
   };
   if (attempt) {
     game.result = attempt.result ?? null;
@@ -51,6 +52,7 @@ export function createGame(key, storage, { rngSeed, firstMeet: meet } = {}) {
       path: w.pickLog.map((e) => ({ source: e.source, offers: [...e.offers], pick: e.pick })), dive: diveNumber(key),
     };
     result.stats = { kills: w.kills, time: w.runTime, weapon: game.day.weapon ?? "dart", levels: Object.fromEntries(game.owned), dashes: w.dashCount, heartsLost: w.heartsLost }; // for the autopsy tiles and build strip; dashes and heartsLost feed career feats
+    result.doses = w.doses.map((d) => ({ ...d })); // contaminated doses taken (ROADMAP 3.2)
     result.doors = [...game.route]; // the section doors taken, in order (ROADMAP 3.1)
     result.eventsWon = w.eventsWon; // floor events won: a line on the career receipt (career.js)
     if (w.clearTime != null) result.clearTime = w.clearTime;
@@ -93,7 +95,7 @@ export function createGame(key, storage, { rngSeed, firstMeet: meet } = {}) {
   const floorEnd = (w) => {
     const next = nextBanked(w);
     if (next) { game.ending = w.state; w.pendingPick = next; w.state = "pick"; game.resumeState = "floorEnd"; game.state = "pick"; return; }
-    if (w.state === "tierClear") { game.reelRoll = 0; game.reelOffers = reelOffers(game.day, w.picks, w.tier, game.owned); game.state = "reel"; }
+    if (w.state === "tierClear") { game.reelRoll = 0; game.reelOffers = reelOffers(game.day, w.picks, w.tier, game.owned); setDose(0); game.state = "reel"; }
     else game.state = "finalChoice";
   };
 
@@ -122,6 +124,7 @@ export function createGame(key, storage, { rngSeed, firstMeet: meet } = {}) {
       const next = reelOffers(game.day, w.picks, w.tier, game.owned, roll, game.reelOffers);
       if (!next.length) return false;
       game.reelOffers = next;
+      setDose(roll);
     } else if (game.state === "reward") {
       const next = rewardOffers(game.day, w.picks, "e" + w.bossesBeaten, game.owned, roll, game.rewardOffers);
       if (!next.length) return false;
@@ -131,10 +134,19 @@ export function createGame(key, storage, { rngSeed, firstMeet: meet } = {}) {
     return true;
   };
 
+  // The open reel's contaminated card (doses.js, ROADMAP 3.2), or null; redrawn with every reroll.
+  const setDose = (roll) => { const w = game.world; game.reelDose = doseFor(game.day, w.tier, game.reelOffers, game.owned, w.picks, roll, (id) => reelGain(game.day, w.tier, id)); };
+
   game.takeReel = (id) => {
     if (game.state !== "reel") return;
-    takePick(game.world, "reel", game.reelOffers, id, id == null ? 1 : reelGain(game.day, game.world.tier, id)); // rarity is power
-    game.reelOffers = [];
+    const w = game.world, dose = game.reelDose && id === game.reelDose.id ? game.reelDose : null;
+    const gain = id == null ? 1 : dose ? DOSE_LEVEL - (game.owned.get(id) || 0) : reelGain(game.day, w.tier, id); // rarity is power; a dose arrives at L3
+    if (takePick(w, "reel", game.reelOffers, id, gain) && dose) { // its cost: a max heart for good, or the next depth's dash
+      if (dose.cost === "heart") w.taintHp++; else w.dashLockTier = w.tier + 1;
+      w.doses.push({ id, cost: dose.cost, reel: w.tier });
+      refreshStats(w);
+    }
+    game.reelOffers = []; game.reelDose = null;
     const doors = doorsFor(game.day, game.world.tier + 1);
     if (doors) { game.doors = doors; game.state = "door"; return; }
     startTier(game.world, game.world.tier + 1);

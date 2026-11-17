@@ -1325,3 +1325,9 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - **Code:** `src/doors.js`; `game.js` state `"door"` and `takeDoor(i)` (logged: `runlog.js` ACTIONS, `ranked.js` WRAPPED); `world.door` read by `spawnEnemy` and `grates.js`; `src/ui/doors.js`; the floor card names FLOODED/VENTS; `result.doors`; the watch card shows the door taken; review view `doors`.
 - **Bots:** the harness and report tools take `strat.door` or door 0 (a seeded random door). Synergy clears on 62 October runs went 4 -> 7; benchmark kills 4609 -> 4930. Balance test passes unchanged. `verify-board.test.js` KILL day re-picked to 2026-09-02.
 - SIM_VERSION restamped (`1845349f4965`). **The board Worker needs a redeploy with it.**
+
+## 2026-11-16 · Contaminated doses (ROADMAP 3.2)
+
+- **Built (provisional):** 1-2 reels a day (2-5) carry a CONTAMINATED card: level 3 at once, for -1 max heart (rest of run) or no dash next depth (reel 5: always a heart). Design: `docs/2026-11-16-contaminated-doses-design.md`.
+- **Code:** `src/doses.js`; `game.reelDose` (set when a reel opens or rerolls), dose applied in `takeReel` (no new log action); `world.taintHp` in `refreshStats`, `world.dashLockTier` in `movePlayer`; dispensary stripes and cost line (`o.dose`); depth card NO DASH; `result.doses`.
+- **Gates:** `tests/doses.test.js` (7); verify_build ALL GATES PASSED (1641 tests, 10/10, 4930 kills). Fixed what 644cb25 (archive cryo tubes) broke: `playCryoOpen/Close` added to the main-feel and main-board audio mocks, and the unused `cryoOpen` / `cryoClose` entries in `UI_SOUNDS` removed (the archive plays its own synth methods, which are unchanged; the entries broke the short-UI-sound rule). SIM_VERSION `c234ed128ac8`; **the board Worker needs a redeploy.**

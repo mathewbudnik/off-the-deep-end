@@ -32,9 +32,14 @@ const level = (owned, id) => owned.get(id) || 0;
 
 // An item with `requires` is offered only once the build owns one of those ids (Hades-style prerequisites), so a status
 // payoff never shows up as a dead card before its starter.
-// Bounce or lasers, never both (Mathew 2026-11-10: both on one gun is chaos): owning a card on one side shuts the other side's cards.
-export const EXCLUSIVE = [["boing-bullets"], ["needle-nose", "deadeye-stance"]];
-const shut = (id, owned) => EXCLUSIVE.some((side, i) => side.includes(id) && EXCLUSIVE[1 - i].some((o) => level(owned, o) > 0));
+// Pairs of sides that never share a build: owning a card on one side shuts the other side's cards out of every offer.
+//   Bounce or lasers (Mathew 2026-11-10: both on one gun is chaos).
+//   Rewind Rift or Bloodrush (Mathew 2026-11-16: together they stack too many dashes and feel clunky).
+export const EXCLUSIVE = [
+  [["boing-bullets"], ["needle-nose", "deadeye-stance"]],
+  [["rewind-rift"], ["bloodrush"]],
+];
+const shut = (id, owned) => EXCLUSIVE.some((pair) => pair.some((side, i) => side.includes(id) && pair[1 - i].some((o) => level(owned, o) > 0)));
 export function offerable(id, owned) {
   const a = getAugment(id);
   return !!a && !a.retired && !shut(id, owned) && (!a.requires || a.requires.some((r) => level(owned, r) > 0)); // a retired card (R1) is never offered
@@ -46,7 +51,7 @@ export function linkedIds(owned) {
   for (const [id, lvl] of owned) {
     if (lvl < 1) continue;
     for (const r of REACTIONS) if (r.needs.includes(id)) for (const other of r.needs) if (other !== id) out.add(other);
-    for (const side of EXCLUSIVE) if (side.includes(id)) for (const o of side) if (o !== id) out.add(o); // the laser family leans together (playtest 2026-11-12: Deadeye was on 5% of days)
+    for (const pair of EXCLUSIVE) for (const side of pair) if (side.includes(id)) for (const o of side) if (o !== id) out.add(o); // the laser family leans together (playtest 2026-11-12: Deadeye was on 5% of days)
     const el = AUGMENT_ELEMENT_MAP[id];
     if (el && el !== ELEMENTS.KINETIC) for (const a of AUGMENTS) if (AUGMENT_ELEMENT_MAP[a.id] === el) out.add(a.id);
   }

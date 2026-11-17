@@ -94,16 +94,8 @@ export const UI_SOUNDS = {
   tick: [{ type: "square", from: 1900, to: 1900, peak: 0.025, duration: 0.018 }],
   clunk: [{ type: "square", from: 120, to: 48, peak: 0.12, duration: 0.12 }, { type: "triangle", from: 900, to: 400, peak: 0.03, duration: 0.05, at: 0.2 }],
   stamp: [{ type: "square", from: 95, to: 42, peak: 0.14, duration: 0.11 }],
-  cryoOpen: [
-    { type: "square", from: 140, to: 45, peak: 0.14, duration: 0.12 },
-    { type: "triangle", from: 480, to: 960, peak: 0.07, duration: 0.22, at: 0.06 },
-    { type: "sine", from: 1320, to: 1320, peak: 0.05, duration: 0.12, at: 0.24 },
-  ],
-  cryoClose: [
-    { type: "triangle", from: 920, to: 400, peak: 0.06, duration: 0.20 },
-    { type: "square", from: 160, to: 38, peak: 0.16, duration: 0.14, at: 0.16 },
-  ],
 };
+// The Archive's cryo tubes have their own longer sounds (playCryoOpen / playCryoClose below), outside the short UI_SOUNDS set.
 export function playUi(name) { activeMusicInstance?.playUi?.(name); }
 export function playCryoOpen() { activeMusicInstance?.playCryoOpen?.(); }
 export function playCryoClose() { activeMusicInstance?.playCryoClose?.(); }

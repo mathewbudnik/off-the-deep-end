@@ -73,7 +73,9 @@ async function boot(t, sim = false) {
       export const playWord = () => {};
       export const soundCues = () => [];
       export const playCue = () => {};
-      export const playUi = () => {};`],
+      export const playUi = () => {};
+      export const playCryoOpen = () => {};
+      export const playCryoClose = () => {};`],
     [url("render/draw.js"), `export * from ${JSON.stringify(url("render/draw.js?real"))};
       export function draw(...args) { globalThis.__mainFeel.renders.push(args); }
       export function drawStick() {}`],

@@ -126,7 +126,7 @@ export function refreshStats(world) {
   const { player } = world;
   world.stats = buildStats(world.owned, player.level, { kills: world.kills, tiersSurvived: world.tiersSurvived, hpFrac: player.hp / player.maxHp, hearts: player.hp, maxHearts: player.maxHp, frenzy: world.frenzyT > 0,
     hurtAgo: world.t - world.lastHurtT, heartsLost: world.heartsLost, droneBoost: droneBoostNow(world) });
-  world.stats.maxHp += world.bonusMaxHp;
+  world.stats.maxHp = Math.max(1, world.stats.maxHp - (world.taintHp ?? 0)) + world.bonusMaxHp; // a contaminated dose's heart (doses.js), never below 1
   player.maxHp = world.stats.maxHp;
   player.hp = Math.min(player.hp, player.maxHp);
   const shotKey = (world.weapon ?? "dart") + "#" + [...world.owned].map(([id, level]) => `${id}:${level}`).sort().join("|");
@@ -157,7 +157,7 @@ export function takePick(world, source, offers, id, gain = 1) {
 export function createWorld(day, owned, rng) {
   const world = {
     day, rng, spawnRng: rngFor(day.seedKey, "spawns"), grateRng: gratesRng(day.seedKey), grate: null, grateNext: 0, holes: [], owned, weapon: day.weapon ?? "dart", props: [], propsOn: !!day.props, t: 0, runTime: 0, tier: 1, tierT: 0, endless: false, endlessT: 0, bossesBeaten: 0, layersBroken: 0, state: "fight",
-    cue: null, bossFall: null, breakFx: null, breakAdds: 0, tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0,
+    cue: null, bossFall: null, breakFx: null, breakAdds: 0, tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0, taintHp: 0, dashLockTier: null, doses: [],
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [], grate: [], mythic: [] },
@@ -415,7 +415,7 @@ function movePlayer(world, dt, input) {
   if ((world.dashBank ?? 0) < bankMax) { // a refill in progress pauses while the main dash is down
     if (world.dashT <= 0) { world.bankT = (world.bankT ?? stats.dashCd) - dt; if (world.bankT <= 0) { world.dashBank = (world.dashBank ?? 0) + 1; world.bankT = stats.dashCd; } }
   } else { world.dashBank = Math.min(world.dashBank ?? 0, Math.max(0, bankMax)); world.bankT = stats.dashCd; }
-  if (input.dash && !world.prevDash && (world.dashT <= 0 || world.dashBank > 0)) {
+  if (input.dash && !world.prevDash && world.dashLockTier !== world.tier && (world.dashT <= 0 || world.dashBank > 0)) { // dashLockTier: a contaminated dose's depth without a dash
     const rushed = world.rushReady && world.t <= world.rushUntil; // Bloodrush: a refreshed dash keeps the chain going, with only its own i-frames
     world.rushReady = false;
     if (!rushed) { world.rushChain = 0; world.rushBossUsed = false; }
