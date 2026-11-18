@@ -164,27 +164,27 @@ export const AUGMENTS = [
   { ...onStatus("meltdown-core", "Meltdown Core", "prismatic", "MC", "Status triggers leave foes exposed", { effect: "expose", mult: 0.3, dur: 3 }), requires: ["rusty-hook", "toxic-drool"] },
 
   // ---- mythic ----
-  hit("echo-of-violence", "Echo of Violence", "mythic", "🔁", "Every hit lands twice", { effect: "doubleHit", dmgMult: 1 }),
+  hit("echo-of-violence", "Echo of Violence", "mythic", "🔁", "Every hit lands again at 200%", { effect: "doubleHit", dmgMult: 2 }),
   // A Clash Royale tornado (Mathew 2026-11-07): mostly movement control. It grows from r0 to radius, drags foes in at pull and holds the inner
   // core share still (no move, bite or shot), grinding the core at coreMult x the rim. Bosses are never pulled or held.
-  kill("black-hole-burps", "Black Hole Burps", "mythic", "🕳️", "Kills open growing black holes that hold foes", { effect: "blackHole", radius: 110, r0: 35, dur: 3.5, dps: 6, coreMult: 5, pull: 170, chance: 0.5 }),
+  kill("black-hole-burps", "Black Hole Burps", "mythic", "🕳️", "Kills open growing black holes, +40% damage", { effect: "blackHole", radius: 150, r0: 50, dur: 4.5, dps: 40, coreMult: 8, pull: 230, chance: 0.8 }, { damagePct: 0.4 }),
   // Gild (item pass I1, §4; The Binding of Isaac's Midas' Touch, Hades' Doom): a kill turns up to n foes within radius to gold for dur s.
   // A gilded foe is held and takes mult x damage; when it dies it shatters into `shards` gold shards (shardMult x damage each) at the
   // nearest foes. It was a bigger Pocket Boom (the same ring) and measured below a common damage card (4.94 vs 5.04).
-  kill("midas-apocalypse", "Midas Apocalypse", "mythic", "👑", "Kills gild nearby foes, +15% damage", { effect: "gild", n: 3, radius: 90, dur: 1.6, mult: 2, shards: 4, shardMult: 1.2 }, { damagePct: 0.15 }),
-  { ...dash("shadow-legion", "Shadow Legion", "mythic", "🌑", "Dashing summons three shadow clones", { effect: "clones", n: 3, dur: 6 }), dashCdLevels: DASH_CD_LEVELS },
+  kill("midas-apocalypse", "Midas Apocalypse", "mythic", "👑", "Kills gild nearby foes, +50% damage", { effect: "gild", n: 6, radius: 140, dur: 2.2, mult: 3, shards: 8, shardMult: 2.5 }, { damagePct: 0.5 }),
+  { ...dash("shadow-legion", "Shadow Legion", "mythic", "🌑", "Dashing summons five shadow clones", { effect: "clones", n: 5, dur: 9, dmgMult: 1.5 }), dashCdLevels: DASH_CD_LEVELS },
   // Katana Zero / Hyper Light Drifter chain dash (Mathew 2026-11-07): the dash cuts each foe it passes for dmgMult x damage; a dash kill
   // refreshes the dash (chain in a row, then the normal cooldown); a dash aimed near a foe within snap bends toward it. A boss ends the chain.
   // Item pass I3 (Mathew 2026-11-11: "still quite weak... make the dash pop"): the chain runs 4/6/8 links by level (was 5 at every level),
   // the snap reaches 130 (was 90), the cut keeps the level factor's 3/4.8/6.6 (x4/6/8 let the all-mythic god build outlast endless),
   // and each link already in the chain adds RUSH_RAMP to the cut (Katana Zero's momentum: the run of kills is the payoff).
-  { ...dash("bloodrush", "Bloodrush", "mythic", "BR", "Dash kills refresh your dash", { effect: "bloodrush", dmgMult: 3, chain: 4, snap: 130,
-    levels: [{ dmgMult: 3, chain: 4 }, { dmgMult: 4.8, chain: 6 }, { dmgMult: 6.6, chain: 8 }] }), dashCdLevels: DASH_CD_LEVELS },
+  { ...dash("bloodrush", "Bloodrush", "mythic", "BR", "Dash kills refresh your dash", { effect: "bloodrush", dmgMult: 6, chain: 6, snap: 170,
+    levels: [{ dmgMult: 6, chain: 6 }, { dmgMult: 10, chain: 9 }, { dmgMult: 15, chain: 12 }] }), dashCdLevels: DASH_CD_LEVELS },
   // Fight For Your Life (Borderlands; Mathew 2026-11-07): a save card. world.js turns a killing blow into frenzy.dur s at 1 heart, unhurt,
   // with frenzy.mods and +1 heart every frenzy.regenEvery s. One save per run per level. regenEvery 1 -> 2 (item pass I2b): it refilled
   // the whole bar and measured 8.14 mean tier, far above every other card (next 6.6).
   A("immortal-meat-pact", "Immortal Meat Pact", "mythic", "🧬", "A killing blow starts Fight For Your Life", "lastStand",
-    { stats: { maxHp: 1 }, frenzy: { dur: 5, regenEvery: 2, mods: { damagePct: 2, fireRatePct: 0.5 } } }),
+    { stats: { maxHp: 3 }, frenzy: { dur: 8, regenEvery: 1.5, mods: { damagePct: 4, fireRatePct: 1 } } }),
 ];
 
 // Retired by slice R1: each folded into the card that now grows through its numbers (null: retired outright, as split shots go
@@ -210,6 +210,8 @@ export const dashCharges = (owned) => Math.max(1, ...[...owned].map(([id, lvl]) 
 // The dash cooldown never drops under DASH_CD_FLOOR s: it must stay above the longest dash i-frames (world.js DASH_THROUGH_IFRAMES 0.5),
 // or chained dashes never end. Was 0.3, which nothing reached until Fizzy Legs L3 met Bubble Bladder L3 (dash split, 2026-11-12).
 export const DASH_CD_FLOOR = 0.6;
+// Every mythic you hold adds this much damage per tier survived (Mathew 2026-11-17: mythics are meant to be broken and to carry deep endless runs).
+export const MYTHIC_SURGE = 0.1;
 const KEYS = ["damagePct", "fireRatePct", "crit", "critMult", "maxHp", "speedPct", "dashCdPct"];
 const round = (x) => Math.round(x * 1e9) / 1e9;
 
@@ -232,6 +234,7 @@ export function buildStats(owned, playerLevel, ctx = {}) {
     if (!a) continue;
     const f = factorFor(a, lvl);
     add(statsAt(a, lvl), f);
+    if (a.tier === "mythic") sum.damagePct += MYTHIC_SURGE * units.tier * f;
     if (a.dashCdLevels) sum.dashCdPct += a.dashCdLevels[lvlIndex(lvl)];
     if (a.kind === "conditional") {
       if (a.when === "heartsAtMost" ? hearts <= lowHeartLimit(a, ctx.maxHearts) : hpFrac >= 1) add(a.mods, f);

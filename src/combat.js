@@ -43,7 +43,7 @@ export const healGap = (lvl) => HEAL_GAPS[Math.min(3, Math.max(1, lvl | 0)) - 1]
 // One reaction hit does at most this share of a normal enemy's max hp (bosses are exempt).
 export const REACTION_HP_CAP = 0.5;
 // At most this many black holes (augment or reaction) at once; a kill while the cap is full opens none. Mathew 2026-10-28: holes chained into screen wipes.
-export const BLACK_HOLE_CAP = 2;
+export const BLACK_HOLE_CAP = 4;
 // Area control (Mathew 2026-10-28: novas, napalm and black holes wiped the screen). Reaction areas are drawn at AOE_REACTION x their
 // listed radius, kill blasts and dash shockwaves at AOE_HOOK x. A kill by a direct dart always fuels on-kill effects and reactions;
 // any other kill (a blast, reaction, burn, helper) fuels them only CHAIN_PROC of the time, so chains fizzle out instead of sweeping the
@@ -453,14 +453,16 @@ export function onDash(world) {
         const offsets = [
           [0, 0],
           [-dy * spread, dx * spread],
-          [dy * spread, -dx * spread]
+          [dy * spread, -dx * spread],
+          [-dx * spread, -dy * spread],
+          [dx * spread, dy * spread]
         ];
         // At most h.n clones at once (dash synergy 2026-11-12: a Bloodrush chain stacked 3 a dash, 27 at L3): a dash's clones replace the last ones.
         for (const c of world.effects) if (c.kind === "clone") mythicFx(world, "fx/clone_fade", c.x, c.y);
         world.effects = world.effects.filter((c) => c.kind !== "clone");
         for (let i = 0; i < h.n; i++) {
           const off = offsets[i % offsets.length] || [0, 0];
-          world.effects.push({ kind: "clone", x: player.x + off[0], y: player.y + off[1], life: h.dur, f, cloneId: i });
+          world.effects.push({ kind: "clone", x: player.x + off[0], y: player.y + off[1], life: h.dur, f: f * (h.dmgMult ?? 1), cloneId: i });
           mythicFx(world, "fx/clone_rise", player.x + off[0], player.y + off[1]);
         }
         break;

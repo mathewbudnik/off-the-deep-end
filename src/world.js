@@ -265,7 +265,11 @@ export function spawnPoint(world, edge, along, margin) {
 
 // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 170-220 s. The day's boss only: endless bosses stay at
 // 4.9 so the endless clock (and a god build's death before 600 s) is unchanged by daily-boss tuning.
-const BOSS_HP_MULT = 6.2, ENDLESS_BOSS_HP_MULT = 4.9;
+const BOSS_HP_MULT = 6.2, ENDLESS_BOSS_HP_MULT = 3;
+// Endless pressure doubles spawn health every 45 s, which turned bosses on floors 16 and 21 into 4-minute walls: for the first ENDLESS_BOSS_FAIR_SECONDS a boss's
+// health takes only a root of it. After that a boss's health doubles every ENDLESS_BOSS_WALL_SECONDS: the wall that ends a run nothing can hurt (hits cost hearts, not pressure).
+const ENDLESS_BOSS_PRESSURE_POWER = 0.33, ENDLESS_BOSS_FAIR_SECONDS = 900, ENDLESS_BOSS_WALL_SECONDS = 30;
+const endlessBossHp = (t) => M.pow(endlessPressure(Math.min(t, ENDLESS_BOSS_FAIR_SECONDS)).mult, ENDLESS_BOSS_PRESSURE_POWER) * M.pow(2, Math.max(0, t - ENDLESS_BOSS_FAIR_SECONDS) / ENDLESS_BOSS_WALL_SECONDS);
 // The daily boss's health by strain, to even the weekdays (harder pass 2026-11-15, tools/boss_skill.mjs: the Prism Core and the Pyroclast
 // died before their later layers could punish (a 0.3 s gamer won 63% and 83%); the Dread Maw and the Hive Mother went too far the
 // other way once later hits cost an extra heart (8% and 10%). Provisional; 1 when not listed.
@@ -329,7 +333,7 @@ function spawnWave(world, dt) {
   for (const s of plan.spawns || []) {
     if (!world.bossSpawned && world.tierT >= s.at) {
       world.bossSpawned = true;
-      const boss = spawnEnemy(world, s.type, plan.hpMult * press.mult, plan.dmgMult * press.mult);
+      const boss = spawnEnemy(world, s.type, plan.hpMult * (world.endless ? endlessBossHp(world.endlessT) : 1), plan.dmgMult * press.mult);
       if (s.type === "boss") { shockwave(world, boss); startCue(world, "entrance", ENTRANCE_SECONDS + (world.day.firstMeet ? FIRST_MEET_HOLD : 0)); }
     }
   }
@@ -969,10 +973,10 @@ function autoFire(world, dt) {
 }
 
 // Gunbots (Gunbot Brood, world.helpers) orbit the player and fire at the player's fire rate at the nearest foe within GUNBOT_RANGE, for
-// their dmg share of the player's damage. Shadow Legion's clones stand still and fire at half rate at the nearest foe anywhere.
+// their dmg share of the player's damage. Shadow Legion's clones stand still and fire at the nearest foe anywhere.
 export const GUNBOT_RANGE = 240;
 function stepAllies(world, dt) {
-  const p = world.player, cloneEvery = 2 / world.stats.fireRate, botEvery = 1 / world.stats.fireRate;
+  const p = world.player, botEvery = 1 / world.stats.fireRate;
   const shooters = [];
   world.helpers.forEach((h, i) => {
     h.a = (h.a ?? (i * 2.1)) + dt * 2;
@@ -981,7 +985,7 @@ function stepAllies(world, dt) {
   });
   for (const fx of world.effects) if (fx.kind === "clone") shooters.push(fx);
   for (const a of shooters) {
-    const isClone = a.kind === "clone", rateInterval = isClone ? cloneEvery : botEvery; // clones at half rate: full rate broke the balance bounds (2026-11-03)
+    const isClone = a.kind === "clone", rateInterval = botEvery; // clones at full rate again (Mathew 2026-11-17: they felt underwhelming at half)
     a.fireT = Math.min((a.fireT || 0) + dt, rateInterval);
     if (a.fireT < rateInterval) continue;
     const target = nearestEnemy(world, a);

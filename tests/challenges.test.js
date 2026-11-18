@@ -128,22 +128,22 @@ test("untouched resets when hurt", () => {
 test("frenzy and closeCall count only kills after start", () => {
   const f = quiet("frenzy");
   f.t = 10; f.challenge.startT = 10;
-  for (let i = 0; i < 10; i++) f.killLog.push({ t: 5 + i * 0.1, id: i, near: 5 });
+  for (let i = 0; i < 12; i++) f.killLog.push({ t: 5 + i * 0.1, id: i, near: 5 });
   tickChallenge(f, DT);
   assert.equal(f.challenge.status, "active");
-  for (let i = 0; i < 10; i++) f.killLog.push({ t: 10 + i * 0.5, id: 20 + i, near: 5 });
+  for (let i = 0; i < 12; i++) f.killLog.push({ t: 10 + i * 0.5, id: 20 + i, near: 5 });
   tickChallenge(f, DT);
   assert.equal(f.challenge.status, "won");
 
   const slow = quiet("frenzy");
-  for (let i = 0; i < 10; i++) slow.killLog.push({ t: i * 1, id: i, near: 5 }); // 9 s span
+  for (let i = 0; i < 12; i++) slow.killLog.push({ t: i * 1, id: i, near: 5 }); // 11 s span
   tickChallenge(slow, DT);
   assert.equal(slow.challenge.status, "active");
 
   const c = quiet("closeCall");
   c.t = 10; c.challenge.startT = 10;
   for (let i = 0; i < 5; i++) c.killLog.push({ t: 5, id: i, near: 5 });
-  for (let i = 0; i < 4; i++) c.killLog.push({ t: 11, id: 10 + i, near: 5 });
+  for (let i = 0; i < 6; i++) c.killLog.push({ t: 11, id: 10 + i, near: 5 });
   c.killLog.push({ t: 11, id: 99, near: 80 });
   tickChallenge(c, DT);
   assert.equal(c.challenge.status, "active");
@@ -239,17 +239,17 @@ test("hunt: the marked enemy flees from the player and stays inside the arena ma
   assert.ok(m.x <= ARENA.w - 12 && m.y >= 12 && m.y <= ARENA.h - 12);
 });
 
-test("hunt fails after 12 s and the marked enemy vanishes", () => {
+test("hunt fails after 7 s and the marked enemy vanishes", () => {
   const w = live("hunt");
   w.enemies[0].hp = w.enemies[0].maxHp = 1e9; // it must survive the auto-fire
-  run(w, 11.5);
+  run(w, 6.5);
   assert.equal(w.challenge.status, "active");
   run(w, 1);
   assert.equal(w.challenge.status, "failed");
   assert.equal(w.enemies.length, 0);
 });
 
-test("collector wins when the player touches all 4 canisters; fails after 12 s otherwise", () => {
+test("collector wins when the player touches all 4 canisters; fails after 10 s otherwise", () => {
   const w = live("collector");
   assert.equal(w.challenge.canisters.length, 4);
   for (const q of [...w.challenge.canisters]) { w.player.x = q.x; w.player.y = q.y; update(w, DT, idle); }
@@ -257,7 +257,7 @@ test("collector wins when the player touches all 4 canisters; fails after 12 s o
   assert.deepEqual(w.challenge.canisters, []);
   const f = live("collector", { canisters: [{ x: 40, y: 100 }, { x: 40, y: 540 }, { x: 320, y: 100 }, { x: 320, y: 540 }] });
   f.player.x = 180; f.player.y = 320;
-  run(f, 11.8);
+  run(f, 9.8);
   assert.equal(f.challenge.status, "active");
   run(f, 0.5);
   assert.equal(f.challenge.status, "failed");
@@ -265,7 +265,7 @@ test("collector wins when the player touches all 4 canisters; fails after 12 s o
 
 test("keepAway: the drone swims to the subject and wins after 8 s (playtest: it was lost off-screen)", () => {
   const w = live("keepAway");
-  assert.equal(w.vip.hp, 3);
+  assert.equal(w.vip.hp, 5);
   w.vip.x = w.player.x + 200; w.vip.y = w.player.y;
   run(w, 4);
   assert.ok(Math.hypot(w.vip.x - w.player.x, w.vip.y - w.player.y) <= 60, "the drone keeps close to the subject");
@@ -275,16 +275,16 @@ test("keepAway: the drone swims to the subject and wins after 8 s (playtest: it 
   assert.equal(w.vip, null);
 });
 
-test("keepAway: a touch costs the drone one of three hits and knocks the enemy back; the third fails", () => {
+test("keepAway: a touch costs the drone one of five hits and knocks the enemy back; the fifth fails", () => {
   const w = live("keepAway");
   const touch = () => { const e = spawnEnemy(w, "swarmer", 1, 1); e.x = w.vip.x; e.y = w.vip.y; update(w, DT, idle); return e; };
   const e = touch();
-  assert.equal(w.vip.hp, 2);
+  assert.equal(w.vip.hp, 4);
   assert.ok(Math.hypot(e.x - w.vip.x, e.y - w.vip.y) > e.radius + w.vip.r, "knocked clear");
   assert.equal(w.challenge.status, "active");
-  run(w, 0.7); touch();
-  assert.equal(w.vip.hp, 1);
-  run(w, 0.7); touch();
+  run(w, 1.1); touch();
+  assert.equal(w.vip.hp, 3);
+  run(w, 1.1); touch(); run(w, 1.1); touch(); run(w, 1.1); touch();
   assert.equal(w.challenge.status, "failed");
   assert.equal(w.vip, null);
 });
@@ -371,7 +371,7 @@ test("winning a heal event heals 1 heart", () => {
   const w = quiet("holdZone");
   w.player.hp = 2;
   w.challenge.reward = "heal";
-  for (let i = 0; i < 7 / DT; i++) { w.player.x = 100; w.player.y = 100; update(w, DT, idle); }
+  for (let i = 0; i < 8 / DT; i++) { w.player.x = 100; w.player.y = 100; update(w, DT, idle); }
   assert.equal(w.challenge.status, "won");
   assert.equal(w.player.hp, 3);
 });
@@ -379,7 +379,7 @@ test("winning a heal event heals 1 heart", () => {
 test("winning a pick event banks its offers for the floor's end (V6), and the fight goes on", () => {
   const w = quiet("holdZone");
   w.challenge.reward = "pick";
-  for (let i = 0; i < 7 / DT && !w.banked.length; i++) { w.player.x = 100; w.player.y = 100; update(w, DT, idle); }
+  for (let i = 0; i < 8 / DT && !w.banked.length; i++) { w.player.x = 100; w.player.y = 100; update(w, DT, idle); }
   assert.equal(w.challenge.status, "won");
   assert.equal(w.state, "fight");
   assert.equal(w.pendingPick, null);
@@ -391,7 +391,7 @@ test("winning a pick event banks its offers for the floor's end (V6), and the fi
 
 test("a pick event won on the tier's last frame does not start a pick", () => {
   const w = quiet("holdZone");
-  w.challenge.reward = "pick"; w.challenge.progress = 5.99;
+  w.challenge.reward = "pick"; w.challenge.progress = 6.99;
   w.player.x = 100; w.player.y = 100;
   w.tierT = TIER_SECONDS - DT / 2;
   w.player.hp = 2;
@@ -411,7 +411,7 @@ test("levelUp raises one owned augment, deterministic per seed", () => {
     w.owned = new Map([["rage-juice", 1], [x, 2], [y, 3]]);
     const before = new Map(w.owned);
     w.challenge.reward = "levelUp";
-    for (let i = 0; i < 7 / DT; i++) { w.player.x = 100; w.player.y = 100; update(w, DT, idle); }
+    for (let i = 0; i < 8 / DT; i++) { w.player.x = 100; w.player.y = 100; update(w, DT, idle); }
     return { up: [...w.owned].filter(([id, l]) => l !== before.get(id)).map(([id]) => id), maxed: y, log: w.pickLog.at(-1).source };
   };
   const seen = new Set();
@@ -431,7 +431,7 @@ test("levelUp with nothing below L3 heals instead", () => {
   w.owned = new Map([["rage-juice", 3]]);
   w.player.hp = 2;
   w.challenge.reward = "levelUp";
-  for (let i = 0; i < 7 / DT; i++) { w.player.x = 100; w.player.y = 100; update(w, DT, idle); }
+  for (let i = 0; i < 8 / DT; i++) { w.player.x = 100; w.player.y = 100; update(w, DT, idle); }
   assert.equal(w.player.hp, 3);
   assert.equal(w.challenge.reward, "heal"); // the HUD icon follows the fallback
   assert.equal(w.events.challenge.reward, "heal");
@@ -442,19 +442,19 @@ test("a pick event with nothing to offer falls back to heal and says so", () => 
   w.owned = new Map(AUGMENTS.map((x) => [x.id, 3]));
   w.player.hp = 2;
   w.challenge.reward = "pick";
-  for (let i = 0; i < 7 / DT && w.state === "fight"; i++) { w.player.x = 100; w.player.y = 100; update(w, DT, idle); }
+  for (let i = 0; i < 8 / DT && w.challenge.status === "active"; i++) { w.player.x = 100; w.player.y = 100; update(w, DT, idle); }
   assert.equal(w.state, "fight");
   assert.equal(w.challenge.reward, "heal");
   assert.equal(w.player.hp, 3);
 });
 
-test("elite spawns with elite flag and 4x hp; killing it wins", () => {
+test("elite spawns with elite flag and 9x hp; killing it wins", () => {
   const w = calm();
   startChallenge(w, evSpec("elite", { kind: "swarmer", edge: 0, along: 0.5 }));
   const e = w.enemies.find((x) => x.elite);
   assert.equal(w.enemies.length, 1);
   assert.equal(w.challenge.eliteId, e.id);
-  assert.ok(Math.abs(e.maxHp - 25 * w.plan.hpMult * 4) < 1e-9 && e.hp === e.maxHp);
+  assert.ok(Math.abs(e.maxHp - 25 * w.plan.hpMult * 9) < 1e-9 && e.hp === e.maxHp);
   assert.ok(Math.abs(e.radius - 10 * 1.4) < 1e-9);
   assert.ok(Math.abs(e.dmg - 8 * w.plan.dmgMult * 1.5) < 1e-9);
   e.x = w.player.x + 30; e.y = w.player.y;
@@ -495,15 +495,30 @@ test("vent slows and pushes but never damages", () => {
   assert.equal(w.state, "fight");
 });
 
-test("vent wins after 8 s of surviving and heals", () => {
+test("vent wins after 8 s spent out of it and heals", () => {
   const w = calm();
   startChallenge(w, evSpec("vent"));
   w.player.hp = 2;
-  run(w, 7.8);
+  const clear = () => { w.challenge.vent.x = w.player.x + 300; w.challenge.vent.y = w.player.y; };
+  for (let i = 0; i < 7.8 / DT; i++) { clear(); update(w, DT, idle); }
   assert.equal(w.challenge.status, "active");
-  run(w, 0.4);
+  for (let i = 0; i < 0.4 / DT; i++) { if (w.challenge.status === "active") clear(); update(w, DT, idle); }
   assert.equal(w.challenge.status, "won");
   assert.equal(w.player.hp, 3);
+});
+
+test("vent follows the diver and fails after 2.5 s inside it", () => {
+  const w = calm();
+  startChallenge(w, evSpec("vent"));
+  const v = w.challenge.vent;
+  v.x = w.player.x + 100; v.y = w.player.y;
+  update(w, DT, idle);
+  assert.ok(v.x < w.player.x + 100, "it drifts toward the diver");
+  v.x = w.player.x; v.y = w.player.y;
+  run(w, 2.3);
+  assert.equal(w.challenge.status, "active");
+  run(w, 0.4);
+  assert.equal(w.challenge.status, "failed");
 });
 
 test("vent placement is deterministic for the run and tier", () => {
@@ -512,8 +527,8 @@ test("vent placement is deterministic for the run and tier", () => {
 });
 
 test("every event goal is caps, 5 words or fewer, and the exact card text", () => {
-  const goals = { holdZone: "STAND IN THE ZONE", noDash: "DON'T DASH", untouched: "DON'T GET HIT", hunt: "KILL THE MARKED ONE", frenzy: "KILL 10 FAST",
-    collector: "GRAB ALL CANISTERS", closeCall: "KILL 5 UP CLOSE", keepAway: "GUARD THE DRONE", elite: "KILL THE ELITE", vent: "SURVIVE THE VENT" };
+  const goals = { holdZone: "STAND IN THE ZONE", noDash: "DON'T DASH", untouched: "DON'T GET HIT", hunt: "KILL THE MARKED ONE", frenzy: "KILL 12 FAST",
+    collector: "GRAB ALL CANISTERS", closeCall: "KILL 7 UP CLOSE", keepAway: "GUARD THE DRONE", elite: "KILL THE ELITE", vent: "STAY OUT OF THE VENT" };
   for (const type of CHALLENGE_TYPES) {
     const g = CHALLENGE_DEFS[type].goal;
     assert.equal(g, goals[type], type);

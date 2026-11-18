@@ -5,7 +5,7 @@ import { AUGMENTS } from "../src/augments.js";
 import { FINAL_TIER } from "../src/waves.js";
 import { dayKey } from "../src/rng.js";
 
-const ENDLESS_CAP = 900; // a god build must die in endless before this many endless seconds (Mathew 2026-11-11: past 600 s is fine as items are added; the Healer Drone build reached 617 s)
+const ENDLESS_CAP = 1800; // a mythic build must still die in endless before this many endless seconds (900 until Mathew 2026-11-17: the limit is soft, strong builds should push deep for the board)
 // 90 days x 6 seeds = 540 runs per strategy (was 3 seeds, 270 runs, and before that 90: 2026-11-05, main measured 28% synergy and 10 items
 // on seeds 1-3 but 32% and 11 on 900 other runs, so the bounds passed by luck. 540 halves the standard error of the 270-run sample).
 const DAYS = 90, SEEDS = [1, 2, 3, 4, 5, 6], DT = 1 / 20;
@@ -64,15 +64,16 @@ test("a cleared run lasts 170-220 s of fight time", () => { // 170 (was 180): Ma
 
 // Under 39 levels (13 per augment; was 36, 12): raised by Mathew 2026-11-05 after M6's daily mutations moved one firstCard
 // endless run from 30 to 37 levels by chance; before M6 another run already sat at 35. Under 42 (14 per augment; was 39): Mathew
-// 2026-11-12, the low-heart rework carries synergy runs deeper into endless (one hit 39).
+// 2026-11-12, the low-heart rework carries synergy runs deeper into endless (one hit 39). The daily only since Mathew 2026-11-17: strong builds are
+// meant to push deep into endless, where every floor keeps adding levels, so a maxed build out there is the reward.
 test("no augment build is close to maxed", () => {
-  for (const r of ["random", "synergy", "firstCard"].flatMap(runsOf)) {
+  for (const r of ["random", "synergy", "firstCard"].flatMap(runsOf).filter((x) => !x.endlessT)) {
     const levels = sum(r.build.map((b) => Number(b.split(":")[1])));
     assert.ok(levels < 3 * 14, `build with ${levels} levels: ${r.build.join(" ")}`);
   }
 });
 
-test("endless still ends: a god build dies before 900 s of endless", () => {
+test("endless still ends: a god build dies before 1800 s of endless", () => {
   const owned = new Map(AUGMENTS.filter((a) => a.tier === "mythic").map((a) => [a.id, 3]));
   for (let d = 1; d <= 10; d++) {
     const r = simulateRun(keyOf(d), "synergy", 1, { owned, dt: DT });

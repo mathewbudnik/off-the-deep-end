@@ -42,8 +42,8 @@ test("pact: trigger, a heal each second, then the end", () => {
   update(w, DT, idle);
   assert.ok(sheets(w).includes("fx/frenzy_trigger"));
   w.enemies = [];
-  for (let i = 0; i < 6 / DT; i++) update(w, DT, idle);
-  assert.ok(sheets(w).filter((s) => s === "fx/frenzy_heal").length >= 2); // one heart every 2 s (item pass I2b; was every 1 s)
+  for (let i = 0; i < 9 / DT; i++) update(w, DT, idle);
+  assert.ok(sheets(w).filter((s) => s === "fx/frenzy_heal").length >= 2); // one heart every 1.5 s
   assert.ok(sheets(w).includes("fx/frenzy_end"));
 });
 
@@ -61,9 +61,9 @@ test("echo and midas: a hit echoes, a kill gilds a foe, a gilded death bursts go
 test("shadow legion: clones rise on the dash and fade at the end", () => {
   const w = quiet([["shadow-legion", 1]]);
   onDash(w);
-  assert.equal(sheets(w).filter((s) => s === "fx/clone_rise").length, 3);
-  tickEffects(w, 7);
-  assert.equal(sheets(w).filter((s) => s === "fx/clone_fade").length, 3);
+  assert.equal(sheets(w).filter((s) => s === "fx/clone_rise").length, 5);
+  tickEffects(w, 10);
+  assert.equal(sheets(w).filter((s) => s === "fx/clone_fade").length, 5);
 });
 
 test("bloodrush and rift: cut, refresh, rift open, recall cut and arrival", () => {

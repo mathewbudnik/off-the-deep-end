@@ -505,16 +505,21 @@ test("playPropBreak and playWord synthesize appropriate cues and survive no-cont
   });
 });
 
-test("music: each boss strain has its track, its last layer plays Final Assault, endless has its own, death its own", () => {
-  const { musicTrack, MUSIC_THEME, MUSIC_DIVE, MUSIC_ENDLESS, MUSIC_DEATH, MUSIC_VICTORY, BOSS_TRACKS, BOSS_FINAL_TRACK, BOSS_ENDLESS_TRACK } = audioModule;
+test("music: every boss draws one of the three boss songs by day, its last layer plays Final Assault, endless has its own, death its own", () => {
+  const { musicTrack, bossTrackFor, MUSIC_THEME, MUSIC_DIVE, MUSIC_ENDLESS, MUSIC_DEATH, MUSIC_VICTORY, BOSS_TRACKS, BOSS_FINAL_TRACK, BOSS_ENDLESS_TRACK } = audioModule;
   const boss = (strainId, phaseIndex = 0, hp = 100) => ({ type: "boss", hp, boss: { strainId, phaseIndex } });
   const world = (enemies, endless = false) => ({ endless, enemies: [{ type: "swarmer", hp: 5 }, ...enemies] });
   assert.equal(musicTrack("fight", world([])), MUSIC_DIVE, "no boss: the dive track");
-  for (const s of ["sentinel", "hive_mother", "prism_core"]) assert.equal(musicTrack("fight", world([boss(s)])), BOSS_TRACKS[s]);
-  assert.equal(musicTrack("fight", world([boss("hive_mother", 1)])), BOSS_TRACKS.hive_mother, "layer 2 keeps the strain's track");
+  const songs = Object.values(BOSS_TRACKS), drawn = new Set();
+  for (const s of ["sentinel", "hive_mother", "prism_core", "dread_maw", "pyroclast", "vector", "rime_stalker"]) {
+    assert.equal(musicTrack("fight", world([boss(s)])), bossTrackFor(undefined, s));
+    for (let d = 1; d <= 28; d++) { const t = bossTrackFor(`2026-11-${String(d).padStart(2, "0")}`, s); assert.ok(songs.includes(t), s); assert.equal(t, bossTrackFor(`2026-11-${String(d).padStart(2, "0")}`, s)); drawn.add(t); }
+  }
+  assert.equal(drawn.size, songs.length, "all three songs get played");
+  assert.equal(musicTrack("fight", world([boss("hive_mother", 1)])), bossTrackFor(undefined, "hive_mother"), "layer 2 keeps the fight's song");
   assert.equal(musicTrack("fight", world([boss("hive_mother", 2)])), BOSS_FINAL_TRACK, "the last layer");
   assert.equal(musicTrack("endless", world([boss("dread_maw", 2)], true)), BOSS_ENDLESS_TRACK, "endless bosses share one track");
-  assert.equal(musicTrack("pick", world([boss("sentinel")])), BOSS_TRACKS.sentinel, "a pick mid-boss keeps the boss music");
+  assert.equal(musicTrack("pick", world([boss("sentinel")])), bossTrackFor(undefined, "sentinel"), "a pick mid-boss keeps the boss music");
   assert.equal(musicTrack("fight", world([boss("sentinel", 2, 0)])), MUSIC_DIVE, "a dead boss (the kill beat, music ducked out): back to the dive track");
   assert.equal(musicTrack("result", world([boss("sentinel")])), MUSIC_THEME, "the result screen never plays boss music");
   assert.equal(musicTrack("briefing", null), audioModule.MUSIC_LAB, "home plays the lab theme");
@@ -529,13 +534,13 @@ test("music: each boss strain has its track, its last layer plays Final Assault,
 });
 
 test("music: one dive track plays from floor 1 through every pause and pick until a boss is up", () => {
-  const { musicTrack, MUSIC_DIVE, MUSIC_THEME, MUSIC_ENDLESS, MUSIC_DEATH, BOSS_TRACKS } = audioModule;
+  const { musicTrack, bossTrackFor, MUSIC_DIVE, MUSIC_THEME, MUSIC_ENDLESS, MUSIC_DEATH } = audioModule;
   assert.equal(MUSIC_DIVE, "audio/dive.m4a");
   const world = (tier, enemies = [], endless = false) => ({ tier, endless, enemies: [{ type: "swarmer", hp: 5 }, ...enemies] });
   for (const t of [1, 2, 3, 4, 5, 6]) for (const s of ["fight", "pick", "reel"]) {
     assert.equal(musicTrack(s, world(t)), MUSIC_DIVE, `depth ${t} ${s}: the same track, so setTrack never restarts it`);
   }
-  assert.equal(musicTrack("fight", world(6, [{ type: "boss", hp: 100, boss: { strainId: "sentinel", phaseIndex: 0 } }])), BOSS_TRACKS.sentinel, "the boss takes over");
+  assert.equal(musicTrack("fight", world(6, [{ type: "boss", hp: 100, boss: { strainId: "sentinel", phaseIndex: 0 } }])), bossTrackFor(undefined, "sentinel"), "the boss takes over");
   assert.equal(musicTrack("result", world(4)), MUSIC_THEME, "surfacing early: the theme");
   assert.equal(musicTrack("dying", world(4)), MUSIC_DEATH);
   assert.equal(musicTrack("endless", world(8, [], true)), MUSIC_ENDLESS, "endless keeps the abyss");

@@ -116,7 +116,8 @@ export function challengeHudText(world) {
     const e = world.enemies.find((q) => q.id === c.eliteId);
     ring = e ? 1 - e.hp / e.maxHp : 1; progressText = `Elite ${Math.round(ring * 100)}%`;
   } else if (c.type === "collector") { ring = c.progress / c.canisters.length; timeLeft = c.fadeT; progressText = `${c.progress}/${c.canisters.length} grabbed`; }
-  else ring = c.t / EVENT_MAX[c.type]; // keepAway, noDash and vent run on the clock
+  else if (c.type === "vent") { ring = c.inVent / def.limit; progressText = `In vent ${c.inVent.toFixed(1)}/${def.limit}s`; }
+  else ring = c.t / EVENT_MAX[c.type]; // keepAway and noDash run on the clock
   if (!progressText) progressText = `${Math.ceil(Math.max(0, timeLeft))}s left`;
   return { title: def.label, goal: def.goal, progressText, reward: c.reward, ring: Math.min(1, Math.max(0, ring)), timeLeft: Math.max(0, timeLeft) };
 }

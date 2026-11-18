@@ -146,7 +146,7 @@ export function drawShareCard(ctx, m, { silhouette, backdrop } = {}) {
   const barTop = Math.min(y + 14, 596 - 24 - 22 - 32);
   ctx.fillStyle = INKC;
   for (const [x, w] of bars(m.serial)) ctx.fillRect(L + (x / 300) * W, barTop, (w / 300) * W, 32);
-  text("dailylab.app", L, barTop + 32 + 20, VT(18)); text(`same dive for everyone. beat ${m.subject}.`, R, barTop + 32 + 20, VT(18), INKC, "right");
+  text("daily-lab.pages.dev", L, barTop + 32 + 20, VT(18)); text(`beat ${m.subject}.`, R, barTop + 32 + 20, VT(18), INKC, "right");
   ctx.restore();
   tape(ctx);
   return { discoveriesY: y, barTop };

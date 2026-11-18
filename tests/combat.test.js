@@ -130,9 +130,9 @@ test("the dash-end slam hits enemies in radius", () => {
 test("onDash clones and trail create timed effects that expire", () => {
   const w = makeWorld({ owned: ["shadow-legion", "skid-marks"] });
   onDash(w);
-  assert.equal(w.effects.filter((e) => e.kind === "clone").length, 3);
+  assert.equal(w.effects.filter((e) => e.kind === "clone").length, 5);
   assert.equal(w.effects.filter((e) => e.kind === "zone").length, 1);
-  tickEffects(w, 7);
+  tickEffects(w, 10);
   assert.equal(w.effects.length, 0);
 });
 

@@ -75,14 +75,14 @@ test("no reaction needs a retired card, and no two reactions share a pair at the
   }
 });
 
-test("a pair's big reaction replaces its small one once both cards are level 3", () => {
+test("a pair's big reaction replaces its small one once both cards are level 2", () => {
   const ids = (m) => activeReactions(m).map((r) => r.id);
-  const low = new Map([["boing-bullets", 2], ["pocket-boom", 3]]), top = new Map([["boing-bullets", 3], ["pocket-boom", 3]]);
+  const low = new Map([["boing-bullets", 1], ["pocket-boom", 3]]), top = new Map([["boing-bullets", 2], ["pocket-boom", 2]]);
   assert.ok(ids(low).includes("pinball-blast") && !ids(low).includes("pinball-apocalypse"));
   assert.ok(ids(top).includes("pinball-apocalypse") && !ids(top).includes("pinball-blast"));
   for (const [small, big] of [["dead-eye", "perfect-storm"], ["phantom-quake", "eclipse"]]) {
     const r = REACTIONS.find((x) => x.id === big);
-    assert.equal(r.minLevel, 3); assert.equal(r.supersedes, small);
+    assert.equal(r.minLevel, 2); assert.equal(r.supersedes, small);
   }
 });
 

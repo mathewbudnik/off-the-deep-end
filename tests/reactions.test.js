@@ -14,13 +14,13 @@ test("at least 15 reactions, each needing two distinct real augments", () => {
   }
 });
 
-test("ids unique, no two reactions share a pair (an L3 upgrade shares only the pair of the reaction it supersedes)", () => {
+test("ids unique, no two reactions share a pair (an upgrade shares only the pair of the reaction it supersedes)", () => {
   assert.equal(new Set(REACTIONS.map((r) => r.id)).size, REACTIONS.length);
   const base = REACTIONS.filter((r) => !r.supersedes);
   assert.equal(new Set(base.map(pairKey)).size, base.length);
   for (const r of REACTIONS.filter((x) => x.supersedes)) {
     const old = REACTIONS.find((x) => x.id === r.supersedes);
-    assert.ok(old && pairKey(old) === pairKey(r) && r.minLevel === 3, r.id);
+    assert.ok(old && pairKey(old) === pairKey(r) && r.minLevel === 2, r.id);
   }
 });
 

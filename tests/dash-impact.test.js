@@ -62,12 +62,12 @@ test("Shadow Legion decoy holograms spawn in a tactical fanned formation", () =>
   onDash(world, { x: 1, y: 0 });
   
   const clones = world.effects.filter((e) => e.kind === "clone");
-  assert.equal(clones.length, 3, "Should spawn 3 clones");
+  assert.equal(clones.length, 5, "Should spawn 5 clones");
   
   // Clones should NOT share the exact same coordinates
   const coords = clones.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`);
   const uniqueCoords = new Set(coords);
-  assert.equal(uniqueCoords.size, 3, "All 3 clones should have distinct tactical coordinates");
+  assert.equal(uniqueCoords.size, 5, "All 5 clones should have distinct tactical coordinates");
 });
 
 test("Shadow Legion decoy holograms fire with laser tracer cues during fight update", () => {

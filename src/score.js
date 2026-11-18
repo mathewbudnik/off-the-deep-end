@@ -15,7 +15,7 @@ import { FINAL_GRACE_SECONDS, ENDLESS_GRACE_SECONDS, FINAL_TIER, TIER_SECONDS, i
 export const CHAIN = Object.freeze({ per: 20, timer: 2.5, stages: Object.freeze([1, 1.5, 2, 2.5, 3, 4]) });
 // Kill value by foe: about its health, so a tough foe is worth more. The boss itself scores through progress (layers, clear) and mastery.
 export const KILL_POINTS = Object.freeze({ swarmer: 10, runner: 10, lunger: 15, spitter: 15, eel: 20, puffer: 25, marked: 40, boss: 0 });
-export const PROGRESS = Object.freeze({ depth: 2500, layer: 3000, clear: 6000, endlessFloor: 2500, endlessBoss: 6000 });
+export const PROGRESS = Object.freeze({ depth: 2500, layer: 3000, clear: 6000, endlessFloor: 4000, endlessBoss: 10000 });
 export const MASTERY = Object.freeze({ cleanFloor: 1000, event: 800, bossPar: TIER_SECONDS + FINAL_GRACE_SECONDS, bossPerSecond: 100 });
 // Past the stall clock a boss floor's kills halve every STALL.halfLife seconds.
 export const STALL = Object.freeze({ halfLife: 15 });

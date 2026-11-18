@@ -71,20 +71,20 @@ test("challengeHudText gives the right title and ring for each type", () => {
   assert.equal(challengeHudText(w), null);
   const at = (type, f) => { const v = make(); startChallenge(v, spec(type)); f?.(v, v.challenge); return challengeHudText(v); };
   let h = at("holdZone", (v, c) => { c.progress = 3; });
-  assert.equal(h.title, CHALLENGE_DEFS.holdZone.label); assert.equal(h.goal, "STAND IN THE ZONE"); assert.equal(h.progressText, "Zone 3/6s");
-  assert.equal(h.reward, "heal"); assert.equal(h.ring, 0.5); assert.equal(h.timeLeft, 12);
+  assert.equal(h.title, CHALLENGE_DEFS.holdZone.label); assert.equal(h.goal, "STAND IN THE ZONE"); assert.equal(h.progressText, "Zone 3/7s");
+  assert.equal(h.reward, "heal"); assert.equal(h.ring, 3 / 7); assert.equal(h.timeLeft, 12);
   assert.equal(at("untouched", (v, c) => { c.progress = 4; }).ring, 0.5);
-  assert.equal(at("closeCall", (v, c) => { c.progress = 1; }).ring, 0.2);
+  assert.equal(at("closeCall", (v, c) => { c.progress = 1; }).ring, 1 / 7);
   assert.equal(at("noDash", (v, c) => { c.t = 6; }).ring, 0.5);
   assert.equal(at("noDash", (v, c) => { c.t = 6; }).timeLeft, 6);
-  h = at("vent", (v, c) => { c.t = 2; });
-  assert.equal(h.ring, 0.25); assert.equal(h.timeLeft, 6);
+  h = at("vent", (v, c) => { c.t = 2; c.inVent = 1; });
+  assert.equal(h.ring, 0.4); assert.equal(h.timeLeft, 6); assert.equal(h.progressText, "In vent 1.0/2.5s");
   h = at("elite", (v, c) => { c.t = 2; const e = v.enemies.find((q) => q.id === c.eliteId); e.hp = e.maxHp / 2; });
   assert.equal(h.ring, 0.5); assert.equal(h.timeLeft, 10);
   h = at("frenzy", (v, c) => {
     v.killLog.push(...[0, 1, 2, 3, 4].map((i) => ({ t: c.startT + i, id: i, near: 99 })), { t: c.startT + 20, id: 9, near: 99 });
   });
-  assert.equal(h.ring, 0.5); assert.equal(h.progressText, "5/10 kills");
+  assert.equal(h.ring, 5 / 12); assert.equal(h.progressText, "5/12 kills");
   h = at("hunt", (v, c) => { c.t = 3; const m = v.enemies.find((e) => e.id === c.markedId); m.hp = m.maxHp / 4; });
   assert.equal(h.ring, 0.75); assert.equal(h.timeLeft, 9);
   h = at("collector", (v, c) => { c.canisters[0].taken = true; c.progress = 1; c.fadeT = 7; });

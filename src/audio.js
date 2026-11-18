@@ -41,6 +41,13 @@ export const BOSS_TRACKS = { sentinel: "audio/boss-sentinel.m4a", hive_mother: "
 export const BOSS_FINAL_TRACK = "audio/boss-final.m4a", BOSS_ENDLESS_TRACK = "audio/boss-endless.m4a";
 const BOSS_TRACK_SET = new Set([...Object.values(BOSS_TRACKS), BOSS_FINAL_TRACK, BOSS_ENDLESS_TRACK]);
 const BOSS_MUSIC_STATES = new Set(["fight", "endless", "pick"]), DIVE_STATES = new Set(["fight", "pick", "reel", "door"]);
+// Three boss songs shared by seven bosses: the day and the strain pick one, so a fight keeps its song and tomorrow's may differ. Not a sim file: no rngFor.
+const BOSS_SONGS = Object.values(BOSS_TRACKS);
+export function bossTrackFor(key = "", strain = "") {
+  let h = 0;
+  for (const ch of `${key}:${strain}`) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return BOSS_SONGS[h % BOSS_SONGS.length];
+}
 export function musicTrack(gameState, world) {
   if (gameState === "dying" || (gameState === "result" && world?.state === "dead")) return MUSIC_DEATH;
   if (world?.state === "finalClear" && (gameState === "finalChoice" || gameState === "result")) return MUSIC_VICTORY;
@@ -50,7 +57,7 @@ export function musicTrack(gameState, world) {
   if (!boss) return DIVE_STATES.has(gameState) ? MUSIC_DIVE : MUSIC_THEME;
   if (world.endless) return BOSS_ENDLESS_TRACK;
   if (boss.boss.phaseIndex === 2) return BOSS_FINAL_TRACK;
-  return BOSS_TRACKS[boss.boss.strainId] ?? BOSS_ENDLESS_TRACK;
+  return bossTrackFor(world.day?.key, boss.boss.strainId);
 }
 
 // Reward stings: a cue with a loaded sting plays it on the effects bus and ducks the music under it; until it loads (or if it

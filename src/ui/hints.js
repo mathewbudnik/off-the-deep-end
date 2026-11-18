@@ -20,7 +20,7 @@ export const HINTS = {
   "event:closeCall": "Kill them from point-blank range",
   "event:keepAway": "Keep enemies off the drone",
   "event:elite": "Elites hit hard. Focus it down",
-  "event:vent": "The vent slows you. Swim out of it",
+  "event:vent": "The vent follows you. Stay out of it",
   // First sightings of a system (flow design §3): what it is, once, never what to pick.
   meter: "Hits fill a foe's meter. A full meter sets it off",
   "status:rupture": "Rupture: a full meter tears off a chunk of health",

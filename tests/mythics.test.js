@@ -89,7 +89,7 @@ test("pact: saves run out (one per level), then a killing blow kills", () => {
     else assert.equal(w.state, "dead", "no saves left");
   }
   assert.equal(pactLeft(w), 0);
-  assert.ok(fr.dur <= 5, "a short window, never permanent");
+  assert.ok(fr.dur <= 8, "a short window, never permanent");
 });
 
 test("pact: the frenzy adds no stats outside Fight For Your Life", () => {

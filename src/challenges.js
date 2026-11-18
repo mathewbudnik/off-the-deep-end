@@ -7,13 +7,13 @@
 // A finished event stays as a record until the tier ends. Winning pays its reward: heal +1 heart, levelUp +1 on a seeded owned augment below L3,
 // pick sets world.eventPickDue (world.js opens the "BONUS PICK" reel after the frame's tier-end check, like a pod).
 // world.events.challenge holds only the latest change { type, status: "start" | "won" | "failed", reward }; main.js drains it.
-// hunt: a marked enemy (c.markedId) spawns at the seeded edge/along (nothing drawn from spawnRng), flees, and must die within 12 s or it escapes unpaid.
-// collector: c.canisters [{x,y,taken}] are touched within 20 units; c.fadeT counts 10 s down.
+// hunt: a marked enemy (c.markedId) spawns at the seeded edge/along (nothing drawn from spawnRng), flees, and must die within HUNT_ESCAPE s or it escapes unpaid.
+// collector: c.canisters [{x,y,taken}] are touched within 20 units; c.fadeT counts CANISTER_FADE s down.
 // keepAway: world.vip drone starts at the first waypoint and swims to the subject (holding VIP_FOLLOW away); an enemy touch costs one of VIP_HP
 // hits (then VIP_SAFE s of grace) and knocks the enemy clear; losing the last hit fails; surviving VIP_HOLD s wins.
-// elite: one runner or swarmer (c.eliteId) with elite: true, hp x4, radius x1.4, damage x1.5 spawns at the seeded edge/along; killing it within 12 s wins.
+// elite: one runner or swarmer (c.eliteId) with elite: true, hp x hpMult, radius x1.4, damage x1.5 spawns at the seeded edge/along; killing it within 12 s wins.
 // vent: c.vent {x,y,r,dir} placed from rngFor(seedKey, "vent"+tier) inside the view-sized box around the player at start; for 8 s world.js slows (x0.6) and pushes (40 u/s)
-//   the player inside it. It never damages and always wins at 8 s (reward heal).
+//   the player inside it. It drifts after the player (chase u/s); c.inVent seconds inside reaching limit fails it, else it wins at 8 s (reward heal). It never damages.
 // finish removes the marked enemy, canisters and drone, and a failed elite (the vent zone just stops mattering).
 import { rngFor } from "./rng.js";
 import { BUILD_END, FINAL_TIER, OPEN_SECONDS, isBossTier } from "./waves.js";
@@ -23,16 +23,16 @@ import * as M from "./dmath.js";
 export const CHALLENGE_TYPES = ["holdZone", "noDash", "untouched", "hunt", "frenzy", "collector", "closeCall", "keepAway", "elite", "vent"];
 // Labels are caps of at most 3 words; goal is the event card's and tracker's line (caps, 5 words or fewer).
 export const CHALLENGE_DEFS = {
-  holdZone: { label: "HOLD ZONE", goal: "STAND IN THE ZONE", r: 45, hold: 6 },
+  holdZone: { label: "HOLD ZONE", goal: "STAND IN THE ZONE", r: 45, hold: 7 },
   noDash: { label: "NO DASH", goal: "DON'T DASH" },
   untouched: { label: "UNTOUCHED", goal: "DON'T GET HIT", hold: 8 },
   hunt: { label: "HUNT IT", goal: "KILL THE MARKED ONE" },
-  frenzy: { label: "FRENZY", goal: "KILL 10 FAST", kills: 10, span: 6 },
+  frenzy: { label: "FRENZY", goal: "KILL 12 FAST", kills: 12, span: 6 },
   collector: { label: "GRAB ALL", goal: "GRAB ALL CANISTERS" },
-  closeCall: { label: "CLOSE CALL", goal: "KILL 5 UP CLOSE", kills: 5, near: 50 },
+  closeCall: { label: "CLOSE CALL", goal: "KILL 7 UP CLOSE", kills: 7, near: 50 },
   keepAway: { label: "GUARD DRONE", goal: "GUARD THE DRONE" },
-  elite: { label: "ELITE!", goal: "KILL THE ELITE", hpMult: 4, radiusMult: 1.4, dmgMult: 1.5 },
-  vent: { label: "VENT!", goal: "SURVIVE THE VENT", r: 55, slow: 0.6, push: 40 },
+  elite: { label: "ELITE!", goal: "KILL THE ELITE", hpMult: 9, radiusMult: 1.4, dmgMult: 1.5 },
+  vent: { label: "VENT!", goal: "STAY OUT OF THE VENT", r: 55, slow: 0.6, push: 40, chase: 34, limit: 2.5 },
 };
 export const EVENT_MAX = { holdZone: 12, noDash: 12, untouched: 12, hunt: 12, frenzy: 12, collector: 12, closeCall: 12, keepAway: 10, elite: 12, vent: 8 };
 export const EVENT_GAP = 5; // seconds of nothing between two events
@@ -91,7 +91,7 @@ function push(world, type, status, reward) {
   world.events.challenge = { type, status, reward };
 }
 
-export const HUNT_ESCAPE = 12, VIP_SPEED = 80, VIP_HOLD = 8, VIP_HP = 3, VIP_SAFE = 0.6, VIP_FOLLOW = 30, VIP_KNOCK = 24, CANISTER_REACH = 20, CANISTER_FADE = 14, NO_DASH_HOLD = 12, VENT_HOLD = 8;
+export const HUNT_ESCAPE = 7, VIP_SPEED = 80, VIP_HOLD = 8, VIP_HP = 5, VIP_SAFE = 1, VIP_FOLLOW = 30, VIP_KNOCK = 24, CANISTER_REACH = 20, CANISTER_FADE = 10, NO_DASH_HOLD = 12, VENT_HOLD = 8;
 
 // Makes room for a challenge enemy on a full field by replacing the oldest plain grunt.
 function makeRoom(world) {
@@ -128,7 +128,7 @@ export function startChallenge(world, spec) {
     e.elite = true; e.hp *= d.hpMult; e.maxHp *= d.hpMult; e.radius *= d.radiusMult; e.dmg *= d.dmgMult;
     c.eliteId = e.id;
   } else if (spec.type === "vent") {
-    c.vent = placeVent(world, spec.tier);
+    c.vent = placeVent(world, spec.tier); c.inVent = 0;
   } else if (spec.type === "collector") {
     c.canisters = spec.canisters.map((q) => ({ x: q.x, y: q.y, taken: false }));
     c.fadeT = CANISTER_FADE;
@@ -216,8 +216,12 @@ export function tickChallenge(world, dt) {
   } else if (c.type === "elite") {
     if (mine.some((k) => k.id === c.eliteId)) finish(world, "won");
   } else if (c.type === "vent") {
+    const v = c.vent, d = M.hypot(p.x - v.x, p.y - v.y), step = Math.min(def.chase * dt, d);
+    if (d > 0) { v.x += ((p.x - v.x) / d) * step; v.y += ((p.y - v.y) / d) * step; }
+    if (d <= v.r) c.inVent += dt;
     c.progress = c.t;
-    if (c.t >= VENT_HOLD) finish(world, "won");
+    if (c.inVent >= def.limit) finish(world, "failed");
+    else if (c.t >= VENT_HOLD) finish(world, "won");
   }
   if (c.status === "active" && c.t >= EVENT_MAX[c.type]) finish(world, "failed");
 }

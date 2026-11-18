@@ -257,7 +257,7 @@ pairs.sort((x, y) => clearRate(y.runs) - clearRate(x.runs) || mean(y.runs.map((r
 
 log("reaction pairs...");
 const reacts = REACTIONS.map((r) => ({
-  r, runs: range(CFG.days).map((d) => run(keyOf(d), "synergy", 1, { owned: new Map(r.needs.map((id) => [id, 1])), label: "reaction:" + r.id })),
+  r, runs: range(CFG.days).map((d) => run(keyOf(d), "synergy", 1, { owned: new Map(r.needs.map((id) => [id, r.minLevel ?? 1])), label: "reaction:" + r.id })),
 }));
 
 log("forced events...");
@@ -335,7 +335,7 @@ P(table(["pair", "clear", "mean floor", "deaths F1-F6", "reaction fired", "react
   pairs.map((p) => [`${name(p.a)} + ${name(p.b)}`, pc(clearRate(p.runs)), f2(mean(p.runs.map((r) => r.tierReached))), deathsByFloor(p.runs).join("/"),
     [...new Set(p.runs.flatMap((r) => r.reactionsSeen))].join(", ") || "–", shareCells(p.runs)[3]])), "");
 
-P("## Reaction pairs (both parts forced at L1)", "", `Synergy bot, ${CFG.days} days x seed 1. "Own dmg" is this reaction's share of all damage in those runs.`, "");
+P("## Reaction pairs (both parts forced at the lowest level that wakes the reaction)", "", `Synergy bot, ${CFG.days} days x seed 1. "Own dmg" is this reaction's share of all damage in those runs.`, "");
 P(table(["reaction", "needs", "trigger", "runs fired", "own dmg", "clear", "mean floor"],
   reacts.map(({ r, runs }) => {
     const own = sum(runs.map((x) => x.reactionDmg[r.id] || 0)), tot = sum(runs.map((x) => sum(Object.values(x.dmg)))) || 1;

@@ -1,4 +1,4 @@
-import { getAugment, levelFactor, baseStats, buildStats, hookAt, statsAt, factorFor } from "../augments.js";
+import { getAugment, levelFactor, baseStats, buildStats, hookAt, statsAt, factorFor, MYTHIC_SURGE } from "../augments.js";
 import { WEAPONS, WEAPON_NAMES } from "../shots.js";
 import { healGap, CHAIN_RANGE, TRAIL_RADIUS, SPREAD_RANGE, AOE_HOOK, CHAIN_PROC, BLACK_HOLE_CAP, LAYER_CURVE, ELEMENT_STATUS, RUSH_WINDOW, RUSH_RAMP, QUAKE_PASS, GILD_SHARD_RANGE } from "../combat.js";
 import { SHIELD_REGROW, RECALL_TIME, RIFT_REACH, GUNBOT_RANGE } from "../world.js";
@@ -192,8 +192,8 @@ export const AUGMENT_COPY = {
     flavor: "The tally sheet has been requisitioned by pathology.",
   },
   "shadow-legion": {
-    headline: "Dash To Leave Three Clones",
-    flavor: "Three additional signatures appeared on the attendance sheet.",
+    headline: "Dash To Leave Five Clones",
+    flavor: "Five additional signatures appeared on the attendance sheet.",
   },
   "rewind-rift": {
     headline: "Dash Back To Rewind",
@@ -408,6 +408,7 @@ export function statLines(id, level = 1, { layers = true, gun = null, owned } = 
   if (a.requires) out.push(`Offered once you own ${a.requires.map((r) => getAugment(r).name).join(" or ")}`);
   const el = AUGMENT_ELEMENT_MAP[id], layer = layers && el && el !== ELEMENTS.KINETIC && strongLayer(el);
   if (el && ELEMENT_MARK[el]) out.push(ELEMENT_MARK[el]());
+  if (getAugment(id)?.tier === "mythic") out.push(`+${Math.round(MYTHIC_SURGE * 100)}% damage per tier survived`);
   if (layer) out.push(`${cap(layer)} x${LAYER_CURVE[1]}→x${LAYER_CURVE.at(-1)} at 1→${LAYER_CURVE.length - 1} ${cap(el)}`); // the commitment curve: more items of this element, more damage to that layer
   return out;
 }

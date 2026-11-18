@@ -1481,3 +1481,14 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
   - Visual showcase generated at `tools/build_rules_art_showcase.py` -> `daily_rules_showcase.png`.
 - **Git:** untouched per ground rules (Claude commits).
 
+## 2026-11-17 · Mythics broken on purpose, events, reactions, endless, boss music
+
+- **Mathew's call:** mythics should feel broken and carry deep endless runs; the endless time limit is soft. Provisional, waits on his phone playtest.
+- **Mythics (`src/augments.js`):** each held mythic adds +10% damage per tier survived (`MYTHIC_SURGE`). Echo re-hits at 200%. Black Hole: 80% of kills, 40 dps, +40% damage, 4 holes at once. Midas: +50% damage, gilds 6, x3 taken, 8 shards at 250%. Shadow Legion: 5 clones, 9 s, full fire rate, 150% damage. Bloodrush: 600/1000/1500% cuts, chains 6/9/12. Meat Pact: +3 hearts, 8 s frenzy, +400% damage, +100% fire rate.
+- **Reactions:** PINBALL APOCALYPSE, PERFECT STORM and ECLIPSE wake at level 2 of both cards (was 3, which 4 of 94 bot runs holding a pair reached). The report now forces each pair at its waking level.
+- **Events (`src/challenges.js`):** hold 7 s, frenzy 12 kills, close call 7, elite x9 health, hunt 7 s, canisters 10 s, drone 5 hits with 1 s grace. The vent now follows the diver and fails after 2.5 s inside. Forced bot win rates are 68-88%; No Dash stays 100% because the bot simply never dashes, so it needs a human read.
+- **Endless (`src/world.js`):** boss health 3x with a root of the pressure for 900 s, then doubling every 30 s. No god-mode stall over 90 s in the quick report. `src/score.js` pays 4000 per endless floor and 10000 per endless boss.
+- **Bounds Mathew moved:** the endless limit is 1800 s (was 900), and the 42-level build bound now covers the daily only.
+- **Also:** every boss draws one of the three boss songs by day and strain (`audio.js` `bossTrackFor`); the share card prints daily-lab.pages.dev.
+- **Board Worker needs a redeploy** with the new SIM_VERSION, plus `server/migrations/2026-11-16-score.sql`.
+

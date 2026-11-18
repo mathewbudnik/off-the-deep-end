@@ -55,11 +55,11 @@ export const REACTIONS = [
   // ---- prismatics ----
   R("kaleidoscope", "KALEIDOSCOPE", "frostbite-fang", "boing-bullets", // R1: Prism Splitter retired; its cryo element carries on
     { on: "onHit", effect: "burst", n: 10, dmgMult: 2, chance: 0.2, colour: "#ff9fb2" }),
-  // R1: the big reaction of a pair takes over from its small one once both cards are level 3 (the cards themselves merged the same way).
+  // The big reaction of a pair takes over from its small one once both cards are level 2 (level 3 until 2026-11-17: 4 of 94 bot runs holding a pair ever got there).
   { ...R("pinball-apocalypse", "PINBALL APOCALYPSE", "boing-bullets", "pocket-boom",
-    { on: "onKill", effect: "nova", radius: 160, dmgMult: 6, chance: 0.4, colour: "#ff5a1f" }), minLevel: 3, supersedes: "pinball-blast" },
+    { on: "onKill", effect: "nova", radius: 160, dmgMult: 6, chance: 0.4, colour: "#ff5a1f" }), minLevel: 2, supersedes: "pinball-blast" },
   { ...R("perfect-storm", "PERFECT STORM", "lucky-tooth", "needle-nose",
-    { on: "onHit", effect: "beam", length: 420, dmgMult: 6, chance: 0.15, colour: "#ffe9b8" }), minLevel: 3, supersedes: "dead-eye" },
+    { on: "onHit", effect: "beam", length: 420, dmgMult: 6, chance: 0.15, colour: "#ffe9b8" }), minLevel: 2, supersedes: "dead-eye" },
   R("last-stand", "LAST STAND", "last-gasp-glory", "rewind-rift", // R1: rehomed off Quake Boots (max 3 per card)
     { on: "onDash", effect: "nova", radius: 180, dmgMult: 7, colour: "#ff2d2d" }),
 
@@ -69,7 +69,7 @@ export const REACTIONS = [
   R("event-horizon", "EVENT HORIZON", "black-hole-burps", "bloodrush", // R1: rehomed off Pocket Boom (max 3 per card)
     { on: "onKill", effect: "singularity", radius: 110, dur: 3, dps: 45, chance: 0.2, colour: "#a855f7" }),
   { ...R("eclipse", "ECLIPSE", "shadow-legion", "quake-boots",
-    { on: "onDash", effect: "nova", radius: 220, dmgMult: 9, colour: "#b983ff" }), minLevel: 3, supersedes: "phantom-quake" },
+    { on: "onDash", effect: "nova", radius: 220, dmgMult: 9, colour: "#b983ff" }), minLevel: 2, supersedes: "phantom-quake" },
   R("golden-age", "GOLDEN AGE", "midas-apocalypse", "rage-juice",
     { on: "onKill", effect: "nova", radius: 130, dmgMult: 6, chance: 0.35, colour: "#ffc233" }),
   R("blood-opera", "BLOOD OPERA", "fountain-fangs", "immortal-meat-pact",

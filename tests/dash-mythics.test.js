@@ -36,8 +36,8 @@ test("bloodrush: a dash kill refreshes the dash; a dash with no kill doesn't", (
   assert.ok(w.dashT > 0, "no kill, no refresh");
 });
 
-test("bloodrush: at most `chain` refreshes in a row (4/6/8 by level), then the normal cooldown", () => {
-  assert.deepEqual([1, 2, 3].map((l) => hookAt(RUSH, l).chain), [4, 6, 8]); // item pass I3 (was 5 at every level)
+test("bloodrush: at most `chain` refreshes in a row (6/9/12 by level), then the normal cooldown", () => {
+  assert.deepEqual([1, 2, 3].map((l) => hookAt(RUSH, l).chain), [6, 9, 12]); // item pass I3 (was 5 at every level)
   const w = quiet(new Map([["bloodrush", 3]]));
   const chain = hookAt(RUSH, 3).chain;
   for (let i = 0; i < chain + 1; i++) { victim(w); dash(w); }
