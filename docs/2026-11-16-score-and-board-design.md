@@ -93,10 +93,16 @@ Mathew's bar (2026-11-16): depth drives the score. A low-damage build that stall
 - **Every level gets something.** Casual runs earn more of their score from progress and mastery, so a player who dives carefully still climbs. The chain is where aces pull away.
 - **Watch:** endless is about 5× the boss band. That's depth, which is the point, but if endless runs crowd the top of the board, cut `endlessFloor` before touching anything else.
 
-**On screen in the fight:**
-- the chain gauge (art), with the stage stamped beside it when you climb;
-- `+points` floating off big kills (code type);
-- a break animation and sound when the stage falls.
+**On screen in the fight** (built 2026-11-16 with a code-drawn vial; review view `chain-hud`):
+- In the left column under the event tracker:
+  - the chain vial, filling toward the next stage;
+  - the run's score;
+  - the stage ("x2.5") in a warm colour that brightens stage by stage;
+  - the chain timer draining under them.
+- Placement: arcade games keep the score and its multiplier in a fixed corner (Geometry Wars, Devil May Cry's rank). The top right is taken by the buttons and the boss bar.
+- A stage up pops the stage, rings a ping a step higher per stage, and buzzes once.
+- A hit that breaks stages shakes the vial, flashes it red, cracks and buzzes. A quiet timer drop makes no sound.
+- Kills worth 30 points or more float `+points` in the stage's colour. That's a special at x2 or a swarmer at x3, which keeps the swarm readable. The damage-numbers setting and reduce effects hide them.
 
 ### 3.2 The tally (end of run, Balatro's layers)
 
@@ -107,12 +113,40 @@ The autopsy gets a ledger, in this order:
 
 Each line ticks with a rising tally sound, and the shake grows with the total. A new personal best sets the total "burning", the lab's version of Balatro's flame, and stamps NEW BEST.
 
+**Built 2026-11-16 (provisional)** in `src/ui/tally.js`, as one step of the autopsy's existing reveal (no new screen). Review views: `tally-death` and `tally-best`.
+- **Lines**, at most six for the ledger's six ruled rows. An empty mastery line is left off, and the lines add up to the total (tested).
+  - DEPTH: depths survived, layers broken, contained.
+  - ENDLESS: floors and bosses.
+  - KILLS: the count and the best multiplier.
+  - CLEAN FLOORS, EVENTS WON, BOSS SPEED.
+- **Total:** eight nixie tubes on the ledger's rail, right-aligned, with unlit tubes as padding. Past eight digits the commas go.
+- **The roll:** the total rolls up after the lines tick in. The paper then shakes by about log10(total) − 2 px (1 to 5), and the phone buzzes.
+- **Best:**
+  - Each history record now keeps `score` and `bestChain`.
+  - A new best stamps NEW BEST, plays the stamp sound, and burns: blue fire ignites, then loops behind the tubes.
+  - With nothing on file the paper says FIRST SCORE ON FILE. Otherwise it shows the personal best, or OLD BEST under a new one.
+- **Reduced motion and tap-to-skip** land the finished ledger at once.
+
 ### 3.3 The board (S3, S4)
 
 - **Ranking:** TODAY ranks by score. Depth and time still show on each row.
   - Decided by Mathew (2026-11-16): rank by score. Depth still drives the score (§3.1).
 - **Your percentile:** "you beat 72% of divers today", over a small histogram of today's scores with your bar lit.
 - **Rival line:** "Kelp_Queen is 340 ahead". It names the player just above you, or the friend just above you once you have a lab.
+- **Built (S3, 2026-11-16, provisional):**
+  - **Server.** `runs.score` (migration `server/migrations/2026-11-16-score.sql`). Checkpoints send the score so far (`breakdown(world).total`), and the finish sends `result.score.total`. The board, rank, player, all-time and admin views order by score, then tier, killed and tiebreak. A run from before the score (NULL) sorts under every scored run.
+  - **Replay recompute.** `tools/verify-board.mjs` replays each top run and checks its score exactly: a finished run's `result.score.total`, or `breakdown(world).total` at an abandoned run's last chunk. A forged score is a mismatch ("score X != Y") and goes to review. Sims from before `score.js`, and runs stored without a score, skip the check.
+  - **Rank.** `/days/:day/rank` takes an optional `score`, and also answers `histogram` (12 bins from 0 to the day's best, with your bin) and `rival` (the lowest run still above you, with the gap).
+  - **Rows.** Riveted plates (A5 `row.png`; yours is `row_you.png`). The placing sits in the socket, with gold, silver and copper tags for the top three. Then the suit, name and title, and the score over its depth and time.
+  - **Debrief.** Under the placing, a small CRT shows today's histogram with your band in amber under YOU (Opus Magnum's histograms). A paper tag names your rival: "Kelp_Queen is 340 ahead", "X is just ahead" on a tied score, or "top of the board".
+  - These are the existing debrief rank slot and board list. No new screen.
+  - Review views: `board`, `result-score-rank`.
+  - The friend-just-above rival waits for labs to carry a score.
+- **Built (S4, 2026-11-16, provisional):**
+  - **Run file.** A row with a run (`runId` now on every daily row) opens a specimen file over the board (A6 `run_file.png`; no new screen). It shows name, title and suit, the build at its levels, and the route: doors as chips, doses in red at the reel they were paid. Then the ledger (the S2 tally's lines) and score, best chain, kills, the killer, and WATCH. The client fetches the replay and replays it headless on this build (`readRunFile`), which reads the route, ledger and killer. A run from an older build shows only its row's numbers. Today's runs stay sealed until your own dive is filed (Wordle; the watch rule already does this). Spelunky 2's daily and Trackmania's ghosts both open the run behind a row.
+  - **Stat tabs.** Filing tabs over TODAY's list (`stat_tab.png`, `stat_tab_on.png`): SCORE, CHAIN, KILLS, CLEAR (fastest boss kill), DEEP (the old depth order). `/days/:day/board?by=` orders by the stat, and ties share a place. Each row's big number becomes the stat, with its score under it. Your row pins only when it is in that list. Spelunky 2 and Trackmania keep one board per stat. Kills and best chain are stored at checkpoint and finish (`runs.best_chain`, in the S3 migration file), and the verifier replays them too.
+  - **Records on MINE.** A best for each stat tab, the last 14 days' scores as bars on the histogram CRT, and lifetime totals (dives, kills, contained) from the history, which is never trimmed. Each dive's line carries its score. Hades' and Spelunky's journals keep the same per-stat bests.
+  - Review views: `run-file`, `board-stats`, `board-mine`.
 - **Tap a row to open their run file:**
   - build (item icons at their levels);
   - doors taken and doses paid;
@@ -135,17 +169,43 @@ One run-wide rule a day, shown on the briefing (Slay the Spire's daily modifiers
 
 Featured items name the day; the rule makes it play differently. This one is a design of its own, and it goes in a separate doc.
 
+**Written 2026-11-16 (draft, provisional): `docs/2026-11-16-daily-rule-design.md`.**
+- It specifies one rule a day from a first pool of ten, each a single existing sim lever: VOLATILE, SWARM, HEAVY, DRY, OVERCLOCK, THIN AIR, CONTAMINATED, LONG CHAIN, FRAGILE CHAIN, NO REROLLS.
+- Clash and no-repeat filters, plus a quiet day once a week.
+- The rule is shown on the briefing, the board title and the ledger header. There's no HUD element and no new screen.
+- Per-rule balance gates.
+- Build slices R1–R4 and rule-stamp art (A8).
+
+### 3.5 The boss strip (built 2026-11-16, provisional)
+
+Mathew (2026-11-16): the boss bar and the discovered-layer tiles ran opposite ways, both felt thin, and the UI mustn't fill up with more panels.
+
+- **One row, not two.** The three layer frames sit in the HUD's top right.
+  - On depths 1–5 they're the intel tiles.
+  - When the boss arrives, the same frames fill with its health. What you learned is what you now break.
+- **One direction.** The first layer is the rightmost frame, and the strip empties right to left, like any health bar.
+- **Reads you can see.**
+  - A strong read glows the layer's colour.
+  - A resisted read hatches grey over the frame, before the boss and during it.
+- **Live.**
+  - The damage ghost trails red behind the active fill.
+  - A glint sweeps the active fill, and its border pulses.
+  - A broken layer shows a crack, and its frame flashes white on the break beat.
+- It also frees the row under the strip, where the old bar ran into the chain readout.
+- Hollow Knight and Hades keep a single boss bar; Monster Hunter puts weak-point icons on the monster's readout rather than in a second panel.
+- Art: brief A7. Review view: `boss-strip`.
+
 ## 4. Build slices
 
 Each slice lands with tests, `verify_build`, a review view and a phone target. It's done only once its art is approved (§2).
 
 | Slice | What | Art it waits on (see the brief) |
 | --- | --- | --- |
-| S1 Chain and score | sim, `result.score`, the HUD gauge, points floating off kills, stage-up and break sounds | A1 chain gauge, A2 nixie digits |
-| S2 Tally | the autopsy ledger, count-up, shake, burn on a new best | A2, A3 ledger plate, A4 burn |
-| S3 Board, part 1 | score on the server (migration, replay recompute), percentile and histogram, the rival line | A5 board row and frames |
-| S4 Board, part 2 | the run file from a row, the stat tabs, records on MINE | A5, A6 run-file card |
-| S5 Daily rule | its own design doc first | per rule |
+| S1 Chain and score | sim, `result.score`, the HUD gauge, points floating off kills, stage-up and break sounds. **Code built 2026-11-16; open until A1 is drawn and approved.** | A1 chain gauge |
+| S2 Tally | the autopsy ledger, count-up, shake, burn on a new best. **Built 2026-11-16 with Gemini's A2–A4 wired; waits on Mathew's eye.** | A2, A3 ledger plate, A4 burn |
+| S3 Board, part 1 | score on the server (migration, replay recompute), percentile and histogram, the rival line. **Built 2026-11-16 with Gemini's A5 wired; waits on Mathew's eye, a Worker deploy and the migration.** | A5 board row and frames |
+| S4 Board, part 2 | the run file from a row, the stat tabs, records on MINE. **Built 2026-11-16 with Gemini's A6 and stat tabs wired; waits on Mathew's eye and the same deploy as S3.** | A5, A6 run-file card |
+| S5 Daily rule | its own design doc first. **Doc written 2026-11-16 (`docs/2026-11-16-daily-rule-design.md`); its build slices R1–R4 follow from it.** | A8 rule stamps (for R2) |
 
 The code can land ahead of its art behind the art hooks (`assets/manifest.json`), drawn by the code placeholder. The slice stays open until the art is approved.
 

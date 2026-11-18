@@ -79,9 +79,9 @@ test("the board lands on your row when it is in the list, and pins it when it is
   const flash = all(root).filter((e) => e.className.includes("bd-flash"));
   assert.equal(flash.length, 1);
   assert.ok(flash[0].scrolled, "scrolled to your row");
-  assert.ok(!all(root).some((e) => e.className === "bd-row mine"), "not pinned twice");
+  assert.ok(!all(root).some((e) => e.className === "bd-row bd-plate mine"), "not pinned twice");
   v.set({ rows: [row(1, "Ace", 6)], mine: row(412, "Mat", 4) });
-  assert.ok(all(root).some((e) => e.className === "bd-row mine"), "pinned under the list");
+  assert.ok(all(root).some((e) => e.className === "bd-row bd-plate mine"), "pinned under the list");
   all(root).find((e) => e.text === "My records").listeners.click();
   assert.equal(records, 1);
 });

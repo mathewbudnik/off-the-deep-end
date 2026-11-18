@@ -62,11 +62,11 @@ test("the boss puzzle is solvable in greyscale for every strain: HUD symbol -> i
     draw(ctx, w, computeView(750, 1280));
     const texts = seen.map((s) => s.text);
     for (const layer of layers) {
-      // 1. the HUD: the layer's tile names it with a symbol, and the boss bar shows the symbol alone
+      // 1. the HUD: the boss strip's frame for the layer (intel tile and health bar in one, 2026-11-16) names it with its symbol
       const tile = texts.find((t) => t.endsWith(layer.toUpperCase()) && t.length > layer.length);
-      assert.ok(tile, `${strain}: a HUD tile names ${layer} with a symbol`);
+      assert.ok(tile, `${strain}: the boss strip names ${layer} with a symbol`);
       const glyph = tile.slice(0, tile.length - layer.length).trim();
-      assert.ok(texts.includes(glyph), `${strain}: the boss bar shows ${layer}'s symbol ${glyph}`);
+      assert.ok(glyph.length > 0, `${strain}: ${layer}'s frame wears its symbol`);
       // 2. the item file: exactly one element chip carries that symbol
       const chips = COLOURED.filter((el) => elementChip(el).startsWith(glyph + " "));
       assert.equal(chips.length, 1, `${strain}/${layer}: one item chip wears ${glyph}`);

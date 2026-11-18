@@ -13,6 +13,9 @@
 // (tier, killed, tiebreak); an abandoned run (no finish) when rankOf of the replayed world (tier, killed = a clearTime is set, runTime,
 // clearTime) equals the stored rank and its runTime the stored time alive. Floats match within 1e-9. Anything else, a chunk that does not
 // decode or a replay that throws included, is a mismatch with a short detail.
+// The score (score design S3): a run with a stored score must replay to it exactly: the finished result's score.total, or
+// breakdown(world).total for an abandoned run. A sim from before the score (no src/score.js) or a run stored without one skips the check.
+// The stat tabs' kills and best chain (S4) are checked the same way where they are stored: stats.kills / world.kills, score.bestChain.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -24,8 +27,8 @@ const close = (a, b) => typeof a === "number" && typeof b === "number" && Math.a
 
 async function simModules(root) {
   const load = (f) => import(pathToFileURL(resolve(root, "src", f)).href);
-  const [runlog, rank] = await Promise.all([load("runlog.js"), load("rank.js")]);
-  return { decodeLog: runlog.decodeLog, replayLog: runlog.replayLog, rankOf: rank.rankOf, rankOfResult: rank.rankOfResult };
+  const [runlog, rank, score] = await Promise.all([load("runlog.js"), load("rank.js"), load("score.js").catch(() => null)]);
+  return { decodeLog: runlog.decodeLog, replayLog: runlog.replayLog, rankOf: rank.rankOf, rankOfResult: rank.rankOfResult, breakdown: score?.breakdown ?? null };
 }
 
 // null when the run's log replays to its stored rank, else a short reason.
@@ -40,17 +43,23 @@ function mismatch(day, run, sim) {
   let out;
   try { out = sim.replayLog(log); } catch (e) { return `replay threw: ${String(e && e.message).slice(0, 80)}`; }
   const want = [run.tier, run.killed, run.tiebreak];
+  const checkScore = Number.isInteger(run.score) && !!sim.breakdown;
+  const off = (name, want, got) => (Number.isInteger(want) && got !== want ? `${name} ${got} != ${want}` : null);
+  const scoreOff = (got) => (checkScore && got !== run.score ? `score ${got} != ${run.score}` : null);
+  const statsOff = (kills, chain) => off("kills", run.kills, kills) ?? (sim.breakdown ? off("chain", run.bestChain, chain) : null);
   const sameRank = (got) => got[0] === want[0] && got[1] === want[1] && close(got[2], want[2]);
   if (run.finished) {
     if (!out.result) return "replay did not finish";
     const got = sim.rankOfResult(out.result);
-    return sameRank(got) ? null : `rank ${got.join(",")} != ${want.join(",")}`;
+    if (!sameRank(got)) return `rank ${got.join(",")} != ${want.join(",")}`;
+    return scoreOff(out.result.score?.total ?? null) ?? statsOff(out.result.stats?.kills, out.result.score?.bestChain);
   }
   const w = out.game.world;
   if (!w) return "replay never released";
   const got = sim.rankOf({ tier: w.tier, killed: w.clearTime != null, timeAlive: w.runTime, clearTime: w.clearTime });
   if (!sameRank(got)) return `rank ${got.join(",")} != ${want.join(",")}`;
-  return close(w.runTime, run.timeAlive) ? null : `time ${w.runTime} != ${run.timeAlive}`;
+  if (!close(w.runTime, run.timeAlive)) return `time ${w.runTime} != ${run.timeAlive}`;
+  return (checkScore ? scoreOff(sim.breakdown(w).total) : null) ?? statsOff(w.kills, w.score?.bestChain);
 }
 
 export async function verifyDay(day, { api, checkoutSim }) {

@@ -64,6 +64,8 @@ async function boot(t, sim = false) {
       export const playDash = () => {};
       export const playRushCut = () => {};
       export const playLayerBreak = () => {};
+      export const playChainUp = () => {};
+      export const playChainBreak = () => {};
       export const playPodWarn = () => {};
       export const playPodLand = () => {};
       export const playGrateThud = () => {};

@@ -49,7 +49,7 @@ test("ranked run: one checkpoint per floor change, from a step or an action, eac
   game.step(0.25, { mx: 1, my: 0, dash: false });
   const cps = client.calls.checkpoint;
   assert.deepEqual(cps.map((c) => [c.runId, c.cp.seq, c.cp.tier]), [["run1", 0, 1], ["run1", 1, 2], ["run1", 2, 3]]);
-  assert.deepEqual(cps[1].cp, { seq: 1, tier: 2, killed: false, timeAlive: 0.75, clearTime: null, build: { spark: 2 } });
+  assert.deepEqual(cps[1].cp, { seq: 1, tier: 2, killed: false, timeAlive: 0.75, clearTime: null, build: { spark: 2 }, score: 0, kills: 0, bestChain: 0 }, "the score, kills and best chain so far rides along (score S3; 0 for a world with no score)");
   const chunks = cps.map((c) => unchunk(c.chunk));
   assert.deepEqual(chunks.map((l) => l.entries.length), [1, 4, 2], "release | 3 steps + takeReel | 2 steps");
   assert.equal(chunks[0].key, game.key);

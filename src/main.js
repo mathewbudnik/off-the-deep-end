@@ -18,6 +18,7 @@ import { FINAL_TIER } from "./waves.js";
 import { createInput } from "./input.js";
 import { computeView, draw, drawStick, entranceCam, heartsRow, setVariantShown } from "./render/draw.js";
 import { NumberPool, showNumber } from "./render/numbers.js";
+import { chainFeel } from "./render/chain.js";
 import { createPerf, perfFrame, perfStats } from "./render/perf.js";
 import { REACTIONS } from "./reactions.js";
 import { disclosure } from "./disclosure.js";
@@ -67,12 +68,13 @@ import { canvasRatio, createCamera, updateCamera, worldToScreen } from "./render
 import { podPos } from "./pods.js";
 import { boltWindow } from "./shots.js";
 import { hash, mulberry } from "./rng.js";
+import { readRunFile, showRunFile } from "./ui/runfile.js";
 import { createReplayer, loadReplay, pack, unpack, watchable, LAST_LOG_KEY, PENDING_WATCH_KEY } from "./replay.js";
 import { endModel, pickCard, showPickCard, showWatchBar, showWatchEnd, showWatchNote } from "./ui/watch.js";
 import { bestMoment, clipLines, momentLabel } from "./clip.js";
 import { clipMime, showClipBadge, showClipReady, startClipRecorder } from "./ui/clip.js";
 import { freezeForFrame, shakeFor, critShakeFor, shakeOffset, podFeel, shotKickFor } from "./render/feel.js";
-import { createMusic, musicTrack, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playRushCut, playLayerBreak, playPodWarn, playPodLand, playGrateThud, playGrateBurst, playShoot, playPropBreak, playWord, soundCues, playCue, playUi } from "./audio.js";
+import { createMusic, musicTrack, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playRushCut, playLayerBreak, playChainUp, playChainBreak, playPodWarn, playPodLand, playGrateThud, playGrateBurst, playShoot, playPropBreak, playWord, soundCues, playCue, playUi } from "./audio.js";
 
 const params = new URLSearchParams(location.search);
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -572,7 +574,7 @@ function showReport() {
   const p = lab.getProfile();
   if (practice || boardPractice) return showResult(ui, game.result, { subject: p.subject, signature: p.signature, transmit: false, onBack: toLab, onPractice: retryToday ? toRetry : practice ? toPractice : null });
   return showResult(ui, game.result, { subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, metBoss: metBoss(), anomaly: reveal().anomaly, reactions: reveal().reactions, share: transmit, onReset, onBack: goHome,
-    streakDays: streak(storage.history(), key), career: award, onBoard: client ? openBoardPage : null, onPractice: toRetry, ...watchProps(), postmortem: postmortem(), ...rankProps() });
+    streakDays: streak(storage.history(), key), history: storage.history(), buzz: doseBuzz, career: award, onBoard: client ? openBoardPage : null, onPractice: toRetry, ...watchProps(), postmortem: postmortem(), ...rankProps() });
 }
 
 let build = null;
@@ -682,19 +684,35 @@ function openClaim(done) {
 function openBoardPage() { labView = "board"; sync(); }
 // TODAY is the day's board; ALL TIME is each player's best (docs/2026-11-10-board-views-design.md); MINE is this device's history.
 function openBoard() {
-  const rowsFor = (tab) => (tab === "today" ? client.board(key, 50) : client.allTime(50));
+  const rowsFor = (tab, by) => (tab === "today" ? client.board(key, 50, by) : client.allTime(50));
   const rowOf = (name, tab) => (tab === "today" ? client.player(name, key) : client.best(name));
   const view = showBoard(ui, { rows: null, history: lab.history(), onBack: () => { labView = "home"; sync(); }, onStats: () => { labView = "stats"; sync(); },
-    onTab: (tab) => load(tab), onSearch: (q) => client.search(q), onPlayer: rowOf, labs: labHandlers() });
+    onTab: (tab, by) => load(tab, by), onSearch: (q) => client.search(q), onPlayer: rowOf, onRow: openRunFile, labs: labHandlers() });
   const me = client.account()?.username;
-  function load(tab) {
-    rowsFor(tab).then(async (rows) => {
-      const mine = me ? rows?.find((r) => r.username === me) ?? await rowOf(me, tab) : null;
-      if (view.tab() === tab) view.set({ rows, mine, failed: !rows });
-    }).catch(() => { if (view.tab() === tab) view.set({ rows: null, failed: true }); });
+  // A stat tab (S4) pins your row only when it is in that list: your score's place is not your place on the stat.
+  function load(tab, by = "score") {
+    const now = () => view.tab() === tab && (tab !== "today" || view.by() === by);
+    rowsFor(tab, by).then(async (rows) => {
+      const mine = me ? rows?.find((r) => r.username === me) ?? (by === "score" ? await rowOf(me, tab) : null) : null;
+      if (now()) view.set({ rows, mine, failed: !rows });
+    }).catch(() => { if (now()) view.set({ rows: null, failed: true }); });
   }
   load("today");
-  return view;
+  return { ...view, destroy: () => { runFile?.destroy(); view.destroy(); } }; // leaving the board shuts an open run file
+}
+
+// A board row's run file (score S4, ui/runfile.js) over the board. Today's runs stay sealed until your own dive is filed (as watching does).
+let runFile = null;
+function openRunFile(row) {
+  runFile?.destroy();
+  const today = row.day ?? key, filed = !!storage.getAttempt(key)?.result;
+  const sealed = today === key && !filed ? "after-dive" : null;
+  const load = async () => {
+    const got = await loadReplay(BOARD_URL, row.runId);
+    if (!got || got.meta.simVersion !== SIM_VERSION) return null; // an older build can't replay faithfully
+    return readRunFile(got.log);
+  };
+  runFile = showRunFile(ui, row, { load, sealed, onWatch: (id) => toWatch(id), onClose: () => { runFile = null; } });
 }
 
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -731,7 +749,7 @@ function showBanner(id) {
 }
 
 // ---- frame loop ----
-let fx = null, cam = null, fxFor = null, shakeRng = null, freeze = { until: 0, lastAt: -1 }, shake = null, cueMemo = {};
+let fx = null, cam = null, fxFor = null, shakeRng = null, freeze = { until: 0, lastAt: -1 }, shake = null, cueMemo = {}, chainMemo = {};
 let lastHurtT = -Infinity, lastCritShakeAt = -Infinity, lastShotN = 0;
 let lastMusic = performance.now();
 function musicTick(now) {
@@ -804,6 +822,9 @@ function frame(dt) {
     for (const e of w.events.grate) (e.kind === "alert" ? playGrateThud : playGrateBurst)();
   }
   for (const c of soundCues(cueMemo, w, now)) playCue(c); // tier-clear sting, boss wind-up, level-up, last-heart heartbeat
+  const chain = chainFeel(chainMemo, w); // the chain's stage changes (score S1): the HUD pops or cracks, a sound and a buzz
+  if (chain.up) { fx.chain = { kind: "up", at: fx.t }; playChainUp(w.score.stage); doseBuzz([12]); }
+  else if (chain.broke) { fx.chain = { kind: "broke", at: fx.t }; playChainBreak(); doseBuzz([10, 40, 10]); }
   if (w.events.dash?.length) playDash();
   const cuts = (w.events.mythic ?? []).filter((m) => m.sheet === "fx/rush_cut"); // Bloodrush: one cut sound a frame, a step higher per link
   if (cuts.length) playRushCut(Math.max(...cuts.map((m) => m.link ?? 0)));
@@ -816,6 +837,7 @@ function frame(dt) {
   else if (w.events.damage.some((ev) => ev.amount > 0 && !ev.tick)) playHit();
   if (!tutorial && !watch) for (const k of fightHints(w)) hints.push(k); // read before fxEvents drains the status events and before layerBreak is cleared
   callouts.poke(); // a callout held by a beat shows once it ends
+  fx.noNumbers = !settings.numbers; // the damage-numbers setting hides the +points too
   fx.noFlash = !flashOn(settings); // no full-screen white flashes, no white kill pops (polish P10); before the events become FX
   fxEvents(fx, w);
   w.events.heal.length = 0;

@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS runs (
   clearance INT,            -- points this run paid (null: none yet); taken back if the run is rejected later
   feats TEXT,               -- JSON [featId] this run first earned
   net TEXT,                 -- salted hash of the ticket's network (runs.js netKey), for the per-network cap; never the address
+  score INT,                -- the run's score (src/score.js), ranked first (board.js BOARD_ORDER); null before the score existed
+  best_chain INT,           -- the run's longest chain (score.bestChain), the CHAIN stat tab (score S4); null before it
   UNIQUE(account_id, day)
 );
 
@@ -65,6 +67,7 @@ CREATE TABLE IF NOT EXISTS lab_members (
 );
 
 CREATE INDEX IF NOT EXISTS runs_rank ON runs(day, status, tier DESC, killed DESC, tiebreak DESC);
+CREATE INDEX IF NOT EXISTS runs_day_score ON runs(day, score);
 CREATE INDEX IF NOT EXISTS runs_net ON runs(day, net);
 CREATE INDEX IF NOT EXISTS lab_members_account ON lab_members(account_id);
 

@@ -9,6 +9,7 @@
 //     remaining entries, once, and stops.
 import { toBase64 } from "./board.js";
 import { encodeLog } from "./runlog.js";
+import { breakdown } from "./score.js";
 
 export const TICKET_WAIT_MS = 3000;
 export const CHECKPOINT_SECONDS = 30;
@@ -40,7 +41,7 @@ export function trackRankedRun({ game, rec, client, runId }) {
     const kill = !cleared && w.clearTime != null;
     if (!(w.tier > tier) && !kill && !(w.runTime - lastAt >= CHECKPOINT_SECONDS)) return;
     tier = w.tier; cleared = w.clearTime != null; lastAt = w.runTime;
-    const cp = { seq: seq++, tier: w.tier, killed: w.clearTime != null, timeAlive: w.runTime, clearTime: w.clearTime ?? null, build: Object.fromEntries(game.owned) };
+    const cp = { seq: seq++, tier: w.tier, killed: w.clearTime != null, timeAlive: w.runTime, clearTime: w.clearTime ?? null, build: Object.fromEntries(game.owned), score: breakdown(w).total, kills: w.kills ?? 0, bestChain: w.score?.bestChain ?? 0 };
     client.checkpoint(runId, cp, chunk(to));
   }
   for (const m of WRAPPED) {

@@ -154,6 +154,10 @@ test("board and search read, and return null on failure", async () => {
   assert.equal(f.calls[0].url, "/days/2026-11-05/board?limit=10");
   assert.deepEqual(await client.search("ma t"), ["Mat"]);
   assert.equal(f.calls[1].url, "/players?q=ma%20t");
+  await client.board("2026-11-05", 50, "chain");
+  assert.equal(f.calls[2].url, "/days/2026-11-05/board?limit=50&by=chain", "a stat tab (S4)");
+  await client.board("2026-11-05", 50, "score");
+  assert.equal(f.calls[3].url, "/days/2026-11-05/board?limit=50", "score is the default: no by");
   const bad = createBoardClient({ base: BASE, fetch: async () => reply(500, {}), store: memStore() });
   assert.equal(await bad.board("d"), null);
   assert.equal(await bad.search("m"), null);

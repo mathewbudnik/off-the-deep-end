@@ -19,6 +19,8 @@ import { labDepth } from "../depth.js";
 import { POINTS } from "../career.js";
 import { SUITS } from "../suits.js";
 import { countUp } from "./fx.js";
+import { tallyModel, showTally, TALLY_ROW_MS, TALLY_ROLL_MS } from "./tally.js";
+import { histogramEl, rivalEl } from "./board.js";
 
 export { formatTime };
 
@@ -342,7 +344,7 @@ export const nextLine = (days, ms) => `streak ${days} day${days === 1 ? "" : "s"
 
 // streakDays: the daily streak including today, or null (practice, the come-back-tomorrow view) for no line.
 // reveal: false shows the whole file at once (a returning view of a file already read).
-export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare, streakDays = null, reveal = true, career = null, rankLine = null, onClaim = null, onName = null, onBoard = null, onPractice = null, onWatch = null, onWatchSent = null, recheckMs = 3000, postmortem = null, metBoss = false, anomaly = true, reactions = true } = {}) {
+export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare, streakDays = null, reveal = true, career = null, rankLine = null, onClaim = null, onName = null, onBoard = null, onPractice = null, onWatch = null, onWatchSent = null, recheckMs = 3000, postmortem = null, metBoss = false, anomaly = true, reactions = true, history = [], buzz = () => {} } = {}) {
   ensureCss();
   const m = reportModel(result, { subject, discoveries, table, metBoss, killer: postmortem?.killer, anomaly, reactions });
   // Two pages in one scene (Mathew's mock-ups, 2026-11-11): the autopsy on the diagnostics terminal, then the debrief console with the buttons.
@@ -414,6 +416,18 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     build.appendChild(list);
   }
 
+  // The score tally (score design §3.2, S2): the run's ledger, its total rolling up on nixie tubes, burning on a new personal best.
+  const tm = tallyModel(result, history);
+  let finishTally = () => {};
+  if (tm) {
+    const s = step("score");
+    s.appendChild(el("div", "rp-h", "SCORE"));
+    const t = showTally(s, tm, { reveal, buzz, reduced: reducedMotion() });
+    s.appendChild(t.el);
+    s.sound = () => { if (!reveal || reducedMotion()) { t.finish(); return; } s.hold = TALLY_ROW_MS * tm.rows.length + TALLY_ROLL_MS + 700; t.play(); };
+    finishTally = t.finish;
+  }
+
   const cm = receiptModel(career);
   let clearanceBar = null;
   const receiptTimers = [];
@@ -465,6 +479,9 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
       const first = el(onBoard ? "button" : "div", onBoard ? "rp-rankbtn" : "", r.text, onBoard ? `display:block;width:100%;min-height:30px;padding:2px 6px;text-align:left;background:transparent;border:2px solid ${CRT.violet};color:${CRT.violet};font-family:VT323,monospace;font-size:18px;cursor:pointer` : "");
       if (onBoard) { first.setAttribute("aria-label", `${r.text}. Open the daily board`); first.addEventListener("click", onBoard); }
       slot.appendChild(first);
+      const hist = histogramEl(r.histogram), rival = rivalEl(r.rival); // score design §3.3 (S3): where today's scores sit, and the one name to beat
+      if (hist) slot.appendChild(hist);
+      if (rival) slot.appendChild(rival);
       if (r.recheck) recheck = setTimeout(() => { if (alive) first.textContent = r.recheck(); }, recheckMs);
       if (r.top) slot.appendChild(el("div", "", r.top, `color:${CRT.dim}`));
       if ((r.guest && onClaim) || onName) { // a guest claims a name; a given name (Subject_1234, viral loop V1) is swapped once
@@ -568,7 +585,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     s.sound?.();
     timer = next < steps.length ? setTimeout(showNext, s.hold ?? REVEAL_SECONDS * 1000) : null; // the receipt holds the file while it counts
   };
-  const showAll = () => { clearTimeout(timer); timer = null; while (next < steps.length) steps[next++].style.display = ""; finishReceipt(); key.className = "rp-key rp-blink"; };
+  const showAll = () => { clearTimeout(timer); timer = null; while (next < steps.length) steps[next++].style.display = ""; finishTally(); finishReceipt(); key.className = "rp-key rp-blink"; };
 
   // The terminal's scanlines over the report, and its side monitor: the way on to the debrief.
   if (!reducedMotion()) scene.place(el("div", "rp-scan"), { x: 44, y: 84, w: 332, h: 572 });

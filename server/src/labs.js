@@ -85,7 +85,7 @@ route('GET', '/labs/:code/days/:day/board', async ({ env, params }) => {
   const lab = await labOf(env, normalCode(params.code));
   if (!lab) return json({ error: 'not_found' }, 404);
   const { results } = await env.DB.prepare(
-    `SELECT r.id, a.username, a.clearance, a.feats, a.title, a.suit, r.tier, r.killed, r.tiebreak, r.time_alive, r.clear_time, r.build
+    `SELECT r.id, a.username, a.clearance, a.feats, a.title, a.suit, r.score, r.tier, r.killed, r.tiebreak, r.time_alive, r.clear_time, r.build
      FROM lab_members m JOIN runs r ON r.account_id = m.account_id AND r.day = ? JOIN accounts a ON a.id = m.account_id
      WHERE m.lab_id = ? AND ${COUNTED} ORDER BY ${BOARD_ORDER}`).bind(params.day, lab.id).all();
   const { results: waiting } = await env.DB.prepare(

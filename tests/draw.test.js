@@ -389,15 +389,15 @@ test("the boss bar stays clear of the right 48 HUD units reserved for the mute b
   const w = make(), c = fakeCtx();
   spawnEnemy(w, "boss", 1, 1);
   draw(c, w, computeView(360, 640), null, null, null, { x: 200, y: 300 });
-  const bars = c.rec.rects.filter((r) => r.kind === "fill" && r.h === 8 && r.y === 66);
-  assert.ok(bars.length >= 3);
+  const bars = c.rec.rects.filter((r) => r.kind === "fill" && r.h === 14 && r.y === 53); // the boss strip's three ink frames
+  assert.equal(bars.length, 3);
   assert.ok(bars.every((r) => r.x + r.w <= 360 - 48 + 1e-9), JSON.stringify(bars));
 });
 
-test("the boss layer tiles sit below the FX and mute buttons (their bottom is ~49 units down)", () => {
+test("the boss strip's intel tiles sit below the FX and mute buttons (their bottom is ~49 units down)", () => {
   const w = make(), c = fakeCtx();
   draw(c, w, computeView(390, 844), null, null, null, { x: 200, y: 300 });
-  const tiles = c.rec.rects.filter((r) => r.kind === "fill" && r.w === 40 && r.h === 12);
+  const tiles = c.rec.rects.filter((r) => r.kind === "fill" && r.h === 14 && r.y === 53);
   assert.equal(tiles.length, 3);
   assert.ok(tiles.every((r) => r.y >= 49), JSON.stringify(tiles));
 });
@@ -523,12 +523,12 @@ test("the death pose: a white flash, then the diver tilts, sinks and fades (play
   assert.ok(deathPose(0.3).screen > 0 && deathPose(1.2).screen > deathPose(0.3).screen, "the screen darkens");
 });
 
-test("the boss bar empties right to left: layer 0 is the rightmost segment", async () => {
-  const { bossSegmentX } = await import("../src/render/draw.js");
-  const seg = 100, gap = 2;
-  assert.ok(bossSegmentX(0, seg, gap) > bossSegmentX(1, seg, gap));
-  assert.ok(bossSegmentX(1, seg, gap) > bossSegmentX(2, seg, gap));
-  assert.equal(bossSegmentX(2, seg, gap), 40);
+test("the boss strip empties right to left: layer 0 is the rightmost frame, the same order as the intel tiles before it", async () => {
+  const { bossSegmentX, STRIP } = await import("../src/render/draw.js");
+  assert.ok(bossSegmentX(0) > bossSegmentX(1));
+  assert.ok(bossSegmentX(1) > bossSegmentX(2));
+  assert.equal(bossSegmentX(2), STRIP.x);
+  assert.ok(Math.abs(bossSegmentX(0) + (STRIP.w - 2 * STRIP.gap) / 3 - (STRIP.x + STRIP.w)) < 1e-9, "the strip ends at its right edge");
 });
 
 test("HUD hearts never overlap: each outlined heart (7 cells + a 1 cell ink edge each side) fits its step, at any count", async () => {
@@ -660,6 +660,20 @@ test("the HUD's layer tiles are hidden until a hit reads the layer, then show it
   assert.ok(run(w).texts.includes(`${glyph} ${today[1].toUpperCase()}`), "drawn on the HUD");
   w.endless = true;
   assert.equal(layerTiles(w), null);
+});
+
+// The boss strip (Mathew 2026-11-16): the intel tiles and the boss bar are one row, so they can never run opposite ways.
+import { bossStrip } from "../src/render/draw.js";
+test("the boss strip: intel tiles before the boss, the same frames as its health once it is up", () => {
+  const w = make(), today = ALL_LAYERS[dayBoss(w.day.key)];
+  w.layerReads = { [today[0]]: "strong" };
+  assert.deepEqual(bossStrip(w).map((s) => [s.layer, s.state, s.tone, s.label === "?"]), today.map((l, i) => [l, "intel", i === 0 ? "strong" : null, i !== 0]));
+  w.enemies = [{ type: "boss", hp: 30, maxHp: 120, boss: { strainId: dayBoss(w.day.key), phaseIndex: 1 } }];
+  const s = bossStrip(w);
+  assert.deepEqual(s.map((q) => q.state), ["broken", "active", "waiting"]);
+  assert.deepEqual(s.map((q) => q.fill), [0, 0.25, 1]);
+  assert.ok(s.every((q) => q.label !== "?"), "every layer is named once the boss is up");
+  assert.deepEqual(s.map((q) => q.layer), today, "the bar's layers are the tiles' layers, in the same order");
 });
 
 test("a swarmer or runner winding up its bite draws without a lunge def (crashed the game on touch, 2026-11-04)", () => {

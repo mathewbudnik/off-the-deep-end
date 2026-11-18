@@ -63,6 +63,7 @@ export function createStorage(backend) {
       killsByType: result.killsByType ?? null, // the Bestiary (ui/archive.js): enemy type -> kills on this dive
       eventsByType: result.eventsByType ?? null, // the Archive's events tab: type -> { seen, won, best floor }
       levels: st.levels ? { ...st.levels } : null, // the Archive's best level per item (ui/archive.js pageRecord)
+      score: result.score?.total ?? null, bestChain: result.score?.bestChain ?? null, // personal bests (the tally's NEW BEST, score design §3.2)
     });
     write("history", list);
   }

@@ -1339,3 +1339,145 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - **Gates:** `tests/score.test.js` (7, including replay determinism and a turtle-vs-fair balance gate). verify_build ALL GATES PASSED; server tests 88/88.
 - **Fixtures moved by Mathew's Rupture and Toxin buff (4ad6b98):** the `verify-board` KILL day is now 2026-09-07, SIX seed 7; the `runlog` endless seed is 0. That commit also took the `scoreKill` import in `combat.js` without `src/score.js`, so 4ad6b98 alone fails to load until score.js is committed.
 - SIM_VERSION `13e80b81f781`. **The board Worker needs a redeploy** (ranking by score on the server is slice S3, not built).
+
+## 2026-11-16 · Slice S1 Art: Chain Gauge & Nixie Digits delivered (A1 & A2) · Gemini
+
+- **Built (for Mathew's review):** All pixel art deliverables for Slice S1 (`docs/2026-11-16-art-brief-score-and-board.md` A1 & A2):
+  - `assets/ui/hud/chain_gauge.png` (72x22, 6 frames of 12x22 matching the revised HUD score-line spec: stages x1, x1.5, x2, x2.5, x3, x4 with rising pressure liquid from dim peach `#B25842` to crit gold `#FFE03A` with hot white core `#FFFFFF`; identical weathered brass cap & clamp; anchor [6, 11]).
+  - `assets/ui/hud/chain_surge.png` (48x22, 4 frames of 12x22: liquid surge to top cap, glass flash, 1px clamp jolt up).
+  - `assets/ui/hud/chain_crack.png` (60x22, 5 frames of 12x22: impact fracture, branching jagged crack, glowing liquid droplets spitting out, cooling chemical reseal).
+  - `assets/ui/hud/chain_timer.png` (58x4, 1 frame: thin brass bar under the score with empty dark groove for code 2.5s countdown fill).
+  - `assets/ui/font/nixie.png` (196x24, 14 glyphs of 14x24 in exact order: `0 1 2 3 4 5 6 7 8 9 , x + -`; lit warm orange numeral `#FFB36B` with 1px incandescent core `#FFF0D0`, dark glass tube, brass collar and contact pins).
+  - `assets/ui/font/nixie_off.png` (14x24, 1 frame: unlit padding tube, exact matching outline, visible cold cathode mesh).
+  - `assets/ui/font/nixie_flicker.png` (42x24, 3 frames of 14x24: ghost ember numeral -> half-lit sputtering ionization -> full ionization flash).
+- **Checkers & Guardrails:**
+  - `python3 tools/check_score_art.py`: 100% clean across all 7 assets. Frame 6 fill luminance (212.8) > Frame 1 (78.8). Zero non-ink silhouette edge pixels. Exact nixie mask alignment.
+  - `python3 tools/verify_art_guardrails.py`: 577/577 production assets passed with 0 errors and 0 warnings. 100% binary alpha (`{0, 255}`). Zero diver mint (`#7CF5D0`) and zero danger yellow (`#F4E04D`).
+  - Registered in `assets/manifest.json`.
+  - Visual showcase generated at `tools/build_score_art_showcase.py` -> `score_and_board_s1_showcase.png`.
+- **Git:** untouched per ground rules (Claude commits).
+- **Next:** Awaiting Mathew's visual review / approval, then ready for Slice S2 art (A3 ledger plate & A4 chemical fire burn).
+
+## 2026-11-16 · Chain and score on the fight HUD (score S1, client side)
+
+- **Built (provisional):** `src/render/chain.js` (`chainHud`, `chainFeel`, `showPoints`, `stageColour`). `draw.js` `drawChain` puts it in the left column under the event tracker: vial (art hook `ui/hud/chain_gauge`, code-drawn until A1 lands), score, stage, timer bar. A stage up pops it; a break shakes and flashes it red. `fx.js` floats `+points` off kills worth 30 or more (`fx.points`, hidden by the numbers setting via `fx.noNumbers` and by reduce effects). `audio.js` `playChainUp(stage)` and `playChainBreak()`; `main.js` buzzes on both.
+- **Sim:** `scoreKill` returns its points, and `events.kills` carries `pts`. SIM_VERSION restamped; **the board Worker needs a redeploy.**
+- **Gates:** `tests/chain-hud.test.js` (5); the kill-event test expects `pts`. verify_build ALL GATES PASSED; server 88/88. Review view `chain-hud` draws a real fight frame.
+- **Art brief A1 changed:** frames are 12 × 22, not 40 × 64, because the vial sits on the score's line. S1 waits on A1 only; the nixie digits (A2) are for the tally.
+
+## 2026-11-16 · Slice S2 Art: Tally Ledger & Chemical Fire Burn delivered (A3 & A4) · Gemini
+
+- **Built (provisional):** All pixel art deliverables for Slice S2 (`docs/2026-11-16-art-brief-score-and-board.md` A3 & A4):
+  - `assets/ui/result/ledger.png` (300x260, ruled lab paper with aged brass clipboard clip; Box 1 `20, 40, 260, 150` clean ruled rows, Box 2 `20, 196, 260, 40` brass rail with 8 nixie sockets, Box 3 `200, 8, 90, 28` clean paper for NEW BEST stamp; 0 dark pixels inside code boxes).
+  - `assets/ui/result/burn.png` (1560x60, 6 frames of 260x60: lab-safe electric blue-white chemical fire flame loop licking up from rail; center 180x24 cavity 99.0% transparent so nixie digits read cleanly).
+  - `assets/ui/result/burn_ignite.png` (1040x60, 4 frames of 260x60: ignition burst flare; center cavity 100.0% transparent).
+- **Checkers & Guardrails:**
+  - `python3 tools/check_slice2_art.py`: 100% clean. 0 dark pixels in code boxes, flame transparency >= 99%, binary alpha, zero mint/yellow.
+  - `python3 tools/verify_art_guardrails.py`: 580/580 production assets passed with 0 errors and 0 warnings.
+  - Registered in `assets/manifest.json`.
+  - Visual showcase generated at `tools/build_slice2_art_showcase.py` -> `score_and_board_s2_showcase.png`.
+- **Git:** untouched per ground rules (Claude commits).
+- **Next:** Ready for Slice S2 code or S3/S4 board pieces (`ui/board/` row plates, badges, CRT histogram).
+
+## 2026-11-16 · Boss strip: one row for layer intel and boss health
+
+- Mathew: the boss bar and the layer tiles ran opposite ways and felt thin. `draw.js` now draws one strip (`STRIP`, `bossStrip(world)`, `drawBossStrip`): intel tiles on depths 1-5, the boss's health in the same frames once it is up. The first layer is rightmost (`bossSegmentX`), and the strip empties right to left. Resisted reads hatch, the active fill glints and pulses, a broken layer cracks and flashes on the break beat. The old bar row (y 66) and `drawLayerTiles` are gone, which also clears the chain readout. Design §3.5; art brief A7 for Gemini; review view `boss-strip`.
+- Tests: `draw.test.js` strip order, model and placement (mute corner, below the buttons).
+- Gemini's A1/A2 art landed (generated by `tools/craft_score_and_board_art.py`) and is wired via the manifest; it waits on Mathew's eye.
+
+## 2026-11-16 · Boss Strip Art Delivered (A7: ui/hud/boss_strip_*) · Gemini
+
+- **Built (provisional):** All pixel art deliverables for Boss Strip (`docs/2026-11-16-art-brief-score-and-board.md` A7):
+  - `assets/ui/hud/boss_strip_frame.png` (61x14, 1 frame: chamfered 1px `#0B0A1F` silhouette, rusted teal metal bezel, riveted brass mounting ears at both ends, dark recessed monitor well `(x 1-59, y 1-12)` with quarter notch pips at x=17, 30, 43).
+  - `assets/ui/hud/boss_strip_fill.png` (236x12, 4 frames of 59x12, strict greyscale `R=G=B` for clean code runtime tinting, light from top):
+    - Frame 0: `plating` (interlocking heavy armour plates, 2x2 round rivets, bevelled seams).
+    - Frame 1: `barrier` (geometric hex energy cells with glowing cores).
+    - Frame 2: `flesh` (visceral striated muscle fibers and sinew with wet specular highlights).
+    - Frame 3: `swarm` (dense packed egg clutch with top gleams and shaded underbellies).
+    - Well center `(x 12..48)` kept clean and low-contrast across all 4 frames so layer text (`"◇ BARRIER"`, `"?"`) is 100% legible.
+  - `assets/ui/hud/boss_strip_crack.png` (236x12, 4 frames of 59x12: impact fracture -> spreading branches -> deep fractures -> frame 4 settled state; center `x 12..48` is >95% transparent to preserve layer text readability).
+  - `assets/ui/hud/boss_strip_shatter.png` (305x14, 5 frames of 61x14: layer-break beat, frame 0 blinding white/cyan flash [avg luminance 240.1], frame 1 explosive fragmentation with flying shards, frame 2 radial dispersal, frame 3 fading sparks, frame 4 >99% dissipated).
+  - `assets/ui/hud/boss_strip_glint.png` (8x12, 1 frame: 50° slanted diagonal specular beam with white core and blue-grey halo for sliding across active fill).
+- **Checkers & Guardrails:**
+  - `python3 tools/check_boss_strip_art.py`: 100% clean across all 5 assets. Zero non-ink silhouette edge pixels. Zero non-greyscale fill pixels. Transparent center wells in crack. High luminance shatter flash.
+  - `python3 tools/verify_art_guardrails.py`: 596/596 production assets passed with 0 errors and 0 warnings. 100% binary alpha (`{0, 255}`). Zero diver mint (`#7CF5D0`) and zero danger yellow (`#F4E04D`).
+  - Registered in `assets/manifest.json`.
+  - Visual showcase generated at `tools/build_boss_strip_art_showcase.py` -> `boss_strip_showcase.png`.
+- **Git:** untouched per ground rules (Claude commits).
+
+## 2026-11-16 · Score tally on the autopsy (score S2) and Gemini art wired
+
+- **Built (provisional):** `src/ui/tally.js` (`tallyModel`, `nixieGlyphs`, `showTally`), a SCORE step in `ui/result.js` between the build and the Clearance receipt. The lines tick in, the nixie total rolls up, then a shake and a buzz; a new best stamps and burns. `showResult` takes `history` and `buzz` (main.js passes `storage.history()` and `doseBuzz`). `score.js` `breakdown` adds the tally's parts (`dive`, `endless`, `layers`, `cleared`, `endlessFloors`, `endlessBosses`, `bossTime`). The history record keeps `score` and `bestChain`. Review views: `tally-death`, `tally-best`. Tests: `tests/tally.test.js` (5).
+- **Gemini art wired:** chain vial, surge, crack and timer (A1), boss strip frame, fill, crack, shatter and glint (A7), nixie tubes (A2), ledger (A3), burn (A4). `draw.js` `HUD_ART` (= 1 / SPRITE_K) draws HUD art 1:1, and `hudArt()` places it by its top-left corner whatever its anchor (Gemini's strip fill and crack anchor at 0,0, the rest at the centre). The fill texture overlays the layer colour.
+- **Fixed a clobber:** brief A5 named `ui/board/tab_on.png`, the live board's 118 x 28 tab, and Gemini's 70 x 28 file replaced it. The original is restored from git. Gemini's tabs are now `stat_tab.png` and `stat_tab_on.png`, the manifest's duplicate keys are renamed, and the brief now says never to overwrite an existing asset.
+- SIM_VERSION `021f0f11d2a9`; **the board Worker needs a redeploy.** Gates: verify_build ALL GATES PASSED, server 0 failures.
+
+## 2026-11-16 · Board ranked by score (score S3) and Gemini A5 wired
+
+- **Built (provisional):**
+  - **Server.** `runs.score` with the migration `server/migrations/2026-11-16-score.sql` and the `runs_day_score` index. The checkpoint and finish store the score. `board.js` orders by `COALESCE(score, -1)`, then tier, killed and tiebreak (`BOARD_ORDER`, `ABOVE`/`aboveBinds`). `/rank` takes `score` and answers `histogram` (`HIST_BINS` 12) and `rival`.
+  - **Client.** `ranked.js` checkpoints carry `score`. `board.js` `rank(day, key, score)`.
+  - **Verifier.** `tools/verify-board.mjs` loads `score.js` from the run's sim (optional) and replays the score exactly.
+  - **UI.** `ui/board.js` adds row plates (`bd-plate`: rank socket and badge, body, score over depth and time), `rivalLine`, `histModel`, `histogramEl` and `rivalEl`. `resultRankLine` returns `histogram` and `rival`. `ui/result.js` puts them under the placing.
+- **Gemini art wired:** A5 `row.png`, `row_you.png`, `badge_1-3.png`, `histogram.png`, `rival_tag.png`. Checked in review views `board` and `result-score-rank`. They are script-drawn and plain (flat insets, no wear), so they wait on Mathew's eye.
+- **Tests:**
+  - `tests/server/board.test.js`: score ordering, histogram, rival, score validation.
+  - `tests/verify-board.test.js`: a forged score on a finished and on an abandoned run is a mismatch; an unscored run skips the check.
+  - `tests/ui-board.test.js`: plates, badges, rival and histogram models, the debrief slot.
+  - `tests/ranked.test.js`: the checkpoint carries the score.
+- **Deploy (Mathew's call):** run the migration on D1, then redeploy the Worker. Until then the live Worker ignores `score`, and clients still rank by depth.
+
+## 2026-11-16 · Run file, stat tabs and records on MINE (score S4)
+
+- **Built (provisional):**
+  - **Server.** `runs.best_chain` (added to `server/migrations/2026-11-16-score.sql`; one migration for S3 and S4). The checkpoint takes optional `kills` and `bestChain`; the finish stores `score.bestChain`. `board.js` `STATS` and `/days/:day/board?by=score|chain|kills|clear|deep`; `numbered(results, extra, value)` shares places on a stat. Rows carry `runId`, `kills` and `bestChain`.
+  - **Verifier.** `tools/verify-board.mjs` replays kills and best chain where stored ("kills X != Y", "chain X != Y").
+  - **Client.** `ranked.js` checkpoints send kills and bestChain. `board.js` `board(day, limit, by)`. `replay.js` `seek(t, onEntry)`, so a headless replay can read each frame's events.
+  - **UI.**
+    - `src/ui/runfile.js` (`readRunFile`, `runFileModel`, `showRunFile`) is opened by `main.js` `openRunFile`. It is sealed before your own dive, and closed when you leave the board.
+    - `ui/board.js` adds `STAT_TABS`, `statValue`, plates tappable through `onRow`, `recordsModel`, `lifetimeLine`, and the records on MINE. `histogramEl(hist, mark)`.
+- **Gemini art wired:** A6 `run_file.png`, `run_file_watch.png`, `run_file_watch_on.png`, and `stat_tab.png`/`stat_tab_on.png`. They are script-drawn and plain; next-pass notes are in the brief.
+- **Fixed:** `tools/review.js` `tabButton` looked for `.bd-tabs button`, which doesn't exist, so `board-mine` and `board-alltime` failed. It is now `button.bd-tab`. The MINE list no longer squashes its rows (`.bd-list>*{flex-shrink:0}`).
+- **Tests:**
+  - `tests/runfile.test.js` (new);
+  - `tests/ui-board.test.js`: records, stat tabs, tappable rows;
+  - `tests/server/board.test.js`: stat tabs, and the checkpoint storing kills and chain;
+  - `tests/verify-board.test.js`: padded kills or chain is a mismatch;
+  - `tests/board-client.test.js`: `by`.
+- **Deploy (Mathew's call):** the same migration file and Worker redeploy as S3.
+
+## 2026-11-16 · Daily rule design (score S5) and Gemini's board-art pass
+
+- **Written:** `docs/2026-11-16-daily-rule-design.md` (draft, provisional).
+  - One run-wide rule a day from a pool of ten single-lever rules, chosen by `rngFor(key, "rule")`.
+  - Clash and no-repeat filters, and a quiet day once a week.
+  - Shown on the briefing, the board title and the ledger header; no HUD and no new screen.
+  - Per-rule balance gates (§4) and slices R1–R4. Art A8 (rule stamps) is in the brief.
+  - Nothing is built yet. **R1 is next**, outside this loop.
+- **Gemini redrew A5 and A6** (23:38): plates with wear, the CRT with scanlines, WATCH with a play arrow, the stat tabs. The checker `tools/check_board_art.py` is clean; sizes and insets are unchanged, so the code picked them up as they are. Checked in `board`, `board-stats` and `run-file`.
+- **Fixed:** the new `stat_tab_on.png` is a lit teal, not gold, so the active stat tab's dark label vanished. The label is now amber, like the main tabs (`ui/board.js` `.bd-stat.on`).
+- **Score-and-board status:**
+  - S1–S4 are built with all their art wired, and S5's doc is written.
+  - Everything waits on Mathew's playtest and eye.
+  - The board pieces (S3, S4) also need the migration `server/migrations/2026-11-16-score.sql` on D1 and a Worker redeploy. Nothing is committed.
+
+## 2026-11-16 · Daily Rule Stamps Delivered (A8: ui/rules/<id>.png) · Gemini
+
+- **Built (provisional):** All 10 rubber stamps for the Daily Rule pool (`docs/2026-11-16-daily-rule-design.md` § 6, Brief A8):
+  - `assets/ui/rules/volatile.png` (48x48: hazard orange explosive burst)
+  - `assets/ui/rules/swarm.png` (48x48: bio-violet swarm cluster dots)
+  - `assets/ui/rules/heavy.png` (48x48: slate indigo heavy industrial anvil)
+  - `assets/ui/rules/dry.png` (48x48: amber-rust crossed-out pod)
+  - `assets/ui/rules/overclock.png` (48x48: electric cyan gauge with pegged needle)
+  - `assets/ui/rules/thin_air.png` (48x48: sky-white drifting feather)
+  - `assets/ui/rules/contaminated.png` (48x48: toxic purple specimen vial with bubbles)
+  - `assets/ui/rules/long_chain.png` (48x48: gold brass elongated chain links)
+  - `assets/ui/rules/fragile_chain.png` (48x48: fractured rose snapped link with sparks)
+  - `assets/ui/rules/no_rerolls.png` (48x48: warning crimson crossed-out arrow loop)
+- **Checkers & Guardrails:**
+  - `python3 tools/check_rules_art.py`: 100% clean across all 10 stamps. Binary alpha, <= 3 colors plus outline, zero mint/yellow, 1px `#0B0A1F` silhouette.
+  - `python3 tools/verify_art_guardrails.py`: 607/607 production assets passed with 0 errors and 0 warnings.
+  - All 10 stamps registered in `assets/manifest.json`.
+  - Visual showcase generated at `tools/build_rules_art_showcase.py` -> `daily_rules_showcase.png`.
+- **Git:** untouched per ground rules (Claude commits).
+

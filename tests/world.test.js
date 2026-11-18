@@ -671,7 +671,7 @@ test("augment and reaction damage does not stun", () => {
 test("kills and dashes push events", () => {
   const { w, e } = feedbackWorld("swarmer", 100, 100);
   applyDamage(w, e, 1e9, { source: "augment" });
-  assert.deepEqual(w.events.kills.at(-1), { x: 100, y: 100, type: "swarmer", elite: false });
+  assert.deepEqual(w.events.kills.at(-1), { x: 100, y: 100, type: "swarmer", elite: false, pts: 10 }); // pts: the score the kill earned (score.js)
   w.events.dash.length = 0;
   update(w, DT, { mx: 0, my: -1, dash: true });
   assert.equal(w.events.dash.length, 1);

@@ -1,6 +1,6 @@
 // Admin routes for the nightly verifier (tools/verify-board.mjs), all behind `Authorization: Bearer ${env.ADMIN_TOKEN}` (unset: always 401).
 //   GET  /admin/days/:day/top?n=50   the day's counted runs in board order, at most n (cap 200), each with its chunks as base64 in seq order:
-//        [{ runId, simVersion, status, finished, tier, killed, tiebreak, timeAlive, chunks: [{ seq, data: base64 }] }]   finished = the run has a finish (else it is
+//        [{ runId, simVersion, status, finished, score, tier, killed, tiebreak, timeAlive, chunks: [{ seq, data: base64 }] }]   finished = the run has a finish (else it is
 //        ranked at its last checkpoint). Chunks are stored gzipped and listed decompressed (the run log's own bytes).
 //   POST /admin/runs/:id/verdict {verdict: "verified" | "mismatch" | "verify" | "reject", detail}   verified sets verified; a mismatch sets
 //        rejected once env.REPLAY_PROVEN is "true", else review, keeping detail as the reason. "verify" and "reject" are a person's ruling on a
@@ -44,14 +44,14 @@ route('GET', '/admin/days/:day/top', admin(async ({ env, params, url }) => {
   const n = q === null ? 50 : Number(q);
   if (!Number.isInteger(n) || n < 1) return json({ error: 'invalid' }, 400);
   const { results } = await env.DB.prepare(
-    `SELECT r.id, r.sim_version, r.status, r.finished_at, r.tier, r.killed, r.tiebreak, r.time_alive FROM runs r
+    `SELECT r.id, r.sim_version, r.status, r.finished_at, r.score, r.kills, r.best_chain, r.tier, r.killed, r.tiebreak, r.time_alive FROM runs r
      WHERE r.day = ? AND ${COUNTED} ORDER BY ${BOARD_ORDER} LIMIT ?`).bind(params.day, Math.min(n, TOP_CAP)).all();
   const out = [];
   for (const r of results) {
     const chunks = (await env.DB.prepare('SELECT seq, data FROM run_chunks WHERE run_id = ? ORDER BY seq').bind(r.id).all()).results;
     out.push({
       runId: r.id, simVersion: r.sim_version, status: r.status, finished: r.finished_at != null,
-      tier: r.tier, killed: r.killed, tiebreak: r.tiebreak, timeAlive: r.time_alive, chunks: await Promise.all(chunks.map(async (c) => ({ seq: c.seq, data: base64(await gunzip(c.data)) }))),
+      score: r.score ?? null, kills: r.kills ?? null, bestChain: r.best_chain ?? null, tier: r.tier, killed: r.killed, tiebreak: r.tiebreak, timeAlive: r.time_alive, chunks: await Promise.all(chunks.map(async (c) => ({ seq: c.seq, data: base64(await gunzip(c.data)) }))),
     });
   }
   return out;

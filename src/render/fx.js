@@ -10,13 +10,14 @@ import { frameAt } from "./anim.js";
 import { drawShot, shotLife } from "./mythic-fx.js";
 import { muzzleOf } from "./hero.js";
 import { font, outlined } from "./type.js";
-export const WORD_LIFE = 1.2;
+import { showPoints, stageColour } from "./chain.js";
+export const WORD_LIFE = 1.2, POINTS_LIFE = 0.8;
 import { ENEMY_TYPES } from "../waves.js";
 import { PROP_DEFS } from "../props.js";
 import { paintProceduralDeck, drawCaustics } from "./procedural_floor.js";
 import { SCATTER } from "../pods.js";
 
-export const CAPS = { ripples: 40, bubbles: 60, leak: 30, sparks: 20, bursts: 24, parts: 96, stains: 40, goo: 40, hearts: 6, blasts: 24, arcs: 24, shots: 48 };
+export const CAPS = { ripples: 40, bubbles: 60, leak: 30, sparks: 20, bursts: 24, parts: 96, stains: 40, goo: 40, hearts: 6, blasts: 24, arcs: 24, shots: 48, points: 8 };
 export const ECHO_FX_GAP = 0.15, MIDAS_COINS = 5; // an echo hit plays at most once per foe per ECHO_FX_GAP s (art brief §3.3); coins per Midas burst
 export const CRIT_SPARKS = 4;
 const BLAST_LIFE = 0.32, ARC_LIFE = 0.16, POP_LIFE = 0.18;
@@ -59,7 +60,7 @@ export function blastSprites(b, getSheet) {
 
 export function createFx(seed) {
   const rng = mulberry(typeof seed === "string" ? hash(seed) : seed >>> 0), r = (a, b) => a + (b - a) * rng();
-  const fx = { seed, rng, t: 0, stepT: 0, bubbleT: 0, tankT: 0, sparkT: r(2, 4), sigT: 0, ripples: [], bubbles: [], bursts: [], goo: [], parts: [], sparks: [], leakParts: [], stains: [], hearts: [], blasts: [], arcs: [], breaks: [], words: [], shots: [], echoT: new Map(), elementT: new Map() };
+  const fx = { seed, rng, t: 0, stepT: 0, bubbleT: 0, tankT: 0, sparkT: r(2, 4), sigT: 0, ripples: [], bubbles: [], bursts: [], goo: [], parts: [], sparks: [], leakParts: [], stains: [], hearts: [], blasts: [], arcs: [], breaks: [], words: [], points: [], shots: [], echoT: new Map(), elementT: new Map() };
   fx.tiles = Array.from({ length: Math.ceil(W / TILE) * Math.ceil(H / TILE) }, rng);
   fx.pools = Array.from({ length: 5 }, () => ({ x: r(40, W - 40), y: r(60, H - 60), rx: r(20, 40), ry: r(10, 22) }));
   fx.wall = [];
@@ -113,6 +114,7 @@ export function fxEvents(fx, world) {
   // fx.low ("reduce effects", set by the player or by a slow machine): a kill is just the pop and a few specks.
   for (const k of ev.kills) {
     if (!okXY(k)) continue;
+    if (!fx.low && !fx.noNumbers && showPoints(k.pts)) push(fx.points, { x: k.x, y: k.y, pts: k.pts, stage: world.score?.stage ?? 0, age: 0 }, CAPS.points); // +points off a big kill (score S1)
     if (!fx.noFlash) push(fx.blasts, { kind: "pop", x: k.x, y: k.y, r: k.elite ? 34 : 18, colour: PALETTE.flash, age: 0, life: POP_LIFE }, CAPS.blasts); // a white pop on every kill; flashing off skips it (polish P10)
     const colour = gooColour(k.type), specks = fx.low ? 3 : 6;
     for (let i = 0; i < specks; i++) { // goo burst in the enemy's own colour
@@ -309,6 +311,8 @@ export function fxUpdate(fx, dt, world) {
   fx.stains = fx.stains.filter((s) => s.age < STAIN_LIFE);
   for (const b of fx.breaks) b.age += dt;
   fx.breaks = fx.breaks.filter((b) => b.age < 0.4);
+  for (const p of fx.points) p.age += dt;
+  fx.points = fx.points.filter((p) => p.age < POINTS_LIFE);
   for (const w of fx.words) w.age += dt;
   fx.words = fx.words.filter((w) => w.age < w.life);
   for (const b of fx.blasts) b.age += dt;
@@ -612,6 +616,12 @@ export function fxDraw(ctx, fx, world, layer, rect) {
     ctx.fillStyle = PALETTE.term.text;
     for (const s of fx.sparks) { ctx.globalAlpha = 1 - s.age / s.life; ctx.fillRect(s.x - 1, s.y - 1, 2, 2); }
     ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(9);
+    for (const p of fx.points) { // +points rise off the kill in the chain's warm colour, popping in then fading
+      const k = p.age / POINTS_LIFE, size = 9 + Math.min(3, Math.floor(p.pts / 60));
+      ctx.globalAlpha = k < 0.6 ? 1 : (1 - k) / 0.4; ctx.font = font(size);
+      outlined(ctx, `+${p.pts}`, p.x, p.y - 8 - 16 * k, stageColour(p.stage), size);
+    }
+    ctx.font = font(9);
     for (const w of fx.words) { // the read rises and fades; green when the build breaks the layer, grey when it is resisted
       const k = w.age / w.life;
       ctx.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3;

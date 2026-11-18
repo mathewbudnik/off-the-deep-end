@@ -31,15 +31,18 @@ export const stallFactor = (world) => {
 };
 export const multiplier = (s) => CHAIN.stages[s.stage];
 
+// Returns the points the kill scored (0 with no score), which the kill event carries for the floating +points.
 export function scoreKill(world, enemy) {
   const s = world.score;
-  if (!s) return;
+  if (!s) return 0;
   s.chain++;
   s.lastKillT = world.t;
   s.stage = Math.min(CHAIN.stages.length - 1, Math.max(s.stage, Math.floor(s.chain / CHAIN.per)));
   s.bestChain = Math.max(s.bestChain, s.chain);
   s.bestStage = Math.max(s.bestStage, s.stage);
-  s.combat += Math.round((KILL_POINTS[enemy.type] ?? 10) * multiplier(s) * stallFactor(world));
+  const pts = Math.round((KILL_POINTS[enemy.type] ?? 10) * multiplier(s) * stallFactor(world));
+  s.combat += pts;
+  return pts;
 }
 
 // A hit that cost a heart: the chain keeps half its stages (rounded down), and its count restarts at that stage.
@@ -75,10 +78,14 @@ export function breakdown(world) {
   const s = world.score ?? createScore();
   const cleared = world.clearTime != null;
   const depths = Math.min(FINAL_TIER - 1, world.tiersSurvived ?? 0) + (cleared ? 1 : 0);
-  const progress = depths * PROGRESS.depth + Math.min(3, world.layersBroken ?? 0) * PROGRESS.layer + (cleared ? PROGRESS.clear : 0)
-    + s.endlessFloors * PROGRESS.endlessFloor + Math.max(0, (world.bossesBeaten ?? 0) - 1) * PROGRESS.endlessBoss;
+  const layers = Math.min(3, world.layersBroken ?? 0), endlessBosses = Math.max(0, (world.bossesBeaten ?? 0) - 1);
+  const dive = depths * PROGRESS.depth + layers * PROGRESS.layer + (cleared ? PROGRESS.clear : 0); // the daily dive's part; endless is the rest
+  const endless = s.endlessFloors * PROGRESS.endlessFloor + endlessBosses * PROGRESS.endlessBoss;
+  const progress = dive + endless;
   const speed = s.bossTime != null ? Math.max(0, Math.round((MASTERY.bossPar - s.bossTime) * MASTERY.bossPerSecond)) : 0;
   const mastery = s.cleanFloors * MASTERY.cleanFloor + (world.eventsWon ?? 0) * MASTERY.event + speed;
   return { progress, combat: s.combat, mastery, total: progress + s.combat + mastery, depths, cleanFloors: s.cleanFloors, events: world.eventsWon ?? 0,
-    bossSpeed: speed, bestChain: s.bestChain, bestMultiplier: CHAIN.stages[s.bestStage] };
+    bossSpeed: speed, bestChain: s.bestChain, bestMultiplier: CHAIN.stages[s.bestStage],
+    // the tally's lines (ui/tally.js): the dive's progress and endless's apart, and what each counted
+    dive, endless, layers, cleared, endlessFloors: s.endlessFloors, endlessBosses, bossTime: s.bossTime };
 }

@@ -106,6 +106,10 @@ export const RUSH_PITCH_STEP = 2, RUSH_PITCH_TOP = 8;
 export const rushCutPitch = (link) => 520 * 2 ** (Math.min(Math.max(0, link ?? 0), RUSH_PITCH_TOP) * RUSH_PITCH_STEP / 12);
 export function playRushCut(link) { activeMusicInstance?.playRushCut?.(link); }
 export function playLayerBreak() { activeMusicInstance?.playLayerBreak?.(); }
+// The chain (score S1): a stage up rings a step higher per stage (as Bloodrush's cut climbs); a hit that breaks stages cracks.
+export const chainUpPitch = (stage) => 440 * 2 ** (Math.max(0, stage ?? 0) * 3 / 12);
+export function playChainUp(stage) { activeMusicInstance?.playChainUp?.(stage); }
+export function playChainBreak() { activeMusicInstance?.playChainBreak?.(); }
 export function playPodWarn() { activeMusicInstance?.playPodWarn?.(); }
 export function playPodLand() { activeMusicInstance?.playPodLand?.(); }
 export function playGrateThud() { activeMusicInstance?.playGrateThud?.(); }
@@ -420,6 +424,8 @@ export function createMusic(src = "audio/theme.m4a") {
     playPodLand() { this.blip({ type: "sine", from: 110, to: 36, peak: 0.18, duration: 0.24, force: true }); }, // a heavy hull thump on the deck
     playGrateThud() { this.blip({ type: "square", from: 70, to: 38, peak: 0.1, duration: 0.22, force: true }); }, // something heavy hitting a floor grate from below (C-04)
     playGrateBurst() { this.blip({ type: "sawtooth", from: 230, to: 60, peak: 0.12, duration: 0.18, force: true }); }, // the cover tearing off
+    playChainUp(stage) { const f = chainUpPitch(stage); this.blip({ type: "triangle", from: f, to: f * 1.5, peak: 0.12, duration: 0.14, force: true }); }, // a bright rising ping
+    playChainBreak() { this.blip({ type: "square", from: 520, to: 90, peak: 0.12, duration: 0.2, force: true }); }, // glass cracking
     playLayerBreak() { this.blip({ type: "sawtooth", from: 180, to: 42, peak: 0.22, duration: 0.35, force: true }); this.duck(0.7, 0.45); }, // boss layer shatter crunch
     playPropBreak(type = "crate") {
       if (type === "plate") {

@@ -3,7 +3,7 @@
 // yesterday's sim; the deploy moves it on). A client whose day (its board key) is not the server's day also gets reload, before anything
 // is written, so a page left open over midnight never spends the new day's ticket on yesterday's seed. Each run records its own
 // sim_version, which the verifier replays it on.
-// POST /runs/:id/checkpoint {seq, tier, killed, timeAlive, clearTime, build, chunk} and POST /runs/:id/finish {seq, result, chunk}:
+// POST /runs/:id/checkpoint {seq, tier, killed, timeAlive, clearTime, build, score?, kills?, bestChain?, chunk} and POST /runs/:id/finish {seq, result, chunk}:
 // owner only; chunk = base64 of encodeLog for the entries since the previous seq. A seen seq with the same bytes changes nothing,
 // with other bytes it is a 409 conflict. A checkpoint that fails the time checks rejects the run; a finish stores its chunk once and
 // closes the run as passed or rejected (checks.js), and a retried finish gets the stored verdict. The run keeps its ticket's day.
@@ -71,6 +71,8 @@ route('POST', '/runs/start', async ({ request, env, now }) => {
 
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 const tierOk = (v) => Number.isInteger(v) && v >= 1;
+// The run's score (src/score.js): a whole number, or absent from a client on a sim from before it. The verifier's replay checks it.
+const scoreOk = (v) => v == null || (Number.isInteger(v) && v >= 0);
 export const MAX_CHUNK_BYTES = 256 * 1024, MAX_SEQS = 400, MAX_BUILD = 64;
 const tooLarge = () => json({ error: 'too_large' }, 413);
 const buildOk = (b) => !!b && typeof b === 'object' && !Array.isArray(b) && Object.keys(b).length <= MAX_BUILD
@@ -101,7 +103,7 @@ function resultOk(r) {
   return !!s && typeof s === 'object' && tierOk(r.tierReached) && num(s.time) && s.time >= 0 && Number.isInteger(s.kills)
     && s.levels && typeof s.levels === 'object' && !Array.isArray(s.levels)
     && Array.isArray(r.build) && r.build.every((id) => typeof id === 'string') && Array.isArray(r.path)
-    && (r.clearTime == null || num(r.clearTime)) && (r.endless == null || tierOk(r.endless.tier));
+    && (r.clearTime == null || num(r.clearTime)) && (r.endless == null || tierOk(r.endless.tier)) && scoreOk(r.score?.total) && scoreOk(r.score?.bestChain);
 }
 
 const verdictOf = (status, reason) => (reason ? { status, reason } : { status });
@@ -152,16 +154,16 @@ route('POST', '/runs/:id/checkpoint', async (ctx) => {
   const o = await openRun(ctx);
   if (o.error) return o.error;
   const { run, body, bytes } = o, { env, now } = ctx;
-  const { tier, killed, timeAlive, clearTime, build } = body;
+  const { tier, killed, timeAlive, clearTime, build, score, kills, bestChain } = body;
   if (!tierOk(tier) || typeof killed !== 'boolean' || !num(timeAlive) || !(clearTime == null || num(clearTime))
-    || !buildOk(build) || (killed && tier === 6 && clearTime == null)) return json({ error: 'invalid' }, 400);
+    || !buildOk(build) || !scoreOk(score) || !scoreOk(kills) || !scoreOk(bestChain) || (killed && tier === 6 && clearTime == null)) return json({ error: 'invalid' }, 400);
   const had = await storedChunk(env, run.id, body.seq, bytes);
   if (had === 'conflict') return conflict();
   if (had === 'same') return { ok: true };  // a repeated seq: already stored
   const [t, k, tb] = rankOf({ tier, killed, timeAlive, clearTime });
   const reason = timeCheck(run, tier, timeAlive, now);
-  const update = env.DB.prepare("UPDATE runs SET tier = ?, killed = ?, tiebreak = ?, time_alive = ?, clear_time = ?, build = ?, status = ?, reason = ? WHERE id = ? AND status = 'started'")
-    .bind(t, k, tb, timeAlive, clearTime ?? null, JSON.stringify(build), reason ? 'rejected' : 'started', reason, run.id);
+  const update = env.DB.prepare("UPDATE runs SET score = ?, kills = ?, best_chain = ?, tier = ?, killed = ?, tiebreak = ?, time_alive = ?, clear_time = ?, build = ?, status = ?, reason = ? WHERE id = ? AND status = 'started'")
+    .bind(score ?? null, kills ?? null, bestChain ?? null, t, k, tb, timeAlive, clearTime ?? null, JSON.stringify(build), reason ? 'rejected' : 'started', reason, run.id);
   if (!await storeWith(env, o, update)) return await storedChunk(env, run.id, body.seq, bytes) === 'same' ? { ok: true } : conflict();
   return reason ? { status: 'rejected', reason } : { ok: true };
 });
@@ -176,8 +178,8 @@ route('POST', '/runs/:id/finish', async (ctx) => {
   const verdict = checkRun({ ...run, result }, now);
   const status = verdict.ok ? 'passed' : 'rejected';
   const [t, k, tb] = rankOfResult(result);
-  const update = env.DB.prepare("UPDATE runs SET status = ?, reason = ?, finished_at = ?, tier = ?, killed = ?, tiebreak = ?, time_alive = ?, clear_time = ?, kills = ?, build = ? WHERE id = ? AND status = 'started'")
-    .bind(status, verdict.reason ?? null, now.getTime(), t, k, tb, result.stats.time, result.clearTime ?? null, result.stats.kills, JSON.stringify(result.stats.levels), run.id);
+  const update = env.DB.prepare("UPDATE runs SET status = ?, reason = ?, finished_at = ?, score = ?, best_chain = ?, tier = ?, killed = ?, tiebreak = ?, time_alive = ?, clear_time = ?, kills = ?, build = ? WHERE id = ? AND status = 'started'")
+    .bind(status, verdict.reason ?? null, now.getTime(), result.score?.total ?? null, result.score?.bestChain ?? null, t, k, tb, result.stats.time, result.clearTime ?? null, result.stats.kills, JSON.stringify(result.stats.levels), run.id);
   const done = had === 'same' ? await update.run() : await storeWith(env, o, update);
   if (!done) return await storedChunk(env, run.id, body.seq, bytes) === 'same' ? json({ error: 'closed' }, 409) : conflict();  // a concurrent post took the seq
   if (done.meta.changes === 0) return json({ error: 'closed' }, 409);  // a concurrent finish won

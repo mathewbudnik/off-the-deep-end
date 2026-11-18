@@ -148,16 +148,20 @@ export function createBoardClient({ base, fetch, store }) {
 
     verdict: (runId) => verdicts[runId] ?? null,
 
-    async rank(day, key) {
+    // key: rank.js's [tier, killed, tiebreak]; score: the run's score (ranked first), or null for a run from before it.
+    // The answer: { percentile, position, total, top, histogram: { bins, max, mine } | null, rival: { username, score, ahead } | null }.
+    async rank(day, key, score = null) {
       if (!Array.isArray(key)) return null;
       const [tier, killed, tiebreak] = key;
-      const q = new URLSearchParams({ tier: String(tier), killed: String(killed), tiebreak: String(tiebreak) });
+      const q = new URLSearchParams({ tier: String(tier), killed: String(killed), tiebreak: String(tiebreak), ...(Number.isInteger(score) ? { score: String(score) } : {}) });
       const r = await call("GET", `/days/${encodeURIComponent(day)}/rank?${q}`, null, false);
       return r && r.status === 200 ? r.data : null;
     },
 
-    async board(day, limit) {
-      const r = await call("GET", `/days/${encodeURIComponent(day)}/board${limit ? `?limit=${limit}` : ""}`, null, false);
+    // by: a stat tab (server board.js STATS: score, chain, kills, clear, deep); score when absent.
+    async board(day, limit, by = null) {
+      const q = new URLSearchParams({ ...(limit ? { limit: String(limit) } : {}), ...(by && by !== "score" ? { by } : {}) }).toString();
+      const r = await call("GET", `/days/${encodeURIComponent(day)}/board${q ? `?${q}` : ""}`, null, false);
       return r && r.status === 200 ? r.data : null;
     },
 

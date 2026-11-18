@@ -9,6 +9,7 @@ import { createStorage } from '../src/storage.js';
 import { autopilot } from '../src/harness.js';
 import { encodeLog, recordGame } from '../src/runlog.js';
 import { rankOf } from '../src/rank.js';
+import { breakdown } from '../src/score.js';
 import { verifyDay } from '../tools/verify-board.mjs';
 
 const DAY = '2026-11-04', SIM = 'abc123def456', TOKEN = 'admin-' + 'y'.repeat(24), SECRET = 'cd'.repeat(32);
@@ -27,7 +28,7 @@ function botRun(key = DAY, { rngSeed, stopAt } = {}) {
   game.release(game.day.draft[0]);
   while (game.state !== 'result' && i++ < 1e6) {
     const w = game.world;
-    if (w.tier !== tier) { tier = w.tier; cuts.push({ at: rec.log().entries.length, tier, timeAlive: w.runTime, clearTime: w.clearTime ?? null }); }
+    if (w.tier !== tier) { tier = w.tier; cuts.push({ at: rec.log().entries.length, tier, timeAlive: w.runTime, clearTime: w.clearTime ?? null, score: breakdown(w).total, kills: w.kills, bestChain: w.score.bestChain }); }
     if (tier === stopAt) break;
     if (game.state === 'dying') game.step(1 / 20, null);
     else if (game.state === 'fight' || game.state === 'endless') game.step(1 / 20, autopilot(w));
@@ -57,7 +58,7 @@ async function upload(e, username, { upTo = bot.cuts.length, finish = true, skip
   const seqOf = (i) => (skipSeq != null && i >= skipSeq ? i + 1 : i);
   for (const [i, c] of bot.cuts.slice(0, upTo).entries()) {
     const seq = seqOf(i);
-    const r = await post(e, `/runs/${runId}/checkpoint`, auth, { seq, tier: c.tier, killed: c.clearTime != null, timeAlive: c.timeAlive, clearTime: c.clearTime, build: {}, chunk: part(from, c.at) }, at(c.timeAlive));
+    const r = await post(e, `/runs/${runId}/checkpoint`, auth, { seq, tier: c.tier, killed: c.clearTime != null, timeAlive: c.timeAlive, clearTime: c.clearTime, build: {}, score: c.score, kills: c.kills, bestChain: c.bestChain, chunk: part(from, c.at) }, at(c.timeAlive));
     assert.deepEqual(await r.json(), { ok: true });
     from = c.at;
   }
@@ -116,6 +117,38 @@ test('an abandoned run whose last checkpoint claims more time alive gets mismatc
   const api = routesApi(e);
   const claims = { ...api, top: async (day, n) => (await api.top(day, n)).map((r) => ({ ...r, timeAlive: r.timeAlive + 1 })) };
   assert.deepEqual(await verifyDay(DAY, { api: claims, checkoutSim }), { verified: 0, mismatched: 1, skipped: 0, passes: 2 });
+});
+
+test('the score is replayed too: a finished or abandoned run that claims more score than its log earns gets mismatch', async () => {
+  assert.ok(bot.result.score.total > 0);
+  for (const [name, opts] of [['Boaster', {}], ['Hoarder', { upTo: 3, finish: false }]]) {
+    const e = env(); const id = await upload(e, name, opts);
+    const api = routesApi(e);
+    const stored = (await api.top(DAY, 50))[0];
+    assert.equal(stored.score, opts.finish === false ? bot.cuts[2].score : bot.result.score.total, 'the server keeps the score it was sent');
+    const claims = { ...api, top: async (day, n) => (await api.top(day, n)).map((r) => ({ ...r, score: r.score + 1000 })) };
+    assert.deepEqual(await verifyDay(DAY, { api: claims, checkoutSim }), { verified: 0, mismatched: 1, skipped: 0, passes: 2 }, name);
+    assert.match((await status(e, id)).reason, /^score /);
+  }
+});
+
+test('the stat tabs are replayed too: a padded kill count or best chain gets mismatch, finished or abandoned', async () => {
+  for (const [name, opts, field, word] of [['Padder', {}, 'kills', 'kills'], ['Chainer', {}, 'bestChain', 'chain'], ['Quitpad', { upTo: 3, finish: false }, 'kills', 'kills']]) {
+    const e = env(); const id = await upload(e, name, opts);
+    const api = routesApi(e);
+    const stored = (await api.top(DAY, 50))[0];
+    assert.ok(Number.isInteger(stored[field]), `${name}: the server keeps ${field}`);
+    const claims = { ...api, top: async (day, n) => (await api.top(day, n)).map((r) => ({ ...r, [field]: r[field] + 5 })) };
+    assert.deepEqual(await verifyDay(DAY, { api: claims, checkoutSim }), { verified: 0, mismatched: 1, skipped: 0, passes: 2 }, name);
+    assert.match((await status(e, id)).reason, new RegExp(`^${word} `));
+  }
+});
+
+test('a run stored without a score (from before it) or a sim without score.js skips the score check', async () => {
+  const e = env(); await upload(e, 'Elder');
+  const api = routesApi(e);
+  const noScore = { ...api, top: async (day, n) => (await api.top(day, n)).map((r) => ({ ...r, score: null })) };
+  assert.deepEqual(await verifyDay(DAY, { api: noScore, checkoutSim }), { verified: 1, mismatched: 0, skipped: 0, passes: 2 });
 });
 
 test('a log for another day or sim version, or chunks that do not decode, get mismatch', async () => {

@@ -3,7 +3,8 @@
 //   createReplayer(log) -> { game, advance(dt), act(), seek(t), done, at }
 //     advance(dt): plays logged steps worth dt seconds of world time. It stops before the next action (a pick, a reel, the endless
 //       choice) and returns it, so the viewer can show it first; act() then applies it. Returns { done: true } at the end, else null.
-//     seek(t): plays everything, actions included, until the world's run time reaches t (no drawing; the world's events are cleared).
+//     seek(t, onEntry): plays everything, actions included, until the world's run time reaches t (no drawing; the world's events are
+//       cleared after each entry, once onEntry(game) has read them: the run file's killer tally, ui/runfile.js).
 //     skipTo(c): the same, by the playback clock: c seconds of logged steps (run time stands still in cues; the clock never does).
 //     clock: seconds of logged steps played so far.
 //   joinLogs(logs) -> RunLog: the server's chunks (each an encodeLog of a slice with the same header) joined in seq order.
@@ -20,10 +21,11 @@ export function createReplayer(log) {
   const entries = log.entries;
   let i = 0, budget = 0, clock = 0;
   const step = (e) => { clock += e[1]; game.step(e[1], e[2] === null ? null : { mx: e[2], my: e[3], dash: e[4] }); };
-  const quiet = (stop) => {
+  const quiet = (stop, onEntry) => {
     while (i < entries.length && !stop()) {
       const e = entries[i++];
       if (e[0] === "a") game[e[1]](e[2]); else step(e);
+      onEntry?.(game);
       if (game.world) for (const v of Object.values(game.world.events)) if (Array.isArray(v)) v.length = 0;
     }
     budget = 0;
@@ -51,7 +53,7 @@ export function createReplayer(log) {
       game[e[1]](e[2]);
       i++;
     },
-    seek(t) { quiet(() => game.world && game.world.runTime >= t && entries[i][0] === "s"); },
+    seek(t, onEntry) { quiet(() => game.world && game.world.runTime >= t && entries[i][0] === "s", onEntry); },
     skipTo(c) { quiet(() => clock >= c && entries[i][0] === "s"); },
   };
   return r;

@@ -28,6 +28,7 @@ import { font, outlined } from "./type.js";
 import { deathPose, drawHero, DEATH_STAMP_AT } from "./hero.js";
 import { DEATH_SECONDS } from "../game.js";
 import { getSheet, drawSprite, drawTinted, SPRITE_K } from "./assets.js";
+import { CHAIN_HUD, chainHud, stageColour } from "./chain.js";
 import { frameAt, enemyAnim, bossPhase } from "./anim.js";
 import { fxDraw, deckTier } from "./fx.js";
 import { depthFor, drawDepth } from "./depth.js";
@@ -44,7 +45,7 @@ import { depthOf } from "../depth.js";
 const PISTOL_ROUND = { scale: 0.9, trail: 30, width: 2.6, glow: PALETTE.element.cryo, glowR: 4 }; // cryo: the bolt's own cyan core
 
 const OUTLINE_DARK = 0.45;
-const HUD_W = 360, HUD_H = 640, HUD_RIGHT = HUD_W - 48, TILES_RIGHT = HUD_W - 104, CULL = 40; // HUD_RIGHT keeps the mute button's corner clear; TILES_RIGHT (104 = FX button at right 64 + its 36 px + a gap, scaled) also clears the FX button beside it
+const HUD_W = 360, HUD_H = 640, HUD_RIGHT = HUD_W - 48, CULL = 40; // HUD_RIGHT keeps the mute button's corner clear
 const GOLD = PALETTE.hope.peach, TEXT = PALETTE.term.text;
 const SURGE_STAMP_SECONDS = 1.2, TIER_STAMP_SECONDS = 1;
 
@@ -58,7 +59,10 @@ export function computeView(cw, ch, topInset = 0) {
 const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); };
 
 // Boss HUD: layer 0 is the rightmost segment, so the whole bar empties right to left like each segment does.
-export const bossSegmentX = (i, seg, gap) => 40 + (2 - i) * (seg + gap);
+// The boss strip (bossStrip below): one row of three layer frames, the first layer rightmost, so the whole strip empties right to left
+// like any health bar, and the intel tiles before the boss read in the same order as the bar they become.
+export const STRIP = Object.freeze({ x: 128, y: 54, w: 182, h: 12, gap: 3 }); // ends 2 short of HUD_RIGHT so the ink edge stays out of the mute corner
+export const bossSegmentX = (i, seg = (STRIP.w - 2 * STRIP.gap) / 3, gap = STRIP.gap) => STRIP.x + (2 - i) * (seg + gap);
 
 // Mini-mission rewards: a code-drawn glyph (rewardGlyph) beside a word, never an emoji (playtesters 2026-11-03: what does the arrow do?).
 export const REWARD_LABEL = { pick: "ITEM", heal: "HEART", levelUp: "LEVEL" };
@@ -2890,18 +2894,89 @@ export function layerTiles(world) {
     return { layer, glyph, label: tone ? `${glyph} ${layer.toUpperCase()}` : "?", tone };
   });
 }
-const TILE_W = 40, TILE_H = 12, TILE_GAP = 3, TILE_Y = 50; // top right, below the FX and mute buttons (their bottom is ~49 css px: 12 + 34 + shadow)
 
-function drawLayerTiles(ctx, world) {
-  const tiles = layerTiles(world);
-  if (!tiles) return;
-  const x0 = TILES_RIGHT - tiles.length * TILE_W - (tiles.length - 1) * TILE_GAP;
+// The boss strip (Mathew 2026-11-16: the bar and the layer tiles ran opposite ways and both felt thin; no new screens). One row does both:
+// on depths 1-5 its three frames are the intel tiles ("?" until a hit reads the layer, then its name in the read's colour); when the
+// boss arrives the same frames fill with its health, so what you learned is what you now break. Hollow Knight and Hades keep one boss
+// bar; Monster Hunter's weak-point icons sit on the monster's own readout rather than a second panel.
+//   bossStrip(world) -> [{ layer, label, tone, colour, state: "intel" | "broken" | "active" | "waiting", fill }] in layer order, or null
+export function bossStrip(world) {
+  const boss = world.enemies.find((e) => e.type === "boss" && e.boss && !e.dead);
+  const layers = boss ? BOSS_LAYERS[boss.boss.strainId] ?? ["plating", "barrier", "flesh"] : layerTiles(world)?.map((t) => t.layer);
+  if (!layers) return null;
+  const cur = boss ? boss.boss.phaseIndex : -1, frac = boss ? Math.max(0, boss.hp / boss.maxHp) : 0;
+  return layers.map((layer, i) => {
+    const tone = world.layerReads?.[layer] ?? null, known = !!boss || !!tone;
+    return { layer, tone, colour: LAYER_COLOURS[layer] ?? TEXT, label: known ? `${LAYER_GLYPHS[layer] ?? ""} ${layer.toUpperCase()}`.trim() : "?",
+      state: !boss ? "intel" : i < cur ? "broken" : i === cur ? "active" : "waiting", fill: !boss || i < cur ? 0 : i === cur ? frac : 1 };
+  });
+}
+
+// The damage ghost: the active layer's lost health lingers red, then slides down to the fill (Street Fighter's and Dark Souls' bars).
+function bossGhost(world, boss, frac) {
+  const cur = boss.boss.phaseIndex;
+  let g = bossGhostState.get(boss);
+  if (!g || g.phase !== cur) { g = { phase: cur, frac, lag: frac, timer: 0, lastT: world.t }; bossGhostState.set(boss, g); }
+  const dt = Math.max(0, Math.min(0.1, world.t - (g.lastT ?? world.t)));
+  g.lastT = world.t;
+  if (frac < g.frac) { g.lag = Math.max(g.frac, g.lag); g.timer = 0.35; }
+  g.frac = frac;
+  if (g.timer > 0) g.timer -= dt;
+  else if (g.lag > frac) g.lag = Math.max(frac, g.lag - dt * 0.8);
+  return g.lag;
+}
+
+// Code-drawn until its art lands (art brief A7: ui/hud/boss_strip frame, layer fills, crack). Each frame: ink edge, dark well, a bevelled
+// fill in the layer's counter colour with quarter notches; a resisted read hatches grey, a broken layer shows a crack, the active one
+// glints. A layer break flashes its frame white for the break beat.
+const STRIP_FILL = { plating: 0, barrier: 1, flesh: 2, swarm: 3 }; // boss_strip_fill's frame per layer (art brief A7)
+// HUD art placed by its top-left corner at 1 art px per HUD unit, whatever anchor its sheet carries. false when the art isn't loaded.
+function hudArt(ctx, name, frame, left, top, alpha = 1) {
+  const sh = getSheet(name);
+  return !!sh && drawSprite(ctx, name, frame, left + sh.anchor[0], top + sh.anchor[1], { scale: HUD_ART, alpha });
+}
+function drawBossStrip(ctx, world) {
+  const segs = bossStrip(world);
+  if (!segs) return;
+  const { y, h, gap } = STRIP, seg = (STRIP.w - 2 * gap) / 3, boss = world.enemies.find((e) => e.type === "boss" && e.boss && !e.dead);
+  const lag = boss ? bossGhost(world, boss, Math.max(0, boss.hp / boss.maxHp)) : 0, bb = breakBeat(world);
   ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(6);
-  tiles.forEach((t, i) => {
-    const x = x0 + i * (TILE_W + TILE_GAP);
-    ctx.fillStyle = PALETTE.shade; ctx.fillRect(x, TILE_Y, TILE_W, TILE_H);
-    ctx.strokeStyle = t.tone ? LAYER_COLOURS[t.layer] ?? TEXT : PALETTE.term.dim; ctx.lineWidth = 1.5; ctx.strokeRect(x, TILE_Y, TILE_W, TILE_H);
-    outlined(ctx, t.label, x + TILE_W / 2, TILE_Y + TILE_H / 2 + 0.5, t.tone === "strong" ? PALETTE.done : t.tone ? PALETTE.missed : PALETTE.term.dim, 6);
+  segs.forEach((s, i) => {
+    const x = Math.round(bossSegmentX(i, seg, gap)), w = Math.round(seg);
+    const framed = hudArt(ctx, "ui/hud/boss_strip_frame", 0, x - 1, y - 1); // art A7: the bezel and its dark well
+    if (!framed) { ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - 1, y - 1, w + 2, h + 2); ctx.fillStyle = PALETTE.shade; ctx.fillRect(x, y, w, h); }
+    if (s.state === "intel" && s.tone) { ctx.globalAlpha = 0.35; ctx.fillStyle = s.colour; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; ctx.fillRect(x, y + h - 2, w, 2); }
+    if (s.state === "active" && lag > s.fill) { ctx.fillStyle = PALETTE.danger; ctx.fillRect(x, y, Math.round(w * lag), h); }
+    if (s.fill > 0) {
+      const fw = Math.max(1, Math.round(w * s.fill));
+      ctx.globalAlpha = s.state === "waiting" ? 0.5 : 1;
+      ctx.fillStyle = s.colour; ctx.fillRect(x, y, fw, h);
+      ctx.save(); ctx.beginPath(); ctx.rect(x, y, fw, h); ctx.clip(); ctx.globalCompositeOperation = "overlay"; // the layer's grey texture (art A7) shades its colour, cropped to the health left
+      const textured = hudArt(ctx, "ui/hud/boss_strip_fill", STRIP_FILL[s.layer] ?? 0, x, y);
+      ctx.restore();
+      if (!textured) {
+        ctx.fillStyle = PALETTE.flash; ctx.globalAlpha *= 0.35; ctx.fillRect(x, y, fw, 2); // the bevel: lit top edge
+        ctx.globalAlpha = 0.3; ctx.fillStyle = PALETTE.ink; ctx.fillRect(x, y + h - 2, fw, 2); // and shaded foot
+      }
+      ctx.globalAlpha = 1;
+      if (s.state === "active") { const gx = x + ((world.t * 60) % (w + 24)) - 12; if (gx > x && gx < x + fw - 3 && !hudArt(ctx, "ui/hud/boss_strip_glint", 0, gx, y, 0.7)) { ctx.globalAlpha = 0.45; ctx.fillStyle = PALETTE.flash; ctx.fillRect(gx, y + 2, 3, h - 4); ctx.globalAlpha = 1; } }
+    }
+    ctx.globalAlpha = 0.35; ctx.fillStyle = PALETTE.ink;
+    if (!framed) for (let q = 1; q < 4; q++) ctx.fillRect(x + Math.round(w * q / 4), y, 1, h); // quarter notches (the art's bezel has its own)
+    ctx.globalAlpha = 1;
+    if (s.tone === "resist" && s.state !== "broken") { // armoured against you: grey hatching over the frame
+      ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); ctx.strokeStyle = PALETTE.missed; ctx.globalAlpha = 0.45; ctx.lineWidth = 1;
+      for (let d = -h; d < w; d += 5) { ctx.beginPath(); ctx.moveTo(x + d, y + h); ctx.lineTo(x + d + h, y); ctx.stroke(); }
+      ctx.restore();
+    }
+    if (s.state === "broken" && hudArt(ctx, "ui/hud/boss_strip_crack", 3, x, y)) { /* the settled crack (art A7) */ }
+    else if (s.state === "broken") { ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + w * 0.3, y); ctx.lineTo(x + w * 0.45, y + h * 0.6); ctx.lineTo(x + w * 0.38, y + h); ctx.moveTo(x + w * 0.45, y + h * 0.6); ctx.lineTo(x + w * 0.62, y + h * 0.4); ctx.stroke(); }
+    const justBroke = bb && s.state === "broken" && i === segs.findIndex((q) => q.state === "active") - 1;
+    if (justBroke && hudArt(ctx, "ui/hud/boss_strip_shatter", Math.min(4, Math.floor(bb.k * 5)), x - 1, y - 1)) { /* the shatter beat (art A7) */ }
+    else if (justBroke) { ctx.globalAlpha = 0.8 * (1 - bb.k); ctx.fillStyle = PALETTE.flash; ctx.fillRect(x - 1, y - 1, w + 2, h + 2); ctx.globalAlpha = 1; }
+    if (s.state === "active") { ctx.strokeStyle = s.colour; ctx.lineWidth = 1; ctx.globalAlpha = 0.6 + 0.4 * Math.sin(world.t * 6); ctx.strokeRect(x - 1.5, y - 1.5, w + 3, h + 3); ctx.globalAlpha = 1; }
+    const tc = s.state === "broken" ? PALETTE.term.dim : s.tone === "strong" ? PALETTE.done : s.tone === "resist" ? PALETTE.missed : s.state === "intel" && !s.tone ? PALETTE.term.dim : PALETTE.flash;
+    outlined(ctx, s.label, x + w / 2, y + h / 2 + 0.5, tc, 6);
   });
   ctx.restore();
 }
@@ -3004,7 +3079,7 @@ function drawBreakShards(ctx, world) {
   ctx.restore();
 }
 
-const BOSS_BAR_Y = TILE_Y + TILE_H + 4; // the boss bar runs under the layer tiles
+const BOSS_BAR_Y = STRIP.y + STRIP.h; // the break name drops under the boss strip
 
 // The layer now showing flashes under the boss bar, three blinks in its colour.
 function drawBreakName(ctx, world) {
@@ -3044,6 +3119,41 @@ function drawBanked(ctx, x, n) {
   outlined(ctx, `x${n}`, x + 12, HEARTS_MID, PALETTE.hero.hi, 12);
 }
 
+// The chain and score (render/chain.js): a pressure vial filling toward the next stage, the score, the stage in its warm colour, and the
+// chain timer draining under them. fx.chain is main.js's last stage change ({ kind: "up" | "broke", at: fx.t }): a stage up pops the
+// stage, a break shakes the vial and flashes it red. The vial is ui/hud/chain_gauge (one frame per stage) once its art lands.
+const CHAIN_FX = 0.45;
+const HUD_ART = 1 / SPRITE_K; // HUD art is drawn 1 art px per HUD unit (drawSprite's default is the arena's SPRITE_K)
+function drawChain(ctx, world, fx) {
+  const h = chainHud(world);
+  if (!h) return;
+  const { x, y, vialW, vialH, barW } = CHAIN_HUD, colour = stageColour(h.stage);
+  const ev = fx?.chain, k = ev ? ((fx.t ?? 0) - ev.at) / CHAIN_FX : 1, live = k >= 0 && k < 1;
+  const jolt = live && ev.kind === "broke" ? Math.round(Math.sin(k * 40) * 2 * (1 - k)) : 0;
+  const vl = x - 2 + jolt, vt = y - 4, art = hudArt(ctx, "ui/hud/chain_gauge", h.stage, vl, vt); // the 12 x 22 vial over the placeholder's spot
+  if (art && live) hudArt(ctx, ev.kind === "up" ? "ui/hud/chain_surge" : "ui/hud/chain_crack", Math.floor(k * (ev.kind === "up" ? 4 : 5)), vl, vt);
+  if (!art) {
+    ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - 1 + jolt, y - 1, vialW + 2, vialH + 2);
+    ctx.fillStyle = PALETTE.shade; ctx.fillRect(x + jolt, y, vialW, vialH);
+    const f = Math.round(vialH * h.fill), pulse = h.top ? 0.75 + 0.25 * Math.sin((fx?.t ?? world.t) * 8) : 1;
+    ctx.globalAlpha = pulse; ctx.fillStyle = colour; ctx.fillRect(x + jolt, y + vialH - f, vialW, f); ctx.globalAlpha = 1;
+    ctx.fillStyle = GOLD; ctx.fillRect(x - 1 + jolt, y - 3, vialW + 2, 2); // the brass cap
+  }
+  if (live && ev.kind === "broke" && !art) { ctx.globalAlpha = 0.6 * (1 - k); ctx.fillStyle = PALETTE.heart.full; ctx.fillRect(x - 1 + jolt, y - 1, vialW + 2, vialH + 2); ctx.globalAlpha = 1; }
+  ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.font = font(11);
+  const tx = x + vialW + 6, score = h.score.toLocaleString("en-US");
+  outlined(ctx, score, tx, y - 2, TEXT, 11);
+  const sx = tx + (ctx.measureText(score)?.width ?? score.length * 6) + 6, pop = live && ev.kind === "up" ? 1 + 0.5 * (1 - k) : 1;
+  ctx.save(); ctx.translate(sx, y + 4); ctx.scale(pop, pop);
+  ctx.textBaseline = "middle"; outlined(ctx, `x${h.mult}`, 0, 0, colour, 11);
+  ctx.restore();
+  if (!hudArt(ctx, "ui/hud/chain_timer", 0, tx - 1, y + 12)) { // the brass bar's art (58 x 4) sits round the slot
+    ctx.fillStyle = PALETTE.ink; ctx.fillRect(tx - 1, y + 12, barW + 2, 4);
+    ctx.fillStyle = PALETTE.shade; ctx.fillRect(tx, y + 13, barW, 2);
+  }
+  ctx.fillStyle = colour; ctx.fillRect(tx, y + 13, Math.round(barW * h.timer), 2);
+}
+
 function drawHud(ctx, world, fx) {
   const p = world.player;
   // font(9) is 12 px of Jersey 10: the top line ends above the hearts (they start at y 23).
@@ -3062,54 +3172,9 @@ function drawHud(ctx, world, fx) {
   if (pop) { ctx.globalAlpha = 1 - pop.k; outlined(ctx, pop.text, lvX + 30, HEARTS_MID - 6 * pop.k, PALETTE.hero.hi, 12); ctx.globalAlpha = 1; }
   if (world.banked?.length) drawBanked(ctx, lvX + ctx.measureText(`Lv ${p.level}`).width + 8, world.banked.length);
   ctx.textBaseline = "top";
-  const boss = world.enemies.find((e) => e.type === "boss");
-  if (boss) {
-    const gap = 2, seg = (HUD_RIGHT - 40 - gap * 2) / 3, cur = boss.boss ? boss.boss.phaseIndex : 0, frac = Math.max(0, boss.hp / boss.maxHp);
-    const layers = (boss.boss?.strainId && BOSS_LAYERS[boss.boss.strainId]) || ["plating", "barrier", "flesh"];
-    let ghost = bossGhostState.get(boss);
-    if (!ghost || ghost.phase !== cur) {
-      ghost = { phase: cur, frac, lag: frac, timer: 0, lastT: world.t };
-      bossGhostState.set(boss, ghost);
-    }
-    const dt = Math.max(0, Math.min(0.1, world.t - (ghost.lastT ?? world.t)));
-    ghost.lastT = world.t;
-    if (frac < ghost.frac) {
-      ghost.lag = Math.max(ghost.frac, ghost.lag);
-      ghost.timer = 0.35;
-    }
-    ghost.frac = frac;
-    if (ghost.timer > 0) ghost.timer -= dt;
-    else if (ghost.lag > frac) ghost.lag = Math.max(frac, ghost.lag - dt * 0.8);
-
-    for (let i = 0; i < 3; i++) { // one segment per layer: spent layers are empty, the current one drains, later ones wait full and dim
-      const x = bossSegmentX(i, seg, gap);
-      const lType = layers[i] || "flesh";
-      const col = LAYER_COLOURS[lType] || PALETTE.mutant[5];
-      const glyph = LAYER_GLYPHS[lType] || "";
-      ctx.fillStyle = PALETTE.shade; ctx.fillRect(x, BOSS_BAR_Y, seg, 8);
-      ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 1; ctx.strokeRect(x, BOSS_BAR_Y, seg, 8);
-      if (i < cur) continue;
-      const w = seg * (i === cur ? frac : 1);
-      ctx.globalAlpha = i === cur ? 1 : 0.4;
-      if (i === cur && ghost.lag > frac) {
-        const gw = seg * ghost.lag;
-        ctx.fillStyle = PALETTE.danger;
-        ctx.fillRect(x + w, BOSS_BAR_Y, gw - w, 8);
-      }
-      ctx.fillStyle = col; ctx.fillRect(x, BOSS_BAR_Y, w, 8);
-      ctx.fillStyle = PALETTE.flash; ctx.globalAlpha = (i === cur ? 0.3 : 0.15);
-      ctx.fillRect(x, BOSS_BAR_Y, w, 2);
-      ctx.globalAlpha = 1;
-      if (glyph) {
-        ctx.save();
-        ctx.font = font(6); ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        outlined(ctx, glyph, x + seg / 2, BOSS_BAR_Y + 4, i === cur ? PALETTE.flash : PALETTE.shade, 6);
-        ctx.restore();
-      }
-    }
-  }
   drawChallengeHud(ctx, world);
-  if (!world.intro) drawLayerTiles(ctx, world);
+  if (!world.intro) drawChain(ctx, world, fx);
+  if (!world.intro) drawBossStrip(ctx, world);
   drawBreakName(ctx, world);
   drawBossCard(ctx, world);
 }
