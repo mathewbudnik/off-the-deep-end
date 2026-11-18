@@ -60,8 +60,8 @@ export const SHOTS = {
   "fx/recall_cut": { life: 0.35, x2: true, ph: (ctx, s, u) => { ctx.globalAlpha = 1 - u; ctx.strokeStyle = AMBER; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(s.x - 14, s.y - 14); ctx.lineTo(s.x + 14, s.y + 14); ctx.moveTo(s.x + 14, s.y - 14); ctx.lineTo(s.x - 14, s.y + 14); ctx.stroke(); } },
   "fx/fx_daisy_zapper": { life: 0.26, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 16 * u, VIOLET, 2, 1 - u); } },
   "fx/fx_zapper_impact": { life: 0.22, ph: (ctx, s, u) => { disc(ctx, s.x, s.y, 6 * (1 - u), VIOLET, 0.9); ring(ctx, s.x, s.y, 12 * u, "#FFFFFF", 1.5, 1 - u); } },
-  // Needle Nose's flicker lance (combat.js fireLance): its hit line, s.r long and s.w wide, flickering out.
-  "fx/needle_lance": { life: 0.1, ph: (ctx, s, u) => { ctx.translate(s.x, s.y); ctx.rotate(s.angle ?? 0); ctx.globalAlpha = (1 - u) * (u < 0.5 ? 1 : 0.5); ctx.strokeStyle = MINT; ctx.lineWidth = s.w ?? 4; ctx.beginPath(); ctx.moveTo(s.start ?? 6, 0); ctx.lineTo(s.r ?? 160, 0); ctx.stroke(); ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = 1; ctx.stroke(); } },
+  // Needle Nose's plasma laser (combat.js fireLance): its hit line, s.r long and s.w wide; s.form is the gun's (shots.js lanceShape).
+  "fx/needle_lance": { life: 0.2, ph: (ctx, s, u) => plasmaLaser(ctx, s, u) },
   "fx/fx_pierce_burst": { life: 0.20, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 14 * u, MINT, 2, 1 - u); } },
   "fx/fx_boing_bounce": { life: 0.20, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 12 * u, BRASS, 2, 1 - u); } },
   "fx/fx_frost_shatter": { life: 0.42, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 22 * u, CRYO, 3, 1 - u); disc(ctx, s.x, s.y, 8 * (1 - u), CRYO, 0.8); } },
@@ -99,6 +99,28 @@ export function shotLife(sheet) {
 }
 
 // One shot at its age: the sheet's frames once (held on the last), turned by angle; else the placeholder.
+// Light-blue plasma in the game's pixel style: flat bands (soft blue edge, blue body, pale inner, white core) that step in at both ends, with
+// a few square sparks coming off the tip. Drawn as wide as its hit line. It holds full strength, then narrows out. Drawing only.
+const LASER_LAYERS = [["#2F7DFF", 0.35, 1.45], ["#3FB4FF", 0.95, 1], ["#9BE9FF", 1, 0.55], ["#FFFFFF", 1, 0.2]];
+const LASER_STEPS = [0.4, 0.7]; // the band's width on each step in from an end
+function plasmaLaser(ctx, s, u) {
+  const r = Math.max(12, s.r ?? 160), age = s.age ?? 0, hold = u < 0.6 ? 1 : (1 - u) / 0.4;
+  const w = Math.max(2, s.w ?? 6) * (0.5 + 0.5 * hold), step = Math.max(2, Math.round(w * 0.6));
+  ctx.translate(s.x, s.y); ctx.rotate(s.angle ?? 0);
+  for (const [colour, alpha, scale] of LASER_LAYERS) {
+    const h = w * scale;
+    ctx.globalAlpha = alpha * hold; ctx.fillStyle = colour;
+    ctx.fillRect(step * 2, -h / 2, r - step * 4, h);
+    LASER_STEPS.forEach((f, i) => { ctx.fillRect(step * i, -h * f / 2, step, h * f); ctx.fillRect(r - step * (i + 1), -h * f / 2, step, h * f); });
+  }
+  ctx.fillStyle = "#9BE9FF";
+  for (let i = 0; i < 3; i++) { // sparks leaving the tip
+    const d = (age * 70 + i * 4) % 12, size = Math.max(1.5, w * 0.22);
+    ctx.globalAlpha = hold * (1 - d / 12);
+    ctx.fillRect(r + d, (i - 1) * w * (0.35 + d / 24) - size / 2, size, size);
+  }
+}
+
 export function drawShot(ctx, s) {
   const def = SHOTS[s.sheet], sh = getSheet(s.sheet), u = Math.min(1, s.age / s.life);
   ctx.save();

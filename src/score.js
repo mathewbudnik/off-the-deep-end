@@ -1,6 +1,9 @@
 // The run's score (docs/2026-11-16-score-and-board-design.md §3.1; ranked on the board). Three parts, each bounded so no single way of
 // playing can farm it:
-//   progress  how deep you got: depths survived, boss layers broken, the clear, endless floors and bosses. The backbone.
+//   progress  how far you got, as a ladder of rungs: depths survived, boss layers broken, endless floors and bosses. Rung r is worth
+//             RUNG x r, and kills plus mastery are capped below the next rung, so getting further always outranks scoring more on the way
+//             (Call of Duty Zombies: the round you reached comes first; Mathew 2026-11-18). A floor survived on fewer than FLOOR_QUOTA kills
+//             climbs no rung, so living without fighting earns nothing.
 //   combat    kills x the chain multiplier. The chain climbs a stage every CHAIN.per kills, drops a stage when CHAIN.timer seconds pass
 //             without a kill, and keeps half its stages (rounded down) when a hit costs a heart (Hi-Fi Rush: a hit costs part, never all).
 //             On a boss floor a kill is worth less the longer the floor runs past its stall clock (STALL), so kiting a boss to farm its
@@ -15,12 +18,17 @@ import { FINAL_GRACE_SECONDS, ENDLESS_GRACE_SECONDS, FINAL_TIER, TIER_SECONDS, i
 export const CHAIN = Object.freeze({ per: 20, timer: 2.5, stages: Object.freeze([1, 1.5, 2, 2.5, 3, 4]) });
 // Kill value by foe: about its health, so a tough foe is worth more. The boss itself scores through progress (layers, clear) and mastery.
 export const KILL_POINTS = Object.freeze({ swarmer: 10, runner: 10, lunger: 15, spitter: 15, eel: 20, puffer: 25, marked: 40, boss: 0 });
-export const PROGRESS = Object.freeze({ depth: 2500, layer: 3000, clear: 6000, endlessFloor: 4000, endlessBoss: 10000 });
+// Rung r pays RUNG x r. Provisional: at 10000 the cap on kills and mastery touched 1 of 270 audited bot runs.
+export const RUNG = 10000;
+// Kills a survived floor needs to climb its rung. Provisional, from 90 bot runs: the weakest defence-only build still made 4 on a daily floor
+// and fighting builds make 100+ on an endless floor.
+export const FLOOR_QUOTA = Object.freeze({ dive: 5, endless: 15 });
+const ladder = (rungs) => RUNG * rungs * (rungs + 1) / 2;
 export const MASTERY = Object.freeze({ cleanFloor: 1000, event: 800, bossPar: TIER_SECONDS + FINAL_GRACE_SECONDS, bossPerSecond: 100 });
 // Past the stall clock a boss floor's kills halve every STALL.halfLife seconds.
 export const STALL = Object.freeze({ halfLife: 15 });
 
-export const createScore = () => ({ combat: 0, chain: 0, stage: 0, lastKillT: null, bestChain: 0, bestStage: 0, cleanFloors: 0, floorHearts: 0, bossTime: null, endlessFloors: 0 });
+export const createScore = () => ({ combat: 0, chain: 0, stage: 0, lastKillT: null, bestChain: 0, bestStage: 0, cleanFloors: 0, floorHearts: 0, floorKills: 0, stalledFloors: 0, stalledDive: 0, bossTime: null, endlessFloors: 0 });
 
 const par = (world) => TIER_SECONDS + (world.endless ? ENDLESS_GRACE_SECONDS : FINAL_GRACE_SECONDS);
 // The value left in a kill on this floor: 1, halving every STALL.halfLife seconds past a boss floor's stall clock.
@@ -36,6 +44,7 @@ export function scoreKill(world, enemy) {
   const s = world.score;
   if (!s) return 0;
   s.chain++;
+  s.floorKills++;
   s.lastKillT = world.t;
   s.stage = Math.min(CHAIN.stages.length - 1, Math.max(s.stage, Math.floor(s.chain / CHAIN.per)));
   s.bestChain = Math.max(s.bestChain, s.chain);
@@ -61,14 +70,21 @@ export function tickChain(world) {
   if (s.stage > 0) { s.stage--; s.chain = s.stage * CHAIN.per; } else s.chain = 0;
 }
 
-export function scoreFloorStart(world) { if (world.score) world.score.floorHearts = world.heartsLost; }
-// A regular floor survived (its clock ran out): clean when it cost no heart. Endless floors count as they roll over.
+export function scoreFloorStart(world) { if (world.score) { world.score.floorHearts = world.heartsLost; world.score.floorKills = 0; } }
+// A floor survived (its clock ran out). Under its kill quota it was stalled: no rung and no clean floor. Otherwise it is clean when it cost no
+// heart, and an endless floor counts as it rolls over.
 export function scoreFloorEnd(world) {
   const s = world.score;
   if (!s) return;
-  if (world.heartsLost === s.floorHearts) s.cleanFloors++;
-  if (world.endless) s.endlessFloors++;
+  if (s.floorKills < (world.endless ? FLOOR_QUOTA.endless : FLOOR_QUOTA.dive)) {
+    s.stalledFloors++;
+    if (!world.endless) s.stalledDive++;
+  } else {
+    if (world.heartsLost === s.floorHearts) s.cleanFloors++;
+    if (world.endless) s.endlessFloors++;
+  }
   s.floorHearts = world.heartsLost;
+  s.floorKills = 0;
 }
 export function scoreBossDown(world) { if (world.score && !world.endless && world.score.bossTime == null) world.score.bossTime = world.tierT; }
 
@@ -79,12 +95,14 @@ export function breakdown(world) {
   const cleared = world.clearTime != null;
   const depths = Math.min(FINAL_TIER - 1, world.tiersSurvived ?? 0) + (cleared ? 1 : 0);
   const layers = Math.min(3, world.layersBroken ?? 0), endlessBosses = Math.max(0, (world.bossesBeaten ?? 0) - 1);
-  const dive = depths * PROGRESS.depth + layers * PROGRESS.layer + (cleared ? PROGRESS.clear : 0); // the daily dive's part; endless is the rest
-  const endless = s.endlessFloors * PROGRESS.endlessFloor + endlessBosses * PROGRESS.endlessBoss;
-  const progress = dive + endless;
+  const diveRungs = Math.max(0, depths + layers - s.stalledDive);
+  const rungs = diveRungs + s.endlessFloors + endlessBosses;
+  const dive = ladder(diveRungs), progress = ladder(rungs), endless = progress - dive; // the tally's two lines
   const speed = s.bossTime != null ? Math.max(0, Math.round((MASTERY.bossPar - s.bossTime) * MASTERY.bossPerSecond)) : 0;
   const mastery = s.cleanFloors * MASTERY.cleanFloor + (world.eventsWon ?? 0) * MASTERY.event + speed;
-  return { progress, combat: s.combat, mastery, total: progress + s.combat + mastery, depths, cleanFloors: s.cleanFloors, events: world.eventsWon ?? 0,
+  // Everything but progress stays under the next rung's worth, so one rung further always scores more.
+  const cap = RUNG * (rungs + 1) - 1, masteryCounted = Math.min(cap, mastery), combat = Math.min(cap - masteryCounted, s.combat);
+  return { progress, combat, mastery: masteryCounted, total: progress + combat + masteryCounted, depths, rungs, stalledFloors: s.stalledFloors, cleanFloors: s.cleanFloors, events: world.eventsWon ?? 0,
     bossSpeed: speed, bestChain: s.bestChain, bestMultiplier: CHAIN.stages[s.bestStage],
     // the tally's lines (ui/tally.js): the dive's progress and endless's apart, and what each counted
     dive, endless, layers, cleared, endlessFloors: s.endlessFloors, endlessBosses, bossTime: s.bossTime };

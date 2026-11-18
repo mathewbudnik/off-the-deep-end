@@ -69,7 +69,7 @@ test('the floor time counts main floors and endless floors', () => {
 });
 
 test('a run with fast endless bosses passes', () => {
-  const r = simulateRun('2026-10-21', 'firstCard', 8); // slip wake overhaul: was seed 1; banked pods (viral loop V6, 2026-11-15): 2026-10-24 seed 3 stopped before 16; drone/gunbot/laser pass (2026-11-12): 2026-10-21 seed 1 stopped before endless; item pass I3 (2026-11-11): seed 3 stopped at tier 16; R1 item merge: was 2026-10-24 firstCard 1
+  const r = simulateRun('2026-10-21', 'firstCard', 1); // stronger item levels (2026-11-18): was seed 8; slip wake overhaul: was seed 1; banked pods (viral loop V6, 2026-11-15): 2026-10-24 seed 3 stopped before 16; drone/gunbot/laser pass (2026-11-12): 2026-10-21 seed 1 stopped before endless; item pass I3 (2026-11-11): seed 3 stopped at tier 16; R1 item merge: was 2026-10-24 firstCard 1
   assert.ok(r.endlessTier > 16, `reached ${r.endlessTier}`);
   assert.deepEqual(checkRun(runOf(resultOf(r), r.session + r.endlessT + 60), NOW), { ok: true });
 });

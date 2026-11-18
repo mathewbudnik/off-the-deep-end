@@ -149,11 +149,11 @@ test("Gunbot Brood's gunbots show each shot: a tracer from the gunbot to its tar
 });
 
 test("each drone level changes what a boost does: L2+ raises both stats, L3 heals 2 hearts", () => {
-  assert.deepEqual(DRONE.cross, [0, 0.25, 0.35]);
+  assert.deepEqual(DRONE.cross, [0, 0.3, 0.45]);
   assert.deepEqual(DRONE.heart, [1, 1, 2]);
   const w = quiet(2), base = { ...w.stats };
   run(w, DRONE.every[1] * 2 + 0.05); // shield, then rally
-  assert.ok(Math.abs(w.stats.fireRate / base.fireRate - 1.5) < 1e-6 && Math.abs(w.stats.damage / base.damage - 1.25) < 1e-6, "L2 rally raises both");
+  assert.ok(Math.abs(w.stats.fireRate / base.fireRate - 1.55) < 1e-6 && Math.abs(w.stats.damage / base.damage - 1.3) < 1e-6, "L2 rally raises both");
   const w3 = quiet(3);
   run(w3, DRONE.every[2] * 2 + 0.05);
   w3.player.hp = w3.player.maxHp - 3;
@@ -163,7 +163,7 @@ test("each drone level changes what a boost does: L2+ raises both stats, L3 heal
 
 test("the drone names each boon above the diver with its real numbers", () => {
   assert.deepEqual(droneBoonLabel("rally", 1), ["+35% FIRE RATE", ""]);
-  assert.deepEqual(droneBoonLabel("fury", 2), ["+50% DAMAGE", "+25% FIRE RATE"]);
+  assert.deepEqual(droneBoonLabel("fury", 2), ["+55% DAMAGE", "+30% FIRE RATE"]);
   assert.deepEqual(droneBoonLabel("heart", 3), ["+2 HEARTS", ""]);
   assert.deepEqual(droneBoonLabel("shield", 1), ["SHIELD", ""]);
   assert.deepEqual(droneBoonLabel("regrow", 1), ["BUBBLE BACK", ""]);

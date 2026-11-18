@@ -19,10 +19,11 @@ const CSS = `
 @keyframes dr-in{from{transform:translateY(50px);opacity:0}}
 .dr-door:active{transform:translateY(3px);filter:brightness(1.3)}
 .dr-door.flooded{border-color:#2E7FB8}.dr-door.vents{border-color:#C8742E}.dr-door.quiet{border-color:#5B7A70}
-.dr-hatch{width:64px;height:64px;border-radius:50%;border:4px solid currentColor;position:relative;box-shadow:inset 0 0 0 4px #07060F}
-.dr-hatch::before,.dr-hatch::after{content:"";position:absolute;left:50%;top:50%;width:44px;height:6px;margin:-3px 0 0 -22px;background:currentColor;border-radius:3px}
-.dr-hatch::after{transform:rotate(90deg)}
-.dr-door.flooded .dr-hatch{color:#4FB4F0}.dr-door.vents .dr-hatch{color:#F09A4F}.dr-door.quiet .dr-hatch{color:#8FB8AA}
+.dr-hatch{width:64px;height:64px;image-rendering:pixelated;position:relative;flex-shrink:0;background-size:64px 64px;background-repeat:no-repeat;background-position:center}
+.dr-door.flooded .dr-hatch{background-image:url(assets/ui/doors/hatch_flooded.png)}
+.dr-door.vents .dr-hatch{background-image:url(assets/ui/doors/hatch_vents.png)}
+.dr-door.quiet .dr-hatch{background-image:url(assets/ui/doors/hatch_quiet.png)}
+.dr-door:hover .dr-hatch{transform:scale(1.05);filter:brightness(1.15);transition:transform .12s ease-out}
 .dr-name{font-family:'Allerta Stencil',monospace;font-size:20px;letter-spacing:.1em}
 .dr-k{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.14em;color:#8FA59E;text-transform:uppercase}
 .dr-v{font-family:'IBM Plex Mono',monospace;font-size:14px;line-height:17px;text-align:center}

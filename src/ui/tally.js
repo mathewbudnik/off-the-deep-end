@@ -21,6 +21,7 @@ export function tallyModel(result, history = []) {
   const depth = [String(s.depths)]; // depths survived ("DEPTH 6 · 3 layers · contained")
   if (s.layers) depth.push(`${s.layers} ${s.layers === 1 ? "layer" : "layers"}`);
   if (s.cleared) depth.push("contained");
+  if (s.stalledFloors) depth.push(`${s.stalledFloors} stalled`); // floors survived under the kill quota climb no rung
   rows.push({ label: "DEPTH", detail: depth.join(" · "), points: s.dive ?? s.progress });
   if (s.endless) rows.push({ label: "ENDLESS", detail: `${s.endlessFloors} floors${s.endlessBosses ? ` · ${s.endlessBosses} bosses` : ""}`, points: s.endless });
   rows.push({ label: "KILLS", detail: `${result.stats?.kills ?? 0} · best x${s.bestMultiplier}`, points: s.combat });

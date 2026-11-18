@@ -29,9 +29,9 @@ export const PACES = {
   pod: scaledPace(0.5, 500, { merge: true }), // mid-fight: the shortest, but still the whole pull, burst, land and open
 };
 
-// The BSL-4 vault: fixed at every pace and never hurried (§5).
-export const VAULT = [["vault_alarm", 300], ["vault_card", 600], ["vault_beep", 200], ["vault_bolts", 500], ["vault_sigh", 300], ["vault_door", 800], ["vault_hush", 250], ["vault_light", 400]];
-export const VAULT_RISE = 1200;
+// The BSL-4 vault: fixed at every pace and never hurried (§5). Every beat stays, at under half its first length (Mathew 2026-11-18: late-game mythics stalled the run at 4.5 s each).
+export const VAULT = [["vault_alarm", 200], ["vault_card", 300], ["vault_beep", 100], ["vault_bolts", 250], ["vault_sigh", 100], ["vault_door", 350], ["vault_hush", 100], ["vault_light", 200]];
+export const VAULT_RISE = 500;
 export const BURST_FREEZE_CAP = 160;
 
 // kind: "starter" | "reel" | "reward" | "pod". depth: the floor just cleared (reels).

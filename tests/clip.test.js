@@ -26,7 +26,7 @@ function botRun(key) {
   }
   return { game, log: rec.log() };
 }
-const run = botRun("2026-11-14"); // this bot breaks a boss layer and dies on the next
+const run = botRun("2026-11-06"); // this bot breaks a boss layer and dies on the next
 function breaksIn(log) { // boss layers broken, counted apart from bestMoment
   const r = createReplayer(log);
   let n = 0;

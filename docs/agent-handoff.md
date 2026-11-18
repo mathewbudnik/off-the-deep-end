@@ -1492,3 +1492,21 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - **Also:** every boss draws one of the three boss songs by day and strain (`audio.js` `bossTrackFor`); the share card prints daily-lab.pages.dev.
 - **Board Worker needs a redeploy** with the new SIM_VERSION, plus `server/migrations/2026-11-16-score.sql`.
 
+## 2026-11-18 · Section Doors Bulkhead Hatch Art Delivered (Option A / ROADMAP 3.1) · Gemini
+
+- **Built & Delivered:** Authentic 16-bit arcade pixel-art bulkhead hatches for Section Doors (`ROADMAP 3.1` & `docs/2026-11-16-section-doors-design.md`):
+  - `assets/ui/doors/hatch_flooded.png` (64x64, 1f): Submarine pressure bulkhead hatch with 8-spoke brass handwheel, analog depth/pressure gauge with needle, 12 brass hex bolts, and water condensation drips.
+  - `assets/ui/doors/hatch_vents.png` (64x64, 1f): High-hazard thermal exhaust blast gate with 5 horizontal cast-steel heat louvers, glowing incandescent furnace core, diagonal hazard chevrons, and dual brass steam valves.
+  - `assets/ui/doors/hatch_quiet.png` (64x64, 1f): Hermetic quarantine airlock with 4 orthogonal dog clamping latches, lathe-machined concentric vault plate, transverse locking bar, and seal status indicator gem.
+- **UI & Review Integration:**
+  - `src/ui/doors.js`: replaced temporary CSS code-drawn circles with pixelated sprite backgrounds on `.dr-hatch` and subtle hover micro-interaction.
+  - `tools/review-views.mjs`: updated `doors` view to clear the temporary flag note.
+  - Registered in `assets/manifest.json`.
+- **Quality & Verification:**
+  - `tools/check_doors_art.py`: 100% passed (64x64, binary alpha, 1px ink outlines, 0 prohibited colors, 13-19 arcade colors per sprite).
+  - `tools/verify_art_guardrails.py`: 612/612 production assets passed with 0 errors and 0 warnings.
+  - Test suites `tests/doors.test.js`, `tests/ui-text.test.js`, and `tests/review.test.js` all pass (39/39 green).
+  - Visual showcase generated at `doors_art_showcase.png`.
+- **Git Status:** untouched per ground rules (Claude commits).
+- **Next in Queue:** Option B — Clearance Wardrobe Diver Skins (ROADMAP 1.3 / `docs/2026-11-10-diver-skins-design.md`), starting with Clearance 5 `BURN TEAM`.
+

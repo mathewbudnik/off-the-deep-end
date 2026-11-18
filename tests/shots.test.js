@@ -61,7 +61,7 @@ test("physical behaviors stack additively and commutatively with deterministic s
 test("R1 levels: boing-bullets adds a bounce per level at the same damage; the visual still intensifies", () => {
   for (const [id, k] of [["boing-bullets", "bounce"]]) {
     const [one, two, three] = [1, 2, 3].map((l) => composeShotSpec(owned([id, l])));
-    assert.deepEqual([one[k], two[k], three[k]], [1, 2, 3]);
+    assert.deepEqual([one[k], two[k], three[k]], [1, 3, 5]);
     assert.equal(two.secondaryDamageMult, one.secondaryDamageMult);
     assert.equal(three.secondaryDamageMult, one.secondaryDamageMult);
     assert.ok(two.visual.scale > one.visual.scale && three.visual.scale > two.visual.scale);
@@ -71,9 +71,9 @@ test("R1 levels: boing-bullets adds a bounce per level at the same damage; the v
 test("retired prism-splitter keeps its factor levels (old runs still replay)", () => {
   const [one, two, three] = [1, 2, 3].map((l) => composeShotSpec(owned(["prism-splitter", l])));
   assert.equal(two.split, one.split);
-  assert.equal(two.secondaryDamageMult / one.secondaryDamageMult, 1.6);
-  assert.equal(three.secondaryDamageMult / one.secondaryDamageMult, 2.2);
-  assert.equal(two.splitDamageMult, 0.6400000000000001);
+  assert.equal(two.secondaryDamageMult / one.secondaryDamageMult, 2);
+  assert.equal(three.secondaryDamageMult / one.secondaryDamageMult, 2.6);
+  assert.equal(two.splitDamageMult, 0.8);
 });
 
 test("every existing augment pair at levels 1-3 composes finitely and deterministically", () => {
@@ -162,8 +162,8 @@ test("pierce plus split remains bounded and children never split again", () => {
 for (const id of ["boing-bullets"]) {
   test(`${id}: each level reaches one more foe in a line`, () => {
     const total = (level) => {
-      const w = projectileWorld(owned([id, level]), [enemy(1, 100, 100), enemy(2, 160, 100), enemy(3, 220, 100), enemy(4, 280, 100)]);
-      launch(w, 0.5);
+      const w = projectileWorld(owned([id, level]), [enemy(1, 100, 100), enemy(2, 160, 100), enemy(3, 220, 100), enemy(4, 280, 100), enemy(5, 340, 100), enemy(6, 400, 100)]);
+      launch(w, 1);
       return w.events.damage.reduce((sum, e) => sum + e.amount, 0);
     };
     assert.ok(total(3) > total(2) && total(2) > total(1));

@@ -1,5 +1,5 @@
 import { getAugment, levelFactor, baseStats, buildStats, hookAt, statsAt, factorFor, MYTHIC_SURGE } from "../augments.js";
-import { WEAPONS, WEAPON_NAMES } from "../shots.js";
+import { WEAPONS, WEAPON_NAMES, lanceShape } from "../shots.js";
 import { healGap, CHAIN_RANGE, TRAIL_RADIUS, SPREAD_RANGE, AOE_HOOK, CHAIN_PROC, BLACK_HOLE_CAP, LAYER_CURVE, ELEMENT_STATUS, RUSH_WINDOW, RUSH_RAMP, QUAKE_PASS, GILD_SHARD_RANGE } from "../combat.js";
 import { SHIELD_REGROW, RECALL_TIME, RIFT_REACH, GUNBOT_RANGE } from "../world.js";
 import { STATUS, BASE_THRESHOLD } from "../status.js";
@@ -56,7 +56,7 @@ export const AUGMENT_COPY = {
     flavor: "The grounding clip has filed a transfer request.",
   },
   "needle-nose": {
-    headline: "Hit Foes Behind Your Target",
+    headline: "Turn Your Shots Into Lasers",
     flavor: "Inspection found holes on both sides of the tray.",
   },
   "boing-bullets": {
@@ -237,7 +237,7 @@ const plural = (word, many) => (v) => ` ${v === 1 ? word : many}`;
 
 // k(level): the mod's value before the level factor (a stat card's statLevels, else the written number).
 const STAT_FORMAT = [
-  ["maxHp", (k) => ["+", num((lvl) => Math.round(k(lvl) * levelFactor(lvl)), plural("heart", "hearts"))]],
+  ["maxHp", (k) => ["+", num((lvl) => Math.round(k(lvl) * FACTOR(lvl)), plural("heart", "hearts"))]],
   ["damagePct", (k) => ["+", pctOf((f, lvl) => k(lvl) * f), " damage"]],
   ["fireRatePct", (k) => ["+", pctOf((f, lvl) => k(lvl) * f), " fire rate"]],
   ["crit", (k) => ["+", pctOf((f, lvl) => k(lvl) * f), " crit"]],
@@ -252,7 +252,7 @@ const power = [{ ...pctOf((f) => f), prefix: ", power ", hideAt: 100 }]; // the 
 const HOOK_FORMAT = {
   chain: (h) => ["Hits arc to ", num(at(h, "n"), plural("foe", "foes")), " for ", pctOf((f, lvl) => at(h, "dmgMult")(lvl) * f), " damage"],
   pierce: (h) => ["Shots pass through ", num(at(h, "n"), plural("enemy", "enemies")), ...power],
-  lance: (h) => ["Each shot fires a lance ", num(at(h, "reach"), " long"), " that hits every foe on it for ", pctOf(() => h.dmgMult), " damage and your target for +",
+  lance: (h) => ["Each shot fires a plasma laser ", num(at(h, "reach"), " long"), " that hits every foe on it for ", pctOf((f, lvl) => at(h, "dmgMult")(lvl)), " damage and your target for +",
     num((lvl) => Math.round(at(h, "targetMult")(lvl) * 100), "%")],
   bounce: (h) => ["Shots bounce ", num(at(h, "n"), plural("time", "times")), ...power],
   split: (h) => ["Hits release ", num(() => h.n, plural("shard", "shards")), " for ", pctOf((f) => h.dmgMult * f), " damage"],
@@ -296,7 +296,7 @@ function tokens(a) {
     return [...statTokens(a.mods), when];
   }
   if (a.kind === "rage") return ["For ", num(() => a.dur, "s"), " after you lose a heart: +", // Rage Juice (item pass I2b)
-    num((lvl) => Math.round(a.modLevels[lvl - 1].damagePct * 100), "% damage, fire rate and speed")];
+    num((lvl) => Math.round(a.modLevels[lvl - 1].damagePct * 100), "% damage"), ", +", num((lvl) => Math.round(a.modLevels[lvl - 1].fireRatePct * 100), "% fire rate"), ", +", num((lvl) => Math.round(a.modLevels[lvl - 1].speedPct * 100), "% speed")];
   if (a.kind === "drone") { // Healer Drone; cross (L2+) is hidden while it is 0
     const pct = (k) => (lvl) => Math.round(a[k][lvl - 1] * 100), cross = (unit) => ({ v: pct("cross"), unit, prefix: " and +", hideAt: 0 });
     return ["Every ", num((lvl) => a.every[lvl - 1], "s"), " a drone shields one hit, then +", num(pct("boost"), "% fire rate"), cross("% damage"), ", +",
@@ -387,8 +387,13 @@ const strongLayer = (el) => Object.values(LAYERS).find((layer) => calculateDamag
 const fmt = (n) => (Math.round(n * 10) / 10).toString();
 export function gunLines(id, level, gun, owned = new Map()) {
   const a = getAugment(id), w = WEAPONS[gun];
-  if (!a?.stats || !w) return [];
+  if (!w || !(a?.stats || a?.hooks?.some((h) => h.effect === "lance"))) return [];
   const word = WEAPON_NAMES[gun].split(" ").pop(), name = word[0] + word.slice(1).toLowerCase(); // "Sniper": the card line fits 36 characters
+  const lance = a.hooks?.find((h) => h.effect === "lance");
+  if (lance) { // Needle Nose makes the gun's shots its own laser
+    const l = lanceShape(hookAt(lance, level), w);
+    return [`${name}: ${l.rays > 1 ? `${l.rays} lasers` : l.form}, x${fmt(l.dmg)} dmg, ${fmt(l.reach)} long`];
+  }
   const before = buildStats(owned, 1), after = buildStats(new Map([...owned, [id, level]]), 1), out = [];
   const unit = (w.count ?? 1) > 1 ? "dmg/pellet" : "dmg/shot";
   if (a.stats.damagePct) out.push(`${name}: ${fmt(before.damage * (w.damageMult ?? 1))} → ${fmt(after.damage * (w.damageMult ?? 1))} ${unit}`);

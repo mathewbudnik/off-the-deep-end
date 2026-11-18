@@ -249,14 +249,14 @@ export function fxEvents(fx, world) {
   ev.dash.length = 0;
 }
 
-// Needle Nose's lance (combat.js fireLance, one per trigger): drawn from the held gun's muzzle to the end of its hit line, and while
-// a lance is still showing the next trigger refreshes it rather than stacking another, so a fast gun (the burst pistol's 20 a second,
+// Needle Nose's lasers (combat.js fireLance, one per ray per trigger): drawn from the held gun's muzzle to the end of the hit line, and while
+// a ray is still showing the next trigger refreshes that ray rather than stacking another, so a fast gun (the burst pistol's 20 a second,
 // the rifle's stream) shows one steady lance instead of a strobe of overlapping ones (Mathew 2026-11-12). Drawing only.
 function placeLance(fx, world, m) {
   const from = muzzleOf(world) ?? m, reach = m.r ?? 160;
   const end = { x: m.x + Math.cos(m.angle ?? 0) * reach, y: m.y + Math.sin(m.angle ?? 0) * reach };
-  const lance = { ...m, x: from.x, y: from.y, angle: Math.atan2(end.y - from.y, end.x - from.x), r: Math.max(12, Math.hypot(end.x - from.x, end.y - from.y)), start: 0, age: 0, life: shotLife(m.sheet) };
-  const live = fx.shots.find((s) => s.sheet === m.sheet && s.age < s.life);
+  const lance = { ...m, x: from.x, y: from.y, angle: Math.atan2(end.y - from.y, end.x - from.x), r: Math.max(12, Math.hypot(end.x - from.x, end.y - from.y)), start: 0, age: 0, life: m.life ?? shotLife(m.sheet) };
+  const live = fx.shots.find((s) => s.sheet === m.sheet && s.age < s.life && (s.ray ?? 0) === (m.ray ?? 0));
   if (live) Object.assign(live, lance);
   else push(fx.shots, lance, CAPS.shots);
 }

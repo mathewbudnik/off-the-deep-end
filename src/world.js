@@ -85,7 +85,7 @@ export const BOSS_HIT_EXTRA = Object.freeze([0, 1, 1]);
 export const bossHitExtra = (world) => { const b = world.enemies.find((e) => e.type === "boss" && e.hp > 0 && e.boss); return b ? BOSS_HIT_EXTRA[Math.min(2, b.boss.phaseIndex ?? 0)] : 0; };
 export const BOSS_TOUCH_HEARTS = 2, ELITE_TOUCH_HEARTS = 2, LUNGE_HEARTS = 2, BEAM_HEARTS = 2;
 // Beefcake Gland's bubble (design 2026-11-01 §12.4): absorbs one hit of any size, regrows this many seconds after it pops (by level).
-export const SHIELD_REGROW = [8, 6, 4], SHIELD_ID = "beefcake-gland";
+export const SHIELD_REGROW = [7, 5, 3.5], SHIELD_ID = "beefcake-gland";
 // Healer Drone's rotation (augments.js): shield (world.droneShield blocks one hit), rally (fire rate), heart (+1), fury (damage).
 export const DRONE_ID = "healer-drone", DRONE_BOONS = ["shield", "rally", "heart", "fury"];
 const DRONE_STAT = { rally: "fireRatePct", fury: "damagePct" };
@@ -265,7 +265,7 @@ export function spawnPoint(world, edge, along, margin) {
 
 // balance (waves.js ledger): the boss must outlast the floor clock so a clear lasts 170-220 s. The day's boss only: endless bosses stay at
 // 4.9 so the endless clock (and a god build's death before 600 s) is unchanged by daily-boss tuning.
-const BOSS_HP_MULT = 6.2, ENDLESS_BOSS_HP_MULT = 3;
+const BOSS_HP_MULT = 7, ENDLESS_BOSS_HP_MULT = 3;
 // Endless pressure doubles spawn health every 45 s, which turned bosses on floors 16 and 21 into 4-minute walls: for the first ENDLESS_BOSS_FAIR_SECONDS a boss's
 // health takes only a root of it. After that a boss's health doubles every ENDLESS_BOSS_WALL_SECONDS: the wall that ends a run nothing can hurt (hits cost hearts, not pressure).
 const ENDLESS_BOSS_PRESSURE_POWER = 0.33, ENDLESS_BOSS_FAIR_SECONDS = 900, ENDLESS_BOSS_WALL_SECONDS = 30;

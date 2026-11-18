@@ -27,7 +27,13 @@ export function ensureLabType() {
 .lab-scene{position:fixed;inset:0;background:${WALL};overflow:hidden;pointer-events:auto;z-index:5}
 .lab-overlay{background:transparent;pointer-events:none}
 .lab-back{position:absolute;inset:-40px;background-size:cover;background-position:center;background-repeat:no-repeat;filter:blur(14px) brightness(.4) saturate(.8);pointer-events:none} /* the room out of focus past the stage's edges */
-.lab-stage{position:absolute;width:390px;height:844px;transform-origin:0 0;overflow:hidden;box-shadow:0 0 28px #000000B0;image-rendering:pixelated;background-size:390px 844px;background-repeat:no-repeat}
+.lab-stage{position:absolute;width:390px;height:844px;transform-origin:0 0;overflow:hidden;image-rendering:pixelated;background-size:390px 844px;background-repeat:no-repeat}
+.lab-bleed{position:absolute;transform-origin:0 0;pointer-events:none;image-rendering:pixelated} /* the art carries on past its edges, mirrored so every pipe and wall lines up, and falls into shadow */
+.lab-bleed i{position:absolute;left:0;top:0;width:100%;height:100%;background-size:100% 100%;background-repeat:no-repeat}
+.lab-bleed i::after{content:"";position:absolute;inset:0}
+.lab-bleed .bl{left:-100%;transform:scaleX(-1)}.lab-bleed .br{left:100%;transform:scaleX(-1)}.lab-bleed .bt{top:-100%;transform:scaleY(-1)}.lab-bleed .bb{top:100%;transform:scaleY(-1)}
+.lab-bleed .bl::after{background:linear-gradient(to right,#07060F70,#07060FF0 9%)}.lab-bleed .br::after{background:linear-gradient(to left,#07060F70,#07060FF0 9%)}
+.lab-bleed .bt::after{background:linear-gradient(to bottom,#07060F70,#07060FF0 7%)}.lab-bleed .bb::after{background:linear-gradient(to top,#07060F70,#07060FF0 7%)}
 .lab-stage button,.lab-stage a{cursor:pointer}
 .lab-hit{position:absolute;background:transparent;border:0;padding:0;margin:0}
 .lab-hit:focus-visible,.lab-stage button:focus-visible{outline:2px dashed ${CRT};outline-offset:2px}

@@ -55,7 +55,7 @@ test("onHit chain hits only nearby other enemies as augment events; hooks do not
   const evs = resolveHit(attackerOf(w), t, 10, w);
   const aug = evs.filter((e) => e.source === "augment" && !e.mark); // e.mark: the nanite element's own arc (S6), not the hook
   assert.deepEqual(aug.map((e) => e.targetId), ["b"]);
-  assert.equal(aug[0].amount, 5);
+  assert.equal(aug[0].amount, 6);
   assert.equal(evs.filter((e) => e.source === "hit").length, 1);
   assert.equal(far.hp, 100);
   assert.equal(w.events.damage.length, evs.length);
@@ -157,11 +157,11 @@ test("onKill appends {t,id,near} to world.killLog", () => {
 });
 
 test("heal on kill restores 1 heart every N kills, capped at max hearts", () => {
-  const w = makeWorld({ owned: [["fountain-fangs", 2]] }); // every 8 at L1; round(8 / 1.6) = 5 at L2
+  const w = makeWorld({ owned: [["fountain-fangs", 2]] }); // every 8 at L1; 8 / 2 = 4 at L2
   w.player.hp = 1; w.player.maxHp = 5;
-  for (let i = 0; i < 4; i++) onKill(w, enemy("k" + i, 0, 0, { hp: 0 }));
+  for (let i = 0; i < 3; i++) onKill(w, enemy("k" + i, 0, 0, { hp: 0 }));
   assert.equal(w.player.hp, 1);
-  onKill(w, enemy("k4", 0, 0, { hp: 0 }));
+  onKill(w, enemy("k3", 0, 0, { hp: 0 }));
   assert.equal(w.player.hp, 2);
   w.player.hp = 5;
   for (let i = 0; i < 5; i++) onKill(w, enemy("m" + i, 0, 0, { hp: 0 }));

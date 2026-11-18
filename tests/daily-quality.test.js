@@ -37,7 +37,8 @@ test("S2: every gun line fits the dispensary card's 36 characters", () => {
 test("S2: the gun line counts what is already owned and leads the stat block; non-stat items get none", () => {
   const owned = new Map([["overcharged-spleen", 1]]); // +30%
   assert.deepEqual(gunLines("wrecking-skull", 1, "sniper", owned), ["Sniper: 59.8 → 82.8 dmg/shot"]);
-  assert.deepEqual(gunLines("needle-nose", 1, "sniper"), []);
+  assert.deepEqual(gunLines("needle-nose", 1, "sniper"), ["Sniper: beam, x1.6 dmg, 280 long"]);
+  assert.deepEqual(gunLines("needle-nose", 1, "shotgun"), ["Shotgun: 6 lasers, x0.5 dmg, 200 long"]);
   assert.deepEqual(gunLines("rage-juice", 1, "sniper"), [], "a rage card has no standing stat");
   assert.equal(statLines("wrecking-skull", 1, { gun: "sniper" })[0], "Sniper: 46 → 69 dmg/shot");
   assert.deepEqual(statLines("lucky-tooth", 1), []); // no gun: unchanged (a kinetic stat card has no other lines)

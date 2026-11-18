@@ -105,7 +105,7 @@ test("crit number fill is PALETTE.crit and larger, with a CRIT! tag", () => {
   pool.spawn({ targetId: 1, amount: 99, crit: true, source: "hit", x: 5, y: 5, element: "plasma" });
   pool.update(0.5);
   const r = recCtx(); pool.draw(r.ctx);
-  assert.deepEqual(r.fills.find(([t]) => t === "\u25B299"), ["\u25B299", PALETTE.crit]); // the plasma symbol leads the number (Roadmap 0.5)
+  assert.deepEqual(r.fills.find(([t]) => t === "99"), ["99", PALETTE.crit]); // just the number, in the crit colour
   assert.ok(r.fills.some(([t]) => t === "CRIT!"));
   assert.ok(r.sizes[0] >= 15);
 });

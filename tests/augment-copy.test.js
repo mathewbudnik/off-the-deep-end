@@ -83,26 +83,26 @@ test("no headline talks about the old health bar", () => {
 
 test("cardLine: every item shows the numbers it really uses, current→next while levelling", async () => {
   const { cardLine } = await import("../src/ui/augment-copy.js");
-  assert.equal(cardLine("rage-juice", 0), "For 3s after you lose a heart: +20% damage, fire rate and speed"); // item pass I2b
-  assert.equal(cardLine("rage-juice", 1), "Lv1→Lv2: For 3s after you lose a heart: +20→30% damage, fire rate and speed");
+  assert.equal(cardLine("rage-juice", 0), "For 3s after you lose a heart: +20% damage, +20% fire rate, +20% speed"); // item pass I2b
+  assert.equal(cardLine("rage-juice", 1), "Lv1→Lv2: For 3s after you lose a heart: +20→45% damage, +20→40% fire rate, +20→30% speed");
   assert.equal(cardLine("battle-scars", 0), "+3% crit, +10% crit damage per heart lost (up to 10 hearts)");
-  assert.equal(cardLine("beefcake-gland", 0), "A bubble blocks one hit of any size, then regrows after 8s");
-  assert.equal(cardLine("beefcake-gland", 1), "Lv1→Lv2: A bubble blocks one hit of any size, then regrows after 8→6s");
+  assert.equal(cardLine("beefcake-gland", 0), "A bubble blocks one hit of any size, then regrows after 7s");
+  assert.equal(cardLine("beefcake-gland", 1), "Lv1→Lv2: A bubble blocks one hit of any size, then regrows after 7→5s");
   // Playtest 2026-11-10: "it doesn't tell you what's going on". The rule leads with what happens and names every frenzy number.
   assert.equal(cardLine("immortal-meat-pact", 0), "Survive a killing blow: 8s unhurt, +400% damage, +100% fire rate, +1 heart every 1.5s. 1 save per run, +3 hearts");
   assert.equal(cardLine("overcharged-spleen", 0), "+30% damage, +10% fire rate");
   assert.equal(cardLine("fizzy-legs", 0), "-15% dash cooldown"); // dash split 2026-11-12: held dashes moved to Bubble Bladder
-  assert.equal(cardLine("fizzy-legs", 2), "Lv2→Lv3: -24→35% dash cooldown");
+  assert.equal(cardLine("fizzy-legs", 2), "Lv2→Lv3: -30→45% dash cooldown");
   assert.equal(cardLine("bubble-bladder", 2), "Lv2→Lv3: Hold 3 dashes, -0→50% dash cooldown");
-  assert.equal(cardLine("quake-boots", 1), "Lv1→Lv2: Your dash ends in a slam 60→83 wide for 350→400% damage, -0→12% dash cooldown");
+  assert.equal(cardLine("quake-boots", 1), "Lv1→Lv2: Your dash ends in a slam 60→90 wide for 350→600% damage, -0→12% dash cooldown");
   // the condition stays visible, and its numbers level too
   assert.equal(cardLine("desperado-dose", 1), "Lv1→Lv2: +200→320% damage, +60→96% fire rate, +15→24% speed at 3 hearts or less (half your max, if more)");
   // the playtest reports: heal thresholds, per-kill scaling, capped slow
-  assert.match(cardLine("fountain-fangs", 2), /Every 5→4 kills/);
+  assert.match(cardLine("fountain-fangs", 2), /Every 4→3 kills/);
   assert.equal(cardLine("fountain-fangs", 0), "Every 8 kills, at most once per 8s: +1 heart");
-  assert.equal(cardLine("fountain-fangs", 1), "Lv1→Lv2: Every 8→5 kills, at most once per 8→5s: +1 heart"); // the cooldown upgrade shows too
+  assert.equal(cardLine("fountain-fangs", 1), "Lv1→Lv2: Every 8→4 kills, at most once per 8→5s: +1 heart"); // the cooldown upgrade shows too
   assert.match(cardLine("bloodlust-meter", 1), /\+1→1\.6% damage per kill/);
-  assert.match(cardLine("frostbite-fang", 2), /56→77%/);
+  assert.match(cardLine("frostbite-fang", 2), /70→90%/);
   // a level-3 item has no next level
   assert.doesNotMatch(cardLine("rage-juice", 3), /→/);
 });

@@ -92,7 +92,7 @@ test("Rage Juice: for 3 s after a heart is lost the diver hits harder, fires fas
   assert.ok(w.heartsLost > 0, "the bite landed");
   w.enemies = [];
   update(w, DT, idle);
-  assert.ok(Math.abs(w.stats.damage - calm.damage * 1.3) < 1e-9 && Math.abs(w.stats.speed - calm.speed * 1.3) < 1e-9, "L2: +30%");
+  assert.ok(Math.abs(w.stats.damage - calm.damage * 1.45) < 1e-9 && Math.abs(w.stats.speed - calm.speed * 1.3) < 1e-9, "L2: +45% damage, +30% speed");
   for (let i = 0; i < 3 / DT + 2; i++) update(w, DT, idle);
   assert.equal(w.stats.damage, calm.damage, "the rage fades after 3 s");
 });

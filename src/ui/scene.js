@@ -4,6 +4,21 @@ import { ensureLabType } from "./lab-type.css.js";
 
 export const STAGE_W = 390, STAGE_H = 844;
 
+// The art mirrored past all four of its edges, for screens that are not the art's shape. Size it and scale it to sit exactly on the art.
+export function bleedEl(url, w, h) {
+  ensureLabType();
+  const bleed = document.createElement("div");
+  bleed.className = "lab-bleed";
+  bleed.style.width = w + "px"; bleed.style.height = h + "px";
+  for (const side of ["bl", "br", "bt", "bb"]) {
+    const panel = document.createElement("i");
+    panel.className = side;
+    panel.style.backgroundImage = `url(${url})`;
+    bleed.appendChild(panel);
+  }
+  return bleed;
+}
+
 export function fitScale(vw, vh) {
   const scale = Math.min(vw / STAGE_W, vh / STAGE_H);
   return { scale, left: Math.max(0, (vw - STAGE_W * scale) / 2), top: Math.max(0, (vh - STAGE_H * scale) / 2) };
@@ -27,12 +42,14 @@ export function createScene(root, { art = null, label = "", transparent = false 
     back.style.backgroundImage = `url(assets/${art})`;
     wrap.appendChild(back);
   }
+  const bleed = art ? bleedEl(`assets/${art}`, STAGE_W, STAGE_H) : null;
+  if (bleed) wrap.appendChild(bleed);
   wrap.appendChild(stage);
   root.appendChild(wrap);
   const win = globalThis.window; // absent in the DOM-less tests
   const fit = () => {
     const { scale, left, top } = fitScale(win.innerWidth, win.innerHeight);
-    Object.assign(stage.style, { left: left + "px", top: top + "px", transform: `scale(${scale})` });
+    for (const el of bleed ? [stage, bleed] : [stage]) Object.assign(el.style, { left: left + "px", top: top + "px", transform: `scale(${scale})` });
   };
   if (win) { fit(); win.addEventListener("resize", fit); }
   // Places el at design-pixel coordinates; rot in degrees.

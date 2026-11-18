@@ -2125,7 +2125,7 @@
     },
     "world/floor_cables_corner.png": {
       "file": "world/floor_cables_corner.png",
-      "name": "High-Voltage Conduit Run: 90\u00b0 Turn",
+      "name": "High-Voltage Conduit Run: 90° Turn",
       "frameW": 32,
       "frameH": 32,
       "frames": 1,
@@ -5602,25 +5602,25 @@
     "dose/carrier.png": {
       "file": "dose/carrier.png",
       "name": "Lamson Pneumatic Carrier (DX-05)",
-      "frameW": 24,
+      "frameW": 32,
       "frameH": 42,
       "frames": 5,
       "anchor": [
-        12,
-        40
+        16,
+        42
       ],
       "fps": 8
     },
     "dose/bsl1.png": {
       "file": "dose/bsl1.png",
       "name": "BSL-1 Specimen Pouch (DX-06)",
-      "frameW": 32,
-      "frameH": 36,
+      "frameW": 36,
+      "frameH": 48,
       "frames": 4,
       "fps": 8,
       "anchor": [
-        16,
-        34
+        18,
+        48
       ]
     },
     "dose/bsl2.png": {
@@ -5657,6 +5657,30 @@
       "anchor": [
         20,
         48
+      ]
+    },
+    "dose/badges.png": {
+      "file": "dose/badges.png",
+      "name": "Element Socket Badges",
+      "frameW": 26,
+      "frameH": 26,
+      "frames": 5,
+      "fps": 8,
+      "anchor": [
+        13,
+        13
+      ]
+    },
+    "dose/badges_small.png": {
+      "file": "dose/badges_small.png",
+      "name": "Element Badges Small",
+      "frameW": 14,
+      "frameH": 14,
+      "frames": 5,
+      "fps": 8,
+      "anchor": [
+        7,
+        7
       ]
     },
     "dose/lever_grip.png": {
@@ -10727,6 +10751,39 @@
       "anchor": [
         24,
         24
+      ]
+    },
+    "ui/doors/hatch_flooded.png": {
+      "file": "ui/doors/hatch_flooded.png",
+      "name": "Flooded Section Door Hatch",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 1,
+      "anchor": [
+        32,
+        32
+      ]
+    },
+    "ui/doors/hatch_vents.png": {
+      "file": "ui/doors/hatch_vents.png",
+      "name": "Vents Section Door Hatch",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 1,
+      "anchor": [
+        32,
+        32
+      ]
+    },
+    "ui/doors/hatch_quiet.png": {
+      "file": "ui/doors/hatch_quiet.png",
+      "name": "Quiet Section Door Hatch",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 1,
+      "anchor": [
+        32,
+        32
       ]
     }
   },

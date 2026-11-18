@@ -76,7 +76,7 @@ test("dispensary release: color comes on the final crack, weight after the burst
 test("dispensary vault: same length at every pace, and hurry can't skip it or the stutter", () => {
   const vaultLen = (pace) => releaseBeats(pace, "mythic").filter((b) => b.name.startsWith("vault")).reduce((s, b) => s + b.dur, 0);
   assert.equal(vaultLen("cinematic"), vaultLen("fast"));
-  assert.ok(vaultLen("fast") >= 3000);
+  assert.ok(vaultLen("fast") >= 1500 && vaultLen("fast") <= 1800, "a beat, not a stall (Mathew 2026-11-18)");
   const beats = releaseBeats("fast", "mythic", { startTier: "prismatic", upgrade: true });
   for (const b of beats.filter((x) => x.name.startsWith("vault") || x.name === "stutter")) assert.equal(hurryTarget(beats, b.at + 1), b.at + 1);
   const burst = beats.find((b) => b.name === "burst");

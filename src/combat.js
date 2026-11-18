@@ -18,6 +18,7 @@
 // of the owning augment (reaction: max of its two levels). Counts stay fixed; helpers and clones remember f.
 import { getAugment, levelFactor, baseStats, hookAt, factorFor } from "./augments.js";
 import { scoreKill } from "./score.js";
+import { lanceShape } from "./shots.js";
 import { WORDS } from "./specimens.js";
 import { activeReactions } from "./reactions.js";
 import { xpForKill, levelFromXp } from "./progression.js";
@@ -678,16 +679,20 @@ export function foesOnLine(world, x, y, ux, uy, reach, width) {
 // The gun's damage per second on one foe with every pellet landing: the beam is measured against it.
 export const gunDps = (world, spec) => world.stats.damage * spec.damageMult * Math.max(1, spec.count | 0) * world.stats.fireRate * (spec.rateMult ?? 1);
 
-// Needle Nose: every trigger also fires an instant lance along the aim. Each foe on it except the aim target (the dart's) takes
-// dmgMult x the shot's damage. The lance never procs: on-hit items stay on the dart.
+// Needle Nose: every trigger also fires the gun's own laser (shots.js lanceShape), along the aim or across the gun's fan. Each foe on a laser
+// except the aim target (the dart's) takes dmgMult x the shot's damage, the aim target targetMult x. Lasers never proc: on-hit items stay on the dart.
 export function fireLance(world, spec) {
   for (const { h, id } of hooksOf(world.owned, "onHit")) {
     if (h.effect !== "lance") continue;
-    const p = world.player, [ux, uy] = world.facing;
-    mythicFx(world, "fx/needle_lance", p.x, p.y, { angle: M.atan2(uy, ux), r: h.reach, w: h.width });
-    for (const e of foesOnLine(world, p.x, p.y, ux, uy, h.reach, h.width)) {
-      const mult = e.id === world.aimId ? h.targetMult ?? 0 : h.dmgMult; // the dart's target takes targetMult on top of the dart (playtest 2026-11-12)
-      if (mult > 0) applyDamage(world, e, world.stats.damage * spec.damageMult * mult, { source: "augment", element: elementOf(id) });
+    const p = world.player, [ux, uy] = world.facing, aim = M.atan2(uy, ux), l = lanceShape(h, spec);
+    for (let ray = 0; ray < l.rays; ray++) {
+      const angle = aim + (l.rays > 1 ? (ray / (l.rays - 1) - 0.5) * spec.spread : 0);
+      const [rx, ry] = l.rays > 1 ? [M.cos(angle), M.sin(angle)] : [ux, uy];
+      mythicFx(world, "fx/needle_lance", p.x, p.y, { angle, r: l.reach, w: l.width, form: l.form, life: l.life, ray });
+      for (const e of foesOnLine(world, p.x, p.y, rx, ry, l.reach, l.width)) {
+        const mult = (e.id === world.aimId ? h.targetMult ?? 0 : h.dmgMult) * l.dmg;
+        if (mult > 0) applyDamage(world, e, world.stats.damage * spec.damageMult * mult, { source: "augment", element: elementOf(id) });
+      }
     }
   }
 }

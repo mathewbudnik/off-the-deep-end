@@ -28,16 +28,16 @@ const run = (w, s) => { for (let i = 0; i < Math.round(s / DT); i++) step(w); };
 const tap = (w) => { step(w, dash); step(w); }; // press, then release, so the next press counts
 const ready = (w) => (w.dashT > 0 ? 0 : 1) + (w.dashBank ?? 0);
 
-test("Fizzy Legs is a common dash-cooldown card: -15/24/35% by level, no held dashes", () => {
+test("Fizzy Legs is a common dash-cooldown card: -15/30/45% by level, no held dashes", () => {
   const a = getAugment("fizzy-legs");
   assert.equal(a.tier, "common");
   assert.equal(a.charges, undefined);
   near(cdWith([["fizzy-legs", 1]]), BASE * 0.85, "L1");
-  near(cdWith([["fizzy-legs", 2]]), BASE * 0.76, "L2");
-  near(cdWith([["fizzy-legs", 3]]), BASE * 0.65, "L3");
+  near(cdWith([["fizzy-legs", 2]]), BASE * 0.7, "L2");
+  near(cdWith([["fizzy-legs", 3]]), BASE * 0.55, "L3");
   assert.equal(dashCharges(new Map([["fizzy-legs", 3]])), 1);
   assert.equal(cardLine("fizzy-legs", 0), "-15% dash cooldown");
-  assert.equal(cardLine("fizzy-legs", 2), "Lv2→Lv3: -24→35% dash cooldown");
+  assert.equal(cardLine("fizzy-legs", 2), "Lv2→Lv3: -30→45% dash cooldown");
 });
 
 test("Bubble Bladder is rare and offered: 2/3/3 dashes held, -50% cooldown only at L3", () => {

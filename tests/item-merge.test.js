@@ -36,30 +36,30 @@ test("no offer pool ever holds a retired card", () => {
 });
 
 test("merged cards grow through the absorbed cards' numbers by level", () => {
-  assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("needle-nose"), l).reach), [200, 240, 280]); // longer since the 2026-11-12 playtest
-  assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("boing-bullets"), l).n), [1, 2, 3]);
-  assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("daisy-zapper"), l).n), [1, 2, 3]);
+  assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("needle-nose"), l).reach), [200, 260, 340]); // longer since the 2026-11-12 playtest
+  assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("boing-bullets"), l).n), [1, 3, 5]);
+  assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("daisy-zapper"), l).n), [1, 3, 5]);
   const read = (h, k) => [1, 2, 3].map((l) => hookAt(h, l)[k]); // a merged card's numbers are exact: no level factor on top
-  assert.deepEqual(read(hook("smoldering-spit"), "dps"), [3, 5, 8]);
-  assert.deepEqual(read(hook("pocket-boom"), "dmgMult"), [0.9, 1.3, 2]); // item pass I1 raised L1-L2; L3 is still Volcano Burp's
-  assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("pocket-boom"), l).radius), [50, 75, 110]);
-  assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("quake-boots"), l).radius), [80, 110, 140]);
+  assert.deepEqual(read(hook("smoldering-spit"), "dps"), [3, 8, 15]);
+  assert.deepEqual(read(hook("pocket-boom"), "dmgMult"), [0.9, 1.8, 3.5]);
+  assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("pocket-boom"), l).radius), [50, 80, 120]);
+  assert.deepEqual([1, 2, 3].map((l) => hookAt(hook("quake-boots"), l).radius), [80, 120, 170]);
   const stat = (id, k) => [1, 2, 3].map((l) => statsAt(getAugment(id), l)[k]);
   assert.equal(factorFor(getAugment("pocket-boom"), 3), 1, "merged cards skip the level factor");
-  assert.equal(factorFor(getAugment("frostbite-fang"), 3), 2.2, "other cards keep it");
-  assert.deepEqual(stat("lucky-tooth", "crit"), [0.12, 0.16, 0.2]);
+  assert.equal(factorFor(getAugment("frostbite-fang"), 3), 2.6, "other cards keep it");
+  assert.deepEqual(stat("lucky-tooth", "crit"), [0.12, 0.2, 0.26]);
   assert.equal(hookAt(hook("frostbite-fang"), 3), hook("frostbite-fang"), "a card without levels is unchanged");
 });
 
 test("the levels reach the shot and the stats", () => {
-  assert.deepEqual([1, 2, 3].map((l) => composeShotSpec(new Map([["boing-bullets", l]])).bounce), [1, 2, 3]);
+  assert.deepEqual([1, 2, 3].map((l) => composeShotSpec(new Map([["boing-bullets", l]])).bounce), [1, 3, 5]);
   const crit = (l) => buildStats(new Map([["lucky-tooth", l]]), 1).crit;
   assert.ok(crit(1) < crit(2) && crit(2) < crit(3));
-  assert.ok(Math.abs(crit(3) - (buildStats(new Map(), 1).crit + 0.2)) < 1e-9, "L3 is the old Crit Cathedral's base +20%");
+  assert.ok(Math.abs(crit(3) - (buildStats(new Map(), 1).crit + 0.26)) < 1e-9, "L3 adds +26% crit");
 });
 
 test("cards show the next level's real numbers", () => {
-  assert.match(cardLine("needle-nose", 1), /200→240/);
+  assert.match(cardLine("needle-nose", 1), /200→260/);
   assert.match(cardLine("pocket-boom", 2), /→/);
   assert.match(cardLine("rage-juice", 1), /→/);
 });
@@ -122,5 +122,5 @@ test("the reel card carries the reel's rarity and its level gain for the screen"
   assert.deepEqual(reelCard(day, 1, "pocket-boom"), { id: "pocket-boom", tier: "prismatic", gain: 2 });
   assert.deepEqual(reelCard(day, 2, "pocket-boom"), { id: "pocket-boom", tier: "common", gain: 1 });
   assert.match(cardLine("pocket-boom", 0, 2), /^Lv2: /);
-  assert.match(cardLine("needle-nose", 1, 3), /^Lv1→Lv3: .*200→280/);
+  assert.match(cardLine("needle-nose", 1, 3), /^Lv1→Lv3: .*200→340/);
 });

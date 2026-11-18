@@ -61,7 +61,11 @@ const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI 
 // Boss HUD: layer 0 is the rightmost segment, so the whole bar empties right to left like each segment does.
 // The boss strip (bossStrip below): one row of three layer frames, the first layer rightmost, so the whole strip empties right to left
 // like any health bar, and the intel tiles before the boss read in the same order as the bar they become.
-export const STRIP = Object.freeze({ x: 128, y: 54, w: 182, h: 12, gap: 3 }); // ends 2 short of HUD_RIGHT so the ink edge stays out of the mute corner
+export const STRIP = Object.freeze({ x: 89, y: 34, w: 182, h: 12, gap: 3 }); // centred under the top row, on the boss floor only
+// The HUD is one quiet row (Mathew 2026-11-18: "minimalist... just the essential information"): hearts left, clock centre, score right, with
+// no panel behind them. Anything else shows only while it matters: the multiplier once a chain is going, the event's progress during an event,
+// the boss's bar on the boss floor, banked picks once you hold one. Provisional, after Downwell and Nuclear Throne, which keep a fight's HUD to a few numbers.
+export const HUD_ROW_H = 32;
 export const bossSegmentX = (i, seg = (STRIP.w - 2 * STRIP.gap) / 3, gap = STRIP.gap) => STRIP.x + (2 - i) * (seg + gap);
 
 // Mini-mission rewards: a code-drawn glyph (rewardGlyph) beside a word, never an emoji (playtesters 2026-11-03: what does the arrow do?).
@@ -1290,17 +1294,13 @@ function drawProps(ctx, world) {
 function drawChallengeHud(ctx, world) {
   const h = challengeHudText(world), c = world.challenge;
   ctx.textBaseline = "top"; ctx.font = font(11);
-  if (h && world.state !== "cue") {
-    ctx.strokeStyle = PALETTE.shade; ctx.lineWidth = 3; circle(ctx, 15, 42, 7); ctx.stroke();
-    ctx.strokeStyle = GOLD; ctx.beginPath(); ctx.arc(15, 42, 7, -Math.PI / 2, -Math.PI / 2 + h.ring * Math.PI * 2); ctx.stroke();
-    eventIcon(ctx, c.type, 15, 42, 12);
-    ctx.textAlign = "left"; outlined(ctx, h.goal, 28, 35, TEXT, 11);
-    outlined(ctx, h.progressText, 28, 47, TEXT, 11);
-    const w = ctx.measureText(h.progressText).width;
-    if (REWARD_LABEL[h.reward]) {
-      rewardGlyph(ctx, h.reward, 28 + w + 13, 52, 10, GOLD);
-      outlined(ctx, REWARD_LABEL[h.reward], 28 + w + 21, 47, GOLD, 11);
-    }
+  if (h && world.state !== "cue") { // one centred line under the row: the ring and the progress (the floor card named the goal and the reward)
+    ctx.textAlign = "left";
+    const w = ctx.measureText(h.progressText).width, x0 = Math.round((HUD_W - 20 - w) / 2), cy = HUD_ROW_H + 8;
+    ctx.strokeStyle = PALETTE.shade; ctx.lineWidth = 3; circle(ctx, x0 + 7, cy, 7); ctx.stroke();
+    ctx.strokeStyle = GOLD; ctx.beginPath(); ctx.arc(x0 + 7, cy, 7, -Math.PI / 2, -Math.PI / 2 + h.ring * Math.PI * 2); ctx.stroke();
+    eventIcon(ctx, c.type, x0 + 7, cy, 12);
+    outlined(ctx, h.progressText, x0 + 20, cy - 6, TEXT, 11);
   }
   const hud = world.hud, since = hud ? world.t - hud.since : Infinity;
   if (c && hud && since >= 0 && since < END_STAMP_SECONDS && (hud.kind === "won" || hud.kind === "failed")) {
@@ -1591,13 +1591,11 @@ function drawEdgePulse(ctx, world, view) {
   ctx.restore();
 }
 
-// Top countdown bar (full HUD width, red in the surge) and the surge's "HOLD ON!" stamp plus slow red edge pulse.
+// The surge's "HOLD ON!" stamp plus slow red edge pulse.
 function drawRhythm(ctx, world, view) {
   const frac = countdownFrac(world);
   if (frac === null) return;
   const surge = !world.endless && phaseAt(world.tier, world.tierT) === "surge";
-  ctx.fillStyle = PALETTE.world.plate; ctx.fillRect(0, 4, HUD_W, 5);
-  ctx.fillStyle = surge ? PALETTE.siren : PALETTE.hero.main; ctx.fillRect(0, 4, HUD_W * frac, 5);
   if (surge && world.state !== "cue") {
     const into = world.tierT - BUILD_END;
     if (into < SURGE_STAMP_SECONDS) stamp(ctx, "HOLD ON!", HUD_H * 0.35, 48, into, SURGE_STAMP_SECONDS);
@@ -2809,7 +2807,7 @@ export function shotPower(world) {
   const k = (world.stats?.damage ?? 0) / baseStats().damage;
   return Math.min(SHOT_POWER_MAX, Math.max(1, 1 + 0.6 * (k - 1)));
 }
-const HEARTS_X = 8, HEARTS_MID = 29, BEAT_GROW = 0.12, EDGE_ALPHA_MAX = 0.3; // the row stays above y 35 (the event tracker), even at full beat; the top text line ends at y 23
+const HEARTS_X = 8, HEARTS_MID = 20, LEVEL_MID = 38, BEAT_GROW = 0.12, EDGE_ALPHA_MAX = 0.3; // hearts, and under them whatever shows only for a moment
 
 // One slot per heart, at most 10: "full" for each heart in hand, "empty" for the rest.
 export function heartSlots(hp, maxHp) {
@@ -2938,7 +2936,7 @@ function hudArt(ctx, name, frame, left, top, alpha = 1) {
 }
 function drawBossStrip(ctx, world) {
   const segs = bossStrip(world);
-  if (!segs) return;
+  if (!segs || segs[0].state === "intel") return; // the bar is the boss's: nothing before it arrives
   const { y, h, gap } = STRIP, seg = (STRIP.w - 2 * gap) / 3, boss = world.enemies.find((e) => e.type === "boss" && e.boss && !e.dead);
   const lag = boss ? bossGhost(world, boss, Math.max(0, boss.hp / boss.maxHp)) : 0, bb = breakBeat(world);
   ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(6);
@@ -3108,70 +3106,47 @@ function drawShockwave(ctx, world) {
   ctx.restore();
 }
 
-const HUD_TEXT_Y = 11; // the countdown bar fills y 4-9 and the text has a 1 px outline, so start below it
+const HUD_TEXT_Y = 11; // the top of the HUD row
 const bossGhostState = new WeakMap();
 
 // Picks banked this floor (viral loop V6): a pod capsule clipped on, and how many, after the level. They open at the floor's end.
 function drawBanked(ctx, x, n) {
-  const y = HEARTS_MID - 6;
+  const y = LEVEL_MID - 6;
   ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - 1, y - 1, 10, 14);
   ctx.fillStyle = PALETTE.hero.hi; ctx.fillRect(x, y, 8, 12);
   ctx.fillStyle = PALETTE.ink; ctx.fillRect(x + 1, y + 4, 6, 1); ctx.fillRect(x + 1, y + 7, 6, 1); // the pod's bands
-  outlined(ctx, `x${n}`, x + 12, HEARTS_MID, PALETTE.hero.hi, 12);
+  outlined(ctx, `x${n}`, x + 12, LEVEL_MID, PALETTE.hero.hi, 12);
 }
 
-// The chain and score (render/chain.js): a pressure vial filling toward the next stage, the score, the stage in its warm colour, and the
-// chain timer draining under them. fx.chain is main.js's last stage change ({ kind: "up" | "broke", at: fx.t }): a stage up pops the
-// stage, a break shakes the vial and flashes it red. The vial is ui/hud/chain_gauge (one frame per stage) once its art lands.
+// The score, and under it the multiplier once a chain is going, fading as the chain's timer runs down. A stage up pops it.
+// fx.chain is main.js's last stage change ({ kind: "up" | "broke", at: fx.t }).
 const CHAIN_FX = 0.45;
 const HUD_ART = 1 / SPRITE_K; // HUD art is drawn 1 art px per HUD unit (drawSprite's default is the arena's SPRITE_K)
 function drawChain(ctx, world, fx) {
   const h = chainHud(world);
   if (!h) return;
-  const { x, y, vialW, vialH, barW } = CHAIN_HUD, colour = stageColour(h.stage);
-  const ev = fx?.chain, k = ev ? ((fx.t ?? 0) - ev.at) / CHAIN_FX : 1, live = k >= 0 && k < 1;
-  const jolt = live && ev.kind === "broke" ? Math.round(Math.sin(k * 40) * 2 * (1 - k)) : 0;
-  const vl = x - 2 + jolt, vt = y - 4, art = hudArt(ctx, "ui/hud/chain_gauge", h.stage, vl, vt); // the 12 x 22 vial over the placeholder's spot
-  if (art && live) hudArt(ctx, ev.kind === "up" ? "ui/hud/chain_surge" : "ui/hud/chain_crack", Math.floor(k * (ev.kind === "up" ? 4 : 5)), vl, vt);
-  if (!art) {
-    ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - 1 + jolt, y - 1, vialW + 2, vialH + 2);
-    ctx.fillStyle = PALETTE.shade; ctx.fillRect(x + jolt, y, vialW, vialH);
-    const f = Math.round(vialH * h.fill), pulse = h.top ? 0.75 + 0.25 * Math.sin((fx?.t ?? world.t) * 8) : 1;
-    ctx.globalAlpha = pulse; ctx.fillStyle = colour; ctx.fillRect(x + jolt, y + vialH - f, vialW, f); ctx.globalAlpha = 1;
-    ctx.fillStyle = GOLD; ctx.fillRect(x - 1 + jolt, y - 3, vialW + 2, 2); // the brass cap
-  }
-  if (live && ev.kind === "broke" && !art) { ctx.globalAlpha = 0.6 * (1 - k); ctx.fillStyle = PALETTE.heart.full; ctx.fillRect(x - 1 + jolt, y - 1, vialW + 2, vialH + 2); ctx.globalAlpha = 1; }
-  ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.font = font(11);
-  const tx = x + vialW + 6, score = h.score.toLocaleString("en-US");
-  outlined(ctx, score, tx, y - 2, TEXT, 11);
-  const sx = tx + (ctx.measureText(score)?.width ?? score.length * 6) + 6, pop = live && ev.kind === "up" ? 1 + 0.5 * (1 - k) : 1;
-  ctx.save(); ctx.translate(sx, y + 4); ctx.scale(pop, pop);
-  ctx.textBaseline = "middle"; outlined(ctx, `x${h.mult}`, 0, 0, colour, 11);
+  const { y, right } = CHAIN_HUD, ev = fx?.chain, k = ev ? ((fx.t ?? 0) - ev.at) / CHAIN_FX : 1;
+  ctx.textAlign = "right"; ctx.textBaseline = "top"; ctx.font = font(13);
+  outlined(ctx, h.score.toLocaleString("en-US"), right, y, TEXT, 13);
+  if (h.stage === 0) return;
+  const pop = k >= 0 && k < 1 && ev.kind === "up" ? 1 + 0.25 * (1 - k) : 1;
+  ctx.save(); ctx.translate(right, y + 22); ctx.scale(pop, pop);
+  ctx.globalAlpha = 0.45 + 0.55 * h.timer; ctx.textBaseline = "middle"; ctx.font = font(10);
+  outlined(ctx, `x${h.mult}`, 0, 0, stageColour(h.stage), 10);
   ctx.restore();
-  if (!hudArt(ctx, "ui/hud/chain_timer", 0, tx - 1, y + 12)) { // the brass bar's art (58 x 4) sits round the slot
-    ctx.fillStyle = PALETTE.ink; ctx.fillRect(tx - 1, y + 12, barW + 2, 4);
-    ctx.fillStyle = PALETTE.shade; ctx.fillRect(tx, y + 13, barW, 2);
-  }
-  ctx.fillStyle = colour; ctx.fillRect(tx, y + 13, Math.round(barW * h.timer), 2);
 }
 
 function drawHud(ctx, world, fx) {
-  const p = world.player;
-  // font(9) is 12 px of Jersey 10: the top line ends above the hearts (they start at y 23).
-  ctx.textBaseline = "top"; ctx.font = font(9);
-  ctx.textAlign = "left";
-  outlined(ctx, `LAB DEPTH ${depthOf(deckTier(world))}`, 8, HUD_TEXT_Y, TEXT, 12);
-  ctx.textAlign = "center";
-  if (!world.intro) { // the intro has no floor clock
-    const left = world.endless ? world.endlessT : TIER_SECONDS - world.tierT;
-    outlined(ctx, formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), HUD_W / 2, HUD_TEXT_Y, TEXT, 12);
-  }
   drawHearts(ctx, world, fx);
-  ctx.textAlign = "left"; ctx.textBaseline = "middle"; // the level sits on the hearts' centre line
-  const lvX = heartsEnd(heartSlots(p.hp, p.maxHp).length) + 4 + pactPipsWidth(world), pop = levelPop(world, fx?.t ?? world.t);
-  outlined(ctx, `Lv ${p.level}`, lvX, HEARTS_MID, pop ? PALETTE.hero.hi : TEXT, 12);
-  if (pop) { ctx.globalAlpha = 1 - pop.k; outlined(ctx, pop.text, lvX + 30, HEARTS_MID - 6 * pop.k, PALETTE.hero.hi, 12); ctx.globalAlpha = 1; }
-  if (world.banked?.length) drawBanked(ctx, lvX + ctx.measureText(`Lv ${p.level}`).width + 8, world.banked.length);
+  ctx.textAlign = "left"; ctx.textBaseline = "middle"; // only while they matter: a level's gain and banked picks, under the hearts
+  const pop = levelPop(world, fx?.t ?? world.t);
+  if (pop) { ctx.globalAlpha = 1 - pop.k; outlined(ctx, pop.text, HEARTS_X, LEVEL_MID - 6 * pop.k, PALETTE.hero.hi, 12); ctx.globalAlpha = 1; }
+  if (world.banked?.length) drawBanked(ctx, HEARTS_X, world.banked.length);
+  if (!world.intro && countdownFrac(world) !== null) { // the boss floor has no clock; the clock turns red in the surge
+    const left = world.endless ? world.endlessT : TIER_SECONDS - world.tierT, surge = !world.endless && phaseAt(world.tier, world.tierT) === "surge";
+    ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.font = font(14);
+    outlined(ctx, formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), HUD_W / 2, HUD_TEXT_Y, surge ? PALETTE.siren : TEXT, 14);
+  }
   ctx.textBaseline = "top";
   drawChallengeHud(ctx, world);
   if (!world.intro) drawChain(ctx, world, fx);
@@ -3413,7 +3388,7 @@ export function edgeArrows(world, cam, view) {
     if (e.type === "marked") targets.push([e, "hope"]);
     else if (e.type === "boss" || e.elite) targets.push([e, "danger"]);
   }
-  const inset = ARROW_INSET * view.hud.scale, top = view.hud.oy + inset;
+  const inset = ARROW_INSET * view.hud.scale, top = view.hud.oy + (HUD_ROW_H + 14) * view.hud.scale; // below the HUD row
   const cx = view.cw / 2, cy = view.ch / 2, hx = cx - inset, out = [];
   for (const [t, tone] of targets) {
     const s = worldToScreen(view, cam, t.x, t.y), dx = s.x - cx, dy = s.y - cy;

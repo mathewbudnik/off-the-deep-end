@@ -1,6 +1,6 @@
 // Roadmap 0.5, colour-blind cue: the boss puzzle ("hit each layer with the element that counters it") is solvable in greyscale.
 // The fight is rendered through a canvas that keeps only text and font size and throws every colour away; a solver then reads
-// each layer's symbol off the HUD, finds the item chip and the hit number with the same symbol, and must land on the counter element.
+// each layer's symbol off the HUD, finds the item chip with the same symbol, and must land on the counter element.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createWorld, startTier, update } from "../src/world.js";
@@ -70,26 +70,23 @@ test("the boss puzzle is solvable in greyscale for every strain: HUD symbol -> i
       // 2. the item file: exactly one element chip carries that symbol
       const chips = COLOURED.filter((el) => elementChip(el).startsWith(glyph + " "));
       assert.equal(chips.length, 1, `${strain}/${layer}: one item chip wears ${glyph}`);
-      // 3. the hit: that element's number wears the same symbol
-      assert.ok(numberText({ element: chips[0], amount: 12 }).startsWith(glyph), `${chips[0]}'s hit number wears ${glyph}`);
-      // 4. and it is the element that counters the layer
+      // 3. and it is the element that counters the layer
       assert.equal(chips[0], counterElement(layer), `${strain}/${layer}: greyscale reading lands on the counter`);
     }
   }
 });
 
-test("in greyscale a strong hit still reads apart from a resisted one: same symbol, different size", () => {
+test("in greyscale a strong hit still reads apart from a resisted one: different size", () => {
   const pool = new NumberPool();
   pool.spawn({ targetId: 1, amount: 40, element: "plasma", tone: "strong", x: 0, y: 0 });
   pool.spawn({ targetId: 2, amount: 40, element: "plasma", tone: "resist", x: 0, y: 0 });
   const { ctx, seen } = greyCtx();
   pool.draw(ctx);
-  const [strong, resist] = seen.filter((s) => s.text.startsWith(ELEMENT_GLYPHS.plasma));
-  assert.ok(strong && resist, "both numbers wear the plasma symbol");
+  const [strong, resist] = seen.filter((s) => s.text === "40");
+  assert.ok(strong && resist, "both numbers are drawn");
   assert.ok(strong.px >= resist.px * 1.5, `strong ${strong.px}px vs resist ${resist.px}px`);
 });
 
-test("kinetic hits carry no symbol: kinetic is no layer's counter", () => {
-  assert.equal(numberText({ element: "kinetic", amount: 7 }), "7");
-  assert.equal(numberText({ amount: 7 }), "7");
+test("a damage number is only the number, whatever the element", () => {
+  for (const element of [...COLOURED, "kinetic", undefined]) assert.equal(numberText({ element, amount: 1234 }), "1,234");
 });

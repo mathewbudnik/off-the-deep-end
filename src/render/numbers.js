@@ -8,7 +8,6 @@
 
 import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
 import { font, outlined } from "./type.js";
-import { ELEMENT_GLYPHS } from "../elements.js";
 
 const LIFE = 0.9, TICK_LIFE = 1.3;
 const MERGE_WINDOW = 1.0, HIT_MERGE = 0.25, TICK_RISE = -18, TICK_LIFT = 14, MAX_LIVE = 24, SPREAD_VX = 40, LAUNCH_VY = -90, GRAVITY = 260;
@@ -22,11 +21,8 @@ export function formatDamage(n) {
   return v.toLocaleString("en-US");
 }
 
-// An element's hit wears its symbol before the number (Roadmap 0.5, colour-blind cue): "▲12" for plasma. Kinetic has none.
-export const numberText = (it) => {
-  const glyph = it.element && it.element !== "kinetic" ? ELEMENT_GLYPHS[it.element] ?? "" : "";
-  return glyph + formatDamage(it.amount);
-};
+// Just the number (Mathew 2026-11-18): the element shows in its colour. The symbols stay on the boss strip and the item chips.
+export const numberText = (it) => formatDamage(it.amount);
 
 // ally: a gunbot's hit (Gunbot Brood), drawn bigger than a plain dart and in the diver's mint, never merged, so its damage reads as its own
 // (playtest 2026-11-15: "hard to tell that the damage is significant").

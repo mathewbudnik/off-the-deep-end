@@ -25,7 +25,7 @@ export function settingsRows(s) {
 const CSS = `
 .st-wrap{position:fixed;inset:0;z-index:1001;pointer-events:auto;display:flex;align-items:center;justify-content:center;background:#07060FB8;animation:st-dim .16s ease-out both}
 @keyframes st-dim{from{opacity:0}}
-.st-sheet{position:relative;box-sizing:border-box;width:min(350px,calc(100vw - 20px));max-height:calc(100vh - 24px);overflow-y:auto;scrollbar-width:none;color:#1A1626;
+.st-sheet{position:relative;box-sizing:border-box;width:min(350px,calc(100vw - 20px));max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;scrollbar-width:none;color:#1A1626;
   border-style:solid;border-width:58px 22px 30px;border-color:transparent;border-image:url(assets/ui/scenes/intake_desk.png) 58 22 30 fill / 58px 22px 30px stretch;image-rendering:pixelated;padding:16px 4px 4px;
   font-family:'Special Elite',monospace;font-size:13px;line-height:1.35;animation:st-in .2s cubic-bezier(.2,1.4,.4,1) both} /* Gemini's amber clipboard (the intake's), 9-sliced */
 @keyframes st-in{from{transform:translateY(40px);opacity:0}}

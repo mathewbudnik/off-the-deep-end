@@ -90,6 +90,8 @@
 //       Merged with element statuses + LAYER_BREAK_HEAL 1 (probe: Jul days, 6 seeds): random 7.4% / synergy 32.8%, median clear 211 s.
 //       6.4 gave 33.0% / 215 s and 6.6 gave 29.8% / 217 s: boss hp barely moves synergy here, so 6.2 keeps the time margin.
 //       With the Scald Aura / Barnacle Orbit buffs (435cd97): random 8.5% / synergy 34.3%, median clear 210 s. Synergy margin is thin.
+//   Stronger item levels (2026-11-18, Mathew: upgrades must be felt): level factor L2 x2, L3 x2.6 and bigger per-level numbers. Median clear fell to 168.7 s,
+//       so BOSS_HP_MULT 6.2 -> 7 (day's boss only): random 11.7% / synergy 25.9%, median clear 171.5 s (Jul days, 6 seeds).
 //       Then Scald fire / Barnacle rupture buildup (b700140) put main at synergy 36.9% (6 seeds, Jul days; the test failed at 36.9%).
 //       Reaction hp cap 0.4/0.35/0.3/0.25, CHAIN_PROC 0.25 and boss 6.4/6.6 all stayed at 34-35% or broke the clear time / endless.
 //       Fix (offers.js offerGain): the extra level only when the card is two or more rarities below its reel (common in a prismatic reel).

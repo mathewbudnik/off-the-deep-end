@@ -404,7 +404,7 @@ test("after a clear the debrief is a FIELD DEBRIEF: STRAIN DESTROYED and Vey's l
   assert.doesNotMatch(text, /DEATH DEBRIEF|See you tomorrow/);
 });
 
-test("the debrief comes on after the report: the side monitor, a tap on the finished sheet, or by itself; its top screen goes back", async (t) => {
+test("the report stays up until the DEBRIEF key is pressed: taps on the sheet never leave it, and the REPORT key goes back (Mathew 2026-11-18)", async (t) => {
   const { showResult, El, all } = await resultDom(t);
   const deb = (root) => all(root).find((e) => e.className === "rp-debrief");
   const key = (root) => all(root).find((e) => e.text === "DEBRIEF ›");
@@ -421,10 +421,12 @@ test("the debrief comes on after the report: the side monitor, a tap on the fini
   const sheet = all(b).find((e) => e.className === "rp-sheet");
   sheet.listeners.click(); // shows it all
   assert.equal(deb(b).style.display, "none");
-  sheet.listeners.click(); // then moves on
+  sheet.listeners.click(); // a second tap is reading, not leaving
+  assert.equal(deb(b).style.display, "none", "the finished report stays up");
+  key(b).listeners.click();
   assert.equal(deb(b).style.display, "");
-  all(b).find((e) => e.className.startsWith("rp-screen") && e.tagName === "button").listeners.click();
-  assert.equal(deb(b).style.display, "none", "the top screen goes back to the report");
+  all(b).find((e) => e.text === "\u2039 REPORT").listeners.click();
+  assert.equal(deb(b).style.display, "none", "the REPORT key goes back to the report");
   vb.destroy();
 
   const c = new El("main");

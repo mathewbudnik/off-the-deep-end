@@ -1,5 +1,7 @@
 # Score, chain and a board worth opening
 
+**Update 2026-11-18 (Mathew):** getting further must always beat scoring more kills, as the round does in Call of Duty Zombies. Progress is now a ladder: rung r pays `RUNG x r` (10000), and kills plus mastery are capped below the next rung (`src/score.js`). A floor survived under its kill quota (5 daily, 15 endless) climbs no rung. Provisional. This replaces the progress weights in §3.1 and the bound on combat's share of the total.
+
 **Status:** S1 sim side built 2026-11-16 (score, chain, stall clock; §3.1). The HUD, tally and board wait on art. Mathew chose to rank TODAY by score (2026-11-16).
 
 Mathew (2026-11-16): the game feels stale, and the leaderboard feels underwhelming. Players need more to chase in a run and more to compare after it. Everything has to look and feel finished, with proper sprites and animation from the art pipeline, not generic code or Python-drawn art.

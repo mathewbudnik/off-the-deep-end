@@ -28,8 +28,8 @@ test("foesOnLine: a foe counts when its body touches the segment, not behind the
   assert.deepEqual(foesOnLine(w, 0, 0, 1, 0, 160, 4).map((e) => e.id), [1, 2, 5]);
 });
 
-test("Needle Nose: each shot's lance hits every foe on the line within reach for 100%, and sears the dart's target too, with no procs", () => {
-  for (const [lvl, reach, sear] of [[1, 200, 0.4], [2, 240, 0.55], [3, 280, 0.7]]) {
+test("Needle Nose: each shot's laser hits every foe on the line within reach for 125%, and sears the dart's target too, with no procs", () => {
+  for (const [lvl, reach, sear, lance] of [[1, 200, 0.5, 1.25], [2, 260, 0.9, 1.9], [3, 340, 1.25, 2.6]]) {
     const w = world([["needle-nose", lvl]], [enemy(1, 150, 400), enemy(2, 100 + reach - 10, 400), enemy(3, 100 + reach + 30, 400)]);
     w.fireT = 10;
     update(w, 1 / 60, idle);
@@ -41,7 +41,7 @@ test("Needle Nose: each shot's lance hits every foe on the line within reach for
     assert.equal(hitsOn(w, 2).length, 1, `L${lvl}: the foe inside ${reach} is lanced`);
     assert.equal(hitsOn(w, 2)[0].source, "augment");
     assert.equal(hitsOn(w, 3).length, 0, "past the reach");
-    assert.ok(Math.abs(hitsOn(w, 2)[0].amount - shot) < 1e-6, "100% of the shot's damage");
+    assert.ok(Math.abs(hitsOn(w, 2)[0].amount - shot * lance) < 1e-6, `${lance * 100}% of the shot's damage`);
   }
 });
 
@@ -58,6 +58,29 @@ test("Needle Nose no longer pierces; the lance flickers once per trigger", () =>
   w.fireT = 10;
   update(w, 1 / 60, idle);
   assert.equal(w.events.mythic.filter((m) => m.sheet === "fx/needle_lance").length, 1);
+});
+
+test("Needle Nose converts each gun: the sniper's long heavy beam, the shotgun's fan of lasers, the rifle's thin stream", () => {
+  const fire = (weapon, foes) => {
+    const day = { ...buildDay("2026-10-24"), weapon };
+    const w = skipCue(createWorld(day, new Map([["needle-nose", 1]]), rngFor(day.seedKey, "run")));
+    w.enemies = foes; w.plan = { ...w.plan, spawnRate: () => 0, lungerRate: () => 0 }; w.spawnAcc = 0; w.lungerAcc = 0;
+    w.player.x = 100; w.player.y = 400; w.fireT = 10;
+    update(w, 1 / 60, idle);
+    return { w, rays: w.events.mythic.filter((m) => m.sheet === "fx/needle_lance") };
+  };
+  const sniper = fire("sniper", [enemy(1, 150, 400), enemy(2, 360, 400)]);
+  assert.equal(sniper.rays.length, 1);
+  assert.deepEqual([sniper.rays[0].form, sniper.rays[0].r, sniper.rays[0].w], ["beam", 280, 9]);
+  const shot = sniper.w.stats.damage * sniper.w.shotSpec.damageMult;
+  assert.ok(hitsOn(sniper.w, 2).some((d) => d.source === "augment" && Math.abs(d.amount - shot * 1.25 * 1.6) < 1e-6), "past the item's own reach, x1.6");
+  const shotgun = fire("shotgun", [enemy(1, 150, 400)]);
+  assert.equal(shotgun.rays.length, 6, "one laser per pellet");
+  const fan = shotgun.rays.map((r) => r.angle);
+  assert.ok(Math.abs(fan[5] - fan[0] - shotgun.w.shotSpec.spread) < 1e-9, "across the gun's own spread");
+  assert.deepEqual([...new Set(shotgun.rays.map((r) => r.ray))], [0, 1, 2, 3, 4, 5]);
+  const rifle = fire("rifle", [enemy(1, 150, 400)]);
+  assert.deepEqual([rifle.rays.length, rifle.rays[0].form, rifle.rays[0].w], [1, "stream", 4.5]);
 });
 
 test("Deadeye beam: off while moving, on after holding still, ticks every foe on it for beam x gun dps", () => {

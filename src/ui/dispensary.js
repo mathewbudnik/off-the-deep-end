@@ -12,14 +12,15 @@ import { cardLine, effectLine, statLines, AUGMENT_COPY } from "./augment-copy.js
 import { AUGMENT_ELEMENT_MAP, ELEMENT_GLYPHS } from "../elements.js";
 import { ELEMENT_COLOUR } from "../render/palette.js";
 import { getSheet } from "../render/assets.js";
+import { bleedEl } from "./scene.js";
 
 export const ART_W = 225, ART_H = 400;
 const CRADLES = [85, 112.5, 139], SELECTION_XS = [52, 112.5, 173], FLOOR_Y = 274, PORT_Y = 234, RISE_Y = 205, SINK_Y = 230, MANIFOLD_Y = 160, TUBE_X = 210;
 const GLASS = { x: 72, y: 232, w: 81, h: 48 }, INSPECT = { x: 112.5, y: 190 }, HEAD = { x: 112.5, y: 140 }, PIVOT = { x: 168, y: 142 };
 const HANDLE = { x: 184, top: 260, travel: 36 }, FLUSH = { x: 12, y: 326, w: 54, h: 46 }, ARM = [36, 36];
 const PULL_RATIO = 0.9, MS_PER_CHAR = 40, GLITCH_GAP = [0, 5000, 2200];
-// The bible's locked palette (§10.2)
-const INK = "#0B0A1F", VOID = "#07060F", WALL = "#15133A", PANEL = "#232055", STEEL = "#2F2B6B", STEEL_HI = "#3A4C8F", STEEL_LT = "#9A96BE";
+// The palette follows the machine's weathered teal (Gemini revamp, Mathew 2026-11-18).
+const INK = "#0A1214", VOID = "#050B0D", WALL = "#13282B", PANEL = "#1D3A3C", STEEL = "#2C4F50", STEEL_HI = "#3F7069", STEEL_LT = "#8FB3A8";
 const CREAM = "#F4F1E8", CREAM_SH = "#9C93B5", CREAM_DK = "#6F5A86", PEACH = "#FFB59A", PEACH_DIM = "#B5715F", PEACH_LO = "#7A4A48";
 const BRASS_HI = "#E8C77A", BRASS = "#B8863B", BRASS_LO = "#7A5524", BRASS_DK = "#4A3018", FROST = "#9FE8FF", GLASSC = "#5C8FBF";
 const RED = "#C2183A", PINK = "#FF9EC7", MINT = "#7CF5D0", MINT_SH = "#3FC9A4", MINT_HI = "#D9FFF3";
@@ -29,6 +30,11 @@ const easeOut = (x) => 1 - (1 - x) ** 2, clamp01 = (x) => Math.max(0, Math.min(1
 const easeBack = (x) => 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2; // ease-out with a small overshoot
 const bestTier = (offers) => offers.reduce((b, o) => (CLASS_OF[o.tier] > CLASS_OF[b] ? o.tier : b), "common");
 const FACES = ["neutral", "happy", "sparkle", "wink", "suspicious", "worried", "alarmed", "sad", "glitch", "off"];
+// Element badges: frames of dose/badges and dose/badges_small, and the machine's four sockets.
+const BADGE_FRAME = { plasma: 0, cryo: 1, radiation: 2, nanites: 3, gravity: 4 };
+const BADGE_SOCKETS = [["plasma", 75, 222], ["cryo", 99, 222], ["radiation", 124, 222], ["gravity", 149, 222]];
+// The FLUSH button fills the recess left of the four bezel studs; the studs are its refill lights.
+const FLUSH_BTN = { x: 19, y: 305, w: 31, h: 21 }, FLUSH_STUDS = [306, 315, 325, 334], FLUSH_STUD_X = 58;
 
 // opts: { offers: [{ id, tier }], kind, depth, rng, plan?, views, refills, memory, reroll() -> offers, reducedMotion, reduceFx,
 //         audio, audioCtx, buzz, reserve }
@@ -76,7 +82,11 @@ export function showDispensary(root, opts, onPick) {
 
   const cv = document.createElement("canvas");
   cv.className = "dl-dispensary";
-  cv.style.cssText = "display:block;margin:0 auto;image-rendering:pixelated;touch-action:none;-webkit-user-select:none;user-select:none;pointer-events:auto;";
+  cv.style.cssText = "position:relative;display:block;margin:0 auto;image-rendering:pixelated;touch-action:none;-webkit-user-select:none;user-select:none;pointer-events:auto;";
+  // On a phone that is not the machine's shape, the pipes and walls carry on to the screen's edges. It waits for the camera's push-in from the arena.
+  const bleed = bleedEl("assets/dose/front.png", ART_W, ART_H);
+  bleed.style.transition = "opacity .2s"; bleed.style.opacity = "0";
+  root.appendChild(bleed);
   root.appendChild(cv);
   const g = cv.getContext("2d");
   let S = 2;
@@ -88,6 +98,9 @@ export function showDispensary(root, opts, onPick) {
     const dpr = typeof window !== "undefined" && window.devicePixelRatio ? window.devicePixelRatio : (typeof devicePixelRatio !== "undefined" ? devicePixelRatio : 1);
     cv.width = ART_W * S * dpr; cv.height = ART_H * S * dpr;
     cv.style.width = ART_W * S + "px"; cv.style.height = ART_H * S + "px";
+    const spare = Math.max(0, h - ART_H * S); // a tall phone: the machine stands at the bottom, under the thumb, and its pipes run up to the top of the screen
+    cv.style.marginTop = spare + "px";
+    Object.assign(bleed.style, { left: (w - ART_W * S) / 2 + "px", top: spare + "px", transform: `scale(${S})` });
     if (g && typeof g.setTransform === "function") {
       g.setTransform(S * dpr, 0, 0, S * dpr, 0, 0); g.imageSmoothingEnabled = false;
     }
@@ -287,7 +300,7 @@ export function showDispensary(root, opts, onPick) {
     if (inBox(p, 84, 380, 56, 20)) { pill.v = (p.x < pill.x ? 1 : -1) * 0.12; play("tink", 0); return; }
     if ((phase === "await" || phase === "build") && inBox(p, HANDLE.x - 30, HANDLE.top - 10, 60, HANDLE.travel + 70)) { drag = { kind: "handle", y0: p.y - handle * HANDLE.travel / PULL_RATIO, t0: now, moved: false, vy: 0, py: p.y, pt: now }; return; }
     const hasFront = !!getSheet("dose/front");
-    if (hasFront && phase === "choose" && inBox(p, 10, 320, 52, 76)) {
+    if (hasFront && phase === "choose" && inBox(p, 10, 298, selected >= 0 ? 28 : 52, 98)) { // the open dossier covers the right of the button
       if (refills > 0) {
         drag = { kind: "cord", y0: p.y, t0: now, moved: false };
         play("detent", 0, 1);
@@ -505,6 +518,7 @@ export function showDispensary(root, opts, onPick) {
     let k = 1;
     if (phase === "approach") k = easeBack(clamp01((now - start) / pushMs));
     if (leaving && pushMs) k = 1 - easeOut(clamp01((now - leaving.at - 600) / 300));
+    bleed.style.opacity = k < 1 ? "0" : "1";
     if (k < 1) { drawArena(now); const s = 0.12 + 0.88 * k; g.translate(112.5, lerp(352, 200, k)); g.scale(s, s); g.translate(-112.5, -200); }
     g.translate(shake[0], shake[1]);
     const inRelease = phase === "release" || phase === "choose" || phase === "leaving";
@@ -517,6 +531,7 @@ export function showDispensary(root, opts, onPick) {
     if (isMythicAlarm) {
       drawMythicErrorBackdrop(now, t);
     }
+    if (hasFront && !(phase === "choose" || phase === "leaving" || (phase === "release" && passed("rise", t)))) drawBadgeSockets(); // the item cards stand in front of the sockets
     drawDose(now);
     drawWindow(now, t, frozen, inRelease);
     if (!hasFront) drawArm();
@@ -574,6 +589,23 @@ export function showDispensary(root, opts, onPick) {
       R(6, 158, 5, 5, PINK); R(7, 159, 3, 3, CREAM);
       R(214, 158, 5, 5, PINK); R(215, 159, 3, 3, CREAM);
     }
+  }
+
+  // The capsule chamber in lockdown: hazard tape rolling along its top and bottom, a scanner sweeping the capsules, and corner lamps.
+  function drawVaultLockdown(now) {
+    const { x, y, w, h } = GLASS, tape = 7, roll = reducedMotion ? 0 : Math.floor(now / 45) % 14;
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+    for (const [by, dir] of [[y, 1], [y + h - tape, -1]]) {
+      R(x, by, w, tape, VOID);
+      g.fillStyle = "#FFB020";
+      for (let sx = x - 28; sx < x + w + 28; sx += 14) { const px = sx + roll * dir; g.beginPath(); g.moveTo(px, by + tape); g.lineTo(px + 7, by + tape); g.lineTo(px + 14, by); g.lineTo(px + 7, by); g.fill(); }
+    }
+    const span = h - tape * 2 - 1, phaseY = reducedMotion ? 0.5 : Math.abs(((now / 700) % 2) - 1), sy = Math.round(y + tape + phaseY * span);
+    alpha(0.28, () => R(x, sy - 3, w, 7, RED));
+    R(x, sy, w, 1, PINK);
+    g.restore();
+    const lamp = Math.floor(now / 160) % 2 ? RED : PINK;
+    for (const [lx, ly] of [[x - 2, y - 2], [x + w - 2, y - 2], [x - 2, y + h - 2], [x + w - 2, y + h - 2]]) { R(lx - 1, ly - 1, 6, 6, INK); R(lx, ly, 4, 4, lamp); }
   }
 
   function drawMythicSirenOverlay(now) {
@@ -657,11 +689,13 @@ export function showDispensary(root, opts, onPick) {
       drawMythicMarquee(now);
       return;
     }
+    RR(40, 57, 145, 24, 2, INK); R(42, 59, 141, 20, VOID); // the marquee's dark screen, so every line reads on the teal plate
+    for (let sy = 60; sy < 78; sy += 2) R(42, sy, 141, 1, WALL);
     const shownLine = line && now < lineAt + lineDur + 2400;
     if (shownLine) {
       const n = Math.min(line.length, Math.floor((now - lineAt) / MS_PER_CHAR));
       let px = 10; g.font = FONT(px);
-      while (px > 7 && g.measureText(line).width > 140) g.font = FONT(--px);
+      while (px > 7 && g.measureText(line).width > 136) g.font = FONT(--px);
       T(line.slice(0, n), 112.5, 68, px, PEACH);
     } else {
       if (tier === "mythic" && phase === "choose") {
@@ -676,12 +710,17 @@ export function showDispensary(root, opts, onPick) {
       const hint = phase === "await" || (phase === "build" && !holding) ? (P.hold ? "PULL THE HANDLE AND HOLD" : "FLICK THE HANDLE")
         : phase === "choose" ? (selected < 0 ? "TAP AN ITEM TO INSPECT" : "TAP AGAIN OR PULL DOWN TO TAKE") : "";
       if (hint) {
-        T(hint, 112.5, 68, 9, PEACH_LO);
+        T(hint, 112.5, 72, 9, PEACH);
       } else {
-        T("ASK DOSE", 112.5, 64, 10, BRASS_HI);
-        T("PHARMACIST, PRESSURIZED", 112.5, 73, 7, CREAM_SH);
+        T("ASK DOSE", 112.5, 67, 10, BRASS_HI);
+        T("PHARMACIST, PRESSURIZED", 112.5, 76, 7, CREAM_SH);
       }
     }
+  }
+
+  // The five element badges in the machine's sockets.
+  function drawBadgeSockets() {
+    for (const [el, x, y] of BADGE_SOCKETS) art("badges", BADGE_FRAME[el], x, y);
   }
 
   // The bulkhead and cabinet face (DX-03): sign, decal, Vey's sticky note, pictogram keys and the marquee DOSE talks on.
@@ -902,22 +941,13 @@ export function showDispensary(root, opts, onPick) {
     if (lightTier) alpha(0.12, () => R(GLASS.x, GLASS.y, GLASS.w, GLASS.h, CLASS_COLOR[lightTier])); // container light fills the window
     const isMythicAlarm = tier === "mythic" && inRelease && passed("vault_alarm", t) && !passed("rise", t);
     if (isMythicAlarm) {
-      alpha(0.55 + 0.25 * Math.sin(now / 60), () => R(GLASS.x, GLASS.y, GLASS.w, GLASS.h, RED));
-      // Red siren reflection streak on glass
-      alpha(0.4, () => {
-        const sw = ((now / 280) % 1) * (GLASS.w + 50) - 25;
-        g.fillStyle = PINK;
-        g.fillRect(GLASS.x + sw, GLASS.y, 16, GLASS.h);
-      });
+      alpha(0.45, () => R(GLASS.x, GLASS.y, GLASS.w, GLASS.h, VOID)); // the chamber goes dark, so the capsules stand out against the alarm
     }
     const burstDone = inRelease && passed("burst", t);
     const sucked = flushing ? clamp01((now - flushing.at) / 260) : 0;
     if (!burstDone && phase !== "approach") carriers.forEach((x, i) => drawCarrier(x, i, now, t, frozen));
     if (burstDone && !pod && sucked < 1) carriers.forEach((x) => drawContainer(x, now, t, sucked));
-    if (isMythicAlarm) {
-      alpha(0.45 + 0.2 * Math.sin(now / 80), () => R(GLASS.x, GLASS.y, GLASS.w, GLASS.h, RED));
-      alpha(0.2, () => R(GLASS.x, GLASS.y, GLASS.w, GLASS.h, PINK));
-    }
+    if (isMythicAlarm) drawVaultLockdown(now);
     if (!hasFront && inRelease && (passed("rise", t) || phase !== "release")) offers.forEach((o, i) => { if (!leaving || i !== leaving.i) drawItem(i, now, t); });
     g.restore();
     if (phase === "choose" && !hasFront) offers.forEach((o, i) => { const x = carriers[i] ?? 112.5; T(getAugment(o.id).name.slice(0, 13).toUpperCase(), x, FLOOR_Y + 8, 7, i === selected ? CREAM : CREAM_SH); });
@@ -1078,7 +1108,7 @@ export function showDispensary(root, opts, onPick) {
     else { R(x - 12, y - 12, 24, 24, col); T(getAugment(o.id).name.slice(0, 3), x, y + 3, 10, INK); }
   }
 
-  // Popped-out foreground items (DX-07): Grandiose 50x52 pedestals, 36x36 crisp icons, 1/2/3 badges, and tactile selection blimp.
+  // Popped-out foreground items (DX-07): Grandiose 50x52 pedestals, 32x32 crisp icons, 1/2/3 badges, and tactile selection blimp.
   function drawSelections(now, t) {
     if (phase === "release" && !passed("rise", t)) return;
     const riseProg = phase === "release" ? progress("rise", t) : 1;
@@ -1189,10 +1219,14 @@ export function showDispensary(root, opts, onPick) {
         g.lineTo(x + 10, y - 18); g.lineTo(x - 18, y + 10); g.fill();
       });
 
-      // 36x36 crisp enlarged icon
+      // The icon at its native 32 pixels (any other size smears pixel art), lifted off the dark recess by a second, additive pass
       const sh = getSheet(`icons/icon_${o.id}`);
       if (sh?.img) {
-        g.drawImage(sh.img, 0, 0, sh.frameW, sh.frameH, Math.round(x - 18), Math.round(y - 18), 36, 36);
+        const ix = Math.round(x - 16), iy = Math.round(y - 17);
+        g.drawImage(sh.img, 0, 0, sh.frameW, sh.frameH, ix, iy, 32, 32);
+        g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = 0.28;
+        g.drawImage(sh.img, 0, 0, sh.frameW, sh.frameH, ix, iy, 32, 32);
+        g.restore();
       } else {
         R(x - 14, y - 14, 28, 28, col);
         T(getAugment(o.id).name.slice(0, 3), x, y + 4, 11, INK);
@@ -1200,12 +1234,8 @@ export function showDispensary(root, opts, onPick) {
 
       // Micro Level Pips & Element indicator inside bottom CRT recess
       const pipY = y + 19;
-      if (el && el !== "kinetic") {
-        const elCol = ELEMENT_COLOUR[el] || col;
-        R(x - 17, pipY, 4, 3, elCol);
-        R(x - 16, pipY + 1, 2, 1, CREAM);
-      }
-      const pipStartX = (el && el !== "kinetic") ? x - 10 : x - 12;
+      if (el in BADGE_FRAME && !art("badges_small", BADGE_FRAME[el], x - 19, y - 20)) R(x - 17, pipY, 4, 3, ELEMENT_COLOUR[el] || col);
+      const pipStartX = x - 11;
       for (let k = 0; k < 3; k++) {
         const px = pipStartX + k * 8;
         const filled = k < haveLvl;
@@ -1300,6 +1330,8 @@ export function showDispensary(root, opts, onPick) {
         RR(dx + dw - 35 - badgeW, dy + 3, badgeW, 9, 2, INK);
         R(dx + dw - 35 - badgeW, dy + 3, badgeW, 1, elCol);
         T(tag, dx + dw - 35 - badgeW / 2, dy + 10, 7, elCol, "center");
+        g.font = FONT(9);
+        if (el in BADGE_FRAME && dx + 6 + g.measureText(a.name.toUpperCase()).width < dx + dw - 35 - badgeW - 15) art("badges_small", BADGE_FRAME[el], dx + dw - 35 - badgeW - 8, dy + 8);
       }
       RR(dx + dw - 33, dy + 3, 27, 9, 2, col);
       T("BSL-" + CLASS_OF[o.tier], dx + dw - 19.5, dy + 10, 7.5, INK, "center");
@@ -1392,6 +1424,7 @@ export function showDispensary(root, opts, onPick) {
     else { R(mx + 10, my + 10, 32, 32, col); T(a.name.slice(0, 3), mx + 26, my + 28, 12, INK); }
 
     T(a.name.toUpperCase(), mx + 50, my + 18, 10, CREAM, "left");
+    if (el in BADGE_FRAME) art("badges", BADGE_FRAME[el], mx + mw - 20, my + 30);
     const elStr = (el && el !== "kinetic") ? " • " + el.toUpperCase() : "";
     T(`BSL-${CLASS_OF[o.tier]} ${o.tier.toUpperCase()}${elStr}`, mx + 50, my + 28, 8, col, "left");
     const lvlStatus = haveLvl === 0 ? "Not Owned (Unlocks Lv1)" : `Current: Level ${haveLvl} of 3`;
@@ -1482,28 +1515,25 @@ export function showDispensary(root, opts, onPick) {
       }
       for (let i = 0; i < refillsMax; i++) RR(x + 8 + i * 17, y + 44, 12, 6, 3, i < refills ? PEACH : STEEL_HI);
     } else {
-      // Authentic front: refill LED pips directly on the FLUSH station bezel
-      for (let i = 0; i < refillsMax; i++) {
-        const pipX = 18 + i * 8;
-        const lit = i < refills;
-        RR(pipX, 328, 6, 3, 1, lit ? MINT : STEEL);
-        if (lit) R(pipX + 1, 328, 4, 1, MINT_HI);
+      // The FLUSH button in its recess: it sinks while pulled or flushing and goes dark with no refills left
+      const { x: fx, y: fy, w: fw, h: fh } = FLUSH_BTN, firing = !!flushing || cord > 0.05, spent = refillsMax > 0 && refills <= 0, sink = firing ? 1 : 0;
+      RR(fx - 1, fy - 1, fw + 2, fh + 3, 2, INK);
+      RR(fx, fy + sink, fw, fh, 2, spent ? "#5A2230" : firing ? "#A81F35" : RED);
+      if (!spent) { R(fx + 2, fy + 1 + sink, fw - 4, 1, PINK); R(fx + 2, fy + fh - 2 + sink, fw - 4, 1, "#7E1830"); }
+      T("FLUSH", fx + fw / 2, fy + 14 + sink, 9, spent ? CREAM_DK : CREAM);
+      for (let i = 0; i < Math.min(refillsMax, FLUSH_STUDS.length); i++) {
+        const lit = i < refills, y = FLUSH_STUDS[i];
+        R(FLUSH_STUD_X - 1, y - 1, 3, 3, lit ? MINT : INK);
+        if (lit) R(FLUSH_STUD_X, y - 1, 1, 1, MINT_HI);
       }
-      // Authentic beaded pull chain and brass pull ring
-      const chainH = Math.round(8 + cord * 16);
-      for (let cy = 368; cy < 368 + chainH; cy += 3) {
-        R(24, cy, 3, 2, STEEL_LT);
-        R(25, cy + 1, 1, 1, STEEL_HI);
-      }
-      const ringY = 368 + chainH;
-      RR(17, ringY, 16, 9, 3, BRASS);
-      R(18, ringY, 14, 1, BRASS_HI);
-      R(18, ringY + 8, 14, 1, BRASS_DK);
-      RR(20, ringY + 2, 10, 5, 2, INK);
-      if (phase === "choose" && refills > 0) {
-        const promptCol = cord > 0.1 ? PEACH : PEACH_LO;
-        T("PULL", 25, ringY + 16, 7, promptCol);
-      }
+      // the beaded pull chain and brass ring under the button
+      const chainY = fy + fh + 2, chainH = Math.round(1 + cord * 16);
+      for (let cy = chainY; cy < chainY + chainH; cy += 3) { R(fx + fw / 2 - 1, cy, 3, 2, STEEL_LT); R(fx + fw / 2, cy + 1, 1, 1, STEEL_HI); }
+      const ringX = fx + Math.floor(fw / 2) - 7, ringY = chainY + chainH;
+      RR(ringX, ringY, 15, 8, 3, BRASS);
+      R(ringX + 1, ringY, 13, 1, BRASS_HI);
+      R(ringX + 1, ringY + 7, 13, 1, BRASS_DK);
+      RR(ringX + 3, ringY + 2, 9, 4, 2, INK);
     }
     // the release handle in its slot
     const travel = HANDLE.travel, hy = HANDLE.top + Math.max(-0.1, handle) * travel;
@@ -1550,6 +1580,7 @@ export function showDispensary(root, opts, onPick) {
   }
 
   function destroy() {
+    bleed.remove();
     if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
     holdSnd?.stop(); humSnd?.stop();
     if (typeof window !== "undefined" && window.removeEventListener) {

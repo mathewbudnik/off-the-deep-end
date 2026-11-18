@@ -2,7 +2,7 @@
 //
 // Health is whole hearts: base 5, capped at MAX_HEARTS; each maxHp mod rounds to whole hearts after its level factor.
 // Mods (additive): damagePct, fireRatePct, crit, critMult, maxHp, speedPct, dashCdPct.
-// Owned level factor: L1 x1, L2 x1.6, L3 x2.2 (applies to all of an augment's mods;
+// Owned level factor: L1 x1, L2 x2, L3 x2.6 (applies to all of an augment's mods;
 // combat.js (Task 6) should apply the same factor to hook numbers via levelFactor()).
 //
 // kinds: stat {stats} | onHit/onKill/onDash {hooks, optional stats}
@@ -29,11 +29,16 @@ import { levelStats } from "./progression.js";
 
 export const TIERS = ["common", "rare", "prismatic", "mythic"];
 export const MAX_HEARTS = 10;
-export const LEVEL_FACTOR = [0, 1, 1.6, 2.2];
+// Each level must be felt (Mathew 2026-11-18): was 1 / 1.6 / 2.2.
+export const LEVEL_FACTOR = [0, 1, 2, 2.6];
 export const levelFactor = (lvl) => LEVEL_FACTOR[Math.min(3, Math.max(1, lvl | 0))];
+// Mythics, run-long scaling cards and low-heart cards keep the gentler curve: their base numbers already carry a run, and at the full curve bosses melted.
+export const GENTLE_LEVEL_FACTOR = [0, 1, 1.6, 2.2];
+const gentle = (card) => card?.tier === "mythic" || card?.kind === "scaling" || card?.kind === "conditional";
 // A merged card (R1) states every number it uses at every level, so the level factor never applies to it (factorFor): its L3 is
 // exactly the absorbed card's base numbers. Stacking the factor on top made merged cards outgrow what they replaced (2026-11-09).
-export const factorFor = (card, lvl) => (card?.statLevels || card?.hooks?.some((h) => h.levels) ? 1 : levelFactor(lvl));
+export const factorFor = (card, lvl) => (card?.statLevels || card?.hooks?.some((h) => h.levels) ? 1
+  : gentle(card) ? GENTLE_LEVEL_FACTOR[Math.min(3, Math.max(1, lvl | 0))] : levelFactor(lvl));
 
 export function baseStats() {
   return { damage: 10, fireRate: 3, crit: 0.05, critMult: 2, maxHp: 5, speed: 140, dashCd: 1.6 };
@@ -63,21 +68,21 @@ export const AUGMENTS = [
   // and speed by level (rage: modLevels, outside the level factor). After Risk of Rain 2's Red Whip turned around and Hades' Privileged Status:
   // a risk card, not a percentage. It was +20/35/50% damage, absorbing Overcharged Spleen and Wrecking Skull.
   A("rage-juice", "Rage Juice", "common", "🧃", "Getting hit enrages you for 3s", "rage", { dur: 3,
-    modLevels: [{ damagePct: 0.2, fireRatePct: 0.2, speedPct: 0.2 }, { damagePct: 0.3, fireRatePct: 0.3, speedPct: 0.3 }, { damagePct: 0.4, fireRatePct: 0.4, speedPct: 0.4 }] }),
+    modLevels: [{ damagePct: 0.2, fireRatePct: 0.2, speedPct: 0.2 }, { damagePct: 0.45, fireRatePct: 0.4, speedPct: 0.3 }, { damagePct: 0.8, fireRatePct: 0.7, speedPct: 0.4 }] }),
   A("beefcake-gland", "Beefcake Gland", "common", "🥩", "A bubble blocks one hit, then regrows", "shield"), // world.js SHIELD_REGROW: §12.4
   // Dash split (Mathew 2026-11-12): Fizzy Legs is the plain dash-cooldown card again, -15/24/35% by level; the held dashes it carried
   // since item pass I2 moved to Bubble Bladder (rare).
   { ...stat("fizzy-legs", "Fizzy Legs", "common", "🫧", "Shorter dash cooldown", { dashCdPct: 0.15 }),
-    statLevels: [{ dashCdPct: 0.15 }, { dashCdPct: 0.24 }, { dashCdPct: 0.35 }] },
-  hit("daisy-zapper", "Daisy Zapper", "common", "⚡", "Hits arc to one nearby foe", { effect: "chain", n: 1, dmgMult: 0.5, levels: [{ n: 1, dmgMult: 0.5 }, { n: 2, dmgMult: 0.6 }, { n: 3, dmgMult: 0.75 }] }), // absorbs Chain Gang Grin. L2/L3 0.55/0.6 -> 0.6/0.75 (Mathew 2026-11-09)
-  hit("needle-nose", "Needle Nose", "common", "NN", "Shots fire a flicker lance", { effect: "lance", reach: 200, width: 6, dmgMult: 1, targetMult: 0.4,
-    levels: [{ reach: 200, width: 6, targetMult: 0.4 }, { reach: 240, width: 8, targetMult: 0.55 }, { reach: 280, width: 10, targetMult: 0.7 }] }), // playtest 2026-11-12 ("really weak"): the lance also sears the dart's own target, after Nuclear Throne's laser pistol // absorbs Skewer Storm. Was pierce 1/2/3 (docs/2026-11-10-beam-items-design.md)
-  hit("boing-bullets", "Boing Bullets", "common", "🏀", "Shots bounce off walls once", { effect: "bounce", n: 1, levels: [{ n: 1 }, { n: 2 }, { n: 3 }] }), // absorbs Ricochet Rapture
-  hit("smoldering-spit", "Smoldering Spit", "common", "🔥", "Hits set foes on fire", { effect: "burn", dps: 3, dur: 3, levels: [{ dps: 3, dur: 3 }, { dps: 5, dur: 3.5 }, { dps: 8, dur: 4 }] }), // absorbs Pilot Light: L3 is its base burn
+    statLevels: [{ dashCdPct: 0.15 }, { dashCdPct: 0.3 }, { dashCdPct: 0.45 }] },
+  hit("daisy-zapper", "Daisy Zapper", "common", "⚡", "Hits arc to one nearby foe", { effect: "chain", n: 1, dmgMult: 0.6, levels: [{ n: 1, dmgMult: 0.6 }, { n: 3, dmgMult: 1 }, { n: 5, dmgMult: 1.6 }] }), // absorbs Chain Gang Grin. L2/L3 0.55/0.6 -> 0.6/0.75 (Mathew 2026-11-09)
+  hit("needle-nose", "Needle Nose", "common", "NN", "Shots become plasma lasers", { effect: "lance", reach: 200, width: 6, dmgMult: 1.25, targetMult: 0.5,
+    levels: [{ reach: 200, width: 6, dmgMult: 1.25, targetMult: 0.5 }, { reach: 260, width: 8, dmgMult: 1.9, targetMult: 0.9 }, { reach: 340, width: 10, dmgMult: 2.6, targetMult: 1.25 }] }), // playtest 2026-11-12 ("really weak"): the lance also sears the dart's own target, after Nuclear Throne's laser pistol // absorbs Skewer Storm. Was pierce 1/2/3 (docs/2026-11-10-beam-items-design.md)
+  hit("boing-bullets", "Boing Bullets", "common", "🏀", "Shots bounce off walls once", { effect: "bounce", n: 1, levels: [{ n: 1 }, { n: 3 }, { n: 5 }] }), // absorbs Ricochet Rapture
+  hit("smoldering-spit", "Smoldering Spit", "common", "🔥", "Hits set foes on fire", { effect: "burn", dps: 3, dur: 3, levels: [{ dps: 3, dur: 3 }, { dps: 8, dur: 3.5 }, { dps: 15, dur: 4 }] }), // absorbs Pilot Light: L3 is its base burn
   // Item pass I1 (docs/2026-11-11-item-pass-design.md §4): the plain on-kill burst (Risk of Rain 2's Gasoline) that also shoves survivors
   // outward (Enter the Gungeon's explosive knockback), so a crowd breaks apart. Numbers raised to a common's worth (it measured 4.6 vs 5.0).
   kill("pocket-boom", "Pocket Boom", "common", "💣", "Kills burst and shove foes back", { effect: "explode", radius: 50, dmgMult: 0.9, shove: 18,
-    levels: [{ radius: 50, dmgMult: 0.9, shove: 18 }, { radius: 75, dmgMult: 1.3, shove: 24 }, { radius: 110, dmgMult: 2, shove: 32 }] }), // absorbs Revenge Pinata, Volcano Burp: L3 is Volcano's base blast
+    levels: [{ radius: 50, dmgMult: 0.9, shove: 18 }, { radius: 80, dmgMult: 1.8, shove: 26 }, { radius: 120, dmgMult: 3.5, shove: 36 }] }), // absorbs Revenge Pinata, Volcano Burp: L3 is Volcano's base blast
   { ...dash("skid-marks", "Skid Marks", "common", "🛞", "Dashing leaves a burning streak", { effect: "trail", dps: 22, dur: 2 }), dashCdLevels: DASH_CD_LEVELS }, // dps 15 -> 22 (item pass I2)
   scale("bloodlust-meter", "Bloodlust Meter", "common", "🩸", "+1% damage per kill", "kill", { damagePct: 0.01 }, 150),
   // Low-heart payoffs are big on purpose (Mathew, 2026-11-01): at 1-2 hearts one heavy hit ends the run.
@@ -101,7 +106,7 @@ export const AUGMENTS = [
   // crit and crit damage for good, up to cap hearts. After Slay the Spire's Rupture (lose HP, gain Strength) and Isaac's Bloody Lust.
   scale("battle-scars", "Battle Scars", "rare", "BS", "+crit and crit damage per heart lost", "hurt", { crit: 0.03, critMult: 0.1 }, 10),
   { ...stat("lucky-tooth", "Lucky Tooth", "rare", "🍀", "+12% crit, crits hit harder", { crit: 0.12, critMult: 0.3 }),
-    statLevels: [{ crit: 0.12, critMult: 0.3 }, { crit: 0.16, critMult: 0.55 }, { crit: 0.2, critMult: 0.8 }] }, // absorbs Crit Cathedral: L3 is its base
+    statLevels: [{ crit: 0.12, critMult: 0.3 }, { crit: 0.2, critMult: 0.8 }, { crit: 0.26, critMult: 1.2 }] }, // absorbs Crit Cathedral: L3 is its base
   kill("revenge-pinata", "Revenge Pinata", "rare", "🪅", "Kills burst in a big blast", { effect: "explode", radius: 70, dmgMult: 1 }),
   kill("fountain-fangs", "Fountain Fangs", "rare", "🧛", "Every 8 kills: +1 heart", { effect: "heal", every: 8 }),
   // Healer Drone (Mathew 2026-11-11; provisional, after Risk of Rain 2's Healing Drone and Isaac's support familiars): a drone circles you and
@@ -111,16 +116,16 @@ export const AUGMENTS = [
   // Playtest 2026-11-15 ("can't tell when it's placing abilities", "upgrades should feel more important"): each level now changes what a
   // boost does, not only its size. cross: a boost also raises the other stat by this much (L2+), so fire rate and damage can be up together.
   // heart: hearts the heart boon restores (L3: 2). With Beefcake Gland owned the shield slot regrows the gland's bubble instead (world.js).
-  A("healer-drone", "Healer Drone", "rare", "HD", "A drone shields, heals and boosts you", "drone", { every: [6, 5, 4], boost: [0.35, 0.5, 0.7], boostDur: [4, 5, 6],
-    cross: [0, 0.25, 0.35], heart: [1, 1, 2] }),
+  A("healer-drone", "Healer Drone", "rare", "HD", "A drone shields, heals and boosts you", "drone", { every: [6, 5, 4], boost: [0.35, 0.55, 0.85], boostDur: [4, 5, 6],
+    cross: [0, 0.3, 0.45], heart: [1, 1, 2] }),
   // Gunbot Brood (was Mini-Me Maker, Mathew 2026-11-12: "barely shoots", retire "helper"; after Risk of Rain 2's Gunner Drones and
   // Brotato's turrets): every `every` dart kills hatch a gunbot that orbits you for `dur` s and fires at your fire rate for dmgMult of your
   // damage, up to `max` at once (a hatch at max refreshes the oldest). A fixed count, never a roll. Provisional numbers.
   kill("mini-me-maker", "Gunbot Brood", "rare", "GB", "Kills hatch gunbots that shoot with you", { effect: "helper", every: 8, max: 2, dur: 10, dmgMult: 0.6,
-    levels: [{ every: 8, max: 2, dmgMult: 0.6 }, { every: 6, max: 3, dmgMult: 0.75 }, { every: 5, max: 4, dmgMult: 0.9 }] }),
+    levels: [{ every: 8, max: 2, dmgMult: 0.6 }, { every: 6, max: 3, dmgMult: 1 }, { every: 4, max: 4, dmgMult: 1.2 }] }),
   // Item pass I2: the slam lands where the dash ENDS (Hades' Dash-Strike landing, Dead Cells' Ground Smash), so you aim it by where you stop.
   { ...dash("quake-boots", "Quake Boots", "rare", "🥾", "Your dash ends in a slam", { effect: "shockwave", radius: 80, dmgMult: 3.5,
-    levels: [{ radius: 80, dmgMult: 3.5 }, { radius: 110, dmgMult: 4 }, { radius: 140, dmgMult: 4.5 }] }), dashCdLevels: DASH_CD_LEVELS }, // absorbs Phase Stomp (both x3; x3.5-4.5 since I2)
+    levels: [{ radius: 80, dmgMult: 3.5 }, { radius: 120, dmgMult: 6 }, { radius: 170, dmgMult: 10 }] }), dashCdLevels: DASH_CD_LEVELS }, // absorbs Phase Stomp (both x3; x3.5-4.5 since I2)
   // Dash split (Mathew 2026-11-12): extra dashes held at once (Hades' Greatest Reflex, Hollow Knight's dash charms), 2/3/3 by level; its L3
   // also cuts the dash cooldown by 50%. Charges come back one at a time, a full cooldown each (world.js), so it is a burst, not more dashes.
   { ...stat("bubble-bladder", "Bubble Bladder", "rare", "BL", "Hold extra dashes", { dashCdPct: 0 }),
@@ -130,14 +135,14 @@ export const AUGMENTS = [
 
   // Item pass I2: rupture by level, and the dash also cuts each foe it passes for cut x damage (it measured 4.30, about no item).
   { ...dash("barnacle-boots", "Barnacle Boots", "rare", "BB", "Dashing through foes cuts and builds rupture", { effect: "dashRupture", amount: 60, cut: 1.5,
-    levels: [{ amount: 60, cut: 2.5 }, { amount: 90, cut: 3.5 }, { amount: 130, cut: 4.5 }] }), dashCdLevels: DASH_CD_LEVELS }, // cut 1.5/2/2.5 measured 4.58 at L2
+    levels: [{ amount: 60, cut: 2.5 }, { amount: 110, cut: 5 }, { amount: 180, cut: 9 }] }), dashCdLevels: DASH_CD_LEVELS }, // cut 1.5/2/2.5 measured 4.58 at L2
   { ...kill("plague-pustule", "Plague Pustule", "rare", "PP", "Kills pass their buildup on", { effect: "spread", share: 0.6 }), requires: ["rusty-hook", "toxic-drool"] },
   passive("slip-wake", "Slip Wake", "rare", "SW", "Your swim path bleeds and poisons foes", {
     effect: "wake", radius: 34, dps: 24, dur: 2.6, step: 14, rupture: 80, toxin: 80,
     levels: [
       { radius: 34, dps: 24, dur: 2.6, rupture: 80, toxin: 80 },
-      { radius: 42, dps: 38, dur: 3.2, rupture: 120, toxin: 120 },
-      { radius: 50, dps: 55, dur: 3.8, rupture: 175, toxin: 175 },
+      { radius: 44, dps: 50, dur: 3.2, rupture: 130, toxin: 130 },
+      { radius: 56, dps: 95, dur: 3.8, rupture: 210, toxin: 210 },
     ],
   }),
   passive("barnacle-orbit", "Barnacle Orbit", "rare", "BO", "Barnacles circle you, build rupture", { effect: "orbit", n: 3, r: 56, spin: 3.4, dmgMult: 1.4, gap: 0.3, rupture: 25 }), // weave through packs. Buffed 2026-11-09 (Mathew: weak): was 2 small barnacles, x1, every 0.45 s

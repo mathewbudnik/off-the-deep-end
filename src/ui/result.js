@@ -255,13 +255,15 @@ const CSS = `
 .rp-key{border:0;padding:0;background:transparent;font-family:VT323,monospace;font-size:18px;line-height:1;color:${CRT.text};text-shadow:0 0 6px ${CRT.green}}
 .rp-blink{animation:rp-blink 1s steps(1) infinite}
 @keyframes rp-blink{50%{opacity:.25}}
+.rp-arrive{animation:rp-arrive .28s ease-out both}
+@keyframes rp-arrive{from{opacity:0}}
 .rp-debrief{background:url(assets/ui/scenes/debrief.png) 0 0/390px 844px no-repeat;image-rendering:pixelated}
 .rp-screen{position:absolute;box-sizing:border-box;font-family:VT323,monospace;color:${CRT.text};text-shadow:0 0 4px #5FE0A855}
 .rp-socket{position:absolute;border:0;padding:0;background:transparent;font-family:'Allerta Stencil',monospace;font-size:15px;letter-spacing:.06em;line-height:1.1;color:#07060F;text-shadow:0 1px 0 #FFFFFF66;transition:transform .05s}
 .rp-socket:active{transform:translateY(3px);filter:brightness(.8)}
 .rp-knob{position:absolute;border:0;padding:0;background:transparent;border-radius:50%;transition:transform .2s}
 .rp-knob:active{transform:rotate(-40deg)}
-@media (prefers-reduced-motion: reduce){.rp-step,.rp-crt-on,.rp-blink,.rp-scan{animation:none}}`; // nine stickers fit one row
+@media (prefers-reduced-motion: reduce){.rp-step,.rp-crt-on,.rp-blink,.rp-scan,.rp-arrive{animation:none}}`; // nine stickers fit one row
 let styled = false;
 function ensureCss() { if (styled) return; styled = true; const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
 
@@ -332,7 +334,6 @@ export function receiptModel(award) {
 }
 
 export const RECEIPT_ROW_MS = 110; // between receipt lines as they tick in
-export const DEBRIEF_HOLD_MS = 2200; // the finished report holds this long before the debrief console comes on
 // Vey's note on the debrief console (Mathew approved 2026-11-11): friendly, with a second meaning (docs/2026-11-07-world-premise.md).
 export const DEBRIEF_NOTE = { loss: "Specimen is still in there. See you tomorrow. — Dr. V", clear: "Closer than anyone has come. Tomorrow, then. — Dr. V" };
 // The bay's three keys on ui/scenes/debrief.png, in the mock-up's colours.
@@ -349,6 +350,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   const m = reportModel(result, { subject, discoveries, table, metBoss, killer: postmortem?.killer, anomaly, reactions });
   // Two pages in one scene (Mathew's mock-ups, 2026-11-11): the autopsy on the diagnostics terminal, then the debrief console with the buttons.
   const scene = createScene(root, { art: "ui/scenes/autopsy.png", label: "Autopsy report" });
+  if (reveal) scene.stage.parentNode?.classList?.add("rp-arrive"); // out of the death beat, the terminal fades up rather than cutting in
   const sheet = el("div", "rp-sheet");
   sheet.style.overflowY = "auto";
   scene.place(sheet, { x: 44, y: 84, w: 332, h: 572 }); // the terminal's screen
@@ -577,13 +579,15 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     bay.appendChild(reset);
   }
 
-  let next = 0, timer = null;
+  let next = 0, timer = null, following = true;
+  for (const ev of ["pointerdown", "wheel"]) sheet.addEventListener(ev, () => { following = false; }, { passive: true });
   const showNext = () => {
     const s = steps[next++];
     s.style.display = "";
-    s.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); // a long report: follow the reveal instead of hiding the end below the fold
+    if (following) sheet.scrollTo?.({ top: sheet.scrollHeight, behavior: reducedMotion() ? "auto" : "smooth" }); // a long report follows the reveal until the reader takes over
     s.sound?.();
     timer = next < steps.length ? setTimeout(showNext, s.hold ?? REVEAL_SECONDS * 1000) : null; // the receipt holds the file while it counts
+    if (!timer) key.className = "rp-key rp-blink";
   };
   const showAll = () => { clearTimeout(timer); timer = null; while (next < steps.length) steps[next++].style.display = ""; finishTally(); finishReceipt(); key.className = "rp-key rp-blink"; };
 
@@ -596,8 +600,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   // The debrief page: Gemini's two-monitor console over the terminal (the mock-up's DEATH DEBRIEF; FIELD DEBRIEF after a clear).
   const deb = el("div", "rp-debrief");
   deb.style.display = "none";
-  const monitor = el("button", "rp-screen", null, "left:48px;top:70px;width:298px;height:174px;padding:8px 10px;border:0;background:transparent;text-align:left;cursor:pointer");
-  monitor.setAttribute("aria-label", "Read the autopsy report again");
+  const monitor = el("div", "rp-screen", null, "left:48px;top:70px;width:298px;height:174px;padding:8px 10px;text-align:left");
   monitor.append(el("div", "", result.cleared ? "FIELD DEBRIEF" : "DEATH DEBRIEF", `font-family:'Allerta Stencil',monospace;font-size:24px;letter-spacing:.04em;color:${CRT.green};text-shadow:0 0 8px ${CRT.green}88`),
     el("div", "", `${m.header.label} · ${m.header.date} · Diver ${m.header.subject}`, `font-size:17px;color:${CRT.dim}`));
   const stampInk = result.cleared ? CRT.green : CRT.red;
@@ -606,24 +609,23 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   row.append(el("div", "rp-stamp", result.cleared ? "STRAIN DESTROYED" : "TERMINATED", `flex:none;padding:2px 8px;border:3px solid ${stampInk};color:${stampInk};font-size:${result.cleared ? 17 : 22}px`), snap);
   snap.style.transform = "scale(.8)"; snap.style.margin = "-14px -10px -14px 0";
   monitor.appendChild(row);
-  deb.append(monitor, console_, bay);
+  const reread = el("button", "rp-key", "\u2039 REPORT", "position:absolute;left:266px;top:70px;width:80px;height:44px");
+  reread.setAttribute("aria-label", "Read the autopsy report again");
+  deb.append(monitor, reread, console_, bay);
   scene.place(deb, { x: 0, y: 0, w: 390, h: 844 });
   if (!reducedMotion()) deb.appendChild(el("div", "rp-scan", null, "position:absolute;left:48px;top:70px;width:298px;height:174px"));
 
-  let onDebrief = false, toDebrief = null;
+  let onDebrief = false;
   const goDebrief = () => {
-    if (onDebrief) return; onDebrief = true; clearTimeout(toDebrief);
+    if (onDebrief) return; onDebrief = true;
     showAll();
     deb.style.display = "";
     if (!reducedMotion()) for (const e of [monitor, console_]) { const keep = e === console_ ? " dl-scroll" : ""; e.className = "rp-screen" + keep; void e.offsetWidth; e.className = "rp-screen rp-crt-on" + keep; } // the CRTs power on
   };
   const goAutopsy = () => { onDebrief = false; deb.style.display = "none"; };
   key.addEventListener("click", goDebrief);
-  monitor.addEventListener("click", goAutopsy);
-  // A tap on the report shows it all; a tap on the finished report moves on.
-  if (reveal) { sheet.addEventListener("click", () => (next < steps.length ? showAll() : goDebrief())); showNext(); } else { steps[0].sound(); goDebrief(); }
-  const lastStep = steps[steps.length - 1];
-  const prevSound = lastStep.sound;
-  lastStep.sound = () => { prevSound?.(); if (reveal && !onDebrief) toDebrief = setTimeout(goDebrief, DEBRIEF_HOLD_MS); }; // the console comes on by itself once the report is read
-  return { destroy: () => { alive = false; clearTimeout(recheck); clearInterval(tick); clearTimeout(timer); clearTimeout(toDebrief); receiptTimers.forEach(clearTimeout); scene.destroy(); } };
+  reread.addEventListener("click", goAutopsy);
+  // A tap on the report finishes typing it. Only the DEBRIEF key moves on: the file stays up for as long as it is being read.
+  if (reveal) { sheet.addEventListener("click", () => { if (next < steps.length) showAll(); }); showNext(); } else { steps[0].sound(); goDebrief(); }
+  return { destroy: () => { alive = false; clearTimeout(recheck); clearInterval(tick); clearTimeout(timer); receiptTimers.forEach(clearTimeout); scene.destroy(); } };
 }

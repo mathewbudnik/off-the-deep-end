@@ -16,7 +16,9 @@ const freeze = (value) => {
 };
 
 // Gun of the Day's current base dart. Future weapons/items modify this same record.
+export const LANCE_BOLT = freeze({ form: "bolt", rays: 1, dmg: 1, reach: 1, width: 0.75, life: 0.2 }); // Needle Nose's laser on a plain gun (see lanceShape)
 export const BASE_SHOT = freeze({
+  lance: LANCE_BOLT,
   weaponId: "gun-of-the-day-dart",
   body: "dart",
   path: "straight",
@@ -63,6 +65,16 @@ export function rangeMult(spec, flown) {
 // A burst gun fires n rounds `rate` times the build's fire rate apart (20 a second at the base 3), then waits `reload` more of those gaps
 // (40 gaps: 2 s at base) before the next burst. Fire-rate items shorten both. burstRate: the average trigger rate, as a rateMult.
 export const PISTOL_BURST = freeze({ n: 17, rate: 20 / 3, reload: 40 });
+// Needle Nose converts the gun's shot into a laser (Mathew 2026-11-18). Lance damage is the gun's own damage per shot x dmg, so a slow heavy
+// gun already hits harder per laser and a fast gun lands more of them: fire rate balances itself. Provisional, borrowed from Enter the
+// Gungeon's and Nuclear Throne's laser guns: a heavy gun is one long beam, a spread gun is a fan of thin ones, an automatic is a held stream.
+//   rays: lasers per trigger, in the gun's own even fan. dmg: x the shot's damage, per laser. reach, width: x the item's. maxReach: the
+//   gun's range caps it. life: seconds a laser stays lit.
+// The laser this gun makes of a Needle Nose hook at its level.
+export function lanceShape(hook, gun) {
+  const l = gun.lance ?? LANCE_BOLT;
+  return { form: l.form, rays: l.rays, dmg: l.dmg, life: l.life, reach: Math.min(hook.reach * l.reach, l.maxReach ?? Infinity), width: hook.width * l.width };
+}
 export const burstRate = (b) => b.rate * b.n / (b.n + b.reload);
 export const WEAPONS = freeze({
   dart: BASE_SHOT,
@@ -72,14 +84,14 @@ export const WEAPONS = freeze({
   pistol: { ...BASE_SHOT, weaponId: "plasma-pistol", burst: PISTOL_BURST, rateMult: burstRate(PISTOL_BURST), damageMult: (2.4 * 1.6 / 3) / burstRate(PISTOL_BURST),
     procEvery: 2, speed: 620, length: 12, width: 5,
     visual: { ...BASE_SHOT.visual, scale: 1.2, spriteScale: 0.6 }, gun: { sprite: "hero/hero_weapon_plasma_pistol", tip: [55, 12], span: 26 } },
-  rifle: { ...BASE_SHOT, weaponId: "plasma-rifle", rateMult: 5.5 / 3, damageMult: 0.6, procEvery: 2, speed: 560, length: 16, width: 5, sway: 6 * DEG, falloff: RIFLE_FALLOFF,
+  rifle: { ...BASE_SHOT, lance: freeze({ form: "stream", rays: 1, dmg: 1, reach: 1, width: 0.75, life: 0.26 }), weaponId: "plasma-rifle", rateMult: 5.5 / 3, damageMult: 0.6, procEvery: 2, speed: 560, length: 16, width: 5, sway: 6 * DEG, falloff: RIFLE_FALLOFF,
     visual: { ...BASE_SHOT.visual, scale: 1.2 }, gun: { sprite: "hero/hero_weapon_plasma_rifle", tip: [55, 5], span: 34 } },
-  shotgun: { ...BASE_SHOT, weaponId: "trench-shotgun", rateMult: 1.3 / 3, damageMult: 0.95, count: 6, spread: 30 * DEG, speed: 450, range: 260, length: 12, width: 6, falloff: SHOTGUN_FALLOFF,
+  shotgun: { ...BASE_SHOT, lance: freeze({ form: "barrage", rays: 6, dmg: 0.5, reach: 1, maxReach: 260, width: 0.75, life: 0.26 }), weaponId: "trench-shotgun", rateMult: 1.3 / 3, damageMult: 0.95, count: 6, spread: 30 * DEG, speed: 450, range: 260, length: 12, width: 6, falloff: SHOTGUN_FALLOFF,
     visual: { ...BASE_SHOT.visual, scale: 1.1 }, gun: { sprite: "hero/hero_weapon_trench_shotgun", tip: [55, 9], span: 34 } },
   // Bolt sniper (provisional, Mathew decides by playtest): one round per bolt cycle that kills a floor-1 regular in one hit and
   // goes through into the foe behind it. Slower than any gun, so a pack that closes in is its weakness (Nuclear Throne's sniper,
   // Brotato's sniper rifle: big single hits, low rate). Its own pierce stacks with pierce items.
-  sniper: { ...BASE_SHOT, weaponId: "bolt-sniper", rateMult: 0.85 / 3, damageMult: 4.6, pierce: 1, speed: 1100, length: 30, width: 4,
+  sniper: { ...BASE_SHOT, lance: freeze({ form: "beam", rays: 1, dmg: 1.6, reach: 1.4, width: 1.5, life: 0.4 }), weaponId: "bolt-sniper", rateMult: 0.85 / 3, damageMult: 4.6, pierce: 1, speed: 1100, length: 30, width: 4,
     visual: { ...BASE_SHOT.visual, sprite: "hero/shot_bolt_sniper", scale: 1, colour: "#F2F7F0" }, gun: { sprite: "hero/hero_weapon_bolt_sniper", tip: [73, 10], span: 50, bolt: { at: 0.3, dur: 0.32 } } },
 });
 export const WEAPON_IDS = ["pistol", "rifle", "shotgun", "sniper"];

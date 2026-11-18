@@ -8,7 +8,7 @@ import { CHALLENGE_TYPES, CHALLENGE_DEFS, startChallenge } from "../src/challeng
 import { landPod, BREACH_WARN, ARRIVE_SECONDS } from "../src/pods.js";
 import { TIER_SECONDS, BUILD_END } from "../src/waves.js";
 import { podOffers } from "../src/offers.js";
-import { draw, computeView, heartSlots, challengeHudText, REWARD_LABEL, breachPoints, breachFrame, edgeArrows, cueText, countdownFrac, bossBodyScale, bossFeet, BOSS_BODY } from "../src/render/draw.js";
+import { HUD_ROW_H, STRIP, draw, computeView, heartSlots, challengeHudText, REWARD_LABEL, breachPoints, breachFrame, edgeArrows, cueText, countdownFrac, bossBodyScale, bossFeet, BOSS_BODY } from "../src/render/draw.js";
 import { SPRITE_K } from "../src/render/assets.js";
 import { startTier, FLOOR_CARD_SECONDS, CLEAR_SECONDS, MELEE_WINDUP } from "../src/world.js";
 import { skipCue } from "./skip-cue.js";
@@ -95,28 +95,25 @@ test("challengeHudText gives the right title and ring for each type", () => {
   assert.equal(challengeHudText(v), null);
 });
 
-test("HUD shows LAB DEPTH 6/6 +4 in endless", () => {
+test("the HUD clock counts up in endless and is gone on the boss floor", () => {
   const w = make();
   w.endless = true; w.tier = 10; w.endlessT = 75;
-  const rec = run(w);
-  assert.ok(rec.texts.includes("LAB DEPTH 6/6 +4"));
-  assert.ok(rec.texts.includes("1:15"));
-  const f = run(make());
-  assert.ok(f.texts.includes("LAB DEPTH 1/6"));
+  assert.ok(run(w).texts.includes("1:15"));
+  const b = make(); startTier(b, 6);
+  assert.ok(!run(b).texts.some((t) => /^\d+:\d\d$/.test(t)));
 });
 
-test("the HUD line fits: the measured title text is under 340 units", () => {
+test("the HUD line fits: every event's progress line is under 340 units", () => {
   for (const type of CHALLENGE_TYPES) {
     const w = make();
     startChallenge(w, spec(type));
-    const rec = run(w);
-    const line = rec.texts.find((s) => s.includes(CHALLENGE_DEFS[type].goal));
-    assert.ok(line, type);
+    const line = challengeHudText(w).progressText;
+    assert.ok(run(w).texts.includes(line), type);
     assert.ok(line.length * 6.5 < 340, `${type}: ${line}`);
   }
 });
 
-test("the event card shows the goal and REWARD during an event cue, the tracker shows goal and progress after it", () => {
+test("the event card shows the goal and REWARD during an event cue, the tracker shows only the progress after it", () => {
   for (const type of CHALLENGE_TYPES) {
     const goal = CHALLENGE_DEFS[type].goal, w = make();
     startChallenge(w, spec(type));
@@ -126,10 +123,8 @@ test("the event card shows the goal and REWARD during an event cue, the tracker 
     assert.ok(!rec.texts.includes(challengeHudText(w).progressText), `${type}: no tracker during the card`);
     w.state = "fight"; w.cue = null;
     rec = run(w);
-    assert.equal(rec.texts.filter((t) => t === goal).length, 1, type);
+    assert.equal(rec.texts.filter((t) => t === goal).length, 0, type);
     assert.ok(rec.texts.includes(challengeHudText(w).progressText), `${type}: tracker shows progress`);
-    assert.ok(rec.texts.includes(REWARD_LABEL.heal));
-    assert.ok(rec.labels.find((l) => l.text === goal).fillStyle !== undefined);
   }
   const w = make(); startChallenge(w, spec("holdZone")); w.challenge.status = "won";
   assert.ok(!run(w).texts.includes(CHALLENGE_DEFS.holdZone.goal)); // nothing once it is over
@@ -186,18 +181,14 @@ test("countdownFrac runs 1 to 0 over the floor, is null on the boss floor, and u
   assert.ok(Math.abs(countdownFrac(e) - 0.8) < 1e-9);
 });
 
-test("the floor card, countdown bar, HOLD ON stamp, edge pulse, DEPTH CLEAR and TIER N stamps draw; GO is gone", () => {
+test("the floor card, HOLD ON stamp, edge pulse, DEPTH CLEAR and TIER N stamps draw; GO is gone", () => {
   const w = make();
   assert.ok(!run(w).texts.some((t) => t.includes("GO")));
-  const barOf = (rec) => rec.rects.filter((r) => r.kind === "fill" && r.y === 4 && r.h === 5).at(-1); // the fill is drawn after the track
-  const bar = barOf(run(w));
-  assert.ok(bar && bar.fillStyle === PALETTE.hero.main);
   w.tierT = w.t = BUILD_END + 0.3;
   assert.ok(run(w).texts.includes("HOLD ON!"));
-  assert.equal(barOf(run(w)).fillStyle, PALETTE.siren);
   w.tierT = w.t = BUILD_END + 2;
   assert.ok(!run(w).texts.includes("HOLD ON!"));
-  const edge = run(w).rects.filter((r) => r.kind === "fill" && r.fillStyle === PALETTE.siren && !(r.y === 4 && r.h === 5) && r.w > 0);
+  const edge = run(w).rects.filter((r) => r.kind === "fill" && r.fillStyle === PALETTE.siren && r.w > 0);
   assert.ok(edge.length > 0 && edge.every((r) => r.globalAlpha > 0 && r.globalAlpha <= 0.25), "edge pulse is faint");
   w.tierT = w.t = 10;
   assert.equal(run(w).rects.filter((r) => r.fillStyle === PALETTE.siren).length, 0);
@@ -266,7 +257,7 @@ test("world pass is translated so the camera centre is the canvas centre", () =>
 test("HUD text is drawn with the hud transform, not the camera", () => {
   const w = make(), view = computeView(390, 844), c = fakeCtx();
   draw(c, w, view, null, null, null, { x: 200, y: 300 });
-  const label = c.rec.labels.find((l) => l.text === "LAB DEPTH 1/6");
+  const label = c.rec.labels.find((l) => /^\d+:\d\d$/.test(l.text));
   assert.ok(label);
   assert.ok(near(label.transform, [view.hud.scale, 0, 0, view.hud.scale, view.hud.ox, 0]), String(label.transform));
   assert.ok(view.hud.ox >= 0 && view.hud.ox + 360 * view.hud.scale <= 390 + 1e-9);
@@ -372,7 +363,7 @@ test("computeView takes the top safe-area inset into hud.oy and the HUD is drawn
   const view = computeView(780, 1688, 94), w = make(), c = fakeCtx();
   assert.equal(view.hud.oy, 94);
   draw(c, w, view, null, null, null, { x: 200, y: 300 });
-  const label = c.rec.labels.find((l) => l.text === "LAB DEPTH 1/6");
+  const label = c.rec.labels.find((l) => /^\d+:\d\d$/.test(l.text));
   assert.equal(label.transform[5], 94);
 });
 
@@ -389,17 +380,15 @@ test("the boss bar stays clear of the right 48 HUD units reserved for the mute b
   const w = make(), c = fakeCtx();
   spawnEnemy(w, "boss", 1, 1);
   draw(c, w, computeView(360, 640), null, null, null, { x: 200, y: 300 });
-  const bars = c.rec.rects.filter((r) => r.kind === "fill" && r.h === 14 && r.y === 53); // the boss strip's three ink frames
+  const bars = c.rec.rects.filter((r) => r.kind === "fill" && r.h === 14 && r.y === STRIP.y - 1); // the boss strip's three ink frames
   assert.equal(bars.length, 3);
   assert.ok(bars.every((r) => r.x + r.w <= 360 - 48 + 1e-9), JSON.stringify(bars));
 });
 
-test("the boss strip's intel tiles sit below the FX and mute buttons (their bottom is ~49 units down)", () => {
+test("the boss bar shows only once the boss is here", () => {
   const w = make(), c = fakeCtx();
   draw(c, w, computeView(390, 844), null, null, null, { x: 200, y: 300 });
-  const tiles = c.rec.rects.filter((r) => r.kind === "fill" && r.h === 14 && r.y === 53);
-  assert.equal(tiles.length, 3);
-  assert.ok(tiles.every((r) => r.y >= 49), JSON.stringify(tiles));
+  assert.equal(c.rec.rects.filter((r) => r.kind === "fill" && r.h === 14 && r.y === STRIP.y - 1).length, 0);
 });
 
 test("heartSlots fills hp hearts of maxHp and never draws more than 10", () => {
@@ -412,7 +401,7 @@ test("the hearts HUD replaces the hp bar, and the last heart pulses the edges at
   const w = make(); w.player.hp = 3; w.player.maxHp = 5;
   const hpBar = (rec) => rec.rects.filter((r) => r.kind === "fill" && r.y === 26 && r.w === 110);
   assert.equal(hpBar(run(w)).length, 0, "no bar");
-  const edge = (rec) => rec.rects.filter((r) => r.kind === "fill" && r.fillStyle === PALETTE.siren && !(r.y === 4 && r.h === 5) && r.w > 0);
+  const edge = (rec) => rec.rects.filter((r) => r.kind === "fill" && r.fillStyle === PALETTE.siren && r.w > 0);
   assert.equal(edge(run(w)).length, 0, "no pulse with hearts to spare");
   w.player.hp = 1; w.t = 0.2;
   const last = edge(run(w));
@@ -504,13 +493,16 @@ test("floors 1-5 draw no boss portrait at all; the boss floor draws the sheet in
   }, { dom: true });
 });
 
-test("the HUD text starts below the countdown bar (y 4-9) so they never touch", () => {
+test("the HUD is one quiet row: hearts, the clock and the score, with no depth, level or panel", () => {
   const ys = [], c = fakeCtx();
   const ctx = new Proxy(c, { get: (t, k) => k === "fillText" ? (text, x, y) => { ys.push({ text: String(text), y }); t.fillText(text); } : t[k], set: (t, k, v) => { t[k] = v; return true; } });
-  draw(ctx, make(), computeView(750, 1280));
-  const top = ys.filter((l) => l.text.startsWith("LAB DEPTH 1/") || /^\d+:\d\d$/.test(l.text));
-  assert.equal(top.length, 2, "floor label and timer drawn");
-  assert.ok(top.every((l) => l.y >= 11), JSON.stringify(top));
+  const w = make();
+  draw(ctx, w, computeView(750, 1280));
+  const clock = ys.filter((l) => /^\d+:\d\d$/.test(l.text));
+  assert.ok(clock.length > 0 && clock.every((l) => l.y >= 11 && l.y < HUD_ROW_H), JSON.stringify(clock));
+  assert.ok(!ys.some((l) => l.text.startsWith("LAB DEPTH") || l.text.startsWith("Lv ")), "the floor card and pause sheet carry those");
+  assert.equal(STRIP.x * 2 + STRIP.w, 360, "the boss bar is centred");
+  assert.ok(STRIP.y >= HUD_ROW_H, "under the row");
 });
 
 test("the death pose: a white flash, then the diver tilts, sinks and fades (playtest: death was anticlimactic)", async () => {
@@ -524,7 +516,7 @@ test("the death pose: a white flash, then the diver tilts, sinks and fades (play
 });
 
 test("the boss strip empties right to left: layer 0 is the rightmost frame, the same order as the intel tiles before it", async () => {
-  const { bossSegmentX, STRIP } = await import("../src/render/draw.js");
+  const { bossSegmentX } = await import("../src/render/draw.js");
   assert.ok(bossSegmentX(0) > bossSegmentX(1));
   assert.ok(bossSegmentX(1) > bossSegmentX(2));
   assert.equal(bossSegmentX(2), STRIP.x);
@@ -559,7 +551,7 @@ test("heartsRow gives the HUD hearts' centre and span (HUD units), so the tutori
   for (const maxHp of [5, 8, 10]) {
     const r = heartsRow({ player: { hp: maxHp, maxHp } });
     assert.ok(r.x - r.w / 2 <= 8 && r.x + r.w / 2 >= 8 + (maxHp - 1) * heartStep(maxHp) + 7, `${maxHp} hearts: ${JSON.stringify(r)}`);
-    assert.ok(r.y > 20 && r.y < 35);
+    assert.ok(r.y > 10 && r.y < 35);
   }
 });
 
@@ -657,7 +649,7 @@ test("the HUD's layer tiles are hidden until a hit reads the layer, then show it
   w.layerReads = { [today[1]]: "resist" };
   const glyph = LAYER_GLYPHS[today[1]] ?? "";
   assert.deepEqual(layerTiles(w).map((t) => [t.label, t.tone]), [["?", null], [`${glyph} ${today[1].toUpperCase()}`, "resist"], ["?", null]]);
-  assert.ok(run(w).texts.includes(`${glyph} ${today[1].toUpperCase()}`), "drawn on the HUD");
+  assert.ok(!run(w).texts.includes(`${glyph} ${today[1].toUpperCase()}`), "kept off the HUD until the boss arrives");
   w.endless = true;
   assert.equal(layerTiles(w), null);
 });

@@ -23,6 +23,14 @@ test("a stream of lance triggers shows one lance, refreshed to the latest aim", 
   assert.equal(shown[0].age, 0);
 });
 
+test("a shotgun's rays each stay on screen: only the same ray refreshes", () => {
+  const fx = createFx(1), w = world();
+  w.events.mythic = [0, 1, 2, 3, 4, 5].map((ray) => ({ ...lance(100, 100, ray / 10), ray, life: 0.26 })); fxEvents(fx, w);
+  const shown = fx.shots.filter((s) => s.sheet === "fx/needle_lance");
+  assert.equal(shown.length, 6);
+  assert.ok(shown.every((s) => s.life === 0.26));
+});
+
 test("without a drawn gun the lance starts at the event point and keeps its full reach", () => {
   const fx = createFx(1), w = world();
   w.events.mythic = [lance(50, 60, Math.PI / 2)]; fxEvents(fx, w);

@@ -402,7 +402,7 @@ function sync() {
   } else if (shown === "board") {
     screen = openBoard();
   } else if (shown === "report") {
-    screen = showReport();
+    screen = showReport({ reveal: false }); // a file already read opens whole
   } else if (shown === "briefing") {
     // The dossier (polish P8): today's top three and the streak fill the space. Its DIVE asks for the ticket (a guest is given a name first, V1).
     screen = showBriefing(ui, game.day, () => diveAsked(() => { setVariantShown(reveal().variant); if (!boardPractice) counter?.dived(lab.history()); game.dive(); sync(); }), { firstDive: firstDive(), featured: reveal().featured,
@@ -570,10 +570,10 @@ function watchProps() {
   // (the log is packed as the dive is filed, a moment before this screen; on a later visit it is on disk)
   return { onWatch: own === key || (rec && game.world && game.result) ? () => toWatch("mine") : null, onWatchSent: sent && BOARD_URL ? () => toWatch(sent) : null };
 }
-function showReport() {
+function showReport(opts = {}) {
   const p = lab.getProfile();
-  if (practice || boardPractice) return showResult(ui, game.result, { subject: p.subject, signature: p.signature, transmit: false, onBack: toLab, onPractice: retryToday ? toRetry : practice ? toPractice : null });
-  return showResult(ui, game.result, { subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, metBoss: metBoss(), anomaly: reveal().anomaly, reactions: reveal().reactions, share: transmit, onReset, onBack: goHome,
+  if (practice || boardPractice) return showResult(ui, game.result, { ...opts, subject: p.subject, signature: p.signature, transmit: false, onBack: toLab, onPractice: retryToday ? toRetry : practice ? toPractice : null });
+  return showResult(ui, game.result, { ...opts, subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, metBoss: metBoss(), anomaly: reveal().anomaly, reactions: reveal().reactions, share: transmit, onReset, onBack: goHome,
     streakDays: streak(storage.history(), key), history: storage.history(), buzz: doseBuzz, career: award, onBoard: client ? openBoardPage : null, onPractice: toRetry, ...watchProps(), postmortem: postmortem(), ...rankProps() });
 }
 
