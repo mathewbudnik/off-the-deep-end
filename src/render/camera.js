@@ -25,7 +25,7 @@ const clampAxis = (c, half, size, before = 0) => (half * 2 >= size ? size / 2 : 
 
 // The top HUD (countdown bar, depth and timer, hearts, item slots) fills HUD units 0 to HUD_BAND below the safe-area inset. The
 // camera may look that far above the arena so the top wall, where pods breach, sits below the HUD instead of under it.
-export const HUD_BAND = 44;
+export const HUD_BAND = 96; // the corner panels (hud-panels.js PANEL_BOTTOM) plus a little air
 const hudTop = (view) => (view.hud ? (view.hud.oy + HUD_BAND * view.hud.scale) / view.scale : 0);
 
 export function updateCamera(cam, world, dt, view) {

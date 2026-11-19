@@ -41,7 +41,7 @@ On localhost, `?dev` opens the dev kit and `?sim` exposes `window.__game`. Neith
 5. `docs/2026-11-03-element-families-design.md` is the next build-and-boss rework (draft): commitment-scaled boss layers, Cryo gets a role, Kinetic items amplify your family. Readability and item fixes from the 2026-11-03 playtest are done (`docs/cycles/2026-11-03-readability.md`).
 6. `docs/2026-11-09-daily-roguelite-quality-design.md` sets the direction (Mathew 2026-11-08): a daily roguelite for roguelike players, with many picks kept and items that change how you attack. Slices S1–S4, S6 (element statuses, commitment curve) and S6b (visible DoT, every dispensary roll paced like the first) are done; S7 (featured items) and S8 (onboarding) are next. It supersedes 2b (visible items on the diver), which is no longer a priority.
 
-7. `docs/2026-11-18-visual-overhaul-plan.md` is the visual overhaul (slices V0–V8), approved by Mathew 2026-11-18. The diver stays mint. V4 (corner-panel HUD, no minimap) is being built first.
+7. `docs/2026-11-18-visual-overhaul-plan.md` is the visual overhaul (slices V0–V8), approved by Mathew 2026-11-18. The diver stays mint. V4 (corner-panel HUD, no minimap) and a first V2 light pass are done; its Progress section says what is next.
 
 Older docs and handoffs in `docs/` are history, not instructions.
 

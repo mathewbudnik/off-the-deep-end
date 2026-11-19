@@ -28,10 +28,10 @@ import { font, outlined } from "./type.js";
 import { deathPose, drawHero, DEATH_STAMP_AT } from "./hero.js";
 import { DEATH_SECONDS } from "../game.js";
 import { getSheet, drawSprite, drawTinted, SPRITE_K } from "./assets.js";
-import { CHAIN_HUD, chainHud, stageColour } from "./chain.js";
+import { drawPanels, PANEL_BOTTOM, HEART_WELL } from "./hud-panels.js";
 import { frameAt, enemyAnim, bossPhase } from "./anim.js";
 import { fxDraw, deckTier } from "./fx.js";
-import { depthFor, drawDepth } from "./depth.js";
+import { depthFor, drawDepth, drawHeroPool } from "./depth.js";
 import { drawPerimeter } from "./perimeter.js";
 import { viewScale, createCamera, worldToScreen } from "./camera.js";
 import { borrowsSheet, sheetBase } from "./enemy-sheets.js";
@@ -61,11 +61,10 @@ const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI 
 // Boss HUD: layer 0 is the rightmost segment, so the whole bar empties right to left like each segment does.
 // The boss strip (bossStrip below): one row of three layer frames, the first layer rightmost, so the whole strip empties right to left
 // like any health bar, and the intel tiles before the boss read in the same order as the bar they become.
-export const STRIP = Object.freeze({ x: 89, y: 34, w: 182, h: 12, gap: 3 }); // centred under the top row, on the boss floor only
-// The HUD is one quiet row (Mathew 2026-11-18: "minimalist... just the essential information"): hearts left, clock centre, score right, with
-// no panel behind them. Anything else shows only while it matters: the multiplier once a chain is going, the event's progress during an event,
-// the boss's bar on the boss floor, banked picks once you hold one. Provisional, after Downwell and Nuclear Throne, which keep a fight's HUD to a few numbers.
-export const HUD_ROW_H = 32;
+export const STRIP = Object.freeze({ x: 89, y: PANEL_BOTTOM + 8, w: 182, h: 12, gap: 3 }); // centred under the corner panels, on the boss floor only
+// The HUD is two corner panels (hud-panels.js; visual overhaul V4, Mathew 2026-11-18): you on the left, the run on the right. Under them,
+// only while it matters: the event's progress, the boss's bar on the boss floor, a level's gain and banked picks.
+export const HUD_ROW_H = PANEL_BOTTOM;
 export const bossSegmentX = (i, seg = (STRIP.w - 2 * STRIP.gap) / 3, gap = STRIP.gap) => STRIP.x + (2 - i) * (seg + gap);
 
 // Mini-mission rewards: a code-drawn glyph (rewardGlyph) beside a word, never an emoji (playtesters 2026-11-03: what does the arrow do?).
@@ -2807,7 +2806,22 @@ export function shotPower(world) {
   const k = (world.stats?.damage ?? 0) / baseStats().damage;
   return Math.min(SHOT_POWER_MAX, Math.max(1, 1 + 0.6 * (k - 1)));
 }
-const HEARTS_X = 8, HEARTS_MID = 20, LEVEL_MID = 38, BEAT_GROW = 0.12, EDGE_ALPHA_MAX = 0.3; // hearts, and under them whatever shows only for a moment
+// A soft round glow in one colour, rendered once and reused (browser only; null without a document). Shots stamp it additively.
+export const SHOT_GLOW = Object.freeze({ r: 16, alpha: 0.4, max: 80 }); // max: a bullet-hose build lights at most this many shots a frame
+const glowStamps = new Map();
+function glowStamp(colour) {
+  if (typeof document === "undefined") return null;
+  let c = glowStamps.get(colour);
+  if (c) return c;
+  c = document.createElement("canvas"); c.width = c.height = 64;
+  const t = c.getContext("2d"), g = t.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, colour); g.addColorStop(0.35, colour + "88"); g.addColorStop(1, colour + "00");
+  t.fillStyle = g; t.fillRect(0, 0, 64, 64);
+  glowStamps.set(colour, c);
+  return c;
+}
+
+const HEARTS_X = 14, HEARTS_MID = HEART_WELL.y + HEART_WELL.h / 2, LEVEL_MID = PANEL_BOTTOM + 12, BEAT_GROW = 0.12, EDGE_ALPHA_MAX = 0.3; // hearts, and under them whatever shows only for a moment
 
 // One slot per heart, at most 10: "full" for each heart in hand, "empty" for the rest.
 export function heartSlots(hp, maxHp) {
@@ -2840,7 +2854,7 @@ function drawHeart(ctx, x, y, cell, colour, shine, alpha = 1) {
 // Immortal Meat Pact's saves after the hearts row (ui/pact_pip: frame 0 a full seal, 1 a broken one; placeholder squares).
 export const PACT_PIP = 6;
 const pactPipsWidth = (world) => { const lvl = world.owned.get("immortal-meat-pact") ?? 0; return lvl ? 3 + lvl * (PACT_PIP + 2) : 0; };
-const drawPactPips = (ctx, world, n) => pactPipsAt(ctx, world, heartsEnd(n) + 3, HEARTS_MID + 1);
+const drawPactPips = (ctx, world, n) => pactPipsAt(ctx, world, heartsEnd(n) + 24, HEARTS_MID + 1); // after the "4/5" count
 // The pips in a row starting at x, centred on y (the preview board draws them on their own).
 export function pactPipsAt(ctx, world, x0, y) {
   const lvl = world.owned.get("immortal-meat-pact") ?? 0;
@@ -2852,14 +2866,29 @@ export function pactPipsAt(ctx, world, x0, y) {
   }
 }
 
-// The hearts row, the last one beating; then any cracked hearts still flying off their lost slots.
+// A heart vial from the HUD kit (ui/hud/heart_pneumatic_full / _empty), centred on (cx, cy), h units tall. false when not loaded.
+function drawHeartVial(ctx, full, cx, cy, h) {
+  const s = getSheet(full ? "ui/hud/heart_pneumatic_full" : "ui/hud/heart_pneumatic_empty");
+  if (!s) return false;
+  const w = h * s.frameW / s.frameH;
+  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(s.img, 0, 0, s.frameW, s.frameH, cx - w / 2, cy - h / 2, w, h);
+  ctx.restore();
+  return true;
+}
+
+// The hearts row in its well, the last one beating, then the count ("4/5"); then any cracked hearts still flying off their lost slots.
 function drawHearts(ctx, world, fx) {
   const p = world.player, slots = heartSlots(p.hp, p.maxHp), n = slots.length, cell = heartCell(n), step = heartStep(n);
   slots.forEach((s, i) => {
     const beat = p.hp === 1 && i === 0 ? 1 + BEAT_GROW * Math.max(0, Math.sin(world.t * Math.PI * 2 * BEAT_HZ)) : 1;
+    if (drawHeartVial(ctx, s === "full", HEARTS_X + i * step + 3.5 * cell, HEARTS_MID, Math.min(HEART_WELL.h - 2, step / 0.66) * beat)) return; // vials never overlap
     const size = 7 * cell * beat; // grows around the heart's centre
     drawHeart(ctx, HEARTS_X + i * step - (size - 7 * cell) / 2, heartsTop(n) - (size - 6 * cell) / 2, cell * beat, s === "full" ? PALETTE.heart.full : PALETTE.heart.empty, s === "full");
   });
+  ctx.save(); ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.font = font(10);
+  if (p.maxHp < 100) outlined(ctx, `${Math.max(0, p.hp)}/${p.maxHp}`, heartsEnd(n) + 1, HEARTS_MID + 0.5, PALETTE.heart.full, 10); // god mode (dev) has no count
+  ctx.restore();
   drawPactPips(ctx, world, n);
   for (const h of fx?.hearts ?? []) {
     const k = h.age / h.life;
@@ -3106,7 +3135,6 @@ function drawShockwave(ctx, world) {
   ctx.restore();
 }
 
-const HUD_TEXT_Y = 11; // the top of the HUD row
 const bossGhostState = new WeakMap();
 
 // Picks banked this floor (viral loop V6): a pod capsule clipped on, and how many, after the level. They open at the floor's end.
@@ -3118,38 +3146,25 @@ function drawBanked(ctx, x, n) {
   outlined(ctx, `x${n}`, x + 12, LEVEL_MID, PALETTE.hero.hi, 12);
 }
 
-// The score, and under it the multiplier once a chain is going, fading as the chain's timer runs down. A stage up pops it.
-// fx.chain is main.js's last stage change ({ kind: "up" | "broke", at: fx.t }).
-const CHAIN_FX = 0.45;
 const HUD_ART = 1 / SPRITE_K; // HUD art is drawn 1 art px per HUD unit (drawSprite's default is the arena's SPRITE_K)
-function drawChain(ctx, world, fx) {
-  const h = chainHud(world);
-  if (!h) return;
-  const { y, right } = CHAIN_HUD, ev = fx?.chain, k = ev ? ((fx.t ?? 0) - ev.at) / CHAIN_FX : 1;
-  ctx.textAlign = "right"; ctx.textBaseline = "top"; ctx.font = font(13);
-  outlined(ctx, h.score.toLocaleString("en-US"), right, y, TEXT, 13);
-  if (h.stage === 0) return;
-  const pop = k >= 0 && k < 1 && ev.kind === "up" ? 1 + 0.25 * (1 - k) : 1;
-  ctx.save(); ctx.translate(right, y + 22); ctx.scale(pop, pop);
-  ctx.globalAlpha = 0.45 + 0.55 * h.timer; ctx.textBaseline = "middle"; ctx.font = font(10);
-  outlined(ctx, `x${h.mult}`, 0, 0, stageColour(h.stage), 10);
-  ctx.restore();
+
+// The floor clock for the right panel: counts down on depths 1-5 (red in the surge), up in endless, BOSS on the boss floor.
+function hudClock(world) {
+  if (world.intro) return null;
+  if (countdownFrac(world) === null) return { text: "BOSS", colour: PALETTE.siren };
+  const left = world.endless ? world.endlessT : TIER_SECONDS - world.tierT, surge = !world.endless && phaseAt(world.tier, world.tierT) === "surge";
+  return { text: formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), colour: surge ? PALETTE.siren : undefined };
 }
 
 function drawHud(ctx, world, fx) {
+  drawPanels(ctx, world, hudClock(world), fx); // fx.chain (main.js's last stage change) pops the chain plaque
   drawHearts(ctx, world, fx);
-  ctx.textAlign = "left"; ctx.textBaseline = "middle"; // only while they matter: a level's gain and banked picks, under the hearts
+  ctx.textAlign = "left"; ctx.textBaseline = "middle"; // only while they matter: a level's gain and banked picks, under the panels
   const pop = levelPop(world, fx?.t ?? world.t);
   if (pop) { ctx.globalAlpha = 1 - pop.k; outlined(ctx, pop.text, HEARTS_X, LEVEL_MID - 6 * pop.k, PALETTE.hero.hi, 12); ctx.globalAlpha = 1; }
   if (world.banked?.length) drawBanked(ctx, HEARTS_X, world.banked.length);
-  if (!world.intro && countdownFrac(world) !== null) { // the boss floor has no clock; the clock turns red in the surge
-    const left = world.endless ? world.endlessT : TIER_SECONDS - world.tierT, surge = !world.endless && phaseAt(world.tier, world.tierT) === "surge";
-    ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.font = font(14);
-    outlined(ctx, formatTime(world.endless ? Math.floor(left) : Math.ceil(Math.max(0, left))), HUD_W / 2, HUD_TEXT_Y, surge ? PALETTE.siren : TEXT, 14);
-  }
   ctx.textBaseline = "top";
   drawChallengeHud(ctx, world);
-  if (!world.intro) drawChain(ctx, world, fx);
   if (!world.intro) drawBossStrip(ctx, world);
   drawBreakName(ctx, world);
   drawBossCard(ctx, world);
@@ -3179,6 +3194,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   ctx.beginPath(); ctx.rect(0, 0, ARENA.w, ARENA.h); ctx.clip();
   if (fx) fxDraw(ctx, fx, world, "floor", r);
   drawDepth(ctx, world, cam, view, world.t, bossLight(world));
+  drawHeroPool(ctx, world);
   drawGrates(ctx, world);
   drawEffects(ctx, world);
   drawPassives(ctx, world);
@@ -3235,6 +3251,13 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   drawEndlessBosses(ctx, world, "body");
   const shots = world.shots.filter((q) => inRect(r, q)), enemyShots = world.enemyShots.filter((q) => inRect(r, q));
   const els = [...buildElements(world.owned)].sort(), power = shotPower(world), echo = hasEcho(world.owned);
+  ctx.save(); ctx.globalCompositeOperation = "lighter"; // shots light the water around them in their element's colour (visual overhaul V2)
+  for (let i = 0; i < Math.min(shots.length, SHOT_GLOW.max); i++) {
+    const q = shots[i], stamp = glowStamp(els.length ? ELEMENT_COLOUR[els[(q.n ?? 0) % els.length]] : PALETTE.hero.hi), r = SHOT_GLOW.r * power;
+    if (!stamp) break;
+    ctx.globalAlpha = SHOT_GLOW.alpha; ctx.drawImage(stamp, q.x - r, q.y - r, r * 2, r * 2);
+  }
+  ctx.restore();
   for (const q of shots) { // trail first: the build's element for this dart (same cycle as combat), longer with pierce and bounce, wider with level
     const sp = Math.hypot(q.vx, q.vy) || 1, spec = q.spec, colour = els.length ? ELEMENT_COLOUR[els[(q.n ?? 0) % els.length]] : PALETTE.hero.hi;
     const burst = spec?.weaponId === "plasma-pistol";

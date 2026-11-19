@@ -395,6 +395,18 @@ function paintStatic(g, fx) {
       else if (t.x === 0) g.fillRect(2, t.y + 2, 5, 12); else g.fillRect(W - 7, t.y + 2, 5, 12);
     }
   }
+  floodGrade(g);
+}
+
+// The flooded-lab grade (visual overhaul V2, after Mathew's Gemini target): the baked deck is recoloured toward deep teal water and
+// pushed darker, once per floor at bake time, so lights, shots and the diver are the brightest things on screen. No per-frame cost.
+export const FLOOD_GRADE = Object.freeze({ hue: "#0f5c60", hueAlpha: 0.85, shade: "#7f9ca0" });
+function floodGrade(g) {
+  if (!("globalCompositeOperation" in g)) return;
+  g.save();
+  g.globalCompositeOperation = "color"; g.globalAlpha = FLOOD_GRADE.hueAlpha; g.fillStyle = FLOOD_GRADE.hue; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = "multiply"; g.globalAlpha = 1; g.fillStyle = FLOOD_GRADE.shade; g.fillRect(0, 0, W, H);
+  g.restore();
 }
 
 // Blits the part of a 2x arena-sized canvas inside rect ({x0,y0,x1,y1} in arena units, clamped to the arena; whole arena without one).

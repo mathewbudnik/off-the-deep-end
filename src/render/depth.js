@@ -43,6 +43,20 @@ function drawLit(ctx, d, alpha, rect, lights) {
   return true;
 }
 
+// The diver's own light (visual overhaul V2): a soft mint pool on the floor under the suit lamp, added over the dark, so the diver is the
+// brightest thing in the room even on a teal floor (Mathew 2026-11-18: the diver stays mint). Drawn below actors, above the floor.
+export const HERO_POOL = Object.freeze({ r: 64, colour: "88,216,160", alpha: 0.2 });
+export function drawHeroPool(ctx, world) {
+  const p = world.player;
+  if (!p || p.hp <= 0 || !ctx.createRadialGradient) return;
+  const g = ctx.createRadialGradient(p.x, p.y + 6, 0, p.x, p.y + 6, HERO_POOL.r);
+  if (!g?.addColorStop) return;
+  g.addColorStop(0, `rgba(${HERO_POOL.colour},${HERO_POOL.alpha})`); g.addColorStop(0.5, `rgba(${HERO_POOL.colour},${HERO_POOL.alpha * 0.35})`); g.addColorStop(1, `rgba(${HERO_POOL.colour},0)`);
+  ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = g;
+  ctx.fillRect(p.x - HERO_POOL.r, p.y + 6 - HERO_POOL.r, HERO_POOL.r * 2, HERO_POOL.r * 2);
+  ctx.restore();
+}
+
 // Called with the world transform already set. Fills the visible span; the light circle is the gradient's clear centre.
 // boss: { x, y } of the boss body's middle, lit too while it is up (on the tiers that have a light).
 export function drawDepth(ctx, world, cam, view, t, boss = null) {

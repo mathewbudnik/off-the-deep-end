@@ -493,14 +493,14 @@ test("floors 1-5 draw no boss portrait at all; the boss floor draws the sheet in
   }, { dom: true });
 });
 
-test("the HUD is one quiet row: hearts, the clock and the score, with no depth, level or panel", () => {
+test("the HUD is two corner panels: the clock sits inside them and the boss bar under them", () => {
   const ys = [], c = fakeCtx();
   const ctx = new Proxy(c, { get: (t, k) => k === "fillText" ? (text, x, y) => { ys.push({ text: String(text), y }); t.fillText(text); } : t[k], set: (t, k, v) => { t[k] = v; return true; } });
   const w = make();
   draw(ctx, w, computeView(750, 1280));
   const clock = ys.filter((l) => /^\d+:\d\d$/.test(l.text));
   assert.ok(clock.length > 0 && clock.every((l) => l.y >= 11 && l.y < HUD_ROW_H), JSON.stringify(clock));
-  assert.ok(!ys.some((l) => l.text.startsWith("LAB DEPTH") || l.text.startsWith("Lv ")), "the floor card and pause sheet carry those");
+  assert.ok(!ys.some((l) => l.text.startsWith("LAB DEPTH")), "the floor card carries the depth's name");
   assert.equal(STRIP.x * 2 + STRIP.w, 360, "the boss bar is centred");
   assert.ok(STRIP.y >= HUD_ROW_H, "under the row");
 });
@@ -550,7 +550,7 @@ test("heartsRow gives the HUD hearts' centre and span (HUD units), so the tutori
   const { heartsRow, heartStep } = await import("../src/render/draw.js");
   for (const maxHp of [5, 8, 10]) {
     const r = heartsRow({ player: { hp: maxHp, maxHp } });
-    assert.ok(r.x - r.w / 2 <= 8 && r.x + r.w / 2 >= 8 + (maxHp - 1) * heartStep(maxHp) + 7, `${maxHp} hearts: ${JSON.stringify(r)}`);
+    assert.ok(r.x - r.w / 2 <= 14 && r.x + r.w / 2 >= 14 + (maxHp - 1) * heartStep(maxHp) + 7, `${maxHp} hearts: ${JSON.stringify(r)}`); // hearts start at x 14, inside the left panel's well
     assert.ok(r.y > 10 && r.y < 35);
   }
 });

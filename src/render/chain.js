@@ -6,7 +6,6 @@
 // end of the HUD row, clear of the pause button.
 import { CHAIN, breakdown } from "../score.js";
 
-export const CHAIN_HUD = Object.freeze({ y: 11, right: 300 });
 export const POINTS_MIN = 30; // a kill floats its points from here up: a special at x2, a swarmer at x3 (fewer numbers in the swarm)
 
 export function chainHud(world) {

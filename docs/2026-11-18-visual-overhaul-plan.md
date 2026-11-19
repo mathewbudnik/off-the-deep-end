@@ -4,6 +4,12 @@
 **Target:** Mathew's Gemini sample of a diver fighting in a flooded lab, recomposed for a vertical phone.
 **Scope:** the scenery, lighting, projectiles, HUD and hits. Mobs come last, as Mathew asked.
 
+## Progress
+
+- **2026-11-18, V4 HUD built.** Two riveted corner panels (`src/render/hud-panels.js`): heart vials with a "4/5" count, level badge and XP tube, one element gauge per family with its boss multiplier, depth plate, nixie clock, six depth fuses with the boss skull, nixie score and the chain plaque. The kit's art with baked-in numbers is not used; every number is drawn live.
+- **2026-11-18, V2 first pass.** The baked floor is graded to dark flooded teal once per floor (`fx.js` `floodGrade`), the diver casts a mint light pool (`depth.js` `drawHeroPool`), and shots light the water in their element colour (`draw.js` `SHOT_GLOW`). All render-only; the sim fingerprint is unchanged.
+- **Next:** V1 room (back wall, side walls, props) needs the Gemini room-parts sheet from section 5. Without it, the next code-only step is more light sources: pods, terminals and enemy tells.
+
 ## 1. The finding that shapes the plan
 
 I measured one Depth 1 frame of the game against the sample.
