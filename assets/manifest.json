@@ -2125,7 +2125,7 @@
     },
     "world/floor_cables_corner.png": {
       "file": "world/floor_cables_corner.png",
-      "name": "High-Voltage Conduit Run: 90° Turn",
+      "name": "High-Voltage Conduit Run: 90\u00b0 Turn",
       "frameW": 32,
       "frameH": 32,
       "frames": 1,
@@ -10784,6 +10784,250 @@
       "anchor": [
         32,
         32
+      ]
+    },
+    "ui/hud/heart_pneumatic_full.png": {
+      "file": "ui/hud/heart_pneumatic_full.png",
+      "name": "HUD Pneumatic Heart Full",
+      "frameW": 64,
+      "frameH": 100,
+      "frames": 1,
+      "anchor": [
+        32,
+        50
+      ]
+    },
+    "ui/hud/heart_pneumatic_empty.png": {
+      "file": "ui/hud/heart_pneumatic_empty.png",
+      "name": "HUD Pneumatic Heart Empty",
+      "frameW": 64,
+      "frameH": 100,
+      "frames": 1,
+      "anchor": [
+        32,
+        50
+      ]
+    },
+    "ui/hud/hearts_pneumatic_sheet.png": {
+      "file": "ui/hud/hearts_pneumatic_sheet.png",
+      "name": "HUD Pneumatic Hearts Sheet",
+      "frameW": 64,
+      "frameH": 100,
+      "frames": 2,
+      "fps": 4,
+      "anchor": [
+        32,
+        50
+      ]
+    },
+    "ui/hud/badge_lv.png": {
+      "file": "ui/hud/badge_lv.png",
+      "name": "HUD Stamped LV Badge",
+      "frameW": 96,
+      "frameH": 82,
+      "frames": 1,
+      "anchor": [
+        48,
+        41
+      ]
+    },
+    "ui/hud/xp_conduit_frame.png": {
+      "file": "ui/hud/xp_conduit_frame.png",
+      "name": "HUD Glass XP Conduit Frame",
+      "frameW": 244,
+      "frameH": 68,
+      "frames": 1,
+      "anchor": [
+        122,
+        34
+      ]
+    },
+    "ui/hud/xp_liquid_fill.png": {
+      "file": "ui/hud/xp_liquid_fill.png",
+      "name": "HUD XP Liquid Tile",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 1,
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "ui/hud/badge_depth.png": {
+      "file": "ui/hud/badge_depth.png",
+      "name": "HUD Stamped Depth Plate",
+      "frameW": 120,
+      "frameH": 100,
+      "frames": 1,
+      "anchor": [
+        60,
+        50
+      ]
+    },
+    "ui/hud/fuse_relay_track.png": {
+      "file": "ui/hud/fuse_relay_track.png",
+      "name": "HUD 6-Segment Fuse Relay Track",
+      "frameW": 300,
+      "frameH": 120,
+      "frames": 1,
+      "anchor": [
+        150,
+        60
+      ]
+    },
+    "ui/hud/badge_multiplier.png": {
+      "file": "ui/hud/badge_multiplier.png",
+      "name": "HUD Stamped Multiplier Badge",
+      "frameW": 160,
+      "frameH": 70,
+      "frames": 1,
+      "anchor": [
+        80,
+        35
+      ]
+    },
+    "ui/hud/panel_left_vitals.png": {
+      "file": "ui/hud/panel_left_vitals.png",
+      "name": "HUD Cockpit Panel Left Vitals",
+      "frameW": 386,
+      "frameH": 506,
+      "frames": 1,
+      "anchor": [
+        193,
+        253
+      ]
+    },
+    "ui/hud/panel_right_telemetry.png": {
+      "file": "ui/hud/panel_right_telemetry.png",
+      "name": "HUD Cockpit Panel Right Telemetry",
+      "frameW": 330,
+      "frameH": 506,
+      "frames": 1,
+      "anchor": [
+        165,
+        253
+      ]
+    },
+    "ui/hud/gauge_bezel_empty.png": {
+      "file": "ui/hud/gauge_bezel_empty.png",
+      "name": "HUD Gold Ring Bezel Empty",
+      "frameW": 104,
+      "frameH": 104,
+      "frames": 1,
+      "anchor": [
+        52,
+        52
+      ]
+    },
+    "ui/hud/gauge_plasma.png": {
+      "file": "ui/hud/gauge_plasma.png",
+      "name": "HUD Gauge Plasma",
+      "frameW": 104,
+      "frameH": 104,
+      "frames": 1,
+      "anchor": [
+        52,
+        52
+      ]
+    },
+    "ui/hud/gauge_cryo.png": {
+      "file": "ui/hud/gauge_cryo.png",
+      "name": "HUD Gauge Cryo",
+      "frameW": 104,
+      "frameH": 104,
+      "frames": 1,
+      "anchor": [
+        52,
+        52
+      ]
+    },
+    "ui/hud/gauge_nanites.png": {
+      "file": "ui/hud/gauge_nanites.png",
+      "name": "HUD Gauge Nanites",
+      "frameW": 104,
+      "frameH": 104,
+      "frames": 1,
+      "anchor": [
+        52,
+        52
+      ]
+    },
+    "ui/hud/gauge_radiation.png": {
+      "file": "ui/hud/gauge_radiation.png",
+      "name": "HUD Gauge Radiation",
+      "frameW": 104,
+      "frameH": 104,
+      "frames": 1,
+      "anchor": [
+        52,
+        52
+      ]
+    },
+    "ui/hud/gauge_gravity.png": {
+      "file": "ui/hud/gauge_gravity.png",
+      "name": "HUD Gauge Gravity",
+      "frameW": 104,
+      "frameH": 104,
+      "frames": 1,
+      "anchor": [
+        52,
+        52
+      ]
+    },
+    "ui/hud/gauge_kinetic.png": {
+      "file": "ui/hud/gauge_kinetic.png",
+      "name": "HUD Gauge Kinetic",
+      "frameW": 104,
+      "frameH": 104,
+      "frames": 1,
+      "anchor": [
+        52,
+        52
+      ]
+    },
+    "ui/hud/element_gauges_sheet.png": {
+      "file": "ui/hud/element_gauges_sheet.png",
+      "name": "HUD Element Gauges Sheet",
+      "frameW": 104,
+      "frameH": 104,
+      "frames": 6,
+      "fps": 4,
+      "anchor": [
+        52,
+        52
+      ]
+    },
+    "ui/hud/plaque_multiplier.png": {
+      "file": "ui/hud/plaque_multiplier.png",
+      "name": "HUD Multiplier Plaque",
+      "frameW": 76,
+      "frameH": 36,
+      "frames": 1,
+      "anchor": [
+        38,
+        18
+      ]
+    },
+    "ui/hud/clock_nixie.png": {
+      "file": "ui/hud/clock_nixie.png",
+      "name": "HUD Nixie Timer Clock",
+      "frameW": 175,
+      "frameH": 100,
+      "frames": 1,
+      "anchor": [
+        87,
+        50
+      ]
+    },
+    "ui/hud/score_nixie.png": {
+      "file": "ui/hud/score_nixie.png",
+      "name": "HUD Nixie Score Box",
+      "frameW": 300,
+      "frameH": 105,
+      "frames": 1,
+      "anchor": [
+        150,
+        52
       ]
     }
   },

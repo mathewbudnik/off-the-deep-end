@@ -1508,5 +1508,105 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
   - Test suites `tests/doors.test.js`, `tests/ui-text.test.js`, and `tests/review.test.js` all pass (39/39 green).
   - Visual showcase generated at `doors_art_showcase.png`.
 - **Git Status:** untouched per ground rules (Claude commits).
+
+## 2026-11-18 · Authentic Modular HUD Sprite Kit Delivered (In-Game Combat HUD) · Gemini
+
+- **Built & Delivered:** Complete set of 22 modular 16-bit arcade pixel-art HUD sprites in `assets/ui/hud/`, extracted and cut directly from the approved master artwork (`dose_matched_combat_hud_1795064824632.jpg`) with zero loss of handcrafted detail:
+  1. **Pneumatic Steampunk Hearts**:
+     - `assets/ui/hud/heart_pneumatic_full.png` (64x100, 1f): Fully pressurized glass heart capsule with ribbed brass intake collar, hex bolt, copper side brackets, bottom drain tip, submerged internal brass plunger rod, glowing crimson serum with specular highlights.
+     - `assets/ui/hud/heart_pneumatic_empty.png` (64x100, 1f): Depressurized empty glass capsule with bare internal mechanical plunger and intake piston clearly visible.
+     - `assets/ui/hud/hearts_pneumatic_sheet.png` (128x100, 2f): Multi-frame sheet (frame 0: full, frame 1: empty).
+  2. **Level Badge & XP Conduit**:
+     - `assets/ui/hud/badge_lv.png` (96x82, 1f): Stamped dark steel badge with mint-metal "LV 7", corner hex rivets, and bevelled plate shading.
+     - `assets/ui/hud/xp_conduit_frame.png` (244x68, 1f): Glass laboratory pressure conduit tube with metallic end fittings, brass collars, and stamped "XP".
+     - `assets/ui/hud/xp_liquid_fill.png` (16x16, 1f): Pressurized glowing mint liquid tile.
+  3. **All 6 Element Gauges (Heavy Gold Ring Bezels)**:
+     - Every element shares the exact heavy circular gold porthole ring bezel from the master:
+     - `assets/ui/hud/gauge_bezel_empty.png` (104x104, 1f): Empty heavy gold ring housing.
+     - `assets/ui/hud/gauge_plasma.png` (104x104, 1f): DOSE teardrop combustion flame inside the gold ring bezel.
+     - `assets/ui/hud/gauge_cryo.png` (104x104, 1f): DOSE 6-prong hexagonal ice crystal snowflake inside the gold ring bezel.
+     - `assets/ui/hud/gauge_nanites.png` (104x104, 1f): DOSE cyber-diamond circuit lattice node (`◇`) inside the gold ring bezel.
+     - `assets/ui/hud/gauge_radiation.png` (104x104, 1f): DOSE biohazard trefoil symbol (`❖`) inside the gold ring bezel.
+     - `assets/ui/hud/gauge_gravity.png` (104x104, 1f): DOSE singularity black hole void (`●`) with cosmic cobalt-violet accretion ring inside the gold ring bezel.
+     - `assets/ui/hud/gauge_kinetic.png` (104x104, 1f): Ballistic AP tungsten double chevrons (`⟫`) inside the EXACT same gold ring bezel.
+     - `assets/ui/hud/element_gauges_sheet.png` (624x104, 6f): 6-frame sheet of all 6 element gold ring bezels.
+     - `assets/ui/hud/plaque_multiplier.png` (76x36, 1f): Weathered stamped brass multiplier plaque underneath.
+  4. **Telemetry, Nixie Clock, Fuse Relay & Score**:
+     - `assets/ui/hud/badge_depth.png` (120x100, 1f): Stamped steel "DEPTH 2" nameplate with 4 corner rivets.
+     - `assets/ui/hud/clock_nixie.png` (175x100, 1f): Amber nixie tube clock display "0:22" in heavy brass casing.
+     - `assets/ui/hud/fuse_relay_track.png` (300x120, 1f): 6-segment mechanical fuse breaker track with "1 2 3 4 5 6", active gold floor, and red skull boss hazard.
+     - `assets/ui/hud/score_nixie.png` (300x105, 1f): Multi-digit amber nixie score readout "15,420".
+     - `assets/ui/hud/badge_multiplier.png` (160x70, 1f): Weathered stamped brass multiplier plaque ("x2.5").
+  5. **Cockpit Smoked Glass Panels**:
+     - `assets/ui/hud/panel_left_vitals.png` (386x506, 1f): Left cockpit frame with dark smoked glass backing and bolted bronze bezel.
+     - `assets/ui/hud/panel_right_telemetry.png` (330x506, 1f): Right cockpit frame with dark smoked glass backing and bolted bronze bezel.
+- **Manifest Registration & Guardrails**:
+  - All 22 sprites registered cleanly in `assets/manifest.json`.
+  - Audited via `python3 tools/verify_art_guardrails.py`: **634/634 production assets clean (0 errors, 0 warnings, 100% binary alpha)**.
+  - Visual showcase generated at `tools/build_hud_sprites_showcase.py` -> `hud_sprites_showcase.png`.
+- **Integration Tips for Claude**:
+  - Hearts: `getSheet("ui/hud/hearts_pneumatic_sheet")` -> draw frame 0 (full) or 1 (empty).
+  - Level & XP: `getSheet("ui/hud/badge_lv")` and `getSheet("ui/hud/xp_conduit_frame")`.
+  - Gauges: `getSheet("ui/hud/gauge_<element>")` for each of the 3 active elements.
+  - Cockpit Glass: `getSheet("ui/hud/panel_left_vitals")` and `getSheet("ui/hud/panel_right_telemetry")`.
+- **Git Status:** untouched per ground rules (Claude commits).
+
 - **Next in Queue:** Option B — Clearance Wardrobe Diver Skins (ROADMAP 1.3 / `docs/2026-11-10-diver-skins-design.md`), starting with Clearance 5 `BURN TEAM`.
+
+## 2026-11-18 · Official App Icon Overhaul Delivered (Screens Audit G3) · Gemini
+
+- **Built & Delivered:** Comprehensive 16-bit arcade app icon suite replacing the flat October placeholders:
+  - `assets/ui/app-icon-1024.png` (1024x1024 Master): High-tech deep-sea containment diver with glowing amber/crimson tactical HUD visor, rebreather conduits, framed inside a bolted submarine porthole ring with industrial hazard chevrons, against deep-sea oceanic abyss with rising bubbles and an ominous lurking mutant leviathan with glowing predator eyes.
+  - `assets/ui/app-icon-512.png` (512x512): PWA splash & app store icon.
+  - `assets/ui/app-icon-192.png` (192x192): Android home screen launcher icon.
+  - `assets/ui/app-icon-180.png` (180x180): iOS Apple Touch Icon & browser favicon.
+- **Framing & Quality:**
+  - Solid edge-to-edge square bleed with zero pre-baked squircle clipping or white corner fringe (iOS applies its squircle mask cleanly to the outer bolted plate).
+  - High-contrast visual hierarchy tuned for crisp readability down to 60x60 on a mobile home screen grid.
+  - 100% art guardrails passed: 0 prohibited colors (`#7CF5D0` mint, `#F4E04D` danger yellow).
+  - Visual showcase generated at `tools/build_app_icons.py` -> `app_icon_showcase.png`.
+- **Git Status:** untouched per ground rules (Claude commits).
+
+## 2026-11-18 · Authentic Modular HUD Sprite Kit Delivered (In-Game Combat HUD) · Gemini
+
+- **Built & Delivered:** Complete set of 22 modular 16-bit arcade pixel-art HUD sprites in `assets/ui/hud/`, extracted and cut directly from the approved master artwork (`dose_matched_combat_hud_1795064824632.jpg`) with zero loss of handcrafted detail:
+  1. **Pneumatic Steampunk Hearts**:
+     - `assets/ui/hud/heart_pneumatic_full.png` (64x100, 1f): Fully pressurized glass heart capsule with ribbed brass intake collar, hex bolt, copper side brackets, bottom drain tip, submerged internal brass plunger rod, glowing crimson serum with specular highlights.
+     - `assets/ui/hud/heart_pneumatic_empty.png` (64x100, 1f): Depressurized empty glass capsule with bare internal mechanical plunger and intake piston clearly visible.
+     - `assets/ui/hud/hearts_pneumatic_sheet.png` (128x100, 2f): Multi-frame sheet (frame 0: full, frame 1: empty).
+  2. **Level Badge & XP Conduit**:
+     - `assets/ui/hud/badge_lv.png` (96x82, 1f): Stamped dark steel badge with mint-metal "LV 7", corner hex rivets, and bevelled plate shading.
+     - `assets/ui/hud/xp_conduit_frame.png` (244x68, 1f): Glass laboratory pressure conduit tube with metallic end fittings, brass collars, and stamped "XP".
+     - `assets/ui/hud/xp_liquid_fill.png` (16x16, 1f): Pressurized glowing mint liquid tile.
+  3. **All 6 Element Gauges (Heavy Gold Ring Bezels)**:
+     - Every element shares the exact heavy circular gold porthole ring bezel from the master:
+     - `assets/ui/hud/gauge_bezel_empty.png` (104x104, 1f): Empty heavy gold ring housing.
+     - `assets/ui/hud/gauge_plasma.png` (104x104, 1f): DOSE teardrop combustion flame inside the gold ring bezel.
+     - `assets/ui/hud/gauge_cryo.png` (104x104, 1f): DOSE 6-prong hexagonal ice crystal snowflake inside the gold ring bezel.
+     - `assets/ui/hud/gauge_nanites.png` (104x104, 1f): DOSE cyber-diamond circuit lattice node (`◇`) inside the gold ring bezel.
+     - `assets/ui/hud/gauge_radiation.png` (104x104, 1f): DOSE biohazard trefoil symbol (`❖`) inside the gold ring bezel.
+     - `assets/ui/hud/gauge_gravity.png` (104x104, 1f): DOSE singularity black hole void (`●`) with cosmic cobalt-violet accretion ring inside the gold ring bezel.
+     - `assets/ui/hud/gauge_kinetic.png` (104x104, 1f): Ballistic AP tungsten double chevrons (`⟫`) inside the EXACT same gold ring bezel.
+     - `assets/ui/hud/element_gauges_sheet.png` (624x104, 6f): 6-frame sheet of all 6 element gold ring bezels.
+     - `assets/ui/hud/plaque_multiplier.png` (76x36, 1f): Weathered stamped brass multiplier plaque underneath.
+  4. **Telemetry, Nixie Clock, Fuse Relay & Score**:
+     - `assets/ui/hud/badge_depth.png` (120x100, 1f): Stamped steel "DEPTH 2" nameplate with 4 corner rivets.
+     - `assets/ui/hud/clock_nixie.png` (175x100, 1f): Amber nixie tube clock display "0:22" in heavy brass casing.
+     - `assets/ui/hud/fuse_relay_track.png` (300x120, 1f): 6-segment mechanical fuse breaker track with "1 2 3 4 5 6", active gold floor, and red skull boss hazard.
+     - `assets/ui/hud/score_nixie.png` (300x105, 1f): Multi-digit amber nixie score readout "15,420".
+     - `assets/ui/hud/badge_multiplier.png` (160x70, 1f): Weathered stamped brass multiplier plaque ("x2.5").
+  5. **Cockpit Smoked Glass Panels**:
+     - `assets/ui/hud/panel_left_vitals.png` (386x506, 1f): Left cockpit frame with dark smoked glass backing and bolted bronze bezel.
+     - `assets/ui/hud/panel_right_telemetry.png` (330x506, 1f): Right cockpit frame with dark smoked glass backing and bolted bronze bezel.
+- **Manifest Registration & Guardrails**:
+  - All 22 sprites registered cleanly in `assets/manifest.json`.
+  - Audited via `python3 tools/verify_art_guardrails.py`: **634/634 production assets clean (0 errors, 0 warnings, 100% binary alpha)**.
+  - Visual showcase generated at `tools/build_hud_sprites_showcase.py` -> `hud_sprites_showcase.png`.
+- **Integration Tips for Claude**:
+  - Hearts: `getSheet("ui/hud/hearts_pneumatic_sheet")` -> draw frame 0 (full) or 1 (empty).
+  - Level & XP: `getSheet("ui/hud/badge_lv")` and `getSheet("ui/hud/xp_conduit_frame")`.
+  - Gauges: `getSheet("ui/hud/gauge_<element>")` for each of the 3 active elements.
+  - Cockpit Glass: `getSheet("ui/hud/panel_left_vitals")` and `getSheet("ui/hud/panel_right_telemetry")`.
+- **Git Status:** untouched per ground rules (Claude commits).
+
 

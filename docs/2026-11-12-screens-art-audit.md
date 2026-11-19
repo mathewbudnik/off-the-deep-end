@@ -222,4 +222,4 @@ Raw images: `assets/ui/review/screens2_raw/` (g1 to g8). `tools/build_screens2.p
 - **G7b HUD:** only the pause key is used.
   - The hearts stay code-drawn: at about 12 px, a downscaled 16 px sprite blurs, and the code heart is already crisp pixel art.
   - Gemini's boss bar came back as a thick 4:1 plate, not a thin bar.
-- **Not delivered yet:** G3, the app icon. The app icons are unchanged.
+- **G3 App Icon:** Delivered by Gemini on 2026-11-18 (`app-icon-1024.png`, `512.png`, `192.png`, `180.png`). Authentic 16-bit arcade porthole diver with glowing tactical crimson HUD visor, bolted bulkhead frame, and lurking abyssal mutant leviathan. Full edge-to-edge square bleed with zero corner fringe.
