@@ -43,6 +43,18 @@ export const AUGMENT_SLOTS = {
   "deadeye-stance": "helmet",
   "rewind-rift": "legs", // art hook hero/piece_rewind-rift: a cracked clock dial strapped to a boot
   "bloodrush": "aura", // art hook hero/piece_bloodrush: red streaks off the shoulders
+  // defence, stand-still and ally items (2026-11-07 design, ported 2026-11-19): art hooks hero/piece_<id>, no sheets yet
+  "callus-patch": "armR",
+  "thick-hide": "back",
+  "slick-mucus": "legs",
+  "heavy-heart": "aura",
+  "retaliation-gland": "armL",
+  "drone-dock": "back",
+  "body-slam": "helmet",
+  "colossus-gland": "aura",
+  "plant-and-charge": "legs",
+  "sentry-spawn": "back",
+  "possession-spores": "helmet",
   "daisy-zapper": "armR",
   "needle-nose": "helmet",
   "boing-bullets": "armR",
@@ -298,6 +310,7 @@ export function deathPose(t) {
   };
 }
 
+// Colossus Gland: the diver is drawn at its real (bigger) size, about the feet (augments.js colossus.scale).
 export function drawHero(ctx, world) {
   const p = world.player, anim = heroAnim(world);
   const layers = heroLayers(world.owned, anim.name);
@@ -317,6 +330,8 @@ export function drawHero(ctx, world) {
   const baseName = diverName ?? baseSheet(anim.name, skin, world.weapon), base = baseName && getSheet(baseName);
   const flip = diverName ? face.flip : world.facing[0] < 0, fx = p.x;
   let fy = p.y + FEET;
+  const big = world.owned.has("colossus-gland") ? getAugment("colossus-gland").colossus.scale : 1;
+  if (big !== 1) { ctx.translate(fx, fy); ctx.scale(big, big); ctx.translate(-fx, -fy); }
   const dying = world.deathT != null ? deathPose(world.deathT) : null;
   if (dying) {
     fy += dying.sink;

@@ -433,6 +433,12 @@ export function onKill(world, enemy, source = "hit") {
         mythicFx(world, "fx/gunbot_hatch", player.x, player.y);
         break;
       }
+      case "spores": // Possession Spores (Risk of Rain 2's Happiest Mask): the dead foe rises as a ghost ally, up to cap at once, never a boss
+        if (enemy.type !== "boss" && roll(rng, h.chance) && world.effects.filter((q) => q.kind === "ghost").length < h.cap) {
+          world.effects.push({ kind: "ghost", x: enemy.x, y: enemy.y, type: enemy.type, life: h.dur, f: h.dmgMult * f, fireT: 0 });
+          mythicFx(world, "fx/spore_rise", enemy.x, enemy.y);
+        }
+        break;
       case "blackHole":
         if (!roll(rng, h.chance) || !holeRoom(world)) break;
         if (h.r0) mythicFx(world, "fx/gut_vortex_open", enemy.x, enemy.y);
@@ -493,6 +499,22 @@ export function onDash(world) {
   fireReactions(world, owned, stats, rng, "onDash", player.x, player.y);
 }
 
+// A hit that cost the diver a heart (world.js hurtPlayer). Retaliation Gland (Hades' Heaven's Vengeance): a blast at AOE_HOOK scale
+// that shoves grunts back; a boss takes the damage but is never shoved.
+export function onHurt(world) {
+  const { stats, player } = world;
+  for (const { h, f, id } of hooksOf(world.owned, "onHurt")) {
+    if (h.effect !== "retaliate") continue;
+    const r = h.radius * AOE_HOOK;
+    blastFx(world, "shock", player.x, player.y, r, "#FF8A5C");
+    mythicFx(world, "fx/retaliate", player.x, player.y, { r });
+    for (const t of nearby(world, player.x, player.y, r)) {
+      applyDamage(world, t, stats.damage * h.dmgMult * f, { source: "augment", element: elementOf(id) });
+      shove(t, player.x, player.y, h.push);
+    }
+  }
+}
+
 // The end of a plain dash (world.js; a rewind ends in onRecallArrival instead). Quake Boots slams here (item pass I2): you aim it by
 // where you stop, not where you start.
 export function onDashEnd(world) {
@@ -528,7 +550,7 @@ export const DASH_THROUGH_SCALE = 0.25;
 export const QUAKE_PASS = 1.5, RIFT_BOSS_SCALE = 0.5;
 export const TRAIL_BURN = 0.15; // a fire-trail zone also burns what it touches, at this share of the zone dps
 // True when the build owns an item that rewards dashing through foes (the effects onDashThrough handles): world.js lengthens its i-frames.
-export const dashesThrough = (owned) => hooksOf(owned, "onDash").some(({ h }) => ["dashRupture", "shockwave", "trail", "rift", "bloodrush"].includes(h.effect));
+export const dashesThrough = (owned) => hooksOf(owned, "onDash").some(({ h }) => ["dashRupture", "shockwave", "trail", "rift", "bloodrush", "bodySlam"].includes(h.effect));
 // Bloodrush: a dash aimed within this cosine of a foe bends toward it; a refreshed dash must be used within RUSH_WINDOW s.
 // Item pass I3: the window 1.0 -> 1.6 s; the cut reaches RUSH_REACH wider; each link already in the chain cuts RUSH_RAMP harder. (A 35% longer
 // rush dash was tried and dropped: it let the all-mythic god build outlast endless.)
@@ -553,6 +575,10 @@ export function onDashThrough(world, e) {
       mythicFx(world, "fx/recall_cut", e.x, e.y);
       const ramp = 1 + RUSH_RAMP * (world.recall.links ?? 0); // the rewind replays a Bloodrush chain: each link cut while the rift was open adds RUSH_RAMP
       const dmg = applyDamage(world, e, stats.damage * h.dmgMult * ramp * f * (e.boss ? RIFT_BOSS_SCALE : 1), { source: "augment", dash: true, element: elementOf(id), bossDashMult: 3.5 });
+      if (dmg && (e.hp <= 0 || e.dead)) killedByDash = true;
+    } else if (h.effect === "bodySlam") { // Slay the Spire's Body Slam: the ram grows with your max hearts
+      mythicFx(world, "fx/slam_hit", e.x, e.y);
+      const dmg = applyDamage(world, e, stats.damage * h.perHeart * world.player.maxHp * f * (e.boss ? DASH_THROUGH_SCALE : 1), { source: "augment", dash: true, element: elementOf(id), bossDashMult: 2.5 });
       if (dmg && (e.hp <= 0 || e.dead)) killedByDash = true;
     } else if (h.effect === "bloodrush") {
       const [mx, my] = world.moveFacing || [0, -1];
@@ -737,7 +763,7 @@ export function tickEffects(world, dt) {
     if (slow && (slow.life -= dt) <= 1e-9) delete e.status.slow;
   }
   for (const fx of world.effects) {
-    if (fx.kind !== "clone") {
+    if (fx.kind !== "clone" && fx.kind !== "ghost" && fx.kind !== "sentry") { // allies shoot in world.js stepAllies
       const n = drain(fx, dt);
       for (const t of nearby(world, fx.x, fx.y, fx.radius)) {
         const core = fx.coreMult && dist(t, fx.x, fx.y) <= fx.radius * HOLE_CORE;

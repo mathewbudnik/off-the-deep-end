@@ -34,8 +34,8 @@
 // world.bonusMaxHp (default 0) is added to stats.maxHp each frame: a test/harness hook for god builds.
 import { ELEMENTS } from "./elements.js";
 import { rngFor } from "./rng.js";
-import { buildStats, getAugment, dashCharges } from "./augments.js";
-import { onDash, onDashThrough, onDashTrailStep, onRecallArrival, onDashEnd, RUSH_REACH, dashesThrough, resolveHit, applyDamage, tickEffects, tickPassives, steadyShot, mythicFx, fireLance, tickBeam } from "./combat.js";
+import { buildStats, getAugment, dashCharges, factorFor } from "./augments.js";
+import { onDash, onDashThrough, onDashTrailStep, onRecallArrival, onDashEnd, RUSH_REACH, dashesThrough, resolveHit, applyDamage, tickEffects, tickPassives, steadyShot, mythicFx, fireLance, tickBeam, onHurt } from "./combat.js";
 import { BASE_SHOT, WEAPONS, composeShotSpec, splitShotSpec, rangeMult } from "./shots.js";
 import { PROP_DEFS, propSchedule } from "./props.js";
 import { podOffers, rewardOffers } from "./offers.js";
@@ -50,7 +50,7 @@ import { cancelLens, tickLens } from "./lens.js";
 import { cancelEndlessBosses, tickEndlessBosses } from "./endless_boss_attacks.js";
 import { bossForDay, createBoss, mutationForDay, tickBoss } from "./bosses.js";
 import { SPECIMEN_HP, specimenLayer, specimenOrdinals } from "./specimens.js";
-import { ENDLESS_GRACE_SECONDS, FINAL_GRACE_SECONDS, ENEMY_TYPES, FINAL_TIER, OPENING_PACK, SPECIALS, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
+import { ENDLESS_HARD_AFTER, ENDLESS_GRACE_SECONDS, FINAL_GRACE_SECONDS, ENEMY_TYPES, FINAL_TIER, OPENING_PACK, SPECIALS, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
 import * as M from "./dmath.js";
 
 export const ARENA = { w: 450, h: 800 };
@@ -126,7 +126,7 @@ function nearestEnemy(world, from) {
 export function refreshStats(world) {
   const { player } = world;
   world.stats = buildStats(world.owned, player.level, { kills: world.kills, tiersSurvived: world.tiersSurvived, hpFrac: player.hp / player.maxHp, hearts: player.hp, maxHearts: player.maxHp, frenzy: world.frenzyT > 0,
-    hurtAgo: world.t - world.lastHurtT, heartsLost: world.heartsLost, droneBoost: droneBoostNow(world) });
+    hurtAgo: world.t - world.lastHurtT, heartsLost: world.heartsLost, droneBoost: droneBoostNow(world), plant: world.plant ?? 0 });
   world.stats.maxHp = Math.max(1, world.stats.maxHp - (world.taintHp ?? 0)) + world.bonusMaxHp; // a contaminated dose's heart (doses.js), never below 1
   player.maxHp = world.stats.maxHp;
   player.hp = Math.min(player.hp, player.maxHp);
@@ -443,7 +443,9 @@ function movePlayer(world, dt, input) {
   const bursting = world.dashLeft > 0;
   const [dx, dy] = bursting ? world.moveFacing : dir;
   const c = world.challenge, vent = c && c.type === "vent" && c.status === "active" && dist(p, c.vent) <= c.vent.r ? c.vent : null; // water vent: slows and pushes, never hurts
-  const speed = stats.speed * (bursting ? DASH_SPEED : 1) * (vent ? CHALLENGE_DEFS.vent.slow : 1);
+  world.slickT = Math.max(0, (world.slickT ?? 0) - dt);
+  const slick = world.slickT > 0 ? 1 + (ownedWith(world, "slick")[0]?.a.slick.speed ?? 0) : 1; // Slick Mucus: a burst after each dodge
+  const speed = stats.speed * (bursting ? DASH_SPEED : 1) * (vent ? CHALLENGE_DEFS.vent.slow : 1) * slick;
   const ox = p.x, oy = p.y;
   if (world.recall) stepRecall(world, dt);
   else if (bursting || len > 0) {
@@ -547,7 +549,7 @@ function moveEnemies(world, dt) {
         }
         continue;
       }
-      if (d <= e.radius + PLAYER_HURT + 12 && d > e.radius + PLAYER_HURT && e.biteCd <= 0 && !(e.stunT > 0)) {
+      if (d <= e.radius + hurtR(world) + 12 && d > e.radius + hurtR(world) && e.biteCd <= 0 && !(e.stunT > 0)) {
         Object.assign(e, { mode: "windup", modeT: MELEE_WINDUP, bx: (p.x - e.x) / d, by: (p.y - e.y) / d });
         continue;
       }
@@ -561,7 +563,7 @@ function moveEnemies(world, dt) {
         e.y = Math.min(ARENA.h, Math.max(0, e.y + (p.y - e.y) / (d || 1) * slashStep));
         if (e.modeT <= 0) e.mode = "chase";
         continue;
-      } else if (d <= e.radius + PLAYER_HURT + SLASH_REACH && !(e.stunT > 0)) {
+      } else if (d <= e.radius + hurtR(world) + SLASH_REACH && !(e.stunT > 0)) {
         e.mode = "attack";
         e.modeT = 0.16;
       }
@@ -720,10 +722,92 @@ function tickDrone(world, dt) {
   if (boon === "heart" || boon === "rally" || boon === "fury") mythicFx(world, `fx/drone_${boon}`, p.x, p.y); // shield and regrow show as the bubble sprite (draw.js)
 }
 
+// Defence and helper items (docs/2026-11-07-defense-utility-items-design.md, ported 2026-11-19). Limits that keep endless finite (the design's
+// rules): dodge never passes DODGE_CAP, and a fully enraged boss turns the dodge and Colossus Gland's 1-heart cap off.
+export const DODGE_CAP = 0.4, DRONE_ORBIT = 30, DRONE_R = 6;
+export const COLOSSUS_ID = "colossus-gland", DOCK_ID = "drone-dock", PLANT_ID = "plant-and-charge", SENTRY_ID = "sentry-spawn", GHOST_SPEED = 70;
+const ownedWith = (world, key) => [...world.owned].map(([id, lvl]) => ({ a: getAugment(id), f: factorFor(getAugment(id), lvl), lvl })).filter((o) => o.a?.[key]);
+export const enragedBossUp = (world) => world.enemies.some((e) => e.type === "boss" && alive(e) && e.enrage >= BOSS_ENRAGE_MAX);
+export function dodgeChance(world) {
+  world.callus = (world.callus ?? []).filter((t) => t > world.t);
+  let d = 0;
+  for (const { a, f } of ownedWith(world, "dodge")) d += a.dodge * f + (a.callus ? a.callus.per * f * world.callus.length : 0);
+  return Math.min(DODGE_CAP, d);
+}
+// The diver's hurt radius: Colossus Gland's size is its cost (contact, bites and shots; beams and lunges keep their own lanes).
+export const hurtR = (world) => PLAYER_HURT * (world.owned.has(COLOSSUS_ID) ? getAugment(COLOSSUS_ID).colossus.scale : 1);
+
+// Standing still: Plant and Charge fills world.plant (0-1) over its time and drains it in `decay` s once you move or dash; Sentry Spawn grows
+// a turret where you stand after `still` s (up to n, none within `gap` of another), each lasting `life` s. Ghosts (Possession Spores) drift
+// toward the nearest foe and stop short; they and the sentries shoot in stepAllies.
+function tickStill(world, dt) {
+  const p = world.player, still = !p.moving && !(world.dashLeft > 0);
+  world.stillT = still ? (world.stillT ?? 0) + dt : 0;
+  const plant = world.owned.has(PLANT_ID) && getAugment(PLANT_ID);
+  world.plant = !plant ? 0 : still ? Math.min(1, (world.plant ?? 0) + dt / plant.time) : Math.max(0, (world.plant ?? 0) - dt / plant.decay);
+  const lvl = world.owned.get(SENTRY_ID);
+  if (lvl) {
+    const a = getAugment(SENTRY_ID), sp = a.sentry, sentries = world.effects.filter((q) => q.kind === "sentry");
+    if (world.stillT >= sp.still && sentries.length < sp.n && !sentries.some((q) => dist(q, p) < sp.gap)) {
+      world.effects.push({ kind: "sentry", x: p.x, y: p.y + 2, life: sp.life, f: sp.dmgMult * factorFor(a, lvl), range: sp.range, fireT: 0 });
+      mythicFx(world, "fx/sentry_grow", p.x, p.y + 2);
+    }
+  }
+  for (const g of world.effects) {
+    if (g.kind !== "ghost") continue;
+    const t = nearestEnemy(world, g), d = t ? dist(g, t) : 0;
+    if (d > 30) { g.x += ((t.x - g.x) / d) * GHOST_SPEED * dt; g.y += ((t.y - g.y) / d) * GHOST_SPEED * dt; }
+  }
+}
+
+// Drone Dock (Isaac's Sworn Protector, Risk of Rain 2's Gunner Drone): `level` drones circle the diver and shoot in stepAllies at
+// drone.dmgMult x damage; an enemy shot that touches one is destroyed and knocks it out for drone.down s.
+function tickDrones(world, dt) {
+  const n = world.owned.get(DOCK_ID) ?? 0, p = world.player;
+  if (!n && !world.drones?.length) return;
+  const def = getAugment(DOCK_ID).drone;
+  world.drones ??= [];
+  while (world.drones.length < n) world.drones.push({ drone: true, x: p.x, y: p.y, downT: 0, fireT: 0, f: def.dmgMult });
+  world.drones.length = n;
+  world.droneA = (world.droneA ?? 0) + dt * 2.4;
+  world.drones.forEach((d, i) => {
+    d.downT = Math.max(0, d.downT - dt);
+    const a = world.droneA + (i / Math.max(1, n)) * Math.PI * 2;
+    d.x = p.x + M.cos(a) * DRONE_ORBIT; d.y = p.y - 6 + M.sin(a) * DRONE_ORBIT;
+  });
+}
+
+// Colossus Gland: grunts touching the huge diver take colossus.dps x your damage a second and are shoved out; a boss only takes the damage.
+// Once endless turns hard its defences lapse (the shove here, the 1-heart cap in hurtPlayer): only the touch damage stays.
+export const colossusHolds = (world) => !(world.endless && world.endlessT > ENDLESS_HARD_AFTER);
+function tickColossus(world, dt) {
+  const lvl = world.owned.get(COLOSSUS_ID);
+  if (!lvl) return;
+  const a = getAugment(COLOSSUS_ID), c = a.colossus, p = world.player, r = hurtR(world), f = factorFor(a, lvl);
+  for (const e of world.enemies) {
+    const d = dist(e, p);
+    if (!alive(e) || d > e.radius + r + 4) continue;
+    e.colAcc = (e.colAcc ?? 0) + world.stats.damage * c.dps * f * dt;
+    if (e.colAcc >= 1) { const n = Math.floor(e.colAcc); e.colAcc -= n; applyDamage(world, e, n, { source: "augment", element: ELEMENTS.KINETIC, tick: true }); }
+    if (!alive(e) || e.type === "boss" || !(d > 0) || !colossusHolds(world)) continue;
+    e.x = Math.min(ARENA.w, Math.max(0, e.x + ((e.x - p.x) / d) * c.push * dt)); e.y = Math.min(ARENA.h, Math.max(0, e.y + ((e.y - p.y) / d) * c.push * dt));
+  }
+}
+
 // A hit costs whole hearts and starts HURT_IFRAMES, so at most one hit lands per window. `from` ({x,y} or null) is the attacker, for the push.
 function hurtPlayer(world, hearts, from) {
   if (world.iframes > 0) return;
   const p = world.player;
+  const raging = enragedBossUp(world); // a fully enraged boss breaks the dodge and Colossus's cap (the defence design's limits)
+  if (world.owned.has(COLOSSUS_ID) && !raging && colossusHolds(world)) hearts = Math.min(hearts, 1); // Colossus Gland: no hit costs more than 1 heart
+  const dodge = raging ? 0 : dodgeChance(world);
+  if (dodge > 0 && world.rng() < dodge) { // Callus Patch / Slick Mucus: shrugged off, with a hit's i-frames so one contact can't re-roll every frame
+    world.iframes = HURT_IFRAMES;
+    mythicFx(world, "fx/shrug", p.x, p.y);
+    const slick = ownedWith(world, "slick")[0];
+    if (slick) world.slickT = slick.a.slick.dur;
+    return;
+  }
   if (world.droneShield) { // Healer Drone's shield goes first, so the gland's bubble keeps regrowing on its own clock
     world.droneShield = false;
     world.iframes = HURT_IFRAMES;
@@ -739,6 +823,9 @@ function hurtPlayer(world, hearts, from) {
   p.hp -= hearts; world.heartsLost += hearts; // career feats (career.js): a bubble-absorbed hit costs none
   scoreHurt(world); // the chain keeps half its stages
   world.iframes = HURT_IFRAMES;
+  const callus = ownedWith(world, "callus")[0];
+  if (callus) (world.callus ??= []).push(world.t + callus.a.callus.dur); // each landed hit hardens you for a while
+  if (p.hp > 0) onHurt(world); // Retaliation Gland
   if (p.hp <= 0 && pactLeft(world) > 0) startFrenzy(world);
   world.lastHurtT = world.t; p.hurtT = 0; p.lastHitHearts = hearts;
   if (from) {
@@ -937,7 +1024,9 @@ function stepShots(world, dt) {
     s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
     const sr = s.r ?? 3; // a boss shot is bigger (boss_moves.js BOSS_SHOT)
     if (world.props.some((q) => M.hypot(s.x - q.x, s.y - q.y) <= q.r + sr)) { s.life = 0; continue; } // props are cover
-    if (M.hypot(s.x - p.x, s.y - p.y) <= PLAYER_HURT + sr) { hurtPlayer(world, 1 + (s.crystal || s.acid ? bossHitExtra(world) : 0), s); s.life = 0; } // a boss shot costs the layer's extra
+    const blocker = world.drones?.find((d) => !(d.downT > 0) && M.hypot(s.x - d.x, s.y - d.y) <= DRONE_R + sr);
+    if (blocker) { blocker.downT = getAugment(DOCK_ID).drone.down; s.life = 0; mythicFx(world, "fx/drone_block", blocker.x, blocker.y); continue; } // Drone Dock: the drone eats the shot
+    if (M.hypot(s.x - p.x, s.y - p.y) <= hurtR(world) + sr) { hurtPlayer(world, 1 + (s.crystal || s.acid ? bossHitExtra(world) : 0), s); s.life = 0; } // a boss shot costs the layer's extra
   }
   world.enemyShots = world.enemyShots.filter((s) => s.life > 0);
 }
@@ -987,12 +1076,14 @@ function stepAllies(world, dt) {
     shooters.push(h);
   });
   for (const fx of world.effects) if (fx.kind === "clone") shooters.push(fx);
+  for (const d of world.drones ?? []) if (!(d.downT > 0)) shooters.push(d); // Drone Dock
+  for (const fx of world.effects) if (fx.kind === "ghost" || fx.kind === "sentry") shooters.push(fx); // Possession Spores, Sentry Spawn
   for (const a of shooters) {
     const isClone = a.kind === "clone", rateInterval = botEvery; // clones at full rate again (Mathew 2026-11-17: they felt underwhelming at half)
     a.fireT = Math.min((a.fireT || 0) + dt, rateInterval);
     if (a.fireT < rateInterval) continue;
     const target = nearestEnemy(world, a);
-    if (!target || (!isClone && dist(a, target) > GUNBOT_RANGE)) continue;
+    if (!target || (!isClone && dist(a, target) > (a.range ?? GUNBOT_RANGE))) continue; // a sentry reaches its own range
     a.fireT -= rateInterval;
     a.firedT = world.t; a.tx = target.x; a.ty = target.y; // drawing only: the gunbot's muzzle flash, recoil and facing; Shadow Legion's fire sheet (hero/shadow_clone_fire)
     if (!isClone) { // a thick straight mint tracer and a hit flash on the foe (playtest 2026-11-15: the shots were "very, very subtle")
@@ -1045,7 +1136,7 @@ function contactDamage(world, dt) {
     } else if (!e.mode || e.mode === "chase" || e.mode === "attack") {
       const hearts = e.type === "boss" ? (e.contactHearts ?? BOSS_TOUCH_HEARTS) : e.elite ? ELITE_TOUCH_HEARTS : 1; // the Warden: 3 charging, 0 stunned
       const reach = e.type === "runner" && e.mode === "attack" ? SLASH_REACH : 0;
-      if (hearts > 0 && d <= e.radius + PLAYER_HURT + reach) hurtPlayer(world, hearts, e);
+      if (hearts > 0 && d <= e.radius + hurtR(world) + reach) hurtPlayer(world, hearts, e);
     }
   }
 }
@@ -1144,6 +1235,8 @@ function advance(world, dt, input) {
   if (world.endless) world.endlessT += dt;
   refreshStats(world);
   movePlayer(world, dt, input);
+  tickDrones(world, dt);
+  tickStill(world, dt);
   spawnWave(world, dt);
   moveEnemies(world, dt);
   separate(world);
@@ -1157,6 +1250,7 @@ function advance(world, dt, input) {
   tickLens(world, dt, { hurt: bossHurt });
   tickEndlessBosses(world, dt, { hurt: bossHurt, spawn: spawnEnemy });
   contactDamage(world, dt);
+  tickColossus(world, dt);
   tickTentacles(world, dt, { hurt: bossHurt, spawn: spawnEnemy }); // the Amalgam's attacks (Hive Mother days)
   scheduleEvents(world);
   tickChallenge(world, dt);

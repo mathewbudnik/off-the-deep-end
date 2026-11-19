@@ -130,6 +130,18 @@ export function drawEffects(ctx, world) {
   const shownWakes = []; // Slip Wake patches drawn this frame: one is skipped when it sits on top of one already drawn (wakeShown)
   for (const fx of world.effects) {
     if (fx.kind === "wake" && !wakeShown(shownWakes, fx)) continue;
+    if (fx.kind === "ghost") { // Possession Spores (art hook hero/spore_ghost; placeholder: a pale wisp with two mint eyes)
+      if (drawLoop(ctx, "hero/spore_ghost", fx.x, fx.y, world.t + fx.x * 0.01, { alpha: 0.85 })) continue;
+      ctx.save(); ctx.globalAlpha = 0.45; ctx.fillStyle = PALETTE.hero.hi; circle(ctx, fx.x, fx.y - 2, 8); ctx.fill();
+      ctx.globalAlpha = 0.9; ctx.fillStyle = PALETTE.hero.main; circle(ctx, fx.x - 2.5, fx.y - 4, 1.5); ctx.fill(); circle(ctx, fx.x + 2.5, fx.y - 4, 1.5); ctx.fill();
+      ctx.restore(); continue;
+    }
+    if (fx.kind === "sentry") { // Sentry Spawn (art hook hero/sentry; placeholder: a barnacle cone with a mint eye)
+      if (drawLoop(ctx, "hero/sentry", fx.x, fx.y, world.t)) continue;
+      ctx.save(); ctx.fillStyle = PALETTE.ink; ctx.beginPath(); ctx.moveTo(fx.x - 9, fx.y + 4); ctx.lineTo(fx.x + 9, fx.y + 4); ctx.lineTo(fx.x, fx.y - 12); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = PALETTE.hope.peach; ctx.beginPath(); ctx.moveTo(fx.x - 7, fx.y + 3); ctx.lineTo(fx.x + 7, fx.y + 3); ctx.lineTo(fx.x, fx.y - 10); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = PALETTE.hero.main; circle(ctx, fx.x, fx.y - 3, 2); ctx.fill(); ctx.restore(); continue;
+    }
     if (fx.kind === "aura" || fx.kind === "wake") { drawPassiveZone(ctx, world, fx); continue; }
     if (fx.kind === "clone") {
       const x = fx.x, y = fx.y;
@@ -2504,6 +2516,30 @@ export function drawBeam(ctx, world) {
 
 // Immortal Meat Pact's Fight For Your Life (art hook hero/meat_frenzy): a red heartbeat ring around the diver, a countdown arc
 // and the words over its head, for as long as the frenzy lasts.
+// Defence and helper items (2026-11-07 design, ported 2026-11-19; art hooks vfx/colossus_aura, vfx/plant_charge, hero/drone_dock; placeholders here).
+export function drawDefence(ctx, world) {
+  const p = world.player;
+  ctx.save();
+  if (world.owned.has("colossus-gland") && !drawLoop(ctx, "vfx/colossus_aura", p.x, p.y - 4, world.t)) { // the touch that hurts grunts
+    ctx.globalAlpha = 0.25 + 0.1 * Math.sin(world.t * 6); ctx.strokeStyle = PALETTE.hope.peach; ctx.lineWidth = 2; circle(ctx, p.x, p.y - 2, 9 * getAugment("colossus-gland").colossus.scale + 6); ctx.stroke();
+  }
+  if (world.plant > 0) { // Plant and Charge (vfx/plant_charge: frame by charge; placeholder: an arc that fills, solid when full)
+    const sh = getSheet("vfx/plant_charge");
+    if (!sh || !drawLoop(ctx, "vfx/plant_charge", p.x, p.y - 4, 0, { frame: Math.min(sh.frames - 1, Math.floor(world.plant * sh.frames)) })) {
+      ctx.globalAlpha = world.plant >= 1 ? 0.95 : 0.6; ctx.strokeStyle = PALETTE.hope.orange; ctx.lineWidth = world.plant >= 1 ? 3 : 2;
+      ctx.beginPath(); ctx.arc(p.x, p.y - 4, 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * world.plant); ctx.stroke();
+    }
+  }
+  for (const d of world.drones ?? []) { // Drone Dock; a downed drone is faint
+    const down = d.downT > 0;
+    if (drawLoop(ctx, "hero/drone_dock", d.x, d.y, world.t, { alpha: down ? 0.35 : 1 })) continue;
+    ctx.globalAlpha = down ? 0.35 : 1; ctx.fillStyle = PALETTE.ink; circle(ctx, d.x, d.y, 5); ctx.fill();
+    ctx.fillStyle = down ? PALETTE.term.dim : PALETTE.hero.main; circle(ctx, d.x, d.y, 3.8); ctx.fill();
+    ctx.fillStyle = PALETTE.hero.visor; ctx.fillRect(d.x - 1, d.y - 1, 2, 2);
+  }
+  ctx.restore();
+}
+
 export function drawFrenzy(ctx, world) {
   if (!(world.frenzyT > 0)) return;
   const p = world.player, beat = 1 + 0.12 * Math.max(0, Math.sin(world.t * 12)), cy = p.y - 4;
@@ -3404,6 +3440,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   drawFury(ctx, world);
   drawFrenzy(ctx, world);
   drawDashMythics(ctx, world);
+  drawDefence(ctx, world);
   if (fx) fxDraw(ctx, fx, world, "over");
   if (pool) pool.draw(ctx);
   ctx.restore();

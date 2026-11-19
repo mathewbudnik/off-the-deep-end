@@ -5,7 +5,7 @@ import { REACTIONS } from "../src/reactions.js";
 import { AUGMENT_COPY } from "../src/ui/augment-copy.js";
 
 test("presentation copy covers exactly the existing augment ids", () => {
-  assert.equal(AUGMENTS.length, 54); // + Healer Drone (2026-11-11), + Bubble Bladder (2026-11-12)
+  assert.equal(AUGMENTS.length, 65); // + 11 defence and ally cards (ported 2026-11-19), + Healer Drone (2026-11-11), + Bubble Bladder (2026-11-12)
   assert.equal(Object.getPrototypeOf(AUGMENT_COPY), Object.prototype);
   assert.deepEqual(Object.keys(AUGMENT_COPY).sort(), AUGMENTS.map((a) => a.id).sort());
 });
