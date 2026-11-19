@@ -62,3 +62,20 @@ for (const weapon of ["pistol", "rifle", "shotgun", "sniper"]) test(`draw surviv
     if (i % DRAW_EVERY === 0) draw(ctx, w, view, st.pool, st.fx, null, st.cam);
   }
 });
+
+// The ported defence, stand-still and ally items (2026-11-19) draw their code placeholders (ghosts, sentries, drones, the Colossus ring,
+// the plant charge) and the Meat Pact's recharging pip without throwing.
+test("draw survives the defence and ally items' placeholders and the recharging pact pip", () => {
+  const day = buildDay(DAYS[0]);
+  const owned = new Map(["colossus-gland", "drone-dock", "sentry-spawn", "possession-spores", "plant-and-charge", "callus-patch", "immortal-meat-pact"].map((id) => [id, 2]));
+  const w = createWorld(day, owned, rngFor(day.seedKey, "run"));
+  startTier(w, 3);
+  w.pactReadyAt = 20;
+  w.effects.push({ kind: "ghost", x: w.player.x + 20, y: w.player.y, life: 6, f: 0.5, fireT: 0 });
+  const st = { w, fx: createFx(hash(day.seedKey + "|fx")), pool: new NumberPool(mulberry(hash(day.seedKey + "|numbers"))), cam: createCamera(w) };
+  const ctx = anyCtx(), view = computeView(390, 844);
+  for (let i = 0; i < 6 / DT; i++) {
+    frame(st, ctx, view);
+    if (i % DRAW_EVERY === 0) draw(ctx, w, view, st.pool, st.fx, null, st.cam);
+  }
+});
