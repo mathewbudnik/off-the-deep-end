@@ -1,6 +1,6 @@
 // End-of-run synergy web. webModel is pure; showWeb draws it as inline SVG.
 // Hidden reactions are only ever named here once they fired (result.reactions).
-import { getAugment } from "../augments.js";
+import { getAugment, iconCode } from "../augments.js";
 import { BOSS_LAYERS, bossForDay } from "../bosses.js";
 import { ELEMENTS, AUGMENT_ELEMENT_MAP, calculateDamage } from "../elements.js";
 import { REACTIONS } from "../reactions.js";
@@ -123,7 +123,7 @@ export function showWeb(root, result) {
     if (n.counter) circle.setAttribute("style", `filter:drop-shadow(2px 2px 0 ${PALETTE.hope.peach})`);
     const ic = n.kind === "element" ? null : iconFor(n.aug), size = n.kind === "pick" ? 20 : 14;
     if (ic?.src) g.append(circle, s("image", { href: ic.src, x: x - size / 2, y: y - size / 2, width: size, height: size, style: "image-rendering:pixelated" }));
-    else g.append(circle, s("text", { x, y: y + 4, "text-anchor": "middle", "font-size": n.kind === "element" ? 12 : 15, "font-family": TEXT_FONT, fill: n.kind === "element" ? PALETTE.ink : PALETTE.term.text }, n.kind === "element" ? ELEMENT_ICON[n.id] : "?"));
+    else g.append(circle, s("text", { x, y: y + 4, "text-anchor": "middle", "font-size": n.kind === "element" ? 12 : ic?.code ? 10 : 15, "font-family": TEXT_FONT, fill: n.kind === "element" ? PALETTE.ink : PALETTE.term.text }, n.kind === "element" ? ELEMENT_ICON[n.id] : iconCode(n.aug))); // an item still waiting on its icon shows its code
     g.addEventListener("click", () => { const [name, line] = describe(n); info.textContent = `${name} - ${line}`; });
     svg.appendChild(g);
   }

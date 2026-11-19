@@ -2,7 +2,7 @@
 // Also hosts the shared UI helpers (style injection, formatTime, countdown, timeBar, cardText) used by the pod bar, result and the final choice.
 // Every screen is a comic-loot pixel terminal (scanlines, flicker-on, ink outlines, hard offset shadows, rarity-coloured rims); frame, button and rarity-tile art arrive via CSS variables once the sheets load.
 // No DOM access at import time, so Node tests can import this module.
-import { getAugment } from "../augments.js";
+import { getAugment, iconCode } from "../augments.js";
 import { PALETTE, ELEMENT_COLOUR } from "../render/palette.js";
 import { FONT, TEXT_FONT } from "../render/type.js";
 import { AUGMENT_ELEMENT_MAP } from "../elements.js";
@@ -33,6 +33,7 @@ export function cardText(id) {
 }
 
 // Augment icon: { src, size? } when icons/icon_<id> is loaded (size = the art's frame width), else the emoji. `lookup` is injectable for tests.
+// A card whose icon is a two-letter code (a card still waiting on its art) draws as a placeholder tile (iconEl, codeTile).
 export function iconFor(id, lookup = getSheet) {
   const s = lookup(`icons/icon_${id}`);
   if (!s?.img?.src) return { emoji: getAugment(id).icon };
@@ -67,8 +68,22 @@ export function iconEl(id, tier, scale = 2) {
       box.style.width = box.style.height = `${px.box}px`;
     }
     box.appendChild(img);
-  } else box.textContent = ic.emoji;
+  } else {
+    box.textContent = ic.emoji;
+    if (isCode(ic.emoji)) box.className += " ph"; // code-drawn placeholder: the tier-coloured tile with the card's code
+  }
   return box;
+}
+
+export const isCode = (icon) => /^[A-Z]{2}$/.test(icon ?? "");
+// A placeholder icon outside the reel's CSS (watch card, briefing, archive): a rounded tile in the tier colour with the card's code.
+export function codeTile(id, px = 24) {
+  const tile = h("span", "dl-code");
+  tile.textContent = iconCode(id);
+  tile.style.cssText = `display:inline-flex;align-items:center;justify-content:center;width:${px}px;height:${px}px;border-radius:${Math.round(px / 5)}px;` +
+    `background:${PALETTE.loot[getAugment(id)?.tier] ?? PALETTE.loot.common};color:${PALETTE.ink};font:700 ${Math.round(px * 0.42)}px ${TEXT_FONT};box-shadow:inset 0 0 0 2px ${PALETTE.ink}`;
+  tile.setAttribute("aria-hidden", "true");
+  return tile;
 }
 
 // Sets the 9-slice / tile CSS variables from whatever UI sheets are loaded (names: ours first, then Gemini's). Call after loadAssets resolves.
@@ -185,7 +200,11 @@ export const TERMINAL_CSS = `
 .dl-ic.s1{width:32px;height:32px;font-size:18px}.dl-ic.s2{width:60px;height:60px;font-size:30px}.dl-ic.s3{width:84px;height:84px;font-size:44px}
 .dl-ic img{image-rendering:pixelated}.dl-ic.s1 img{width:24px;height:24px}.dl-ic.s2 img{width:48px;height:48px}.dl-ic.s3 img{width:72px;height:72px}
 .dl-ic.rare{border-color:var(--rare)}.dl-ic.prismatic{border-color:var(--prism)}.dl-ic.mythic{border-color:var(--mythic)}
+.dl-ic.ph{border-radius:22%;border-color:${PALETTE.ink};color:${PALETTE.ink};font-weight:700;font-family:${TEXT_FONT};background:var(--common)}
+.dl-ic.ph.rare{background:var(--rare)}.dl-ic.ph.prismatic{background:var(--prism)}.dl-ic.ph.mythic{background:var(--mythic)}
+.dl-ic.ph.s1{font-size:12px}.dl-ic.ph.s2{font-size:22px}.dl-ic.ph.s3{font-size:32px}
 .dl-has-tiles .dl-ic{border-color:transparent}
+.dl-has-tiles .dl-ic.ph{border-color:${PALETTE.ink}}
 .dl-has-tiles .dl-ic.common{--tile:var(--dl-tile-common)}.dl-has-tiles .dl-ic.rare{--tile:var(--dl-tile-rare)}
 .dl-has-tiles .dl-ic.prismatic{--tile:var(--dl-tile-prismatic)}.dl-has-tiles .dl-ic.mythic{--tile:var(--dl-tile-mythic)}
 .dl-btn{min-height:44px;border:3px solid var(--common);border-radius:0;background:${PALETTE.term.panel};color:var(--accent);

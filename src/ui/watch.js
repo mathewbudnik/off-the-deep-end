@@ -8,7 +8,7 @@
 import { getAugment } from "../augments.js";
 import { DOORS } from "../doors.js";
 import { labDepth } from "../depth.js";
-import { formatTime } from "./lab.js";
+import { formatTime, codeTile, isCode } from "./lab.js";
 import { getSheet } from "../render/assets.js";
 import { ensureLabType, CRT } from "./lab-type.css.js";
 
@@ -77,7 +77,7 @@ export function showPickCard(root, m) {
     for (const o of m.offers) {
       const cell = el("div", "wt-offer" + (o.picked ? " on" : ""));
       const src = getSheet(`icons/icon_${o.id}`)?.img?.src;
-      if (src) { const i = el("img"); i.src = src; i.alt = ""; cell.appendChild(i); }
+      if (src) { const i = el("img"); i.src = src; i.alt = ""; cell.appendChild(i); } else if (isCode(getAugment(o.id)?.icon)) cell.appendChild(codeTile(o.id)); // placeholder until its icon lands
       cell.appendChild(el("span", "", o.name));
       row.appendChild(cell);
     }
