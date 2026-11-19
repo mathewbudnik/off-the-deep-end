@@ -31,12 +31,22 @@ const easeBack = (x) => 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2; // ease-out
 const bestTier = (offers) => offers.reduce((b, o) => (CLASS_OF[o.tier] > CLASS_OF[b] ? o.tier : b), "common");
 const FACES = ["neutral", "happy", "sparkle", "wink", "suspicious", "worried", "alarmed", "sad", "glitch", "off"];
 // Element badges: frames of dose/badges and dose/badges_small, and the machine's four sockets.
-const BADGE_FRAME = { plasma: 0, cryo: 1, radiation: 2, nanites: 3, gravity: 4 };
-const BADGE_SOCKETS = [["plasma", 75, 222], ["cryo", 99, 222], ["radiation", 124, 222], ["gravity", 149, 222]];
+const BADGE_FRAME = { plasma: 0, cryo: 1, radiation: 2, nanites: 3, gravity: 4, kinetic: 5 };
+const BADGE_SOCKETS = [
+  ["plasma", 75, 222],
+  ["cryo", 99, 222],
+  ["radiation", 124, 222],
+  ["nanites", 149, 222],
+  ["gravity", 174, 222],
+  ["kinetic", 198, 222],
+];
 // The FLUSH button fills the recess left of the four bezel studs; the studs are its refill lights.
+const POD_GREEN = "#33FF66", POD_DEEP = "#0E7A34"; // pods are go-to green (render/palette.js pod)
+const FLUSH_SPRING = { k: 260, damp: 16 }; // the chain's return: stiffness and damping per second (a slight overshoot, then rest)
+const FLUSH_NO = { pod: "Pods are final sale.", spent: "Out of refunds. Out of patience.", early: "Pull the handle first. Then complain." };
 const FLUSH_BTN = { x: 19, y: 305, w: 31, h: 21 }, FLUSH_STUDS = [306, 315, 325, 334], FLUSH_STUD_X = 58;
 
-// opts: { offers: [{ id, tier }], kind, depth, rng, plan?, views, refills, memory, reroll() -> offers, reducedMotion, reduceFx,
+// opts: { offers: [{ id, tier }], kind, depth, rng, plan?, views, refills, memory, reroll() -> offers, reducedMotion, reduceFx, podStack?: { at, of },
 //         audio, audioCtx, buzz, reserve }
 // The element chip on an item's file: four letters, so nanites never reads "NAN".
 export const ELEMENT_TAG = Object.freeze({ plasma: "PLAS", radiation: "RAD", nanites: "NANO", gravity: "GRAV", cryo: "CRYO" });
@@ -118,7 +128,8 @@ export function showDispensary(root, opts, onPick) {
   let lightTier = null, containerTier = plan.startTier, selected = -1, selectedAt = 0, leaving = null, flushing = null;
   let line = "", lineAt = 0, lineDur = 0, face = pod ? "neutral" : "off", faceUntil = 0, afterWink = false, greeted = pod;
   let handle = 0, handleV = 0, locked = false, autoPull = false, lastDetent = 0, drag = null;
-  let cover = 0, coverV = 0, coverOpen = false, cord = 0, refills = refillsMax, flushes = 0;
+  let cover = 0, coverV = 0, coverOpen = false, cord = 0, cordV = 0, refills = refillsMax, flushes = 0, pressAt = -1e9, spentAt = -1e9;
+  const flushReady = () => phase === "choose" && refills > 0 && !flushing;
   let finger = null, down = false, lastInput = start, boops = 0, flapAt = -1e9, pill = { x: 118, v: 0 }, idleSaid = false;
   let blinkUntil = 0, nextBlink = start + 2500, glanceUntil = 0, nextGlance = start + 9000, nextPuff = start + 6000, nextTap = 0;
   let glitchUntil = 0, nextGlitch = start + 1500 + Math.random() * 3000, delightUntil = 0, flareUntil = 0, recoilAt = -1e9, poseName = "rest";
@@ -248,7 +259,7 @@ export function showDispensary(root, opts, onPick) {
   }
   function flush() {
     if (refills <= 0) return;
-    refills--; flushes++; coverOpen = false; selected = -1; cord = 1;
+    refills--; flushes++; coverOpen = false; selected = -1; cord = 1; spentAt = performance.now();
     play("cord", 0); play("tink", 120); play("suck", 150); play("whoosh", 260); buzz(HAPTICS.flush);
     recoilAt = performance.now(); if (!say(flushes >= 3 ? "flush3" : "flush")) setFace("suspicious", 900);
     flushing = { at: performance.now() };
@@ -300,13 +311,15 @@ export function showDispensary(root, opts, onPick) {
     if (inBox(p, 84, 380, 56, 20)) { pill.v = (p.x < pill.x ? 1 : -1) * 0.12; play("tink", 0); return; }
     if ((phase === "await" || phase === "build") && inBox(p, HANDLE.x - 30, HANDLE.top - 10, 60, HANDLE.travel + 70)) { drag = { kind: "handle", y0: p.y - handle * HANDLE.travel / PULL_RATIO, t0: now, moved: false, vy: 0, py: p.y, pt: now }; return; }
     const hasFront = !!getSheet("dose/front");
-    if (hasFront && phase === "choose" && inBox(p, 10, 298, selected >= 0 ? 28 : 52, 98)) { // the open dossier covers the right of the button
-      if (refills > 0) {
+    if (hasFront && phase !== "leaving" && inBox(p, 10, 298, phase === "choose" && selected >= 0 ? 28 : 52, 98)) { // the open dossier covers the right of the button
+      pressAt = now;
+      if (flushReady()) {
         drag = { kind: "cord", y0: p.y, t0: now, moved: false };
         play("detent", 0, 1);
         buzz(HAPTICS.tick);
-      } else {
-        play("servo", 0, 0.05); setFace("worried", 700);
+      } else { // it says why (playtest 2026-11-19: the button looked live and did nothing)
+        play("servo", 0, 0.05); buzz(HAPTICS.tick);
+        speak(refillsMax <= 0 ? FLUSH_NO.pod : refills <= 0 ? FLUSH_NO.spent : FLUSH_NO.early, "worried");
       }
       return;
     }
@@ -430,7 +443,10 @@ export function showDispensary(root, opts, onPick) {
     const det = Math.floor(clamp01(handle) * 5);
     if (det > lastDetent && det < 5) { play("detent", 0, det); buzz(HAPTICS.detent); }
     lastDetent = det;
-    if (drag?.kind !== "cord") cord = Math.max(0, cord - dt / 120);
+    if (drag?.kind !== "cord") { // the chain springs back up and settles (a damped spring, not a linear slide)
+      cordV += (-FLUSH_SPRING.k * cord - FLUSH_SPRING.damp * cordV) * dt / 1000; cord += cordV * dt / 1000;
+      if (Math.abs(cord) < 0.005 && Math.abs(cordV) < 0.05) { cord = 0; cordV = 0; }
+    } else cordV = 0;
     coverV += ((coverOpen ? 1 : 0) - cover) * 0.0008 * dt - coverV * 0.02 * dt; cover += coverV * dt;
     if (flushing && now - flushing.at > 520) finishFlush();
     // DOSE's idle life (§5): one idle action at a time
@@ -536,6 +552,7 @@ export function showDispensary(root, opts, onPick) {
     drawWindow(now, t, frozen, inRelease);
     if (!hasFront) drawArm();
     drawFrontText(now, t);
+    drawPodStack(now);
 
     // 1. Controls on background cabinet wall (HANDLE and GLOVE render BEHIND foreground pedestals):
     drawThumbZone(now);
@@ -1495,6 +1512,24 @@ export function showDispensary(root, opts, onPick) {
     g.restore();
   }
 
+  // The banked pods (playtest 2026-11-19: a second roll opened with no reason shown): a plate over the pipes, "POD 2 OF 3", one capsule
+  // per pod in the stack, the opened ones dark and this one pulsing. Only when more than one is stacked.
+  function drawPodStack(now) {
+    const st = opts.podStack;
+    if (!st || st.of <= 1) return;
+    const n = Math.min(st.of, 6), w = 64 + n * 9, x = Math.round((ART_W - w) / 2), y = 4;
+    RR(x - 1, y - 1, w + 2, 18, 3, INK); RR(x, y, w, 16, 3, PANEL); R(x + 2, y + 1, w - 4, 1, STEEL_HI);
+    T(`POD ${st.at} OF ${st.of}`, x + 6, y + 11.5, 8, CREAM, "left");
+    for (let i = 0; i < n; i++) {
+      const cx = x + 58 + i * 9, cur = i === st.at - 1, done = i < st.at - 1;
+      const pulse = cur && !reducedMotion ? 0.6 + 0.4 * Math.sin(now / 160) : 1;
+      RR(cx, y + 3, 6, 10, 2, INK);
+      g.save(); g.globalAlpha = done ? 0.35 : pulse;
+      RR(cx + 1, y + 4, 4, 8, 1.5, done ? STEEL : POD_GREEN); if (!done) R(cx + 1, y + 7, 4, 1, POD_DEEP);
+      g.restore();
+    }
+  }
+
   // The thumb zone (DX-08): FLUSH with authentic beaded pull chain and brass pull ring; release handle; pill tray.
   function drawThumbZone(now) {
     const hasFront = !!getSheet("dose/front");
@@ -1515,23 +1550,27 @@ export function showDispensary(root, opts, onPick) {
       }
       for (let i = 0; i < refillsMax; i++) RR(x + 8 + i * 17, y + 44, 12, 6, 3, i < refills ? PEACH : STEEL_HI);
     } else {
-      // The FLUSH button in its recess: it sinks while pulled or flushing and goes dark with no refills left
-      const { x: fx, y: fy, w: fw, h: fh } = FLUSH_BTN, firing = !!flushing || cord > 0.05, spent = refillsMax > 0 && refills <= 0, sink = firing ? 1 : 0;
+      // The FLUSH button in its recess. Ready (items out, a refill left): lit, with a slow glow. Not ready: dark, no glow, lamps off.
+      // A press sinks it 2 px with an ease-out and springs it back; the lamp it spends flashes white and goes out.
+      const { x: fx, y: fy, w: fw, h: fh } = FLUSH_BTN, ready = flushReady(), live = refillsMax > 0 && refills > 0;
+      const pk = Math.max(0, 1 - (now - pressAt) / 220), sink = Math.round((drag?.kind === "cord" || flushing ? 2 : 2 * pk * pk) * 2) / 2;
       RR(fx - 1, fy - 1, fw + 2, fh + 3, 2, INK);
-      RR(fx, fy + sink, fw, fh, 2, spent ? "#5A2230" : firing ? "#A81F35" : RED);
-      if (!spent) { R(fx + 2, fy + 1 + sink, fw - 4, 1, PINK); R(fx + 2, fy + fh - 2 + sink, fw - 4, 1, "#7E1830"); }
-      T("FLUSH", fx + fw / 2, fy + 14 + sink, 9, spent ? CREAM_DK : CREAM);
+      if (ready && !reducedMotion) { g.save(); g.globalAlpha = 0.18 + 0.12 * Math.sin(now / 380); RR(fx - 3, fy - 3, fw + 6, fh + 7, 4, PINK); g.restore(); }
+      RR(fx, fy + sink, fw, fh, 2, ready ? (sink > 0.5 ? "#A81F35" : RED) : live ? "#7A1C2E" : "#3E1A24");
+      if (ready) { R(fx + 2, fy + 1 + sink, fw - 4, 1, PINK); R(fx + 2, fy + fh - 2 + sink, fw - 4, 1, "#7E1830"); }
+      T("FLUSH", fx + fw / 2, fy + 14 + sink, 9, ready ? CREAM : CREAM_DK);
       for (let i = 0; i < Math.min(refillsMax, FLUSH_STUDS.length); i++) {
-        const lit = i < refills, y = FLUSH_STUDS[i];
-        R(FLUSH_STUD_X - 1, y - 1, 3, 3, lit ? MINT : INK);
+        const lit = i < refills, y = FLUSH_STUDS[i], spending = i === refills && now - spentAt < 400;
+        R(FLUSH_STUD_X - 1, y - 1, 3, 3, spending ? (Math.floor((now - spentAt) / 80) % 2 ? MINT_HI : INK) : lit ? MINT : INK);
         if (lit) R(FLUSH_STUD_X, y - 1, 1, 1, MINT_HI);
       }
-      // the beaded pull chain and brass ring under the button
-      const chainY = fy + fh + 2, chainH = Math.round(1 + cord * 16);
-      for (let cy = chainY; cy < chainY + chainH; cy += 3) { R(fx + fw / 2 - 1, cy, 3, 2, STEEL_LT); R(fx + fw / 2, cy + 1, 1, 1, STEEL_HI); }
-      const ringX = fx + Math.floor(fw / 2) - 7, ringY = chainY + chainH;
-      RR(ringX, ringY, 15, 8, 3, BRASS);
-      R(ringX + 1, ringY, 13, 1, BRASS_HI);
+      // the beaded pull chain and brass ring under the button: it stretches with the pull, springs back past rest and settles
+      const chainY = fy + fh + 2 + sink, stretch = Math.max(-0.15, cord), chainH = Math.max(1, Math.round(1 + stretch * 16));
+      const sway = reducedMotion ? 0 : Math.round(Math.sin(now / 90) * Math.min(1.5, Math.abs(cordV) * 0.4));
+      for (let cy = chainY; cy < chainY + chainH; cy += 3) { R(fx + fw / 2 - 1 + sway, cy, 3, 2, STEEL_LT); R(fx + fw / 2 + sway, cy + 1, 1, 1, STEEL_HI); }
+      const ringX = fx + Math.floor(fw / 2) - 7 + sway, ringY = chainY + chainH;
+      RR(ringX, ringY, 15, 8, 3, ready ? BRASS : BRASS_DK);
+      R(ringX + 1, ringY, 13, 1, ready ? BRASS_HI : BRASS);
       R(ringX + 1, ringY + 7, 13, 1, BRASS_DK);
       RR(ringX + 3, ringY + 2, 9, 4, 2, INK);
     }

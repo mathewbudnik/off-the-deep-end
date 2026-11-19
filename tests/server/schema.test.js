@@ -53,3 +53,16 @@ test('a route module importing router.js works alongside index.js (no import cyc
   const res = await handle(new Request('https://x.test/fixture/abc'), { DB: d1() });
   assert.deepEqual(await res.json(), { id: 'abc' });
 });
+
+test('CORS: a list of origins; a tunnel wildcard allows one subdomain; anything else gets the first exact origin', async () => {
+  const { corsOrigin } = await import('../../server/src/router.js');
+  const list = 'https://daily-lab.pages.dev,https://*.trycloudflare.com';
+  assert.equal(corsOrigin(list, 'https://tan-derby.trycloudflare.com'), 'https://tan-derby.trycloudflare.com');
+  assert.equal(corsOrigin(list, 'https://daily-lab.pages.dev'), 'https://daily-lab.pages.dev');
+  assert.equal(corsOrigin(list, 'https://evil.com'), 'https://daily-lab.pages.dev');
+  assert.equal(corsOrigin(list, 'https://a.b.trycloudflare.com'), 'https://daily-lab.pages.dev', 'one label only');
+  assert.equal(corsOrigin(list, 'http://x.trycloudflare.com'), 'https://daily-lab.pages.dev', 'https only');
+  assert.equal(corsOrigin(list, 'https://trycloudflare.com.evil.com'), 'https://daily-lab.pages.dev');
+  const res = await handle(new Request('https://x.test/health', { headers: { origin: 'https://q-r.trycloudflare.com' } }), { DB: d1(), ORIGIN: list });
+  assert.equal(res.headers.get('access-control-allow-origin'), 'https://q-r.trycloudflare.com');
+});

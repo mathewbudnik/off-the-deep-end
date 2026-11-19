@@ -12,6 +12,7 @@ import { muzzleOf } from "./hero.js";
 import { font, outlined } from "./type.js";
 import { showPoints, stageColour } from "./chain.js";
 export const WORD_LIFE = 1.2, POINTS_LIFE = 0.8;
+export const PICKUP = Object.freeze({ life: 0.9, rise: 18, ring: 30, hudPop: 0.5 }); // a collected pod's ring, rising tag and HUD pop
 import { ENEMY_TYPES } from "../waves.js";
 import { PROP_DEFS } from "../props.js";
 import { paintProceduralDeck, drawCaustics } from "./procedural_floor.js";
@@ -60,7 +61,7 @@ export function blastSprites(b, getSheet) {
 
 export function createFx(seed) {
   const rng = mulberry(typeof seed === "string" ? hash(seed) : seed >>> 0), r = (a, b) => a + (b - a) * rng();
-  const fx = { seed, rng, t: 0, stepT: 0, bubbleT: 0, tankT: 0, sparkT: r(2, 4), sigT: 0, ripples: [], bubbles: [], bursts: [], goo: [], parts: [], sparks: [], leakParts: [], stains: [], hearts: [], blasts: [], arcs: [], breaks: [], words: [], points: [], shots: [], echoT: new Map(), elementT: new Map() };
+  const fx = { seed, rng, t: 0, stepT: 0, bubbleT: 0, tankT: 0, sparkT: r(2, 4), sigT: 0, ripples: [], bubbles: [], bursts: [], goo: [], parts: [], sparks: [], leakParts: [], stains: [], hearts: [], blasts: [], arcs: [], breaks: [], words: [], points: [], pickups: [], shots: [], echoT: new Map(), elementT: new Map() };
   fx.tiles = Array.from({ length: Math.ceil(W / TILE) * Math.ceil(H / TILE) }, rng);
   fx.pools = Array.from({ length: 5 }, () => ({ x: r(40, W - 40), y: r(60, H - 60), rx: r(20, 40), ry: r(10, 22) }));
   fx.wall = [];
@@ -172,6 +173,14 @@ export function fxEvents(fx, world) {
         push(fx.parts, { x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life: 0.5, r: 2 + fx.rng() * 1.5, colour: PALETTE.world.edge }, CAPS.parts);
       }
       scatter(fx, e.x, e.y, SCATTER.radius, 140);
+    } else if (e.kind === "bank") { // the pod is picked up (playtest 2026-11-19: it "just disappears"): a green ring, sparks, a rising tag, the HUD pod pops
+      push(fx.blasts, { kind: "shock", x: e.x, y: e.y, r: PICKUP.ring, colour: PALETTE.pod.main, age: 0, life: BLAST_LIFE * 1.5 }, CAPS.blasts);
+      for (let i = 0; i < (fx.low ? 4 : 10); i++) {
+        const a = (i / 10) * TAU + fx.rng() * 0.3, sp = 60 + fx.rng() * 50;
+        push(fx.parts, { x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 30, age: 0, life: 0.45, r: 1.5 + fx.rng(), colour: PALETTE.pod.main }, CAPS.parts);
+      }
+      push(fx.pickups, { x: e.x, y: e.y, age: 0 }, 4);
+      fx.bankAt = fx.t;
     }
   }
   if (ev.pod) ev.pod.length = 0;
@@ -315,6 +324,8 @@ export function fxUpdate(fx, dt, world) {
   fx.points = fx.points.filter((p) => p.age < POINTS_LIFE);
   for (const w of fx.words) w.age += dt;
   fx.words = fx.words.filter((w) => w.age < w.life);
+  for (const q of fx.pickups) q.age += dt;
+  fx.pickups = fx.pickups.filter((q) => q.age < PICKUP.life);
   for (const b of fx.blasts) b.age += dt;
   fx.blasts = fx.blasts.filter((b) => b.age < b.life);
   for (const q of fx.shots) { q.age += dt; if (q.vx) { q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 1 - 3 * dt; q.vy *= 1 - 3 * dt; } }
@@ -638,6 +649,15 @@ export function fxDraw(ctx, fx, world, layer, rect) {
       const k = w.age / w.life;
       ctx.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3;
       outlined(ctx, w.word, w.x, w.y - 10 * k, w.tone === "strong" ? PALETTE.done : PALETTE.missed, 9);
+    }
+    for (const q of fx.pickups) { // a collected pod: its capsule pops up off the deck with "POD BANKED", then fades (Isaac's item hold-up, kept short)
+      const k = q.age / PICKUP.life, pop = Math.min(1, q.age / 0.12), rise = PICKUP.rise * (1 - (1 - k) * (1 - k));
+      ctx.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3;
+      const cx = q.x, cy = q.y - 14 - rise, s = 0.6 + 0.4 * pop + 0.15 * Math.sin(pop * Math.PI);
+      ctx.fillStyle = PALETTE.ink; ctx.fillRect(cx - 5 * s, cy - 7 * s, 10 * s, 14 * s);
+      ctx.fillStyle = PALETTE.pod.main; ctx.fillRect(cx - 4 * s, cy - 6 * s, 8 * s, 12 * s);
+      ctx.fillStyle = PALETTE.pod.deep; ctx.fillRect(cx - 4 * s, cy - 2 * s, 8 * s, 1.5 * s); ctx.fillRect(cx - 4 * s, cy + 2 * s, 8 * s, 1.5 * s);
+      outlined(ctx, "POD BANKED", cx, cy - 14 * s, PALETTE.pod.main, 9);
     }
     const a = Math.PI / 2 + Math.sin(fx.t * SIREN.speed) * SIREN.sweep, ex = SIREN.x + Math.cos(a) * SIREN.len, ey = SIREN.y + Math.sin(a) * SIREN.len;
     const gr = ctx.createLinearGradient?.(SIREN.x, SIREN.y, ex, ey), rgb = [1, 3, 5].map((i) => parseInt(PALETTE.siren.slice(i, i + 2), 16)).join();

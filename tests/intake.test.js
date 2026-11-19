@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { inkLength, isSigned, SIGNED_MIN_INK, WAIVER, waiverState, countLine } from "../src/ui/intake.js";
+import { inkLength, isSigned, SIGNED_MIN_INK, WAIVER, waiverState, countLine, printName, NAME_ERRORS } from "../src/ui/intake.js";
 const SCRIBBLE = [[[10, 60], [60, 20], [110, 70], [160, 30]]];
 
 test("ink length sums each stroke's segments", () => {
@@ -143,4 +143,40 @@ test("read-only (how to?) and reduced motion: no animation", async (t) => {
     f.enter.listeners.click();
     if (opts.reduced) assert.equal(done, 1, "no tear: straight in"); else assert.equal(back, 1);
   }
+});
+
+// PRINT NAME (playtest 2026-11-19): the board's name is asked for on the waiver while the game-given one still stands.
+test("a printed name is what the board can store: spaces become underscores, anything else is dropped, 16 at most", () => {
+  assert.equal(printName("Mat Budnik!"), "Mat_Budnik");
+  assert.equal(printName("  ab  "), "__ab__");
+  assert.equal(printName("x".repeat(30)).length, 16);
+});
+
+test("asked for a name, the form needs a valid one before ENTER THE LAB shows", () => {
+  const base = { ticks: [true, true, true], strokes: SCRIBBLE, askName: true };
+  assert.equal(waiverState({ ...base, name: "" }).canEnter, false);
+  assert.equal(waiverState({ ...base, name: "ab" }).canEnter, false, "3 characters at least");
+  assert.equal(waiverState({ ...base, name: "diver_7" }).canEnter, true);
+  assert.equal(waiverState({ ticks: [true, true, true], strokes: SCRIBBLE }).canEnter, true, "not asked: no name needed");
+});
+
+test("the name is filed on ENTER THE LAB: a taken name keeps you on the form with the reason, an unreachable board lets you in", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let done = null, answer = { error: "taken" };
+  const asked = [];
+  const f = await intake(t, { askName: true }, { onName: async (n) => { asked.push(n); return answer; }, onDone: (s, n) => { done = n; } });
+  const input = f.find((e) => e.className === "in-name");
+  f.tickAll(); f.sign();
+  assert.equal(f.enter.style.visibility, "hidden", "no name yet");
+  input.value = "Deep Diver"; input.listeners.input();
+  assert.equal(input.value, "Deep_Diver");
+  assert.equal(f.enter.style.visibility, "visible");
+  await f.enter.listeners.click();
+  assert.deepEqual(asked, ["Deep_Diver"]);
+  assert.ok(f.find((e) => e.className === "in-nerr").textContent.includes(NAME_ERRORS.taken));
+  assert.ok(!f.find((e) => /\bin-form\b/.test(e.className)).classList.contains("in-tear"), "still on the form");
+  answer = { error: "offline" };
+  await f.enter.listeners.click();
+  t.mock.timers.tick(f.TEAR_MS);
+  assert.equal(done, "Deep_Diver", "in, with the name kept for later");
 });

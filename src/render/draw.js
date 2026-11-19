@@ -29,8 +29,9 @@ import { deathPose, drawHero, DEATH_STAMP_AT } from "./hero.js";
 import { DEATH_SECONDS } from "../game.js";
 import { getSheet, drawSprite, drawTinted, SPRITE_K } from "./assets.js";
 import { drawPanels, PANEL_BOTTOM, HEART_WELL } from "./hud-panels.js";
+import { liquidFor, drawLiquidHeart } from "./liquid.js";
 import { frameAt, enemyAnim, bossPhase } from "./anim.js";
-import { fxDraw, deckTier } from "./fx.js";
+import { fxDraw, deckTier, PICKUP } from "./fx.js";
 import { depthFor, drawDepth, drawHeroPool } from "./depth.js";
 import { drawPerimeter } from "./perimeter.js";
 import { viewScale, createCamera, worldToScreen } from "./camera.js";
@@ -126,7 +127,9 @@ export function challengeHudText(world) {
 }
 
 export function drawEffects(ctx, world) {
+  const shownWakes = []; // Slip Wake patches drawn this frame: one is skipped when it sits on top of one already drawn (wakeShown)
   for (const fx of world.effects) {
+    if (fx.kind === "wake" && !wakeShown(shownWakes, fx)) continue;
     if (fx.kind === "aura" || fx.kind === "wake") { drawPassiveZone(ctx, world, fx); continue; }
     if (fx.kind === "clone") {
       const x = fx.x, y = fx.y;
@@ -518,6 +521,15 @@ function zoneFrame(world, c, sh) {
   return Math.floor(st.acc) % sh.frames;
 }
 
+export const WAKE_LOOK = Object.freeze({ fill: 0.1, sprite: 0.45, spriteScale: 0.6, gap: 0.9 }); // Slip Wake: was 0.28 fill, a 0.6-1 sprite at full size, every patch
+// A swim drops a patch every 14 units but each is 34-56 wide, so 4-8 overlap at any spot and stacked into a red carpet (playtest
+// 2026-11-19). Only patches at least gap x radius from every one already drawn this frame are shown: the trail reads as beads along the
+// path. Every patch still hurts (the sim is untouched); this is only which ones are painted.
+export function wakeShown(shown, fx) {
+  const d = fx.radius * WAKE_LOOK.gap;
+  if (shown.some((q) => Math.hypot(q.x - fx.x, q.y - fx.y) < d)) return false;
+  shown.push(fx); return true;
+}
 // Movement items (combat.js tickPassives), code-drawn so each reach on screen is the real one. Aura: a heat ring round the diver with
 // rising shimmer; wake: a fading cold streak where it swam.
 function drawPassiveZone(ctx, world, fx) {
@@ -531,9 +543,11 @@ function drawPassiveZone(ctx, world, fx) {
     ctx.restore();
     return;
   }
+  // A swim drops a patch every few units and they overlap many deep, so each is drawn faint (playtest 2026-11-19: the wake covered the
+  // screen in red). The stack still reads as a trail; the reach is unchanged.
   const k = Math.max(0, fx.life / (fx.maxLife || 1)), ws = getSheet("fx/fx_slip_wake") || getSheet("fx/slip_wake");
   ctx.save();
-  ctx.globalAlpha = 0.28 * k;
+  ctx.globalAlpha = WAKE_LOOK.fill * k;
   ctx.fillStyle = fx.colour;
   circle(ctx, fx.x, fx.y, fx.radius * (0.7 + 0.3 * k));
   ctx.fill();
@@ -541,9 +555,9 @@ function drawPassiveZone(ctx, world, fx) {
   if (ws) { // art hook fx/slip_wake: its frames run once over the patch's life, bright to broken
     const wakeName = getSheet("fx/fx_slip_wake") ? "fx/fx_slip_wake" : "fx/slip_wake";
     const f = Math.min(ws.frames - 1, Math.floor((1 - k) * ws.frames));
-    if (drawSprite(ctx, wakeName, f, fx.x, fx.y, { scale: (fx.radius * 2) / (ws.frameW * SPRITE_K), alpha: 0.6 + 0.4 * k })) { ctx.globalAlpha = 1; return; }
+    if (drawSprite(ctx, wakeName, f, fx.x, fx.y, { scale: (fx.radius * 2 * WAKE_LOOK.spriteScale) / (ws.frameW * SPRITE_K), alpha: WAKE_LOOK.sprite * k })) { ctx.globalAlpha = 1; return; }
   }
-  ctx.globalAlpha = 0.45 * k; ctx.fillStyle = fx.colour; circle(ctx, fx.x, fx.y, fx.radius * (0.6 + 0.4 * k)); ctx.fill();
+  ctx.globalAlpha = WAKE_LOOK.sprite * k; ctx.fillStyle = fx.colour; circle(ctx, fx.x, fx.y, fx.radius * (0.6 + 0.4 * k)); ctx.fill();
   ctx.globalAlpha = 1;
 }
 
@@ -2840,6 +2854,15 @@ export function heartsRow(world) {
   return { x: (left + right) / 2, y: HEARTS_MID, w: right - left };
 }
 
+// Where the hearts row ends (vials, the "4/5" count, pact pips), so the left panel hugs it.
+function heartsRowEnd(ctx, world) {
+  const p = world.player, n = heartSlots(p.hp, p.maxHp).length, pips = pactPipsWidth(world);
+  if (pips) return heartsEnd(n) + 24 + pips;
+  if (p.maxHp >= 100) return heartsEnd(n);
+  ctx.save(); ctx.font = font(10); const w = ctx.measureText?.(`${Math.max(0, p.hp)}/${p.maxHp}`)?.width ?? 18; ctx.restore();
+  return heartsEnd(n) + 2 + w;
+}
+
 // The pixel heart with an ink outline; (x, y) is its top-left in HUD units.
 function drawHeart(ctx, x, y, cell, colour, shine, alpha = 1) {
   ctx.globalAlpha = alpha;
@@ -2866,23 +2889,14 @@ export function pactPipsAt(ctx, world, x0, y) {
   }
 }
 
-// A heart vial from the HUD kit (ui/hud/heart_pneumatic_full / _empty), centred on (cx, cy), h units tall. false when not loaded.
-function drawHeartVial(ctx, full, cx, cy, h) {
-  const s = getSheet(full ? "ui/hud/heart_pneumatic_full" : "ui/hud/heart_pneumatic_empty");
-  if (!s) return false;
-  const w = h * s.frameW / s.frameH;
-  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(s.img, 0, 0, s.frameW, s.frameH, cx - w / 2, cy - h / 2, w, h);
-  ctx.restore();
-  return true;
-}
-
 // The hearts row in its well, the last one beating, then the count ("4/5"); then any cracked hearts still flying off their lost slots.
 function drawHearts(ctx, world, fx) {
   const p = world.player, slots = heartSlots(p.hp, p.maxHp), n = slots.length, cell = heartCell(n), step = heartStep(n);
+  const liquid = liquidFor(world, slots);
   slots.forEach((s, i) => {
     const beat = p.hp === 1 && i === 0 ? 1 + BEAT_GROW * Math.max(0, Math.sin(world.t * Math.PI * 2 * BEAT_HZ)) : 1;
-    if (drawHeartVial(ctx, s === "full", HEARTS_X + i * step + 3.5 * cell, HEARTS_MID, Math.min(HEART_WELL.h - 2, step / 0.66) * beat)) return; // vials never overlap
+    // live liquid in the vial (liquid.js): drains when lost, refills when healed, sloshes with the diver; vials never overlap
+    if (drawLiquidHeart(ctx, HEARTS_X + i * step + 3.5 * cell, HEARTS_MID, Math.min(HEART_WELL.h - 2, step / 0.66) * beat, liquid.levels[i], liquid.tilt, world.t ?? 0, i * 0.9)) return;
     const size = 7 * cell * beat; // grows around the heart's centre
     drawHeart(ctx, HEARTS_X + i * step - (size - 7 * cell) / 2, heartsTop(n) - (size - 6 * cell) / 2, cell * beat, s === "full" ? PALETTE.heart.full : PALETTE.heart.empty, s === "full");
   });
@@ -3138,12 +3152,18 @@ function drawShockwave(ctx, world) {
 const bossGhostState = new WeakMap();
 
 // Picks banked this floor (viral loop V6): a pod capsule clipped on, and how many, after the level. They open at the floor's end.
-function drawBanked(ctx, x, n) {
+// A pickup (fx.bankAt) pops it: a quick swell and a glow, so the eye follows the pod from the deck to the HUD.
+function drawBanked(ctx, x, n, fx) {
+  const since = fx?.bankAt != null ? fx.t - fx.bankAt : Infinity, k = since < PICKUP.hudPop ? 1 - since / PICKUP.hudPop : 0;
+  ctx.save(); ctx.translate(x + 4, LEVEL_MID); ctx.scale(1 + 0.6 * k * k, 1 + 0.6 * k * k); ctx.translate(-(x + 4), -LEVEL_MID);
+  if (k > 0) { ctx.shadowColor = PALETTE.pod.main; ctx.shadowBlur = 10 * k; }
   const y = LEVEL_MID - 6;
   ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - 1, y - 1, 10, 14);
-  ctx.fillStyle = PALETTE.hero.hi; ctx.fillRect(x, y, 8, 12);
-  ctx.fillStyle = PALETTE.ink; ctx.fillRect(x + 1, y + 4, 6, 1); ctx.fillRect(x + 1, y + 7, 6, 1); // the pod's bands
-  outlined(ctx, `x${n}`, x + 12, LEVEL_MID, PALETTE.hero.hi, 12);
+  ctx.fillStyle = PALETTE.pod.main; ctx.fillRect(x, y, 8, 12);
+  ctx.fillStyle = PALETTE.pod.deep; ctx.fillRect(x + 1, y + 4, 6, 1); ctx.fillRect(x + 1, y + 7, 6, 1); // the pod's bands
+  ctx.shadowBlur = 0;
+  outlined(ctx, `x${n}`, x + 12, LEVEL_MID, PALETTE.pod.main, 12);
+  ctx.restore();
 }
 
 const HUD_ART = 1 / SPRITE_K; // HUD art is drawn 1 art px per HUD unit (drawSprite's default is the arena's SPRITE_K)
@@ -3157,12 +3177,12 @@ function hudClock(world) {
 }
 
 function drawHud(ctx, world, fx) {
-  drawPanels(ctx, world, hudClock(world), fx); // fx.chain (main.js's last stage change) pops the chain plaque
+  drawPanels(ctx, world, hudClock(world), fx, heartsRowEnd(ctx, world)); // fx.chain (main.js's last stage change) pops the chain plaque
   drawHearts(ctx, world, fx);
   ctx.textAlign = "left"; ctx.textBaseline = "middle"; // only while they matter: a level's gain and banked picks, under the panels
   const pop = levelPop(world, fx?.t ?? world.t);
   if (pop) { ctx.globalAlpha = 1 - pop.k; outlined(ctx, pop.text, HEARTS_X, LEVEL_MID - 6 * pop.k, PALETTE.hero.hi, 12); ctx.globalAlpha = 1; }
-  if (world.banked?.length) drawBanked(ctx, HEARTS_X, world.banked.length);
+  if (world.banked?.length) drawBanked(ctx, HEARTS_X, world.banked.length, fx);
   ctx.textBaseline = "top";
   drawChallengeHud(ctx, world);
   if (!world.intro) drawBossStrip(ctx, world);

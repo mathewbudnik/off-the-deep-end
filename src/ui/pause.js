@@ -2,7 +2,7 @@
 // the build with each item's real numbers (Vampire Survivors' and Brotato's pause screens), and LEAVE only outside the ranked daily.
 //   showPause(root, { title, items, extras? }, { onResume, onLeave? }) -> { destroy }   items: pause.js buildModel rows
 //   showCount(root) -> { set(n | null), destroy }   the 3-2-1 over the arena
-//   pauseButton(onPause) -> button element (the steel key sprite, no glyph)
+//   pauseButton(onPause) -> button element (invisible; the HUD draws the key under it)
 import { ensureLabType, INK } from "./lab-type.css.js";
 import { iconEl } from "./lab.js";
 
@@ -31,8 +31,7 @@ const CSS = `
 .ps-count span{animation:ps-tick 1s ease-out both}
 @keyframes ps-tick{0%{transform:scale(1.6);opacity:0}15%{transform:scale(1);opacity:1}80%{opacity:1}100%{opacity:.2}}
 .dl-pause-btn{position:absolute;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:999;width:44px;height:44px;padding:0;border:0;
-  background:url(assets/ui/hud/pause_up.png) 0 0/44px 44px no-repeat;image-rendering:pixelated;cursor:pointer} /* Gemini's riveted steel key (2026-11-12) */
-.dl-pause-btn:active{background-image:url(assets/ui/hud/pause_down.png)}
+  background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent} /* invisible: the HUD draws the key (hud-panels.js PAUSE_KEY), main.js lays this over it and the corner around it (PAUSE_HIT) */
 @media (prefers-reduced-motion: reduce){.ps-wrap,.ps-sheet,.ps-count span{animation:none}}`;
 let styled = false;
 function ensureCss() { if (styled) return; styled = true; ensureLabType(); const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }

@@ -4,6 +4,7 @@
 // ?dev (local only) opens the dev kit (dev.js) on in-memory storage, so the real attempt is never touched; ?key= also applies.
 // ?practice=YYYY-MM-DD (a pre-launch key, practice.js) is an unranked practice dive on in-memory storage: no history, streak, discoveries or share.
 import { boardDayKey } from "./clock.js";
+import { noteError, readErrors } from "./crashlog.js";
 import { diveNumber } from "./daily.js";
 import { BOARD_URL } from "./board-config.js";
 import { createBoardClient } from "./board.js";
@@ -17,6 +18,7 @@ import { createCallouts, screenBeat, screenCut } from "./ui/callouts.js";
 import { FINAL_TIER } from "./waves.js";
 import { createInput } from "./input.js";
 import { computeView, draw, drawStick, entranceCam, heartsRow, setVariantShown } from "./render/draw.js";
+import { PAUSE_HIT } from "./render/hud-panels.js";
 import { NumberPool, showNumber } from "./render/numbers.js";
 import { chainFeel } from "./render/chain.js";
 import { createPerf, perfFrame, perfStats } from "./render/perf.js";
@@ -77,6 +79,19 @@ import { freezeForFrame, shakeFor, critShakeFor, shakeOffset, podFeel, shotKickF
 import { createMusic, musicTrack, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playRushCut, playLayerBreak, playChainUp, playChainBreak, playPodWarn, playPodLand, playGrateThud, playGrateBurst, playShoot, playPropBreak, playWord, soundCues, playCue, playUi } from "./audio.js";
 
 const params = new URLSearchParams(location.search);
+let errStore = null;
+try { errStore = window.localStorage; } catch { errStore = null; }
+function reportError(e, where) { console.error(where, e); noteError(errStore, e, where); }
+globalThis.addEventListener?.("error", (e) => noteError(errStore, e.error ?? e.message, "window"));
+globalThis.addEventListener?.("unhandledrejection", (e) => noteError(errStore, e.reason, "promise"));
+if (params.has("errors")) { // ?errors: read this device's kept errors (playtest debugging)
+  const box = document.createElement("pre");
+  box.style.cssText = "position:fixed;inset:8px;z-index:9999;overflow:auto;margin:0;padding:10px;background:#07060Fee;color:#F4F1E8;font:11px/1.4 monospace;white-space:pre-wrap";
+  const list = readErrors(errStore);
+  box.textContent = list.length ? list.map((x) => `${x.where} x${x.n}  ${new Date(x.last).toISOString()}\n${x.msg}\n${x.stack}`).join("\n\n") : "No errors kept on this device.";
+  box.onclick = () => box.remove();
+  if (document.body) document.body.append(box); else globalThis.addEventListener?.("DOMContentLoaded", () => document.body.append(box));
+}
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 const sim = local && params.has("sim"); // dev hooks (day override, __game) only on a local server
 const dev = local && params.has("dev");
@@ -343,13 +358,20 @@ function resize() {
   cv.width = Math.round(w * dpr);
   cv.height = Math.round(h * dpr);
   view = computeView(cv.width, cv.height, topInset * dpr);
+  placePauseBtn();
   if (game.world) frame(0);
+}
+// The pause button covers the key the HUD draws and the panel corner around it (hud-panels.js PAUSE_HIT), in CSS pixels inside the canvas's parent.
+function placePauseBtn() {
+  const { scale: hs, ox, oy } = view.hud, k = PAUSE_HIT;
+  Object.assign(pauseBtn.style, { top: `${cv.offsetTop + (oy + k.y * hs) / dpr}px`, left: `${cv.offsetLeft + (ox + k.x * hs) / dpr}px`, right: "auto",
+    width: `${k.w * hs / dpr}px`, height: `${k.h * hs / dpr}px` });
 }
 window.addEventListener("resize", resize);
 
 // ---- screens: shown whenever the game state (or the lab view in front of it) changes ----
 // labView: "intake" | "howto" | "home" | "report" | "stats" | "archive" | "board" | null. A first launch opens the intake form before home. Home sits in front of the briefing before the dive and of the locked state after it.
-let shown = null, screen = null, toReport = false;
+let shown = null, screen = null, toReport = false, podStackOf = 0; // podStackOf: the banked pods in the stack now opening
 let archiveTab = "reactions";
 let labView = practice || tutorial || watch ? null : !onboarded() ? (game.state === "briefing" ? null : game.state === "locked" ? "intake" : null) : game.state === "briefing" || game.state === "locked" ? "home" : null;
 const goHome = () => { labView = onboarded() ? "home" : "intake"; sync(); }; // after a first dive, the lab's door is the intake form
@@ -372,6 +394,7 @@ function sync() {
   }
   const prevShown = shown;
   shown = want;
+  if (want !== "pick") podStackOf = 0; // a new stack starts at the next floor's end
   screen?.destroy();
   screen = null;
   readInput.enabled = shown === "fight" || shown === "endless";
@@ -379,8 +402,11 @@ function sync() {
   if (!readInput.enabled) hints.clear(); // a fight hint never lingers into a menu or the result
   if (shown === "intake" || shown === "howto") {
     const p = lab.getProfile();
-    screen = showIntake(ui, { date: intakeDate(), count: null, signature: shown === "howto" ? p.signature : null, readOnly: shown === "howto", reduced: reducedMotion() }, {
+    const acct = client?.account();
+    screen = showIntake(ui, { date: intakeDate(), count: null, signature: shown === "howto" ? p.signature : null, readOnly: shown === "howto", reduced: reducedMotion(),
+      askName: shown === "intake" && (!acct || !!acct.given), name: p.pendingName ?? "" }, {
       onTick: () => playUi("tick"), // the living intake (polish P7)
+      onName: fileName,
       onDone: (strokes) => { lab.saveProfile({ ...lab.getProfile(), onboarded: true, coached: true, signature: strokes }); labView = "home"; sync(); },
       onBack: () => { labView = "home"; sync(); },
     });
@@ -465,8 +491,11 @@ function sync() {
     const { audio: dAudio, audioCtx: dCtx } = getDispensaryAudio();
     const views = getDispensaryViews();
     const rng = mulberry(hash(key + "|pod" + (game.world?.tier ?? 1) + "#" + (game.world?.picks?.length ?? 0)));
+    const left = 1 + (game.world?.banked?.length ?? 0); // banked pods open one after another at a floor's end: show where in the stack this is
+    podStackOf = Math.max(podStackOf, left);
     screen = showDispensary(ui, {
       offers: game.world?.pendingPick?.offers ?? [],
+      podStack: { at: podStackOf - left + 1, of: podStackOf },
       kind: "pod",
       depth: game.world?.tier ?? 1,
       rng,
@@ -484,6 +513,7 @@ function sync() {
       game.takePick(id);
       flashHero();
       playCue("pick");
+      shown = null; // the next banked pick is "pick" too: without this, sync sees no change and no dispenser opens (the depth 2-3 freeze, 2026-11-19)
       sync();
     });
   } else if (shown === "reward") {
@@ -624,17 +654,38 @@ async function diveAsked(go) {
   else if (t?.runId) { rankedRunId = t.runId; saveRunId(backend, key, t.runId); trackRankedRun({ game, rec, client, runId: t.runId }); }
   go();
 }
+// The waiver's PRINT NAME (playtest 2026-11-19). A guest with a given name renames it; one with no account yet claims it outright. When the
+// board can't take it now (offline, or a board server without renames), the name waits on the device as pendingName and is filed later:
+// at the next launch (retryPendingName) or the next dive (giveName tries it first). No board (local dev): it is only kept on the device.
+const NAME_FINAL = new Set(["taken", "invalid", "named"]);
+async function fileName(name) {
+  const keep = () => { lab.saveProfile({ ...lab.getProfile(), pendingName: name }); return { ok: true, later: true }; };
+  if (!client) return keep();
+  const acct = client.account();
+  if (acct && !acct.given) return { ok: true };
+  const r = acct ? await client.rename(name) : await client.claim(name);
+  if (r?.ok) { const p = lab.getProfile(); delete p.pendingName; lab.saveProfile(p); if (!acct) joinPendingLab(); return r; }
+  return NAME_FINAL.has(r?.error) ? r : keep();
+}
+async function retryPendingName() {
+  const want = lab.getProfile().pendingName, acct = client?.account();
+  if (!want || !acct?.given) return;
+  const r = await client.rename(want);
+  if (r?.ok || NAME_FINAL.has(r?.error)) { const p = lab.getProfile(); delete p.pendingName; lab.saveProfile(p); }
+}
+retryPendingName();
 // A guest dives under a given name (viral loop V1): Subject_1234, or with a short tail when that is taken. At most GIVE_NAME_MS, then the
 // run plays unranked. The result's "pick your name" swaps it for a chosen one, once (client.rename).
 const GIVE_NAME_MS = 3000;
 async function giveName() {
   const deadline = Date.now() + GIVE_NAME_MS;
-  for (const name of givenNames(lab.getProfile().subject)) {
+  const want = lab.getProfile().pendingName; // a name printed on the waiver while the board was out of reach goes first, as chosen
+  for (const [name, given] of [...(want ? [[want, false]] : []), ...givenNames(lab.getProfile().subject).map((n) => [n, true])]) {
     const left = deadline - Date.now();
     if (left <= 0) return;
-    const r = await Promise.race([client.claim(name, { given: true }), new Promise((res) => setTimeout(() => res({ error: "slow" }), left))]);
-    if (r?.ok) return joinPendingLab();
-    if (r?.error !== "taken") return;
+    const r = await Promise.race([client.claim(name, given ? { given: true } : {}), new Promise((res) => setTimeout(() => res({ error: "slow" }), left))]);
+    if (r?.ok) { if (!given) { const p = lab.getProfile(); delete p.pendingName; lab.saveProfile(p); } return joinPendingLab(); }
+    if (r?.error !== "taken" && r?.error !== "invalid") return;
   }
 }
 // Friend labs (viral loop V5): an invite link (?lab=CODE) is kept until there is an account to join with (a guest gets one at its first
@@ -814,7 +865,7 @@ function frame(dt) {
     if (pf.freeze) freeze = { ...freeze, until: Math.max(freeze.until, now + pf.freeze) };
     const left = shake ? shake.amp * Math.max(0, 1 - (now - shake.at) / shake.dur) : 0;
     if (pf.shake && pf.shake.amp > left) shake = { ...pf.shake, at: now };
-    for (const e of w.events.pod) (e.kind === "warn" ? playPodWarn : e.kind === "breach" ? playBoom : playPodLand)();
+    for (const e of w.events.pod) { if (e.kind === "bank") { playCue("pick"); doseBuzz([10, 30, 10]); } else (e.kind === "warn" ? playPodWarn : e.kind === "breach" ? playBoom : playPodLand)(); } // a pickup chimes, not thumps
   }
   if (w.events.grate?.length) { // a spawn grate's thud as it strains, then the cover tearing off and a small shake (C-04)
     const gf = podFeel(w.events.grate), left = shake ? shake.amp * Math.max(0, 1 - (now - shake.at) / shake.dur) : 0;
@@ -855,10 +906,15 @@ function frame(dt) {
   const off = raw && k > 0 ? { x: raw.x * k, y: raw.y * k } : null; // the shake setting scales every shake; the rng is drawn either way
   if (shake && !raw) shake = null;
   updateCamera(cam, w, dt, view);
-  draw(ctx, w, view, pool, fx, off, entranceCam(cam, w, view)); // the boss's entrance pans to it and back
-  if (tut) placeNote(w);
-  if (dpr) drawStick(ctx, readInput.stick, readInput.stickRadius, dpr);
-  if (meter) drawMeter();
+  try { // a drawing error must never stop the run: the screens after it (sync) still open, and the error is kept (crashlog.js)
+    draw(ctx, w, view, pool, fx, off, entranceCam(cam, w, view)); // the boss's entrance pans to it and back
+    if (tut) placeNote(w);
+    if (dpr) drawStick(ctx, readInput.stick, readInput.stickRadius, dpr);
+    if (meter) drawMeter();
+  } catch (e) {
+    reportError(e, `draw ${game.state} t${w.tier}`);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+  }
   sync();
 }
 
@@ -879,13 +935,15 @@ function startLoop() {
   looping = true;
   last = performance.now();
   const tick = (now) => {
+    requestAnimationFrame(tick); // first, so an error below can never stop the loop (playtest 2026-11-19: the game froze at depth 3-4)
+    try {
     if (perfFrame(perf, now - last) && !reduceFx) { reduceFx = true; applySettings(); } // a struggling machine sheds effects (this session only)
     const dt = pauseTick(now) ? Math.min(0.05, (now - last) / 1000) : 0;
     if (watching) watchTick(dt);
     frame(dt);
     watching?.clip?.rec.frame(); // the clip copies the frame just drawn (V4)
+    } catch (e) { reportError(e, `frame ${game.state}`); }
     last = now;
-    requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
 }

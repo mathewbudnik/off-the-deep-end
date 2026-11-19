@@ -25,9 +25,26 @@ function match(pattern, path) {
   return params;
 }
 
-function withCors(res, env) {
+// env.ORIGIN is a comma list of allowed origins; an entry like https://*.trycloudflare.com allows any one subdomain there (the playtest
+// tunnel's address changes each restart, 2026-11-19). A listed origin is echoed back; any other request gets the first exact entry, so a
+// browser on an unlisted site is still refused. Never *.
+export function corsOrigin(allowed, origin) {
+  const list = String(allowed || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const ok = (e) => {
+    if (!origin) return false;
+    if (!e.includes('*.')) return e === origin;
+    const [scheme, host] = e.split('://*.');
+    const m = /^([a-z]+):\/\/([a-z0-9-]+)\.(.+)$/i.exec(origin);
+    return !!m && m[1] === scheme && m[3] === host;
+  };
+  if (list.some(ok)) return origin;
+  return list.find((e) => !e.includes('*')) ?? null;
+}
+
+function withCors(res, env, request) {
   const h = new Headers(res.headers);
-  if (env.ORIGIN) h.set('access-control-allow-origin', env.ORIGIN);
+  const allow = corsOrigin(env.ORIGIN, request?.headers?.get('origin'));
+  if (allow) h.set('access-control-allow-origin', allow);
   h.set('access-control-allow-methods', 'GET, POST, OPTIONS');
   h.set('access-control-allow-headers', 'authorization, content-type');
   h.set('vary', 'Origin');
@@ -37,7 +54,7 @@ function withCors(res, env) {
 route('GET', '/health', () => ({ ok: true }));
 
 export async function handle(request, env, now = new Date()) {
-  if (request.method === 'OPTIONS') return withCors(new Response(null, { status: 204 }), env);
+  if (request.method === 'OPTIONS') return withCors(new Response(null, { status: 204 }), env, request);
   const url = new URL(request.url);
   let res = json({ error: 'not_found' }, 404);
   for (const [method, pattern, handler] of routes) {
@@ -53,5 +70,5 @@ export async function handle(request, env, now = new Date()) {
     }
     break;
   }
-  return withCors(res, env);
+  return withCors(res, env, request);
 }
