@@ -306,7 +306,7 @@ function tokens(a) {
   if (a.kind === "shield") return ["A bubble blocks one hit of any size, then regrows after ", num((lvl) => SHIELD_REGROW[lvl - 1], "s")];
   if (a.kind === "lastStand") return ["Survive a killing blow: ", num(() => a.frenzy.dur, "s"), " unhurt, +",
     num(() => Math.round(a.frenzy.mods.damagePct * 100), "% damage"), ", +", num(() => Math.round(a.frenzy.mods.fireRatePct * 100), "% fire rate"),
-    `, +1 heart every ${a.frenzy.regenEvery}s. `, num((lvl) => lvl, plural("save", "saves")), " per run, ", ...statTokens(a.stats)];
+    `, +1 heart every ${a.frenzy.regenEvery}s. Ready again `, num((lvl) => a.frenzy.cooldown[lvl - 1], "s"), " after, ", ...statTokens(a.stats)];
   if (a.kind === "scaling") return [...statTokens(a.mods), ` per ${PER_UNIT[a.per][0]} (up to ${a.cap} ${PER_UNIT[a.per][1]})`];
   const hooks = [...a.hooks.flatMap((h, i) => [i ? ", " : "", ...HOOK_FORMAT[h.effect](h)]),
     ...(a.dashCdLevels ? [{ v: (lvl) => round1(a.dashCdLevels[lvl - 1] * 100), unit: "% dash cooldown", prefix: ", -", hideAt: 0 }] : [])]; // item pass I2

@@ -89,7 +89,7 @@ test("cardLine: every item shows the numbers it really uses, current→next whil
   assert.equal(cardLine("beefcake-gland", 0), "A bubble blocks one hit of any size, then regrows after 7s");
   assert.equal(cardLine("beefcake-gland", 1), "Lv1→Lv2: A bubble blocks one hit of any size, then regrows after 7→5s");
   // Playtest 2026-11-10: "it doesn't tell you what's going on". The rule leads with what happens and names every frenzy number.
-  assert.equal(cardLine("immortal-meat-pact", 0), "Survive a killing blow: 8s unhurt, +400% damage, +100% fire rate, +1 heart every 1.5s. 1 save per run, +3 hearts");
+  assert.equal(cardLine("immortal-meat-pact", 0), "Survive a killing blow: 8s unhurt, +400% damage, +100% fire rate, +1 heart every 1.5s. Ready again 45s after, +3 hearts");
   assert.equal(cardLine("overcharged-spleen", 0), "+30% damage, +10% fire rate");
   assert.equal(cardLine("fizzy-legs", 0), "-15% dash cooldown"); // dash split 2026-11-12: held dashes moved to Bubble Bladder
   assert.equal(cardLine("fizzy-legs", 2), "Lv2→Lv3: -30→45% dash cooldown");

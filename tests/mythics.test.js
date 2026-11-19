@@ -78,17 +78,27 @@ test("pact: a killing blow starts Fight For Your Life at 1 heart, unhurt, with b
   assert.equal(w.stats.damage, base, "the frenzy damage ends with it");
 });
 
-test("pact: saves run out (one per level), then a killing blow kills", () => {
-  const w = quiet(new Map([["immortal-meat-pact", 2]]));
+test("pact: the save recharges 45 / 30 / 20 s after it fires; a killing blow before then kills", () => {
   const fr = getAugment("immortal-meat-pact").frenzy;
-  for (let save = 0; save < 3; save++) {
+  assert.deepEqual(fr.cooldown, [45, 30, 20]);
+  const blow = (w) => {
     w.player.hp = 1; w.iframes = 0; w.frenzyT = 0;
     w.enemies = [Object.assign(spawnEnemy(w, "swarmer", 1, 1), { x: w.player.x, y: w.player.y })];
     update(w, DT, idle);
-    if (save < 2) assert.equal(w.state, "fight", `save ${save + 1}`);
-    else assert.equal(w.state, "dead", "no saves left");
+  };
+  for (const [lvl, cd] of [[1, 45], [2, 30], [3, 20]]) {
+    const w = quiet(new Map([["immortal-meat-pact", lvl]]));
+    blow(w);
+    assert.equal(w.state, "fight", `L${lvl}: the first blow is saved`);
+    assert.equal(pactLeft(w), 0);
+    assert.ok(Math.abs(w.pactReadyAt - (w.t - DT + cd)) < 2 * DT, `L${lvl}: ready ${cd}s after it fired`);
+    const early = quiet(new Map([["immortal-meat-pact", lvl]]));
+    blow(early); early.t = early.pactReadyAt - 1; blow(early);
+    assert.equal(early.state, "dead", `L${lvl}: still recharging, so the blow kills`);
+    w.t = w.pactReadyAt; assert.equal(pactLeft(w), 1);
+    blow(w);
+    assert.equal(w.state, "fight", `L${lvl}: recharged, saved again`);
   }
-  assert.equal(pactLeft(w), 0);
   assert.ok(fr.dur <= 8, "a short window, never permanent");
 });
 

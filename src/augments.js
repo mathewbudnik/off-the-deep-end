@@ -186,10 +186,11 @@ export const AUGMENTS = [
   { ...dash("bloodrush", "Bloodrush", "mythic", "BR", "Dash kills refresh your dash", { effect: "bloodrush", dmgMult: 6, chain: 6, snap: 170,
     levels: [{ dmgMult: 6, chain: 6 }, { dmgMult: 10, chain: 9 }, { dmgMult: 15, chain: 12 }] }), dashCdLevels: DASH_CD_LEVELS },
   // Fight For Your Life (Borderlands; Mathew 2026-11-07): a save card. world.js turns a killing blow into frenzy.dur s at 1 heart, unhurt,
-  // with frenzy.mods and +1 heart every frenzy.regenEvery s. One save per run per level. regenEvery 1 -> 2 (item pass I2b): it refilled
-  // the whole bar and measured 8.14 mean tier, far above every other card (next 6.6).
+  // with frenzy.mods and +1 heart every frenzy.regenEvery s. regenEvery 1 -> 2 (item pass I2b): it refilled the whole bar and measured
+  // 8.14 mean tier, far above every other card (next 6.6). The save recharges frenzy.cooldown[level - 1] s after it fires (Mathew 2026-11-09;
+  // it was one save per run per level).
   A("immortal-meat-pact", "Immortal Meat Pact", "mythic", "🧬", "A killing blow starts Fight For Your Life", "lastStand",
-    { stats: { maxHp: 3 }, frenzy: { dur: 8, regenEvery: 1.5, mods: { damagePct: 4, fireRatePct: 1 } } }),
+    { stats: { maxHp: 3 }, frenzy: { dur: 8, regenEvery: 1.5, cooldown: [45, 30, 20], mods: { damagePct: 4, fireRatePct: 1 } } }),
 ];
 
 // Retired by slice R1: each folded into the card that now grows through its numbers (null: retired outright, as split shots go

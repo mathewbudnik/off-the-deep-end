@@ -162,7 +162,7 @@ export function createWorld(day, owned, rng) {
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
     enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [], grate: [], mythic: [] },
-    vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, eventsWon: 0, heartsLost: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, frenzyT: 0, frenzyRegen: 0, pactUsed: 0, droneT: 0, droneStep: 0, broodKills: 0, droneShield: false, droneBoosts: {}, droneLastBoon: null, challenge: null, challenges: challengeSchedule(day.seedKey),
+    vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, eventsWon: 0, heartsLost: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, frenzyT: 0, frenzyRegen: 0, pactUsed: 0, pactReadyAt: 0, droneT: 0, droneStep: 0, broodKills: 0, droneShield: false, droneBoosts: {}, droneLastBoon: null, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null, banked: [],
     nextId: 1, spawnAcc: 0, lungerAcc: 0, specialAcc: 0, fireT: 0, burstN: 0, shotN: 0, lastShotT: -Infinity, dashT: 0, dashLeft: 0, iframes: 0, prevDash: false, facing: [0, -1], moveFacing: [0, -1], bossSpawned: false,
   };
@@ -657,13 +657,16 @@ export function healPlayer(world, hearts) {
   return n;
 }
 
-// Immortal Meat Pact: one save per level per run. A killing blow leaves 1 heart and starts Fight For Your Life (frenzy.dur s unhurt,
-// the frenzy mods in buildStats, +1 heart every regenEvery s). Saves never refill, so endless still ends.
+// Immortal Meat Pact: a killing blow leaves 1 heart and starts Fight For Your Life (frenzy.dur s unhurt, the frenzy mods in buildStats,
+// +1 heart every regenEvery s). The save recharges frenzy.cooldown[level - 1] s after it fires (45 / 30 / 20; Mathew 2026-11-09).
+// world.pactReadyAt: the world.t it is ready again (0: ready). pactUsed still counts the saves, for the run's record.
 export const PACT_ID = "immortal-meat-pact";
-export const pactLeft = (world) => (world.owned.get(PACT_ID) ?? 0) - (world.pactUsed ?? 0);
+export const pactCooldown = (world) => { const lvl = world.owned.get(PACT_ID) ?? 0; return lvl ? getAugment(PACT_ID).frenzy.cooldown[Math.min(3, lvl) - 1] : 0; };
+export const pactLeft = (world) => (world.owned.has(PACT_ID) && world.t >= (world.pactReadyAt ?? 0) ? 1 : 0);
 function startFrenzy(world) {
   const fr = getAugment(PACT_ID).frenzy;
   world.pactUsed = (world.pactUsed ?? 0) + 1;
+  world.pactReadyAt = world.t + pactCooldown(world);
   world.player.hp = 1;
   world.frenzyT = fr.dur; world.frenzyRegen = 0;
   world.iframes = Math.max(world.iframes, fr.dur);
