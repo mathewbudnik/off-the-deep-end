@@ -1,7 +1,7 @@
 // The corner-panel HUD (visual overhaul V4): what each panel shows comes from real game data.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { PANEL_L, PANEL_R, PANEL_R_BOTTOM, PANEL_BOTTOM, HEART_WELL, PAUSE_KEY, PAUSE_HIT, elementGauges, GAUGE_ORDER, xpFrac, xpFlow, XP_FLOW, depthFuses, leftPanelWidth } from "../src/render/hud-panels.js";
+import { PANEL_L, PANEL_R, PANEL_R_BOTTOM, PANEL_BOTTOM, HEART_WELL, PAUSE_KEY, PAUSE_HIT, elementGauges, GAUGE_ORDER, xpFrac, xpFlow, XP_FLOW, depthFuses, leftPanelWidth, heartWellWidth } from "../src/render/hud-panels.js";
 import { AUGMENT_ELEMENT_MAP } from "../src/elements.js";
 import { layerCurve } from "../src/combat.js";
 import { xpForLevel } from "../src/progression.js";
@@ -69,4 +69,11 @@ test("the XP liquid eases up to the real level and sloshes on a gain, then settl
   assert.ok(Math.abs(st.shown - 0.5) < 1e-3 && st.slosh < 0.01, "settles at the real level");
   xpFlow(st, 0.1, 2, 0.05);
   assert.ok(st.shown < 0.1, "a new level starts the tube from empty");
+});
+
+test("the hearts well grows with the hearts row and never leaves the panel (no 5/5 count)", () => {
+  const w = PANEL_L.w;
+  assert.ok(heartWellWidth(60, w) < heartWellWidth(85, w), "more hearts, a longer well");
+  assert.ok(heartWellWidth(85, w) < w - 8, "five hearts leave no empty bar after them");
+  assert.equal(heartWellWidth(400, w), w - 8);
 });

@@ -84,6 +84,25 @@ The shot's shape comes from the gun and already exists (`hero/shot_*`). The trai
   - A seam in the suit splits, a jet of heart-red fluid sprays out with bubbles, and the seam seals.
   - It must read as the suit failing, not an enemy hit.
 
+## Batch 5: one detailed rifle everywhere (do next)
+
+Mathew, 2026-11-20, after Batch 0: "The gun in the hero weapon sheet looks so much better than the other sprites. The rest look awful. I want a detailed weapon."
+
+**The design to match:** `hero/hero_weapon_plasma_rifle.png` (56×25) is the only rifle that looks right. Every other rifle has to read as that same gun, with its silhouette, the orange plasma tube on top, the scope, the barrel coils and the dark slate body.
+
+**Where the rifle shows, and what to do with each:**
+
+| Sheet | Where it shows | What to do |
+|---|---|---|
+| `hero/hero_weapon_plasma_rifle` | The fight, while moving and firing | Nothing. This is the master. |
+| `hero/hero_s0_stand_rifle` (4 × 80×80) | The fight, while standing (the planted stance) | Redraw the held rifle in all 4 frames as the master design. Make it **about 40 px long**: that's how long the code draws the moving rifle beside an 80 px diver, so the gun doesn't change size when you stop. Hand-reduce it. Don't nearest-neighbour scale it. Keep the pose, the frame size and the muzzle where it is now (about [56, 52] in each frame). Tell Claude if it moves. |
+| `hero/hero_menu_pose_rifle` (160×160) | The home screen and the dive briefing, large | Redraw the rifle as the master design at **about 78 px long**, with more detail than the master: rivets, cell glow and a coil highlight. This is the biggest the rifle ever appears, so it should be the best one. Keep the diver's pose and the mint suit as they are. |
+| `hero/gun_rifle`, `hero/hero_s0_walk_rifle`, `hero/hero_s0_armed_rifle` | Nowhere now | Skip them. The archive now draws the master sheet, and moving uses the master sheet too. |
+
+**Same rules as before:** orange `#FF8A1A` to gold to white for the glowing parts, no mint on the gun, and no change to any sheet's size or frame count. Review on `#15133A` with the master next to each redraw, so the match is easy to judge.
+
+If Mathew likes the result, the other three guns get the same treatment (stand and menu pose redrawn from their `hero_weapon_*` masters) as Batch 6.
+
 ## Not in this pass
 
 Suit pieces (`hero/piece_<id>`) exist for 21 of 65 items. Visible items on the diver are no longer a priority, as the 2026-11-09 quality design decided, so the other 44 can wait.

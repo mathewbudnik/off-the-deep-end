@@ -2893,13 +2893,11 @@ export function heartsRow(world) {
   return { x: (left + right) / 2, y: HEARTS_MID, w: right - left };
 }
 
-// Where the hearts row ends (vials, the "4/5" count, pact pips), so the left panel hugs it.
+// Where the hearts row ends (vials, pact pips), so the hearts well and the left panel hug it. No "5/5" count (Mathew 2026-11-20).
 function heartsRowEnd(ctx, world) {
   const p = world.player, n = heartSlots(p.hp, p.maxHp).length, pips = pactPipsWidth(world);
   if (pips) return heartsEnd(n) + 24 + pips;
-  if (p.maxHp >= 100) return heartsEnd(n);
-  ctx.save(); ctx.font = font(10); const w = ctx.measureText?.(`${Math.max(0, p.hp)}/${p.maxHp}`)?.width ?? 18; ctx.restore();
-  return heartsEnd(n) + 2 + w;
+  return heartsEnd(n);
 }
 
 // The pixel heart with an ink outline; (x, y) is its top-left in HUD units.
@@ -2940,9 +2938,6 @@ function drawHearts(ctx, world, fx) {
     const size = 7 * cell * beat; // grows around the heart's centre
     drawHeart(ctx, HEARTS_X + i * step - (size - 7 * cell) / 2, heartsTop(n) - (size - 6 * cell) / 2, cell * beat, s === "full" ? PALETTE.heart.full : PALETTE.heart.empty, s === "full");
   });
-  ctx.save(); ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.font = font(10);
-  if (p.maxHp < 100) outlined(ctx, `${Math.max(0, p.hp)}/${p.maxHp}`, heartsEnd(n) + 1, HEARTS_MID + 0.5, PALETTE.heart.full, 10); // god mode (dev) has no count
-  ctx.restore();
   drawPactPips(ctx, world, n);
   for (const h of fx?.hearts ?? []) {
     const k = h.age / h.life;
@@ -3331,6 +3326,16 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
     const w = (burst ? PISTOL_ROUND.width : Math.min(3, (spec?.width ?? 6) * (spec?.visual?.scale ?? 1.5) / 5)) * power;
     const nx = q.vx / sp, ny = q.vy / sp;
     const px = -ny, py = nx;
+    // The element's trail sheet (visual overhaul V3, Gemini's fx/trail_<element>): anchored at the dart, stretched back to the trail's length.
+    // The burst pistol and the sniper keep their own tracers. Phase-offset per dart so a volley's trails don't flicker in step.
+    const el = els.length ? els[(q.n ?? 0) % els.length] : "kinetic", trail = // no element: the plain dart is kinetic (combat.js), a brass streak
+      el && !burst && spec?.weaponId !== "bolt-sniper" && getSheet(`fx/trail_${el}`);
+    if (trail) {
+      ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(Math.atan2(q.vy, q.vx));
+      drawSprite(ctx, `fx/trail_${el}`, frameAt(trail, world.t + (q.n ?? 0) * 0.07), 0, 0, { scale: Math.max(1, len / (trail.frameW * SPRITE_K)) }); // never under 1:1, so the pixel art stays crisp
+      ctx.restore();
+      continue;
+    }
     ctx.save();
     // Tapered aerodynamic plasma lance trail (eliminates chunky pill capsule)
     ctx.globalAlpha = 0.45; ctx.fillStyle = colour;

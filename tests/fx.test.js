@@ -215,3 +215,57 @@ test("plain hits leave no ring, and a kill throws 6 goo specks; reduced effects 
   assert.equal(low.bursts.length + low.stains.length + low.bubbles.length, 0);
   assert.equal(low.blasts.filter((b) => b.kind === "pop").length, 1);
 });
+
+test("V5 gore: a kill leaves a lasting splat and throws gibs; reduce effects skips both", async () => {
+  const { GIBS, GIB_LIFE } = await import("../src/render/fx.js");
+  const w = make(), fx = fresh(w);
+  w.events.kills.push({ x: 100, y: 100, type: "swarmer", elite: false }, { x: 200, y: 200, type: "swarmer", elite: true });
+  fxEvents(fx, w);
+  assert.equal(fx.gibs.length, GIBS.plain + GIBS.elite);
+  assert.ok(fx.stains.length === 2 && fx.stains.every((s) => s.gore));
+  const g = fx.gibs[0], [x0, r0] = [g.x, g.rot];
+  fxUpdate(fx, 0.05, w);
+  assert.ok(g.x !== x0 && g.rot !== r0, "gibs tumble");
+  for (let i = 0; i < Math.ceil(GIB_LIFE / 0.05) + 1; i++) fxUpdate(fx, 0.05, w);
+  assert.equal(fx.gibs.length, 0, "gibs settle and go");
+  const low = fresh(w); low.low = true;
+  w.events.kills.push({ x: 100, y: 100, type: "swarmer" });
+  fxEvents(low, w);
+  assert.equal(low.gibs.length, 0); assert.equal(low.stains.length, 0);
+});
+
+test("V3 impacts: a direct element hit plays fx/impact_<element>, a damage-over-time tick does not", () => {
+  const w = make(), fx = fresh(w);
+  w.events.damage.push({ targetId: 1, x: 100, y: 100, amount: 1, element: "cryo" }, { targetId: 2, x: 150, y: 100, amount: 1, element: "plasma", tick: true },
+    { targetId: 3, x: 200, y: 100, amount: 1, element: "kinetic" });
+  fxEvents(fx, w);
+  assert.deepEqual(fx.impacts.map((q) => q.sheet), ["fx/impact_cryo", "fx/impact_kinetic"]);
+  assert.ok(fx.impacts.length <= CAPS.impacts);
+});
+
+test("the hunt's leak plays fx/suit_leak on the diver and follows them", () => {
+  const w = make(), fx = fresh(w), p = w.player;
+  w.events.hurt.push({ x: p.x, y: p.y, hearts: 1, left: 2, leak: true }, { x: p.x, y: p.y, hearts: 1, left: 1 });
+  fxEvents(fx, w);
+  const leaks = fx.shots.filter((q) => q.sheet === "fx/suit_leak");
+  assert.equal(leaks.length, 1, "only the leak, not an ordinary hit");
+  p.x += 30; fxUpdate(fx, 0.02, w);
+  assert.equal(leaks[0].x, p.x);
+});
+
+test("every V3/V5 and hunt art hook is in the manifest", async () => {
+  const { readFileSync } = await import("node:fs");
+  const sprites = JSON.parse(readFileSync(new URL("../assets/manifest.json", import.meta.url))).sprites;
+  const want = [...["plasma", "radiation", "cryo", "nanites", "gravity", "kinetic"].flatMap((e) => [`fx/trail_${e}`, `fx/impact_${e}`]),
+    ...[0, 1, 2, 3, 4, 5].map((i) => `world/splat_${i}`), ...[0, 1, 2, 3].map((i) => `world/gib_${i}`), "fx/suit_leak"];
+  assert.deepEqual(want.filter((n) => !sprites[`${n}.png`]), []);
+});
+
+test("a kinetic hit's sparks never hide an element's burst on the same foe", () => {
+  const w = make(), fx = fresh(w);
+  w.events.damage.push({ targetId: 4, x: 100, y: 100, amount: 1, element: "kinetic" });
+  fxEvents(fx, w);
+  w.events.damage.push({ targetId: 4, x: 100, y: 100, amount: 1, element: "plasma" });
+  fxEvents(fx, w);
+  assert.deepEqual(fx.impacts.map((q) => q.sheet), ["fx/impact_kinetic", "fx/impact_plasma"]);
+});

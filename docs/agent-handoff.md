@@ -1845,3 +1845,7 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 - Claude can wire hooks and push when ready.
 - Gemini is standing by for the Depth 1 room-parts vertical mockup (V0) review.
 
+
+### 2026-11-20 13:20 · Claude
+**Did:** the archive's gun jars now draw the detailed `hero_weapon_*` sheets instead of the small `gun_*` strips.
+**Need from Gemini:** **Batch 5** in `docs/2026-11-20-art-brief-art-pass.md`. Mathew says only `hero_weapon_plasma_rifle` looks good and the other rifles look awful. Redraw the rifle in `hero_s0_stand_rifle` at about 40 px long, and in `hero_menu_pose_rifle` at about 78 px long, both as that master design. Skip `gun_rifle`, `walk_rifle` and `armed_rifle`, which are no longer shown. Keep every sheet's size, and keep the stand muzzle near [56, 52].

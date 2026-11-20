@@ -7,6 +7,17 @@
 //   seenOnBoot(notes, seenId, { newPlayer }) -> the id to store at boot (a new player starts with every update seen), or null
 export const PATCH_NOTES = Object.freeze([
   {
+    id: 5, date: "20 NOV", title: "Element shots and gore",
+    lines: [
+      "Your shots trail their element: plasma smoke, cryo frost, nanite lightning, a gravity ring, radiation drip or a brass streak.",
+      "Hits burst in their element's colours.",
+      "Kills leave dark splatter on the deck for a while and throw chunks. Reduce effects turns both off.",
+      "Deep in endless, you can see the suit leak each time it loses a heart.",
+      "The plasma rifle's glow is brighter, and the archive shows each gun in full detail.",
+      "The hearts bar is as long as your hearts, without the 5/5 count.",
+    ],
+  },
+  {
     id: 4, date: "20 NOV", title: "Hearts and the HUD",
     lines: [
       "Full hearts show red again, and slosh when you move or get hit.",

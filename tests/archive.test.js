@@ -153,7 +153,8 @@ test("found jars carry their real art: an item's icon, a reaction's two items, a
   const d = [{ id: "rage-juice", kind: "mutation", key: "2026-10-21", dive: 3 }, { id: "pinball-blast", kind: "reaction", key: "2026-10-21", dive: 3 }, { id: "rifle", kind: "gun", key: "2026-10-21", dive: 3 }];
   assert.deepEqual(archiveModel(d, "mutations", null).jars.find((j) => j.found).art, { icons: ["icons/icon_rage-juice.png"] });
   assert.deepEqual(archiveModel(d, "reactions", null).jars.find((j) => j.found).art, { icons: ["icons/icon_boing-bullets.png", "icons/icon_pocket-boom.png"] });
-  assert.deepEqual(archiveModel(d, "guns", null).jars.find((j) => j.found).art, { sheet: "hero/gun_rifle.png" });
+  // A gun's jar shows the detailed held-gun sheet, the one drawn in the fight (Mathew 2026-11-20: the small gun_* sprites looked awful).
+  assert.deepEqual(archiveModel(d, "guns", null).jars.find((j) => j.found).art, { gun: "hero/hero_weapon_plasma_rifle.png" });
 });
 
 test("every jar's art file exists, with all item icons in place", async () => {
@@ -174,7 +175,7 @@ test("every jar's art file exists, with all item icons in place", async () => {
   for (const tab of ["mutations", "reactions", "specimens", "events", "guns"]) for (const j of archiveModel(all, tab, null, kills).jars) {
     assert.ok(j.found, `${tab} ${j.code} is found in this fixture`);
     if (!j.art) continue; // an event with no sprite of its own shows the blob
-    for (const f of j.art.icons ?? [j.art.sheet]) {
+    for (const f of j.art.icons ?? [j.art.sheet ?? j.art.gun]) {
       if (existsSync(new URL(`../assets/${f}`, import.meta.url))) continue;
       if (tab === "mutations" && AWAITING_ART.has(j.art.id)) assert.match(j.art.code, /^[A-Z]{2}$/, `${j.art.id} has a placeholder code`);
       else missing.push(f);

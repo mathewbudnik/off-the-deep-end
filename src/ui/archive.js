@@ -9,10 +9,11 @@ import { AUGMENT_ELEMENT_MAP } from "../elements.js";
 import { REACTIONS } from "../reactions.js";
 import { foundByPct } from "../rarity.js";
 import { ELEMENT_COLOUR } from "../render/palette.js";
-import { WEAPON_IDS, WEAPON_NAMES } from "../shots.js";
+import { WEAPONS, WEAPON_IDS, WEAPON_NAMES } from "../shots.js";
 import { GUN_LINE } from "./briefing.js";
 import { STRAIN_NAMES } from "./result.js";
 import { createScene } from "./scene.js";
+import { getSheet } from "../render/assets.js";
 import { INK } from "./lab-type.css.js";
 import { ENEMY_TYPES } from "../waves.js";
 import { EPITHETS, MUTATIONS, bossForDay, mutationForDay } from "../bosses.js";
@@ -130,7 +131,7 @@ function artOf(e, tab) {
   if (tab === "events") return EVENT_SHEET[e.id] ? { sheet: EVENT_SHEET[e.id] } : null;
   if (tab === "notes") return { icons: ["ui/radio/vey.png"] }; // her ID photo from the intercom
   if (tab === "specimens") return { sheet: `mutants/${e.boss ? BOSS_SHEET[e.id] : ENEMY_SHEET[e.id] ?? e.id}_idle.png` };
-  return { sheet: `hero/gun_${e.id}.png` };
+  return { gun: `${WEAPONS[e.id].gun.sprite}.png` }; // the detailed held-gun sheet the fight draws (Mathew 2026-11-20), not the small gun_* strip
 }
 
 // history: storage.history(), for the Bestiary's kill counts (killsByType on each dive) and bosses downed.
@@ -302,6 +303,11 @@ function artEl(art, size, colour) {
   } else if (art?.sheet) {
     const box = el("div", "", null, `width:${size}px;height:${size}px;background:url(assets/${art.sheet}) 0 0/auto ${size}px no-repeat;image-rendering:${size % 32 ? "auto" : "pixelated"}`);
     const probe = new Image(); probe.onerror = () => box.replaceWith(blob()); probe.src = `assets/${art.sheet}`;
+    wrap.appendChild(box);
+  } else if (art?.gun) { // a wide gun sheet: its first frame fitted across the jar, crisp (the sniper's has bolt frames after it)
+    const sh = getSheet(art.gun.replace(/\.png$/, "")), frames = sh?.frames ?? 1, h = Math.round(size * (sh ? sh.frameH / sh.frameW : 0.45));
+    const box = el("div", "", null, `width:${size}px;height:${h}px;background:url(assets/${art.gun}) 0 0/${frames * 100}% 100% no-repeat;image-rendering:pixelated`);
+    const probe = new Image(); probe.onerror = () => box.replaceWith(blob()); probe.src = `assets/${art.gun}`;
     wrap.appendChild(box);
   } else wrap.appendChild(blob());
   return wrap;

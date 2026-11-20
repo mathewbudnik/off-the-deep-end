@@ -18,7 +18,7 @@ import { PROP_DEFS } from "../props.js";
 import { paintProceduralDeck, drawCaustics } from "./procedural_floor.js";
 import { SCATTER } from "../pods.js";
 
-export const CAPS = { ripples: 40, bubbles: 60, leak: 30, sparks: 20, bursts: 24, parts: 96, stains: 40, goo: 40, hearts: 6, blasts: 24, arcs: 24, shots: 48, points: 8 };
+export const CAPS = { gibs: 24, impacts: 32, ripples: 40, bubbles: 60, leak: 30, sparks: 20, bursts: 24, parts: 96, stains: 40, goo: 40, hearts: 6, blasts: 24, arcs: 24, shots: 48, points: 8 };
 export const ECHO_FX_GAP = 0.15, MIDAS_COINS = 5; // an echo hit plays at most once per foe per ECHO_FX_GAP s (art brief §3.3); coins per Midas burst
 export const CRIT_SPARKS = 4;
 const BLAST_LIFE = 0.32, ARC_LIFE = 0.16, POP_LIFE = 0.18;
@@ -26,6 +26,10 @@ const BREACH_SHARDS = 12; // torn-metal parts thrown in when a pod breaks throug
 const HEART_LIFE = 0.8;
 const GOO_STAGGER = 0.06; // seconds between pops in the floor-clear chain
 const GOO_BUDGET = CLEAR_SECONDS * 0.35 * 0.7; // fx time (the breather runs fx at 0.35x): every pop fires by ~70% of the clear cue
+// Lasting gore (visual overhaul V5, Gemini's world/splat_* and world/gib_*): a kill's splat stays on the deck SPLAT_LIFE s, fading over the
+// last SPLAT_FADE s; GIBS chunks tumble out and settle. "Reduce effects" (fx.low) skips both. Element impacts (V3): fx/impact_<element>.
+export const SPLAT_LIFE = 30, SPLAT_FADE = 3, GIB_LIFE = 0.9, GIBS = { plain: 2, elite: 3 };
+export const impactSheet = (element) => (element ? `fx/impact_${element}` : null);
 const W = ARENA.w, H = ARENA.h, TILE = 16, STAIN_LIFE = 4, SIREN = { x: W / 2, y: -10, speed: 0.9, sweep: 1.1, half: 0.18, len: 760, alpha: 0.05 };
 const TAU = Math.PI * 2;
 const gfx = new WeakMap(); // fx -> { floor, sig, props, decals }
@@ -61,7 +65,7 @@ export function blastSprites(b, getSheet) {
 
 export function createFx(seed) {
   const rng = mulberry(typeof seed === "string" ? hash(seed) : seed >>> 0), r = (a, b) => a + (b - a) * rng();
-  const fx = { seed, rng, t: 0, stepT: 0, bubbleT: 0, tankT: 0, sparkT: r(2, 4), sigT: 0, ripples: [], bubbles: [], bursts: [], goo: [], parts: [], sparks: [], leakParts: [], stains: [], hearts: [], blasts: [], arcs: [], breaks: [], words: [], points: [], pickups: [], shots: [], echoT: new Map(), elementT: new Map() };
+  const fx = { seed, rng, t: 0, stepT: 0, bubbleT: 0, tankT: 0, sparkT: r(2, 4), sigT: 0, ripples: [], bubbles: [], bursts: [], goo: [], parts: [], sparks: [], leakParts: [], stains: [], gibs: [], impacts: [], hearts: [], blasts: [], arcs: [], breaks: [], words: [], points: [], pickups: [], shots: [], echoT: new Map(), elementT: new Map() };
   fx.tiles = Array.from({ length: Math.ceil(W / TILE) * Math.ceil(H / TILE) }, rng);
   fx.pools = Array.from({ length: 5 }, () => ({ x: r(40, W - 40), y: r(60, H - 60), rx: r(20, 40), ry: r(10, 22) }));
   fx.wall = [];
@@ -124,7 +128,11 @@ export function fxEvents(fx, world) {
     }
     if (fx.low) continue;
     push(fx.bursts, { x: k.x, y: k.y, age: 0 }, CAPS.bursts);
-    push(fx.stains, { x: k.x, y: k.y, u: fx.rng(), age: 0, colour }, CAPS.stains);
+    push(fx.stains, { x: k.x, y: k.y, u: fx.rng(), age: 0, colour, gore: true }, CAPS.stains);
+    for (let i = 0; i < (k.elite ? GIBS.elite : GIBS.plain); i++) { // chunks thrown clear, tumbling, slowed by the water
+      const a = fx.rng() * TAU, sp = 60 + fx.rng() * 60;
+      push(fx.gibs, { x: k.x, y: k.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, rot: fx.rng() * TAU, vr: (fx.rng() - 0.5) * 16, u: fx.rng(), age: 0, colour }, CAPS.gibs);
+    }
     push(fx.bubbles, { x: k.x + (fx.rng() - 0.5) * 16, y: k.y, vy: -(18 + fx.rng() * 14), wob: fx.rng() * TAU, r: 1.5 + fx.rng() * 1.5 }, CAPS.bubbles);
     scatter(fx, k.x, k.y, 60, 70);
   }
@@ -217,12 +225,15 @@ export function fxEvents(fx, world) {
   }
   // Element hits look like their element (design 2026-11-09 S3): every non-kinetic item hit throws its element's signature,
   // at most once per foe per ELEMENT_GAP s so a burn tick or a chain storm never floods the screen. Drawn only; the sim is untouched.
+  // A direct hit (not a damage-over-time tick) plays its element's impact sheet; with no sheet loaded, or on a tick, the particles show instead.
   if (!fx.low) for (const d of ev.damage ?? []) {
-    const sig = ELEMENT_SIGS[d.element];
-    if (!sig || !okXY(d) || fx.t - (fx.elementT.get(d.targetId) ?? -Infinity) < ELEMENT_GAP) continue;
-    fx.elementT.set(d.targetId, fx.t);
+    const sig = ELEMENT_SIGS[d.element], hit = !d.tick ? impactSheet(d.element) : null;
+    const key = d.element === "kinetic" ? `k${d.targetId}` : d.targetId; // kinetic sparks keep their own gap, so they never hide an element's burst
+    if (!(sig || hit) || !okXY(d) || fx.t - (fx.elementT.get(key) ?? -Infinity) < ELEMENT_GAP) continue;
+    fx.elementT.set(key, fx.t);
     if (fx.elementT.size > 128) fx.elementT.delete(fx.elementT.keys().next().value);
-    sig(fx, d.x, d.y, ELEMENT_COLOUR[d.element]);
+    if (hit) push(fx.impacts, { sheet: hit, x: d.x, y: d.y, age: 0, life: shotLife(hit) }, CAPS.impacts); // own pool: a hit storm never pushes a live lance out of fx.shots
+    if (sig && !(hit && getSheet(hit))) sig(fx, d.x, d.y, ELEMENT_COLOUR[d.element]);
   }
   // A sniper round's impact on each foe it hits, so a one-hit kill reads as a hit (art hook fx/sniper_impact, mythic-fx.js SHOTS).
   if (!fx.low && world.shotSpec?.weaponId === "bolt-sniper") for (const d of ev.damage ?? []) {
@@ -253,6 +264,7 @@ export function fxEvents(fx, world) {
     }
   }
   for (const h of ev.hurt ?? []) for (let i = 0; i < h.hearts; i++) push(fx.hearts, { slot: Math.max(0, h.left + i), age: 0, life: HEART_LIFE, dx: 6 + fx.rng() * 10 }, CAPS.hearts); // each lost heart cracks and flies off its HUD slot
+  for (const h of ev.hurt ?? []) if (h.leak && okXY(h)) push(fx.shots, { sheet: "fx/suit_leak", x: h.x, y: h.y, follow: true, age: 0, life: shotLife("fx/suit_leak") }, CAPS.shots); // the hunt's leak splits the suit (art hook fx/suit_leak), on the diver as it moves
   if (ev.hurt) ev.hurt.length = 0;
   ev.kills.length = 0;
   ev.dash.length = 0;
@@ -317,7 +329,10 @@ export function fxUpdate(fx, dt, world) {
   for (const h of fx.hearts) h.age += dt;
   fx.hearts = fx.hearts.filter((h) => h.age < h.life);
   for (const s of fx.stains) s.age += dt;
-  fx.stains = fx.stains.filter((s) => s.age < STAIN_LIFE);
+  const goreLife = splats().length ? SPLAT_LIFE : STAIN_LIFE; // a kill's splat lasts once the sheets load; the tinted-decal fallback fades fast
+  fx.stains = fx.stains.filter((s) => s.age < (s.gore ? goreLife : STAIN_LIFE));
+  for (const g of fx.gibs) { g.age += dt; const drag = Math.max(0, 1 - 4 * dt); g.x += g.vx * dt; g.y += g.vy * dt; g.vx *= drag; g.vy *= drag; g.rot += g.vr * dt; g.vr *= drag; }
+  fx.gibs = fx.gibs.filter((g) => g.age < GIB_LIFE);
   for (const b of fx.breaks) b.age += dt;
   fx.breaks = fx.breaks.filter((b) => b.age < 0.4);
   for (const p of fx.points) p.age += dt;
@@ -328,8 +343,10 @@ export function fxUpdate(fx, dt, world) {
   fx.pickups = fx.pickups.filter((q) => q.age < PICKUP.life);
   for (const b of fx.blasts) b.age += dt;
   fx.blasts = fx.blasts.filter((b) => b.age < b.life);
-  for (const q of fx.shots) { q.age += dt; if (q.vx) { q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 1 - 3 * dt; q.vy *= 1 - 3 * dt; } }
+  for (const q of fx.shots) { q.age += dt; if (q.follow) { q.x = p.x; q.y = p.y; } if (q.vx) { q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 1 - 3 * dt; q.vy *= 1 - 3 * dt; } }
   fx.shots = fx.shots.filter((q) => q.age < q.life);
+  for (const q of fx.impacts) q.age += dt;
+  fx.impacts = fx.impacts.filter((q) => q.age < q.life);
   for (const a of fx.arcs) a.age += dt;
   fx.arcs = fx.arcs.filter((a) => a.age < a.life);
   for (const b of fx.bursts) b.age += dt;
@@ -464,11 +481,17 @@ function tintedDecal(name, colour) {
   return cv;
 }
 
+const splats = () => sheetNames("world/splat_");
+
 // Goo stains: the floor decal sprites tinted to the enemy's colour (a flat ellipse when no decal sheet is loaded), fading over STAIN_LIFE.
 // Drawn in the floor layer, under the depth darkness.
 function drawStains(ctx, fx) {
-  const names = sheetNames("world/decal_");
+  const names = sheetNames("world/decal_"), gore = splats();
   for (const st of fx.stains) {
+    if (st.gore && gore.length) { // dark ichor, drawn as painted (never tinted), fading out over its last SPLAT_FADE s
+      drawSprite(ctx, gore[Math.floor(st.u * gore.length)], 0, st.x, st.y, { alpha: Math.min(1, (SPLAT_LIFE - st.age) / SPLAT_FADE) });
+      continue;
+    }
     const alpha = 0.5 * (1 - st.age / STAIN_LIFE), colour = st.colour || PALETTE.mutant[1];
     if (names.length) {
       const name = names[Math.floor(st.u * names.length)], cv = tintedDecal(name, colour), sh = getSheet(name);
@@ -484,6 +507,18 @@ function drawStains(ctx, fx) {
     ctx.beginPath(); ctx.ellipse(st.x, st.y, 8 + st.u * 6, 5 + st.u * 4, st.u * TAU, 0, TAU); ctx.fill();
   }
   ctx.globalAlpha = 1;
+}
+
+// Gibs: Gemini's world/gib_* chunks, turned as they tumble; a small square in the foe's colour until the art loads. Fade over the last third.
+function drawGibs(ctx, fx) {
+  const names = sheetNames("world/gib_");
+  for (const g of fx.gibs) {
+    const alpha = Math.min(1, 3 * (1 - g.age / GIB_LIFE));
+    ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(g.rot);
+    if (names.length) drawSprite(ctx, names[Math.floor(g.u * names.length)], 0, 0, 0, { alpha });
+    else { ctx.globalAlpha = alpha; ctx.fillStyle = g.colour || PALETTE.mutant[1]; ctx.fillRect(-1.5, -1.5, 3, 3); }
+    ctx.restore();
+  }
 }
 
 function drawDebris(ctx, fx) {
@@ -557,7 +592,9 @@ export function fxDraw(ctx, fx, world, layer, rect) {
       const sh = getSheet("world/fx_death_burst");
       if (sh) drawSprite(ctx, "world/fx_death_burst", frameAt(sh, b.age), b.x, b.y, { scale: 1.35 });
     }
+    drawGibs(ctx, fx);
     for (const b of fx.breaks) { const sh = b.name && getSheet(b.name); if (sh) drawSprite(ctx, b.name, Math.min(sh.frames - 1, frameAt(sh, b.age)), b.x, b.y, { scale: b.scale }); }
+    for (const q of fx.impacts) drawShot(ctx, q); // element impacts (V3): the sheet once loaded, else nothing (the particles stood in)
     for (const q of fx.shots) drawShot(ctx, q); // mythic art hooks: sprite once delivered, else the placeholder
     for (const b of fx.blasts) {
       const progress = Math.min(1, Math.max(0, b.age / b.life));

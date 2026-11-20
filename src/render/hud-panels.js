@@ -110,7 +110,11 @@ export function depthFuses(tier) {
   return Array.from({ length: FINAL_TIER }, (_, i) => ({ state: i + 1 < tier ? "done" : i + 1 === tier ? "now" : "next", boss: i === FINAL_TIER - 1 }));
 }
 
-// rowEnd: where the hearts row (vials, count, pact pips) ends, in HUD units. The five gauge slots need their own width too.
+// The hearts well is as long as the hearts row (Mathew 2026-11-20: "the bar should scale with hearts"), with a small margin after the
+// last vial, and never wider than the panel. rowEnd and the result are in HUD units.
+export const heartWellWidth = (rowEnd, panelW) => Math.min(panelW - 8, Math.max(24, Math.ceil(rowEnd) + 4 - (PANEL_L.x + 4)));
+
+// rowEnd: where the hearts row (vials, pact pips) ends, in HUD units. The five gauge slots need their own width too.
 export function leftPanelWidth(world, rowEnd = 0) {
   const gauges = 6 + (GAUGE_ORDER.length - 1) * GAUGE_STEP + GAUGE + 6;
   return Math.ceil(Math.max(PANEL_L.w, rowEnd + 6 - PANEL_L.x, gauges));
@@ -195,7 +199,7 @@ function art(ctx, name, x, y, w, h) {
 function drawLeft(ctx, world, rowEnd) {
   const { x, y } = PANEL_L, w = leftPanelWidth(world, rowEnd), gauges = elementGauges(world.owned), bottom = PANEL_BOTTOM;
   panel(ctx, x, y, w, bottom - y);
-  well(ctx, x + 4, HEART_WELL.y, w - 8, HEART_WELL.h);
+  well(ctx, x + 4, HEART_WELL.y, heartWellWidth(rowEnd, w), HEART_WELL.h);
   // level badge and the XP tube
   plate(ctx, x + 4, LV_Y, 24, 12, MINT, MINT_HI, "#2f8a66");
   ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(7); ctx.fillStyle = "#06140e";
