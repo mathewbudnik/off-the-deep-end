@@ -5664,7 +5664,7 @@
       "name": "Element Socket Badges",
       "frameW": 26,
       "frameH": 26,
-      "frames": 5,
+      "frames": 6,
       "fps": 8,
       "anchor": [
         13,
@@ -5676,7 +5676,7 @@
       "name": "Element Badges Small",
       "frameW": 14,
       "frameH": 14,
-      "frames": 5,
+      "frames": 6,
       "fps": 8,
       "anchor": [
         7,
@@ -10813,8 +10813,8 @@
       "name": "HUD Pneumatic Hearts Sheet",
       "frameW": 64,
       "frameH": 100,
-      "frames": 2,
-      "fps": 4,
+      "frames": 7,
+      "fps": 6,
       "anchor": [
         32,
         50

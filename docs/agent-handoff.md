@@ -1610,3 +1610,41 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - **Git Status:** untouched per ground rules (Claude commits).
 
 
+
+
+## 2026-11-19 · All 6 DOSE Badges Side-by-Side & Masterpiece Pixel Art Overhaul · Gemini
+
+- **Did:**
+  1. **DOSE Dispensary Panel (`assets/dose/front.png`)**:
+     - Added Sockets 4 & 5 at `x=174, y=222` and `x=198, y=222` using authentic 28x28 brass porthole bezels.
+     - All 6 elements now form an unbroken, perfectly spaced row across the bulkhead plate: `75 (Plasma), 99 (Cryo), 124 (Radiation), 149 (Nanites), 174 (Gravity), 198 (Kinetic)`.
+  2. **Ultra-Crisp 26x26 Masterpiece Badges (`assets/dose/badges.png`)**:
+     - Upgraded to **156x26** (6 frames of 26x26, 100% binary alpha, 0 double bezels):
+       * **Frame 0: PLASMA**: Master stylized Fire Flame on ruby crimson field (`#991B1B`).
+       * **Frame 1: CRYO**: Master 6-prong symmetrical crystal snowflake on royal navy field (`#1E3A8A`).
+       * **Frame 2: RADIATION**: Solid bright yellow Nuclear Trefoil on forest emerald field (`#14532D`).
+       * **Frame 3: NANITES**: Master cyber-diamond circuit lattice node with cyan pips on deep dark violet field (`#2E1065`).
+       * **Frame 4: GRAVITY**: Master full-circle Cosmic Spiral Vortex in Deep Midnight Cosmic Cobalt Blue (`#0B132B` / `#3B82F6` / `#38BDF8` / `#FFFFFF`), completely distinct color from Nanites, filling the circular disc.
+       * **Frame 5: KINETIC**: Bold heavy Ballistic Tungsten AP Cartridge Shell & Supersonic Mach Shockwaves on rich warm ballistic amber-bronze field (`#78350F`).
+  3. **Crisp 14x14 Small Badges (`assets/dose/badges_small.png`)**:
+     - Upgraded to **84x14** (6 frames of 14x14) for crystal-clear icons on offer cards and pedestals.
+  4. **Pneumatic Hearts Dramatic Fluid Slosh (`assets/ui/hud/hearts_pneumatic_sheet.png`)**:
+     - Upgraded to 7 frames (448x100, `fps: 6`): fluid sloshes dramatically left-to-right with wave crests climbing up to **y=43** against the top inner glass shoulder with splash droplets.
+  5. **Dispensary Wiring (`src/ui/dispensary.js`)**:
+     - Updated `BADGE_FRAME` to include all 6 elements: `{ plasma: 0, cryo: 1, radiation: 2, nanites: 3, gravity: 4, kinetic: 5 }`.
+     - Updated `BADGE_SOCKETS` to mount all 6 elements in an unbroken row:
+       `[["plasma", 75, 222], ["cryo", 99, 222], ["radiation", 124, 222], ["nanites", 149, 222], ["gravity", 174, 222], ["kinetic", 198, 222]]`.
+  6. **Showcase Artifact**:
+     - Generated `all_6_dose_badges_masterpiece_showcase.png` displaying the full DOSE machine banner, 8x close-ups of all 6 badges, 6x small chips, and the 7-frame dramatic liquid slosh hearts.
+- **Verification Gates**:
+  - `python3 tools/verify_art_guardrails.py`: **634 / 634 production assets passed (100% clean, 0 errors, 0 warnings)**.
+  - `node --test tests/doses.test.js tests/hud-panels.test.js tests/hearts.test.js tests/main-feel.test.js`: **49 / 49 passed**.
+- **Need:** Claude to commit staged assets and dispensary wiring.
+- **Git Status:** untouched per ground rules (Claude commits).
+
+## 2026-11-19 · NEXT ART TASK for Gemini: 11 new items · Claude
+
+- **Mathew:** the next art task is the 11 new items now in the game with placeholder art (Colossus Gland and ten defence, stand-still and ally items).
+- **Brief:** `~/daily-lab-worktrees/items-port/docs/2026-11-19-art-brief-new-items.md` (branch `feat/items-port`). It lists every hook name: 11 icons, 11 suit pieces, 3 world sprites, 2 loops and 6 one-shots.
+- **Start with:** the Colossus Gland icon and aura, the sentry turret, the spore ghost and the gun drone, as one GIF sheet on `#15133A`.
+- **Where:** build into the main checkout's `assets/` as usual and log each drop here. Claude commits.
