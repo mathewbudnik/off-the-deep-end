@@ -1112,6 +1112,8 @@ export function drawEnemy(ctx, world, e) {
   } else if (flash) {
     const flashAlpha = Math.max(0.12, 0.55 * (1 - age / FLASH_SECONDS));
     whiten(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, a.flip, 1, 1, scale, flashAlpha);
+  } else if (e.boss && heldBeat(e)) { // the held beat (boss_moves.js READ.delay): a fast white glint while the swing waits at its peak; wait it out, then dodge
+    drawTinted(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, { flip: a.flip, scale, colour: "#FFF6E0", alpha: 0.3 + 0.25 * Math.sin(world.t * 28) });
   } else if (e.status?.gild && world.t < e.status.gild.until) { // Midas Apocalypse: a gold statue, held still (item pass I1)
     drawTinted(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, { flip: a.flip, scale, colour: PALETTE.gild, alpha: 0.7 + 0.1 * Math.sin(world.t * 10) });
   } else if (e.status?.toxin) { // poisoned: a slow green pulse on the body itself, no bar (cached silhouette, cheap)
@@ -3654,4 +3656,9 @@ export function drawStick(ctx, stick, radius, dpr) {
   const d = Math.hypot(stick.x - stick.x0, stick.y - stick.y0) || 1, k = Math.min(1, radius / d);
   circle(ctx, stick.x0 + (stick.x - stick.x0) * k, stick.y0 + (stick.y - stick.y0) * k, 18); ctx.fill();
   ctx.globalAlpha = 1;
+}
+
+// A boss holding a swing at its peak (boss_moves.js READ.delay): the endless bosses' st.held, the Warden's w.held.
+function heldBeat(e) {
+  return !!(e.warden?.held || (e.boss?.strainId && e[e.boss.strainId]?.held));
 }

@@ -31,7 +31,7 @@
 // MUTATIONS) through tune(e). Random choices come from rngFor(seedKey, "endless_bosses") only.
 import { rngFor } from "./rng.js";
 import { ARENA } from "./world.js"; // read at call time: world.js imports this module too
-import { BOSS_SHOT, aimShot, markAt, pacedGap, paced, pickMove } from "./boss_moves.js";
+import { BOSS_SHOT, aimShot, bracket, holdFor, pacedGap, paced, pickMove, readAngle, readPoint } from "./boss_moves.js";
 import * as M from "./dmath.js";
 
 const DIVER_R = 8;
@@ -91,16 +91,30 @@ function toIdle(e, st, K, layer) {
   Object.assign(st, { phase: "idle", t: gapFor(layer, ...K.gap) });
   e.busy = false; e.contactHearts = undefined;
 }
-// Spots around (x, y): n of them, `spread` at most from it, seeded, inside the arena. The first lands on (x, y) itself (the diver's spot
-// at the cast), so standing still is never safe; the rng draws are unchanged.
-function spotsAround(x, y, n, lo, hi, rng) {
+// Spots around the diver: n of them, between lo and hi from it, seeded, inside the arena. The first lands on the diver's spot at the
+// cast and, if it is swimming, the second where its swim takes it by the time they go off (boss_moves.js bracket): standing still and
+// swimming straight are both hit, so the answer is to turn. The rng draws are the same either way.
+function spotsAround([now, next], n, lo, hi, rng) {
+  const swim = M.hypot(next.x - now.x, next.y - now.y) > 4;
   return Array.from({ length: n }, (_, i) => {
     const a = (i * Math.PI * 2) / n + rng() * 0.5, d = i === 0 ? (rng(), 0) : lo + rng() * (hi - lo);
-    return { x: clamp(x + M.cos(a) * d, ARENA.w - 20, 20), y: clamp(y + M.sin(a) * d, ARENA.h - 20, 20), hit: false };
+    const at = i === 1 && swim ? next : { x: now.x + M.cos(a) * d, y: now.y + M.sin(a) * d };
+    return { x: clamp(at.x, ARENA.w - 20, 20), y: clamp(at.y, ARENA.h - 20, 20), hit: false };
   });
 }
+// The Vector's two wires, crossing where the diver will be as they go live. A swimming diver gets one along its path (stay on course and
+// it runs you along it) and one across; a still one gets the old ±45° cross on its spot.
+function gridWires(world, e, K, layer) {
+  const p = world.player, q = readPoint(world, K.gridTell, layer), swim = M.hypot(q.x - p.x, q.y - p.y) > 4;
+  const a0 = swim ? M.atan2(q.y - p.y, q.x - p.x) : M.atan2(p.y - e.y, p.x - e.x) + Math.PI / 4;
+  return [0, Math.PI / 2].map((turn) => { const a = a0 + turn, cx = M.cos(a) * K.wireHalf, cy = M.sin(a) * K.wireHalf; return { x1: q.x - cx, y1: q.y - cy, x2: q.x + cx, y2: q.y + cy, hit: false }; });
+}
+// The phases that hold a held beat at their peak (boss_moves.js READ.delay), and the moves that roll one when they start.
+const HELD = new Set(["dread_maw:tell", "dread_maw:prowl_tell", "pyroclast:tell", "vector:nova_tell", "rime_stalker:tell", "rime_stalker:blink_tell"]);
+const HOLDS = new Set(["lure", "prowl", "vent", "nova", "scythe", "blink"]);
 
-// During a self-centred move's tell: close on the diver (stopping LURCH.stop short of touching), except for the tell's last LURCH.hold s.
+// During a self-centred move's tell: close on p, where the boss expects the diver when it strikes (stopping LURCH.stop short of
+// touching), except for the tell's last LURCH.hold s. Swimming straight runs you into it; turning in the hold slips it.
 function lurch(e, p, st, dt) {
   if (st.t <= LURCH.hold) return;
   const d = M.hypot(p.x - e.x, p.y - e.y), room = d - (e.radius + DIVER_R + LURCH.stop);
@@ -110,13 +124,19 @@ function lurch(e, p, st, dt) {
   e.y = clamp(e.y + ((p.y - e.y) / d) * len, ARENA.h - e.radius, e.radius);
 }
 
+// Where the Rime Stalker reappears: blinkPast beyond where it expects the diver as the blink lands.
+function blinkMark(world, e, K, layer) {
+  const q = readPoint(world, K.blinkTell, layer), d = M.hypot(q.x - e.x, q.y - e.y) || 1;
+  return { bx: clamp(q.x + ((q.x - e.x) / d) * K.blinkPast, ARENA.w - e.radius, e.radius), by: clamp(q.y + ((q.y - e.y) / d) * K.blinkPast, ARENA.h - e.radius, e.radius) };
+}
+
 // Starts one of the boss's moves (pickMove's choice; tests call it directly).
 export function startEndlessMove(world, e, move) {
   const strain = e.boss.strainId, st = e[strain], K = endlessTune(e), p = world.player, rng = world.endlessBossRng, layer = e.boss.phaseIndex || 0;
   const d = M.hypot(p.x - e.x, p.y - e.y) || 1, aimX = (p.x - e.x) / d, aimY = (p.y - e.y) / d, aim = M.atan2(aimY, aimX);
   e.busy = true;
   if (BODY_MOVES.has(move)) e.contactHearts = 0; // the move's own hit stands in for touching it, as the Warden's charge does
-  Object.assign(st, { move, hit: false, aimX, aimY });
+  Object.assign(st, { move, hit: false, aimX, aimY, then: null, held: false, hold: HOLDS.has(move) ? holdFor(layer, rng) : 0 });
   if (strain === "dread_maw") {
     if (move === "lure") Object.assign(st, { phase: "tell", t: K.lureTell });
     else if (move === "prowl") Object.assign(st, { phase: "prowl_tell", t: K.prowlTell, left: K.prowlRepeat + layer }); // one more rush each layer (retune 2026-11-15)
@@ -124,8 +144,8 @@ export function startEndlessMove(world, e, move) {
   } else if (strain === "pyroclast") {
     st.blastAngle = aim;
     if (move === "vent") Object.assign(st, { phase: "tell", t: K.ventTell });
-    else if (move === "geysers") { const c = markAt(world, K.geyserTell, layer); Object.assign(st, { phase: "geyser_tell", t: K.geyserTell, geysers: spotsAround(c.x, c.y, K.geysers, 30, 85, rng) }); }
-    else { const c = markAt(world, K.magmaTell, layer); Object.assign(st, { phase: "magma_tell", t: K.magmaTell, globs: spotsAround(c.x, c.y, K.globs, 40, K.globSpread, rng) }); }
+    else if (move === "geysers") Object.assign(st, { phase: "geyser_tell", t: K.geyserTell, geysers: spotsAround(bracket(world, K.geyserTell), K.geysers, 30, 85, rng) });
+    else Object.assign(st, { phase: "magma_tell", t: K.magmaTell, globs: spotsAround(bracket(world, K.magmaTell), K.globs, 40, K.globSpread, rng) });
   } else if (strain === "vector") {
     if (move === "artillery") {
       Object.assign(st, { phase: "cast", t: K.castTime });
@@ -134,16 +154,13 @@ export function startEndlessMove(world, e, move) {
         const a = led + (i - (count - 1) / 2) * K.globSpread;
         world.enemyShots.push({ x: e.x, y: e.y, vx: M.cos(a) * speed, vy: M.sin(a) * speed, dmg: 1, colour: "#C06BFF", life: 3.5, acid: true, r: BOSS_SHOT.r });
       }
-    } else if (move === "grid") {
-      // Two wires crossing on the diver's spot at the cast, at ±45° to the boss's aim: step off before they go live (was a fixed pair at the boss)
-      st.wires = [-1, 1].map((s) => { const a = aim + s * Math.PI / 4, cx = M.cos(a) * K.wireHalf, cy = M.sin(a) * K.wireHalf; return { x1: p.x - cx, y1: p.y - cy, x2: p.x + cx, y2: p.y + cy, hit: false }; });
-      Object.assign(st, { phase: "grid_tell", t: K.gridTell });
-    } else Object.assign(st, { phase: "nova_tell", t: K.novaTell });
+    } else if (move === "grid") Object.assign(st, { phase: "grid_tell", t: K.gridTell, wires: gridWires(world, e, K, layer) });
+    else Object.assign(st, { phase: "nova_tell", t: K.novaTell });
   } else {
     st.slashAngle = aim;
     if (move === "scythe") Object.assign(st, { phase: "tell", t: K.scytheTell });
-    else if (move === "spikes") { const c = markAt(world, K.spikesTell, layer); Object.assign(st, { phase: "spikes_tell", t: K.spikesTell, spikes: spotsAround(c.x, c.y, K.spikes + layer, 28, 60, rng) }); } // one more spike each layer
-    else { Object.assign(st, { phase: "blink_tell", t: K.blinkTell, left: 1 + layer, bx: clamp(p.x + aimX * K.blinkPast, ARENA.w - e.radius, e.radius), by: clamp(p.y + aimY * K.blinkPast, ARENA.h - e.radius, e.radius) }); } // faded: harmless while it blinks
+    else if (move === "spikes") Object.assign(st, { phase: "spikes_tell", t: K.spikesTell, spikes: spotsAround(bracket(world, K.spikesTell), K.spikes + layer, 28, 60, rng) }); // one more spike each layer
+    else Object.assign(st, { phase: "blink_tell", t: K.blinkTell, left: Math.min(3, 2 + layer), ...blinkMark(world, e, K, layer) }); // faded: harmless while it blinks; blink, cleave, blink again (2, 3, 3 blinks)
   }
 }
 
@@ -164,6 +181,9 @@ export function tickEndlessBosses(world, dt, { hurt }) {
     return;
   }
   st.t -= dt;
+  // The held beat: a big swing's tell freezes at its peak (its last LURCH.hold s, aim locked) for st.hold s, then lands
+  if (st.hold > 0 && st.t <= LURCH.hold && HELD.has(strain + ":" + st.phase)) { st.hold -= dt; st.t = LURCH.hold; st.held = st.hold > 0; }
+  else st.held = false;
   const open = (phase, t) => { Object.assign(st, { phase, t }); e.contactHearts = 0; }; // the punish window: still and harmless
   const near = (reach) => dist <= e.radius + DIVER_R + reach;
   const hitOnce = (hearts, from = e) => { if (!st.hit) { st.hit = true; hurt(world, hearts, { x: from.x, y: from.y }); } };
@@ -174,7 +194,7 @@ export function tickEndlessBosses(world, dt, { hurt }) {
     case "dread_maw:tell": { // the lure: pulled towards the jaws
       const pull = (K.lurePull + layer * K.lurePullLayer) * dt;
       p.x = clamp(p.x - st.aimX * pull, ARENA.w - 10, 10); p.y = clamp(p.y - st.aimY * pull, ARENA.h - 10, 10);
-      if (st.t <= 0) { Object.assign(st, { phase: "snap", t: K.snapTime }); step(K.snapStep, M.atan2(st.aimY, st.aimX)); }
+      if (st.t <= 0) { Object.assign(st, { phase: "snap", t: K.snapTime }); step(K.snapStep, readAngle(world, e.x, e.y, K.snapTime * 0.5, layer)); } // snaps where the diver is going
       return;
     }
     case "dread_maw:snap":
@@ -182,7 +202,10 @@ export function tickEndlessBosses(world, dt, { hurt }) {
       if (st.t <= 0) toIdle(e, st, K, layer);
       return;
     case "dread_maw:prowl_tell": {
-      const d = dist || 1; st.aimX = (p.x - e.x) / d; st.aimY = (p.y - e.y) / d; // tracks until it goes
+      if (st.t > LURCH.hold) { // aims at where the diver will be mid-rush, then locks for the last LURCH.hold s: turn then
+        const q = readPoint(world, st.t + K.prowlTime * 0.5, layer), d = M.hypot(q.x - e.x, q.y - e.y) || 1;
+        st.aimX = (q.x - e.x) / d; st.aimY = (q.y - e.y) / d;
+      }
       if (st.t <= 0) Object.assign(st, { phase: "prowl_rush", t: K.prowlTime, hit: false, rushStartX: e.x, rushStartY: e.y,
         rushEndX: clamp(e.x + st.aimX * K.prowlLen, ARENA.w - e.radius, e.radius), rushEndY: clamp(e.y + st.aimY * K.prowlLen, ARENA.h - e.radius, e.radius) });
       return;
@@ -192,8 +215,8 @@ export function tickEndlessBosses(world, dt, { hurt }) {
       e.x = st.rushStartX + (st.rushEndX - st.rushStartX) * k; e.y = st.rushStartY + (st.rushEndY - st.rushStartY) * k;
       if (near(K.prowlReach)) hitOnce(K.prowlHearts);
       if (st.t > 0) return;
-      if (st.left > 1) Object.assign(st, { phase: "prowl_tell", t: K.prowlTell, left: st.left - 1 });
-      else open("beached", K.beached);
+      if (st.left > 1) Object.assign(st, { phase: "prowl_tell", t: K.prowlTell, left: st.left - 1, hold: holdFor(layer, world.endlessBossRng) });
+      else Object.assign(st, { phase: "gnash", t: K.biteTell, bitesLeft: 1, then: "beached" }); // the combo's tail: a bite where the diver dodged to, then it beaches
       return;
     }
     case "dread_maw:beached":
@@ -201,23 +224,28 @@ export function tickEndlessBosses(world, dt, { hurt }) {
       return;
     case "dread_maw:gnash": { // a bite each time the clock runs out: step in, snap the cone in front
       if (st.t > 0) return;
-      const a = M.atan2(p.y - e.y, p.x - e.x);
+      const a = readAngle(world, e.x, e.y, 0.15, layer);
       st.biteAngle = a; step(Math.min(K.biteStep, Math.max(0, dist - e.radius - DIVER_R)), a); // steps in, never through the diver
       if (inCone(a, K.biteArc, K.biteReach)) hurt(world, K.gnashHearts, { x: e.x, y: e.y });
       st.bitesLeft--;
-      if (st.bitesLeft > 0) st.t = K.biteTell; else toIdle(e, st, K, layer);
+      if (st.bitesLeft > 0) st.t = K.biteTell; else if (st.then === "beached") open("beached", K.beached); else toIdle(e, st, K, layer);
       return;
     }
     // The Pyroclast
-    case "pyroclast:tell":
-      lurch(e, p, st, dt);
-      if (st.t > LURCH.hold) st.blastAngle = M.atan2(p.y - e.y, p.x - e.x); // the safe rear faces away from where the diver was as it locked
+    case "pyroclast:tell": {
+      const q = readPoint(world, st.t + K.ventTime * 0.3, layer);
+      lurch(e, q, st, dt);
+      if (st.t > LURCH.hold) st.blastAngle = M.atan2(q.y - e.y, q.x - e.x); // the safe rear faces away from where it expected the diver as it locked
       if (st.t <= 0) Object.assign(st, { phase: "vent", t: K.ventTime });
       return;
+    }
     case "pyroclast:vent": {
       const rear = angleGap(M.atan2(p.y - e.y, p.x - e.x), st.blastAngle + Math.PI) < K.safeArc / 2; // the escape: behind it
       if (!rear && near(K.ventReach)) hitOnce(K.ventHearts);
-      if (st.t <= 0) open("overheated", K.overheat);
+      if (st.t <= 0) { // the combo: geysers bracket the way the diver left the steam, and only then do its plates open
+        Object.assign(st, { phase: "geyser_tell", t: K.geyserTell, geysers: spotsAround(bracket(world, K.geyserTell), K.geysers, 30, 85, world.endlessBossRng), then: "overheated" });
+        e.contactHearts = undefined;
+      }
       return;
     }
     case "pyroclast:overheated":
@@ -228,7 +256,7 @@ export function tickEndlessBosses(world, dt, { hurt }) {
       return;
     case "pyroclast:geyser_erupt":
       for (const g of st.geysers) if (!g.hit && M.hypot(p.x - g.x, p.y - g.y) <= K.geyserR + DIVER_R) { g.hit = true; hurt(world, K.geyserHearts, { x: g.x, y: g.y }); }
-      if (st.t <= 0) { st.geysers = []; toIdle(e, st, K, layer); }
+      if (st.t <= 0) { st.geysers = []; if (st.then === "overheated") open("overheated", K.overheat); else toIdle(e, st, K, layer); }
       return;
     case "pyroclast:magma_tell": // the globs land: each mark becomes a pool
       if (st.t > 0) return;
@@ -256,19 +284,21 @@ export function tickEndlessBosses(world, dt, { hurt }) {
       if (st.t <= 0) toIdle(e, st, K, layer);
       return;
     case "vector:nova_tell":
-      lurch(e, p, st, dt);
+      lurch(e, readPoint(world, st.t, layer), st, dt);
       if (st.t <= 0) Object.assign(st, { phase: "nova", t: K.novaTime });
       return;
     case "vector:nova":
       if (dist <= K.novaR + DIVER_R) hitOnce(K.novaHearts);
-      if (st.t <= 0) toIdle(e, st, K, layer);
+      if (st.t <= 0) { Object.assign(st, { phase: "grid_tell", t: K.gridTell, wires: gridWires(world, e, K, layer) }); e.contactHearts = undefined; } // the combo: wires across the escape, then it reboots
       return;
     // The Rime Stalker
-    case "rime_stalker:tell":
-      lurch(e, p, st, dt);
-      if (st.t > LURCH.hold) st.slashAngle = M.atan2(p.y - e.y, p.x - e.x);
+    case "rime_stalker:tell": {
+      const q = readPoint(world, st.t + K.scytheTime * 0.3, layer);
+      lurch(e, q, st, dt);
+      if (st.t > LURCH.hold) st.slashAngle = M.atan2(q.y - e.y, q.x - e.x);
       if (st.t <= 0) { Object.assign(st, { phase: "slash", t: K.scytheTime }); step(K.scytheStep, st.slashAngle); }
       return;
+    }
     case "rime_stalker:slash":
       if (near(K.scytheReach)) hitOnce(K.scytheHearts);
       if (st.t <= 0) toIdle(e, st, K, layer);
@@ -283,17 +313,15 @@ export function tickEndlessBosses(world, dt, { hurt }) {
     case "rime_stalker:blink_tell": // faded: harmless and still while the mark shows where it will be
       if (st.t > 0) return;
       e.x = st.bx; e.y = st.by;
-      st.slashAngle = M.atan2(p.y - e.y, p.x - e.x);
+      st.slashAngle = readAngle(world, e.x, e.y, K.blinkTime * 0.5, layer);
       Object.assign(st, { phase: "blink_slash", t: K.blinkTime });
       return;
     case "rime_stalker:blink_slash":
       if (inCone(st.slashAngle, K.blinkArc, K.blinkReach)) hitOnce(K.blinkHearts);
       if (st.t > 0) return;
-      if ((st.left ?? 1) > 1) { // layers 2 and 3 chain blinks (retune 2026-11-15): a fresh mark beyond the diver, then the next cleave
-        const d = M.hypot(p.x - e.x, p.y - e.y) || 1, ax = (p.x - e.x) / d, ay = (p.y - e.y) / d;
-        Object.assign(st, { phase: "blink_tell", t: K.blinkTell, left: st.left - 1, hit: false,
-          bx: clamp(p.x + ax * K.blinkPast, ARENA.w - e.radius, e.radius), by: clamp(p.y + ay * K.blinkPast, ARENA.h - e.radius, e.radius) });
-      } else open("frozen", K.frozen);
+      if ((st.left ?? 1) > 1) // the chain (2, 3, 3 blinks by layer): a fresh mark beyond where the diver is going, then the next cleave
+        Object.assign(st, { phase: "blink_tell", t: K.blinkTell, left: st.left - 1, hit: false, hold: holdFor(layer, world.endlessBossRng), ...blinkMark(world, e, K, layer) });
+      else open("frozen", K.frozen);
       return;
     case "rime_stalker:frozen":
       if (st.t <= 0) toIdle(e, st, K, layer);
@@ -311,6 +339,6 @@ function tickPools(world, st, K, p, hurt) {
 export function cancelEndlessBosses(world) {
   const e = world.enemies.find((q) => q.type === "boss");
   if (!e) return;
-  for (const strain of Object.keys(BASE)) if (e[strain]) Object.assign(e[strain], { phase: "idle", t: 1.0, geysers: [], wires: [], spikes: [], globs: [] });
+  for (const strain of Object.keys(BASE)) if (e[strain]) Object.assign(e[strain], { phase: "idle", t: 1.0, geysers: [], wires: [], spikes: [], globs: [], then: null, hold: 0, held: false });
   e.busy = false; e.contactHearts = undefined;
 }

@@ -56,10 +56,11 @@ test("Dread Maw: the lure draws the diver in, then the snap costs 2 hearts", () 
   assert.equal(run(w, DREAD_MAW.lureTell + DREAD_MAW.snapTime), DREAD_MAW.snapHearts, "a diver who lets it pull is in reach");
 });
 
-test("Dread Maw: the prowl rushes along its line, then it lies beached and harmless (the opening)", () => {
+test("Dread Maw: the prowl rushes along its line, bites where the diver went, then it lies beached and harmless (the opening)", () => {
   const w = dummyWorld("dread_maw", 100), e = start(w, "prowl");
-  const hearts = run(w, DREAD_MAW.prowlTell + DREAD_MAW.prowlTime + 0.05, (p) => { p.x = 200; p.y = 300; });
-  assert.equal(hearts, DREAD_MAW.prowlHearts);
+  assert.equal(run(w, DREAD_MAW.prowlTell + DREAD_MAW.prowlTime + 0.05, (p) => { p.x = 200; p.y = 300; }), DREAD_MAW.prowlHearts);
+  assert.equal(phaseOf(w), "gnash", "the combo's tail: one more bite before the opening");
+  assert.equal(run(w, DREAD_MAW.biteTell, (p) => { p.x = 200; p.y = 300; }), DREAD_MAW.gnashHearts);
   assert.equal(phaseOf(w), "beached");
   assert.equal(e.contactHearts, 0);
   assert.equal(e.busy, true, "it does not chase while beached");
@@ -87,8 +88,11 @@ test("Pyroclast: the vent spares the 90° behind it, then it overheats (the open
   start(back, "vent"); // it tracks the diver until the tell's last LURCH.hold s; then the diver slips round behind it
   run(back, PYROCLAST.ventTell - LURCH.hold + DT, (p) => { p.x = 200; p.y = 300; });
   assert.equal(run(back, LURCH.hold + PYROCLAST.ventTime * 0.5, (p) => { p.x = bossOf(back).x; p.y = bossOf(back).y + 50; }), 0);
-  run(front, PYROCLAST.ventTime);
-  assert.equal(phaseOf(front), "overheated");
+  run(front, PYROCLAST.ventTime * 0.5 + DT);
+  assert.equal(phaseOf(front), "geyser_tell", "the combo: geysers on the way out of the steam");
+  assert.ok(e.pyroclast.geysers.some((g) => g.x === 200 && g.y === 300), "one on the diver's spot");
+  assert.equal(run(front, PYROCLAST.geyserTell + PYROCLAST.geyserTime, (p) => { p.x = 30; p.y = 600; }), 0, "a diver who left is clear");
+  assert.equal(phaseOf(front), "overheated", "and only then does it open");
   assert.equal(e.contactHearts, 0);
 });
 
@@ -149,7 +153,9 @@ test("Rime Stalker: the blink reappears past the diver and cleaves back, then it
   const hearts = run(w, RIME_STALKER.blinkTell + RIME_STALKER.blinkTime * 0.5, (p) => { p.x = 200; p.y = 300; });
   assert.deepEqual({ x: e.x, y: e.y }, mark);
   assert.equal(hearts, RIME_STALKER.blinkHearts);
-  run(w, RIME_STALKER.blinkTime);
+  run(w, RIME_STALKER.blinkTime * 0.5 + DT);
+  assert.equal(phaseOf(w), "blink_tell", "blink, cleave, blink again (two on the first layer)");
+  run(w, RIME_STALKER.blinkTell + RIME_STALKER.blinkTime + DT);
   assert.equal(phaseOf(w), "frozen");
   assert.equal(e.contactHearts, 0);
 });
@@ -178,4 +184,27 @@ test("cancelEndlessBosses resets the boss to idle and lifts an opening", () => {
   assert.equal(phaseOf(w), "idle");
   assert.deepEqual(e.vector.wires, []);
   assert.equal(e.contactHearts, undefined);
+});
+
+test("from the second layer a big swing can hold at its peak before it lands (the held beat): the dash on the old rhythm misses", () => {
+  const w = dummyWorld("vector", 50), e = start(w, "nova");
+  e.boss.phaseIndex = 1;
+  Object.assign(e.vector, { hold: 0.3 });
+  run(w, VECTOR.novaTell - LURCH.hold + 0.05, (p) => { p.x = 200; p.y = 300; });
+  assert.equal(phaseOf(w), "nova_tell");
+  assert.equal(e.vector.held, true, "frozen at its peak, glinting");
+  run(w, 0.3);
+  assert.equal(e.vector.held, false);
+});
+
+test("a swimming diver is led: the prowl aims where it will be, and the grid lays one wire along its path", () => {
+  const w = { ...dummyWorld("dread_maw", 100), stats: { speed: 140 }, moveFacing: [1, 0] };
+  w.player.moving = true;
+  const e = start(w, "prowl");
+  run(w, 0.1);
+  assert.ok(e.dread_maw.aimX > 0.3, "the rush line bends towards where the diver is swimming");
+  const g = { ...dummyWorld("vector", 150), stats: { speed: 140 }, moveFacing: [1, 0] };
+  g.player.moving = true;
+  const v = start(g, "grid"), [along] = v.vector.wires;
+  assert.ok(Math.abs(along.y1 - along.y2) < 1e-6 && along.x1 < g.player.x + 140 * VECTOR.gridTell && along.x2 > g.player.x + 140 * VECTOR.gridTell, "one wire runs along the swim, through where it will be");
 });

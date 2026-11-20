@@ -16,7 +16,7 @@
 // The boss keeps its state in e.lens; e.busy keeps world.js's chase off it while it holds still. Random choices come from rngFor(seedKey, "lens").
 import { rngFor } from "./rng.js";
 import { ARENA } from "./world.js"; // read at call time: world.js imports this module too
-import { BOSS_SHOT, aimShot, pacedGap, paced, pickMove } from "./boss_moves.js";
+import { BOSS_SHOT, aimShot, pacedGap, paced, pickMove, readAngle } from "./boss_moves.js";
 import { PROP_DEFS } from "./props.js";
 import * as M from "./dmath.js";
 
@@ -90,7 +90,7 @@ const clearCrystals = (world) => { world.props = world.props.filter((q) => q.typ
 export function startLensMove(world, e, next) {
   const l = e.lens, p = world.player, rng = world.lensRng, layer = e.boss.phaseIndex, K = lensTune(e);
   if (next === "sweep" || next === "twin") {
-    const mid = M.atan2(p.y - e.y, p.x - e.x), dir = rng() < 0.5 ? -1 : 1, from = mid - (dir * K.sweepArc) / 2;
+    const mid = readAngle(world, e.x, e.y, K.tell + K.sweep * 0.5, layer), dir = rng() < 0.5 ? -1 : 1, from = mid - (dir * K.sweepArc) / 2; // centred on where the diver is going
     Object.assign(l, { phase: "tell", t: 0, from, to: from + dir * K.sweepArc, hit: false, twin: next === "twin" });
     l.beams = l.twin ? [from, from + Math.PI] : [from];
     e.busy = true;

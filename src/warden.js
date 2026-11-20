@@ -15,7 +15,7 @@
 // Random choices come from rngFor(seedKey, "warden") only.
 import { rngFor } from "./rng.js";
 import { ARENA, hitProp } from "./world.js"; // read at call time: world.js imports this module too
-import { markAt, pacedGap, paced, pickMove } from "./boss_moves.js";
+import { bracket, holdFor, pacedGap, paced, pickMove, readPoint } from "./boss_moves.js";
 import { PROP_DEFS } from "./props.js";
 import * as M from "./dmath.js";
 
@@ -53,21 +53,28 @@ export function wardenLanes(e, w) {
   return { ex, ey, bx: inside(ex + bdx * WARDEN.bounceLen, r, ARENA.w), by: inside(ey + bdy * WARDEN.bounceLen, r, ARENA.h) };
 }
 
-// Where a toss lands: the diver's spot and plates - 1 more around it, plateSpread away at seeded angles, inside the arena.
-function tossSpots(p, rng, plates) {
-  const out = [{ x: p.x, y: p.y }], a0 = rng() * Math.PI * 2;
+// Where a toss lands: the diver's spot, where its swim takes it by the landing (boss_moves.js bracket) if it is swimming, and the rest
+// plateSpread around its spot at seeded angles, inside the arena.
+function tossSpots([p, next], rng, plates) {
+  const out = [{ x: p.x, y: p.y }], a0 = rng() * Math.PI * 2, swim = M.hypot(next.x - p.x, next.y - p.y) > 4;
   for (let i = 1; i < plates; i++) {
-    const a = a0 + (i * Math.PI * 2) / (plates - 1);
-    out.push({ x: inside(p.x + M.cos(a) * WARDEN.plateSpread, 20, ARENA.w), y: inside(p.y + M.sin(a) * WARDEN.plateSpread, 20, ARENA.h) });
+    const a = a0 + (i * Math.PI * 2) / (plates - 1), at = i === 1 && swim ? next : { x: p.x + M.cos(a) * WARDEN.plateSpread, y: p.y + M.sin(a) * WARDEN.plateSpread };
+    out.push({ x: inside(at.x, 20, ARENA.w), y: inside(at.y, 20, ARENA.h) });
   }
   return out;
+}
+// The held beat (boss_moves.js READ.delay): once the clock reaches `at`, it stops there for w.hold s, aim locked. -> true while held
+function held(w, dt, at) {
+  if (!(w.hold > 0) || w.t < at) return (w.held = false);
+  w.hold -= dt; w.t = at;
+  return (w.held = true);
 }
 
 function toIdle(e, w, layer) {
   Object.assign(w, { phase: "idle", t: pacedGap(WARDEN.gap[0], layer) * Math.max(0.5, 1 / (e.enrage ?? 1)) });
   e.busy = false; e.contactHearts = undefined;
 }
-function toBrace(w, kind, left = 1) { Object.assign(w, { phase: "brace", kind, left, t: 0, locked: false, bounced: false }); }
+function toBrace(w, kind, left = 1, hold = 0) { Object.assign(w, { phase: "brace", kind, left, t: 0, locked: false, bounced: false, hold }); }
 function toStunned(e, w, t = WARDEN.stun) { Object.assign(w, { phase: "stunned", t: 0, stunFor: t }); e.contactHearts = 0; }
 
 // Called by world.js each fight frame, before contact damage; hurt(world, hearts, from) is world.js's own.
@@ -80,7 +87,9 @@ export function tickWarden(world, dt, { hurt }) {
   world.wardenRng ??= rngFor(world.day.seedKey, "warden");
   if (world.props.some((q) => q.type === "plate" && q.until <= world.t)) world.props = world.props.filter((q) => q.type !== "plate" || q.until > world.t);
   const p = world.player, layer = e.boss.phaseIndex, dist = M.hypot(p.x - e.x, p.y - e.y);
-  const aim = () => { const d = dist || 1; w.dx = (p.x - e.x) / d; w.dy = (p.y - e.y) / d; };
+  // Aims at where it expects the diver `secs` s from now (boss_moves.js readPoint): a straight swim runs into it, a turn after the lock slips it
+  const aim = (secs = 0) => { const q = readPoint(world, secs, layer), d = M.hypot(q.x - e.x, q.y - e.y) || 1; w.dx = (q.x - e.x) / d; w.dy = (q.y - e.y) / d; };
+  const rush = () => Math.min(dist, K.chargeLen) / K.chargeSpeed; // how long the charge takes to reach the diver
   switch (w.phase) {
     case "idle": {
       w.t -= dt;
@@ -92,17 +101,17 @@ export function tickWarden(world, dt, { hurt }) {
         return;
       }
       const next = pickMove(w, wardenMoves(layer), dist, world.wardenRng, { close: K.close, far: K.far, closeMove: "bash", farMove: "toss" });
-      if (next === "charge" || next === "ricochet") { toBrace(w, next, K.chargeRepeat); aim(); }
-      else if (next === "triple") { toBrace(w, "triple", K.comboCharges); aim(); }
+      if (next === "charge" || next === "ricochet") { toBrace(w, next, K.chargeRepeat, holdFor(layer, world.wardenRng)); aim(K.brace + rush()); }
+      else if (next === "triple") { toBrace(w, "triple", K.comboCharges); aim(K.comboBrace + rush()); }
       else if (next === "pound") Object.assign(w, { phase: "pound", t: 0, hit: false, pounds: K.pounds, gapAngle: world.wardenRng() * Math.PI * 2 });
-      else if (next === "bash") { Object.assign(w, { phase: "bash", t: 0, hit: false }); aim(); }
-      else Object.assign(w, { phase: "toss", t: 0, spots: tossSpots(markAt(world, K.tossWindup + K.tossFlight, layer), world.wardenRng, K.plates), landed: false });
+      else if (next === "bash") { Object.assign(w, { phase: "bash", t: 0, hit: false, hold: holdFor(layer, world.wardenRng) }); aim(K.bashWindup); }
+      else Object.assign(w, { phase: "toss", t: 0, spots: tossSpots(bracket(world, K.tossWindup + K.tossFlight), world.wardenRng, K.plates), landed: false });
       return;
     }
     case "brace": {
-      w.t += dt;
       const combo = w.kind === "triple", track = combo ? K.comboTrack : K.track, brace = combo ? K.comboBrace : K.brace;
-      if (w.t < track) aim(); else w.locked = true;
+      if (!held(w, dt, brace - 0.05)) w.t += dt;
+      if (w.t < track) aim(brace - w.t + rush()); else w.locked = true;
       Object.assign(w, wardenLanes(e, w));
       if (w.t < brace) return;
       Object.assign(w, { phase: "charge", t: 0 });
@@ -116,7 +125,7 @@ export function tickWarden(world, dt, { hurt }) {
       if (left > step) { e.x += ((w.ex - e.x) / left) * step; e.y += ((w.ey - e.y) / left) * step; return; }
       e.x = w.ex; e.y = w.ey;
       if (w.kind === "ricochet" && !w.bounced) { Object.assign(w, { bounced: true, ex: w.bx, ey: w.by }); return; }
-      if (w.left > 1) { toBrace(w, w.kind, w.left - 1); aim(); e.contactHearts = undefined; return; }
+      if (w.left > 1) { toBrace(w, w.kind, w.left - 1); aim(K.comboBrace + rush()); e.contactHearts = undefined; return; }
       toStunned(e, w);
       return;
     }
@@ -126,8 +135,9 @@ export function tickWarden(world, dt, { hurt }) {
       return;
     }
     case "bash": {
+      if (!w.hit && held(w, dt, K.bashWindup - 0.05)) return;
       w.t += dt;
-      if (w.t < K.bashLock) aim();
+      if (w.t < K.bashLock) aim(K.bashWindup - w.t);
       if (w.t >= K.bashWindup && !w.hit) {
         w.hit = true;
         const inArc = angleGap(M.atan2(p.y - e.y, p.x - e.x), M.atan2(w.dy, w.dx)) <= K.bashArc / 2;

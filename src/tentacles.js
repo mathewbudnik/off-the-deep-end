@@ -19,7 +19,7 @@
 // Random choices come from rngFor(seedKey, "tentacles") only, so a day's Amalgam is the same for everyone.
 import { rngFor } from "./rng.js";
 import { ARENA } from "./world.js"; // read at call time: world.js imports this module too (like challenges.js)
-import { LAYER_PACE, markAt, pacedGap, paced, pickMove } from "./boss_moves.js";
+import { LAYER_PACE, bracket, pacedGap, paced, pickMove, readAngle, readPoint } from "./boss_moves.js";
 import { PROP_DEFS } from "./props.js";
 import * as M from "./dmath.js";
 
@@ -124,9 +124,9 @@ export function tickTentacles(world, dt, { hurt, spawn }) {
     case "burrow": {
       a.t += dt;
       const trailEnd = K.burrowSink + K.burrowTrail, lockEnd = trailEnd + K.burrowLock;
-      if (a.t >= K.burrowSink && a.t < trailEnd) { // under the floor: the ripple (the boss) closes on the diver
-        const d = M.hypot(p.x - boss.x, p.y - boss.y) || 1, step = Math.min(d, K.burrowSpeed * dt);
-        boss.x += ((p.x - boss.x) / d) * step; boss.y += ((p.y - boss.y) / d) * step;
+      if (a.t >= K.burrowSink && a.t < trailEnd) { // under the floor: the ripple (the boss) closes on where the diver will be as it erupts
+        const q = readPoint(world, lockEnd - a.t, layer), d = M.hypot(q.x - boss.x, q.y - boss.y) || 1, step = Math.min(d, K.burrowSpeed * dt);
+        boss.x += ((q.x - boss.x) / d) * step; boss.y += ((q.y - boss.y) / d) * step;
       }
       a.under = a.t >= K.burrowSink * 0.5 && a.t < lockEnd;
       if (a.t >= lockEnd && !a.hit) { a.hit = true; if (dist <= K.burrowR + DIVER_R) hurt(world, K.burrowHearts, { x: boss.x, y: boss.y }); }
@@ -134,7 +134,7 @@ export function tickTentacles(world, dt, { hurt, spawn }) {
       break;
     }
   }
-  tickTentacleLines(world, dt / LAYER_PACE.tell[Math.min(2, layer)], p, hurt); // a tentacle's whole life runs faster each layer
+  tickTentacleLines(world, dt / LAYER_PACE.tell[Math.min(2, layer)], p, hurt, layer); // a tentacle's whole life runs faster each layer
   if (a.phase === "tentacles") boss.busy = world.tentacles.some((t) => t.phase === "wait" || t.phase === "warn" || t.phase === "aim"); // it roots while it summons, like Illaoi
 }
 
@@ -143,7 +143,10 @@ export function startAmalgamMove(world, boss, next) {
   const p = world.player, layer = boss.boss.phaseIndex, rng = world.bossRng, a = boss.amalgam, K = amalgamTune(boss);
   boss.busy = true;
   if (next === "slam") {
-    for (let i = 0; i < tentaclesPerCycle(layer) + K.slamExtra; i++) { const ang = rng() * Math.PI * 2; world.tentacles.push(tentacle(p.x + M.cos(ang) * TENTACLE.near, p.y + M.sin(ang) * TENTACLE.near, -i * TENTACLE.stagger)); }
+    for (let i = 0; i < tentaclesPerCycle(layer) + K.slamExtra; i++) { // each rises near where the diver will be as it slams (boss_moves.js readPoint)
+      const ang = rng() * Math.PI * 2, q = readPoint(world, (TENTACLE.warn + TENTACLE.aim + i * TENTACLE.stagger) * LAYER_PACE.tell[Math.min(2, layer)], layer);
+      world.tentacles.push(tentacle(inside(q.x + M.cos(ang) * TENTACLE.near, 10, ARENA.w), inside(q.y + M.sin(ang) * TENTACLE.near, 10, ARENA.h), -i * TENTACLE.stagger));
+    }
     a.phase = "tentacles";
   } else if (next === "cage") { // a ring around the diver with one gap, every tentacle aimed at the centre: get out through the gap
     const base = rng() * Math.PI * 2, gapAt = Math.floor(rng() * K.cageRing), cx = p.x, cy = p.y;
@@ -155,21 +158,21 @@ export function startAmalgamMove(world, boss, next) {
     }
     Object.assign(a, { phase: "tentacles", gapAngle: base + (gapAt * Math.PI * 2) / K.cageRing });
   } else if (next === "sacs") {
-    const c = markAt(world, K.sacFlight, layer), spots = [{ x: c.x, y: c.y }], a0 = rng() * Math.PI * 2;
-    for (let i = 1; i < K.sacs; i++) { const ang = a0 + (i * Math.PI * 2) / (K.sacs - 1); spots.push({ x: inside(c.x + M.cos(ang) * K.sacSpread, 20, ARENA.w), y: inside(c.y + M.sin(ang) * K.sacSpread, 20, ARENA.h) }); }
+    const [c, next] = bracket(world, K.sacFlight), swim = M.hypot(next.x - c.x, next.y - c.y) > 4, spots = [{ x: c.x, y: c.y }], a0 = rng() * Math.PI * 2; // one on the diver, one where it is going
+    for (let i = 1; i < K.sacs; i++) { const ang = a0 + (i * Math.PI * 2) / (K.sacs - 1), at = i === 1 && swim ? next : { x: c.x + M.cos(ang) * K.sacSpread, y: c.y + M.sin(ang) * K.sacSpread }; spots.push({ x: inside(at.x, 20, ARENA.w), y: inside(at.y, 20, ARENA.h) }); }
     Object.assign(a, { phase: "sacs", t: 0, spots });
   } else if (next === "gulp") Object.assign(a, { phase: "gulp", t: 0, hit: false });
-  else if (next === "sweep") Object.assign(a, { phase: "sweep", t: 0, hit: false, facing: M.atan2(p.y - boss.y, p.x - boss.x) });
+  else if (next === "sweep") Object.assign(a, { phase: "sweep", t: 0, hit: false, facing: readAngle(world, boss.x, boss.y, K.sweepTell + K.sweepTime * 0.5, layer) }); // faces where the diver is going
   else { Object.assign(a, { phase: "burrow", t: 0, hit: false }); boss.contactHearts = 0; }
 }
 
-function tickTentacleLines(world, dt, p, hurt) {
+function tickTentacleLines(world, dt, p, hurt, layer = 0) {
   for (const t of world.tentacles) {
     t.t += dt;
     const ph = t.phase = tentaclePhase(t.t); // stored for the renderer
-    if (!t.fixed && (ph === "warn" || (ph === "aim" && t.t < TENTACLE.warn + TENTACLE.track))) { // still tracking the diver
-      const d = M.hypot(p.x - t.x, p.y - t.y) || 1;
-      t.dx = (p.x - t.x) / d; t.dy = (p.y - t.y) / d;
+    if (!t.fixed && (ph === "warn" || (ph === "aim" && t.t < TENTACLE.warn + TENTACLE.track))) { // still tracking where the diver will be as it slams
+      const q = readPoint(world, (TENTACLE.warn + TENTACLE.aim - t.t) * LAYER_PACE.tell[Math.min(2, layer)], layer), d = M.hypot(q.x - t.x, q.y - t.y) || 1;
+      t.dx = (q.x - t.x) / d; t.dy = (q.y - t.y) / d;
     } else if (ph === "aim") t.locked = true;
     if (ph === "slam" && !t.hit && onLine(t, p)) { t.hit = true; hurt(world, TENTACLE.hearts, { x: t.x, y: t.y }); }
   }

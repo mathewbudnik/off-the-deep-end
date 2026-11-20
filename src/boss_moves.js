@@ -58,8 +58,8 @@ export function paced(e, base, tells) {
 //   r:     a boss shot's hit radius beyond the diver's own (a spitter's is 3); drawn to match
 //   speed: x the shot's speed on layers 1, 2, 3
 //   lead:  how much of the diver's current swim a shot aims ahead for, over its flight (1 = exactly where it will be)
-//   mark:  the same for a marked spot (a plate, a geyser, a spike, a sac), over its warning
-export const BOSS_SHOT = Object.freeze({ r: 7, speed: Object.freeze([1, 1.15, 1.3]), lead: Object.freeze([0.5, 0.8, 1]), mark: Object.freeze([0, 0.5, 0.8]) });
+//         (was 0.5 on layer 1: a diver swimming straight past the first layer's fan was never touched; Mathew 2026-11-19)
+export const BOSS_SHOT = Object.freeze({ r: 7, speed: Object.freeze([1, 1.15, 1.3]), lead: Object.freeze([0.85, 1, 1]) });
 // Where the diver will be in `secs` s if it keeps swimming as it is (where it is, if it is still), inside the arena.
 export function leadPoint(world, secs) {
   const p = world.player, v = p.moving && secs > 0 ? (world.stats?.speed ?? 0) * secs : 0, [fx, fy] = world.moveFacing ?? [0, 0];
@@ -70,5 +70,22 @@ export function aimShot(world, x, y, speed, layer) {
   const p = world.player, flight = M.hypot(p.x - x, p.y - y) / (speed || 1), q = leadPoint(world, flight * BOSS_SHOT.lead[Math.min(2, layer)]);
   return M.atan2(q.y - y, q.x - x);
 }
-// The centre of a marked-spot attack whose warning lasts `warn` s.
-export const markAt = (world, warn, layer) => leadPoint(world, warn * BOSS_SHOT.mark[Math.min(2, layer)]);
+// Marked-spot attacks bracket the diver (Mathew 2026-11-19): one mark where it is, one where its swim takes it by the time the warning
+// ends. Standing still and swimming straight are both hit; turning is the answer. -> [now, next] (next is now when the diver is still)
+export const bracket = (world, warn) => { const p = world.player; return [{ x: p.x, y: p.y }, leadPoint(world, warn)]; };
+
+// Reading the diver (Mathew 2026-11-19: "the boss should read the player ... even if the player is moving in a straight line, the boss
+// could hit the player if they're not trying to juke"). Body attacks (charges, lunges, cleaves, bursts, tentacle lines) aim at where the
+// diver will be when the hit lands if it keeps swimming as it is; a diver who turns after the lock slips it (Hollow Knight's Hornet
+// leads her lunge; Elden Ring's swings track the roll).
+//   lead:  share of the time to impact the aim leads by, per layer
+//   delay: the longest extra beat a big swing holds at its peak before it lands, per layer (random, seeded): none on layer 1, so the
+//          first layer stays readable; then a reflex dash on the old rhythm is punished (Elden Ring's delayed attacks)
+export const READ = Object.freeze({ lead: Object.freeze([1, 1, 1]), delay: Object.freeze([0, 0.35, 0.5]) });
+const layerIx = (layer) => Math.min(2, Math.max(0, layer || 0));
+// Where the boss expects the diver `secs` s from now.
+export const readPoint = (world, secs, layer) => leadPoint(world, secs * READ.lead[layerIx(layer)]);
+// The angle from (x, y) to where the boss expects the diver `secs` s from now.
+export const readAngle = (world, x, y, secs, layer) => { const q = readPoint(world, secs, layer); return M.atan2(q.y - y, q.x - x); };
+// The held beat for a big swing on this layer (draws from rng only where there is one, so layer 1 plays as before).
+export const holdFor = (layer, rng) => (READ.delay[layerIx(layer)] > 0 ? rng() * READ.delay[layerIx(layer)] : 0);
