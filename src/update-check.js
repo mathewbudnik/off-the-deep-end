@@ -21,6 +21,7 @@ export function watchBuild({ fetchBuild, onNew, every = 5 * 60_000, timers = glo
   }
   const onShow = () => { if (doc.visibilityState === "visible") check(); };
   const id = timers.setInterval(check, every);
+  id?.unref?.(); // Node (tests import main.js): never hold the process open; browsers return a number
   doc?.addEventListener?.("visibilitychange", onShow);
   const first = check();
   return { check, first, stale: () => stale, stop: () => { timers.clearInterval(id); doc?.removeEventListener?.("visibilitychange", onShow); } };
