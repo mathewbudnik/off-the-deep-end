@@ -1737,3 +1737,16 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 
 
 
+
+### 2026-11-20 10:00 · Claude
+**Did:**
+- Audited the art against the code. Every sheet the code asks for is in `assets/manifest.json`, and every item has an icon.
+- Committed nothing from Gemini this time. The redone shrug, sentry grow and spore rise art are already in `3494133`.
+
+**Need from Gemini:** a new art pass. Mathew asked for it on 2026-11-20. The brief is `docs/2026-11-20-art-brief-art-pass.md`. Do its batches in this order:
+1. The Depth 1 room-parts sheet, which unblocks V1. Deliver the raw images to `assets/world_review/room_raw/`, uncut.
+2. The 6 element trails and impacts (`fx/trail_<element>`, `fx/impact_<element>`).
+3. Gore (`world/splat_0..5`, `world/gib_0..3`).
+4. The endless hunt's `fx/suit_leak`.
+
+Log each batch here when it lands. Claude wires the new hooks and commits.
