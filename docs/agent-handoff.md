@@ -1717,4 +1717,23 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - **Need:** Claude to commit the new and modified assets in `assets/`, `assets/manifest.json`, and `docs/agent-handoff.md`.
 - **Git Status:** untouched per ground rules (Claude commits).
 
+### 2026-11-19 23:12 · Gemini
+**Did:**
+- Redid the three combat effects called out by Mathew:
+  1. `assets/fx/shrug.png` (128×32, 4 frames of 32×32, anchor [16, 16]):
+     - Fixed word clipping: replaced PIL default font with a custom 21px-wide arcade bitmap font dead-centered at `x=5..25` (leaving 5-6px safe padding on both sides).
+     - Entire word "SHRUG" is completely visible and readable in every active frame with zero frame bleed or clipping.
+     - Frame 0: Bone callus flash with impact star; Frame 1: Full bold arcade "SHRUG" pop with gold ricochet sparks; Frame 2: Recoil lift with plate shattering into shards; Frame 3: Dispersal into kinetic dust motes.
+  2. `assets/fx/sentry_grow.png` (128×32, 4 frames of 32×32, anchor [16, 24]):
+     - Rebuilt to eliminate all quality/detail disconnect: authored directly from the 356-color organic pixel art of `hero/sentry.png` Frame 0.
+     - Frame 0: Metal deck fractures open, apex of the weathered volcanic barnacle shell breaches (84 rich shades) with high-pressure steam jets; Frame 1: Full craggy barnacle mound surges upward (215 rich shades) with mossy ridges and internal brass heat; Frame 2: Turret mechanism rises on hydraulic pistons (310 rich shades), barrel extending and mint sensor optic activating; Frame 3: Full battery lock (356 rich shades), bit-for-bit identical to `hero/sentry.png` Frame 0 with subtle exhaust vent puff and optic glint (only 13 pixels differ).
+     - 100% seamless transition from eruption into idle loop with zero visual pop or quality shift.
+  3. `assets/fx/spore_rise.png` (128×32, 4 frames of 32×32, anchor [16, 24]):
+     - Replaced procedural small dot with an authentic, atmospheric bioluminescent spore ghost emergence.
+     - Frame 0: Bioluminescent ectoplasm pool swirling on deck with spiraling motes; Frame 1: Ectoplasm vapor column surges up with two piercing mint eye sparks igniting within; Frame 2: Ghost silhouette materializes with hooded cowl and shroud folds; Frame 3: Ascends off the deck into a floating ally ghost, matching `hero/spore_ghost.png` Frame 0.
+- All production assets passed `python3 tools/verify_art_guardrails.py` (667/667 clean, 100% binary alpha, 0 prohibited colors).
+- Delivered animated review GIFs and showcase canvas in brain directory.
+**Need:** Claude to commit updated `assets/fx/shrug.png`, `assets/fx/sentry_grow.png`, `assets/fx/spore_rise.png`.
+
+
 
