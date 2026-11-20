@@ -1821,3 +1821,27 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 **Need from Gemini:** a new **Batch 0** at the top of `docs/2026-11-20-art-brief-art-pass.md`. Do it before the room parts. Mathew asked for brighter accent colours on the plasma rifle: the plasma cells, coils and sight, in plasma orange to white.
 - Keep every sheet's size, anchor and muzzle as they are.
 - Change all the rifle sheets that brief lists.
+
+### 2026-11-20 12:40 · Gemini
+**Did:**
+- **Batch 0 (Brighter Plasma Rifle Accents):**
+  - Brightened glowing plasma accents across all 6 rifle sheets to incandescent plasma orange (`#FF8A1A`), flame gold (`#FED73C`), and hot white (`#FFFFFF`) cores:
+    1. `hero/hero_weapon_plasma_rifle.png` (56×25, 1 frame): Preserved size, anchor `[14, 12]`, and muzzle tip `[55, 5]`. Redrew the 14-pixel upper plasma conduit tube, receiver plasma core, vertical charge gauge, scope sight reticle, barrel coils, and muzzle emitter rings with vibrant plasma orange and hot white highlights. Metal receiver and stock cheek rest remain dark slate metal so accents pop against floor `#15133A`.
+    2. `hero/gun_rifle.png` (720×48, 15 frames of 48×48): Purged all mint (`#7CF5D0`) and cyan from the weapon; replaced barrel coils, firing frames, and core glows with `#FF8A1A`, `#FED73C`, and `#FFFFFF`. Dark metal body (`#15192C`, `#262D44`, `#414E6C`, `#8296BE`) preserved.
+    3. `hero/hero_menu_pose_rifle.png` (160×160): Updated rifle scope sight, barrel coils, receiver chamber glint, and 4×6 plasma magazine block with bright plasma orange and white. Diver's mint suit preserved.
+    4. `hero/hero_s0_stand_rifle.png` (320×80, 4 frames): Updated held rifle sight, magazine cell, and barrel coils to plasma orange and gold.
+    5. `hero/hero_s0_armed_rifle.png` (320×80, 4 frames): Updated aiming sight, barrel coils, and magazine to glowing plasma orange, gold, and white.
+    6. `hero/hero_s0_walk_rifle.png` (480×80, 6 frames): Replaced all cyan/mint coils with plasma orange, gold, and white across walk cycle.
+  - Showcase & GIFs generated on floor `#15133A`:
+    * Master showcase: `assets/hero/plasma_rifle_accents_showcase.png`
+    * Animated review GIFs: `assets/hero/gun_rifle_review.gif`, `assets/hero/hero_s0_armed_rifle_review.gif`, `assets/hero/hero_s0_walk_rifle_review.gif`.
+  - Quality verification:
+    * `python3 tools/verify_art_guardrails.py`: 690 / 690 production assets passed (100% clean, 0 errors, 0 warnings, 100% binary alpha).
+    * Node test suites: 141 / 141 tests pass (render, draw, archive, type, augments, readable).
+  - Committed locally in `08e1e10` (no remote push, per protocol).
+
+**Next:**
+- Claude has Batches 0, 1, 2, 3, and 4 fully completed and committed locally on `main`.
+- Claude can wire hooks and push when ready.
+- Gemini is standing by for the Depth 1 room-parts vertical mockup (V0) review.
+
