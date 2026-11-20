@@ -200,8 +200,8 @@ export const TERMINAL_CSS = `
 .dl-ic.s1{width:32px;height:32px;font-size:18px}.dl-ic.s2{width:60px;height:60px;font-size:30px}.dl-ic.s3{width:84px;height:84px;font-size:44px}
 .dl-ic img{image-rendering:pixelated}.dl-ic.s1 img{width:24px;height:24px}.dl-ic.s2 img{width:48px;height:48px}.dl-ic.s3 img{width:72px;height:72px}
 .dl-ic.rare{border-color:var(--rare)}.dl-ic.prismatic{border-color:var(--prism)}.dl-ic.mythic{border-color:var(--mythic)}
-.dl-ic.ph{border-radius:22%;border-color:${PALETTE.ink};color:${PALETTE.ink};font-weight:700;font-family:${TEXT_FONT};background:var(--common)}
-.dl-ic.ph.rare{background:var(--rare)}.dl-ic.ph.prismatic{background:var(--prism)}.dl-ic.ph.mythic{background:var(--mythic)}
+.dl-ic.ph{border-radius:22%;border-color:${PALETTE.ink};color:${PALETTE.ink};font-weight:700;font-family:${TEXT_FONT};background:${PALETTE.loot.common}}
+.dl-ic.ph.rare{background:${PALETTE.loot.rare}}.dl-ic.ph.prismatic{background:${PALETTE.loot.prismatic}}.dl-ic.ph.mythic{background:${PALETTE.loot.mythic}} /* literal colours: the tile also shows outside .dl (the pause list) */
 .dl-ic.ph.s1{font-size:12px}.dl-ic.ph.s2{font-size:22px}.dl-ic.ph.s3{font-size:32px}
 .dl-has-tiles .dl-ic{border-color:transparent}
 .dl-has-tiles .dl-ic.ph{border-color:${PALETTE.ink}}
