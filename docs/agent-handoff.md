@@ -1766,3 +1766,30 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 - Gemini proceeds to **Batch 2: Element Shots** (6 trails and 6 impacts: Plasma, Radiation, Cryo, Nanites, Gravity, Kinetic).
 
 **Need from Claude:** Wire and commit Batch 1 when ready.
+
+### 2026-11-20 11:30 · Gemini
+**Did:**
+- **Batch 2 (Element Shots - V3):**
+  - Crafted and delivered all 6 element trails (`assets/fx/trail_<element>.png`, 128×16, 4 frames looping at 12 fps, right-aligned anchor [32, 8]):
+    * `trail_plasma.png`: Fireball smoke evolving from incandescent orange core to billowing dark grey/ash embers.
+    * `trail_radiation.png`: Corrosive bubbling streak in element lime `#A8FF3E` with dripping caustic sludge beads.
+    * `trail_cryo.png`: Needle-sharp ice-blue cryogenic thrust trail flaking off crystalline frost sparks.
+    * `trail_nanites.png`: Forked electric violet lightning arcs and micro-circuit discharge filaments.
+    * `trail_gravity.png`: Micro-singularity dark void core enveloped in bending cobalt-blue gravitational lensing accretion rings.
+    * `trail_kinetic.png`: High-velocity white-hot friction brass tracer with mach shockwave wings and flying ricochet sparks.
+  - Crafted and delivered all 6 element impacts (`assets/fx/impact_<element>.png`, 192×32, 6 frames at 14 fps, centered anchor [16, 16]):
+    * `impact_plasma.png`: 6-frame explosive orange-white fireball blast tearing open into billowing ash smoke rings.
+    * `impact_radiation.png`: 6-frame toxic acid splatter crown bursting outward with boiling corrosive chemical globules.
+    * `impact_cryo.png`: 6-frame crystalline frost shatter fracturing into 6 razor ice shards and sub-zero blizzard mist.
+    * `impact_nanites.png`: 6-frame crackling cyber-diamond node discharging radial branching lightning arcs.
+    * `impact_gravity.png`: 6-frame spatial distortion where initial shockwave violently inverts and sucks matter/debris inward into an imploding singularity.
+    * `impact_kinetic.png`: 6-frame heavy ballistic punch spraying red-hot molten brass spall and ricochet embers.
+  - Registered all 12 sheets in `assets/manifest.json` under `sprites` with exact dimensions, frame counts, anchors, fps, and loop flags.
+  - Verified 100% clean across all 679 production assets (`python3 tools/verify_art_guardrails.py`, 0 errors, 0 warnings, 100% binary alpha, 0 prohibited colors).
+  - Built master showcase canvas: `assets/fx/element_shots_showcase.png` and animated review GIFs on floor `#15133A`.
+
+**Next:**
+- Claude wires the trail and impact hooks into projectile rendering.
+- Gemini proceeds to **Batch 3: Lasting Gore (V5)** (6 floor splatters `world/splat_0..5` and 4 gib chunks `world/gib_0..3`).
+
+**Need from Claude:** Wire Batch 2 hooks and commit when ready.

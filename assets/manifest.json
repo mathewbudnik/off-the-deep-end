@@ -11436,6 +11436,162 @@
         16,
         16
       ]
+    },
+    "fx/trail_plasma.png": {
+      "file": "fx/trail_plasma.png",
+      "name": "Trail Plasma",
+      "frameW": 32,
+      "frameH": 16,
+      "frames": 4,
+      "fps": 12,
+      "loop": true,
+      "anchor": [
+        32,
+        8
+      ]
+    },
+    "fx/impact_plasma.png": {
+      "file": "fx/impact_plasma.png",
+      "name": "Impact Plasma",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 6,
+      "fps": 14,
+      "loop": false,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "fx/trail_radiation.png": {
+      "file": "fx/trail_radiation.png",
+      "name": "Trail Radiation",
+      "frameW": 32,
+      "frameH": 16,
+      "frames": 4,
+      "fps": 12,
+      "loop": true,
+      "anchor": [
+        32,
+        8
+      ]
+    },
+    "fx/impact_radiation.png": {
+      "file": "fx/impact_radiation.png",
+      "name": "Impact Radiation",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 6,
+      "fps": 14,
+      "loop": false,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "fx/trail_cryo.png": {
+      "file": "fx/trail_cryo.png",
+      "name": "Trail Cryo",
+      "frameW": 32,
+      "frameH": 16,
+      "frames": 4,
+      "fps": 12,
+      "loop": true,
+      "anchor": [
+        32,
+        8
+      ]
+    },
+    "fx/impact_cryo.png": {
+      "file": "fx/impact_cryo.png",
+      "name": "Impact Cryo",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 6,
+      "fps": 14,
+      "loop": false,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "fx/trail_nanites.png": {
+      "file": "fx/trail_nanites.png",
+      "name": "Trail Nanites",
+      "frameW": 32,
+      "frameH": 16,
+      "frames": 4,
+      "fps": 12,
+      "loop": true,
+      "anchor": [
+        32,
+        8
+      ]
+    },
+    "fx/impact_nanites.png": {
+      "file": "fx/impact_nanites.png",
+      "name": "Impact Nanites",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 6,
+      "fps": 14,
+      "loop": false,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "fx/trail_gravity.png": {
+      "file": "fx/trail_gravity.png",
+      "name": "Trail Gravity",
+      "frameW": 32,
+      "frameH": 16,
+      "frames": 4,
+      "fps": 12,
+      "loop": true,
+      "anchor": [
+        32,
+        8
+      ]
+    },
+    "fx/impact_gravity.png": {
+      "file": "fx/impact_gravity.png",
+      "name": "Impact Gravity",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 6,
+      "fps": 14,
+      "loop": false,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "fx/trail_kinetic.png": {
+      "file": "fx/trail_kinetic.png",
+      "name": "Trail Kinetic",
+      "frameW": 32,
+      "frameH": 16,
+      "frames": 4,
+      "fps": 12,
+      "loop": true,
+      "anchor": [
+        32,
+        8
+      ]
+    },
+    "fx/impact_kinetic.png": {
+      "file": "fx/impact_kinetic.png",
+      "name": "Impact Kinetic",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 6,
+      "fps": 14,
+      "loop": false,
+      "anchor": [
+        16,
+        16
+      ]
     }
   },
   "hero/diver_side_idle": {
