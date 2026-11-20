@@ -1,5 +1,5 @@
-// What's new (src/patch-notes.js): a bulletin sheet in the settings sheet's style, like the credits page. It opens by itself once on
-// the home screen after an update (only the entries not yet seen), and from the settings sheet's "what's new" link (the latest three).
+// What's new (src/patch-notes.js): a bulletin sheet in the settings sheet's style, like the credits page. It opens from
+// home's "what's new" tag (the unread entries, or the latest three) and from the settings sheet's link. Never by itself (Mathew 2026-11-20).
 //   showWhatsNew(root, notes, { onClose }) -> { destroy }
 import { ensureCss } from "./settings.js";
 
@@ -23,7 +23,7 @@ export function showWhatsNew(root, notes, { onClose } = {}) {
   const wrap = el("div", "st-wrap");
   wrap.setAttribute("role", "dialog");
   wrap.setAttribute("aria-label", "What's new");
-  const sheet = el("div", "st-sheet");
+  const sheet = el("div", "st-sheet dl-scroll"); // dl-scroll: the page swallows touch scrolling everywhere else (main.js SCROLLERS)
   sheet.append(el("div", "st-lbl", "Station 4 · bulletin"), el("div", "st-head", "WHAT'S NEW"));
   for (const n of notes) {
     const s = el("div", "wn-sec");

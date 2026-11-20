@@ -28,7 +28,7 @@ import { createCounter, linkSource } from "./counts.js";
 import { ensureStyle, h, applyUiArt } from "./ui/lab.js";
 import { showDispensary } from "./ui/dispensary.js";
 import { createVisit } from "./ui/rolls.js";
-import { PATCH_NOTES, notesToShow } from "./patch-notes.js";
+import { PATCH_NOTES, notesToShow, seenOnBoot } from "./patch-notes.js";
 import { showWhatsNew } from "./ui/whats-new.js";
 import { watchBuild } from "./update-check.js";
 import { statsWith } from "./world.js";
@@ -282,22 +282,26 @@ function openSettings() {
   playUi("open");
   settingsSheet = showSettings(ui, settings, { onChange: changeSetting, onClose: () => { playUi("close"); settingsSheet?.destroy(); settingsSheet = null; }, onCredits: openCredits, onWhatsNew: () => openWhatsNew(PATCH_NOTES.slice(0, 3)) });
 }
-// What's new (src/patch-notes.js): once on the home screen after an update, for a returning player; a new player starts with them seen.
+// What's new (src/patch-notes.js): home's tag opens it (Mathew 2026-11-20: a button, never a pop-up); NEW marks an unread update.
 const NOTES_KEY = "dl.notesSeen";
 let whatsNewSheet = null;
 function openWhatsNew(notes) {
   if (whatsNewSheet || !notes.length) return;
   playUi("page");
-  try { prefStore?.setItem(NOTES_KEY, String(PATCH_NOTES[0].id)); } catch { /* blocked storage: it may show again, which is harmless */ }
-  whatsNewSheet = showWhatsNew(ui, notes, { onClose: () => { playUi("close"); whatsNewSheet?.destroy(); whatsNewSheet = null; } });
+  try { prefStore?.setItem(NOTES_KEY, String(PATCH_NOTES[0].id)); } catch { /* blocked storage: the tag stays NEW, which is harmless */ }
+  whatsNewSheet = showWhatsNew(ui, notes, { onClose: () => { playUi("close"); whatsNewSheet?.destroy(); whatsNewSheet = null; if (labView === "home") { shown = null; sync(); } } });
 }
-function maybeWhatsNew() {
+function unreadNotes() {
   let seen = null;
-  try { seen = Number(prefStore?.getItem(NOTES_KEY)); } catch { seen = null; }
-  const returning = onboarded() && storage.history().length > 0;
-  if (!returning) { try { prefStore?.setItem(NOTES_KEY, String(PATCH_NOTES[0].id)); } catch { /* ignore */ } return; }
-  openWhatsNew(notesToShow(PATCH_NOTES, seen, { returning }));
+  try { const v = prefStore?.getItem(NOTES_KEY); seen = v == null ? null : Number(v); } catch { seen = null; }
+  return notesToShow(PATCH_NOTES, seen);
 }
+const openNotesFromHome = () => { const fresh = unreadNotes(); openWhatsNew(fresh.length ? fresh : PATCH_NOTES.slice(0, 3)); };
+// A first visit opens on the briefing, not home, so mark the notes seen at boot: the intake then home must not greet a new player with every update.
+if (!practice && !tutorial && !watch) try {
+  const stored = prefStore?.getItem(NOTES_KEY), first = seenOnBoot(PATCH_NOTES, stored == null ? null : Number(stored), { newPlayer: !onboarded() && storage.history().length === 0 });
+  if (first != null) prefStore?.setItem(NOTES_KEY, String(first));
+} catch { /* blocked storage: harmless */ }
 let creditsSheet = null;
 function openCredits() { // over the settings sheet; BACK returns to it (polish P10)
   if (creditsSheet) return;
@@ -454,7 +458,7 @@ function sync() {
     });
   } else if (shown === "home") {
     screen = showLabHome();
-    if (!practice && !tutorial && !watch && !reloadIfStale()) maybeWhatsNew();
+    if (!practice && !tutorial && !watch) reloadIfStale();
   } else if (shown === "stats") {
     const goHome = () => { labView = "home"; sync(); };
     screen = showStats(ui, statsModel(storage.history(), key, storage.getProfile().subject, storage.getCareer()), { onLab: goHome, onShare: game.result ? transmit : null, onNotebook: () => { labView = "archive"; sync(); } });
@@ -663,7 +667,7 @@ function showLabHome() {
   if (model.after && model.file) storage.markHint("file:" + key);
   const suit = storage.getCareer().suit, suitIssued = homeSuit != null && suit !== homeSuit, firstShow = homeSuit == null;
   homeSuit = suit;
-  return showHome(ui, model, {
+  return showHome(ui, { ...model, notesUnread: unreadNotes().length > 0 }, {
     reduced: reducedMotion(), firstShow, suitIssued, onGlass: () => { playUi("clunk"); doseBuzz([12]); }, // the living home (polish P6)
     weapon: game.day.weapon, printFile: printed,
     onDive: () => { labView = null; sync(); }, // the briefing's DIVE asks for the ticket
@@ -674,7 +678,7 @@ function showLabHome() {
     onNotebook: () => { labView = "archive"; sync(); },
     onHowTo: toTutorial, // replays the orientation tank
     onPractice: toPractice,
-    onSettings: openSettings,
+    onSettings: openSettings, onWhatsNew: openNotesFromHome,
     onTransmit: transmit, onBoard: client ? openBoardPage : undefined,
     boardTop: client && model.after ? client.board(key, 3).catch(() => null) : null, // the monitor's top three (polish P3)
     todayKey: key, onDayRollover: () => location.reload(),

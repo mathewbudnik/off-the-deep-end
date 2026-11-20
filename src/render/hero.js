@@ -244,6 +244,8 @@ export function sniperBeat(world) {
 const muzzleAt = new WeakMap();
 export const muzzleOf = (world) => muzzleAt.get(world) ?? null;
 
+// Render-only size tweaks per held gun (Mathew 2026-11-20: the plasma rifle read too small). Kept out of shots.js so the sim fingerprint holds.
+export const GUN_GROW = Object.freeze({ "hero/hero_weapon_plasma_rifle": 1.15 });
 function drawWeapon(ctx, world, x, y, flip) {
   const { flash, recoil } = shotFlash(world);
   const held = world.shotSpec?.gun;
@@ -255,7 +257,7 @@ function drawWeapon(ctx, world, x, y, flip) {
   const beat = sniperBeat(world);
   // Scale guns 20% larger in-game (+20% size per Mathew):
   const span = held ? (held.span ?? (isSniper ? 50 : 34)) : 28;
-  const scale = gun ? (held ? Math.min(1.2, span / gun.frameW, (24 / gun.frameH) * 1.2) : Math.min(1, 28 / gun.frameW, 24 / gun.frameH)) : 1;
+  const scale = (gun ? (held ? Math.min(1.2, span / gun.frameW, (24 / gun.frameH) * 1.2) : Math.min(1, 28 / gun.frameW, 24 / gun.frameH)) : 1) * (GUN_GROW[gunName] ?? 1);
   const muzzleX = gun ? (tip[0] - gun.anchor[0]) * 0.5 * scale : (isSniper ? 24 : 12);
   const muzzleY = gun ? (tip[1] - gun.anchor[1]) * 0.5 * scale : 0;
   const aim = Math.atan2(world.facing[1], world.facing[0]), my = flip ? -muzzleY : muzzleY;

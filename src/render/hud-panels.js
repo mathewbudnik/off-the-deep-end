@@ -146,14 +146,19 @@ function rivets(ctx, x, y, w, h) {
     ctx.fillStyle = "#c8d4d4"; ctx.fillRect(rx, ry, 1, 1);
   }
 }
+// A small steel tag in the panels' style, for a readout that sits under them (draw.js: the banked pods).
+export function hudTag(ctx, x, y, w, h) { panelBody(ctx, x, y, w, h, 3); }
 // A rounded steel panel, slightly see-through so the arena reads behind it, with a bevel and four small corner rivets.
-function panel(ctx, x, y, w, h) {
+function panelBody(ctx, x, y, w, h, r = R) {
   ctx.save();
-  ctx.globalAlpha = 0.9; ctx.fillStyle = INK; rr(ctx, x - 1, y - 1, w + 2, h + 2, R + 1); ctx.fill();
-  ctx.globalAlpha = 0.86; ctx.fillStyle = STEEL_LO; rr(ctx, x, y, w, h, R); ctx.fill();
-  ctx.fillStyle = STEEL; rr(ctx, x, y, w, h - 2, R); ctx.fill();
-  ctx.globalAlpha = 0.7; ctx.fillStyle = STEEL_HI; ctx.fillRect(x + R, y + 0.5, w - 2 * R, 1); // top bevel
+  ctx.globalAlpha = 0.9; ctx.fillStyle = INK; rr(ctx, x - 1, y - 1, w + 2, h + 2, r + 1); ctx.fill();
+  ctx.globalAlpha = 0.86; ctx.fillStyle = STEEL_LO; rr(ctx, x, y, w, h, r); ctx.fill();
+  ctx.fillStyle = STEEL; rr(ctx, x, y, w, h - 2, r); ctx.fill();
+  ctx.globalAlpha = 0.7; ctx.fillStyle = STEEL_HI; ctx.fillRect(x + r, y + 0.5, w - 2 * r, 1); // top bevel
   ctx.restore();
+}
+function panel(ctx, x, y, w, h) {
+  panelBody(ctx, x, y, w, h);
   rivets(ctx, x, y, w, h);
 }
 
@@ -196,7 +201,7 @@ function drawLeft(ctx, world, rowEnd) {
   ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(7); ctx.fillStyle = "#06140e";
   ctx.fillText(`LV${world.player.level}`, x + 16, LV_Y + 6); ctx.restore();
   drawXpConduit(ctx, world, x + 32, XP_Y, w - 36, 10);
-  // one gauge per element: lit with its boss multiplier once carried, a dark socket and a blank plaque before
+  // one gauge per element: lit with its boss multiplier once carried, a dark socket before
   gauges.forEach((g, i) => {
     const gx = x + 6 + i * GAUGE_STEP, cx = gx + GAUGE / 2, cy = GAUGE_Y + GAUGE / 2;
     if (!g.n) {
@@ -204,8 +209,7 @@ function drawLeft(ctx, world, rowEnd) {
       if (!art(ctx, `ui/hud/gauge_${g.el}`, gx, GAUGE_Y, GAUGE, GAUGE)) { ctx.fillStyle = PALETTE.element[g.el] ?? PALETTE.loot.common; ctx.beginPath(); ctx.arc(cx, cy, GAUGE / 2 - 2, 0, Math.PI * 2); ctx.fill(); }
       ctx.globalAlpha = 0.45; ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(cx, cy, GAUGE / 2 - 1, 0, Math.PI * 2); ctx.fill(); // the unlit glass
       ctx.restore();
-      brassPlaque(ctx, "", cx, GAUGE_Y + GAUGE + 1.5, 21, 8, 6, 0.3);
-      return;
+      return; // no blank plaque: an empty brass label read as unfinished (Mathew 2026-11-20); the dark socket says "not yet"
     }
     if (!art(ctx, `ui/hud/gauge_${g.el}`, gx, GAUGE_Y, GAUGE, GAUGE)) {
       ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(cx, GAUGE_Y + GAUGE / 2, GAUGE / 2, 0, Math.PI * 2); ctx.fill();
