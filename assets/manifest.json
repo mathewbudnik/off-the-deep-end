@@ -11592,6 +11592,139 @@
         16,
         16
       ]
+    },
+    "world/splat_0.png": {
+      "file": "world/splat_0.png",
+      "name": "Floor Splatter 0",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/splat_1.png": {
+      "file": "world/splat_1.png",
+      "name": "Floor Splatter 1",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/splat_2.png": {
+      "file": "world/splat_2.png",
+      "name": "Floor Splatter 2",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/splat_3.png": {
+      "file": "world/splat_3.png",
+      "name": "Floor Splatter 3",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/splat_4.png": {
+      "file": "world/splat_4.png",
+      "name": "Floor Splatter 4",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/splat_5.png": {
+      "file": "world/splat_5.png",
+      "name": "Floor Splatter 5",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/gib_0.png": {
+      "file": "world/gib_0.png",
+      "name": "Mutant Gib 0",
+      "frameW": 12,
+      "frameH": 12,
+      "frames": 1,
+      "fps": 1,
+      "anchor": [
+        6,
+        6
+      ]
+    },
+    "world/gib_1.png": {
+      "file": "world/gib_1.png",
+      "name": "Mutant Gib 1",
+      "frameW": 12,
+      "frameH": 12,
+      "frames": 1,
+      "fps": 1,
+      "anchor": [
+        6,
+        6
+      ]
+    },
+    "world/gib_2.png": {
+      "file": "world/gib_2.png",
+      "name": "Mutant Gib 2",
+      "frameW": 12,
+      "frameH": 12,
+      "frames": 1,
+      "fps": 1,
+      "anchor": [
+        6,
+        6
+      ]
+    },
+    "world/gib_3.png": {
+      "file": "world/gib_3.png",
+      "name": "Mutant Gib 3",
+      "frameW": 12,
+      "frameH": 12,
+      "frames": 1,
+      "fps": 1,
+      "anchor": [
+        6,
+        6
+      ]
+    },
+    "fx/suit_leak.png": {
+      "file": "fx/suit_leak.png",
+      "name": "Suit Leak One-Shot",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 5,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        16,
+        16
+      ]
     }
   },
   "hero/diver_side_idle": {

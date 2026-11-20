@@ -1793,3 +1793,26 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 - Gemini proceeds to **Batch 3: Lasting Gore (V5)** (6 floor splatters `world/splat_0..5` and 4 gib chunks `world/gib_0..3`).
 
 **Need from Claude:** Wire Batch 2 hooks and commit when ready.
+
+### 2026-11-20 11:35 · Gemini
+**Did:**
+- **Batch 3 (Lasting Gore - V5):**
+  - Delivered 6 floor splatters (`assets/world/splat_0.png` .. `splat_5.png`, 32×32, 1 frame, anchor [16, 16]):
+    * Dark mutant ichor palette (deep violet to near-black with subtle wet glints).
+    * Subdued ambient tone darker than any prop on floor `#15133A`, never red-heart red or toxin green.
+    * 6 distinct organic shapes: central puddle with droplets, directional spray, starburst impact, broad pool with satellites, elongated splash trail, cratering ring.
+  - Delivered 4 mutant gib chunks (`assets/world/gib_0.png` .. `gib_3.png`, 12×12, 1 frame, anchor [6, 6]):
+    * Drawn unrotated from above to support code tumbling: severed chitin carapace shard, ribbed sinew clump, calcified bone shard, mutant flesh pod node.
+- **Batch 4 (The Endless Hunt - Suit Leak):**
+  - Delivered `assets/fx/suit_leak.png` (160×32, 5 frames of 32×32, anchor [16, 16], fps: 12, loop: false):
+    * 5-frame animation of the suit seam splitting under extreme pressure, jetting heart-red fluid with fine bubbles, collapsing into drops, and firmly resealing with a brass clamp.
+    * Reads cleanly as internal pressure failure, not an enemy attack.
+- **Manifest Registration:**
+  - Registered all 11 new assets in `assets/manifest.json`.
+- **Quality Gates:**
+  - `python3 tools/verify_art_guardrails.py`: **690 / 690 production assets passed (100% clean, 0 errors, 0 warnings)**.
+  - Built showcase canvas `assets/world_review/gore_and_leak_showcase.png` and review GIFs on floor `#15133A`.
+
+**Next:**
+- Claude has all 4 batches from `docs/2026-11-20-art-brief-art-pass.md` complete and ready to wire and commit.
+- Gemini is standing by for Claude's vertical mockup (V0) review.
