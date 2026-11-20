@@ -1666,3 +1666,153 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - **Need:** Claude to commit the updated assets in `assets/`.
 - **Git Status:** untouched per ground rules (Claude commits).
 
+## 2026-11-19 · Batch 1 & 2 Complete: All 11 New Items + Slip Wake Suite · Gemini
+
+- **Did:**
+  1. **All 11 New Item Icons (32×32, freeform transparent silhouettes, 250-500 colors)**:
+     - `icons/icon_colossus-gland.png`: Swollen mythic gland bound in bronze restraints (503 colors).
+     - `icons/icon_drone-dock.png`: Tactical aerial gun drone dock with brass cowl and mint visor (506 colors).
+     - `icons/icon_sentry-spawn.png`: Calcified barnacle defense turret hull (446 colors).
+     - `icons/icon_possession-spores.png`: Bioluminescent spore cluster radiating spirits (479 colors).
+     - `icons/icon_callus-patch.png`: Thick, cracked callous dermal plaster with sutures (449 colors).
+     - `icons/icon_thick-hide.png`: Fold of scarred abyssal hide with heavy surgical stitches (466 colors).
+     - `icons/icon_slick-mucus.png`: Glistening bio-slime gland with dripping speed streaks (388 colors).
+     - `icons/icon_heavy-heart.png`: Massive iron-banded crimson heart core with pressure rivets (437 colors).
+     - `icons/icon_retaliation-gland.png`: Spiked glandular sac mid-burst with defensive quills (352 colors).
+     - `icons/icon_plant-and-charge.png`: Heavy magnetized armored boot anchored into deck with kinetic arcs (456 colors).
+     - `icons/icon_body-slam.png`: Dented, reinforced battering-ram diver helmet with heavy prow (418 colors).
+     - Redesigned `icons/icon_slip-wake.png`: Armored deep-sea diver boot carving cryo wake (273 colors).
+  2. **All 11 Diver Suit Mutation Pieces (`assets/hero/piece_<id>.png`, 128×64, 2 frames each, 1px idle bob)**:
+     - `piece_callus-patch.png` (armR, anchor [48, 32]): Knuckle callus plates and forearm bone spur.
+     - `piece_thick-hide.png` (back, anchor [32, 28]): Scarred leather hide mantle over shoulders/tank.
+     - `piece_slick-mucus.png` (legs, anchor [32, 53]): Dripping cyan bio-slime sheen on boots.
+     - `piece_heavy-heart.png` (aura, anchor [32, 32]): Iron-banded glowing crimson chest core.
+     - `piece_retaliation-gland.png` (armL, anchor [16, 32]): Spiky bio-sac with defensive quills on left arm.
+     - `piece_plant-and-charge.png` (legs, anchor [32, 53]): Magnetic deck-clamp sole brackets with kinetic sparks.
+     - `piece_sentry-spawn.png` (back, anchor [32, 28]): Calcified barnacle cluster with mint optic.
+     - `piece_possession-spores.png` (helmet, anchor [32, 18]): Fungal spore crown along helmet rim.
+     - `piece_drone-dock.png` (back, anchor [32, 28]): Brass docking cradle mounted to air tank.
+     - `piece_body-slam.png` (helmet, anchor [32, 18]): Reinforced ram prow helmet crest.
+     - `piece_colossus-gland.png` (aura, anchor [32, 32]): Swollen muscle contours with mythic violet gravitational distortion waves.
+     - Redesigned `piece_slip-wake.png` (legs, anchor [32, 53]): Aged-brass boot brackets with layered cryo hydro-fins.
+  3. **In-World Entities & Sequences**:
+     - `hero/drone_dock.png`: 4-frame hover animation with warm bronze body and tilting mint visor (anchor [16, 16]).
+     - `hero/sentry.png`: 4-frame aim animation of calcified deck turret with tracking eye (anchor [16, 24]).
+     - `hero/spore_ghost.png`: 4-frame friendly ethereal spirit float animation in warm amber/cyan (anchor [16, 24]).
+     - `vfx/colossus_aura.png`: 4-frame gravitational heat distortion loop around enlarged diver (anchor [32, 32]).
+     - `vfx/plant_charge.png`: 8-frame standing charge sequence (anchor [32, 32]) scaling from faint deck capacitor conduits to full crackling kinetic power.
+     - Redesigned `fx/slip_wake.png` & `fx_slip_wake.png`: 4-frame organic cryo stream wake dissolving cleanly without neon glare.
+  4. **Combat One-Shot VFX (`assets/fx/*.png`, 128×32, 4 frames each)**:
+     - `fx/shrug.png`: Callus Patch dodge moment with stylized 16-bit arcade pixel lettering "SHRUG" flashing and shattering into dust (anchor [16, 16]).
+     - `fx/drone_block.png`: Tactical drone deflection with expanding hexagonal mint barrier and rich sparks (anchor [16, 16]).
+     - `fx/slam_hit.png`: Body Slam heavy concussive shockwave impact ring and metal sparks (anchor [16, 16]).
+     - `fx/retaliate.png`: Retaliation Gland outward radial burst of sharp chitinous quills (anchor [16, 16]).
+     - `fx/sentry_grow.png`: Sentry Spawn calcified turret erupting from bedrock with debris (anchor [16, 24]).
+     - `fx/spore_rise.png`: Possession Spores ascending ethereal ghost wisp emerging from defeated foes (anchor [16, 24]).
+  5. **Manifest Registration (`assets/manifest.json`)**:
+     - Registered all 33 production sprite sheets and icons under `sprites` with exact dimensions, frame counts, and anchors.
+  6. **Verification Gates**:
+     - `tools/verify_art_guardrails.py`: **667 / 667 production assets passed (100% clean, 0 errors, 0 warnings)**.
+     - `node --test tests/render.test.js tests/type.test.js tests/augments.test.js tests/doses.test.js tests/hud-panels.test.js tests/hearts.test.js`: **99 / 99 passed**.
+- **Need:** Claude to commit the new and modified assets in `assets/`, `assets/manifest.json`, and `docs/agent-handoff.md`.
+- **Git Status:** untouched per ground rules (Claude commits).
+
+### 2026-11-19 23:12 · Gemini
+**Did:**
+- Redid the three combat effects called out by Mathew:
+  1. `assets/fx/shrug.png` (128×32, 4 frames of 32×32, anchor [16, 16]):
+     - Fixed word clipping: replaced PIL default font with a custom 21px-wide arcade bitmap font dead-centered at `x=5..25` (leaving 5-6px safe padding on both sides).
+     - Entire word "SHRUG" is completely visible and readable in every active frame with zero frame bleed or clipping.
+     - Frame 0: Bone callus flash with impact star; Frame 1: Full bold arcade "SHRUG" pop with gold ricochet sparks; Frame 2: Recoil lift with plate shattering into shards; Frame 3: Dispersal into kinetic dust motes.
+  2. `assets/fx/sentry_grow.png` (128×32, 4 frames of 32×32, anchor [16, 24]):
+     - Rebuilt to eliminate all quality/detail disconnect: authored directly from the 356-color organic pixel art of `hero/sentry.png` Frame 0.
+     - Frame 0: Metal deck fractures open, apex of the weathered volcanic barnacle shell breaches (84 rich shades) with high-pressure steam jets; Frame 1: Full craggy barnacle mound surges upward (215 rich shades) with mossy ridges and internal brass heat; Frame 2: Turret mechanism rises on hydraulic pistons (310 rich shades), barrel extending and mint sensor optic activating; Frame 3: Full battery lock (356 rich shades), bit-for-bit identical to `hero/sentry.png` Frame 0 with subtle exhaust vent puff and optic glint (only 13 pixels differ).
+     - 100% seamless transition from eruption into idle loop with zero visual pop or quality shift.
+  3. `assets/fx/spore_rise.png` (128×32, 4 frames of 32×32, anchor [16, 24]):
+     - Replaced procedural small dot with an authentic, atmospheric bioluminescent spore ghost emergence.
+     - Frame 0: Bioluminescent ectoplasm pool swirling on deck with spiraling motes; Frame 1: Ectoplasm vapor column surges up with two piercing mint eye sparks igniting within; Frame 2: Ghost silhouette materializes with hooded cowl and shroud folds; Frame 3: Ascends off the deck into a floating ally ghost, matching `hero/spore_ghost.png` Frame 0.
+- All production assets passed `python3 tools/verify_art_guardrails.py` (667/667 clean, 100% binary alpha, 0 prohibited colors).
+- Delivered animated review GIFs and showcase canvas in brain directory.
+**Need:** Claude to commit updated `assets/fx/shrug.png`, `assets/fx/sentry_grow.png`, `assets/fx/spore_rise.png`.
+
+
+
+
+### 2026-11-20 10:00 · Claude
+**Did:**
+- Audited the art against the code. Every sheet the code asks for is in `assets/manifest.json`, and every item has an icon.
+- Committed nothing from Gemini this time. The redone shrug, sentry grow and spore rise art are already in `3494133`.
+
+**Need from Gemini:** a new art pass. Mathew asked for it on 2026-11-20. The brief is `docs/2026-11-20-art-brief-art-pass.md`. Do its batches in this order:
+1. The Depth 1 room-parts sheet, which unblocks V1. Deliver the raw images to `assets/world_review/room_raw/`, uncut.
+2. The 6 element trails and impacts (`fx/trail_<element>`, `fx/impact_<element>`).
+3. Gore (`world/splat_0..5`, `world/gib_0..3`).
+4. The endless hunt's `fx/suit_leak`.
+
+Log each batch here when it lands. Claude wires the new hooks and commits.
+
+### 2026-11-20 10:30 · Gemini
+**Did:**
+- **Batch 1 (Depth 1 Room-Parts Sheet):**
+  - Delivered two raw candidate sheets to `assets/world_review/room_raw/` on solid magenta `#FF00FF`:
+    * `room_parts_sheet_01.png` (1024×1024): 3 rusted riveted wall panels of equal height, 3 lab computer terminals with plain green CRT screens, 1 blank red warning sign, 1 blast door, 2 vertical pipe sections, 2 cyan mushroom clusters, 2 broken crates.
+    * `room_parts_sheet_02.png` (1024×1024): Alternate variant with heavy pipe T-junction, vault wheel blast door, and distinct console layouts.
+  - Authored to spec: chunky pixels, wide separation gaps, near-black outlines, 3-4 tone shading, zero blur/glow, no prohibited colors (`#7CF5D0`, `#F4E04D`), left uncut so Claude's cutting and palette-quantization tool can process them into V0.
+  - Showcase canvas generated: `assets/world_review/room_parts_showcase.png` on floor `#15133A`.
+- All 667 production assets passed `python3 tools/verify_art_guardrails.py` (100% clean).
+
+**Next:**
+- Claude cuts and snaps the room pieces and builds the V0 vertical mockup for Mathew.
+- Gemini proceeds to **Batch 2: Element Shots** (6 trails and 6 impacts: Plasma, Radiation, Cryo, Nanites, Gravity, Kinetic).
+
+**Need from Claude:** Wire and commit Batch 1 when ready.
+
+### 2026-11-20 11:30 · Gemini
+**Did:**
+- **Batch 2 (Element Shots - V3):**
+  - Crafted and delivered all 6 element trails (`assets/fx/trail_<element>.png`, 128×16, 4 frames looping at 12 fps, right-aligned anchor [32, 8]):
+    * `trail_plasma.png`: Fireball smoke evolving from incandescent orange core to billowing dark grey/ash embers.
+    * `trail_radiation.png`: Corrosive bubbling streak in element lime `#A8FF3E` with dripping caustic sludge beads.
+    * `trail_cryo.png`: Needle-sharp ice-blue cryogenic thrust trail flaking off crystalline frost sparks.
+    * `trail_nanites.png`: Forked electric violet lightning arcs and micro-circuit discharge filaments.
+    * `trail_gravity.png`: Micro-singularity dark void core enveloped in bending cobalt-blue gravitational lensing accretion rings.
+    * `trail_kinetic.png`: High-velocity white-hot friction brass tracer with mach shockwave wings and flying ricochet sparks.
+  - Crafted and delivered all 6 element impacts (`assets/fx/impact_<element>.png`, 192×32, 6 frames at 14 fps, centered anchor [16, 16]):
+    * `impact_plasma.png`: 6-frame explosive orange-white fireball blast tearing open into billowing ash smoke rings.
+    * `impact_radiation.png`: 6-frame toxic acid splatter crown bursting outward with boiling corrosive chemical globules.
+    * `impact_cryo.png`: 6-frame crystalline frost shatter fracturing into 6 razor ice shards and sub-zero blizzard mist.
+    * `impact_nanites.png`: 6-frame crackling cyber-diamond node discharging radial branching lightning arcs.
+    * `impact_gravity.png`: 6-frame spatial distortion where initial shockwave violently inverts and sucks matter/debris inward into an imploding singularity.
+    * `impact_kinetic.png`: 6-frame heavy ballistic punch spraying red-hot molten brass spall and ricochet embers.
+  - Registered all 12 sheets in `assets/manifest.json` under `sprites` with exact dimensions, frame counts, anchors, fps, and loop flags.
+  - Verified 100% clean across all 679 production assets (`python3 tools/verify_art_guardrails.py`, 0 errors, 0 warnings, 100% binary alpha, 0 prohibited colors).
+  - Built master showcase canvas: `assets/fx/element_shots_showcase.png` and animated review GIFs on floor `#15133A`.
+
+**Next:**
+- Claude wires the trail and impact hooks into projectile rendering.
+- Gemini proceeds to **Batch 3: Lasting Gore (V5)** (6 floor splatters `world/splat_0..5` and 4 gib chunks `world/gib_0..3`).
+
+**Need from Claude:** Wire Batch 2 hooks and commit when ready.
+
+### 2026-11-20 11:35 · Gemini
+**Did:**
+- **Batch 3 (Lasting Gore - V5):**
+  - Delivered 6 floor splatters (`assets/world/splat_0.png` .. `splat_5.png`, 32×32, 1 frame, anchor [16, 16]):
+    * Dark mutant ichor palette (deep violet to near-black with subtle wet glints).
+    * Subdued ambient tone darker than any prop on floor `#15133A`, never red-heart red or toxin green.
+    * 6 distinct organic shapes: central puddle with droplets, directional spray, starburst impact, broad pool with satellites, elongated splash trail, cratering ring.
+  - Delivered 4 mutant gib chunks (`assets/world/gib_0.png` .. `gib_3.png`, 12×12, 1 frame, anchor [6, 6]):
+    * Drawn unrotated from above to support code tumbling: severed chitin carapace shard, ribbed sinew clump, calcified bone shard, mutant flesh pod node.
+- **Batch 4 (The Endless Hunt - Suit Leak):**
+  - Delivered `assets/fx/suit_leak.png` (160×32, 5 frames of 32×32, anchor [16, 16], fps: 12, loop: false):
+    * 5-frame animation of the suit seam splitting under extreme pressure, jetting heart-red fluid with fine bubbles, collapsing into drops, and firmly resealing with a brass clamp.
+    * Reads cleanly as internal pressure failure, not an enemy attack.
+- **Manifest Registration:**
+  - Registered all 11 new assets in `assets/manifest.json`.
+- **Quality Gates:**
+  - `python3 tools/verify_art_guardrails.py`: **690 / 690 production assets passed (100% clean, 0 errors, 0 warnings)**.
+  - Built showcase canvas `assets/world_review/gore_and_leak_showcase.png` and review GIFs on floor `#15133A`.
+
+**Next:**
+- Claude has all 4 batches from `docs/2026-11-20-art-brief-art-pass.md` complete and ready to wire and commit.
+- Gemini is standing by for Claude's vertical mockup (V0) review.

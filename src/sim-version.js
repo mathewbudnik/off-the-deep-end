@@ -1,1 +1,1 @@
-export const SIM_VERSION = "d996c0835335";
+export const SIM_VERSION = "ced766f7b8d3";

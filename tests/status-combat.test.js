@@ -19,7 +19,7 @@ function makeWorld({ owned = [], enemies = [] } = {}) {
   };
 }
 const atk = (w) => ({ stats: w.stats, owned: w.owned, rng: w.rng });
-const hitsToFill = (id, need = BASE_THRESHOLD) => Math.ceil(need / getAugment(id).hooks[0].amount);
+const hitsToFill = (id, need = BASE_THRESHOLD * STATUS.gruntFirst) => Math.ceil(need / getAugment(id).hooks[0].amount);
 
 test("Rusty Hook: hits build rupture; the hit that fills it takes 35% of max health on top", () => {
   const e = enemy(1, 20, 0), w = makeWorld({ owned: ["rusty-hook"], enemies: [e] });
@@ -76,14 +76,15 @@ test("Popped Rivets: a rupture trigger builds rupture on foes nearby, and a spra
     "b got one spray from e, never a second from a's sprayed trigger");
 });
 
-test("Meltdown Core: after any trigger the foe takes extra damage from everything for 3 s", () => {
+test("Meltdown Core: after any trigger the foe takes extra damage from everything for a while", () => {
   const e = enemy(1, 20, 0), w = makeWorld({ owned: ["toxic-drool", "meltdown-core"], enemies: [e] });
   for (let i = 0; i < hitsToFill("toxic-drool"); i++) resolveHit(atk(w), e, 0, w);
   const mult = 1 + getAugment("meltdown-core").hooks[0].mult;
   const hp = e.hp;
   applyDamage(w, e, 100, { source: "hit" });
   assert.equal(hp - e.hp, 100 * mult);
-  w.t += 3.1; tickEffects(w, 3.1);
+  const dur = getAugment("meltdown-core").hooks[0].dur;
+  w.t += dur + 0.1; tickEffects(w, dur + 0.1);
   const hp2 = e.hp;
   applyDamage(w, e, 100, { source: "hit" });
   assert.ok(hp2 - e.hp < 100 * mult, "the exposure wore off");

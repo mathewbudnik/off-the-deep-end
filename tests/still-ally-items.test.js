@@ -23,7 +23,7 @@ test("plant and charge: standing still charges damage up; moving drains it", () 
   const base = w.stats.damage;
   run(w, getAugment("plant-and-charge").time + 0.1);
   assert.equal(w.plant, 1);
-  assert.ok(Math.abs(w.stats.damage - base * 2) < 1e-6, "+100% at full charge");
+  assert.ok(Math.abs(w.stats.damage - base * (1 + getAugment("plant-and-charge").mods.damagePct)) < 1e-6, "the full bonus at full charge");
   run(w, 0.5, { mx: 1, my: 0, dash: false });
   assert.equal(w.plant, 0);
 });

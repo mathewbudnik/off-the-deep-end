@@ -96,12 +96,12 @@ test("cardLine: every item shows the numbers it really uses, current→next whil
   assert.equal(cardLine("bubble-bladder", 2), "Lv2→Lv3: Hold 3 dashes, -0→50% dash cooldown");
   assert.equal(cardLine("quake-boots", 1), "Lv1→Lv2: Your dash ends in a slam 60→90 wide for 350→600% damage, -0→12% dash cooldown");
   // the condition stays visible, and its numbers level too
-  assert.equal(cardLine("desperado-dose", 1), "Lv1→Lv2: +200→320% damage, +60→96% fire rate, +15→24% speed at 3 hearts or less (half your max, if more)");
+  assert.equal(cardLine("desperado-dose", 1), "Lv1→Lv2: Up to +200→320% damage, +80→128% fire rate, +20→32% speed on your last heart, growing with every heart you're missing (none at full health)");
   // the playtest reports: heal thresholds, per-kill scaling, capped slow
   assert.match(cardLine("fountain-fangs", 2), /Every 4→3 kills/);
   assert.equal(cardLine("fountain-fangs", 0), "Every 8 kills, at most once per 8s: +1 heart");
   assert.equal(cardLine("fountain-fangs", 1), "Lv1→Lv2: Every 8→4 kills, at most once per 8→5s: +1 heart"); // the cooldown upgrade shows too
-  assert.match(cardLine("bloodlust-meter", 1), /\+1→1\.6% damage per kill/);
+  assert.match(cardLine("bloodlust-meter", 1), /\+0\.6→1% damage per kill/);
   assert.match(cardLine("frostbite-fang", 2), /70→90%/);
   // a level-3 item has no next level
   assert.doesNotMatch(cardLine("rage-juice", 3), /→/);

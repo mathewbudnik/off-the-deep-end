@@ -94,7 +94,7 @@ test("onKill explode damages nearby enemies, not far ones", () => {
   const near = enemy("n", 120, 0), far = enemy("f", 400, 0);
   const w = makeWorld({ owned: ["pocket-boom"], enemies: [dead, near, far] });
   onKill(w, dead);
-  assert.equal(near.hp, 100 - 9); // 0.9 x 10 damage (item pass I1; was 0.6)
+  assert.equal(near.hp, 100 - 14); // 1.4 x 10 damage (tuning pass 2026-11-19; was 0.9)
   assert.equal(far.hp, 100);
 });
 
@@ -104,11 +104,11 @@ test("burn ticks via tickEffects, then expires", () => {
   resolveHit(attackerOf(w), t, 10, w);
   assert.equal(t.hp, 90);
   assert.ok(t.status.burn);
-  for (let i = 0; i < 10; i++) tickEffects(w, 0.1); // 1s at 3 dps
-  assert.equal(t.hp, 87);
+  for (let i = 0; i < 10; i++) tickEffects(w, 0.1); // 1s at 5 dps (tuning pass 2026-11-19; was 3)
+  assert.equal(t.hp, 85);
   for (let i = 0; i < 40; i++) tickEffects(w, 0.1);
   assert.equal(t.status.burn, undefined);
-  assert.equal(t.hp, 81); // 3s total burn
+  assert.equal(t.hp, 75); // 3s total burn
 });
 
 test("burn stacking keeps the stronger dps and refreshes duration", () => {

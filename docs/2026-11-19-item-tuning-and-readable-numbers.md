@@ -1,0 +1,49 @@
+# Item tuning pass and readable numbers (2026-11-19, provisional)
+
+Source: Mathew's notes after a playtest with the 11 new items, and the bot data in the Item Ledger (42% baseline clear; Meat Pact, Desperado, Bloodlust and Fountain Fangs on top; Black Hole Burps, Frostbite, Deadeye and Glass Cannon at the bottom). The balance gates decide whether it ships. No bound was loosened.
+
+## Tuning (src/augments.js, src/status.js, src/combat.js, src/world.js)
+
+| Item | Note | Change |
+| --- | --- | --- |
+| Desperado Dose | should scale with missing hearts | Nothing at full health. It grows with each missing heart (curve ^1.5) up to +200% damage, +80% fire rate and +20% speed on the last heart. |
+| Glass Cannon Heart | rarely picked | +40% damage, +15% fire rate |
+| Heavy Heart | weak | stronger per-heart share (0.08) |
+| Retaliation Gland | should push back and boost | Radius 130, 5x damage, push 90. Then +30% damage and +30% fire rate for 3 s. |
+| Plant and Charge, Sentry Spawn, Deadeye Stance | standing still just gets you lasered | Standing still 0.6 s braces you: the next hit is blocked, every 4 s (Brace, after Enter the Gungeon's blank and Hades' cast-on-hold). Each item's numbers are up too. |
+| Frostbite Fang | doesn't scale late | Slowed foes also take +15% damage (chill) |
+| Scald Aura | screen clutter | A quiet dashed ring, no sprite; radius 80, 30 damage a second |
+| Toxic Drool, Rusty Hook | weak on grunts, strong on bosses | Grunt meters need 75% of the old fill (gruntFirst 0.75). Still 50 per hit (60 sped up bosses too), so bosses are unchanged. |
+| Popped Rivets, Plague Pustule | can't see the status spread | Arcs drawn to each foe it spreads to (rupture red, toxin green) |
+| Barnacle Orbit | weak | 4 barnacles, radius 62, 2.2x |
+| Cheetah Glands | wants more attack speed | +25% fire rate |
+| Meltdown Core | percentages too low | 0.6x for 4 s |
+| Colossus Gland | weak | +2 hearts, 3x touch damage |
+| Pocket Boom | weak | Levels 1.4 / 2.6 / 4.5x, radius 60 / 90 / 130 |
+| Smoldering Spit | burn unnoticed, poor scaling | Levels 5 / 12 / 22 a second |
+| Body Slam | (cleared fastest, 152 s median) | 0.5 per max heart (was 0.6) |
+| Bloodlust Meter | (in 159 of 187 bot clears: median 164 s with it, 177 s without) | +0.6% damage per kill, up to 100 kills (was +1%, up to 150) |
+| Bloodrush | "should apply rupture as well" (2026-11-20) | Each cut builds 50 / 80 / 120 rupture; damage unchanged |
+
+**Pullback (2026-11-20).** The first numbers failed the clear-time gate: the median clear was 164 s, under the 170 s floor. Desperado, Glass Cannon, Retaliation, Body Slam and grunt meters were pulled back a little; that alone left 164 s. Measuring the bot's clears by item pointed at Bloodlust Meter and the Drool/Hook boss speed-up. With those changed the median clear is 172.7 s and the clear rate 29.8%. Mathew left Bloodrush, Fountain Fangs and Meat Pact as they are. Meat Pact's recharge already runs on the run clock, so it carries over between floors.
+
+## Endless always ends (2026-11-20)
+
+The gates also found a run that never ended. A firstCard bot held all 49 items at level 3 and sat at 9/9 hearts through endless tier 216. Rupture takes a share of max health, so endless's doubling health never slowed the kills. Once a full arena of unkillable melee grunts built up, the diver kited them forever behind its hit-blockers. Three fixes, provisional:
+
+- **Rupture fades in endless.** A grunt's share falls from 35% at 180 s to the boss share (5%) by 900 s (`rupturePct`, src/status.js). Colossus's heart cap lapses the same way.
+- **The hunt** (after Vampire Survivors' Reaper at 30:00). From 1500 s (25:00) of endless every foe chases at 1.5x the diver's speed, as a fully enraged boss already does (`hunting`, src/world.js).
+- **The leak.** In the hunt the suit loses a heart every 8 s, and the wait halves each minute down to 0.25 s. Blocks, bubbles and i-frames don't stop it, and it can still fire Meat Pact. A one-time hint names it. It starts at 25:00, not 30:00, so a god build still dies inside the gate's 1800 s (every god-build day now ends by 1586 s). Tests: `tests/endless-hunt.test.js`.
+
+
+## Readable numbers (src/ui/readable.js, src/ui/dispensary.js, src/main.js)
+
+Mathew: percentages are hard to read. Three pieces, all facts and never advice:
+
+1. **Real damage.** "60% damage" reads "6 damage" at the diver's current stats (Slay the Spire resolves card damage against Strength). Ranges work too ("14→26 damage").
+2. **Before → after.** A card leads with what changes now: "Dart 10 → 13 · 3.0 → 3.6 shots/s" (the item comparison in Diablo and Path of Exile, and Brotato's stat panel). It comes from `statsWith(world, id, to)`. A conditional item shows nothing until its condition holds.
+3. **Diver strip.** The dispenser shows "DART 10 · 3.0 SHOTS/S · 5 HEARTS · DASH 1.6s" to read the cards against.
+
+Family lines ("Plasma hits burn 25%/s") stay as percentages for now. Tests: `tests/readable.test.js`.
+
+Phone playtest target: can you say what a card will do before you take it, without doing maths?

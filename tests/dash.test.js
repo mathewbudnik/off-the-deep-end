@@ -49,7 +49,7 @@ test("Barnacle Boots: a dash builds rupture once on every foe it passes through,
   w.plan = { ...w.plan, spawnRate: () => 0 }; w.spawnAcc = 0;
   w.enemies.length = 0; w.bonusMaxHp = 1e9;
   const p = w.player;
-  const mk = (id, x, y) => ({ id, type: "lunger", x, y, hp: 1e6, maxHp: 1e6, radius: 10, xp: 1, speed: 0, status: {}, dmgMult: 0, hpMult: 1 });
+  const mk = (id, x, y) => ({ id, type: "lunger", x, y, hp: 1e6, maxHp: 1e6, radius: 10, xp: 1, speed: 0, status: {}, dmgMult: 0, hpMult: 1, meters: { rupture: { v: 0, need: 1e9 } } }); // a meter that never fills, so the buildup stays readable
   const onPath = mk(9001, p.x + 40, p.y), offPath = mk(9002, p.x + 40, p.y + 90);
   w.enemies.push(onPath, offPath);
   w.moveFacing = [1, 0];

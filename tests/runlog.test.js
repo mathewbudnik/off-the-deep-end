@@ -64,7 +64,7 @@ function botRun(key, { rngSeed, dtAt = () => 1 / 20 } = {}) {
 }
 
 const live = botRun("2026-10-05"); // the live path: no rngSeed, the run rng comes from the key
-const endless = botRun("2026-10-21", { rngSeed: 9 * 7919 + 1, dtAt: (i) => 1 / 60 + (i % 7) * 1e-4 }); // harness seed 9 since the Needle Nose laser conversion (2026-11-18: seed 0 now lives 1549 s, past the ~10-minute run the size ceiling measures; 0 since the Rupture and Toxin buff, 2026-11-16; 3 since banked pods (viral loop V6, 2026-11-15); 0 since the harder bosses, 2026-11-15; 2 since the low-heart rework, 2026-11-12; 4 since the burst pistol, 2026-11-12; 5 since the Daisy Zapper levels, 2026-11-09; 2 since the R1 item merge, 0 from element statuses, 2026-11-09; seed 4 until the movement items, 2026-11-08): a ~10-minute run deep into endless (a Lens day: 2026-10-18 was one before the 7-day rotation)
+const endless = botRun("2026-10-21", { rngSeed: 12 * 7919 + 1, dtAt: (i) => 1 / 60 + (i % 7) * 1e-4 }); // harness seed 12 since the pullback and endless hunt (2026-11-20: seed 6 now lives longer; seed 12 lives 567 s); 6 since the item tuning pass (2026-11-19: seed 9 now lives 1451 s; seed 6 lives 594 s); 9 since the Needle Nose laser conversion (2026-11-18: seed 0 now lives 1549 s, past the ~10-minute run the size ceiling measures; 0 since the Rupture and Toxin buff, 2026-11-16; 3 since banked pods (viral loop V6, 2026-11-15); 0 since the harder bosses, 2026-11-15; 2 since the low-heart rework, 2026-11-12; 4 since the burst pistol, 2026-11-12; 5 since the Daisy Zapper levels, 2026-11-09; 2 since the R1 item merge, 0 from element statuses, 2026-11-09; seed 4 until the movement items, 2026-11-08): a ~10-minute run deep into endless (a Lens day: 2026-10-18 was one before the 7-day rotation)
 
 test("a recorded bot run replays to the same result", () => {
   assert.equal(live.log.rngSeed, undefined);
@@ -77,7 +77,7 @@ test("picks, reels, rerolls, rewards and dying steps are all replayed", () => {
   for (const m of ["takePick", "takeReel", "reroll", "chooseEndless", "takeReward"]) assert.ok(has((e) => e[0] === "a" && e[1] === m), m);
   assert.ok(has((e) => e[0] === "s" && e.length === 3 && e[2] === null), "dying step");
   assert.ok(endless.game.result.endless, "the run reached endless");
-  assert.equal(endless.log.rngSeed, 9 * 7919 + 1);
+  assert.equal(endless.log.rngSeed, 12 * 7919 + 1);
 });
 
 test("encode/decode round-trips exactly", () => {

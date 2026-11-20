@@ -156,12 +156,11 @@ test("hearts: an event heal restores 1 heart; the endless reward restores 2", ()
 
 test("hearts: Desperado Dose is active at 3 hearts or fewer (half the max once that is more), Last Gasp Glory at 1, Glass Cannon Heart only when full", () => {
   const dmg = (id, hearts, maxHp = 5) => buildStats(new Map([[id, 1]]), 1, { hearts, maxHearts: maxHp, hpFrac: hearts / maxHp }).damage;
-  assert.ok(dmg("desperado-dose", 3) > 10);
-  assert.equal(dmg("desperado-dose", 4), 10);
-  assert.equal(dmg("desperado-dose", 4, 7), 10, "7 max: half is 3");
-  assert.ok(dmg("desperado-dose", 4, 8) > 10, "8 max: half is 4");
-  assert.equal(dmg("desperado-dose", 5, 8), 10);
-  assert.ok(dmg("desperado-dose", 5, 10) > 10, "10 max: half is 5");
+  assert.equal(dmg("desperado-dose", 5), 10, "full hearts: nothing");
+  assert.ok(dmg("desperado-dose", 4) > 10, "one heart down: a little");
+  assert.ok(dmg("desperado-dose", 3) > dmg("desperado-dose", 4) && dmg("desperado-dose", 1) > dmg("desperado-dose", 2), "more with every heart missing");
+  assert.equal(dmg("desperado-dose", 8, 8), 10);
+  assert.ok(Math.abs(dmg("desperado-dose", 1, 8) - dmg("desperado-dose", 1, 5)) < 1e-9, "the last heart is the full payoff at any max");
   assert.ok(dmg("last-gasp-glory", 1) > 10);
   assert.equal(dmg("last-gasp-glory", 2), 10);
   assert.ok(dmg("glass-cannon-heart", 5) > 10);
@@ -170,12 +169,15 @@ test("hearts: Desperado Dose is active at 3 hearts or fewer (half the max once t
 
 // Low-heart payoffs (Mathew, 2026-11-12): "borderline game-breaking", high risk high reward, past the hard bounds if need be.
 // Slay the Spire's Red Skull (a big payoff at half HP), Isaac's Whore of Babylon (a burst on the last heart).
-test("hearts: Desperado Dose triples damage and adds 60% fire rate and 15% speed at 3 hearts or fewer", () => {
+// Tuning pass 2026-11-19 (Mathew): Desperado grows with every missing heart, ((max - hearts) / (max - 1))^1.5 of +250% damage, +80% fire rate, +20% speed.
+test("hearts: Desperado Dose grows with every missing heart, to +200% damage, +80% fire rate and +20% speed on the last", () => {
   const st = (hearts) => buildStats(new Map([["desperado-dose", 1]]), 1, { hearts, maxHearts: 5, hpFrac: hearts / 5 });
-  assert.equal(st(3).damage, 30);
-  assert.equal(st(3).fireRate, 4.8); // 3 shots/s +60%
-  assert.equal(st(3).speed, 140 * 1.15);
-  assert.equal(st(4).damage, 10);
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} vs ${b}`);
+  near(st(5).damage, 10);
+  near(st(4).damage, 10 * (1 + 2 * 0.125)); // one heart down: 1/8 of the payoff
+  near(st(1).damage, 30);
+  near(st(1).fireRate, 3 * 1.8);
+  near(st(1).speed, 140 * 1.2);
 });
 
 test("hearts: Last Gasp Glory gives +500% damage, +100% fire rate, +50% crit, +1 crit damage, +40% speed and -30% dash cooldown on the last heart", () => {

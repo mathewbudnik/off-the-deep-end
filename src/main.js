@@ -31,6 +31,8 @@ import { createVisit } from "./ui/rolls.js";
 import { PATCH_NOTES, notesToShow } from "./patch-notes.js";
 import { showWhatsNew } from "./ui/whats-new.js";
 import { watchBuild } from "./update-check.js";
+import { statsWith } from "./world.js";
+import { statChanges } from "./ui/readable.js";
 import { RULES, ruleForDay } from "./rules.js";
 import { reelCard } from "./offers.js";
 import { createDispenseAudio, createBuzz } from "./dispense-audio.js";
@@ -394,6 +396,12 @@ window.addEventListener("resize", resize);
 // ---- screens: shown whenever the game state (or the lab view in front of it) changes ----
 // labView: "intake" | "howto" | "home" | "report" | "stats" | "archive" | "board" | null. A first launch opens the intake form before home. Home sits in front of the briefing before the dive and of the locked state after it.
 let shown = null, screen = null, toReport = false;
+// Readable numbers (ui/readable.js): the dispenser reads its cards against the diver's live stats.
+const diverOpts = () => {
+  const w = game.world;
+  if (!w?.stats) return {};
+  return { diver: { stats: w.stats, delta: (id, to) => { const { before, after } = statsWith(w, id, to); return statChanges(before, after); } } };
+};
 const visit = createVisit(); // a floor end's pods and reel open as rolls of one dispenser visit (ui/rolls.js)
 let archiveTab = "reactions";
 let labView = practice || tutorial || watch ? null : !onboarded() ? (game.state === "briefing" ? null : game.state === "locked" ? "intake" : null) : game.state === "briefing" || game.state === "locked" ? "home" : null;
@@ -475,6 +483,7 @@ function sync() {
     screen = showDispensary(ui, {
       offers: game.day.draft,
       kind: "starter",
+      ...diverOpts(),
       refills: game.rerolls, // one pool of rerolls per run: a flush here leaves fewer for the reels (game.js REROLLS)
       reroll: () => (game.reroll() ? game.day.draft : null),
       depth: 1,
@@ -503,6 +512,7 @@ function sync() {
       offers: reelCards(), // rarity is power: shown at the reel's rarity and level gain; a contaminated dose with its cost
       kind: "reel",
       ...rollOpts,
+      ...diverOpts(),
       depth: game.world.tier,
       rng,
       memory: doseMemory,
@@ -530,6 +540,7 @@ function sync() {
     screen = showDispensary(ui, {
       offers: game.world?.pendingPick?.offers ?? [],
       ...rollOpts,
+      ...diverOpts(),
       kind: "pod",
       depth: game.world?.tier ?? 1,
       rng,
@@ -557,6 +568,7 @@ function sync() {
     screen = showDispensary(ui, {
       offers: game.rewardOffers,
       kind: "reward",
+      ...diverOpts(),
       refills: game.rerolls,
       reroll: () => (game.reroll() ? game.rewardOffers : null),
       depth: game.world?.tier ?? FINAL_TIER,

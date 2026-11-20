@@ -35,7 +35,7 @@
 import { applyRule, ruleOf } from "./rules.js";
 import { ELEMENTS } from "./elements.js";
 import { rngFor } from "./rng.js";
-import { buildStats, getAugment, dashCharges, factorFor } from "./augments.js";
+import { buildStats, getAugment, dashCharges, factorFor, BRACE } from "./augments.js";
 import { onDash, onDashThrough, onDashTrailStep, onRecallArrival, onDashEnd, RUSH_REACH, dashesThrough, resolveHit, applyDamage, tickEffects, tickPassives, steadyShot, mythicFx, fireLance, tickBeam, onHurt } from "./combat.js";
 import { BASE_SHOT, WEAPONS, composeShotSpec, splitShotSpec, rangeMult } from "./shots.js";
 import { PROP_DEFS, propSchedule } from "./props.js";
@@ -77,7 +77,9 @@ export const KILL_SECONDS = 2.5, KILL_STAMP_AT = 0.7; // the boss-kill beat befo
 export const BREAK_SECONDS = 0.8; // a layer break's beat (design §3 beat 3): cue time; the break's grunts arrive as it ends
 export const ENTRANCE_SECONDS = 1.5, FIRST_MEET_HOLD = 0.5, SHOCK_RADIUS = 120; // the boss's entrance (design §3 beat 2): a cue as it spawns (FIRST_MEET_HOLD longer on day.firstMeet), and grunts this close are pushed out to this distance
 export const HURT_IFRAMES = 1.0, HURT_PUSH = 14;
-const BUBBLE_COLOUR = "#9FE8FF";
+const BUBBLE_COLOUR = "#9FE8FF", BRACE_COLOUR = "#C9D3DE";
+// A stand-still item's brace (augments.js BRACE): still long enough, and the last block was BRACE.cd s ago or more.
+export const braced = (world) => BRACE.ids.some((id) => world.owned.has(id)) && (world.stillT ?? 0) >= BRACE.still && world.t >= (world.braceReadyT ?? 0);
 export const FRENZY_COLOUR = "#FF3D6E"; // Fight For Your Life (Immortal Meat Pact): warm red, the Blood Opera family
 // Damage tiers (design 2026-11-01 §12.1): heavy hits only for heavy tells. Grunt touches and enemy shots cost 1.
 // A boss's own hits (its moves and its shots, not its adds or its body) cost this many more hearts on layers 1, 2, 3
@@ -101,6 +103,27 @@ export const BOSS_ENRAGE_MAX = 4; // a stalled boss speeds up by finalEscalation
 // At full enrage the boss shrugs off slows and flinches and chases at least this x the diver's speed, so no build kites it forever
 // (2026-11-05: Frostbite slows, dart flinches and heals let a kiting bot hold a stalled endless boss floor past 1800 s).
 export const ENRAGE_OUTRUN = 1.5;
+// The hunt (2026-11-20, after Vampire Survivors' Reaper at 30:00): from ENDLESS_HUNT_AFTER s of endless every foe chases at least
+// ENRAGE_OUTRUN x the diver's speed. Endless health doubles every 45 s, so by then a full arena of unkillable melee grunts was a stalemate: a firstCard
+// bot holding every item kited them past 1,000,000 harness steps. The god-build gate (balance.test.js) holds endless under 1800 s.
+export const ENDLESS_HUNT_AFTER = 1500; // 25:00, so the leak ends a god build inside the gate's 1800 s
+export const hunting = (world) => world.endless && world.endlessT >= ENDLESS_HUNT_AFTER;
+// The leak: in the hunt the suit also loses a heart every LEAK.first s, the wait halving every LEAK.halve s down to LEAK.min. It skips blocks,
+// bubbles and i-frames, so heals and hit-blockers can't hold it off and every endless run ends. A leak to 0 hearts can still fire Meat Pact.
+export const LEAK = Object.freeze({ first: 8, halve: 60, min: 0.25 });
+export const leakEvery = (endlessT) => Math.max(LEAK.min, LEAK.first * M.pow(0.5, Math.max(0, endlessT - ENDLESS_HUNT_AFTER) / LEAK.halve));
+function tickLeak(world, dt) {
+  if (!hunting(world)) return;
+  if (world.leakT == null) world.events.hint.push("hunt"); // the first frame of the hunt
+  world.leakT = (world.leakT ?? 0) + dt;
+  const every = leakEvery(world.endlessT);
+  if (world.leakT < every) return;
+  world.leakT -= every;
+  const p = world.player;
+  p.hp -= 1; world.heartsLost += 1; p.hurtT = 0; world.lastHurtT = world.t;
+  world.events.hurt.push({ x: p.x, y: p.y, hearts: 1, left: p.hp, leak: true });
+  if (p.hp <= 0 && pactLeft(world) > 0) startFrenzy(world);
+}
 export const FLINCH_SECONDS = 0.08, KNOCKBACK = 10;
 const HELPER_ORBIT = 40, FLEE_MARGIN = 12;
 
@@ -124,10 +147,23 @@ function nearestEnemy(world, from) {
   return best;
 }
 
+// What buildStats reads off the run right now (also the dispenser's before → after preview, ui/readable.js).
+export function statsCtx(world) {
+  const { player } = world;
+  return { kills: world.kills, tiersSurvived: world.tiersSurvived, hpFrac: player.hp / player.maxHp, hearts: player.hp, maxHearts: player.maxHp, frenzy: world.frenzyT > 0,
+    hurtAgo: world.t - world.lastHurtT, heartsLost: world.heartsLost, droneBoost: droneBoostNow(world), plant: world.plant ?? 0 };
+}
+
+// A card's before → after at the run's current state: the stats now, and with `id` at level `to` (before the contaminated-heart and bonus-heart adjustments).
+export function statsWith(world, id, to) {
+  const owned = new Map(world.owned); owned.set(id, to);
+  const ctx = statsCtx(world);
+  return { before: buildStats(world.owned, world.player.level, ctx), after: buildStats(owned, world.player.level, ctx) };
+}
+
 export function refreshStats(world) {
   const { player } = world;
-  world.stats = buildStats(world.owned, player.level, { kills: world.kills, tiersSurvived: world.tiersSurvived, hpFrac: player.hp / player.maxHp, hearts: player.hp, maxHearts: player.maxHp, frenzy: world.frenzyT > 0,
-    hurtAgo: world.t - world.lastHurtT, heartsLost: world.heartsLost, droneBoost: droneBoostNow(world), plant: world.plant ?? 0 });
+  world.stats = buildStats(world.owned, player.level, statsCtx(world));
   world.stats.maxHp = Math.max(1, world.stats.maxHp - (world.taintHp ?? 0)) + world.bonusMaxHp; // a contaminated dose's heart (doses.js), never below 1
   player.maxHp = world.stats.maxHp;
   player.hp = Math.min(player.hp, player.maxHp);
@@ -490,6 +526,7 @@ function movePlayer(world, dt, input) {
 
 function moveEnemies(world, dt) {
   const p = world.player;
+  const hunt = hunting(world);
   for (const e of world.enemies) {
     const def = ENEMY_TYPES[e.type];
     if (e.busy) continue; // a boss mid-attack moves itself (warden.js)
@@ -570,7 +607,7 @@ function moveEnemies(world, dt) {
       }
     }
     if (e.type === "boss" && !enraged) { strafeBoss(world, e, def, d, slow, dt); continue; }
-    const step = Math.max(def.speed * (e.speedMult ?? 1) * (e.enrage ?? 1) * (e.chaseMult ?? 1) * slow, enraged ? world.stats.speed * ENRAGE_OUTRUN : 0) * dt; // chaseMult: a boss pressing between attacks
+    const step = Math.max(def.speed * (e.speedMult ?? 1) * (e.enrage ?? 1) * (e.chaseMult ?? 1) * slow, enraged || hunt ? world.stats.speed * ENRAGE_OUTRUN : 0) * dt; // chaseMult: a boss pressing between attacks
     const v = world.vip, toVip = v && dist(e, v) < d; // an enemy nearer the drone than the player goes for the drone
     // Hologram decoy distraction: basic enemies are drawn toward nearby shadow clones
     const activeClone = e.type !== "boss" && world.effects?.find((fx) => fx.kind === "clone" && dist(e, fx) < Math.min(d, 160));
@@ -807,6 +844,12 @@ function hurtPlayer(world, hearts, from) {
     mythicFx(world, "fx/shrug", p.x, p.y);
     const slick = ownedWith(world, "slick")[0];
     if (slick) world.slickT = slick.a.slick.dur;
+    return;
+  }
+  if (!raging && braced(world)) { // Plant and Charge, Sentry Spawn, Deadeye Stance: standing still braces you against one hit
+    world.braceReadyT = world.t + BRACE.cd;
+    world.iframes = HURT_IFRAMES;
+    world.events.blasts.push({ kind: "bubble", x: p.x, y: p.y, r: 24, colour: BRACE_COLOUR });
     return;
   }
   if (world.droneShield) { // Healer Drone's shield goes first, so the gland's bubble keeps regrowing on its own clock
@@ -1231,6 +1274,7 @@ function advance(world, dt, input) {
   tickChain(world);
   if (world.bubbleT > 0) world.bubbleT = Math.max(0, world.bubbleT - dt);
   tickFrenzy(world, dt);
+  tickLeak(world, dt);
   tickDrone(world, dt);
   world.tierT += dt;
   if (world.endless) world.endlessT += dt;
