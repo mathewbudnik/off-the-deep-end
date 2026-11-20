@@ -46,8 +46,8 @@ const FLUSH_SPRING = { k: 260, damp: 16 }; // the chain's return: stiffness and 
 const FLUSH_NO = { pod: "Pods are final sale.", spent: "Out of refunds. Out of patience.", early: "Pull the handle first. Then complain." };
 const FLUSH_BTN = { x: 19, y: 305, w: 31, h: 21 }, FLUSH_STUDS = [306, 315, 325, 334], FLUSH_STUD_X = 58;
 
-// opts: { offers: [{ id, tier }], kind, depth, rng, plan?, views, refills, memory, reroll() -> offers, reducedMotion, reduceFx, podStack?: { at, of },
-//         audio, audioCtx, buzz, reserve }
+// opts: { offers: [{ id, tier }], kind, depth, rng, plan?, views, refills, memory, reroll() -> offers, reducedMotion, reduceFx, rolls?: { at, of, reel },
+//         chained? (a later roll of a floor-end visit: no push-in, no boot), more? (another roll follows: no pull-back), audio, audioCtx, buzz, reserve }
 // The element chip on an item's file: four letters, so nanites never reads "NAN".
 export const ELEMENT_TAG = Object.freeze({ plasma: "PLAS", radiation: "RAD", nanites: "NANO", gravity: "GRAV", cryo: "CRYO" });
 // The chip's text: the element's symbol, then its tag (Roadmap 0.5, colour-blind cue).
@@ -121,12 +121,12 @@ export function showDispensary(root, opts, onPick) {
 
   // ---- state ----
   const start = performance.now();
-  const pushMs = reducedMotion ? 0 : pace === "cinematic" ? 800 : pod ? 300 : 400; // the camera leans in from the arena (§3); pods too, shorter, so the machine never pops in
+  const pushMs = reducedMotion || opts.chained ? 0 : pace === "cinematic" ? 800 : pod ? 300 : 400; // the camera leans in from the arena (§3); pods too, shorter, so the machine never pops in
   let phase = pushMs ? "approach" : "arrival", t0 = start + pushMs, beats = arrivalBeats(pace, carriers.length), fired = new Set();
   let pressure = 0, holding = false, holdSnd = null, cracked = 0, lastFrame = start;
   let trauma = 0, shards = [], sparks = [], puffs = [], ring = null, frozenUntil = 0;
   let lightTier = null, containerTier = plan.startTier, selected = -1, selectedAt = 0, leaving = null, flushing = null;
-  let line = "", lineAt = 0, lineDur = 0, face = pod ? "neutral" : "off", faceUntil = 0, afterWink = false, greeted = pod;
+  let line = "", lineAt = 0, lineDur = 0, face = pod || opts.chained ? "neutral" : "off", faceUntil = 0, afterWink = false, greeted = pod || !!opts.chained; // chained: a later roll of one visit (ui/rolls.js), the machine is already up
   let handle = 0, handleV = 0, locked = false, autoPull = false, lastDetent = 0, drag = null;
   let cover = 0, coverV = 0, coverOpen = false, cord = 0, cordV = 0, refills = refillsMax, flushes = 0, pressAt = -1e9, spentAt = -1e9;
   const flushReady = () => phase === "choose" && refills > 0 && !flushing;
@@ -152,7 +152,7 @@ export function showDispensary(root, opts, onPick) {
     audio?.voice?.(audioAt(0), text, { mood: f, health, msPerChar: MS_PER_CHAR });
   }
   const say = (trigger) => { const l = doseLine(trigger, { mem, rng, pace }); if (l) speak(decayLine(l.text, band, rng), l.face); return !!l; };
-  if (!pod) { play("crt", 0); play("logo", 150, health); }
+  if (!pod && !opts.chained) { play("crt", 0); play("logo", 150, health); }
 
   // A beat starting: sounds, haptics and effects, scheduled `lead` ms ahead on the audio clock.
   function onBeat(b, lead) {
@@ -250,7 +250,7 @@ export function showDispensary(root, opts, onPick) {
     play("whoosh", 0); play("suck", 300); buzz(HAPTICS.clack);
     if (!say("taken")) setFace("happy");
     phase = "leaving";
-    setTimeout(() => { destroy(); onPick(offers[i].id); }, 900);
+    setTimeout(() => { destroy(); onPick(offers[i].id); }, opts.more ? 600 : 900); // more: another roll follows in this visit, so no pull-back
   }
   function toggleCover() {
     if (phase !== "choose" || refills <= 0) { play("detent", 0, 0); return; } // locked: nothing left to flush
@@ -533,7 +533,7 @@ export function showDispensary(root, opts, onPick) {
     // the push-in: the machine grows out of its arena niche; the pull-back reverses it after a take
     let k = 1;
     if (phase === "approach") k = easeBack(clamp01((now - start) / pushMs));
-    if (leaving && pushMs) k = 1 - easeOut(clamp01((now - leaving.at - 600) / 300));
+    if (leaving && !reducedMotion && !opts.more) k = 1 - easeOut(clamp01((now - leaving.at - 600) / 300));
     bleed.style.opacity = k < 1 ? "0" : "1";
     if (k < 1) { drawArena(now); const s = 0.12 + 0.88 * k; g.translate(112.5, lerp(352, 200, k)); g.scale(s, s); g.translate(-112.5, -200); }
     g.translate(shake[0], shake[1]);
@@ -552,7 +552,7 @@ export function showDispensary(root, opts, onPick) {
     drawWindow(now, t, frozen, inRelease);
     if (!hasFront) drawArm();
     drawFrontText(now, t);
-    drawPodStack(now);
+    drawRolls(now);
 
     // 1. Controls on background cabinet wall (HANDLE and GLOVE render BEHIND foreground pedestals):
     drawThumbZone(now);
@@ -1512,20 +1512,20 @@ export function showDispensary(root, opts, onPick) {
     g.restore();
   }
 
-  // The banked pods (playtest 2026-11-19: a second roll opened with no reason shown): a plate over the pipes, "POD 2 OF 3", one capsule
-  // per pod in the stack, the opened ones dark and this one pulsing. Only when more than one is stacked.
-  function drawPodStack(now) {
-    const st = opts.podStack;
+  // The floor end's rolls (ui/rolls.js): a plate over the pipes, "ROLL 2 OF 4", one capsule per roll, the opened ones dark and this one
+  // pulsing. Pods are pod green; the reel that ends the visit is brass. Only when the visit has more than one roll.
+  function drawRolls(now) {
+    const st = opts.rolls;
     if (!st || st.of <= 1) return;
-    const n = Math.min(st.of, 6), w = 64 + n * 9, x = Math.round((ART_W - w) / 2), y = 4;
+    const n = Math.min(st.of, 7), w = 68 + n * 9, x = Math.round((ART_W - w) / 2), y = 4;
     RR(x - 1, y - 1, w + 2, 18, 3, INK); RR(x, y, w, 16, 3, PANEL); R(x + 2, y + 1, w - 4, 1, STEEL_HI);
-    T(`POD ${st.at} OF ${st.of}`, x + 6, y + 11.5, 8, CREAM, "left");
+    T(`ROLL ${st.at} OF ${st.of}`, x + 6, y + 11.5, 8, CREAM, "left");
     for (let i = 0; i < n; i++) {
-      const cx = x + 58 + i * 9, cur = i === st.at - 1, done = i < st.at - 1;
+      const cx = x + 62 + i * 9, cur = i === st.at - 1, done = i < st.at - 1, isReel = st.reel && i === n - 1;
       const pulse = cur && !reducedMotion ? 0.6 + 0.4 * Math.sin(now / 160) : 1;
       RR(cx, y + 3, 6, 10, 2, INK);
       g.save(); g.globalAlpha = done ? 0.35 : pulse;
-      RR(cx + 1, y + 4, 4, 8, 1.5, done ? STEEL : POD_GREEN); if (!done) R(cx + 1, y + 7, 4, 1, POD_DEEP);
+      RR(cx + 1, y + 4, 4, 8, 1.5, done ? STEEL : isReel ? BRASS_HI : POD_GREEN); if (!done) R(cx + 1, y + 7, 4, 1, isReel ? BRASS_LO : POD_DEEP);
       g.restore();
     }
   }

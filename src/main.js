@@ -27,6 +27,7 @@ import { disclosure } from "./disclosure.js";
 import { createCounter, linkSource } from "./counts.js";
 import { ensureStyle, h, applyUiArt } from "./ui/lab.js";
 import { showDispensary } from "./ui/dispensary.js";
+import { createVisit } from "./ui/rolls.js";
 import { reelCard } from "./offers.js";
 import { createDispenseAudio, createBuzz } from "./dispense-audio.js";
 import { createDoseMemory } from "./dose-brain.js";
@@ -371,7 +372,8 @@ window.addEventListener("resize", resize);
 
 // ---- screens: shown whenever the game state (or the lab view in front of it) changes ----
 // labView: "intake" | "howto" | "home" | "report" | "stats" | "archive" | "board" | null. A first launch opens the intake form before home. Home sits in front of the briefing before the dive and of the locked state after it.
-let shown = null, screen = null, toReport = false, podStackOf = 0; // podStackOf: the banked pods in the stack now opening
+let shown = null, screen = null, toReport = false;
+const visit = createVisit(); // a floor end's pods and reel open as rolls of one dispenser visit (ui/rolls.js)
 let archiveTab = "reactions";
 let labView = practice || tutorial || watch ? null : !onboarded() ? (game.state === "briefing" ? null : game.state === "locked" ? "intake" : null) : game.state === "briefing" || game.state === "locked" ? "home" : null;
 const goHome = () => { labView = onboarded() ? "home" : "intake"; sync(); }; // after a first dive, the lab's door is the intake form
@@ -394,7 +396,8 @@ function sync() {
   }
   const prevShown = shown;
   shown = want;
-  if (want !== "pick") podStackOf = 0; // a new stack starts at the next floor's end
+  const roll = visit.step(game); // null outside a floor-end visit
+  const rollOpts = roll ? { rolls: roll, chained: !roll.first, more: !roll.last } : {};
   screen?.destroy();
   screen = null;
   readInput.enabled = shown === "fight" || shown === "endless";
@@ -467,6 +470,7 @@ function sync() {
     screen = showDispensary(ui, {
       offers: reelCards(), // rarity is power: shown at the reel's rarity and level gain; a contaminated dose with its cost
       kind: "reel",
+      ...rollOpts,
       depth: game.world.tier,
       rng,
       memory: doseMemory,
@@ -491,11 +495,9 @@ function sync() {
     const { audio: dAudio, audioCtx: dCtx } = getDispensaryAudio();
     const views = getDispensaryViews();
     const rng = mulberry(hash(key + "|pod" + (game.world?.tier ?? 1) + "#" + (game.world?.picks?.length ?? 0)));
-    const left = 1 + (game.world?.banked?.length ?? 0); // banked pods open one after another at a floor's end: show where in the stack this is
-    podStackOf = Math.max(podStackOf, left);
     screen = showDispensary(ui, {
       offers: game.world?.pendingPick?.offers ?? [],
-      podStack: { at: podStackOf - left + 1, of: podStackOf },
+      ...rollOpts,
       kind: "pod",
       depth: game.world?.tier ?? 1,
       rng,
