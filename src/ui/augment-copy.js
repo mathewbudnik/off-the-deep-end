@@ -219,6 +219,50 @@ export const AUGMENT_COPY = {
     headline: "Dash Kills Refresh Your Dash",
     flavor: "Corridor cleaning has been rescheduled indefinitely.",
   },
+  "callus-patch": {
+    headline: "Shrug Off Hits",
+    flavor: "The skin sample resisted the scalpel twice.",
+  },
+  "thick-hide": {
+    headline: "Grow Extra Hearts Over Time",
+    flavor: "The diver now requires a wider containment door.",
+  },
+  "slick-mucus": {
+    headline: "Slip Away From Hits",
+    flavor: "Floor crews have requested a non-slip mat.",
+  },
+  "heavy-heart": {
+    headline: "Hit Harder With More Hearts",
+    flavor: "The cardiac scan exceeded the printer width.",
+  },
+  "retaliation-gland": {
+    headline: "Blast Back When Hurt",
+    flavor: "Staff are advised not to poke the specimen.",
+  },
+  "plant-and-charge": {
+    headline: "Stand Still To Charge Up",
+    flavor: "The diver was observed refusing to move, menacingly.",
+  },
+  "sentry-spawn": {
+    headline: "Grow Turrets Where You Stand",
+    flavor: "Barnacle growth on the deck has been weaponised.",
+  },
+  "possession-spores": {
+    headline: "Kills Rise As Ghost Allies",
+    flavor: "The specimen count went up after the cleanup.",
+  },
+  "drone-dock": {
+    headline: "Gain A Shooting Drone",
+    flavor: "The drone was found already loyal.",
+  },
+  "body-slam": {
+    headline: "Dash To Ram Foes",
+    flavor: "Doorframes have been reinforced to code.",
+  },
+  "colossus-gland": {
+    headline: "Grow Into A Colossus",
+    flavor: "Containment has been upgraded to a hangar.",
+  },
   "immortal-meat-pact": {
     headline: "Fight For Your Life",
     flavor: "The tissue sample requires its own shipping pallet.",
@@ -270,6 +314,9 @@ const HOOK_FORMAT = {
   shockwave: (h) => ["Your dash ends in a slam ", num((lvl) => Math.round(at(h, "radius")(lvl) * AOE_HOOK), " wide"), " for ", pctOf((f, lvl) => at(h, "dmgMult")(lvl) * f), " damage"],
   clones: (h) => ["Dashing leaves ", num(() => h.n, plural("clone", "clones")), ...power],
   rift: (h) => [`Dash back toward the rift within ${h.window}s to rewind along your path, cutting foes for `, pctOf((f) => h.dmgMult * f), " damage"],
+  spores: (h) => [`${Math.round(h.chance * 100)}% of kills rise as a ghost ally that shoots for `, pctOf((f) => h.dmgMult * f), ` damage for ${h.dur}s`],
+  bodySlam: (h) => ["Dashing rams every foe you pass for ", pctOf((f) => h.perHeart * f), " of your damage per max heart"],
+  retaliate: (h) => ["Losing a heart blasts foes around you for ", pctOf((f) => h.dmgMult * f), " damage and shoves them back"],
   bloodrush: (h) => ["Dashing cuts foes for ", pctOf((f, lvl) => at(h, "dmgMult")(lvl) * f), " damage; a dash kill refreshes your dash, ", num(at(h, "chain"), " in a row")],
   trail: (h) => ["Dashing leaves a burning streak for ", pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
   dashRupture: (h) => ["Dashing through foes cuts each for ", pctOf((f, lvl) => at(h, "cut")(lvl) * f), " damage and builds ", num((lvl) => Math.round(at(h, "amount")(lvl) * FACTOR(lvl)), " rupture")],
@@ -306,8 +353,18 @@ function tokens(a) {
   if (a.kind === "shield") return ["A bubble blocks one hit of any size, then regrows after ", num((lvl) => SHIELD_REGROW[lvl - 1], "s")];
   if (a.kind === "lastStand") return ["Survive a killing blow: ", num(() => a.frenzy.dur, "s"), " unhurt, +",
     num(() => Math.round(a.frenzy.mods.damagePct * 100), "% damage"), ", +", num(() => Math.round(a.frenzy.mods.fireRatePct * 100), "% fire rate"),
-    `, +1 heart every ${a.frenzy.regenEvery}s. `, num((lvl) => lvl, plural("save", "saves")), " per run, ", ...statTokens(a.stats)];
+    `, +1 heart every ${a.frenzy.regenEvery}s. Ready again `, num((lvl) => a.frenzy.cooldown[lvl - 1], "s"), " after, ", ...statTokens(a.stats)];
+  if (a.kind === "scaling" && a.every) return [...statTokens(a.stats), ", ", ...statTokens(a.mods), ` every ${a.every} ${PER_UNIT[a.per][1]} survived (up to ${a.cap} more)`];
   if (a.kind === "scaling") return [...statTokens(a.mods), ` per ${PER_UNIT[a.per][0]} (up to ${a.cap} ${PER_UNIT[a.per][1]})`];
+  if (a.kind === "dodge") return [pctOf((f) => a.dodge * f), " chance to shrug off a hit",
+    ...(a.callus ? [", +", pctOf((f) => a.callus.per * f), ` more for ${a.callus.dur}s after each hit you take`] : []),
+    ...(a.slick ? [`, then a ${a.slick.dur}s burst of +${Math.round(a.slick.speed * 100)}% speed`] : [])];
+  if (a.kind === "plant") return ["Stand still to charge up to +", pctOf((f) => a.mods.damagePct * f), ` damage over ${a.time}s; moving drains it`];
+  if (a.kind === "sentry") return [`Stand still ${a.sentry.still}s to grow a turret (up to ${a.sentry.n}) that shoots for `, pctOf((f) => a.sentry.dmgMult * f), ` damage for ${a.sentry.life}s`];
+  if (a.kind === "perHeart") return [...statTokens(a.mods), " per max heart"];
+  if (a.kind === "drones") return [num((lvl) => lvl, plural("drone circles", "drones circle")), " you, shooting for ", num(() => Math.round(a.drone.dmgMult * 100), "% damage"),
+    `; an enemy shot that hits one is destroyed and downs it for ${a.drone.down}s`];
+  if (a.kind === "colossus") return ["Grow huge: no hit costs more than 1 heart; grunts touching you take ", pctOf((f) => a.colossus.dps * f), " of your damage a second, ", ...statTokens(a.stats)];
   const hooks = [...a.hooks.flatMap((h, i) => [i ? ", " : "", ...HOOK_FORMAT[h.effect](h)]),
     ...(a.dashCdLevels ? [{ v: (lvl) => round1(a.dashCdLevels[lvl - 1] * 100), unit: "% dash cooldown", prefix: ", -", hideAt: 0 }] : [])]; // item pass I2
   return a.stats ? [...hooks, ", ", ...statTokens(a.stats)] : hooks;
@@ -370,6 +427,9 @@ const HOOK_STATS = {
   wake: (h, lvl) => [`Radius ${hookAt(h, lvl).radius}, lasts ${hookAt(h, lvl).dur}s`, "Only while swimming", "Continuous rupture & toxin buildup", "Grows with your damage"],
   orbit: (h) => [`Radius ${h.r}`, `Hits each foe at most every ${h.gap}s`],
   steady: (h) => ["Moving or dashing breaks the stance", `Beam reach ${h.reach}, width ${h.width}`],
+  spores: (h) => [`Up to ${h.cap} ghosts at once`, "Never a boss", DART_KILLS],
+  bodySlam: () => ["Once per foe per dash", `Every dash (cooldown ${DASH_CD}s)`, "10 hearts: 10x the listed share"],
+  retaliate: (h) => [`Radius ${Math.round(h.radius * AOE_HOOK)}`, "Only when a hit costs a heart", "Never shoves a boss"],
   bloodrush: (h) => [`Use a refreshed dash within ${RUSH_WINDOW}s`, `Aimed near a foe within ${h.snap}, the dash bends to it`, "Cutting a boss refreshes it once per chain", `Each link in a chain cuts ${Math.round(RUSH_RAMP * 100)}% harder`],
 };
 // What every hit of the item's element does (combat.js ELEMENT_STATUS, design S6), one line each, read from the constants.

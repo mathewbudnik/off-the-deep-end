@@ -9,7 +9,7 @@ import { getAugment } from "../augments.js";
 import { bossForDay } from "../bosses.js";
 import { PALETTE } from "../render/palette.js";
 import { STRAIN_NAMES } from "./result.js";
-import { ensureStyle, h } from "./lab.js";
+import { ensureStyle, h, codeTile, isCode } from "./lab.js";
 import { WEAPONS, WEAPON_NAMES, SHOTGUN_FALLOFF, RIFLE_FALLOFF } from "../shots.js";
 import { getSheet } from "../render/assets.js";
 import { heroPortrait } from "../render/hero.js";
@@ -124,7 +124,7 @@ export function featuredBlock(day) {
   box.setAttribute("aria-label", "Featured today");
   for (const id of featuredOf(day)) {
     const cell = h("div"), src = getSheet(`icons/icon_${id}`)?.img?.src;
-    if (src) { const i = h("img"); i.src = src; i.alt = ""; cell.appendChild(i); }
+    if (src) { const i = h("img"); i.src = src; i.alt = ""; cell.appendChild(i); } else if (isCode(getAugment(id).icon)) cell.appendChild(codeTile(id)); // placeholder until its icon lands
     cell.appendChild(h("span", "", getAugment(id).name));
     row.appendChild(cell);
   }

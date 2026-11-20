@@ -14,6 +14,13 @@ const disc = (ctx, x, y, r, colour, alpha) => { ctx.globalAlpha = alpha; ctx.fil
 
 // One-shot hooks: life (s) without a sprite (with one: frames / fps), and the placeholder at progress u (0..1).
 export const SHOTS = {
+  // Defence, stand-still and ally items (2026-11-07 design, ported 2026-11-19): placeholders until their sheets land.
+  "fx/spore_rise": { life: 0.4, ph: (ctx, s, u) => { for (let i = 0; i < 5; i++) disc(ctx, s.x + Math.cos(i * 1.3) * 6, s.y - 14 * u - i * 2, 1.5, "#D9FFF3", 1 - u); } },
+  "fx/sentry_grow": { life: 0.4, ph: (ctx, s, u) => { ctx.globalAlpha = 1; ctx.fillStyle = "#FFB59A"; ctx.beginPath(); ctx.moveTo(s.x - 7 * u, s.y + 3); ctx.lineTo(s.x + 7 * u, s.y + 3); ctx.lineTo(s.x, s.y + 3 - 13 * u); ctx.closePath(); ctx.fill(); } },
+  "fx/shrug": { life: 0.45, ph: (ctx, s, u) => { ctx.globalAlpha = 1 - u; ctx.fillStyle = "#C9C3D9"; ctx.font = "bold 8px monospace"; ctx.textAlign = "center"; ctx.fillText("SHRUG", s.x, s.y - 22 - 8 * u); } },
+  "fx/drone_block": { life: 0.25, ph: (ctx, s, u) => ring(ctx, s.x, s.y, 4 + 8 * u, "#E9FFF8", 2, 1 - u) },
+  "fx/slam_hit": { life: 0.25, ph: (ctx, s, u) => ring(ctx, s.x, s.y, 6 + 14 * u, "#FFB59A", 3, 1 - u) },
+  "fx/retaliate": { life: 0.35, ph: (ctx, s, u) => ring(ctx, s.x, s.y, (s.r ?? 67) * u, "#FF8A5C", 4, 1 - u) },
   "fx/gut_vortex_open": { life: 0.33, x2: true, ph: (ctx, s, u) => { ring(ctx, s.x, s.y, 35 * u, VIOLET, 3, 1 - u * 0.5); disc(ctx, s.x, s.y, 10 * (1 - u), VOID, 0.9); } },
   "fx/gut_vortex_close": { life: 0.5, x2: true, ph: (ctx, s, u) => { const r = s.r ?? 110; if (u < 0.6) disc(ctx, s.x, s.y, r * (1 - u / 0.6), VOID, 0.5); else ring(ctx, s.x, s.y, 20 + 40 * (u - 0.6) / 0.4, VIOLET, 2, 1 - u); } },
   "fx/frenzy_trigger": { life: 0.5, ph: (ctx, s, u) => { ring(ctx, s.x, s.y - 4, 10 + 70 * u, MEAT, 4, 1 - u); ring(ctx, s.x, s.y - 4, 40 * (1 - u), MEAT, 2, 0.8); } },

@@ -7,7 +7,7 @@ import { CLASS_OF, CLASS_COLOR, PRESSURE_COLOR, PACES, dispensePace, revealPlan,
 import { HAPTICS } from "../dispense-audio.js";
 import { createDoseMemory, noteTaken, doseLine, doseBand, stationHealth, decayLine } from "../dose-brain.js";
 import { BOOP_LINES, BOOP_NOTE, VEY_STICKIES, SMALL_PRINT } from "./dose-lines.js";
-import { TIERS, getAugment } from "../augments.js";
+import { TIERS, getAugment, iconCode } from "../augments.js";
 import { cardLine, effectLine, statLines, AUGMENT_COPY } from "./augment-copy.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENT_GLYPHS } from "../elements.js";
 import { ELEMENT_COLOUR } from "../render/palette.js";
@@ -1122,7 +1122,7 @@ export function showDispensary(root, opts, onPick) {
     }
     const sh = getSheet(`icons/icon_${o.id}`);
     if (sh?.img) g.drawImage(sh.img, 0, 0, sh.frameW, sh.frameH, Math.round(x - 16), Math.round(y - 16), 32, 32);
-    else { R(x - 12, y - 12, 24, 24, col); T(getAugment(o.id).name.slice(0, 3), x, y + 3, 10, INK); }
+    else { RR(x - 12, y - 12, 24, 24, 4, INK); RR(x - 11, y - 11, 22, 22, 3, col); T(iconCode(o.id), x, y + 3, 10, INK); } // code-drawn placeholder until icons/icon_<id> lands
   }
 
   // Popped-out foreground items (DX-07): Grandiose 50x52 pedestals, 32x32 crisp icons, 1/2/3 badges, and tactile selection blimp.
@@ -1245,8 +1245,8 @@ export function showDispensary(root, opts, onPick) {
         g.drawImage(sh.img, 0, 0, sh.frameW, sh.frameH, ix, iy, 32, 32);
         g.restore();
       } else {
-        R(x - 14, y - 14, 28, 28, col);
-        T(getAugment(o.id).name.slice(0, 3), x, y + 4, 11, INK);
+        RR(x - 14, y - 14, 28, 28, 5, INK); RR(x - 13, y - 13, 26, 26, 4, col); // code-drawn placeholder until icons/icon_<id> lands
+        T(iconCode(o.id), x, y + 4, 11, INK);
       }
 
       // Micro Level Pips & Element indicator inside bottom CRT recess
@@ -1438,7 +1438,7 @@ export function showDispensary(root, opts, onPick) {
     RR(mx + 8, my + 8, 36, 36, 3, STEEL_HI);
     R(mx + 9, my + 9, 34, 34, VOID);
     if (sh?.img) g.drawImage(sh.img, 0, 0, sh.frameW, sh.frameH, mx + 10, my + 10, 32, 32);
-    else { R(mx + 10, my + 10, 32, 32, col); T(a.name.slice(0, 3), mx + 26, my + 28, 12, INK); }
+    else { RR(mx + 10, my + 10, 32, 32, 6, col); T(iconCode(o.id), mx + 26, my + 30, 14, INK); } // code-drawn placeholder until icons/icon_<id> lands
 
     T(a.name.toUpperCase(), mx + 50, my + 18, 10, CREAM, "left");
     if (el in BADGE_FRAME) art("badges", BADGE_FRAME[el], mx + mw - 20, my + 30);

@@ -2,7 +2,7 @@
 // 360x640 virtual strip, centred horizontally and anchored to the top, in screen space.
 // The hero is drawn by hero.js (layered suit, or a mint circle without art);
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
-import { ARENA, DRONE_ID, DRONE_BOONS, droneNextBoon, SHIELD_ID, SHIELD_REGROW, FRENZY_COLOUR, RECALL_TIME, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS, bossStrain, BOSS_STRAFE } from "../world.js";
+import { ARENA, DRONE_ID, DRONE_BOONS, droneNextBoon, SHIELD_ID, SHIELD_REGROW, FRENZY_COLOUR, RECALL_TIME, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS, bossStrain, BOSS_STRAFE, pactCooldown } from "../world.js";
 import { DOORS } from "../doors.js";
 import { lowHeartActive, rageActive, baseStats, getAugment, dashCharges } from "../augments.js";
 import { TENTACLE, AMALGAM, amalgamTune, bloomRect } from "../tentacles.js";
@@ -130,6 +130,18 @@ export function drawEffects(ctx, world) {
   const shownWakes = []; // Slip Wake patches drawn this frame: one is skipped when it sits on top of one already drawn (wakeShown)
   for (const fx of world.effects) {
     if (fx.kind === "wake" && !wakeShown(shownWakes, fx)) continue;
+    if (fx.kind === "ghost") { // Possession Spores (art hook hero/spore_ghost; placeholder: a pale wisp with two mint eyes)
+      if (drawLoop(ctx, "hero/spore_ghost", fx.x, fx.y, world.t + fx.x * 0.01, { alpha: 0.85 })) continue;
+      ctx.save(); ctx.globalAlpha = 0.45; ctx.fillStyle = PALETTE.hero.hi; circle(ctx, fx.x, fx.y - 2, 8); ctx.fill();
+      ctx.globalAlpha = 0.9; ctx.fillStyle = PALETTE.hero.main; circle(ctx, fx.x - 2.5, fx.y - 4, 1.5); ctx.fill(); circle(ctx, fx.x + 2.5, fx.y - 4, 1.5); ctx.fill();
+      ctx.restore(); continue;
+    }
+    if (fx.kind === "sentry") { // Sentry Spawn (art hook hero/sentry; placeholder: a barnacle cone with a mint eye)
+      if (drawLoop(ctx, "hero/sentry", fx.x, fx.y, world.t)) continue;
+      ctx.save(); ctx.fillStyle = PALETTE.ink; ctx.beginPath(); ctx.moveTo(fx.x - 9, fx.y + 4); ctx.lineTo(fx.x + 9, fx.y + 4); ctx.lineTo(fx.x, fx.y - 12); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = PALETTE.hope.peach; ctx.beginPath(); ctx.moveTo(fx.x - 7, fx.y + 3); ctx.lineTo(fx.x + 7, fx.y + 3); ctx.lineTo(fx.x, fx.y - 10); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = PALETTE.hero.main; circle(ctx, fx.x, fx.y - 3, 2); ctx.fill(); ctx.restore(); continue;
+    }
     if (fx.kind === "aura" || fx.kind === "wake") { drawPassiveZone(ctx, world, fx); continue; }
     if (fx.kind === "clone") {
       const x = fx.x, y = fx.y;
@@ -2504,6 +2516,30 @@ export function drawBeam(ctx, world) {
 
 // Immortal Meat Pact's Fight For Your Life (art hook hero/meat_frenzy): a red heartbeat ring around the diver, a countdown arc
 // and the words over its head, for as long as the frenzy lasts.
+// Defence and helper items (2026-11-07 design, ported 2026-11-19; art hooks vfx/colossus_aura, vfx/plant_charge, hero/drone_dock; placeholders here).
+export function drawDefence(ctx, world) {
+  const p = world.player;
+  ctx.save();
+  if (world.owned.has("colossus-gland") && !drawLoop(ctx, "vfx/colossus_aura", p.x, p.y - 4, world.t)) { // the touch that hurts grunts
+    ctx.globalAlpha = 0.25 + 0.1 * Math.sin(world.t * 6); ctx.strokeStyle = PALETTE.hope.peach; ctx.lineWidth = 2; circle(ctx, p.x, p.y - 2, 9 * getAugment("colossus-gland").colossus.scale + 6); ctx.stroke();
+  }
+  if (world.plant > 0) { // Plant and Charge (vfx/plant_charge: frame by charge; placeholder: an arc that fills, solid when full)
+    const sh = getSheet("vfx/plant_charge");
+    if (!sh || !drawLoop(ctx, "vfx/plant_charge", p.x, p.y - 4, 0, { frame: Math.min(sh.frames - 1, Math.floor(world.plant * sh.frames)) })) {
+      ctx.globalAlpha = world.plant >= 1 ? 0.95 : 0.6; ctx.strokeStyle = PALETTE.hope.orange; ctx.lineWidth = world.plant >= 1 ? 3 : 2;
+      ctx.beginPath(); ctx.arc(p.x, p.y - 4, 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * world.plant); ctx.stroke();
+    }
+  }
+  for (const d of world.drones ?? []) { // Drone Dock; a downed drone is faint
+    const down = d.downT > 0;
+    if (drawLoop(ctx, "hero/drone_dock", d.x, d.y, world.t, { alpha: down ? 0.35 : 1 })) continue;
+    ctx.globalAlpha = down ? 0.35 : 1; ctx.fillStyle = PALETTE.ink; circle(ctx, d.x, d.y, 5); ctx.fill();
+    ctx.fillStyle = down ? PALETTE.term.dim : PALETTE.hero.main; circle(ctx, d.x, d.y, 3.8); ctx.fill();
+    ctx.fillStyle = PALETTE.hero.visor; ctx.fillRect(d.x - 1, d.y - 1, 2, 2);
+  }
+  ctx.restore();
+}
+
 export function drawFrenzy(ctx, world) {
   if (!(world.frenzyT > 0)) return;
   const p = world.player, beat = 1 + 0.12 * Math.max(0, Math.sin(world.t * 12)), cy = p.y - 4;
@@ -2874,19 +2910,20 @@ function drawHeart(ctx, x, y, cell, colour, shine, alpha = 1) {
   ctx.globalAlpha = 1;
 }
 
-// Immortal Meat Pact's saves after the hearts row (ui/pact_pip: frame 0 a full seal, 1 a broken one; placeholder squares).
+// Immortal Meat Pact's save after the hearts row: one pip (ui/pact_pip: frame 0 a full seal, 1 a broken one; placeholder square).
+// While the save recharges (world.pactReadyAt) the placeholder fills from the bottom; the sheet shows the broken seal until it is ready.
 export const PACT_PIP = 6;
-const pactPipsWidth = (world) => { const lvl = world.owned.get("immortal-meat-pact") ?? 0; return lvl ? 3 + lvl * (PACT_PIP + 2) : 0; };
+const pactPipsWidth = (world) => (world.owned.has("immortal-meat-pact") ? 3 + PACT_PIP + 2 : 0);
 const drawPactPips = (ctx, world, n) => pactPipsAt(ctx, world, heartsEnd(n) + 24, HEARTS_MID + 1); // after the "4/5" count
-// The pips in a row starting at x, centred on y (the preview board draws them on their own).
+// The pip starting at x, centred on y (the preview board draws it on its own).
 export function pactPipsAt(ctx, world, x0, y) {
-  const lvl = world.owned.get("immortal-meat-pact") ?? 0;
-  for (let i = 0; i < lvl; i++) {
-    const x = x0 + i * (PACT_PIP + 2) + PACT_PIP / 2, spent = i < (world.pactUsed ?? 0);
-    if (drawLoop(ctx, "ui/pact_pip", x, y, 0, { frame: spent ? 1 : 0 })) continue;
-    ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - PACT_PIP / 2 - 1, y - PACT_PIP / 2 - 1, PACT_PIP + 2, PACT_PIP + 2);
-    ctx.fillStyle = spent ? PALETTE.heart.empty : FRENZY_COLOUR; ctx.fillRect(x - PACT_PIP / 2, y - PACT_PIP / 2, PACT_PIP, PACT_PIP);
-  }
+  if (!world.owned.has("immortal-meat-pact")) return;
+  const x = x0 + PACT_PIP / 2, left = Math.max(0, (world.pactReadyAt ?? 0) - (world.t ?? 0)), cd = pactCooldown(world) || 1;
+  if (drawLoop(ctx, "ui/pact_pip", x, y, 0, { frame: left > 0 ? 1 : 0 })) return;
+  ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - PACT_PIP / 2 - 1, y - PACT_PIP / 2 - 1, PACT_PIP + 2, PACT_PIP + 2);
+  ctx.fillStyle = PALETTE.heart.empty; ctx.fillRect(x - PACT_PIP / 2, y - PACT_PIP / 2, PACT_PIP, PACT_PIP);
+  const fill = Math.round(PACT_PIP * (1 - Math.min(1, left / cd)));
+  ctx.fillStyle = FRENZY_COLOUR; ctx.fillRect(x - PACT_PIP / 2, y + PACT_PIP / 2 - fill, PACT_PIP, fill);
 }
 
 // The hearts row in its well, the last one beating, then the count ("4/5"); then any cracked hearts still flying off their lost slots.
@@ -3403,6 +3440,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   drawFury(ctx, world);
   drawFrenzy(ctx, world);
   drawDashMythics(ctx, world);
+  drawDefence(ctx, world);
   if (fx) fxDraw(ctx, fx, world, "over");
   if (pool) pool.draw(ctx);
   ctx.restore();

@@ -96,6 +96,7 @@ test("defaultShare: cancel is silent, errors fall back to the clipboard, total f
 test("augment icon falls back to emoji when no icon asset", () => {
   assert.deepEqual(lab.iconFor("rage-juice"), { emoji: getAugment("rage-juice").icon });
   assert.deepEqual(lab.iconFor("rage-juice", () => null), { emoji: getAugment("rage-juice").icon });
+  assert.ok(lab.isCode(lab.iconFor("callus-patch").emoji), "a card waiting on its art falls back to its two-letter code (a placeholder tile)");
   const seen = [];
   const got = lab.iconFor("rage-juice", (n) => { seen.push(n); return { img: { src: "assets/icons/icon_rage-juice.png" } }; });
   assert.deepEqual(got, { src: "assets/icons/icon_rage-juice.png" });

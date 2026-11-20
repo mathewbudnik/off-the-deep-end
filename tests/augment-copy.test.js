@@ -5,7 +5,7 @@ import { REACTIONS } from "../src/reactions.js";
 import { AUGMENT_COPY } from "../src/ui/augment-copy.js";
 
 test("presentation copy covers exactly the existing augment ids", () => {
-  assert.equal(AUGMENTS.length, 54); // + Healer Drone (2026-11-11), + Bubble Bladder (2026-11-12)
+  assert.equal(AUGMENTS.length, 65); // + 11 defence and ally cards (ported 2026-11-19), + Healer Drone (2026-11-11), + Bubble Bladder (2026-11-12)
   assert.equal(Object.getPrototypeOf(AUGMENT_COPY), Object.prototype);
   assert.deepEqual(Object.keys(AUGMENT_COPY).sort(), AUGMENTS.map((a) => a.id).sort());
 });
@@ -89,7 +89,7 @@ test("cardLine: every item shows the numbers it really uses, current→next whil
   assert.equal(cardLine("beefcake-gland", 0), "A bubble blocks one hit of any size, then regrows after 7s");
   assert.equal(cardLine("beefcake-gland", 1), "Lv1→Lv2: A bubble blocks one hit of any size, then regrows after 7→5s");
   // Playtest 2026-11-10: "it doesn't tell you what's going on". The rule leads with what happens and names every frenzy number.
-  assert.equal(cardLine("immortal-meat-pact", 0), "Survive a killing blow: 8s unhurt, +400% damage, +100% fire rate, +1 heart every 1.5s. 1 save per run, +3 hearts");
+  assert.equal(cardLine("immortal-meat-pact", 0), "Survive a killing blow: 8s unhurt, +400% damage, +100% fire rate, +1 heart every 1.5s. Ready again 45s after, +3 hearts");
   assert.equal(cardLine("overcharged-spleen", 0), "+30% damage, +10% fire rate");
   assert.equal(cardLine("fizzy-legs", 0), "-15% dash cooldown"); // dash split 2026-11-12: held dashes moved to Bubble Bladder
   assert.equal(cardLine("fizzy-legs", 2), "Lv2→Lv3: -30→45% dash cooldown");

@@ -3,6 +3,7 @@
 //   archiveModel(discoveries, tab, table) -> model (pure, tested)
 //   showArchive(root, model, { onTab, onBack }) -> { destroy }
 import { AUGMENTS, getAugment } from "../augments.js";
+import { codeTile, isCode } from "./lab.js";
 import { BOSS_LAYERS } from "../bosses.js";
 import { AUGMENT_ELEMENT_MAP } from "../elements.js";
 import { REACTIONS } from "../reactions.js";
@@ -124,7 +125,7 @@ function catalogue(tab) {
 
 // What sits in a found jar (paths under assets/): an item's icon, a reaction's two items, a creature's idle sheet, a gun.
 function artOf(e, tab) {
-  if (tab === "mutations") return { icons: [`icons/icon_${e.id}.png`] };
+  if (tab === "mutations") return { icons: [`icons/icon_${e.id}.png`], ...(isCode(getAugment(e.id).icon) ? { code: getAugment(e.id).icon, id: e.id } : {}) }; // code: the placeholder tile until the icon lands
   if (tab === "reactions") return { icons: REACTIONS.find((r) => r.id === e.id).needs.map((id) => `icons/icon_${id}.png`) };
   if (tab === "events") return EVENT_SHEET[e.id] ? { sheet: EVENT_SHEET[e.id] } : null;
   if (tab === "notes") return { icons: ["ui/radio/vey.png"] }; // her ID photo from the intercom
@@ -289,14 +290,14 @@ function el(tag, cls, text, style) {
 // real thing inside (art), or dark and dusty. open swaps in the jar with its lid lifted (the entry's tag is showing).
 const IMG = (name) => `assets/ui/archive/${name}.png`;
 // The first frame of a sprite strip of square frames (creatures, guns), `size` px tall, or an icon. Falls back to the
-// entry's coloured blob if the file is missing (an item still waiting on its icon).
+// entry's coloured blob if the file is missing; an item still waiting on its icon shows its code-drawn tile instead (art.code).
 function artEl(art, size, colour) {
   const wrap = el("div", "ar-art", null, `display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px`);
   const blob = () => el("div", "", null, `width:${size / 2}px;height:${size / 2}px;border-radius:50%;background:${colour};box-shadow:0 0 10px ${colour}`);
   if (art?.icons) for (const src of art.icons) {
     const img = el("img", "", null, `width:${size}px;height:${size}px;image-rendering:${size % 32 ? "auto" : "pixelated"}`);
     img.alt = ""; img.src = `assets/${src}`;
-    img.onerror = () => img.replaceWith(blob());
+    img.onerror = () => img.replaceWith(art.code ? codeTile(art.id, size) : blob());
     wrap.appendChild(img);
   } else if (art?.sheet) {
     const box = el("div", "", null, `width:${size}px;height:${size}px;background:url(assets/${art.sheet}) 0 0/auto ${size}px no-repeat;image-rendering:${size % 32 ? "auto" : "pixelated"}`);

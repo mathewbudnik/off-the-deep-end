@@ -11,6 +11,16 @@
 //   | scaling {per:"kill"|"tier"|"level", mods (per unit), cap (max units)}
 //   | shield (no stats: world.js gives the diver a bubble that absorbs one hit and regrows; Beefcake Gland)
 //   | rage {dur, modLevels[L]} (for dur s after a heart is lost; ctx.hurtAgo)   scaling per "hurt": hearts lost this run (ctx.heartsLost)
+// Defence and helpers (docs/2026-11-07-defense-utility-items-design.md, ported 2026-11-19; world.js runs them). Hook numbers use factorFor:
+//   | dodge {dodge, callus?{per,dur}, slick?{speed,dur}}  (a chance to shrug a hit off, capped at world.js DODGE_CAP; Callus Patch, Slick Mucus)
+//   | perHeart {mods}  (mods per max heart; Heavy Heart)    | drones {drone{dmgMult,down}} (level = drones; Drone Dock)
+//   | colossus {colossus{scale,dps,push}} (bigger, every hit costs at most 1 heart, touch hurts grunts; Colossus Gland)
+//   | plant {mods,time,decay} (standing still fills a charge over `time` s, ctx.plant 0-1; moving drains it in `decay` s)
+//   | sentry {sentry{still,n,life,dmgMult,range,gap}} (standing still `still` s grows a turret, up to n)
+//   onKill: spores{chance,dur,cap,dmgMult} (the foe rises as a ghost ally that drifts to foes and shoots)
+//   onHurt: retaliate{radius,dmgMult,push} (a hit that costs a heart blasts back; Retaliation Gland)
+//   onDash: bodySlam{perHeart} (each foe the dash passes takes perHeart x damage per max heart; Body Slam)
+//   scaling every: units count in steps of `every` (Thick Hide: +1 heart per 2 floors survived)
 //   | lastStand {frenzy:{dur, regenEvery, mods}} (world.js: a killing blow starts Fight For Your Life instead; ctx.frenzy adds mods)
 //
 // Hook effect vocabulary (for combat.js):
@@ -95,6 +105,9 @@ export const AUGMENTS = [
   hit("toxic-drool", "Toxic Drool", "common", "TD", "Hits build toxin", { effect: "build", status: "toxin", amount: 50 }),
   passive("scald-aura", "Scald Aura", "common", "SA", "Foes near you catch fire", { effect: "aura", radius: 70, dps: 24, linger: 1 }), // swim close, let them come to you. Buffed 2026-11-09 (Mathew: weak): 46 only reached foes already touching you
 
+  // Defence (2026-11-07 design, ported 2026-11-19): a dodge chance that grows for a while after each hit that lands.
+  A("callus-patch", "Callus Patch", "common", "CP", "Shrug off hits; harder to hurt mid-brawl", "dodge", { dodge: 0.1, callus: { per: 0.06, dur: 5 } }),
+
   // ---- rare ----
   hit("prism-splitter", "Prism Splitter", "rare", "🔱", "Hits release two weak shards", { effect: "split", n: 2, dmgMult: 0.4 }),
   hit("frostbite-fang", "Frostbite Fang", "rare", "🧊", "Hits slow enemies by 35%", { effect: "slow", pct: 0.35, dur: 2 }),
@@ -148,6 +161,17 @@ export const AUGMENTS = [
   passive("barnacle-orbit", "Barnacle Orbit", "rare", "BO", "Barnacles circle you, build rupture", { effect: "orbit", n: 3, r: 56, spin: 3.4, dmgMult: 1.4, gap: 0.3, rupture: 25 }), // weave through packs. Buffed 2026-11-09 (Mathew: weak): was 2 small barnacles, x1, every 0.45 s
   { ...onStatus("popped-rivets", "Popped Rivets", "rare", "PR", "Ruptures fling rivets into nearby foes", { effect: "spray", radius: 60, amount: 40 }), requires: ["rusty-hook"] },
 
+  // Defence, stand-still and ally items (docs/2026-11-07-defense-utility-items-design.md rounds 1-5, ported 2026-11-19; world.js tickStill,
+  // tickDrones, stepAllies). Thick Hide: +1 heart, and +1 more every 2 floors survived (up to 3 more).
+  { ...scale("thick-hide", "Thick Hide", "rare", "TH", "+1 heart, +1 more every 2 floors survived", "tier", { maxHp: 1 }, 3), every: 2, stats: { maxHp: 1 } },
+  A("slick-mucus", "Slick Mucus", "rare", "SM", "Dodge hits, and dart away after each", "dodge", { dodge: 0.12, slick: { speed: 0.5, dur: 0.5 } }),
+  A("heavy-heart", "Heavy Heart", "rare", "HH", "+5% damage per max heart", "perHeart", { mods: { damagePct: 0.05 } }),
+  A("retaliation-gland", "Retaliation Gland", "rare", "RG", "Losing a heart blasts foes back", "onHurt", { hooks: [{ hook: "onHurt", effect: "retaliate", radius: 90, dmgMult: 3, push: 40 }] }),
+  A("plant-and-charge", "Plant and Charge", "rare", "PC", "Stand still to charge up your damage", "plant", { mods: { damagePct: 1 }, time: 1.5, decay: 0.3 }),
+  A("sentry-spawn", "Sentry Spawn", "rare", "SS", "Stand still to grow a turret", "sentry", { sentry: { still: 1, n: 2, life: 12, dmgMult: 0.8, range: 220, gap: 40 } }),
+  kill("possession-spores", "Possession Spores", "rare", "PS", "Kills may rise as ghost allies", { effect: "spores", chance: 0.25, dur: 6, cap: 4, dmgMult: 0.5 }),
+  A("drone-dock", "Drone Dock", "rare", "DD", "A drone that shoots and blocks shots", "drones", { drone: { dmgMult: 0.6, down: 3 } }),
+
   // ---- prismatic ----
   stat("bullet-hose-gland", "Bullet Hose Gland", "prismatic", "🚿", "+40% fire rate", { fireRatePct: 0.4 }),
   stat("crit-cathedral", "Crit Cathedral", "prismatic", "⛪", "+20% crit, +0.8 crit damage", { crit: 0.2, critMult: 0.8 }),
@@ -168,6 +192,9 @@ export const AUGMENTS = [
   passive("deadeye-stance", "Deadeye Stance", "prismatic", "DS", "Stand still for heavy shots and a beam", { effect: "steady", still: 0.4, dmgMult: 2.2, beam: 0.8, reach: 360, width: 10 }), // was pierce 3 (docs/2026-11-10-beam-items-design.md)
   { ...onStatus("meltdown-core", "Meltdown Core", "prismatic", "MC", "Status triggers leave foes exposed", { effect: "expose", mult: 0.3, dur: 3 }), requires: ["rusty-hook", "toxic-drool"] },
 
+  // Slay the Spire's Body Slam: the dash rams each foe it passes for perHeart x damage per max heart (2026-11-07 design, ported 2026-11-19).
+  { ...dash("body-slam", "Body Slam", "prismatic", "SL", "Dashes ram foes for more per max heart", { effect: "bodySlam", perHeart: 0.6 }), dashCdLevels: DASH_CD_LEVELS },
+
   // ---- mythic ----
   hit("echo-of-violence", "Echo of Violence", "mythic", "🔁", "Every hit lands again at 200%", { effect: "doubleHit", dmgMult: 2 }),
   // A Clash Royale tornado (Mathew 2026-11-07): mostly movement control. It grows from r0 to radius, drags foes in at pull and holds the inner
@@ -185,11 +212,16 @@ export const AUGMENTS = [
   // and each link already in the chain adds RUSH_RAMP to the cut (Katana Zero's momentum: the run of kills is the payoff).
   { ...dash("bloodrush", "Bloodrush", "mythic", "BR", "Dash kills refresh your dash", { effect: "bloodrush", dmgMult: 6, chain: 6, snap: 170,
     levels: [{ dmgMult: 6, chain: 6 }, { dmgMult: 10, chain: 9 }, { dmgMult: 15, chain: 12 }] }), dashCdLevels: DASH_CD_LEVELS },
+  // Isaac's Leo and Magic Mushroom (2026-11-07, ported 2026-11-19): "you're becoming the boss". Bigger (the cost), no hit costs more than
+  // 1 heart, and grunts touching you take dps x your damage a second and are shoved. The cap and shove lapse in hard endless and against a
+  // fully enraged boss (world.js colossusHolds).
+  A("colossus-gland", "Colossus Gland", "mythic", "CG", "Grow huge; hits cost at most 1 heart", "colossus", { stats: { maxHp: 1 }, colossus: { scale: 1.35, dps: 2, push: 60 } }),
   // Fight For Your Life (Borderlands; Mathew 2026-11-07): a save card. world.js turns a killing blow into frenzy.dur s at 1 heart, unhurt,
-  // with frenzy.mods and +1 heart every frenzy.regenEvery s. One save per run per level. regenEvery 1 -> 2 (item pass I2b): it refilled
-  // the whole bar and measured 8.14 mean tier, far above every other card (next 6.6).
+  // with frenzy.mods and +1 heart every frenzy.regenEvery s. regenEvery 1 -> 2 (item pass I2b): it refilled the whole bar and measured
+  // 8.14 mean tier, far above every other card (next 6.6). The save recharges frenzy.cooldown[level - 1] s after it fires (Mathew 2026-11-09;
+  // it was one save per run per level).
   A("immortal-meat-pact", "Immortal Meat Pact", "mythic", "🧬", "A killing blow starts Fight For Your Life", "lastStand",
-    { stats: { maxHp: 3 }, frenzy: { dur: 8, regenEvery: 1.5, mods: { damagePct: 4, fireRatePct: 1 } } }),
+    { stats: { maxHp: 3 }, frenzy: { dur: 8, regenEvery: 1.5, cooldown: [45, 30, 20], mods: { damagePct: 4, fireRatePct: 1 } } }),
 ];
 
 // Retired by slice R1: each folded into the card that now grows through its numbers (null: retired outright, as split shots go
@@ -209,6 +241,9 @@ export const hookAt = (h, lvl) => (h.levels ? { ...h, ...h.levels[lvlIndex(lvl)]
 // A card's stat mods at a level, before the level factor: statLevels[] if it has them, else its stats.
 export const statsAt = (a, lvl) => (a.statLevels ? a.statLevels[lvlIndex(lvl)] : a.stats);
 export const getAugment = (id) => BY_ID.get(id);
+// The two-letter code a code-drawn placeholder icon shows while a card waits on its icons/icon_<id> sheet (never an emoji):
+// the card's own icon when it is a two-letter code, else the first two letters of its name.
+export const iconCode = (id) => { const a = BY_ID.get(id); return /^[A-Z]{2}$/.test(a?.icon ?? "") ? a.icon : (a?.name ?? id).replace(/[^A-Za-z]/g, "").slice(0, 2).toUpperCase(); };
 // Dashes held at once (Bubble Bladder's charges at its level), 1 without it.
 export const dashCharges = (owned) => Math.max(1, ...[...owned].map(([id, lvl]) => BY_ID.get(id)?.charges?.[lvlIndex(lvl)] ?? 1));
 
@@ -244,7 +279,9 @@ export function buildStats(owned, playerLevel, ctx = {}) {
     if (a.kind === "conditional") {
       if (a.when === "heartsAtMost" ? hearts <= lowHeartLimit(a, ctx.maxHearts) : hpFrac >= 1) add(a.mods, f);
     } else if (a.kind === "scaling") {
-      add(a.mods, f * Math.min(units[a.per], a.cap));
+      add(a.mods, f * Math.min(Math.floor(units[a.per] / (a.every || 1)), a.cap));
+    } else if (a.kind === "plant" && ctx.plant > 0) { // Plant and Charge: up to mods x factor as the charge fills
+      add(a.mods, f * ctx.plant);
     } else if (a.kind === "rage" && ctx.hurtAgo < a.dur) {
       add(a.modLevels[lvlIndex(lvl)]);
     } else if (a.kind === "drone" && ctx.droneBoost) { // Healer Drone's timed boosts: ctx.droneBoost is { stat: amount } for the live ones
@@ -254,12 +291,14 @@ export function buildStats(owned, playerLevel, ctx = {}) {
     }
   }
   const b = baseStats();
+  const maxHp = Math.min(MAX_HEARTS, Math.round(b.maxHp + sum.maxHp));
+  for (const [id, lvl] of owned) { const a = BY_ID.get(id); if (a?.kind === "perHeart") add(a.mods, factorFor(a, lvl) * maxHp); } // Heavy Heart: per max heart
   return {
     damage: round(b.damage * (1 + sum.damagePct)),
     fireRate: round(b.fireRate * (1 + sum.fireRatePct)),
     crit: round(b.crit + sum.crit),
     critMult: round(b.critMult + sum.critMult),
-    maxHp: Math.min(MAX_HEARTS, Math.round(b.maxHp + sum.maxHp)),
+    maxHp,
     speed: round(b.speed * (1 + sum.speedPct)),
     dashCd: round(Math.max(DASH_CD_FLOOR, b.dashCd * (1 - sum.dashCdPct))),
   };

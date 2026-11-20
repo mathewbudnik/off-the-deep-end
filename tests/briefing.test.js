@@ -45,7 +45,7 @@ const HEAD = "STATION 4 · SPECIMEN DOSSIERDIVE #8"; // polish P8: the briefing 
 // S7: the day's featured items sit in the file, after the reel pips: the day's name, then each item's name.
 // Daily rule R2: today's rule sits under the strain, outside the specimen file (it changes the run, so it shows on a first dive too).
 const RULE = (() => { const m = ruleModel(buildDay("2026-11-03")); return m ? `TODAY'S RULE${m.name}${m.line}` : ""; })();
-const FEAT = (() => { const day = buildDay("2026-11-03"); return `FEATURED TODAY${dayName(day).toUpperCase()}${day.featured.map((id) => getAugment(id).name).join("")}`; })();
+const FEAT = (() => { const day = buildDay("2026-11-03"); return `FEATURED TODAY${dayName(day).toUpperCase()}${day.featured.map((id) => (/^[A-Z]{2}$/.test(getAugment(id).icon) ? getAugment(id).icon : "") + getAugment(id).name).join("")}`; })(); // no icon sheets in Node: a code-icon card shows its placeholder tile
 
 test("briefing shows DIVE #n, diver vs ? strain, the strain, three hidden layer tiles, the reel pips, the Gun of the Day, one button", (t) => {
   const { root } = setup(t, "2026-11-03");
