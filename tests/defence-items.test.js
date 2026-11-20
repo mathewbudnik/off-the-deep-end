@@ -52,7 +52,7 @@ test("thick hide: +1 heart, +1 more every 2 floors survived, up to 3 more", () =
 
 test("heavy heart: damage grows with max hearts", () => {
   const dmg = (owned) => buildStats(new Map(owned), 1, {}).damage;
-  assert.ok(Math.abs(dmg([["heavy-heart", 1]]) / dmg([]) - 1.25) < 1e-9, "5 hearts: +25%");
+  assert.ok(Math.abs(dmg([["heavy-heart", 1]]) / dmg([]) - 1.4) < 1e-9, "5 hearts: +40% (tuning pass 2026-11-19; was +25%)");
   assert.ok(dmg([["heavy-heart", 1], ["thick-hide", 3]]) > dmg([["heavy-heart", 1]]));
 });
 
@@ -69,7 +69,7 @@ test("retaliation gland: a hit that costs a heart blasts and shoves grunts", () 
 test("body slam: the ram scales with max hearts", () => {
   const ram = (owned) => { const w = quiet(owned); const e = touch(w); onDashThrough(w, e); return 1e6 - e.hp; };
   const five = ram([["body-slam", 1]]), more = ram([["body-slam", 1], ["thick-hide", 3]]);
-  assert.ok(Math.abs(five - quiet([["body-slam", 1]]).stats.damage * 0.6 * 5) < 1e-6);
+  assert.ok(Math.abs(five - quiet([["body-slam", 1]]).stats.damage * 0.5 * 5) < 1e-6);
   assert.ok(more > five);
 });
 

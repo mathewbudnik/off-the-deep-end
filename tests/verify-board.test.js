@@ -173,7 +173,7 @@ test('a run whose chunk seqs skip one gets mismatch "chunk gap"', async () => {
 });
 
 // A run on 2026-10-02 (harness seed 19 since element statuses, 2026-11-09; seed 24 before that; was seed 7 until the movement items joined the reels, 2026-11-08, and seed 10 on 2026-10-18 before Rewind Rift and Bloodrush) that the first-offer bot plays onto the boss floor, cut off as it enters tier 6.
-const SIX = '2026-10-02', deep = botRun(SIX, { rngSeed: 1 * 7919 + 1, stopAt: 6 }); // harness seed 1 since the defence and ally items port (2026-11-19); 2 since the mythic rework (2026-11-17); 7 since the Rupture and Toxin buff (2026-11-16); 9 since banked pods (viral loop V6, 2026-11-15); 1 since the burst pistol (2026-11-12; 8 since the item pass's Bloodrush, 2026-11-11); 5 since the narrowed rarity gain, 2026-11-09 (6 after the R1 merge, 19 before)
+const SIX = '2026-10-02', deep = botRun(SIX, { rngSeed: 4 * 7919 + 1, stopAt: 6 }); // harness seed 4 since the item tuning pass (2026-11-19, late); 1 since the defence and ally items port (2026-11-19); 2 since the mythic rework (2026-11-17); 7 since the Rupture and Toxin buff (2026-11-16); 9 since banked pods (viral loop V6, 2026-11-15); 1 since the burst pistol (2026-11-12; 8 since the item pass's Bloodrush, 2026-11-11); 5 since the narrowed rarity gain, 2026-11-09 (6 after the R1 merge, 19 before)
 test('an abandoned run cut at the entry to tier 6 verifies honestly, and is a mismatch when stored as killed with a fake clearTime', async () => {
   const c = deep.cuts.at(-1);
   assert.equal(c.tier, 6);

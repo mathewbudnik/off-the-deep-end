@@ -25,7 +25,7 @@ import { xpForKill, levelFromXp } from "./progression.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENTS, calculateDamage } from "./elements.js";
 import { damageBoss } from "./bosses.js";
 import { healPlayer, ARENA } from "./world.js";
-import { STATUS, buildUp, decayMeters } from "./status.js";
+import { STATUS, buildUp, decayMeters, rupturePct } from "./status.js";
 import * as M from "./dmath.js";
 
 export const CHAIN_RANGE = 120;
@@ -220,6 +220,8 @@ function dealDamage(world, enemy, amount, meta = {}) {
   if (!alive(enemy)) return null;
   const ex = enemy.status?.exposed;
   if (ex && world.t < ex.until) amount *= 1 + ex.mult; // Meltdown Core: a status trigger leaves the foe exposed
+  const chill = enemy.status?.chill;
+  if (chill && world.t < chill.until && enemy.status.slow) amount *= 1 + chill.mult; // Frostbite Fang: slowed foes take more
   if (gilded(world, enemy)) amount *= enemy.status.gild.mult; // Midas Apocalypse: gold takes x mult (bosses are never gilded)
   if (enemy.boss) return applyBossDamage(world, enemy, amount, meta);
   if (meta.source === "reaction") amount = Math.min(amount, (enemy.maxHp ?? enemy.hp) * REACTION_HP_CAP);
@@ -258,7 +260,7 @@ function buildStatus(world, target, kind, amount, sprayed = false) {
 
 function triggerStatus(world, t, kind, sprayed) {
   if (kind === "rupture") { // a share of max health at once; a boss's maxHp mirrors its current layer
-    applyDamage(world, t, (t.boss ? STATUS.rupture.bossPct : STATUS.rupture.pct) * (t.maxHp ?? t.hp), { source: "rupture", element: ELEMENTS.KINETIC });
+    applyDamage(world, t, rupturePct(!!t.boss, world.endless ? world.endlessT : 0) * (t.maxHp ?? t.hp), { source: "rupture", element: ELEMENTS.KINETIC });
   } else if (kind === "toxin" && alive(t)) {
     t.status ??= {};
     t.status.toxin = { dps: STATUS.toxin.dmgMult * world.stats.damage, life: STATUS.toxin.dur, acc: 0 };
@@ -268,7 +270,7 @@ function triggerStatus(world, t, kind, sprayed) {
   for (const { h, f } of hooksOf(world.owned, "onStatus")) {
     if (h.effect === "spray" && kind === "rupture" && !sprayed) {
       mythicFx(world, "fx/fx_popped_rivets", t.x, t.y);
-      for (const o of nearby(world, t.x, t.y, h.radius, [t])) buildStatus(world, o, "rupture", h.amount * f, true);
+      for (const o of nearby(world, t.x, t.y, h.radius, [t])) { arcFx(world, t.x, t.y, o, STATUS_ARC.rupture); buildStatus(world, o, "rupture", h.amount * f, true); } // a rivet line to each foe it hits
     } else if (h.effect === "expose" && alive(t)) {
       t.status ??= {};
       t.status.exposed = { until: world.t + h.dur, mult: h.mult * f };
@@ -353,6 +355,7 @@ function onHitHook(world, atk, target, base, { h, f, id }) {
     case "slow":
       mythicFx(world, "fx/fx_frost_impact", target.x, target.y);
       if (alive(target)) applySlow(target, Math.min(0.9, h.pct * f), h.dur);
+      if (alive(target) && h.chill) target.status.chill = { until: world.t + h.dur, mult: h.chill * f };
       break;
     case "build":
       if (h.status === "rupture") mythicFx(world, "fx/fx_hook_impact", target.x, target.y);
@@ -420,6 +423,8 @@ export function onKill(world, enemy, source = "hit") {
         if (to) {
           mythicFx(world, "fx/fx_spore_contagion", enemy.x, enemy.y);
           mythicFx(world, "fx/fx_plague_burst", enemy.x, enemy.y);
+          const m = enemy.meters; // a visible thread to the foe that catches it (Mathew 2026-11-19: hard to tell it happened), in the bigger meter's colour
+          arcFx(world, enemy.x, enemy.y, to, (m.toxin?.v ?? 0) >= (m.rupture?.v ?? 0) ? STATUS_ARC.toxin : STATUS_ARC.rupture);
           for (const [kind, m] of Object.entries(enemy.meters)) if (m.v > 0) buildStatus(world, to, kind, m.v * Math.min(1, h.share * f));
         }
         break;
@@ -586,6 +591,7 @@ export function onDashThrough(world, e) {
       const link = world.rushing ? world.rushChain ?? 0 : 0; // links already cut in this chain (item pass I3)
       mythicFx(world, "fx/rush_cut", e.x, e.y, { angle: M.atan2(my, mx), link }); // a big code-drawn X over the small slash sprite; link pitches its sound
       const ramp = 1 + RUSH_RAMP * link; // each link already cut adds RUSH_RAMP
+      if (h.rupture) buildStatus(world, e, "rupture", h.rupture * f); // builds before the cut, so a full meter can pop on it
       const dmg = applyDamage(world, e, stats.damage * h.dmgMult * ramp * f * (e.boss ? DASH_THROUGH_SCALE : 1), { source: "augment", dash: true, element: elementOf(id), bossDashMult: 2.5 });
       if (dmg && (e.hp <= 0 || e.dead)) killedByDash = true;
       if (e.boss && !world.rushBossUsed) { world.rushBossUsed = true; killedByDash = true; } // a boss cut refreshes once per chain (item pass I3; it used to end the chain)
@@ -647,6 +653,7 @@ function drain(o, dt) {
 // zone every `step` units swum (never while dashing: dash trails are their own items). Orbit: barnacles at fixed angles round the diver, each
 // foe hit at most every `gap` s; world.orbiters is their spots for drawing. Steady: p.stillT counts held-still time (world.js autoFire reads it).
 export const AURA_COLOUR = "#FF8A1A", WAKE_COLOUR = "#FF2250", ORBIT_COLOUR = "#C06BFF";
+const STATUS_ARC = { rupture: "#FF5A4A", toxin: "#7CFF4F" }; // Popped Rivets' and Plague Pustule's lines: rupture red, toxin green (green is toxin's)
 export function tickPassives(world, dt) {
   const p = world.player, swimming = p.moving && !(world.dashLeft > 0);
   p.stillT = p.moving || world.dashLeft > 0 ? 0 : (p.stillT ?? 0) + dt;
@@ -755,6 +762,7 @@ export function tickEffects(world, dt) {
       if ((toxin.life -= dt) <= 1e-9) delete e.status.toxin;
     }
     if (exposed && world.t >= exposed.until) delete e.status.exposed;
+    if (e.status.chill && world.t >= e.status.chill.until) delete e.status.chill;
     if (burn) {
       const n = drain(burn, dt);
       if (n > 0) applyDamage(world, e, n, { source: burn.source || "augment", reactionId: burn.reactionId, colour: burn.colour, element: ELEMENTS.PLASMA, tick: true });

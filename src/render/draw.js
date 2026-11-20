@@ -2,7 +2,7 @@
 // 360x640 virtual strip, centred horizontally and anchored to the top, in screen space.
 // The hero is drawn by hero.js (layered suit, or a mint circle without art);
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
-import { ARENA, DRONE_ID, DRONE_BOONS, droneNextBoon, SHIELD_ID, SHIELD_REGROW, FRENZY_COLOUR, RECALL_TIME, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS, bossStrain, BOSS_STRAFE, pactCooldown } from "../world.js";
+import { ARENA, DRONE_ID, DRONE_BOONS, droneNextBoon, SHIELD_ID, SHIELD_REGROW, FRENZY_COLOUR, RECALL_TIME, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS, bossStrain, BOSS_STRAFE, pactCooldown, braced } from "../world.js";
 import { DOORS } from "../doors.js";
 import { lowHeartActive, rageActive, baseStats, getAugment, dashCharges } from "../augments.js";
 import { TENTACLE, AMALGAM, amalgamTune, bloomRect } from "../tentacles.js";
@@ -545,13 +545,10 @@ export function wakeShown(shown, fx) {
 // Movement items (combat.js tickPassives), code-drawn so each reach on screen is the real one. Aura: a heat ring round the diver with
 // rising shimmer; wake: a fading cold streak where it swam.
 function drawPassiveZone(ctx, world, fx) {
-  if (fx.kind === "aura") { // art hook fx/scald_aura: 96 px authored at 2x, scaled so its ring sits on the real radius
-    const as = getSheet("fx/fx_scald_aura") || getSheet("fx/scald_aura");
-    const auraName = getSheet("fx/fx_scald_aura") ? "fx/fx_scald_aura" : "fx/scald_aura";
-    const sprite = as && drawSprite(ctx, auraName, frameAt(as, world.t), fx.x, fx.y, { scale: fx.radius / (as.frameW * SPRITE_K / 2) });
-    ctx.save(); ctx.setLineDash([6, 5]); ctx.lineDashOffset = -world.t * 24;
-    ctx.globalAlpha = 0.14; ctx.fillStyle = fx.colour; circle(ctx, fx.x, fx.y, fx.radius); if (!sprite) ctx.fill();
-    ctx.globalAlpha = 0.7; ctx.strokeStyle = fx.colour; ctx.lineWidth = 2; ctx.stroke();
+  if (fx.kind === "aura") { // a quiet heat ring on the real radius (Mathew 2026-11-19: the animated aura clouded the screen); the burning foes show it working
+    ctx.save(); ctx.setLineDash([6, 6]); ctx.lineDashOffset = -world.t * 18;
+    ctx.globalAlpha = 0.05; ctx.fillStyle = fx.colour; circle(ctx, fx.x, fx.y, fx.radius); ctx.fill();
+    ctx.globalAlpha = 0.45; ctx.strokeStyle = fx.colour; ctx.lineWidth = 1.5; ctx.stroke();
     ctx.restore();
     return;
   }
@@ -594,6 +591,10 @@ function drawPassives(ctx, world) {
   if (p && p.hp > 0 && steadyShot(world) && !(dr && drawSprite(ctx, reticleName, frameAt(dr, world.t), p.x, p.y))) { // the stance is up: a tight white ring that pulses, so stopping reads as arming
     ctx.globalAlpha = 0.6 + 0.3 * Math.sin(world.t * 14); ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 2;
     circle(ctx, p.x, p.y, 16); ctx.stroke();
+  }
+  if (p && p.hp > 0 && world.owned && braced(world)) { // braced (stand-still items): a steel ring, so standing still reads as guarded
+    ctx.save(); ctx.globalAlpha = 0.75; ctx.strokeStyle = PALETTE.flash; ctx.lineWidth = 2.5; ctx.setLineDash([4, 3]);
+    circle(ctx, p.x, p.y, 21); ctx.stroke(); ctx.restore();
   }
   if (p && p.hp > 0 && world.owned?.has("bloodlust-meter")) {
     const shAura = getSheet("fx/fx_bloodlust_aura");

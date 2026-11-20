@@ -6,7 +6,8 @@
 // combat.js (Task 6) should apply the same factor to hook numbers via levelFactor()).
 //
 // kinds: stat {stats} | onHit/onKill/onDash {hooks, optional stats}
-//   | conditional {when:"heartsAtMost"|"hpFull", value?, half?, mods}   (heartsAtMost: ctx.hearts <= value, or <= half of ctx.maxHearts when
+//   | conditional {when:"heartsAtMost"|"hpFull"|"missing", value?, half?, mods}   (missing: mods x missingShare, Desperado Dose)
+//                                                                                          (heartsAtMost: ctx.hearts <= value, or <= half of ctx.maxHearts when
 //       half and that is higher; hpFull: every heart full)
 //   | scaling {per:"kill"|"tier"|"level", mods (per unit), cap (max units)}
 //   | shield (no stats: world.js gives the diver a bubble that absorbs one hit and regrows; Beefcake Gland)
@@ -36,8 +37,12 @@
 // base damage) and a stat card statLevels: [L1, L2, L3]; the level factor still multiplies damage-like numbers on top (hookAt, statsAt).
 // A retired card (retired: true, mergedInto: id) stays readable for history, saves and the archive, but is never offered.
 import { levelStats } from "./progression.js";
+import { pow } from "./dmath.js";
 
 export const TIERS = ["common", "rare", "prismatic", "mythic"];
+// Stand-still items brace you (tuning pass 2026-11-19, Mathew: standing still gets you shot for nothing): after `still` s without moving or
+// dashing, the next hit is blocked, at most once every `cd` s (world.js hurtPlayer). After Brotato's and Risk of Rain 2's stand-still payoffs.
+export const BRACE = Object.freeze({ still: 0.6, cd: 4, ids: Object.freeze(["plant-and-charge", "sentry-spawn", "deadeye-stance"]) });
 export const MAX_HEARTS = 10;
 // Each level must be felt (Mathew 2026-11-18): was 1 / 1.6 / 2.2.
 export const LEVEL_FACTOR = [0, 1, 2, 2.6];
@@ -88,33 +93,36 @@ export const AUGMENTS = [
   hit("needle-nose", "Needle Nose", "common", "NN", "Shots become plasma lasers", { effect: "lance", reach: 200, width: 6, dmgMult: 1.25, targetMult: 0.5,
     levels: [{ reach: 200, width: 6, dmgMult: 1.25, targetMult: 0.5 }, { reach: 260, width: 8, dmgMult: 1.9, targetMult: 0.9 }, { reach: 340, width: 10, dmgMult: 2.6, targetMult: 1.25 }] }), // playtest 2026-11-12 ("really weak"): the lance also sears the dart's own target, after Nuclear Throne's laser pistol // absorbs Skewer Storm. Was pierce 1/2/3 (docs/2026-11-10-beam-items-design.md)
   hit("boing-bullets", "Boing Bullets", "common", "🏀", "Shots bounce off walls once", { effect: "bounce", n: 1, levels: [{ n: 1 }, { n: 3 }, { n: 5 }] }), // absorbs Ricochet Rapture
-  hit("smoldering-spit", "Smoldering Spit", "common", "🔥", "Hits set foes on fire", { effect: "burn", dps: 3, dur: 3, levels: [{ dps: 3, dur: 3 }, { dps: 8, dur: 3.5 }, { dps: 15, dur: 4 }] }), // absorbs Pilot Light: L3 is its base burn
+  hit("smoldering-spit", "Smoldering Spit", "common", "🔥", "Hits set foes on fire", { effect: "burn", dps: 5, dur: 3, levels: [{ dps: 5, dur: 3 }, { dps: 12, dur: 3.5 }, { dps: 22, dur: 4 }] }), // tuning pass 2026-11-19: was 3 / 8 / 15 // absorbs Pilot Light: L3 is its base burn
   // Item pass I1 (docs/2026-11-11-item-pass-design.md §4): the plain on-kill burst (Risk of Rain 2's Gasoline) that also shoves survivors
   // outward (Enter the Gungeon's explosive knockback), so a crowd breaks apart. Numbers raised to a common's worth (it measured 4.6 vs 5.0).
-  kill("pocket-boom", "Pocket Boom", "common", "💣", "Kills burst and shove foes back", { effect: "explode", radius: 50, dmgMult: 0.9, shove: 18,
-    levels: [{ radius: 50, dmgMult: 0.9, shove: 18 }, { radius: 80, dmgMult: 1.8, shove: 26 }, { radius: 120, dmgMult: 3.5, shove: 36 }] }), // absorbs Revenge Pinata, Volcano Burp: L3 is Volcano's base blast
+  kill("pocket-boom", "Pocket Boom", "common", "💣", "Kills burst and shove foes back", { effect: "explode", radius: 60, dmgMult: 1.4, shove: 18,
+    levels: [{ radius: 60, dmgMult: 1.4, shove: 18 }, { radius: 90, dmgMult: 2.6, shove: 26 }, { radius: 130, dmgMult: 4.5, shove: 36 }] }), // absorbs Revenge Pinata, Volcano Burp. Tuning pass 2026-11-19: was 50/80/120, x0.9/1.8/3.5
   { ...dash("skid-marks", "Skid Marks", "common", "🛞", "Dashing leaves a burning streak", { effect: "trail", dps: 22, dur: 2 }), dashCdLevels: DASH_CD_LEVELS }, // dps 15 -> 22 (item pass I2)
-  scale("bloodlust-meter", "Bloodlust Meter", "common", "🩸", "+1% damage per kill", "kill", { damagePct: 0.01 }, 150),
+  scale("bloodlust-meter", "Bloodlust Meter", "common", "🩸", "+0.6% damage per kill", "kill", { damagePct: 0.006 }, 100), // 1% -> 0.6%, cap 150 -> 100 (2026-11-20): in 159 of 187 bot clears, median 164 s with it vs 177 s without
   // Low-heart payoffs are big on purpose (Mathew, 2026-11-01): at 1-2 hearts one heavy hit ends the run.
   // Low-heart payoffs, high risk high reward (Mathew 2026-11-12: "borderline game-breaking"): Desperado from 3 hearts (half your max once
   // that is more), Last Gasp on the last heart only. Slay the Spire's Red Skull (a big payoff at half HP), Isaac's Whore of Babylon.
-  cond("desperado-dose", "Desperado Dose", "common", "💉", "Triple damage, faster fire on low hearts", "heartsAtMost", 3, { damagePct: 2, fireRatePct: 0.6, speedPct: 0.15 }, { half: true }),
+  // Tuning pass 2026-11-19 (Mathew: "at full health it's nothing ... at 1 heart it's quite powerful"): grows with every missing heart, after League
+  // of Legends' Olaf (attack speed per missing health). The share is ((max - hearts) / (max - 1))^1.5: a minor boost one heart down, the full
+  // numbers on your last heart. Was +200% / +60% / +15% at 3 hearts or less.
+  cond("desperado-dose", "Desperado Dose", "common", "💉", "Stronger with every missing heart", "missing", null, { damagePct: 2, fireRatePct: 0.8, speedPct: 0.2 }), // 2026-11-20: 2.5 cleared too fast
 
   // Status buildup (design 2026-11-02 V2, after Elden Ring). Icons are two-letter placeholders until the art lands.
-  hit("rusty-hook", "Rusty Hook", "common", "RH", "Hits build rupture", { effect: "build", status: "rupture", amount: 50 }),
-  hit("toxic-drool", "Toxic Drool", "common", "TD", "Hits build toxin", { effect: "build", status: "toxin", amount: 50 }),
-  passive("scald-aura", "Scald Aura", "common", "SA", "Foes near you catch fire", { effect: "aura", radius: 70, dps: 24, linger: 1 }), // swim close, let them come to you. Buffed 2026-11-09 (Mathew: weak): 46 only reached foes already touching you
+  hit("rusty-hook", "Rusty Hook", "common", "RH", "Hits build rupture", { effect: "build", status: "rupture", amount: 50 }), // 60 in the 2026-11-19 tuning pass, back to 50 on 2026-11-20: it sped up bosses too; the lower grunt meter (status.js gruntFirst) keeps the grunt buff
+  hit("toxic-drool", "Toxic Drool", "common", "TD", "Hits build toxin", { effect: "build", status: "toxin", amount: 50 }), // 60 in the 2026-11-19 tuning pass, back to 50 on 2026-11-20: it sped up bosses too; the lower grunt meter (status.js gruntFirst) keeps the grunt buff
+  passive("scald-aura", "Scald Aura", "common", "SA", "Foes near you catch fire", { effect: "aura", radius: 80, dps: 30, linger: 1 }), // tuning pass 2026-11-19: was 70 / 24 // swim close, let them come to you. Buffed 2026-11-09 (Mathew: weak): 46 only reached foes already touching you
 
   // Defence (2026-11-07 design, ported 2026-11-19): a dodge chance that grows for a while after each hit that lands.
   A("callus-patch", "Callus Patch", "common", "CP", "Shrug off hits; harder to hurt mid-brawl", "dodge", { dodge: 0.1, callus: { per: 0.06, dur: 5 } }),
 
   // ---- rare ----
   hit("prism-splitter", "Prism Splitter", "rare", "🔱", "Hits release two weak shards", { effect: "split", n: 2, dmgMult: 0.4 }),
-  hit("frostbite-fang", "Frostbite Fang", "rare", "🧊", "Hits slow enemies by 35%", { effect: "slow", pct: 0.35, dur: 2 }),
+  hit("frostbite-fang", "Frostbite Fang", "rare", "🧊", "Hits slow foes; slowed foes take more damage", { effect: "slow", pct: 0.35, dur: 2, chill: 0.15 }), // tuning pass 2026-11-19 (Mathew: falls off once foes get fast): chill, after Path of Exile's shatter-and-chill
   hit("chain-gang-grin", "Chain Gang Grin", "rare", "⛓️", "Hits arc to three foes", { effect: "chain", n: 3, dmgMult: 0.6 }),
   hit("pilot-light", "Pilot Light", "rare", "🕯️", "Hits ignite foes for heavy damage", { effect: "burn", dps: 8, dur: 4 }),
   stat("overcharged-spleen", "Overcharged Spleen", "rare", "🧪", "+30% damage, +10% fire rate", { damagePct: 0.3, fireRatePct: 0.1 }),
-  stat("cheetah-glands", "Cheetah Glands", "rare", "🐆", "+20% speed, +10% fire rate", { speedPct: 0.2, fireRatePct: 0.1 }),
+  stat("cheetah-glands", "Cheetah Glands", "rare", "🐆", "+20% speed, +25% fire rate", { speedPct: 0.2, fireRatePct: 0.25 }), // tuning pass 2026-11-19: was +10% fire rate
   // Item pass I2c (Mathew 2026-11-11: "taking damage lets you scale crit... play risky and get a reward"): each heart lost this run adds
   // crit and crit damage for good, up to cap hearts. After Slay the Spire's Rupture (lose HP, gain Strength) and Isaac's Bloody Lust.
   scale("battle-scars", "Battle Scars", "rare", "BS", "+crit and crit damage per heart lost", "hurt", { crit: 0.03, critMult: 0.1 }, 10),
@@ -144,7 +152,7 @@ export const AUGMENTS = [
   { ...stat("bubble-bladder", "Bubble Bladder", "rare", "BL", "Hold extra dashes", { dashCdPct: 0 }),
     statLevels: [{ dashCdPct: 0 }, { dashCdPct: 0 }, { dashCdPct: 0.5 }], charges: [2, 3, 3] },
   scale("veterans-itch", "Veteran's Itch", "rare", "🎖️", "+10% damage per tier survived", "tier", { damagePct: 0.1 }, 6),
-  cond("glass-cannon-heart", "Glass Cannon Heart", "rare", "🔮", "+25% damage at full health", "hpFull", 1, { damagePct: 0.25 }),
+  cond("glass-cannon-heart", "Glass Cannon Heart", "rare", "🔮", "+40% damage, +15% fire rate at full health", "hpFull", 1, { damagePct: 0.4, fireRatePct: 0.15 }), // tuning pass 2026-11-19: was +25% damage
 
   // Item pass I2: rupture by level, and the dash also cuts each foe it passes for cut x damage (it measured 4.30, about no item).
   { ...dash("barnacle-boots", "Barnacle Boots", "rare", "BB", "Dashing through foes cuts and builds rupture", { effect: "dashRupture", amount: 60, cut: 1.5,
@@ -158,17 +166,18 @@ export const AUGMENTS = [
       { radius: 56, dps: 95, dur: 3.8, rupture: 210, toxin: 210 },
     ],
   }),
-  passive("barnacle-orbit", "Barnacle Orbit", "rare", "BO", "Barnacles circle you, build rupture", { effect: "orbit", n: 3, r: 56, spin: 3.4, dmgMult: 1.4, gap: 0.3, rupture: 25 }), // weave through packs. Buffed 2026-11-09 (Mathew: weak): was 2 small barnacles, x1, every 0.45 s
+  passive("barnacle-orbit", "Barnacle Orbit", "rare", "BO", "Barnacles circle you, build rupture", { effect: "orbit", n: 4, r: 62, spin: 3.4, dmgMult: 2.2, gap: 0.3, rupture: 25 }), // tuning pass 2026-11-19: was 3 / 56 / x1.4 // weave through packs. Buffed 2026-11-09 (Mathew: weak): was 2 small barnacles, x1, every 0.45 s
   { ...onStatus("popped-rivets", "Popped Rivets", "rare", "PR", "Ruptures fling rivets into nearby foes", { effect: "spray", radius: 60, amount: 40 }), requires: ["rusty-hook"] },
 
   // Defence, stand-still and ally items (docs/2026-11-07-defense-utility-items-design.md rounds 1-5, ported 2026-11-19; world.js tickStill,
   // tickDrones, stepAllies). Thick Hide: +1 heart, and +1 more every 2 floors survived (up to 3 more).
   { ...scale("thick-hide", "Thick Hide", "rare", "TH", "+1 heart, +1 more every 2 floors survived", "tier", { maxHp: 1 }, 3), every: 2, stats: { maxHp: 1 } },
   A("slick-mucus", "Slick Mucus", "rare", "SM", "Dodge hits, and dart away after each", "dodge", { dodge: 0.12, slick: { speed: 0.5, dur: 0.5 } }),
-  A("heavy-heart", "Heavy Heart", "rare", "HH", "+5% damage per max heart", "perHeart", { mods: { damagePct: 0.05 } }),
-  A("retaliation-gland", "Retaliation Gland", "rare", "RG", "Losing a heart blasts foes back", "onHurt", { hooks: [{ hook: "onHurt", effect: "retaliate", radius: 90, dmgMult: 3, push: 40 }] }),
-  A("plant-and-charge", "Plant and Charge", "rare", "PC", "Stand still to charge up your damage", "plant", { mods: { damagePct: 1 }, time: 1.5, decay: 0.3 }),
-  A("sentry-spawn", "Sentry Spawn", "rare", "SS", "Stand still to grow a turret", "sentry", { sentry: { still: 1, n: 2, life: 12, dmgMult: 0.8, range: 220, gap: 40 } }),
+  A("heavy-heart", "Heavy Heart", "rare", "HH", "+8% damage per max heart", "perHeart", { mods: { damagePct: 0.08 } }), // tuning pass 2026-11-19: was +5%
+  A("retaliation-gland", "Retaliation Gland", "rare", "RG", "Losing a heart blasts foes and enrages you", "onHurt", { hooks: [{ hook: "onHurt", effect: "retaliate", radius: 130, dmgMult: 5, push: 90 }],
+    boost: { dur: 3, mods: { damagePct: 0.3, fireRatePct: 0.3 } } }), // tuning pass 2026-11-19 (boost 0.4 -> 0.3 on 2026-11-20: clears too fast) (Mathew: push everything back, a solid boost): was 90 / x3 / 40, no boost
+  A("plant-and-charge", "Plant and Charge", "rare", "PC", "Stand still to charge up your damage", "plant", { mods: { damagePct: 1.5, fireRatePct: 0.5 }, time: 0.6, decay: 0.3 }), // tuning pass 2026-11-19: was +100% damage over 1.5 s
+  A("sentry-spawn", "Sentry Spawn", "rare", "SS", "Stand still to grow a turret", "sentry", { sentry: { still: 0.6, n: 2, life: 15, dmgMult: 1.3, range: 220, gap: 40 } }), // tuning pass 2026-11-19: was 1 s, 12 s, x0.8
   kill("possession-spores", "Possession Spores", "rare", "PS", "Kills may rise as ghost allies", { effect: "spores", chance: 0.25, dur: 6, cap: 4, dmgMult: 0.5 }),
   A("drone-dock", "Drone Dock", "rare", "DD", "A drone that shoots and blocks shots", "drones", { drone: { dmgMult: 0.6, down: 3 } }),
 
@@ -189,11 +198,11 @@ export const AUGMENTS = [
   { ...dash("rewind-rift", "Rewind Rift", "prismatic", "RR", "Dash again to rewind along your path", { effect: "rift", window: 4, dmgMult: 8 }), dashCdLevels: DASH_CD_LEVELS }, // window 3 -> 4 (item pass I2)
 
   // Stop to aim: standing still for `still` s turns every dart into a heavy round (Brotato/VS stand-still builds; Hunt: Showdown's steady aim).
-  passive("deadeye-stance", "Deadeye Stance", "prismatic", "DS", "Stand still for heavy shots and a beam", { effect: "steady", still: 0.4, dmgMult: 2.2, beam: 0.8, reach: 360, width: 10 }), // was pierce 3 (docs/2026-11-10-beam-items-design.md)
-  { ...onStatus("meltdown-core", "Meltdown Core", "prismatic", "MC", "Status triggers leave foes exposed", { effect: "expose", mult: 0.3, dur: 3 }), requires: ["rusty-hook", "toxic-drool"] },
+  passive("deadeye-stance", "Deadeye Stance", "prismatic", "DS", "Stand still for heavy shots and a beam", { effect: "steady", still: 0.25, dmgMult: 3, beam: 1.2, reach: 360, width: 10 }), // tuning pass 2026-11-19: was 0.4 s, x2.2, beam 0.8 // was pierce 3 (docs/2026-11-10-beam-items-design.md)
+  { ...onStatus("meltdown-core", "Meltdown Core", "prismatic", "MC", "Status triggers leave foes exposed", { effect: "expose", mult: 0.6, dur: 4 }), requires: ["rusty-hook", "toxic-drool"] },
 
   // Slay the Spire's Body Slam: the dash rams each foe it passes for perHeart x damage per max heart (2026-11-07 design, ported 2026-11-19).
-  { ...dash("body-slam", "Body Slam", "prismatic", "SL", "Dashes ram foes for more per max heart", { effect: "bodySlam", perHeart: 0.6 }), dashCdLevels: DASH_CD_LEVELS },
+  { ...dash("body-slam", "Body Slam", "prismatic", "SL", "Dashes ram foes for more per max heart", { effect: "bodySlam", perHeart: 0.5 }), dashCdLevels: DASH_CD_LEVELS },
 
   // ---- mythic ----
   hit("echo-of-violence", "Echo of Violence", "mythic", "🔁", "Every hit lands again at 200%", { effect: "doubleHit", dmgMult: 2 }),
@@ -210,12 +219,12 @@ export const AUGMENTS = [
   // Item pass I3 (Mathew 2026-11-11: "still quite weak... make the dash pop"): the chain runs 4/6/8 links by level (was 5 at every level),
   // the snap reaches 130 (was 90), the cut keeps the level factor's 3/4.8/6.6 (x4/6/8 let the all-mythic god build outlast endless),
   // and each link already in the chain adds RUSH_RAMP to the cut (Katana Zero's momentum: the run of kills is the payoff).
-  { ...dash("bloodrush", "Bloodrush", "mythic", "BR", "Dash kills refresh your dash", { effect: "bloodrush", dmgMult: 6, chain: 6, snap: 170,
-    levels: [{ dmgMult: 6, chain: 6 }, { dmgMult: 10, chain: 9 }, { dmgMult: 15, chain: 12 }] }), dashCdLevels: DASH_CD_LEVELS },
+  { ...dash("bloodrush", "Bloodrush", "mythic", "BR", "Dash kills refresh your dash", { effect: "bloodrush", dmgMult: 6, chain: 6, snap: 170, rupture: 50,
+    levels: [{ dmgMult: 6, chain: 6, rupture: 50 }, { dmgMult: 10, chain: 9, rupture: 80 }, { dmgMult: 15, chain: 12, rupture: 120 }] }), dashCdLevels: DASH_CD_LEVELS }, // rupture: Mathew 2026-11-20, "it should apply rupture as well"
   // Isaac's Leo and Magic Mushroom (2026-11-07, ported 2026-11-19): "you're becoming the boss". Bigger (the cost), no hit costs more than
   // 1 heart, and grunts touching you take dps x your damage a second and are shoved. The cap and shove lapse in hard endless and against a
   // fully enraged boss (world.js colossusHolds).
-  A("colossus-gland", "Colossus Gland", "mythic", "CG", "Grow huge; hits cost at most 1 heart", "colossus", { stats: { maxHp: 1 }, colossus: { scale: 1.35, dps: 2, push: 60 } }),
+  A("colossus-gland", "Colossus Gland", "mythic", "CG", "Grow huge; hits cost at most 1 heart", "colossus", { stats: { maxHp: 2 }, colossus: { scale: 1.35, dps: 3, push: 60 } }), // tuning pass 2026-11-19: was +1 heart, x2
   // Fight For Your Life (Borderlands; Mathew 2026-11-07): a save card. world.js turns a killing blow into frenzy.dur s at 1 heart, unhurt,
   // with frenzy.mods and +1 heart every frenzy.regenEvery s. regenEvery 1 -> 2 (item pass I2b): it refilled the whole bar and measured
   // 8.14 mean tier, far above every other card (next 6.6). The save recharges frenzy.cooldown[level - 1] s after it fires (Mathew 2026-11-09;
@@ -259,9 +268,18 @@ const round = (x) => Math.round(x * 1e9) / 1e9;
 export const rageActive = (owned, hurtAgo) => [...owned.keys()].some((id) => { const a = BY_ID.get(id); return a?.kind === "rage" && hurtAgo < a.dur; });
 // A heartsAtMost card's threshold: its value, or half the diver's max hearts (rounded down) for a half card when that is higher.
 export const lowHeartLimit = (a, maxHearts = 5) => (a.half ? Math.max(a.value, Math.floor(maxHearts / 2)) : a.value);
-// True while an owned low-heart item (heartsAtMost: Desperado Dose, Last Gasp Glory) is active: the fury aura's signal.
+// A missing-heart card's share (Desperado Dose): 0 at full hearts, 1 on the last heart, ((max - hearts) / (max - 1))^1.5 between.
+export const missingShare = (hearts, maxHearts = 5) => {
+  if (!Number.isFinite(hearts) || maxHearts <= 1) return 0;
+  return pow(Math.min(1, Math.max(0, (maxHearts - hearts) / (maxHearts - 1))), 1.5);
+};
+// True while an owned low-heart item is active (Last Gasp Glory at its threshold, Desperado Dose at half its share or more): the fury aura's signal.
 export const lowHeartActive = (owned, hearts, maxHearts = 5) =>
-  [...owned.keys()].some((id) => { const a = BY_ID.get(id); return a?.kind === "conditional" && a.when === "heartsAtMost" && hearts <= lowHeartLimit(a, maxHearts); });
+  [...owned.keys()].some((id) => {
+    const a = BY_ID.get(id);
+    if (a?.kind !== "conditional") return false;
+    return a.when === "missing" ? missingShare(hearts, maxHearts) >= 0.5 : a.when === "heartsAtMost" && hearts <= lowHeartLimit(a, maxHearts);
+  });
 
 export function buildStats(owned, playerLevel, ctx = {}) {
   const sum = Object.fromEntries(KEYS.map((k) => [k, 0]));
@@ -276,8 +294,10 @@ export function buildStats(owned, playerLevel, ctx = {}) {
     add(statsAt(a, lvl), f);
     if (a.tier === "mythic") sum.damagePct += MYTHIC_SURGE * units.tier * f;
     if (a.dashCdLevels) sum.dashCdPct += a.dashCdLevels[lvlIndex(lvl)];
+    if (a.boost && ctx.hurtAgo < a.boost.dur) add(a.boost.mods, f); // Retaliation Gland: enraged for a while after the blast
     if (a.kind === "conditional") {
-      if (a.when === "heartsAtMost" ? hearts <= lowHeartLimit(a, ctx.maxHearts) : hpFrac >= 1) add(a.mods, f);
+      if (a.when === "missing") add(a.mods, f * missingShare(hearts, ctx.maxHearts));
+      else if (a.when === "heartsAtMost" ? hearts <= lowHeartLimit(a, ctx.maxHearts) : hpFrac >= 1) add(a.mods, f);
     } else if (a.kind === "scaling") {
       add(a.mods, f * Math.min(Math.floor(units[a.per] / (a.every || 1)), a.cap));
     } else if (a.kind === "plant" && ctx.plant > 0) { // Plant and Charge: up to mods x factor as the charge fills

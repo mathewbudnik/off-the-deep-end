@@ -8,6 +8,7 @@ export const STATUS = {
   rise: 1.5,       // threshold growth per trigger
   decay: 12,       // meter drained per second on a grunt
   bossResist: 2,   // a boss's first threshold, x BASE_THRESHOLD
+  gruntFirst: 0.75, // a grunt's first threshold, x BASE_THRESHOLD (tuning pass 2026-11-19, Mathew: status items felt weak on common foes; was 1; 0.6 cleared too fast)
   rupture: { pct: 0.35, bossPct: 0.05 },   // a trigger takes this share of max hp (a boss: of the current layer's)
   // A trigger poisons for dur s at dmgMult x the diver's damage per second, and puffs `amount` toxin buildup onto foes
   // within `radius` (contagion: toxin is the crowd status, rupture the single-target burst). A puffed trigger never puffs.
@@ -16,9 +17,20 @@ export const STATUS = {
 };
 export const STATUS_KINDS = ["rupture", "toxin"];
 
+// A rupture trigger's share of max hp. Endless (2026-11-20): from RUPTURE_FADE[0] s a grunt's share fades to the boss share by RUPTURE_FADE[1] s.
+// Endless health doubles every 45 s, but a share of max hp ignores health, so a status build never died: a firstCard bot sat at 9/9 hearts on endless
+// tier 216. This follows Colossus's heart cap, which also lapses in hard endless. Pure: the caller passes world.endless ? world.endlessT : 0.
+export const RUPTURE_FADE = [180, 900];
+export function rupturePct(boss, endlessT = 0) {
+  const { pct, bossPct } = STATUS.rupture;
+  if (boss) return bossPct;
+  const k = Math.min(1, Math.max(0, (endlessT - RUPTURE_FADE[0]) / (RUPTURE_FADE[1] - RUPTURE_FADE[0])));
+  return k >= 1 ? bossPct : pct + (bossPct - pct) * k;
+}
+
 const meter = (e, kind) => {
   e.meters ??= {};
-  return (e.meters[kind] ??= { v: 0, need: BASE_THRESHOLD * (e.boss ? STATUS.bossResist : 1) });
+  return (e.meters[kind] ??= { v: 0, need: BASE_THRESHOLD * (e.boss ? STATUS.bossResist : STATUS.gruntFirst) });
 };
 
 // Adds buildup; returns true on the hit that fills the meter (which then empties and raises its threshold).

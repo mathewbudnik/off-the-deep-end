@@ -1,4 +1,4 @@
-import { getAugment, levelFactor, baseStats, buildStats, hookAt, statsAt, factorFor, MYTHIC_SURGE } from "../augments.js";
+import { getAugment, levelFactor, baseStats, buildStats, hookAt, statsAt, factorFor, MYTHIC_SURGE, BRACE } from "../augments.js";
 import { WEAPONS, WEAPON_NAMES, lanceShape } from "../shots.js";
 import { healGap, CHAIN_RANGE, TRAIL_RADIUS, SPREAD_RANGE, AOE_HOOK, CHAIN_PROC, BLACK_HOLE_CAP, LAYER_CURVE, ELEMENT_STATUS, RUSH_WINDOW, RUSH_RAMP, QUAKE_PASS, GILD_SHARD_RANGE } from "../combat.js";
 import { SHIELD_REGROW, RECALL_TIME, RIFT_REACH, GUNBOT_RANGE } from "../world.js";
@@ -301,7 +301,7 @@ const HOOK_FORMAT = {
   bounce: (h) => ["Shots bounce ", num(at(h, "n"), plural("time", "times")), ...power],
   split: (h) => ["Hits release ", num(() => h.n, plural("shard", "shards")), " for ", pctOf((f) => h.dmgMult * f), " damage"],
   burn: (h) => ["Hits burn foes for ", pctOf((f, lvl) => at(h, "dps")(lvl) * f / BASE_DAMAGE), ` of your damage per second over ${h.dur}s`],
-  slow: (h) => ["Hits slow foes by ", pctOf((f) => Math.min(0.9, h.pct * f))],
+  slow: (h) => ["Hits slow foes by ", pctOf((f) => Math.min(0.9, h.pct * f)), ...(h.chill ? ["; slowed foes take ", pctOf((f) => h.chill * f), " more damage"] : [])],
   doubleHit: (h) => ["Every hit lands again for ", pctOf((f) => h.dmgMult * f), " damage"],
   explode: (h) => ["Kills blast ", num((lvl) => Math.round(at(h, "radius")(lvl) * AOE_HOOK), " wide"), " for ", pctOf((f, lvl) => at(h, "dmgMult")(lvl) * f), " damage",
     ...(h.shove ? [" and shove foes ", num(at(h, "shove"), " back")] : [])],
@@ -317,7 +317,7 @@ const HOOK_FORMAT = {
   spores: (h) => [`${Math.round(h.chance * 100)}% of kills rise as a ghost ally that shoots for `, pctOf((f) => h.dmgMult * f), ` damage for ${h.dur}s`],
   bodySlam: (h) => ["Dashing rams every foe you pass for ", pctOf((f) => h.perHeart * f), " of your damage per max heart"],
   retaliate: (h) => ["Losing a heart blasts foes around you for ", pctOf((f) => h.dmgMult * f), " damage and shoves them back"],
-  bloodrush: (h) => ["Dashing cuts foes for ", pctOf((f, lvl) => at(h, "dmgMult")(lvl) * f), " damage; a dash kill refreshes your dash, ", num(at(h, "chain"), " in a row")],
+  bloodrush: (h) => ["Dashing cuts foes for ", pctOf((f, lvl) => at(h, "dmgMult")(lvl) * f), " damage and builds ", num((lvl) => Math.round(at(h, "rupture")(lvl) * FACTOR(lvl)), " rupture"), "; a dash kill refreshes your dash, ", num(at(h, "chain"), " in a row")],
   trail: (h) => ["Dashing leaves a burning streak for ", pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
   dashRupture: (h) => ["Dashing through foes cuts each for ", pctOf((f, lvl) => at(h, "cut")(lvl) * f), " damage and builds ", num((lvl) => Math.round(at(h, "amount")(lvl) * FACTOR(lvl)), " rupture")],
   build: (h) => ["Hits build ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), ` ${h.status}`)], // what a full meter does: statLines
@@ -327,8 +327,9 @@ const HOOK_FORMAT = {
   aura: (h) => ["Foes near you take ", pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
   wake: (h) => ["Swim path leaves a hazard trail building ", num((lvl) => Math.round(at(h, "rupture")(lvl) * FACTOR(lvl)), " rupture/s"), " and ", num((lvl) => Math.round(at(h, "toxin")(lvl) * FACTOR(lvl)), " toxin/s"), ", plus ", pctOf((f, lvl) => at(h, "dps")(lvl) * f / BASE_DAMAGE), " damage/s"],
   orbit: (h) => [`${h.n} barnacles circle you, hitting for `, pctOf((f) => h.dmgMult * f), " damage"],
-  steady: (h) => [`Stand still ${h.still}s: `, pctOf((f) => h.dmgMult * f), " dart damage, and a beam hits all foes on it for ", pctOf((f) => h.beam * f), " of gun DPS"],
+  steady: (h) => [`Stand still ${h.still}s: `, pctOf((f) => h.dmgMult * f), " dart damage, and a beam hits all foes on it for ", pctOf((f) => h.beam * f), " of gun DPS", BRACE_LINE],
 };
+const BRACE_LINE = `. Standing still ${BRACE.still}s braces you: the next hit is blocked (every ${BRACE.cd}s)`;
 const PER_UNIT = { kill: ["kill", "kills"], tier: ["tier survived", "tiers"], level: ["level", "levels"], hurt: ["heart lost", "hearts"] };
 
 // The card being formatted: a merged card (R1) states its numbers per level, so its tokens skip the level factor.
@@ -338,6 +339,7 @@ function tokens(a) {
   if (a.charges) return ["Hold ", num((lvl) => a.charges[lvl - 1], plural("dash", "dashes")), // Bubble Bladder (dash split, 2026-11-12)
     { v: (lvl) => round1(statsAt(a, lvl).dashCdPct * 100), unit: "% dash cooldown", prefix: ", -", hideAt: 0 }];
   if (a.kind === "stat") return statTokens(a.stats, a);
+  if (a.kind === "conditional" && a.when === "missing") return ["Up to ", ...statTokens(a.mods), " on your last heart, growing with every heart you're missing (none at full health)"];
   if (a.kind === "conditional") {
     const when = a.when === "hpFull" ? " at full health" : a.value === 1 ? " on your last heart" : a.half ? ` at ${a.value} hearts or less (half your max, if more)` : ` at ${a.value} hearts or less`;
     return [...statTokens(a.mods), when];
@@ -359,15 +361,16 @@ function tokens(a) {
   if (a.kind === "dodge") return [pctOf((f) => a.dodge * f), " chance to shrug off a hit",
     ...(a.callus ? [", +", pctOf((f) => a.callus.per * f), ` more for ${a.callus.dur}s after each hit you take`] : []),
     ...(a.slick ? [`, then a ${a.slick.dur}s burst of +${Math.round(a.slick.speed * 100)}% speed`] : [])];
-  if (a.kind === "plant") return ["Stand still to charge up to +", pctOf((f) => a.mods.damagePct * f), ` damage over ${a.time}s; moving drains it`];
-  if (a.kind === "sentry") return [`Stand still ${a.sentry.still}s to grow a turret (up to ${a.sentry.n}) that shoots for `, pctOf((f) => a.sentry.dmgMult * f), ` damage for ${a.sentry.life}s`];
+  if (a.kind === "plant") return ["Stand still to charge up to ", ...statTokens(a.mods), ` over ${a.time}s; moving drains it`, BRACE_LINE];
+  if (a.kind === "sentry") return [`Stand still ${a.sentry.still}s to grow a turret (up to ${a.sentry.n}) that shoots for `, pctOf((f) => a.sentry.dmgMult * f), ` damage for ${a.sentry.life}s`, BRACE_LINE];
   if (a.kind === "perHeart") return [...statTokens(a.mods), " per max heart"];
   if (a.kind === "drones") return [num((lvl) => lvl, plural("drone circles", "drones circle")), " you, shooting for ", num(() => Math.round(a.drone.dmgMult * 100), "% damage"),
     `; an enemy shot that hits one is destroyed and downs it for ${a.drone.down}s`];
   if (a.kind === "colossus") return ["Grow huge: no hit costs more than 1 heart; grunts touching you take ", pctOf((f) => a.colossus.dps * f), " of your damage a second, ", ...statTokens(a.stats)];
   const hooks = [...a.hooks.flatMap((h, i) => [i ? ", " : "", ...HOOK_FORMAT[h.effect](h)]),
     ...(a.dashCdLevels ? [{ v: (lvl) => round1(a.dashCdLevels[lvl - 1] * 100), unit: "% dash cooldown", prefix: ", -", hideAt: 0 }] : [])]; // item pass I2
-  return a.stats ? [...hooks, ", ", ...statTokens(a.stats)] : hooks;
+  const boost = a.boost ? [", then ", ...statTokens(a.boost.mods), ` for ${a.boost.dur}s`] : []; // Retaliation Gland
+  return a.stats ? [...hooks, ...boost, ", ", ...statTokens(a.stats)] : [...hooks, ...boost];
 }
 
 // The item's rule at level `lvl`; with `next`, each number that changes reads "a→b".
@@ -417,7 +420,7 @@ const HOOK_STATS = {
     ...(h.status === "rupture"
       ? [`Full meter: ${STATUS.rupture.pct * 100}% of max health`, `On a boss: ${STATUS.rupture.bossPct * 100}% of its current layer`]
       : [`Full meter: poison ${STATUS.toxin.dur}s at ${STATUS.toxin.dmgMult * 100}% damage/s`, `Then puffs ${STATUS.toxin.puff.amount} toxin on foes close by`]),
-    `Meter ${BASE_THRESHOLD}, +${Math.round((STATUS.rise - 1) * 100)}% per trigger`, `Boss meter ${BASE_THRESHOLD * STATUS.bossResist}, never drains`, `Grunt meters drain ${STATUS.decay}/s`],
+    `Meter ${BASE_THRESHOLD * STATUS.gruntFirst}, +${Math.round((STATUS.rise - 1) * 100)}% per trigger`, `Boss meter ${BASE_THRESHOLD * STATUS.bossResist}, never drains`, `Grunt meters drain ${STATUS.decay}/s`],
   spread: () => [`Reach ${SPREAD_RANGE}`, "Counts every kill"],
   spray: (h) => [`Radius ${h.radius}`, "One splash per rupture"],
   expose: (h) => [`Lasts ${h.dur}s`, "Every source of damage"],

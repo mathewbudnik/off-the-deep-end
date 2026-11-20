@@ -225,6 +225,8 @@ Today the only choice is the 3-card reel. Roguelike players expect a risk-or-rew
 
 **Floor-end visit (2026-11-19), provisional** (`docs/2026-11-19-floor-end-visit-design.md`): playtest "too many choice screens between floors". A floor's banked pods and its reel open as rolls of one dispenser visit (Brotato's queued level-ups): one push-in, one pull-back, a "ROLL 2 OF 4" plate. UI only; the doors stay their own screen.
 
+**Item tuning pass and readable numbers (2026-11-19), provisional** (`docs/2026-11-19-item-tuning-and-readable-numbers.md`): Mathew's item-by-item playtest notes. Weak items were buffed and stand-still items now brace you. Toxin and rupture fill faster on grunts. Desperado scales with every missing heart. Cards turn "% damage" into the damage you'd deal now, lead with a before → after line, and the dispenser shows the diver's own numbers.
+
 **3.2 Contaminated doses.** Once or twice a run, a reel slot holds a contaminated dose: a strong effect with a real cost, such as a mythic-tier effect for one max heart, or a level-3 card that locks your dash for a floor (Isaac's devil deals, Hades' Chaos boons). Always shown with real numbers.
 
 **3.2 built (2026-11-16), provisional, waiting on a phone playtest** (`docs/2026-11-16-contaminated-doses-design.md`):

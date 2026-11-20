@@ -9,6 +9,7 @@ import { createDoseMemory, noteTaken, doseLine, doseBand, stationHealth, decayLi
 import { BOOP_LINES, BOOP_NOTE, VEY_STICKIES, SMALL_PRINT } from "./dose-lines.js";
 import { TIERS, getAugment, iconCode } from "../augments.js";
 import { cardLine, effectLine, statLines, AUGMENT_COPY } from "./augment-copy.js";
+import { realDamage, diverLine } from "./readable.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENT_GLYPHS } from "../elements.js";
 import { ELEMENT_COLOUR } from "../render/palette.js";
 import { getSheet } from "../render/assets.js";
@@ -60,6 +61,10 @@ export function showDispensary(root, opts, onPick) {
   const { kind = "reel", depth = 1, rng = Math.random, audio = null, audioCtx = null, buzz = () => {}, reducedMotion = false, views = 0 } = opts;
   const owned = opts.owned ?? new Map();
   const showLayers = opts.layers ?? true;
+  // Readable numbers (ui/readable.js): with the diver's live stats, damage reads as real damage and a card leads with its before → after.
+  const diver = opts.diver ?? null;
+  const real = (text) => realDamage(text, diver?.stats);
+  const deltaOf = (o, haveLvl) => diver?.delta?.(o.id, Math.min(3, haveLvl + (o.gain ?? 1))) ?? [];
   const reduceFx = opts.reduceFx || reducedMotion;
   const mem = opts.memory ?? createDoseMemory();
   const pod = kind === "pod", pace = dispensePace({ kind, depth }), P = PACES[pace];
@@ -553,6 +558,7 @@ export function showDispensary(root, opts, onPick) {
     if (!hasFront) drawArm();
     drawFrontText(now, t);
     drawRolls(now);
+    drawDiver();
 
     // 1. Controls on background cabinet wall (HANDLE and GLOVE render BEHIND foreground pedestals):
     drawThumbZone(now);
@@ -1379,7 +1385,7 @@ export function showDispensary(root, opts, onPick) {
         const isOwned = l <= haveLvl;
         const pfx = isCurrentTarget ? "▶ Lv" + l + ": " : isOwned ? "✓ Lv" + l + ": " : "  Lv" + l + ": ";
         g.font = FONT(7); const indent = g.measureText(pfx).width;
-        const lines = fitLines(effectLine(o.id, l), dw - 14 - indent, 7, 2);
+        const lines = fitLines(real(effectLine(o.id, l)), dw - 14 - indent, 7, 2);
         const rowH = lines.length * TIER_LH + 2;
         if (isCurrentTarget) {
           alpha(0.25, () => R(dx + 5, ly - 7, dw - 10, rowH, col));
@@ -1392,10 +1398,10 @@ export function showDispensary(root, opts, onPick) {
       }
 
       // 5. Combat Stats (y = dy + 91..104)
-      const stats = statLines(o.id, Math.min(3, haveLvl + 1), { layers: showLayers, gun: opts.gun, owned });
+      const pv = deltaOf(o, haveLvl), stats = [...(pv.length ? [pv.join(" · ")] : []), ...statLines(o.id, Math.min(3, haveLvl + 1), { layers: showLayers, gun: opts.gun, owned })];
       if (stats.length > 0) {
         R(dx + 5, dy + 91, dw - 10, 1, STEEL);
-        const s1 = stats[0] ? "• " + stats[0] : "";
+        const s1 = stats[0] ? (pv.length ? "" : "• ") + stats[0] : "";
         const s2 = stats[1] ? "• " + stats[1] : "";
         if (s1) { const [f] = fitLines(s1, dw - 12, 7, 1); T(f.text, dx + 6, dy + 98, f.px, FROST, "left"); }
         if (s2) { const [f] = fitLines(s2, dw - 50, 7, 1); T(f.text, dx + 6, dy + 105, f.px, CREAM_SH, "left"); } // stops short of the TAKE button
@@ -1458,13 +1464,13 @@ export function showDispensary(root, opts, onPick) {
       R(mx + 8, ty, mw - 16, 1, isCurrentTarget ? col : STEEL);
       const tag = isCurrentTarget ? " [OFFERED UPGRADE]" : isOwned ? " [ACTIVE]" : "";
       T((isCurrentTarget ? "▶ " : isOwned ? "✓ " : "  ") + `TIER ${l}${tag}`, mx + 12, ty + 9, 7.5, isCurrentTarget ? BRASS_HI : isOwned ? MINT : CREAM_SH, "left");
-      fitLines(effectLine(o.id, l), mw - 24, 7, 2).forEach((line, idx) => {
+      fitLines(real(effectLine(o.id, l)), mw - 24, 7, 2).forEach((line, idx) => {
         T(line.text, mx + 12, ty + 17 + idx * 8, line.px, CREAM, "left");
       });
     }
 
     // Combat Stats
-    const stats = statLines(o.id, Math.min(3, haveLvl + 1), { layers: showLayers, gun: opts.gun, owned });
+    const pv = deltaOf(o, haveLvl), stats = [...(pv.length ? [pv.join(" · ")] : []), ...statLines(o.id, Math.min(3, haveLvl + 1), { layers: showLayers, gun: opts.gun, owned })];
     R(mx + 8, my + 160, mw - 16, 1, STEEL);
     T("COMBAT MECHANICS & STATS:", mx + 12, my + 169, 7.5, FROST, "left");
     stats.slice(0, 3).forEach((s, idx) => {
@@ -1503,7 +1509,7 @@ export function showDispensary(root, opts, onPick) {
     const badgeW = 28, badgeX = rx + rw - badgeW - 3;
     g.strokeStyle = col; g.lineWidth = 1; g.strokeRect(badgeX + 0.5, 287.5, badgeW, 9); T(`BSL-${CLASS_OF[o.tier]}`, badgeX + badgeW / 2, 295, 8, INK);
     const haveLvl = owned.get(o.id) || 0;
-    fitLines(cardLine(o.id, haveLvl, Math.min(3, haveLvl + (o.gain ?? 1))), rw - 10, 8, 2).forEach((l, k) => T(l.text, rx + 4, 303 + k * 7, l.px, CREAM_DK, "left"));
+    fitLines(real(cardLine(o.id, haveLvl, Math.min(3, haveLvl + (o.gain ?? 1)))), rw - 10, 8, 2).forEach((l, k) => T(l.text, rx + 4, 303 + k * 7, l.px, CREAM_DK, "left"));
     RR(rx + 4, 316, Math.min(80, rw - 50), 9, 2, PINK); T(SMALL_PRINT, rx + 4 + Math.min(80, rw - 50) / 2, 323, 7, INK);
     // Explicit TAKE action pill button
     RR(rx + rw - 34, 316, 31, 9, 2, BRASS);
@@ -1514,6 +1520,17 @@ export function showDispensary(root, opts, onPick) {
 
   // The floor end's rolls (ui/rolls.js): a plate over the pipes, "ROLL 2 OF 4", one capsule per roll, the opened ones dark and this one
   // pulsing. Pods are pod green; the reel that ends the visit is brass. Only when the visit has more than one roll.
+  // The diver's own numbers (readable numbers, Mathew 2026-11-19): a slim plate at the top, under the roll counter, to read each card against.
+  function drawDiver() {
+    const line = diverLine(diver?.stats);
+    if (!line) return;
+    const y = opts.rolls?.of > 1 ? 24 : 4;
+    g.font = FONT(7); const w = Math.min(ART_W - 8, g.measureText(line).width + 12), x = Math.round((ART_W - w) / 2);
+    RR(x - 1, y - 1, w + 2, 13, 3, INK); RR(x, y, w, 11, 3, PANEL); R(x + 2, y + 1, w - 4, 1, STEEL_HI);
+    const [f] = fitLines(line, w - 8, 7, 1);
+    T(f.text, ART_W / 2, y + 8.5, f.px, CREAM, "center");
+  }
+
   function drawRolls(now) {
     const st = opts.rolls;
     if (!st || st.of <= 1) return;

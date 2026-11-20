@@ -31,7 +31,7 @@ test("the numbers are the ones combat uses", () => {
   assert.match(text("fountain-fangs"), new RegExp(`${KILL_HEAL_GAP}s`));
   assert.match(statLines("fountain-fangs", 2).join(" | "), new RegExp(`once per ${Math.round(healGap(2) * 10) / 10}s`), "the cooldown on the card is the level's own (playtest 2026-11-03)");
   assert.ok(healGap(2) < healGap(1) && healGap(3) < healGap(2));
-  assert.match(text("rusty-hook"), new RegExp(`Meter ${BASE_THRESHOLD}, \\+${Math.round((STATUS.rise - 1) * 100)}% per trigger`));
+  assert.match(text("rusty-hook"), new RegExp(`Meter ${BASE_THRESHOLD * STATUS.gruntFirst}, \\+${Math.round((STATUS.rise - 1) * 100)}% per trigger`));
   assert.match(text("rusty-hook"), new RegExp(`Boss meter ${BASE_THRESHOLD * STATUS.bossResist}`));
 });
 

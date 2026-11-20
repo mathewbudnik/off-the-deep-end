@@ -38,8 +38,9 @@ test("buildStats", () => {
   // Battle Scars (I2c): +3% crit and +0.1 crit damage per heart lost, up to 10 hearts, times the level factor
   const scars = (lvl, heartsLost) => buildStats(new Map([["battle-scars", lvl]]), 1, { ...ctx0, heartsLost });
   near(scars(1, 4).crit, 0.05 + 0.12); near(scars(1, 4).critMult, 2.4); near(scars(1, 40).crit, 0.05 + 0.3); near(scars(3, 10).crit, 0.05 + 0.66);
-  const kill = AUGMENTS.find((a) => a.kind === "scaling" && a.per === "kill" && a.mods.damagePct === 0.01);
-  near(buildStats(new Map([[kill.id, 1]]), 1, { ...ctx0, kills: 50 }).damage, 15);
+  const kill = AUGMENTS.find((a) => a.kind === "scaling" && a.per === "kill" && a.mods.damagePct === 0.006); // Bloodlust Meter, 0.6% since 2026-11-20
+  near(buildStats(new Map([[kill.id, 1]]), 1, { ...ctx0, kills: 50 }).damage, 13);
+  near(buildStats(new Map([[kill.id, 1]]), 1, { ...ctx0, kills: 500 }).damage, 16); // capped at 100 kills
 });
 
 test("conditional, dash floor, getAugment", () => {
