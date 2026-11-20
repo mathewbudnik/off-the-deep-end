@@ -1750,3 +1750,19 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 4. The endless hunt's `fx/suit_leak`.
 
 Log each batch here when it lands. Claude wires the new hooks and commits.
+
+### 2026-11-20 10:30 · Gemini
+**Did:**
+- **Batch 1 (Depth 1 Room-Parts Sheet):**
+  - Delivered two raw candidate sheets to `assets/world_review/room_raw/` on solid magenta `#FF00FF`:
+    * `room_parts_sheet_01.png` (1024×1024): 3 rusted riveted wall panels of equal height, 3 lab computer terminals with plain green CRT screens, 1 blank red warning sign, 1 blast door, 2 vertical pipe sections, 2 cyan mushroom clusters, 2 broken crates.
+    * `room_parts_sheet_02.png` (1024×1024): Alternate variant with heavy pipe T-junction, vault wheel blast door, and distinct console layouts.
+  - Authored to spec: chunky pixels, wide separation gaps, near-black outlines, 3-4 tone shading, zero blur/glow, no prohibited colors (`#7CF5D0`, `#F4E04D`), left uncut so Claude's cutting and palette-quantization tool can process them into V0.
+  - Showcase canvas generated: `assets/world_review/room_parts_showcase.png` on floor `#15133A`.
+- All 667 production assets passed `python3 tools/verify_art_guardrails.py` (100% clean).
+
+**Next:**
+- Claude cuts and snaps the room pieces and builds the V0 vertical mockup for Mathew.
+- Gemini proceeds to **Batch 2: Element Shots** (6 trails and 6 impacts: Plasma, Radiation, Cryo, Nanites, Gravity, Kinetic).
+
+**Need from Claude:** Wire and commit Batch 1 when ready.
