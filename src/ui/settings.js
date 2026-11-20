@@ -1,7 +1,7 @@
 // The settings sheet (docs/2026-11-11-polish-audit.md P2): a lab form on the clipboard, opened from home's maintenance panel
 // and from the pause sheet. Sliders for levels, ticked boxes for switches (the intake form's boxes), every change applied at once.
 //   settingsRows(settings) -> [{ key, label, kind: "slider" | "box", value, text }] (pure, tested)
-//   showSettings(root, settings, { onChange(key, value), onClose, onCredits? }) -> { destroy }
+//   showSettings(root, settings, { onChange(key, value), onClose, onCredits?, onWhatsNew? }) -> { destroy }
 //   maintenancePanel(onOpen) -> the wall panel on home that opens it
 import { ensureLabType } from "./lab-type.css.js";
 
@@ -70,7 +70,7 @@ function el(tag, cls, text) {
   return e;
 }
 
-export function showSettings(root, settings, { onChange, onClose, onCredits } = {}) {
+export function showSettings(root, settings, { onChange, onClose, onCredits, onWhatsNew } = {}) {
   ensureCss();
   const wrap = el("div", "st-wrap");
   wrap.setAttribute("role", "dialog");
@@ -107,6 +107,7 @@ export function showSettings(root, settings, { onChange, onClose, onCredits } = 
   const done = el("button", "st-done", "FILE AND CLOSE");
   done.addEventListener("click", () => onClose?.());
   foot.append(done);
+  if (onWhatsNew) { const c = el("button", "st-link", "what's new"); c.addEventListener("click", () => onWhatsNew()); foot.append(c); } // patch notes (src/patch-notes.js)
   if (onCredits) { const c = el("button", "st-link", "credits"); c.addEventListener("click", () => onCredits()); foot.append(c); }
   sheet.append(foot);
   wrap.append(sheet);

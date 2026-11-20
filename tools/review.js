@@ -28,6 +28,8 @@ import { doorLines } from "../src/doors.js";
 import { showStats, statsModel } from "../src/ui/stats.js";
 import { showBriefing } from "../src/ui/briefing.js";
 import { buildDay } from "../src/daily.js";
+import { showWhatsNew } from "../src/ui/whats-new.js";
+import { PATCH_NOTES } from "../src/patch-notes.js";
 import { DEFAULTS as SETTINGS } from "../src/settings.js";
 
 const ui = document.getElementById("ui");
@@ -248,6 +250,9 @@ const RENDER = {
   "briefing-dossier"() {
     const rows = [{ position: 1, username: "Ace", tier: 9 }, { position: 2, username: "maraschino", tier: 6 }, { position: 3, username: "Deepwell", tier: 5 }];
     showBriefing(ui, { ...buildDay(day(10)), weapon: "pistol" }, () => {}, { streakDays: 5, boardTop: Promise.resolve(rows) });
+  },
+  "whats-new"() { // what a returning player sees once on the home screen after an update
+    showWhatsNew(ui, PATCH_NOTES.slice(0, 2), { onClose() {} });
   },
   "briefing-rule"() { // daily rule R2: the longest rule line, on a first dive (the rule shows even with the file closed)
     showBriefing(ui, { ...buildDay(day(10), { rule: "noRerolls" }), weapon: "pistol" }, () => {}, { firstDive: true });

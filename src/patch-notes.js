@@ -1,0 +1,33 @@
+// Patch notes (Mathew 2026-11-19: "for existing players ... a brief what's new"). Newest first. Each release adds an entry with the
+// next id and a few short lines in player words: what changed, never which item to take (no hints, CLAUDE.md). An entry ships with
+// the code it describes, so write it in the same commit; set its date to the day it goes live.
+// Borrowed from Hearthstone and Vampire Survivors: a short "what's new" once after an update, and a link to read it again.
+//   PATCH_NOTES: [{ id, date, title, lines: string[] }]
+//   notesToShow(notes, seenId, { returning }) -> the entries to show unasked (newer than seenId), or [] (none new, or a new player)
+export const PATCH_NOTES = Object.freeze([
+  {
+    id: 3, date: "20 NOV", title: "Daily rules",
+    lines: [
+      "Most days now have a rule for everyone's run: SWARM, LONG CHAIN or NO REROLLS. Every 7th day is quiet. The dossier says which before you dive.",
+      "The board and your autopsy name the day's rule.",
+      "Pods and the reel at a floor's end are now one visit to the dispenser, with a ROLL 2 OF 4 counter.",
+      "This page: what's new, once after each update. Read it again from settings.",
+    ],
+  },
+  {
+    id: 2, date: "19 NOV", title: "Fixes and a new HUD",
+    lines: [
+      "Fixed: the game froze at the end of a floor when two or more pods were banked.",
+      "New corner HUD: heart vials and an XP tube that slosh, element gauges that light up as you collect them.",
+      "Pick the name the board shows when you sign the intake form.",
+      "Picking up a pod now chimes and buzzes.",
+      "The board was wiped: we are still balancing.",
+    ],
+  },
+]);
+
+export function notesToShow(notes, seenId, { returning = true } = {}) {
+  if (!returning || !notes.length) return [];
+  const seen = Number.isFinite(seenId) ? seenId : 0;
+  return notes.filter((n) => n.id > seen);
+}

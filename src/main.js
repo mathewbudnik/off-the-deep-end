@@ -28,6 +28,8 @@ import { createCounter, linkSource } from "./counts.js";
 import { ensureStyle, h, applyUiArt } from "./ui/lab.js";
 import { showDispensary } from "./ui/dispensary.js";
 import { createVisit } from "./ui/rolls.js";
+import { PATCH_NOTES, notesToShow } from "./patch-notes.js";
+import { showWhatsNew } from "./ui/whats-new.js";
 import { RULES, ruleForDay } from "./rules.js";
 import { reelCard } from "./offers.js";
 import { createDispenseAudio, createBuzz } from "./dispense-audio.js";
@@ -275,7 +277,23 @@ let settingsSheet = null;
 function openSettings() {
   if (settingsSheet) return;
   playUi("open");
-  settingsSheet = showSettings(ui, settings, { onChange: changeSetting, onClose: () => { playUi("close"); settingsSheet?.destroy(); settingsSheet = null; }, onCredits: openCredits });
+  settingsSheet = showSettings(ui, settings, { onChange: changeSetting, onClose: () => { playUi("close"); settingsSheet?.destroy(); settingsSheet = null; }, onCredits: openCredits, onWhatsNew: () => openWhatsNew(PATCH_NOTES.slice(0, 3)) });
+}
+// What's new (src/patch-notes.js): once on the home screen after an update, for a returning player; a new player starts with them seen.
+const NOTES_KEY = "dl.notesSeen";
+let whatsNewSheet = null;
+function openWhatsNew(notes) {
+  if (whatsNewSheet || !notes.length) return;
+  playUi("page");
+  try { prefStore?.setItem(NOTES_KEY, String(PATCH_NOTES[0].id)); } catch { /* blocked storage: it may show again, which is harmless */ }
+  whatsNewSheet = showWhatsNew(ui, notes, { onClose: () => { playUi("close"); whatsNewSheet?.destroy(); whatsNewSheet = null; } });
+}
+function maybeWhatsNew() {
+  let seen = null;
+  try { seen = Number(prefStore?.getItem(NOTES_KEY)); } catch { seen = null; }
+  const returning = onboarded() && storage.history().length > 0;
+  if (!returning) { try { prefStore?.setItem(NOTES_KEY, String(PATCH_NOTES[0].id)); } catch { /* ignore */ } return; }
+  openWhatsNew(notesToShow(PATCH_NOTES, seen, { returning }));
 }
 let creditsSheet = null;
 function openCredits() { // over the settings sheet; BACK returns to it (polish P10)
@@ -330,6 +348,7 @@ function pauseTick(nowMs) {
 function syncPause() { // the pause button only in a running fight; the sheet never outlives one
   const fighting = pausable(shown);
   settingsSheet?.destroy(); settingsSheet = null; // a sheet never outlives the screen it opened over
+  whatsNewSheet?.destroy(); whatsNewSheet = null;
   pauseBtn.style.display = fighting ? "flex" : "none";
   if (!fighting) { pauseSheet?.destroy(); pauseSheet = null; pauseCount?.destroy(); pauseCount = null; pz.paused = false; pz.resumeAt = null; }
 }
@@ -416,6 +435,7 @@ function sync() {
     });
   } else if (shown === "home") {
     screen = showLabHome();
+    if (!practice && !tutorial && !watch) maybeWhatsNew();
   } else if (shown === "stats") {
     const goHome = () => { labView = "home"; sync(); };
     screen = showStats(ui, statsModel(storage.history(), key, storage.getProfile().subject, storage.getCareer()), { onLab: goHome, onShare: game.result ? transmit : null, onNotebook: () => { labView = "archive"; sync(); } });

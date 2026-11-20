@@ -46,7 +46,9 @@ A manual "Run workflow" button in GitHub Actions with a `release_now` option run
 
 ### 5. Patch notes
 
-`docs/patch-notes.md` keeps an "Unreleased" section that each slice adds a line to when it lands on `main`. The release step moves those lines under the release's date and puts them in the tag message, so every version of `live` has a name and a list. An in-game "what's new" page can read the same file later; not in this slice.
+**Built 2026-11-19 (in game):** `src/patch-notes.js` holds the notes, newest first. Each entry has an id, a date, a title and two to six short lines in player words. A returning player (onboarded, with at least one run on file) sees the entries newer than the last one they saw, once, as a bulletin sheet on the home screen. A new player never sees it; their copy is marked as already seen. The settings sheet's "what's new" link shows the latest three again. `tests/patch-notes.test.js` keeps every entry short and free of emoji. Borrowed from Hearthstone and Vampire Survivors (provisional).
+
+Each release adds one entry in the same commit as the code it describes and sets its date to the day it goes live. When the release workflow is built, it reads that entry for the tag message, so the notes live in one file instead of a separate `docs/patch-notes.md`.
 
 ### 6. Rolling back
 

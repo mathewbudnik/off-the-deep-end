@@ -269,6 +269,7 @@ Pulled forward for playtests (2026-11-10, `docs/2026-11-10-board-views-design.md
 - **Install and offline:** installable to the home screen; the daily plays offline and uploads the run later. Art is cached per build since 2026-11-15 (`assets.js` `bustFor`); the service worker is still open (`docs/2026-11-15-game-audit.md`).
 - **Performance:** steady frame rate on a mid-range phone in a floor-5 surge (`src/render/perf.js` budget test).
 - **Replay storage (Mathew 2026-11-19, parked until more players join):** keep replays only for the day's top 3 runs. Every run still uploads its chunks so the verifier can replay it; once the day is closed and verified, the chunks of runs outside the top 3 are deleted. Today every counted run keeps gzipped chunks for `REPLAY_DAYS` (7) and rejected runs lose theirs (`server/src/admin.js`). Cost: a row's run file and a shared replay link work only for the top 3.
+- **What's new (Mathew 2026-11-19, built):** a returning player sees the patch notes once on home after an update; settings has a link to read them again (`src/patch-notes.js`, `src/ui/whats-new.js`). Each release adds an entry with the code it describes (release design §5).
 - **Funnel numbers:** how many first-time players finish orientation, reach floor 3, come back on day 2 and day 7. No personal data.
 - **Accessibility pass:** text size, contrast, screen-shake switch. Text size, flashing and the shake switch go first in Phase 0b (P2, P10).
 
