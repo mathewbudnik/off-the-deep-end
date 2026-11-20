@@ -30,6 +30,7 @@ import { showDispensary } from "./ui/dispensary.js";
 import { createVisit } from "./ui/rolls.js";
 import { PATCH_NOTES, notesToShow } from "./patch-notes.js";
 import { showWhatsNew } from "./ui/whats-new.js";
+import { watchBuild } from "./update-check.js";
 import { RULES, ruleForDay } from "./rules.js";
 import { reelCard } from "./offers.js";
 import { createDispenseAudio, createBuzz } from "./dispense-audio.js";
@@ -397,6 +398,16 @@ const visit = createVisit(); // a floor end's pods and reel open as rolls of one
 let archiveTab = "reactions";
 let labView = practice || tutorial || watch ? null : !onboarded() ? (game.state === "briefing" ? null : game.state === "locked" ? "intake" : null) : game.state === "briefing" || game.state === "locked" ? "home" : null;
 const goHome = () => { labView = onboarded() ? "home" : "intake"; sync(); }; // after a first dive, the lab's door is the intake form
+// A new deploy while this tab is open (src/update-check.js): reload on the home screen with no sheet open, never mid-dive.
+const updates = sim || practice || tutorial || watch ? null
+  : watchBuild({ fetchBuild: () => fetch("__build", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)), onNew: () => reloadIfStale() });
+function reloadIfStale() {
+  const hash = updates?.stale();
+  if (!hash || shown !== "home" || settingsSheet || creditsSheet || whatsNewSheet) return false;
+  if (!reloadOnce(sessionStorageOrNull(), `build|${hash}`)) return false; // already reloaded for this build: the host is still serving the old one
+  location.reload();
+  return true;
+}
 // The open reel's cards; the contaminated one (doses.js) arrives at level 3 and shows its cost.
 const reelCards = () => game.reelOffers.map((id) => {
   const c = reelCard(game.day, game.world.tier, id), d = game.reelDose;
@@ -435,7 +446,7 @@ function sync() {
     });
   } else if (shown === "home") {
     screen = showLabHome();
-    if (!practice && !tutorial && !watch) maybeWhatsNew();
+    if (!practice && !tutorial && !watch && !reloadIfStale()) maybeWhatsNew();
   } else if (shown === "stats") {
     const goHome = () => { labView = "home"; sync(); };
     screen = showStats(ui, statsModel(storage.history(), key, storage.getProfile().subject, storage.getCareer()), { onLab: goHome, onShare: game.result ? transmit : null, onNotebook: () => { labView = "archive"; sync(); } });

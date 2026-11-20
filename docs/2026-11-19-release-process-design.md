@@ -50,6 +50,8 @@ A manual "Run workflow" button in GitHub Actions with a `release_now` option run
 
 Each release adds one entry in the same commit as the code it describes and sets its date to the day it goes live. When the release workflow is built, it reads that entry for the tag message, so the notes live in one file instead of a separate `docs/patch-notes.md`.
 
+**Open tabs pick up a release (built 2026-11-19).** A tab left open kept running old code, because a UI-only release never changes `SIM_VERSION`, so the `/runs/start` reload never fires. `src/update-check.js` notes the `/__build` stamp (`tools/stage_pages.mjs`) when the page boots. It asks again every 5 minutes and whenever the tab comes back into view. When the stamp changes, `main.js` reloads once, and only on the home screen with no sheet open. It never reloads in a dive, the briefing or the results. The reload then shows the new patch notes. Borrowed from web apps that refresh to a new deploy at a safe moment (provisional).
+
 ### 6. Rolling back
 
 A `rollback_to: <tag>` input resets `live` to an earlier `r-` tag when that tag has the same sim as `live`. A rollback across a sim change waits for the next rollover, for the same reason as a hotfix.
