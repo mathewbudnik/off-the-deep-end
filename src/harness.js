@@ -8,6 +8,7 @@
 // The finalChoice is always Continue and the endless reward is the first offer.
 // augments = distinct owned augments at the end. session = clearTime (or time of death) + FINAL_TIER x REEL_SECONDS (3 s each; the 1-tap draft adds none). picks = augments taken, path = their ids in order.
 import { REROLLS, createGame } from "./game.js";
+import { ruleOf } from "./rules.js";
 import { REACTIONS } from "./reactions.js";
 import { createStorage } from "./storage.js";
 import { getAugment } from "./augments.js";
@@ -298,7 +299,7 @@ export function simulateRun(key, strategy, seed = 0, opts = {}) {
   const dt = opts.dt ?? 1 / 20;
   const strat = opts.strategy ?? (strategy === "random" ? randomStrategy(key, seed) : strategy === "synergy" ? synergyStrategy(key) : STRATEGIES[strategy]); // opts.strategy: a caller's own { draft, reel, pod }
   if (!strat) throw new Error("unknown strategy " + strategy);
-  const game = createGame(key, createStorage(), { rngSeed: seed * 7919 + 1 });
+  const game = createGame(key, createStorage(), { rngSeed: seed * 7919 + 1, ...("rule" in opts ? { rule: opts.rule } : {}) }); // opts.rule: force a daily rule, or null for none (tools/rule_report.mjs)
   opts.onGame?.(game);
   game.dive();
   game.release(opts.owned ? null : strat.draft(game.day));
@@ -329,7 +330,7 @@ export function simulateRun(key, strategy, seed = 0, opts = {}) {
   const endT = r.clearTime ?? w.runTime;
   return {
     tierReached: r.tierReached, cleared: r.cleared, clearTime: r.clearTime ?? null, endlessTier: r.endless?.tier ?? null, bosses: w.bossesBeaten,
-    endlessT: w.endlessT, kills: w.kills, augments: game.owned.size, challengesWon, rerollsUsed: REROLLS - game.rerolls,
+    endlessT: w.endlessT, kills: w.kills, augments: game.owned.size, challengesWon, rerollsUsed: (ruleOf(game.day)?.rerolls ?? REROLLS) - game.rerolls,
     build: r.build.map((id) => id + ":" + game.owned.get(id)), buildIds: [...r.build], levels: Object.fromEntries(game.owned), firstPick: r.firstPick, reactionIds: [...r.reactionIds], session: endT + FINAL_TIER * REEL_SECONDS, picks: w.picks.length, path: [...w.picks],
   };
 }

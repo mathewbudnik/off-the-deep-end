@@ -21,6 +21,7 @@ import { DOSE_LEVEL, doseFor } from "./doses.js";
 import { breakdown } from "./score.js";
 import { hash, mulberry } from "./rng.js";
 import { REACTIONS } from "./reactions.js";
+import { ruleOf } from "./rules.js";
 import { createWorld, nextBanked, refreshStats, resumeEndless, startEndless, startTier, takePick, update } from "./world.js";
 
 const REWARD_HEAL = 2; // hearts
@@ -28,14 +29,15 @@ export const REROLLS = 2; // rerolls per run, one pool for the opening draft, th
 export const PICK_GRACE = 1.5; // seconds of i-frames after a mid-fight pick, so the diver is not hit before reorienting
 export const DEATH_SECONDS = 2; // the death plays out (flash, sink, then the TERMINATED stamp at hero.js DEATH_STAMP_AT) before the autopsy
 
-export function createGame(key, storage, { rngSeed, firstMeet: meet } = {}) {
+export function createGame(key, storage, { rngSeed, firstMeet: meet, rule } = {}) { // rule: a tool forcing the daily rule (buildDay)
   const attempt = storage.getAttempt(key);
   // firstMeet: no earlier dive on this boss's days reached its floor, so its entrance band holds longer (world.js FIRST_MEET_HOLD).
   const firstMeet = meet ?? !(storage.history?.() ?? []).some((r) => r.key !== key && bossForDay(r.key) === bossForDay(key) && r.tierReached >= FINAL_TIER);
   const game = {
-    key, day: { ...buildDay(key), weapon: weaponForDay(key), props: true, firstMeet }, owned: null, world: null, result: null, // day.weapon: the Gun of the Day, the same for everyone
-    state: attempt ? "locked" : "briefing", reelOffers: [], reelDose: null, rerolls: REROLLS, reelRoll: 0, doors: null, route: [],
+    key, day: { ...buildDay(key, rule === undefined ? undefined : { rule }), weapon: weaponForDay(key), props: true, firstMeet }, owned: null, world: null, result: null, // day.weapon: the Gun of the Day, the same for everyone
+    state: attempt ? "locked" : "briefing", reelOffers: [], reelDose: null, rerolls: null, reelRoll: 0, doors: null, route: [],
   };
+  game.rerolls = ruleOf(game.day)?.rerolls ?? REROLLS; // NO REROLLS (rules.js) takes the pool away
   if (attempt) {
     game.result = attempt.result ?? null;
     if (!attempt.result) game.abandoned = true;

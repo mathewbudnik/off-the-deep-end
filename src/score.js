@@ -13,6 +13,7 @@
 //   createScore() -> the world's score state      scoreKill(world, enemy)  scoreHurt(world)  tickChain(world)
 //   scoreFloorStart(world)  scoreFloorEnd(world)  scoreBossDown(world)    breakdown(world) -> { progress, combat, mastery, total, ... }
 import * as M from "./dmath.js";
+import { ruleOf } from "./rules.js";
 import { FINAL_GRACE_SECONDS, ENDLESS_GRACE_SECONDS, FINAL_TIER, TIER_SECONDS, isBossTier } from "./waves.js";
 
 export const CHAIN = Object.freeze({ per: 20, timer: 2.5, stages: Object.freeze([1, 1.5, 2, 2.5, 3, 4]) });
@@ -62,10 +63,11 @@ export function scoreHurt(world) {
   s.chain = s.stage * CHAIN.per;
 }
 
-// The chain's clock: with no kill for CHAIN.timer seconds it drops a stage, and the clock starts again.
+// The chain's clock: with no kill for chainTimer(world) seconds it drops a stage, and the clock starts again. LONG CHAIN doubles it (rules.js).
+export const chainTimer = (world) => CHAIN.timer * (ruleOf(world.day)?.chainTimer ?? 1);
 export function tickChain(world) {
   const s = world.score;
-  if (!s || s.lastKillT == null || world.t - s.lastKillT < CHAIN.timer) return;
+  if (!s || s.lastKillT == null || world.t - s.lastKillT < chainTimer(world)) return;
   s.lastKillT = s.stage > 0 ? world.t : null;
   if (s.stage > 0) { s.stage--; s.chain = s.stage * CHAIN.per; } else s.chain = 0;
 }

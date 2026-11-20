@@ -96,6 +96,26 @@ Every rule must pass before it joins the pool. These are the bounds; never loose
 | R3 | The other six rules (VOLATILE needs a blast effect; DRY and CONTAMINATED touch offers); each passes §4 before it joins the pool. | R1 stamps |
 | R4 | Per-rule bests on MINE, once a rule has been played twice. | none |
 
+### R1 built (2026-11-19), provisional
+
+- `src/rules.js`: `RULES`, `POOL`, `ruleForDay` (seeded by `rngFor(key, "rule")`, walked forward from dive 1 so no rule runs two days in a row; every 7th dive is quiet; the orientation tank and any key before dive 1 have no rule), `applyRule` (regular floors only; boss waves untouched). `buildDay(key, { rule })` puts `day.rule` on the day; tools can force a rule or none.
+- No clash filter yet: none of the R1 rules can cancel a featured item or a boss mutation. It comes with the R3 rules that can (DRY, CONTAMINATED).
+- **The pool is three rules, not four.** Balance gates (`tools/rule_report.mjs 14 3`: 14 days x 3 seeds x ace, gamer and casual bots, the same days with no rule as the baseline):
+
+| Rule | Levers | Median score vs no rule | Ace clears vs no rule | Gates |
+| --- | --- | --- | --- | --- |
+| SWARM, "More foes, weaker foes." | spawns x1.3, health x0.7, cap x1.15 | 1.36x | +5 pts | pass |
+| LONG CHAIN | chain timer x2 | 1.00x | 0 | pass |
+| NO REROLLS, "No rerolls today." | rerolls 2 to 0 | 1.18x | 0 | pass |
+| HEAVY (out) | x0.5 spawns / x2 health, then x0.75 / x1.4 | 0.11x both times | -14, then -19 | fail |
+
+- SWARM at the design's x2 / x0.5 scored 1.83x on the first, smaller run, so it was eased. More kills is more score, so SWARM sits above a plain day by nature.
+- HEAVY is out of the pool: kills feed both the score and the diver's levels, so fewer foes starves the build. It needs a different lever (tougher foes that drop more XP, say) before it returns.
+- NO REROLLS: the design's "one more item on reel 1" needs a fourth dispenser slot. A rarer first reel in its place made the day easier (ace clears +29 points), so the rule is the cost alone.
+- LONG CHAIN moves nothing for the bots, which rarely let the chain lapse. It should matter more to a human; the playtest decides.
+- One SWARM run hit the open endless problem (ROADMAP 4.2): a sustain build at endless depth 56 could neither kill the boss nor die. The report counts such a run as a stall.
+- Nothing shows the rule yet: that is R2. R1 should not go live before R2, or players meet a rule nobody told them about.
+
 Each slice lands with tests, `verify_build` and a review view. It gets a phone playtest target:
 
 > Does the briefing's rule change how you play the first floor? After a week, can you name yesterday's rule?

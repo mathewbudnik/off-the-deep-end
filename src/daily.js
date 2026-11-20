@@ -14,6 +14,7 @@
 import { AUGMENTS, TIERS, getAugment } from "./augments.js";
 import { counterIds, offerable } from "./offers.js";
 import { rngFor, pick } from "./rng.js";
+import { RULES, ruleForDay } from "./rules.js";
 import { FINAL_TIER, pickType } from "./waves.js";
 
 const SHOP_FIRST = { common: 6, rare: 3, prismatic: 1, mythic: 0.3 };
@@ -71,8 +72,10 @@ export function featuredItems(key) {
 export const featuredOf = (day) => day.featured ?? featuredItems(day.key ?? day.seedKey);
 export const dayName = (day) => `${getAugment(featuredOf(day)[1]).name} day`;
 
-export function buildDay(key) {
-  return { key, seedKey: key, draft: buildDraft(key), reelTiers: reelTiers(key), featured: featuredItems(key) };
+// rule: the daily rule (rules.js), drawn from the key; a tool may force one ({ rule: id }) or none ({ rule: null }) to compare rules.
+export function buildDay(key, { rule = ruleForDay(key) } = {}) {
+  const r = rule ? RULES[rule] : null;
+  return { key, seedKey: key, draft: buildDraft(key), reelTiers: reelTiers(key), featured: featuredItems(key), rule: r ? rule : null };
 }
 
 const FIRST_DIVE = Date.UTC(2026, 9, 27);

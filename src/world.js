@@ -32,6 +32,7 @@
 // facing is the unit vector to the nearest living enemy (kept when none is alive); darts fly straight along it at fire time, no homing. moveFacing is the last swim direction (dash, camera).
 // shotN counts valid player shots across tiers; lastShotT is their latest world.t (-Infinity before firing).
 // world.bonusMaxHp (default 0) is added to stats.maxHp each frame: a test/harness hook for god builds.
+import { applyRule, ruleOf } from "./rules.js";
 import { ELEMENTS } from "./elements.js";
 import { rngFor } from "./rng.js";
 import { buildStats, getAugment, dashCharges } from "./augments.js";
@@ -192,7 +193,7 @@ export function startTier(world, tier, door = null) {
   world.podSpecs = world.pods[tier - 1] ?? [];
   world.grateNext = GRATE.first; world.holes = [];
   world.gruntN = 0; world.specimenAt = specimenOrdinals(world.day.seedKey, tier); world.specimenLayer = specimenLayer(world.day.key, tier);
-  world.plan = isBossTier(tier) ? bossWave(world.day.seedKey, tier) : tierPlan(world.day.seedKey, tier);
+  world.plan = isBossTier(tier) ? bossWave(world.day.seedKey, tier) : applyRule(tierPlan(world.day.seedKey, tier), ruleOf(world.day)); // the daily rule (rules.js) never touches a boss wave
   clearField(world);
   world.cap = world.plan.cap;
   world.spawnAcc = world.plan.burst;
@@ -224,7 +225,7 @@ function rollEndlessTier(world, tier) {
   endTierChallenge(world); // a challenge still running when the tier rolls over fails, as on a regular floor
   world.challenges[tier - 1] = endlessChallenges(key, tier);
   world.eventNext = 0;
-  world.plan = isBossTier(tier) ? bossWave(key, tier) : tierPlan(key, tier);
+  world.plan = isBossTier(tier) ? bossWave(key, tier) : applyRule(tierPlan(key, tier), ruleOf(world.day));
   world.state = "fight";
 }
 

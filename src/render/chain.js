@@ -4,7 +4,7 @@
 //   showPoints(pts) -> whether a kill's +points float off it
 // Arcade games put the score and its multiplier in a fixed corner (Geometry Wars, Devil May Cry's rank on the right); here it is the right
 // end of the HUD row, clear of the pause button.
-import { CHAIN, breakdown } from "../score.js";
+import { CHAIN, breakdown, chainTimer } from "../score.js";
 
 export const POINTS_MIN = 30; // a kill floats its points from here up: a special at x2, a swarmer at x3 (fewer numbers in the swarm)
 
@@ -17,7 +17,7 @@ export function chainHud(world) {
     stage: s.stage,
     mult: CHAIN.stages[s.stage],
     fill: top ? 1 : (s.chain - s.stage * CHAIN.per) / CHAIN.per, // progress to the next stage
-    timer: s.lastKillT == null ? 0 : Math.max(0, 1 - (world.t - s.lastKillT) / CHAIN.timer), // the time left before a stage drops
+    timer: s.lastKillT == null ? 0 : Math.max(0, 1 - (world.t - s.lastKillT) / chainTimer(world)), // the time left before a stage drops
     top,
   };
 }
