@@ -63,7 +63,8 @@ function tossSpots([p, next], rng, plates) {
   }
   return out;
 }
-// The held beat (boss_moves.js READ.delay): once the clock reaches `at`, it stops there for w.hold s, aim locked. -> true while held
+// The held beat (boss_moves.js READ.delay): once the clock reaches `at` (just before the lock), it stops there for w.hold s, still
+// aiming, then locks and swings as usual. -> true while held
 function held(w, dt, at) {
   if (!(w.hold > 0) || w.t < at) return (w.held = false);
   w.hold -= dt; w.t = at;
@@ -110,7 +111,7 @@ export function tickWarden(world, dt, { hurt }) {
     }
     case "brace": {
       const combo = w.kind === "triple", track = combo ? K.comboTrack : K.track, brace = combo ? K.comboBrace : K.brace;
-      if (!held(w, dt, brace - 0.05)) w.t += dt;
+      if (!held(w, dt, track - 0.02)) w.t += dt;
       if (w.t < track) aim(brace - w.t + rush()); else w.locked = true;
       Object.assign(w, wardenLanes(e, w));
       if (w.t < brace) return;
@@ -135,7 +136,7 @@ export function tickWarden(world, dt, { hurt }) {
       return;
     }
     case "bash": {
-      if (!w.hit && held(w, dt, K.bashWindup - 0.05)) return;
+      if (!w.hit && held(w, dt, K.bashLock - 0.02)) { aim(K.bashWindup - w.t); return; }
       w.t += dt;
       if (w.t < K.bashLock) aim(K.bashWindup - w.t);
       if (w.t >= K.bashWindup && !w.hit) {

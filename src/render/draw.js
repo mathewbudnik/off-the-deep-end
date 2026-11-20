@@ -1113,7 +1113,7 @@ export function drawEnemy(ctx, world, e) {
     const flashAlpha = Math.max(0.12, 0.55 * (1 - age / FLASH_SECONDS));
     whiten(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, a.flip, 1, 1, scale, flashAlpha);
   } else if (e.boss && heldBeat(e)) { // the held beat (boss_moves.js READ.delay): a fast white glint while the swing waits at its peak; wait it out, then dodge
-    drawTinted(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, { flip: a.flip, scale, colour: "#FFF6E0", alpha: 0.3 + 0.25 * Math.sin(world.t * 28) });
+    drawTinted(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, { flip: a.flip, scale, colour: PALETTE.flash, alpha: 0.3 + 0.25 * Math.sin(world.t * 28) });
   } else if (e.status?.gild && world.t < e.status.gild.until) { // Midas Apocalypse: a gold statue, held still (item pass I1)
     drawTinted(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, { flip: a.flip, scale, colour: PALETTE.gild, alpha: 0.7 + 0.1 * Math.sin(world.t * 10) });
   } else if (e.status?.toxin) { // poisoned: a slow green pulse on the body itself, no bar (cached silhouette, cheap)

@@ -112,6 +112,7 @@ function gridWires(world, e, K, layer) {
 // The phases that hold a held beat at their peak (boss_moves.js READ.delay), and the moves that roll one when they start.
 const HELD = new Set(["dread_maw:tell", "dread_maw:prowl_tell", "pyroclast:tell", "vector:nova_tell", "rime_stalker:tell", "rime_stalker:blink_tell"]);
 const HOLDS = new Set(["lure", "prowl", "vent", "nova", "scythe", "blink"]);
+const HOLD_AT = LURCH.hold + 0.02; // where a held tell waits: still tracking, a beat before the lock
 
 // During a self-centred move's tell: close on p, where the boss expects the diver when it strikes (stopping LURCH.stop short of
 // touching), except for the tell's last LURCH.hold s. Swimming straight runs you into it; turning in the hold slips it.
@@ -181,8 +182,9 @@ export function tickEndlessBosses(world, dt, { hurt }) {
     return;
   }
   st.t -= dt;
-  // The held beat: a big swing's tell freezes at its peak (its last LURCH.hold s, aim locked) for st.hold s, then lands
-  if (st.hold > 0 && st.t <= LURCH.hold && HELD.has(strain + ":" + st.phase)) { st.hold -= dt; st.t = LURCH.hold; st.held = st.hold > 0; }
+  // The held beat: a big swing's tell stops just short of its lock for st.hold s, still tracking the diver, then locks and lands as
+  // usual. Waiting it out and turning in the lock still works; a dash on the old rhythm, or a turn too early, is read
+  if (st.hold > 0 && st.t <= HOLD_AT && HELD.has(strain + ":" + st.phase)) { st.hold -= dt; st.t = HOLD_AT; st.held = st.hold > 0; }
   else st.held = false;
   const open = (phase, t) => { Object.assign(st, { phase, t }); e.contactHearts = 0; }; // the punish window: still and harmless
   const near = (reach) => dist <= e.radius + DIVER_R + reach;
