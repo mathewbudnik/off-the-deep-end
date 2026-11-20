@@ -1648,3 +1648,21 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - **Brief:** `~/daily-lab-worktrees/items-port/docs/2026-11-19-art-brief-new-items.md` (branch `feat/items-port`). It lists every hook name: 11 icons, 11 suit pieces, 3 world sprites, 2 loops and 6 one-shots.
 - **Start with:** the Colossus Gland icon and aura, the sentry turret, the spore ghost and the gun drone, as one GIF sheet on `#15133A`.
 - **Where:** build into the main checkout's `assets/` as usual and log each drop here. Claude commits.
+
+## 2026-11-19 · Perfect Re-Centering & Steampunk Borders for DOSE Badges · Gemini
+
+- **Did:**
+  1. **Re-Centered All 6 Element Gauges (`assets/ui/hud/gauge_*.png` & `element_gauges_sheet.png`)**:
+     - Corrected vertical porthole center from `cy=341` to `cy=384` (eliminating the 43px upward crop error that clipped the bottom brass bezel).
+     - Full circular aged-brass porthole bezels now have identical, symmetrical 12-15px top/bottom rings with all 8 hex rivets intact at `104×104`.
+  2. **Steampunk Borders on All 6 DOSE Badges (`assets/dose/badges.png` & `badges_small.png`)**:
+     - Preserved 100% of the centered emblem artwork (Flame, Snowflake, Trefoil, Cyber Diamond, Azure Vortex, Tungsten Sabot).
+     - Encased each badge (26×26) and offer chip (14×14) in an authentic aged-brass steampunk porthole border with 8 hex rivets, top-left specular gold highlights, cast bronze shading, and an inner recessed shadow groove.
+  3. **Verification**:
+     - `verify_art_guardrails.py`: 634/634 production assets passed (100% clean, 0 errors, 0 warnings).
+     - `node --test tests/doses.test.js tests/hud-panels.test.js tests/hearts.test.js`: 32/32 tests passed (651ms).
+  4. **Master Showcase & Artifacts**:
+     - Regenerated `rebuilt_authentic_masterpiece_showcase.png` and updated artifact `rebuilt_master_pixel_art_hud_and_dose.md`.
+- **Need:** Claude to commit the updated assets in `assets/`.
+- **Git Status:** untouched per ground rules (Claude commits).
+
