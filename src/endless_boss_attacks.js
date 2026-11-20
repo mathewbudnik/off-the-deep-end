@@ -30,7 +30,7 @@
 // open. A layer break resets the boss to idle. Each boss's constants can be changed by the day's mutation (bosses.js
 // MUTATIONS) through tune(e). Random choices come from rngFor(seedKey, "endless_bosses") only.
 import { rngFor } from "./rng.js";
-import { ARENA } from "./world.js"; // read at call time: world.js imports this module too
+import { ARENA, BOSS_ENRAGE_MAX } from "./world.js"; // read at call time: world.js imports this module too
 import { BOSS_SHOT, aimShot, bracket, holdFor, pacedGap, paced, pickMove, readAngle, readPoint } from "./boss_moves.js";
 import * as M from "./dmath.js";
 
@@ -183,8 +183,8 @@ export function tickEndlessBosses(world, dt, { hurt }) {
   }
   st.t -= dt;
   // The held beat: a big swing's tell stops just short of its lock for st.hold s, still tracking the diver, then locks and lands as
-  // usual. Waiting it out and turning in the lock still works; a dash on the old rhythm, or a turn too early, is read
-  if (st.hold > 0 && st.t <= HOLD_AT && HELD.has(strain + ":" + st.phase)) { st.hold -= dt; st.t = HOLD_AT; st.held = st.hold > 0; }
+  // usual. Waiting it out and turning in the lock still works; a dash on the old rhythm, or a turn too early, is read. A raging boss never waits.
+  if (st.hold > 0 && st.t <= HOLD_AT && HELD.has(strain + ":" + st.phase) && !(e.enrage >= BOSS_ENRAGE_MAX)) { st.hold -= dt; st.t = HOLD_AT; st.held = st.hold > 0; }
   else st.held = false;
   const open = (phase, t) => { Object.assign(st, { phase, t }); e.contactHearts = 0; }; // the punish window: still and harmless
   const near = (reach) => dist <= e.radius + DIVER_R + reach;
@@ -204,7 +204,9 @@ export function tickEndlessBosses(world, dt, { hurt }) {
       if (st.t <= 0) toIdle(e, st, K, layer);
       return;
     case "dread_maw:prowl_tell": {
-      if (st.t > LURCH.hold) { // aims at where the diver will be mid-rush, then locks for the last LURCH.hold s: turn then
+      // Aims at where the diver will be mid-rush, then locks for the last LURCH.hold s: turn then. A fully enraged Maw never locks (the
+      // stall backstop, world.js BOSS_ENRAGE_MAX): with the lock a reading bot dodged every rush and held an endless floor forever.
+      if (st.t > LURCH.hold || e.enrage >= BOSS_ENRAGE_MAX) {
         const q = readPoint(world, st.t + K.prowlTime * 0.5, layer), d = M.hypot(q.x - e.x, q.y - e.y) || 1;
         st.aimX = (q.x - e.x) / d; st.aimY = (q.y - e.y) / d;
       }

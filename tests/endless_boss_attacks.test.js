@@ -208,3 +208,17 @@ test("a swimming diver is led: the prowl aims where it will be, and the grid lay
   const v = start(g, "grid"), [along] = v.vector.wires;
   assert.ok(Math.abs(along.y1 - along.y2) < 1e-6 && along.x1 < g.player.x + 140 * VECTOR.gridTell && along.x2 > g.player.x + 140 * VECTOR.gridTell, "one wire runs along the swim, through where it will be");
 });
+
+test("a fully enraged Maw never locks its prowl: a turn inside the lock window is still followed (the stall backstop)", () => {
+  const aimAfterTurn = (enrage) => {
+    const w = dummyWorld("dread_maw", 100), e = bossOf(w);
+    e.enrage = enrage;
+    start(w, "prowl");
+    while (e.dread_maw.phase === "prowl_tell" && e.dread_maw.t > LURCH.hold * 0.5) run(w, DT);
+    w.player.x = 320; // the turn, after the lock
+    run(w, DT * 3);
+    return e.dread_maw.aimX;
+  };
+  assert.ok(Math.abs(aimAfterTurn(1)) < 0.05, "a calm Maw keeps its locked line");
+  assert.ok(aimAfterTurn(4) > 0.3, "a raging Maw turns with the diver");
+});
