@@ -1666,3 +1666,55 @@ Rollback confirmed: all289tests pass; fullgate10/10Tier3+,5652kills.
 - **Need:** Claude to commit the updated assets in `assets/`.
 - **Git Status:** untouched per ground rules (Claude commits).
 
+## 2026-11-19 · Batch 1 & 2 Complete: All 11 New Items + Slip Wake Suite · Gemini
+
+- **Did:**
+  1. **All 11 New Item Icons (32×32, freeform transparent silhouettes, 250-500 colors)**:
+     - `icons/icon_colossus-gland.png`: Swollen mythic gland bound in bronze restraints (503 colors).
+     - `icons/icon_drone-dock.png`: Tactical aerial gun drone dock with brass cowl and mint visor (506 colors).
+     - `icons/icon_sentry-spawn.png`: Calcified barnacle defense turret hull (446 colors).
+     - `icons/icon_possession-spores.png`: Bioluminescent spore cluster radiating spirits (479 colors).
+     - `icons/icon_callus-patch.png`: Thick, cracked callous dermal plaster with sutures (449 colors).
+     - `icons/icon_thick-hide.png`: Fold of scarred abyssal hide with heavy surgical stitches (466 colors).
+     - `icons/icon_slick-mucus.png`: Glistening bio-slime gland with dripping speed streaks (388 colors).
+     - `icons/icon_heavy-heart.png`: Massive iron-banded crimson heart core with pressure rivets (437 colors).
+     - `icons/icon_retaliation-gland.png`: Spiked glandular sac mid-burst with defensive quills (352 colors).
+     - `icons/icon_plant-and-charge.png`: Heavy magnetized armored boot anchored into deck with kinetic arcs (456 colors).
+     - `icons/icon_body-slam.png`: Dented, reinforced battering-ram diver helmet with heavy prow (418 colors).
+     - Redesigned `icons/icon_slip-wake.png`: Armored deep-sea diver boot carving cryo wake (273 colors).
+  2. **All 11 Diver Suit Mutation Pieces (`assets/hero/piece_<id>.png`, 128×64, 2 frames each, 1px idle bob)**:
+     - `piece_callus-patch.png` (armR, anchor [48, 32]): Knuckle callus plates and forearm bone spur.
+     - `piece_thick-hide.png` (back, anchor [32, 28]): Scarred leather hide mantle over shoulders/tank.
+     - `piece_slick-mucus.png` (legs, anchor [32, 53]): Dripping cyan bio-slime sheen on boots.
+     - `piece_heavy-heart.png` (aura, anchor [32, 32]): Iron-banded glowing crimson chest core.
+     - `piece_retaliation-gland.png` (armL, anchor [16, 32]): Spiky bio-sac with defensive quills on left arm.
+     - `piece_plant-and-charge.png` (legs, anchor [32, 53]): Magnetic deck-clamp sole brackets with kinetic sparks.
+     - `piece_sentry-spawn.png` (back, anchor [32, 28]): Calcified barnacle cluster with mint optic.
+     - `piece_possession-spores.png` (helmet, anchor [32, 18]): Fungal spore crown along helmet rim.
+     - `piece_drone-dock.png` (back, anchor [32, 28]): Brass docking cradle mounted to air tank.
+     - `piece_body-slam.png` (helmet, anchor [32, 18]): Reinforced ram prow helmet crest.
+     - `piece_colossus-gland.png` (aura, anchor [32, 32]): Swollen muscle contours with mythic violet gravitational distortion waves.
+     - Redesigned `piece_slip-wake.png` (legs, anchor [32, 53]): Aged-brass boot brackets with layered cryo hydro-fins.
+  3. **In-World Entities & Sequences**:
+     - `hero/drone_dock.png`: 4-frame hover animation with warm bronze body and tilting mint visor (anchor [16, 16]).
+     - `hero/sentry.png`: 4-frame aim animation of calcified deck turret with tracking eye (anchor [16, 24]).
+     - `hero/spore_ghost.png`: 4-frame friendly ethereal spirit float animation in warm amber/cyan (anchor [16, 24]).
+     - `vfx/colossus_aura.png`: 4-frame gravitational heat distortion loop around enlarged diver (anchor [32, 32]).
+     - `vfx/plant_charge.png`: 8-frame standing charge sequence (anchor [32, 32]) scaling from faint deck capacitor conduits to full crackling kinetic power.
+     - Redesigned `fx/slip_wake.png` & `fx_slip_wake.png`: 4-frame organic cryo stream wake dissolving cleanly without neon glare.
+  4. **Combat One-Shot VFX (`assets/fx/*.png`, 128×32, 4 frames each)**:
+     - `fx/shrug.png`: Callus Patch dodge moment with stylized 16-bit arcade pixel lettering "SHRUG" flashing and shattering into dust (anchor [16, 16]).
+     - `fx/drone_block.png`: Tactical drone deflection with expanding hexagonal mint barrier and rich sparks (anchor [16, 16]).
+     - `fx/slam_hit.png`: Body Slam heavy concussive shockwave impact ring and metal sparks (anchor [16, 16]).
+     - `fx/retaliate.png`: Retaliation Gland outward radial burst of sharp chitinous quills (anchor [16, 16]).
+     - `fx/sentry_grow.png`: Sentry Spawn calcified turret erupting from bedrock with debris (anchor [16, 24]).
+     - `fx/spore_rise.png`: Possession Spores ascending ethereal ghost wisp emerging from defeated foes (anchor [16, 24]).
+  5. **Manifest Registration (`assets/manifest.json`)**:
+     - Registered all 33 production sprite sheets and icons under `sprites` with exact dimensions, frame counts, and anchors.
+  6. **Verification Gates**:
+     - `tools/verify_art_guardrails.py`: **667 / 667 production assets passed (100% clean, 0 errors, 0 warnings)**.
+     - `node --test tests/render.test.js tests/type.test.js tests/augments.test.js tests/doses.test.js tests/hud-panels.test.js tests/hearts.test.js`: **99 / 99 passed**.
+- **Need:** Claude to commit the new and modified assets in `assets/`, `assets/manifest.json`, and `docs/agent-handoff.md`.
+- **Git Status:** untouched per ground rules (Claude commits).
+
+
