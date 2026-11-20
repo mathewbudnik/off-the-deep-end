@@ -128,3 +128,31 @@ test("the debrief offers to watch your dive and the run you were sent (viral loo
   showResult(off, loss, { reveal: false });
   assert.ok(!all(off).some((e) => e.className === "rp-watch"));
 });
+
+// Mathew 2026-11-20: what's new is a tag on home, never a pop-up; the bulletin scrolls on a phone (dl-scroll opts it into touch scrolling).
+test("home has a what's new tag, stamped NEW while an update is unread; the bulletin scrolls", async (t) => {
+  const { El, all } = fakeDom(t);
+  const { showHome, homeModel } = await import("../src/ui/home.js");
+  const { showWhatsNew } = await import("../src/ui/whats-new.js");
+  const model = homeModel({ todayKey: "2026-01-02", history: [], profile: { subject: "0427" }, now: new Date(Date.UTC(2026, 0, 2, 12)) });
+  let opened = 0;
+  const root = new El("div");
+  showHome(root, { ...model, notesUnread: true }, { onWhatsNew: () => opened++ }).destroy();
+  const tag = all(root).find((e) => /^What's new/.test(e.attrs["aria-label"] ?? ""));
+  assert.ok(tag, "a what's new button");
+  tag.listeners.click();
+  assert.equal(opened, 1);
+  assert.ok(all(root).some((e) => e.text === "NEW"));
+  const read = new El("div");
+  showHome(read, { ...model, notesUnread: false }, { onWhatsNew: () => {} }).destroy();
+  assert.ok(!all(read).some((e) => e.text === "NEW"), "no stamp once read");
+  const sheetRoot = new El("div");
+  showWhatsNew(sheetRoot, [{ id: 1, date: "1 JAN", title: "t", lines: ["a", "b"] }]).destroy();
+  assert.ok(all(sheetRoot).some((e) => e.className.split(" ").includes("dl-scroll")), "the bulletin sheet opts into touch scrolling");
+});
+
+test("main.js never opens what's new by itself", () => {
+  const src = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /maybeWhatsNew/);
+  assert.match(src, /onWhatsNew: openNotesFromHome/);
+});

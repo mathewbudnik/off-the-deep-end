@@ -28,7 +28,7 @@ import { font, outlined } from "./type.js";
 import { deathPose, drawHero, DEATH_STAMP_AT } from "./hero.js";
 import { DEATH_SECONDS } from "../game.js";
 import { getSheet, drawSprite, drawTinted, SPRITE_K } from "./assets.js";
-import { drawPanels, PANEL_BOTTOM, HEART_WELL } from "./hud-panels.js";
+import { drawPanels, PANEL_BOTTOM, HEART_WELL, hudTag } from "./hud-panels.js";
 import { liquidFor, drawLiquidHeart } from "./liquid.js";
 import { frameAt, enemyAnim, bossPhase } from "./anim.js";
 import { fxDraw, deckTier, PICKUP } from "./fx.js";
@@ -3197,12 +3197,16 @@ function drawBanked(ctx, x, n, fx) {
   const since = fx?.bankAt != null ? fx.t - fx.bankAt : Infinity, k = since < PICKUP.hudPop ? 1 - since / PICKUP.hudPop : 0;
   ctx.save(); ctx.translate(x + 4, LEVEL_MID); ctx.scale(1 + 0.6 * k * k, 1 + 0.6 * k * k); ctx.translate(-(x + 4), -LEVEL_MID);
   if (k > 0) { ctx.shadowColor = PALETTE.pod.main; ctx.shadowBlur = 10 * k; }
-  const y = LEVEL_MID - 6;
-  ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - 1, y - 1, 10, 14);
-  ctx.fillStyle = PALETTE.pod.main; ctx.fillRect(x, y, 8, 12);
-  ctx.fillStyle = PALETTE.pod.deep; ctx.fillRect(x + 1, y + 4, 6, 1); ctx.fillRect(x + 1, y + 7, 6, 1); // the pod's bands
+  const y = LEVEL_MID - 6, pod = getSheet("hope/pod_closed");
+  hudTag(ctx, x - 5, LEVEL_MID - 11, 48, 22); // a steel tag in the panels' style, so the counter belongs to the HUD (Mathew 2026-11-20: "unfinished")
+  if (pod) drawSprite(ctx, "hope/pod_closed", 0, x + 7, LEVEL_MID, { scale: 26 / (pod.frameW * SPRITE_K) }); // the sheet drawn 26 units across; the pod itself is about half of it
+  else {
+    ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - 1, y - 1, 10, 14);
+    ctx.fillStyle = PALETTE.pod.main; ctx.fillRect(x, y, 8, 12);
+    ctx.fillStyle = PALETTE.pod.deep; ctx.fillRect(x + 1, y + 4, 6, 1); ctx.fillRect(x + 1, y + 7, 6, 1); // the pod's bands
+  }
   ctx.shadowBlur = 0;
-  outlined(ctx, `x${n}`, x + 12, LEVEL_MID, PALETTE.pod.main, 12);
+  outlined(ctx, `x${n}`, x + 18, LEVEL_MID, PALETTE.pod.main, 12);
   ctx.restore();
 }
 

@@ -14,7 +14,7 @@ Claude checked every sheet name the code asks for against `assets/manifest.json`
   - V5 splatter is code-drawn dots.
 - **The new endless hunt has no visual of its own.** At 25:00 of endless, the suit starts leaking hearts.
 
-The batches below are in priority order. Do them one at a time and log each drop in `docs/agent-handoff.md`.
+The batches below are in priority order, starting with a small Batch 0. Do them one at a time and log each drop in `docs/agent-handoff.md`.
 
 **Read first:**
 - `docs/2026-11-18-visual-overhaul-plan.md` §5 (art rules and the cutting pipeline);
@@ -25,6 +25,16 @@ The batches below are in priority order. Do them one at a time and log each drop
 - Review every set as a GIF on the floor colour `#15133A`.
 - No emoji and no text in any sprite.
 - Bright green is only for pods and toxin. Mint `#7CF5D0` is only for the diver.
+
+## Batch 0 (do first, small): brighter plasma rifle
+
+Mathew, 2026-11-20: "plasma rifle needs brighter accent colors". Redraw the accents on `hero/hero_weapon_plasma_rifle.png`:
+- Keep the size, the frame (56×25, 1 frame), the anchor [14, 12] and the muzzle at [55, 5]. The code reads all of these.
+- Brighten the glowing parts: the plasma cells, the barrel coils and the sight. They should read against the dark floor `#15133A` at phone size.
+- The rifle's element is plasma, so use plasma orange `#FF8A1A` to hot white. Never the diver's mint.
+- The body stays dark metal, so the accents pop.
+- Redo the matching accents on `hero/hero_menu_pose_rifle.png`, `hero/hero_s0_stand_rifle.png`, `hero/hero_s0_armed_rifle.png`, `hero/hero_s0_walk_rifle.png` and `hero/gun_rifle.png`, so the rifle looks the same everywhere.
+- The code now draws the held rifle 15% larger. Don't change the sheet's size for that.
 
 ## Batch 1: the room-parts sheet for Depth 1 (unblocks V1)
 

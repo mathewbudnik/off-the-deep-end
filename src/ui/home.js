@@ -138,7 +138,7 @@ export function buildLine(build) {
   return `BUILD ${build.hash}${when}`;
 }
 
-// handlers: { reduced (no motion), firstShow (the title settles in), suitIssued (the tank sweeps and says so), onGlass (a tap on the tank glass: sound and buzz), build, onSettings, onCareer, weapon, todayKey, onDive, onNotebook, onStats, onPractice, onHowTo, onTransmit, onOpenFile, onDayRollover, printFile, onBoard? }
+// handlers: { reduced (no motion), firstShow (the title settles in), suitIssued (the tank sweeps and says so), onGlass (a tap on the tank glass: sound and buzz), build, onSettings, onCareer, weapon, todayKey, onDive, onNotebook, onStats, onPractice, onHowTo, onTransmit, onOpenFile, onDayRollover, printFile, onBoard?, onWhatsNew? }
 export function showHome(root, model, h = {}) {
   ensureCss();
   const m = model;
@@ -251,6 +251,11 @@ export function showHome(root, model, h = {}) {
       place(open, { x: 282, y: 720, w: 90, h: 90 });
     }
     place(el("div", "", m.teaser, `${hand};font-size:13px;line-height:13px;color:#E0A82E;pointer-events:none`), { x: 66, y: 690, w: 96, rot: -3 }); // on the console's top, clear of its cables
+  }
+  if (h.onWhatsNew) { // the bulletin is a tag on the wall, never a pop-up (Mathew 2026-11-20); NEW while an update is unread
+    place(el("div", "", "what's new", `${type};padding:2px 8px;background:#F4F1E8E6;color:#07060F;font-size:13px;pointer-events:none`), { x: 6, y: 462, rot: 3 });
+    if (m.notesUnread) place(el("div", "", "NEW", `${stencil};padding:1px 4px;background:#E0A82E;color:#07060F;font-size:11px;letter-spacing:.08em;pointer-events:none`), { x: 70, y: 452, rot: -6 });
+    place(hit(m.notesUnread ? "What's new: an update you haven't read" : "What's new", h.onWhatsNew), { x: 0, y: 450, w: 100, h: 44 });
   }
   place(hit("How to play", h.onHowTo), { x: 204, y: 800, w: 74, h: 44 }); // the plate's sticky note says "how to", before and after the dive
   return { destroy() { clearInterval(timer); globalThis.document?.removeEventListener?.("visibilitychange", onWake); globalThis.window?.removeEventListener?.("focus", onWake); scene.destroy(); } };

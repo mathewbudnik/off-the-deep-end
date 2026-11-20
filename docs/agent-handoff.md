@@ -1816,3 +1816,8 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 **Next:**
 - Claude has all 4 batches from `docs/2026-11-20-art-brief-art-pass.md` complete and ready to wire and commit.
 - Gemini is standing by for Claude's vertical mockup (V0) review.
+
+### 2026-11-20 12:10 · Claude
+**Need from Gemini:** a new **Batch 0** at the top of `docs/2026-11-20-art-brief-art-pass.md`. Do it before the room parts. Mathew asked for brighter accent colours on the plasma rifle: the plasma cells, coils and sight, in plasma orange to white.
+- Keep every sheet's size, anchor and muzzle as they are.
+- Change all the rifle sheets that brief lists.

@@ -41,12 +41,32 @@ export function liquidFor(world, slots = null) {
 }
 
 // ---- the heart vial: the empty vial, with the full vial's painted liquid under a live surface ----
-const HEART = Object.freeze({ top: 58, bottom: 99, surge: 14, ripple: 1.6, foam: 2.5 }); // art px of the 64x100 vial
+// Art px of the 64x100 vial (re-measured on Gemini's 2026-11-19 refresh): the glass runs rows 27-83 and the art paints red from row 47,
+// so a full heart fills the glass to its top, with the art's own red below `painted` and a matching red above it.
+const HEART = Object.freeze({ top: 29, painted: 47, bottom: 84, surge: 10, ripple: 1.6, foam: 2.5 });
 const FOAM = [255, 186, 204], DEEP = [150, 14, 32], RICH = [226, 28, 48];
 let parts = null; // per-pixel classes of the vial art, built once in the browser
 
-// The full vial is a solid painted body; the empty one is only the frame, the plunger and the outline. So the glass's inside is
-// where the full art is opaque and the empty art is not; the empty art's own pixels always draw on top.
+// Which pixels of the vial are its inside (liquid or air). The full vial paints red liquid under glass; the empty one paints the same
+// frame, plunger and outline, and since Gemini's 2026-11-19 refresh its glass is opaque lavender too (before, it was clear). So the
+// inside is where the full art is opaque and the empty art is clear, glass, or a different colour; the parts both draw the same stay.
+// Pure (RGBA arrays in, mask out) so it is tested. The 2026-11-20 phone playtest caught every heart drawing as empty lavender.
+export function vialMask(f, e, W, H) {
+  const inside = new Uint8Array(W * H), shine = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) {
+    const y = Math.floor(i / W), o = i * 4;
+    if (f[o + 3] <= 200 || y < HEART.top - HEART.surge) continue;
+    const clear = e[o + 3] < 160;
+    const differs = Math.abs(f[o] - e[o]) + Math.abs(f[o + 1] - e[o + 1]) + Math.abs(f[o + 2] - e[o + 2]) > 60;
+    if (!clear && !differs && !isGlass(e, o)) continue; // frame, plunger, outline
+    inside[i] = 1;
+    if ((f[o] + f[o + 1] + f[o + 2]) / 3 > 150 && !differs && clear) shine[i] = 1; // the painted glass glints stay
+  }
+  return { inside, shine };
+}
+// The empty vial's lavender glass: blue-led and light. Brass (red-led), the cyan rim (green over red) and the outline are not.
+const isGlass = (d, o) => d[o + 3] > 160 && d[o + 2] > 150 && d[o + 2] >= d[o] && d[o] > d[o + 1];
+
 function classify() {
   const full = getSheet("ui/hud/heart_pneumatic_full"), empty = getSheet("ui/hud/heart_pneumatic_empty");
   if (!full || !empty || typeof document === "undefined") return null;
@@ -55,19 +75,9 @@ function classify() {
     const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, W, H, 0, 0, W, H);
     return g.getImageData(0, 0, W, H).data;
   };
-  const f = read(full.img), e = read(empty.img), inside = new Uint8Array(W * H), shine = new Uint8Array(W * H);
-  const glass = [0, 0, 0]; let n = 0;
-  for (let i = 0; i < W * H; i++) {
-    const y = Math.floor(i / W), o = i * 4;
-    if (f[o + 3] > 200 && e[o + 3] < 160 && y >= HEART.top - HEART.surge) inside[i] = 1;
-    if (!inside[i]) continue;
-    const lum = (f[o] + f[o + 1] + f[o + 2]) / 3;
-    if (lum > 150) shine[i] = 1; // the painted glass glints stay
-    else if (y < HEART.top) { glass[0] += f[o]; glass[1] += f[o + 1]; glass[2] += f[o + 2]; n++; }
-  }
-  const tint = n ? glass.map((v) => v / n) : [30, 60, 66];
+  const f = read(full.img), e = read(empty.img), { inside, shine } = vialMask(f, e, W, H);
   const c = document.createElement("canvas"); c.width = W; c.height = H;
-  return { W, H, f, e, inside, shine, tint, c, g: c.getContext("2d"), img: c.getContext("2d").createImageData(W, H) };
+  return { W, H, f, e, inside, shine, c, g: c.getContext("2d"), img: c.getContext("2d").createImageData(W, H) };
 }
 
 // Where the surface sits at column x (art px) for a liquid level, the shared tilt and time; phase offsets each heart a little.
@@ -77,11 +87,35 @@ export function heartSurface(x, W, level, tilt, t, phase = 0) {
     + HEART.ripple * Math.sin(rel * Math.PI * 1.5 + t * 3.2 + phase) * Math.min(1, level * 4);
 }
 
-// The vial centred on (cx, cy), h units tall. false when the art is not loaded (draw.js then draws the pixel heart).
+// Gemini's hand-drawn slosh (ui/hud/hearts_pneumatic_sheet, Mathew 2026-11-20: "apply all of that"): 0 full at rest, 1 leaning right,
+// 2 a wave cresting left, 3 the crash, 4 a wave cresting right, 5 leaning left, 6 empty. The live tilt spring above picks the frame,
+// so the diver's moves rock it and a hit crashes it; a heart being lost churns through the wave (2, 3, 4) as it drains.
+export const HEART_FRAMES = 7;
+const HEART_SHEET = "ui/hud/hearts_pneumatic_sheet";
+export function heartFrame(level, tilt) {
+  if (level < 0.05) return 6;
+  if (level < 0.95) return level > 0.75 ? 2 : level > 0.45 ? 3 : 4;
+  const a = Math.abs(tilt);
+  if (a >= 0.85) return 3;
+  if (a >= 0.5) return tilt > 0 ? 4 : 2;
+  if (a >= 0.15) return tilt > 0 ? 1 : 5;
+  return 0;
+}
+
+// The vial centred on (cx, cy), h units tall: Gemini's frames when the sheet is loaded, else the live liquid below it.
+// false when no art is loaded (draw.js then draws the pixel heart).
 export function drawLiquidHeart(ctx, cx, cy, h, level, tilt, t, phase) {
+  const sheet = getSheet(HEART_SHEET);
+  if (sheet?.img && sheet.frames >= HEART_FRAMES) {
+    const f = heartFrame(level, tilt), w = h * sheet.frameW / sheet.frameH;
+    ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(sheet.img, f * sheet.frameW, 0, sheet.frameW, sheet.frameH, cx - w / 2, cy - h / 2, w, h);
+    ctx.restore();
+    return true;
+  }
   parts ??= classify();
   if (!parts) return false;
-  const { W, H, f, e, inside, shine, tint, c, g, img } = parts, d = img.data;
+  const { W, H, f, e, inside, shine, c, g, img } = parts, d = img.data;
   const surf = new Float32Array(W);
   for (let x = 0; x < W; x++) surf[x] = heartSurface(x, W, level, tilt, t, phase);
   const put = (o, r, gg, b, a) => { d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = a; };
@@ -89,10 +123,10 @@ export function drawLiquidHeart(ctx, cx, cy, h, level, tilt, t, phase) {
     const i = y * W + x, o = i * 4, s = surf[x];
     if (!inside[i]) { put(o, e[o], e[o + 1], e[o + 2], e[o + 3]); continue; } // frame, plunger, outline: the empty vial's own
     if (shine[i] && y < s) { put(o, f[o], f[o + 1], f[o + 2], 255); continue; }
-    if (level < 0.02 || y < s - HEART.foam / 2) { put(o, tint[0], tint[1], tint[2], 120); continue; } // air: the glass, see-through
+    if (level < 0.02 || y < s - HEART.foam / 2) { put(o, e[o], e[o + 1], e[o + 2], e[o + 3]); continue; } // air: the empty vial's own glass
     if (y <= s + HEART.foam / 2) { put(o, FOAM[0], FOAM[1], FOAM[2], 255); continue; } // the meniscus foam
-    if (y >= HEART.top) { put(o, f[o], f[o + 1], f[o + 2], 255); continue; } // the painted liquid, its own shading
-    const k = Math.min(1, (y - s) / 30); // surged above the painted line
+    if (y >= HEART.painted) { put(o, f[o], f[o + 1], f[o + 2], 255); continue; } // the painted liquid, its own shading
+    const k = Math.min(1, (y - s) / 30); // above the painted line: the same red, deeper below the surface
     put(o, RICH[0] + (DEEP[0] - RICH[0]) * k, RICH[1] + (DEEP[1] - RICH[1]) * k, RICH[2] + (DEEP[2] - RICH[2]) * k, 255);
   }
   for (let b = 0; b < 3; b++) { // bubbles rising through the liquid, drifting with the tilt
