@@ -249,6 +249,19 @@ const RENDER = {
     const rows = [{ position: 1, username: "Ace", tier: 9 }, { position: 2, username: "maraschino", tier: 6 }, { position: 3, username: "Deepwell", tier: 5 }];
     showBriefing(ui, { ...buildDay(day(10)), weapon: "pistol" }, () => {}, { streakDays: 5, boardTop: Promise.resolve(rows) });
   },
+  "briefing-rule"() { // daily rule R2: the longest rule line, on a first dive (the rule shows even with the file closed)
+    showBriefing(ui, { ...buildDay(day(10), { rule: "noRerolls" }), weapon: "pistol" }, () => {}, { firstDive: true });
+  },
+  "board-rule"() {
+    const row = (position, username, tier, timeAlive, score) => ({ position, username, score, tier, killed: tier >= 6, timeAlive, clearTime: tier >= 6 ? timeAlive : null, title: "FIELD DIVER", suit: "mint" });
+    showBoard(ui, { rows: [row(1, "Ace", 9, 301, 81840), row(2, "mara", 6, 188, 62340), row(3, "Deepwell", 5, 204, 38115)], rule: "LONG CHAIN", onBack() {} });
+  },
+  "tally-rule"() {
+    const score = { total: 14820, depths: 3, layers: 0, cleared: false, dive: 7500, endless: 0, combat: 5520, cleanFloors: 1, events: 1, bossSpeed: 0, bestMultiplier: 2.5, bestChain: 61 };
+    showResult(ui, { ...death(4, { score }), rule: "swarm" }, { subject: "4821", reveal: true, history: [{ key: day(2), score: 31200 }], onBack() {} });
+    document.querySelector(".rp-sheet")?.click();
+    document.querySelector(".tl-ledger")?.scrollIntoView({ block: "center" });
+  },
   "stats-fl1"() {
     const tiers = [1, 3, 6, 2, 4, 1, 5, 6, 3, 1];
     const history = tiers.map((t, i) => ({ key: day(i + 1), dive: i + 1, tierReached: t, cleared: t === 6 && i % 2 === 0, clearTime: 190, weapon: "pistol", kills: 80 }));

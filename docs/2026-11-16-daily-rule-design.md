@@ -116,6 +116,13 @@ Every rule must pass before it joins the pool. These are the bounds; never loose
 - One SWARM run hit the open endless problem (ROADMAP 4.2): a sustain build at endless depth 56 could neither kill the boss nor die. The report counts such a run as a stall.
 - Nothing shows the rule yet: that is R2. R1 should not go live before R2, or players meet a rule nobody told them about.
 
+### R2 built (2026-11-19), text only, provisional
+
+- **Briefing** (`briefing.js` `ruleModel`, `ruleBlock`): TODAY'S RULE, the name in the featured gold and its one line, under the strain. It shows on a first dive too, outside the closed specimen file: unlike the featured items, the rule changes the run whether or not you read it (a change from §3.3). A quiet day reads QUIET DAY, "No rule today."; the orientation tank and pre-daily practice show nothing.
+- **Board**: the TODAY title gets the rule on a smaller second line inside the plate ("TODAY" over "LONG CHAIN"); one line wrapped out of the plate.
+- **Autopsy**: `result.rule` is saved with every run; the ledger's header reads "SWARM DAY".
+- **Not done:** the A8 stamps (Gemini) and the share card stamp, which waits for them. Review views: `briefing-rule`, `board-rule`, `tally-rule` (the autopsy views render dark in headless Chrome, `tally-death` included; checked by rendering the ledger directly).
+
 Each slice lands with tests, `verify_build` and a review view. It gets a phone playtest target:
 
 > Does the briefing's rule change how you play the first floor? After a week, can you name yesterday's rule?

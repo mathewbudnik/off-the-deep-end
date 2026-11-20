@@ -5,7 +5,7 @@ import { getAugment } from "../src/augments.js";
 import { bossForDay } from "../src/bosses.js";
 import { STRAIN_NAMES } from "../src/ui/result.js";
 import { ELEMENTS, LAYERS } from "../src/elements.js";
-import { diveNumber, gunLine, GUN_LINE, showBriefing, gunCard, TILES_NOTE } from "../src/ui/briefing.js";
+import { diveNumber, gunLine, GUN_LINE, showBriefing, gunCard, TILES_NOTE, ruleModel } from "../src/ui/briefing.js";
 import { loadAssets } from "../src/render/assets.js";
 import { musicLevel } from "../src/audio.js";
 
@@ -43,12 +43,14 @@ test("diveNumber counts days since 2026-10-27, starting at 1", () => {
 const TILES = `???${TILES_NOTE}`;
 const HEAD = "STATION 4 · SPECIMEN DOSSIERDIVE #8"; // polish P8: the briefing is a dossier on the desk
 // S7: the day's featured items sit in the file, after the reel pips: the day's name, then each item's name.
+// Daily rule R2: today's rule sits under the strain, outside the specimen file (it changes the run, so it shows on a first dive too).
+const RULE = (() => { const m = ruleModel(buildDay("2026-11-03")); return m ? `TODAY'S RULE${m.name}${m.line}` : ""; })();
 const FEAT = (() => { const day = buildDay("2026-11-03"); return `FEATURED TODAY${dayName(day).toUpperCase()}${day.featured.map((id) => getAugment(id).name).join("")}`; })();
 
 test("briefing shows DIVE #n, diver vs ? strain, the strain, three hidden layer tiles, the reel pips, the Gun of the Day, one button", (t) => {
   const { root } = setup(t, "2026-11-03");
   const strain = bossForDay("2026-11-03");
-  assert.equal(root.textContent, `${HEAD}DIVERVS?STRAINCLASSIFIED${STRAIN_NAMES[strain]}${TILES}REELS${FEAT}GUN OF THE DAYPLASMA PISTOLFires in quick bursts, then has a reloadDIVE`);
+  assert.equal(root.textContent, `${HEAD}DIVERVS?STRAINCLASSIFIED${STRAIN_NAMES[strain]}${RULE}${TILES}REELS${FEAT}GUN OF THE DAYPLASMA PISTOLFires in quick bursts, then has a reloadDIVE`);
   assert.equal(root.all((e) => e.tagName === "button").length, 1);
   assert.equal(root.all((e) => e.tagName === "canvas" || e.tagName === "img").length, 0, "no boss picture");
 });
@@ -63,10 +65,10 @@ test("the briefing never gives the answer: no layer name, no element, no WEAK TO
 test("the first dive's briefing shows the name and the gun; SPECIMEN FILE opens the hidden tiles, reels and featured items", (t) => {
   const { root, taps } = setup(t, "2026-11-03", { firstDive: true });
   const strain = bossForDay("2026-11-03");
-  assert.equal(root.textContent, `${HEAD}DIVERVS?STRAINCLASSIFIED${STRAIN_NAMES[strain]}SPECIMEN FILEGUN OF THE DAYPLASMA PISTOLFires in quick bursts, then has a reload.DIVE`);
+  assert.equal(root.textContent, `${HEAD}DIVERVS?STRAINCLASSIFIED${STRAIN_NAMES[strain]}${RULE}SPECIMEN FILEGUN OF THE DAYPLASMA PISTOLFires in quick bursts, then has a reload.DIVE`);
   const file = root.all((e) => e.tagName === "button" && e.textContent === "SPECIMEN FILE")[0];
   file.dispatchEvent(new Event("click"));
-  assert.equal(root.textContent, `${HEAD}DIVERVS?STRAINCLASSIFIED${STRAIN_NAMES[strain]}${TILES}REELS${FEAT}GUN OF THE DAYPLASMA PISTOLFires in quick bursts, then has a reload.DIVE`);
+  assert.equal(root.textContent, `${HEAD}DIVERVS?STRAINCLASSIFIED${STRAIN_NAMES[strain]}${RULE}${TILES}REELS${FEAT}GUN OF THE DAYPLASMA PISTOLFires in quick bursts, then has a reload.DIVE`);
   assert.equal(root.all((e) => e.tagName === "button").length, 1, "only DIVE is left");
   assert.equal(taps.length, 0, "opening the file never starts the dive");
 });

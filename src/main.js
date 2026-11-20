@@ -28,6 +28,7 @@ import { createCounter, linkSource } from "./counts.js";
 import { ensureStyle, h, applyUiArt } from "./ui/lab.js";
 import { showDispensary } from "./ui/dispensary.js";
 import { createVisit } from "./ui/rolls.js";
+import { RULES, ruleForDay } from "./rules.js";
 import { reelCard } from "./offers.js";
 import { createDispenseAudio, createBuzz } from "./dispense-audio.js";
 import { createDoseMemory } from "./dose-brain.js";
@@ -740,7 +741,7 @@ function openBoard() {
   const rowsFor = (tab, by) => (tab === "today" ? client.board(key, 50, by) : client.allTime(50));
   const rowOf = (name, tab) => (tab === "today" ? client.player(name, key) : client.best(name));
   const view = showBoard(ui, { rows: null, history: lab.history(), onBack: () => { labView = "home"; sync(); }, onStats: () => { labView = "stats"; sync(); },
-    onTab: (tab, by) => load(tab, by), onSearch: (q) => client.search(q), onPlayer: rowOf, onRow: openRunFile, labs: labHandlers() });
+    onTab: (tab, by) => load(tab, by), onSearch: (q) => client.search(q), onPlayer: rowOf, onRow: openRunFile, labs: labHandlers(), rule: RULES[ruleForDay(key)]?.name ?? null });
   const me = client.account()?.username;
   // A stat tab (S4) pins your row only when it is in that list: your score's place is not your place on the stat.
   function load(tab, by = "score") {

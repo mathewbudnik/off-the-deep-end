@@ -9,6 +9,7 @@ import { countUp } from "./fx.js";
 import { getSheet } from "../render/assets.js";
 import { playReelTick, playStamp } from "../audio.js";
 import { MASTERY } from "../score.js";
+import { RULES } from "../rules.js";
 
 export const TUBES = 8, TALLY_ROW_MS = 160, TALLY_ROLL_MS = 900;
 const INK = "#2A2238", DIM = "#7A7088", RED = "#C8323C";
@@ -31,7 +32,8 @@ export function tallyModel(result, history = []) {
   // The lines add up to the total by construction (score.js breakdown); tests/tally.test.js holds it.
   const prior = history.filter((h) => h.key !== result.key && typeof h.score === "number").map((h) => h.score);
   const best = prior.length ? Math.max(...prior) : null;
-  return { rows, total: s.total, best, newBest: best != null && s.total > best, first: best == null };
+  const rule = RULES[result.rule]?.name ?? null; // the ledger header names the day's rule, so a score is read against its day (daily rule R2)
+  return { rows, total: s.total, best, newBest: best != null && s.total > best, first: best == null, rule };
 }
 
 export function nixieGlyphs(n, tubes = TUBES) {
@@ -60,6 +62,7 @@ function ensureCss() {
 .tl-tube{position:absolute;z-index:1;width:${14 * TUBE_SCALE}px;height:${24 * TUBE_SCALE}px;background-repeat:no-repeat;background-size:auto 100%;image-rendering:pixelated}
 .tl-burn{position:absolute;left:20px;width:260px;height:60px;top:${BOX.railY - 60 + 6}px;background-repeat:no-repeat;background-size:auto 100%;image-rendering:pixelated;pointer-events:none;z-index:0} /* behind the tubes: the flames lick round them, the digits stay read */
 .tl-stamp{position:absolute;left:${BOX.stamp.x}px;top:${BOX.stamp.y}px;padding:1px 6px;border:3px solid ${RED};color:${RED};font-size:19px;transform:rotate(-8deg);opacity:.9}
+.tl-rule{position:absolute;left:20px;top:12px;font-size:17px;letter-spacing:.04em;color:${INK}}
 .tl-best{position:absolute;left:${BOX.best.x}px;top:${BOX.best.y}px;font-size:15px;color:${DIM}}
 @keyframes tl-burn{to{background-position-x:-1560px}}
 @keyframes tl-ignite{to{background-position-x:-1040px}}`;
@@ -71,6 +74,7 @@ export function showTally(parent, model, { reveal = true, buzz = () => {}, reduc
   const paper = sprite("ui/result/ledger");
   const el = div("tl-ledger", paper ? `background:${paper} 0 0/300px 260px no-repeat` : `background:#EFE7D6;border:2px solid #07060F`);
   el.setAttribute("aria-label", `Score ${fmt(model.total)}`);
+  if (model.rule) el.appendChild(div("tl-rule", "", `${model.rule} DAY`));
   const rows = model.rows.map((r, i) => {
     const row = div("tl-row", `top:${BOX.rows.y + i * 25}px`);
     const label = document.createElement("b"), detail = document.createElement("i"), pts = document.createElement("span");

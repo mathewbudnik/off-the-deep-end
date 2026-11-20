@@ -58,6 +58,7 @@ export function createGame(key, storage, { rngSeed, firstMeet: meet, rule } = {}
     result.score = breakdown(w); // the board ranks by result.score.total (score.js)
     result.doses = w.doses.map((d) => ({ ...d })); // contaminated doses taken (ROADMAP 3.2)
     result.doors = [...game.route]; // the section doors taken, in order (ROADMAP 3.1)
+    result.rule = game.day.rule ?? null; // the daily rule the run was played under (rules.js): the autopsy's ledger names it
     result.eventsWon = w.eventsWon; // floor events won: a line on the career receipt (career.js)
     if (w.clearTime != null) result.clearTime = w.clearTime;
     if (w.endless) {

@@ -177,6 +177,7 @@ const CSS = `
 .bd-badge1{background-image:url(assets/ui/board/badge_1.png)} .bd-badge2{background-image:url(assets/ui/board/badge_2.png)} .bd-badge3{background-image:url(assets/ui/board/badge_3.png)}
 .bd-body{min-width:0;display:flex;flex-direction:column}
 .bd-line{display:flex;align-items:center;min-width:0} .bd-line .bd-who{overflow:hidden;text-overflow:ellipsis}
+.bd-rule{font-size:15px;letter-spacing:.12em;line-height:1;margin-top:2px;color:#9FB3AE;text-shadow:1px 1px 0 #07060F}
 .bd-plate .bd-title{margin:1px 0 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bd-pts{display:flex;flex-direction:column;align-items:flex-end}
 .bd-score{font-size:20px;color:#FFC86B;text-shadow:0 0 6px #E0A82E66}
@@ -222,7 +223,7 @@ const TABS3 = [["today", "TODAY"], ["alltime", "ALL TIME"], ["mine", "MINE"]];
 const TABS4 = [["today", "TODAY"], ["alltime", "ALL TIME"], ["lab", "LAB"], ["mine", "MINE"]]; // friend labs (viral loop V5)
 const BOARD_TABS = [{ x: 4, y: 186, w: 112, h: 36 }, { x: 139, y: 186, w: 112, h: 36 }, { x: 274, y: 186, w: 112, h: 36 }]; // the plate's three tab sockets
 const BOARD_TABS4 = [0, 1, 2, 3].map((i) => ({ x: 4 + i * 96, y: 186, w: 94, h: 36 })); // four tabs over the same strip (the tab art covers it)
-export function showBoard(root, { rows, mine = null, failed = false, history = [], onTab, onSearch, onPlayer, onBack, onStats, onRow = null, labs = null } = {}) {
+export function showBoard(root, { rows, mine = null, failed = false, history = [], onTab, onSearch, onPlayer, onBack, onStats, onRow = null, labs = null, rule = null } = {}) { // rule: today's rule name (rules.js), on the TODAY title
   const TABS = labs ? TABS4 : TABS3;
   let panel = null;
   ensureStyle();
@@ -258,6 +259,8 @@ export function showBoard(root, { rows, mine = null, failed = false, history = [
   });
   stats.append(...statBtns);
   const title = h("div", "dl-title bd-title", "TODAY");
+  const ruleLine = rule ? h("div", "bd-rule", rule) : null; // the day's board names its rule (daily rule R2), on its own line under TODAY
+  if (ruleLine) title.appendChild(ruleLine);
   const tabBtns = TABS.map(([id, label]) => {
     const b = h("button", id === tab ? "dl-btn bd-tab on" : "dl-btn bd-tab", label);
     b.addEventListener("click", () => {
@@ -265,6 +268,7 @@ export function showBoard(root, { rows, mine = null, failed = false, history = [
       tab = id; seq++;
       tabBtns.forEach((x, i) => { x.className = TABS[i][0] === tab ? "dl-btn bd-tab on" : "dl-btn bd-tab"; });
       title.textContent = label;
+      if (id === "today" && ruleLine) title.appendChild(ruleLine);
       q.value = ""; names.replaceChildren(); found.textContent = ""; found.className = "bd-note";
       q.style.display = tab === "mine" || tab === "lab" ? "none" : "";
       stats.style.display = tab === "today" ? "" : "none";

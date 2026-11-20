@@ -4,6 +4,7 @@
 // (the diver's idle frame) facing the specimen box, the Gun of the Day card pinned on, today's top three and the streak.
 // No DOM access at import time, so Node tests can import this module.
 import { diveNumber, featuredOf, dayName } from "../daily.js";
+import { QUIET_EVERY, ruleOf } from "../rules.js";
 import { getAugment } from "../augments.js";
 import { bossForDay } from "../bosses.js";
 import { PALETTE } from "../render/palette.js";
@@ -58,6 +59,7 @@ const CSS = `
 .bf-feat{display:flex;flex-direction:column;align-items:center;gap:4px}
 .bf-feat-name{font-family:'Allerta Stencil',monospace;font-size:16px;letter-spacing:.06em;color:#F4C542;text-shadow:2px 2px 0 #07060F}
 .bf-feat-row{display:flex;justify-content:center;gap:8px}
+.bf-rule-line{font-size:17px;line-height:1.05;text-align:center;color:#C9D6D2}
 .bf-feat-row div{display:flex;flex-direction:column;align-items:center;width:96px;font-size:15px;line-height:1;text-align:center;color:#C9D6D2}
 .bf-feat-row img{width:32px;height:32px;image-rendering:pixelated}
 .dl-brief-gun{position:relative;display:flex;align-items:center;gap:10px;padding:2px 4px;border:14px solid transparent;border-image:url(assets/ui/parts/gun_card.png) 16 fill / 14px stretch;image-rendering:pixelated;text-align:left}
@@ -130,6 +132,23 @@ export function featuredBlock(day) {
   return box;
 }
 
+// Today's rule (docs/2026-11-16-daily-rule-design.md, slice R2): its name and one line, read once before the dive (Slay the Spire shows its
+// daily modifiers only at the start). A quiet day says so. Nothing for the orientation tank or practice before the first daily dive.
+// Shown on every dive, the first included: unlike the featured items, the rule changes the run whether or not you read it.
+export function ruleModel(day) {
+  const r = ruleOf(day), n = diveNumber(day.key);
+  if (r) return { name: r.name, line: r.line };
+  return n >= 1 && n % QUIET_EVERY === 0 ? { name: "QUIET DAY", line: "No rule today." } : null;
+}
+export function ruleBlock(day) {
+  const m = ruleModel(day);
+  if (!m) return null;
+  const box = h("div", "bf-feat bf-rule");
+  box.setAttribute("aria-label", `Today's rule: ${m.name}. ${m.line}`);
+  box.append(h("div", "bf-lbl", "TODAY'S RULE"), h("div", "bf-feat-name", m.name), h("div", "bf-rule-line", m.line));
+  return box;
+}
+
 // The briefing as a lab dossier on the desk (docs/2026-11-11-polish-audit.md P8; Hades' boss title card, Slay the Spire's daily panel):
 // the dive, the subject facing the classified specimen, the strain, its hidden layers, the reel pips, the gun card pinned on,
 // and in the space below today's top three (board on) and your streak.
@@ -170,7 +189,7 @@ export function showBriefing(root, day, onDive, { firstDive = false, featured = 
     file.appendChild(open);
   } else file.append(...more());
   file.style.cssText = "display:flex;flex-direction:column;gap:8px";
-  sheet.append(head, vs, h("div", "bf-strain", STRAIN_NAMES[strain]), file, gunCard(day.weapon, firstDive));
+  sheet.append(head, vs, h("div", "bf-strain", STRAIN_NAMES[strain]), ...[ruleBlock(day)].filter(Boolean), file, gunCard(day.weapon, firstDive));
   if (boardTop) { // filled when the board answers; nothing waits on it
     const board = h("div", "bf-board");
     board.style.display = "none";
