@@ -6,12 +6,13 @@
 //   notesToShow(notes, seenId, { returning }) -> the entries to show unasked (newer than seenId), or [] (none new, or a new player)
 export const PATCH_NOTES = Object.freeze([
   {
-    id: 3, date: "20 NOV", title: "Daily rules",
+    id: 3, date: "19 NOV", title: "Daily rules and 11 new items",
     lines: [
       "Most days now have a rule for everyone's run: SWARM, LONG CHAIN or NO REROLLS. Every 7th day is quiet. The dossier says which before you dive.",
       "The board and your autopsy name the day's rule.",
+      "11 new items, from Thick Hide and Sentry Spawn to the mythic Colossus Gland. Some wear placeholder icons until their art is drawn.",
+      "Immortal Meat Pact now recharges after it saves you.",
       "Pods and the reel at a floor's end are now one visit to the dispenser, with a ROLL 2 OF 4 counter.",
-      "This page: what's new, once after each update. Read it again from settings.",
     ],
   },
   {
