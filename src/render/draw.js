@@ -29,7 +29,7 @@ import { deathPose, drawHero, DEATH_STAMP_AT } from "./hero.js";
 import { DEATH_SECONDS } from "../game.js";
 import { getSheet, drawSprite, drawTinted, SPRITE_K } from "./assets.js";
 import { drawPanels, PANEL_BOTTOM, HEART_WELL, hudTag } from "./hud-panels.js";
-import { liquidFor, drawLiquidHeart } from "./liquid.js";
+import { heartPops, drawVialHeart, drawHeartBreak } from "./liquid.js";
 import { frameAt, enemyAnim, bossPhase } from "./anim.js";
 import { fxDraw, deckTier, PICKUP } from "./fx.js";
 import { depthFor, drawDepth, drawHeroPool } from "./depth.js";
@@ -2927,19 +2927,22 @@ export function pactPipsAt(ctx, world, x0, y) {
   ctx.fillStyle = FRENZY_COLOUR; ctx.fillRect(x - PACT_PIP / 2, y + PACT_PIP / 2 - fill, PACT_PIP, fill);
 }
 
-// The hearts row in its well, the last one beating, then the count ("4/5"); then any cracked hearts still flying off their lost slots.
+// The hearts row in its well, the last one beating; then any lost hearts still breaking over their slots.
+const popState = new WeakMap();
 function drawHearts(ctx, world, fx) {
   const p = world.player, slots = heartSlots(p.hp, p.maxHp), n = slots.length, cell = heartCell(n), step = heartStep(n);
-  const liquid = liquidFor(world, slots);
+  let st = popState.get(p); if (!st) popState.set(p, st = {});
+  const pops = heartPops(st, slots, world.t ?? 0), vialH = Math.min(HEART_WELL.h - 2, step / 0.66);
   slots.forEach((s, i) => {
     const beat = p.hp === 1 && i === 0 ? 1 + BEAT_GROW * Math.max(0, Math.sin(world.t * Math.PI * 2 * BEAT_HZ)) : 1;
-    // live liquid in the vial (liquid.js): drains when lost, refills when healed, sloshes with the diver; vials never overlap
-    if (drawLiquidHeart(ctx, HEARTS_X + i * step + 3.5 * cell, HEARTS_MID, Math.min(HEART_WELL.h - 2, step / 0.66) * beat, liquid.levels[i], liquid.tilt, world.t ?? 0, i * 0.9)) return;
+    // Hollow Knight's masks (liquid.js): the vial whole, full or empty; a heal pops it back in; vials never overlap
+    if (drawVialHeart(ctx, HEARTS_X + i * step + 3.5 * cell, HEARTS_MID, vialH * beat, s === "full", pops[i])) return;
     const size = 7 * cell * beat; // grows around the heart's centre
     drawHeart(ctx, HEARTS_X + i * step - (size - 7 * cell) / 2, heartsTop(n) - (size - 6 * cell) / 2, cell * beat, s === "full" ? PALETTE.heart.full : PALETTE.heart.empty, s === "full");
   });
   drawPactPips(ctx, world, n);
   for (const h of fx?.hearts ?? []) {
+    if (drawHeartBreak(ctx, HEARTS_X + h.slot * step + 3.5 * cell, HEARTS_MID, vialH, h.age, h.life)) continue; // the mask shatters in its slot
     const k = h.age / h.life;
     const x = HEARTS_X + h.slot * step + h.dx * h.age, y = heartsTop(n) - 40 * h.age + 90 * h.age * h.age;
     drawHeart(ctx, x, y, cell, PALETTE.heart.full, true, 1 - k);

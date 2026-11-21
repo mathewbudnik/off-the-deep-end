@@ -14,7 +14,7 @@ export const PATCH_NOTES = Object.freeze([
       "Kills leave dark splatter on the deck for a while and throw chunks. Reduce effects turns both off.",
       "Deep in endless, you can see the suit leak each time it loses a heart.",
       "The plasma rifle's glow is brighter, and the archive shows each gun in full detail.",
-      "The hearts bar is as long as your hearts, without the 5/5 count.",
+      "Hearts are solid vials: a hit shatters one, a heal pops it back in. The bar is as long as your hearts, with no 5/5.",
     ],
   },
   {
