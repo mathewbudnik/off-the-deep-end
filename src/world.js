@@ -103,27 +103,14 @@ export const BOSS_ENRAGE_MAX = 4; // a stalled boss speeds up by finalEscalation
 // At full enrage the boss shrugs off slows and flinches and chases at least this x the diver's speed, so no build kites it forever
 // (2026-11-05: Frostbite slows, dart flinches and heals let a kiting bot hold a stalled endless boss floor past 1800 s).
 export const ENRAGE_OUTRUN = 1.5;
-// The hunt (2026-11-20, after Vampire Survivors' Reaper at 30:00): from ENDLESS_HUNT_AFTER s of endless every foe chases at least
-// ENRAGE_OUTRUN x the diver's speed. Endless health doubles every 45 s, so by then a full arena of unkillable melee grunts was a stalemate: a firstCard
-// bot holding every item kited them past 1,000,000 harness steps. The god-build gate (balance.test.js) holds endless under 1800 s.
-export const ENDLESS_HUNT_AFTER = 1500; // 25:00, so the leak ends a god build inside the gate's 1800 s
-export const hunting = (world) => world.endless && world.endlessT >= ENDLESS_HUNT_AFTER;
-// The leak: in the hunt the suit also loses a heart every LEAK.first s, the wait halving every LEAK.halve s down to LEAK.min. It skips blocks,
-// bubbles and i-frames, so heals and hit-blockers can't hold it off and every endless run ends. A leak to 0 hearts can still fire Meat Pact.
-export const LEAK = Object.freeze({ first: 8, halve: 60, min: 0.25 });
-export const leakEvery = (endlessT) => Math.max(LEAK.min, LEAK.first * M.pow(0.5, Math.max(0, endlessT - ENDLESS_HUNT_AFTER) / LEAK.halve));
-function tickLeak(world, dt) {
-  if (!hunting(world)) return;
-  if (world.leakT == null) world.events.hint.push("hunt"); // the first frame of the hunt
-  world.leakT = (world.leakT ?? 0) + dt;
-  const every = leakEvery(world.endlessT);
-  if (world.leakT < every) return;
-  world.leakT -= every;
-  const p = world.player;
-  p.hp -= 1; world.heartsLost += 1; p.hurtT = 0; world.lastHurtT = world.t;
-  world.events.hurt.push({ x: p.x, y: p.y, hearts: 1, left: p.hp, leak: true });
-  if (p.hp <= 0 && pactLeft(world) > 0) startFrenzy(world);
-}
+// Deep endless hits harder (Mathew 2026-11-20 removed the hunt: "find a better way to balance the end game"). Endless enemy damage already
+// doubled every 45 s, but a grunt's touch always cost 1 heart, so the doubling never reached the hearts. From DEEP_HITS.from s of endless
+// every hit that lands costs 1 more heart, and 1 more each DEEP_HITS.every s after: 2 at 12:00, 3 at 18:00, 4 at 24:00. Blocks, bubbles,
+// dodges and i-frames still stop the whole hit, so it's a steady climb you can play around, with no timer or cliff. After the Binding of
+// Isaac's later floors (full-heart hits) and Risk of Rain 2's difficulty clock. Provisional: with it every god-build day ends by about
+// 1300 s of endless (the gate is 1800); without it day 6 ran to 2345 s.
+export const DEEP_HITS = Object.freeze({ from: 720, every: 360 });
+export const deepHitExtra = (world) => (world.endless ? Math.max(0, Math.floor((world.endlessT - DEEP_HITS.from) / DEEP_HITS.every) + 1) : 0);
 export const FLINCH_SECONDS = 0.08, KNOCKBACK = 10;
 const HELPER_ORBIT = 40, FLEE_MARGIN = 12;
 
@@ -526,7 +513,6 @@ function movePlayer(world, dt, input) {
 
 function moveEnemies(world, dt) {
   const p = world.player;
-  const hunt = hunting(world);
   for (const e of world.enemies) {
     const def = ENEMY_TYPES[e.type];
     if (e.busy) continue; // a boss mid-attack moves itself (warden.js)
@@ -607,7 +593,7 @@ function moveEnemies(world, dt) {
       }
     }
     if (e.type === "boss" && !enraged) { strafeBoss(world, e, def, d, slow, dt); continue; }
-    const step = Math.max(def.speed * (e.speedMult ?? 1) * (e.enrage ?? 1) * (e.chaseMult ?? 1) * slow, enraged || hunt ? world.stats.speed * ENRAGE_OUTRUN : 0) * dt; // chaseMult: a boss pressing between attacks
+    const step = Math.max(def.speed * (e.speedMult ?? 1) * (e.enrage ?? 1) * (e.chaseMult ?? 1) * slow, enraged ? world.stats.speed * ENRAGE_OUTRUN : 0) * dt; // chaseMult: a boss pressing between attacks
     const v = world.vip, toVip = v && dist(e, v) < d; // an enemy nearer the drone than the player goes for the drone
     // Hologram decoy distraction: basic enemies are drawn toward nearby shadow clones
     const activeClone = e.type !== "boss" && world.effects?.find((fx) => fx.kind === "clone" && dist(e, fx) < Math.min(d, 160));
@@ -864,6 +850,9 @@ function hurtPlayer(world, hearts, from) {
     world.events.blasts.push({ kind: "bubble", x: p.x, y: p.y, r: 26, colour: BUBBLE_COLOUR });
     return;
   }
+  const deep = deepHitExtra(world);
+  if (deep > 0 && world.deepShown !== deep) { world.deepShown = deep; world.events.hint.push("deep"); } // each step up, once
+  hearts += deep;
   p.hp -= hearts; world.heartsLost += hearts; // career feats (career.js): a bubble-absorbed hit costs none
   scoreHurt(world); // the chain keeps half its stages
   world.iframes = HURT_IFRAMES;
@@ -878,7 +867,7 @@ function hurtPlayer(world, hearts, from) {
     p.x = Math.min(ARENA.w, Math.max(0, p.x + ux * HURT_PUSH));
     p.y = Math.min(ARENA.h, Math.max(0, p.y + uy * HURT_PUSH));
   }
-  world.events.hurt.push({ x: p.x, y: p.y, hearts, left: p.hp });
+  world.events.hurt.push({ x: p.x, y: p.y, hearts, left: p.hp, deep: deep > 0 });
 }
 
 function initializeShot(s) {
@@ -1274,7 +1263,6 @@ function advance(world, dt, input) {
   tickChain(world);
   if (world.bubbleT > 0) world.bubbleT = Math.max(0, world.bubbleT - dt);
   tickFrenzy(world, dt);
-  tickLeak(world, dt);
   tickDrone(world, dt);
   world.tierT += dt;
   if (world.endless) world.endlessT += dt;

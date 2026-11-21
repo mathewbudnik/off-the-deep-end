@@ -264,7 +264,7 @@ export function fxEvents(fx, world) {
     }
   }
   for (const h of ev.hurt ?? []) for (let i = 0; i < h.hearts; i++) push(fx.hearts, { slot: Math.max(0, h.left + i), age: 0, life: HEART_LIFE, dx: 6 + fx.rng() * 10 }, CAPS.hearts); // each lost heart cracks and flies off its HUD slot
-  for (const h of ev.hurt ?? []) if (h.leak && okXY(h)) push(fx.shots, { sheet: "fx/suit_leak", x: h.x, y: h.y, follow: true, age: 0, life: shotLife("fx/suit_leak") }, CAPS.shots); // the hunt's leak splits the suit (art hook fx/suit_leak), on the diver as it moves
+  for (const h of ev.hurt ?? []) if (h.deep && okXY(h)) push(fx.shots, { sheet: "fx/suit_leak", x: h.x, y: h.y, follow: true, age: 0, life: shotLife("fx/suit_leak") }, CAPS.shots); // a deep endless hit splits the suit (art hook fx/suit_leak), on the diver as it moves
   if (ev.hurt) ev.hurt.length = 0;
   ev.kills.length = 0;
   ev.dash.length = 0;

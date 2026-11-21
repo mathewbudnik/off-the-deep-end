@@ -243,17 +243,17 @@ test("V3 impacts: a direct element hit plays fx/impact_<element>, a damage-over-
   assert.ok(fx.impacts.length <= CAPS.impacts);
 });
 
-test("the hunt's leak plays fx/suit_leak on the diver and follows them", () => {
+test("a deep endless hit plays fx/suit_leak on the diver and follows them", () => {
   const w = make(), fx = fresh(w), p = w.player;
-  w.events.hurt.push({ x: p.x, y: p.y, hearts: 1, left: 2, leak: true }, { x: p.x, y: p.y, hearts: 1, left: 1 });
+  w.events.hurt.push({ x: p.x, y: p.y, hearts: 2, left: 2, deep: true }, { x: p.x, y: p.y, hearts: 1, left: 1 });
   fxEvents(fx, w);
   const leaks = fx.shots.filter((q) => q.sheet === "fx/suit_leak");
-  assert.equal(leaks.length, 1, "only the leak, not an ordinary hit");
+  assert.equal(leaks.length, 1, "only the deep hit, not an ordinary one");
   p.x += 30; fxUpdate(fx, 0.02, w);
   assert.equal(leaks[0].x, p.x);
 });
 
-test("every V3/V5 and hunt art hook is in the manifest", async () => {
+test("every V3/V5 and deep-hit art hook is in the manifest", async () => {
   const { readFileSync } = await import("node:fs");
   const sprites = JSON.parse(readFileSync(new URL("../assets/manifest.json", import.meta.url))).sprites;
   const want = [...["plasma", "radiation", "cryo", "nanites", "gravity", "kinetic"].flatMap((e) => [`fx/trail_${e}`, `fx/impact_${e}`]),

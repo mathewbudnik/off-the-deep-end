@@ -32,8 +32,8 @@ Source: Mathew's notes after a playtest with the 11 new items, and the bot data 
 The gates also found a run that never ended. A firstCard bot held all 49 items at level 3 and sat at 9/9 hearts through endless tier 216. Rupture takes a share of max health, so endless's doubling health never slowed the kills. Once a full arena of unkillable melee grunts built up, the diver kited them forever behind its hit-blockers. Three fixes, provisional:
 
 - **Rupture fades in endless.** A grunt's share falls from 35% at 180 s to the boss share (5%) by 900 s (`rupturePct`, src/status.js). Colossus's heart cap lapses the same way.
-- **The hunt** (after Vampire Survivors' Reaper at 30:00). From 1500 s (25:00) of endless every foe chases at 1.5x the diver's speed, as a fully enraged boss already does (`hunting`, src/world.js).
-- **The leak.** In the hunt the suit loses a heart every 8 s, and the wait halves each minute down to 0.25 s. Blocks, bubbles and i-frames don't stop it, and it can still fire Meat Pact. A one-time hint names it. It starts at 25:00, not 30:00, so a god build still dies inside the gate's 1800 s (every god-build day now ends by 1586 s). Tests: `tests/endless-hunt.test.js`.
+- ~~The hunt and the leak~~ (removed 2026-11-20, Mathew: "I want to remove it and find a better way to balance the end game"). Measured without them, rupture's fade alone ended the every-item run (788 s) and 9 of 10 god-build days (1231-1355 s); day 6 ran to 2345 s.
+- **Deep hits** (replaces them; after the Binding of Isaac's later floors and Risk of Rain 2's difficulty clock). Endless damage already doubled every 45 s but a touch always cost 1 heart. From 720 s (12:00) of endless every hit that lands costs 1 more heart, plus 1 more each 360 s. Blocks, bubbles and dodges still stop the whole hit. Every god-build day now ends by about 1300 s; the every-item run at 748 s. A one-time hint names each step and the suit splits (`fx/suit_leak`). Tests: `tests/endless-deep.test.js`.
 
 
 ## Readable numbers (src/ui/readable.js, src/ui/dispensary.js, src/main.js)

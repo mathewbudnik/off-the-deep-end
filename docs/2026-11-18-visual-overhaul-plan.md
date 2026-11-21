@@ -8,7 +8,7 @@
 
 - **2026-11-18, V4 HUD built.** Two riveted corner panels (`src/render/hud-panels.js`): heart vials with a "4/5" count, level badge and XP tube, one element gauge per family with its boss multiplier, depth plate, nixie clock, six depth fuses with the boss skull, nixie score and the chain plaque. The kit's art with baked-in numbers is not used; every number is drawn live.
 - **2026-11-18, V2 first pass.** The baked floor is graded to dark flooded teal once per floor (`fx.js` `floodGrade`), the diver casts a mint light pool (`depth.js` `drawHeroPool`), and shots light the water in their element colour (`draw.js` `SHOT_GLOW`). All render-only; the sim fingerprint is unchanged.
-- **2026-11-20, V3 and V5 art wired.** Gemini's element trails and impacts (`fx/trail_*`, `fx/impact_*`), lasting splats and tumbling gibs (`world/splat_*`, `world/gib_*`) and the hunt's `fx/suit_leak` are drawn. Render-only; the sim fingerprint is unchanged.
+- **2026-11-20, V3 and V5 art wired.** Gemini's element trails and impacts (`fx/trail_*`, `fx/impact_*`), lasting splats and tumbling gibs (`world/splat_*`, `world/gib_*`) and `fx/suit_leak` (now on deep endless hits; the hunt was removed later that day) are drawn. Render-only; the sim fingerprint is unchanged.
 - **Next:** V1 room (back wall, side walls, props) needs the Gemini room-parts sheet from section 5. Without it, the next code-only step is more light sources: pods, terminals and enemy tells.
 
 ## 1. The finding that shapes the plan
