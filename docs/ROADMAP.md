@@ -26,6 +26,7 @@ The run is already good: a seeded daily, items that change how you attack, a bos
 8. **The lab's voice.** Clinical, dry, Dr. V's intake forms. No "Tip:", no exclamation marks.
 9. **Small playable slices.** Each slice lands with tests, passes `node tools/verify_build.mjs`, and gets a phone playtest target. Never loosen a balance bound to hide a regression.
 10. **Borrow, cite, mark provisional.** For a design question, take the answer from a game that solved it, name the game, and let Mathew judge by playing.
+11. **Balance by uptime, not by paper strength** (Mathew 2026-11-21). Judge an item by how often a real run is in the state where it pays. An item that only works in a state the player avoids (low hearts, standing still) or that a single hit switches off (full-hearts bonuses) must hit much harder while it's on, or it's never worth picking over always-on items. A save item must not refill on a timer: sustain carries the player through any wait, so a recharging save becomes immortality.
 
 ## 3. Where we are (2026-11-09)
 

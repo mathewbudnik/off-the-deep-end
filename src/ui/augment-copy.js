@@ -355,7 +355,7 @@ function tokens(a) {
   if (a.kind === "shield") return ["A bubble blocks one hit of any size, then regrows after ", num((lvl) => SHIELD_REGROW[lvl - 1], "s")];
   if (a.kind === "lastStand") return ["Survive a killing blow: ", num(() => a.frenzy.dur, "s"), " unhurt, +",
     num(() => Math.round(a.frenzy.mods.damagePct * 100), "% damage"), ", +", num(() => Math.round(a.frenzy.mods.fireRatePct * 100), "% fire rate"),
-    `, +1 heart every ${a.frenzy.regenEvery}s. Ready again `, num((lvl) => a.frenzy.cooldown[lvl - 1], "s"), " after, ", ...statTokens(a.stats)];
+    `, +1 heart every ${a.frenzy.regenEvery}s, and a ${a.burst.dmgMult}x blast that clears shots. `, num((lvl) => lvl, plural("save", "saves")), " per run, ", ...statTokens(a.stats)];
   if (a.kind === "scaling" && a.every) return [...statTokens(a.stats), ", ", ...statTokens(a.mods), ` every ${a.every} ${PER_UNIT[a.per][1]} survived (up to ${a.cap} more)`];
   if (a.kind === "scaling") return [...statTokens(a.mods), ` per ${PER_UNIT[a.per][0]} (up to ${a.cap} ${PER_UNIT[a.per][1]})`];
   if (a.kind === "dodge") return [pctOf((f) => a.dodge * f), " chance to shrug off a hit",

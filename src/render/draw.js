@@ -2,7 +2,7 @@
 // 360x640 virtual strip, centred horizontally and anchored to the top, in screen space.
 // The hero is drawn by hero.js (layered suit, or a mint circle without art);
 // enemies in their mutant colour (from their type); player shots hero highlight, enemy shots danger yellow.
-import { ARENA, DRONE_ID, DRONE_BOONS, droneNextBoon, SHIELD_ID, SHIELD_REGROW, FRENZY_COLOUR, RECALL_TIME, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS, bossStrain, BOSS_STRAFE, pactCooldown, braced } from "../world.js";
+import { ARENA, DRONE_ID, DRONE_BOONS, droneNextBoon, SHIELD_ID, SHIELD_REGROW, FRENZY_COLOUR, RECALL_TIME, bubbleUp, MELEE_WINDUP, KILL_STAMP_AT, SHOCK_RADIUS, bossStrain, BOSS_STRAFE, braced } from "../world.js";
 import { DOORS } from "../doors.js";
 import { lowHeartActive, rageActive, baseStats, getAugment, dashCharges } from "../augments.js";
 import { TENTACLE, AMALGAM, amalgamTune, bloomRect } from "../tentacles.js";
@@ -2911,20 +2911,19 @@ function drawHeart(ctx, x, y, cell, colour, shine, alpha = 1) {
   ctx.globalAlpha = 1;
 }
 
-// Immortal Meat Pact's save after the hearts row: one pip (ui/pact_pip: frame 0 a full seal, 1 a broken one; placeholder square).
-// While the save recharges (world.pactReadyAt) the placeholder fills from the bottom; the sheet shows the broken seal until it is ready.
+// Immortal Meat Pact's charges after the hearts row, one pip per level (ui/pact_pip: frame 0 a full seal, 1 a broken one; placeholder squares).
 export const PACT_PIP = 6;
-const pactPipsWidth = (world) => (world.owned.has("immortal-meat-pact") ? 3 + PACT_PIP + 2 : 0);
+const pactPipsWidth = (world) => { const lvl = Math.min(3, world.owned.get("immortal-meat-pact") ?? 0); return lvl ? 3 + lvl * (PACT_PIP + 2) : 0; };
 const drawPactPips = (ctx, world, n) => pactPipsAt(ctx, world, heartsEnd(n) + 24, HEARTS_MID + 1); // after the "4/5" count
-// The pip starting at x, centred on y (the preview board draws it on its own).
+// The pips in a row starting at x, centred on y (the preview board draws them on their own).
 export function pactPipsAt(ctx, world, x0, y) {
-  if (!world.owned.has("immortal-meat-pact")) return;
-  const x = x0 + PACT_PIP / 2, left = Math.max(0, (world.pactReadyAt ?? 0) - (world.t ?? 0)), cd = pactCooldown(world) || 1;
-  if (drawLoop(ctx, "ui/pact_pip", x, y, 0, { frame: left > 0 ? 1 : 0 })) return;
-  ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - PACT_PIP / 2 - 1, y - PACT_PIP / 2 - 1, PACT_PIP + 2, PACT_PIP + 2);
-  ctx.fillStyle = PALETTE.heart.empty; ctx.fillRect(x - PACT_PIP / 2, y - PACT_PIP / 2, PACT_PIP, PACT_PIP);
-  const fill = Math.round(PACT_PIP * (1 - Math.min(1, left / cd)));
-  ctx.fillStyle = FRENZY_COLOUR; ctx.fillRect(x - PACT_PIP / 2, y + PACT_PIP / 2 - fill, PACT_PIP, fill);
+  const lvl = Math.min(3, world.owned.get("immortal-meat-pact") ?? 0);
+  for (let i = 0; i < lvl; i++) {
+    const x = x0 + i * (PACT_PIP + 2) + PACT_PIP / 2, spent = i < (world.pactUsed ?? 0);
+    if (drawLoop(ctx, "ui/pact_pip", x, y, 0, { frame: spent ? 1 : 0 })) continue;
+    ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - PACT_PIP / 2 - 1, y - PACT_PIP / 2 - 1, PACT_PIP + 2, PACT_PIP + 2);
+    ctx.fillStyle = spent ? PALETTE.heart.empty : FRENZY_COLOUR; ctx.fillRect(x - PACT_PIP / 2, y - PACT_PIP / 2, PACT_PIP, PACT_PIP);
+  }
 }
 
 // The hearts row in its well, the last one beating; then any lost hearts still breaking over their slots.

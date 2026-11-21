@@ -70,7 +70,7 @@ test("draw survives the defence and ally items' placeholders and the recharging 
   const owned = new Map(["colossus-gland", "drone-dock", "sentry-spawn", "possession-spores", "plant-and-charge", "callus-patch", "immortal-meat-pact"].map((id) => [id, 2]));
   const w = createWorld(day, owned, rngFor(day.seedKey, "run"));
   startTier(w, 3);
-  w.pactReadyAt = 20;
+  w.pactUsed = 1;
   w.effects.push({ kind: "ghost", x: w.player.x + 20, y: w.player.y, life: 6, f: 0.5, fireT: 0 });
   const st = { w, fx: createFx(hash(day.seedKey + "|fx")), pool: new NumberPool(mulberry(hash(day.seedKey + "|numbers"))), cam: createCamera(w) };
   const ctx = anyCtx(), view = computeView(390, 844);

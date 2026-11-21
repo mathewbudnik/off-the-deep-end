@@ -227,10 +227,13 @@ export const AUGMENTS = [
   A("colossus-gland", "Colossus Gland", "mythic", "CG", "Grow huge; hits cost at most 1 heart", "colossus", { stats: { maxHp: 2 }, colossus: { scale: 1.35, dps: 3, push: 60 } }), // tuning pass 2026-11-19: was +1 heart, x2
   // Fight For Your Life (Borderlands; Mathew 2026-11-07): a save card. world.js turns a killing blow into frenzy.dur s at 1 heart, unhurt,
   // with frenzy.mods and +1 heart every frenzy.regenEvery s. regenEvery 1 -> 2 (item pass I2b): it refilled the whole bar and measured
-  // 8.14 mean tier, far above every other card (next 6.6). The save recharges frenzy.cooldown[level - 1] s after it fires (Mathew 2026-11-09;
-  // it was one save per run per level).
+  // 8.14 mean tier, far above every other card (next 6.6). A 45/30/20 s recharge (2026-11-09) was taken out again on 2026-11-21: the day's top
+  // run (28:46) was saved 16 times at L3, since sustain items carried it through each 20 s wait. Mathew: one charge per level, "it saves you once
+  // per life", and the moment itself should "basically clear the map": a short, huge frenzy (Hades' Death Defiance for the charges, Borderlands'
+  // Second Wind for the moment). The save also goes off like Enter the Gungeon's blank: every foe within burst.radius takes burst.dmgMult x your
+  // damage and is thrown burst.push, and enemy shots in it are wiped (a boss takes the damage and is never thrown).
   A("immortal-meat-pact", "Immortal Meat Pact", "mythic", "🧬", "A killing blow starts Fight For Your Life", "lastStand",
-    { stats: { maxHp: 3 }, frenzy: { dur: 8, regenEvery: 1.5, cooldown: [45, 30, 20], mods: { damagePct: 4, fireRatePct: 1 } } }),
+    { stats: { maxHp: 3 }, frenzy: { dur: 5, regenEvery: 1, mods: { damagePct: 9, fireRatePct: 2 } }, burst: { radius: 170, dmgMult: 12, push: 150 } }),
 ];
 
 // Retired by slice R1: each folded into the card that now grows through its numbers (null: retired outright, as split shots go

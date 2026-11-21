@@ -7,6 +7,13 @@
 //   seenOnBoot(notes, seenId, { newPlayer }) -> the id to store at boot (a new player starts with every update seen), or null
 export const PATCH_NOTES = Object.freeze([
   {
+    id: 6, date: "21 NOV", title: "Immortal Meat Pact",
+    lines: [
+      "Immortal Meat Pact no longer recharges. Each level is one save for the run, and levelling it up gives a fresh one.",
+      "When it saves you it blasts every foe near you and wipes their shots, then 5 seconds of +900% damage and triple fire rate.",
+    ],
+  },
+  {
     id: 5, date: "20 NOV", title: "Element shots and gore",
     lines: [
       "Your shots trail their element: plasma smoke, cryo frost, nanite lightning, a gravity ring, radiation drip or a brass streak.",

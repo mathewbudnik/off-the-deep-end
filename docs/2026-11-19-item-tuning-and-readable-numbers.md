@@ -34,6 +34,11 @@ The gates also found a run that never ended. A firstCard bot held all 49 items a
 - **Rupture fades in endless.** A grunt's share falls from 35% at 180 s to the boss share (5%) by 900 s (`rupturePct`, src/status.js). Colossus's heart cap lapses the same way.
 - ~~The hunt and the leak~~ (removed 2026-11-20, Mathew: "I want to remove it and find a better way to balance the end game"). Measured without them, rupture's fade alone ended the every-item run (788 s) and 9 of 10 god-build days (1231-1355 s); day 6 ran to 2345 s.
 - **Deep hits** (replaces them; after the Binding of Isaac's later floors and Risk of Rain 2's difficulty clock). Endless damage already doubled every 45 s but a touch always cost 1 heart. From 720 s (12:00) of endless every hit that lands costs 1 more heart, plus 1 more each 360 s. Blocks, bubbles and dodges still stop the whole hit. Every god-build day now ends by about 1300 s; the every-item run at 748 s. A one-time hint names each step and the suit splits (`fx/suit_leak`). Tests: `tests/endless-deep.test.js`.
+- **Meat Pact and the bubble (2026-11-21).** The day's top run (28:46, 9,513 kills, floor 66) was replayed headless on the live sim. In about 26 minutes of endless it took 173 hits and healed 182 hearts. Immortal Meat Pact (L3, a 20 s recharge) cancelled 16 deaths, and its frenzy regen healed 80 hearts. Without it the run likely ends about 12 minutes into endless. Beefcake Gland (L2) blocked 120 hits. Mathew: one charge per level that "saves you once per life", a level-up adds a charge, and the moment should "basically clear the map"; Beefcake Gland stays as is. Provisional, after Hades' Death Defiance (charges), Borderlands' Second Wind (the moment) and Enter the Gungeon's blank:
+  - No recharge anywhere: one charge per level for the run (`pactLeft` = level - pactUsed), so levelling it up gives a fresh charge. One HUD pip per level again.
+  - The frenzy is short and huge: 5 s unhurt, +900% damage, +200% fire rate, +1 heart a second (was 8 s, +400%, +100%, every 1.5 s).
+  - The save goes off as a blast: foes within 170 take 12x damage and are thrown 150; enemy shots in it vanish (`pactBurst`, augments.js `burst`).
+  - The rule behind it is ROADMAP principle 11 (balance by uptime).
 
 
 ## Readable numbers (src/ui/readable.js, src/ui/dispensary.js, src/main.js)
