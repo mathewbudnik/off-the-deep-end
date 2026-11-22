@@ -93,7 +93,7 @@ test("cardLine: every item shows the numbers it really uses, current→next whil
   assert.equal(cardLine("overcharged-spleen", 0), "+30% damage, +10% fire rate");
   assert.equal(cardLine("fizzy-legs", 0), "-15% dash cooldown"); // dash split 2026-11-12: held dashes moved to Bubble Bladder
   assert.equal(cardLine("fizzy-legs", 2), "Lv2→Lv3: -30→45% dash cooldown");
-  assert.equal(cardLine("bubble-bladder", 2), "Lv2→Lv3: Hold 3 dashes, -0→50% dash cooldown");
+  assert.equal(cardLine("bubble-bladder", 2), "Lv2→Lv3: Hold 3 dashes, -30→45% dash cooldown"); // 2026-11-22: Fizzy Legs folded in
   assert.equal(cardLine("quake-boots", 1), "Lv1→Lv2: Your dash ends in a slam 60→90 wide for 350→600% damage, -0→12% dash cooldown");
   // the condition stays visible, and its numbers level too
   assert.equal(cardLine("desperado-dose", 1), "Lv1→Lv2: Up to +200→320% damage, +80→128% fire rate, +20→32% speed on your last heart, growing with every heart you're missing (none at full health)");

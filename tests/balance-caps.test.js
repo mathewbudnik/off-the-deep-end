@@ -33,8 +33,8 @@ test("a boss layer takes full damage up to BOSS_SOAK.perSec of its max hp a seco
   assert.ok(Math.abs((hp - boss.hp) - budget / 2) < 1e-6);
 });
 
-test("dashing is capped: the cooldown floor is Fizzy Legs L3 alone, so stacking dash cards buys no faster dashes", () => {
-  assert.ok(Math.abs(DASH_CD_FLOOR - buildStats(new Map([["fizzy-legs", 3]]), 1).dashCd) < 1e-9);
+test("dashing is capped: the cooldown floor is Bubble Bladder L3 alone, so stacking dash cards buys no faster dashes", () => {
+  assert.ok(Math.abs(DASH_CD_FLOOR - buildStats(new Map([["bubble-bladder", 3]]), 1).dashCd) < 1e-9);
   const s = buildStats(new Map([["fizzy-legs", 3], ["bubble-bladder", 3], ["last-gasp-glory", 3]]), 1);
   assert.equal(s.dashCd, DASH_CD_FLOOR);
 });

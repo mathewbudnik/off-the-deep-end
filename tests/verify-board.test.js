@@ -12,8 +12,8 @@ import { rankOf } from '../src/rank.js';
 import { breakdown } from '../src/score.js';
 import { verifyDay } from '../tools/verify-board.mjs';
 
-const DAY = '2026-11-04', SIM = 'abc123def456', TOKEN = 'admin-' + 'y'.repeat(24), SECRET = 'cd'.repeat(32);
-const T0 = new Date('2026-11-04T15:00:00Z'); // on DAY (moved from 2026-11-05 with element statuses: that day's first-offer run now dies on floor 2)
+const DAY = '2026-11-05', SIM = 'abc123def456', TOKEN = 'admin-' + 'y'.repeat(24), SECRET = 'cd'.repeat(32);
+const T0 = new Date('2026-11-05T15:00:00Z'); // on DAY (2026-11-04 until the item cut, 2026-11-22: its recorded first-offer run now dies on floor 2; moved from 2026-11-05 with element statuses)
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const checkoutSim = () => ROOT;
 
@@ -249,7 +249,7 @@ test('the loop stops after 10 passes, and a version with no sim is checked out o
   assert.equal(checkouts, 1);
 });
 
-const KILL = '2026-09-03'; // re-picked when balance moves, scanning with the recorder on (it snaps dt and the stick, so a plain harness run differs) (2026-09-02 until the balance caps, 2026-11-22; 2026-09-07 until the doors were parked, 2026-11-22; 2026-09-02 until the Rupture and Toxin buff, 2026-11-16; 2026-10-07 until section doors, 2026-11-16; 2026-10-09 until banked pods, 2026-11-15; 2026-10-14 until the boss tuning of 2026-11-09); 2026-10-18's boss beats this bot
+const KILL = '2026-09-02'; // re-picked when balance moves, scanning with the recorder on (it snaps dt and the stick, so a plain harness run differs) (2026-09-03 until the item cut, 2026-11-22; 2026-09-02 until the balance caps, 2026-11-22; 2026-09-07 until the doors were parked, 2026-11-22; 2026-09-02 until the Rupture and Toxin buff, 2026-11-16; 2026-10-07 until section doors, 2026-11-16; 2026-10-09 until banked pods, 2026-11-15; 2026-10-14 until the boss tuning of 2026-11-09); 2026-10-18's boss beats this bot
 // The synergy bot kills the KILL day's boss with harness seed 1 (rngSeed 7920). The run is tracked by src/ranked.js as main.js would, its
 // checkpoints posted through the real routes up to the boss-kill one; the player then walks away at the choice (no finish).
 test('an abandoned run whose last checkpoint is the boss kill verifies and ranks [6, 1, -clearTime]', async () => {

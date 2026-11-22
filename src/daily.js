@@ -25,7 +25,7 @@ const SHOP_COUNT = FINAL_TIER - 1;
 export const DRAFT_BRANCHES = [
   ["smoldering-spit", "daisy-zapper", "frostbite-fang"],
   ["needle-nose", "boing-bullets", "pocket-boom"],
-  ["fizzy-legs", "beefcake-gland"],
+  ["bubble-bladder", "beefcake-gland"], // Bubble Bladder absorbed Fizzy Legs (2026-11-22 cut)
 ];
 
 // Weights for reel index i (0-based). Interpolated linearly across the day's reels.

@@ -87,3 +87,23 @@ Before / after (sim, the commit before this pass vs this pass):
 | Synergy bot: endless depth of clears p50 / max | 21 / 35 | 22 / 33 |
 | Synergy bot: run minutes of clears p50 | 9.2 | 9.6 |
 | Synergy bot: day's boss s / endless boss s (median) | 47 / 15 | 49 / 22 |
+
+## Pass 3: the item cut (same day)
+
+Mathew approved "a brutal cut and clean everything" once the retune landed. The pick data comes from the 9 board replays: how often each card was offered and how often it was taken. A card was cut when it was rarely taken and a kept card already does its job. Cut cards are retired (never offered, still readable for old runs and the archive), the usual way since the R1 merge.
+
+| Card | Taken / offered | Now | Why, and the precedent |
+|---|---|---|---|
+| Fizzy Legs (common) | 3 / 23 | Merged into Bubble Bladder | Two dash cards that stacked into the i-frame problem. Bubble Bladder now holds 2/3/3 dashes and cuts the cooldown 15/30/45%, so L3 sits on the 0.88 s floor alone. Hades and Gungeon keep one dodge upgrade line. |
+| Barnacle Orbit (rare) | 0 / 28 | Cut | Never taken. Scald Aura is the hurt-what's-near-you card. Vampire Survivors keeps one orbit weapon per role. |
+| Drone Dock (rare) | 1 / 26 | Cut | Gunbot Brood, Healer Drone and Possession Spores already give allies. Brotato's lesson: one ally per job, or none read. |
+| Quake Boots (rare) | 1 / 22 | Cut | Body Slam is the dash-damage card. Flash Freeze and Phantom Quake moved to it. |
+| Barnacle Boots (rare) | 1 / 14 | Cut | Bloodrush already cuts and ruptures on a dash. |
+| Slip Wake (rare) | 2 / 30 | Cut | Skid Marks is the trail card. |
+| Plant and Charge (rare) | 2 / 20 | Cut | Deadeye Stance and Sentry Spawn are the stand-still cards. |
+| Retaliation Gland (rare) | 2 / 10 | Cut | Rage Juice is the when-you-lose-a-heart card. |
+| Rewind Rift (prismatic) | 6 / 42 | Cut | The most complex dash card and rarely taken. Last Stand moved to Skid Marks. Its either-or rule with Bloodrush is gone with it. |
+
+The most-taken cards for comparison: Immortal Meat Pact 13 / 13, Callus Patch 12 / 15, Midas 12 / 15.
+
+After the cut there are 42 cards in the offers: 14 common, 16 rare, 5 prismatic, 7 mythic (was 51). Seven dash-triggered cards became four. Every reaction still has two live cards (reactions.js: Soda Geyser, Flash Freeze, Sonic Boom, Phantom Quake, Eclipse and Last Stand were rehomed). Art and copy for the cut cards stay in place, since retired cards are still drawn for old runs.

@@ -7,6 +7,16 @@
 //   seenOnBoot(notes, seenId, { newPlayer }) -> the id to store at boot (a new player starts with every update seen), or null
 export const PATCH_NOTES = Object.freeze([
   {
+    id: 10, date: "22 NOV", title: "Fewer, clearer items",
+    lines: [
+      "Nine items rarely taken or covered by another item are gone from the offers.",
+      "Fizzy Legs is folded into Bubble Bladder: held dashes and -15/30/45% dash cooldown.",
+      "Gone: Barnacle Orbit, Drone Dock, Quake Boots, Barnacle Boots, Slip Wake, Plant and Charge, Retaliation Gland and Rewind Rift.",
+      "Their reactions moved to the items that do the same job (Body Slam, Bubble Bladder, Skid Marks).",
+      "Bloodrush and Rewind Rift are no longer an either-or pick.",
+    ],
+  },
+  {
     id: 9, date: "22 NOV", title: "Faster, harder deep runs",
     lines: [
       "Deep endless hits cost an extra heart from 8:00 of endless (was 12:00), and one more every 3 minutes.",

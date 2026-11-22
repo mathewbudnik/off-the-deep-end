@@ -1,5 +1,5 @@
 // Dash split (Mathew 2026-11-12): Fizzy Legs is a plain dash-cooldown card (-15/24/35%), and Bubble Bladder (rare) holds extra dashes,
-// 2/3/3 by level, its L3 also -50% dash cooldown. Held dashes come back one at a time, a full cooldown each, main dash first.
+// 2/3/3 by level. 2026-11-22: Fizzy Legs retired into it, so it also cuts the dash cooldown 15/30/45%. Held dashes come back one at a time, a full cooldown each, main dash first.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createWorld, refreshStats, update } from "../src/world.js";
@@ -40,18 +40,19 @@ test("Fizzy Legs is a common dash-cooldown card: -15/30/45% by level, no held da
   assert.equal(cardLine("fizzy-legs", 2), "Lv2→Lv3: -30→45% dash cooldown");
 });
 
-test("Bubble Bladder is rare and offered: 2/3/3 dashes held, -50% cooldown only at L3", () => {
+test("Bubble Bladder is rare and offered: 2/3/3 dashes held, -15/30/45% cooldown (Fizzy Legs folded in, 2026-11-22)", () => {
   const a = getAugment("bubble-bladder");
   assert.equal(a.tier, "rare");
   assert.ok(!a.retired);
   assert.ok(offerable(a.id, new Map()), "in the pools");
+  assert.equal(getAugment("fizzy-legs").retired, true, "merged into Bubble Bladder");
   assert.deepEqual([1, 2, 3].map((l) => dashCharges(new Map([["bubble-bladder", l]]))), [2, 3, 3]);
-  near(cdWith([["bubble-bladder", 1]]), BASE);
-  near(cdWith([["bubble-bladder", 2]]), BASE);
-  near(cdWith([["bubble-bladder", 3]]), Math.max(DASH_CD_FLOOR, BASE * 0.5), "L3"); // at the dash floor since 2026-11-22
-  assert.equal(cardLine("bubble-bladder", 0), "Hold 2 dashes");
-  assert.equal(cardLine("bubble-bladder", 1), "Lv1→Lv2: Hold 2→3 dashes");
-  assert.equal(cardLine("bubble-bladder", 2), "Lv2→Lv3: Hold 3 dashes, -0→50% dash cooldown");
+  near(cdWith([["bubble-bladder", 1]]), BASE * 0.85);
+  near(cdWith([["bubble-bladder", 2]]), BASE * 0.7);
+  near(cdWith([["bubble-bladder", 3]]), Math.max(DASH_CD_FLOOR, BASE * 0.55), "L3 sits on the dash floor");
+  assert.equal(cardLine("bubble-bladder", 0), "Hold 2 dashes, -15% dash cooldown");
+  assert.equal(cardLine("bubble-bladder", 1), "Lv1→Lv2: Hold 2→3 dashes, -15→30% dash cooldown");
+  assert.equal(cardLine("bubble-bladder", 2), "Lv2→Lv3: Hold 3 dashes, -30→45% dash cooldown");
 });
 
 test("both at L3 stop at the dash floor, which stays above the longest dash i-frames", async () => {
@@ -102,7 +103,7 @@ test("dashPips: one pip per held dash, the next one filling, a dead diver shows 
   assert.equal(m.n, 3); assert.equal(m.have, 1); assert.ok(m.k >= 0 && m.k < 0.1);
   run(w, cd / 2);
   m = dashPips(w);
-  assert.equal(m.have, 1); assert.ok(Math.abs(m.k - 0.5) < 0.05, `half full: ${m.k}`);
+  assert.equal(m.have, 1); assert.ok(Math.abs(m.k - 0.5) < 0.06, `half full: ${m.k}`); // the taps' frames count too, more of a shorter cooldown
   w.player.hp = 0;
   assert.equal(dashPips(w), null);
 });

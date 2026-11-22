@@ -34,10 +34,9 @@ const level = (owned, id) => owned.get(id) || 0;
 // payoff never shows up as a dead card before its starter.
 // Pairs of sides that never share a build: owning a card on one side shuts the other side's cards out of every offer.
 //   Bounce or lasers (Mathew 2026-11-10: both on one gun is chaos).
-//   Rewind Rift or Bloodrush (Mathew 2026-11-16: together they stack too many dashes and feel clunky).
+//   (Rewind Rift or Bloodrush until Rewind Rift was cut, 2026-11-22.)
 export const EXCLUSIVE = [
   [["boing-bullets"], ["needle-nose", "deadeye-stance"]],
-  [["rewind-rift"], ["bloodrush"]],
 ];
 const shut = (id, owned) => EXCLUSIVE.some((pair) => pair.some((side, i) => side.includes(id) && pair[1 - i].some((o) => level(owned, o) > 0)));
 export function offerable(id, owned) {

@@ -151,8 +151,9 @@ export const AUGMENTS = [
     levels: [{ radius: 80, dmgMult: 3.5 }, { radius: 120, dmgMult: 6 }, { radius: 170, dmgMult: 10 }] }), dashCdLevels: DASH_CD_LEVELS }, // absorbs Phase Stomp (both x3; x3.5-4.5 since I2)
   // Dash split (Mathew 2026-11-12): extra dashes held at once (Hades' Greatest Reflex, Hollow Knight's dash charms), 2/3/3 by level; its L3
   // also cuts the dash cooldown by 50%. Charges come back one at a time, a full cooldown each (world.js), so it is a burst, not more dashes.
-  { ...stat("bubble-bladder", "Bubble Bladder", "rare", "BL", "Hold extra dashes", { dashCdPct: 0 }),
-    statLevels: [{ dashCdPct: 0 }, { dashCdPct: 0 }, { dashCdPct: 0.5 }], charges: [2, 3, 3] },
+  // 2026-11-22: the one dash card, with Fizzy Legs' -15/30/45% cooldown folded in.
+  { ...stat("bubble-bladder", "Bubble Bladder", "rare", "BL", "Hold extra dashes, shorter dash cooldown", { dashCdPct: 0 }),
+    statLevels: [{ dashCdPct: 0.15 }, { dashCdPct: 0.3 }, { dashCdPct: 0.45 }], charges: [2, 3, 3] }, // absorbs Fizzy Legs (2026-11-22 cut): L3 is its numbers, at the dash floor
   scale("veterans-itch", "Veteran's Itch", "rare", "🎖️", "+10% damage per tier survived", "tier", { damagePct: 0.1 }, 6),
   // Uptime pass 2026-11-21 (ROADMAP principle 11): +40% / +15% was barely over Overcharged Spleen's always-on +30% / +10%, and one hit turns it
   // off. Doubled toward Risk of Rain 2's Shaped Glass (+100% damage). Was +25% damage before the 2026-11-19 tuning pass.
@@ -247,6 +248,17 @@ export const MERGED_INTO = {
   "revenge-pinata": "pocket-boom", "volcano-burp": "pocket-boom", "phase-stomp": "quake-boots",
   "overcharged-spleen": "rage-juice", "wrecking-skull": "rage-juice", "crit-cathedral": "lucky-tooth",
   "kill-spree-fever": "bloodlust-meter", "level-up-lunacy": "bloodlust-meter", "veterans-itch": "bloodlust-meter", "prism-splitter": null,
+  // The 2026-11-22 cut (Mathew: "a brutal cut and clean everything"; docs/2026-11-22-endless-outlier-audit.md, pass 3). By offered-vs-taken
+  // in the board replays and overlap with a kept card: seven dash-triggered cards became four, one ally per job, one aura, one stand-still.
+  "fizzy-legs": "bubble-bladder", // 3/23 taken: its dash cooldown now rides Bubble Bladder, the one dash card
+  "barnacle-orbit": null, // 0/28: Scald Aura is the hurt-what's-near-you card
+  "drone-dock": null, // 1/26: Gunbot Brood, Healer Drone and Possession Spores already give allies
+  "quake-boots": null, // 1/22: Body Slam is the dash-damage card; its reactions moved there
+  "barnacle-boots": null, // 1/14: Bloodrush already cuts and ruptures on a dash
+  "slip-wake": null, // 2/30: Skid Marks is the trail card
+  "plant-and-charge": null, // 2/20: Deadeye Stance and Sentry Spawn are the stand-still cards
+  "retaliation-gland": null, // 2/10: Rage Juice is the when-you-lose-a-heart card
+  "rewind-rift": null, // 6/42: the most complex dash card, rarely taken; Last Stand moved to Skid Marks
 };
 for (const a of AUGMENTS) if (a.id in MERGED_INTO) Object.assign(a, { retired: true, mergedInto: MERGED_INTO[a.id] });
 
@@ -266,7 +278,7 @@ export const dashCharges = (owned) => Math.max(1, ...[...owned].map(([id, lvl]) 
 // The dash cooldown never drops under DASH_CD_FLOOR s: it must stay above the longest dash i-frames (world.js DASH_THROUGH_IFRAMES 0.5),
 // or chained dashes never end. Was 0.3, which nothing reached until Fizzy Legs L3 met Bubble Bladder L3 (dash split, 2026-11-12).
 // 1.0 (was 0.6; Mathew 2026-11-22: "you can stack a lot of iframes and get insanely low dash cooldown"): three of the four top board runs sat
-// on the 0.6 floor and were invulnerable 59-66% of deep endless. 0.88 is exactly Fizzy Legs L3 alone, so stacking more dash cards past it
+// on the 0.6 floor and were invulnerable 59-66% of deep endless. 0.88 is exactly Bubble Bladder L3 alone (Fizzy Legs' old L3), so stacking more past it
 // buys held dashes (Bubble Bladder), never more dashes per second: a dash's i-frames cover at most a third of the time (dash-through items: 57%).
 export const DASH_CD_FLOOR = 0.88;
 // Every mythic you hold adds this much damage per tier survived (Mathew 2026-11-17: mythics are meant to be broken and to carry deep endless runs).

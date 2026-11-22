@@ -31,7 +31,7 @@ export const REACTIONS = [
     { on: "onKill", effect: "lifeNova", radius: 80, dmgMult: 3.5, heal: 4, chance: 0.3, colour: "#ff4d6d" }),
   R("sugar-rush", "SUGAR RUSH", "rage-juice", "bullet-hose-gland", // R1: Overcharged Spleen folded into Rage Juice
     { on: "onHit", effect: "burst", n: 6, dmgMult: 1.5, chance: 0.2, colour: "#ffd166" }),
-  R("soda-geyser", "SODA GEYSER", "fizzy-legs", "pocket-boom",
+  R("soda-geyser", "SODA GEYSER", "bubble-bladder", "pocket-boom", // 2026-11-22 cut: was Fizzy Legs (folded into Bubble Bladder)
     { on: "onDash", effect: "nova", radius: 100, dmgMult: 4, colour: "#ffb3c1" }),
   R("bloodbath", "BLOODBATH", "bloodlust-meter", "daisy-zapper",
     { on: "onKill", effect: "lightning", n: 4, dmgMult: 3, chance: 0.4, colour: "#ff3b3b" }),
@@ -39,11 +39,11 @@ export const REACTIONS = [
     { on: "onHit", effect: "beam", length: 320, dmgMult: 4, chance: 0.15, colour: "#fff1d0" }),
 
   // ---- rares and commons ----
-  R("flash-freeze", "FLASH FREEZE", "frostbite-fang", "quake-boots",
+  R("flash-freeze", "FLASH FREEZE", "frostbite-fang", "body-slam", // 2026-11-22 cut: rehomed off Quake Boots
     { on: "onDash", effect: "shatter", radius: 130, dmgMult: 5, colour: "#ffe8b0" }),
-  R("sonic-boom", "SONIC BOOM", "cheetah-glands", "quake-boots",
+  R("sonic-boom", "SONIC BOOM", "cheetah-glands", "bubble-bladder", // 2026-11-22 cut: rehomed off Quake Boots
     { on: "onDash", effect: "nova", radius: 140, dmgMult: 5, colour: "#ffd24a" }),
-  R("phantom-quake", "PHANTOM QUAKE", "shadow-legion", "quake-boots",
+  R("phantom-quake", "PHANTOM QUAKE", "shadow-legion", "body-slam", // 2026-11-22 cut: rehomed off Quake Boots
     { on: "onDash", effect: "nova", radius: 120, dmgMult: 5, colour: "#ff9e6b" }),
   R("napalm-pinata", "NAPALM PINATA", "smoldering-spit", "pocket-boom",
     { on: "onKill", effect: "firestorm", radius: 120, dmgMult: 5, dps: 18, dur: 4, chance: 0.4, colour: "#ff6a1a" }),
@@ -60,7 +60,7 @@ export const REACTIONS = [
     { on: "onKill", effect: "nova", radius: 160, dmgMult: 6, chance: 0.4, colour: "#ff5a1f" }), minLevel: 2, supersedes: "pinball-blast" },
   { ...R("perfect-storm", "PERFECT STORM", "lucky-tooth", "needle-nose",
     { on: "onHit", effect: "beam", length: 420, dmgMult: 6, chance: 0.15, colour: "#ffe9b8" }), minLevel: 2, supersedes: "dead-eye" },
-  R("last-stand", "LAST STAND", "last-gasp-glory", "rewind-rift", // R1: rehomed off Quake Boots (max 3 per card)
+  R("last-stand", "LAST STAND", "last-gasp-glory", "skid-marks", // 2026-11-22 cut: rehomed off Rewind Rift (R1: off Quake Boots)
     { on: "onDash", effect: "nova", radius: 180, dmgMult: 7, colour: "#ff2d2d" }),
 
   // ---- mythics ----
@@ -68,7 +68,7 @@ export const REACTIONS = [
     { on: "onKill", effect: "singularity", radius: 90, dur: 3, dps: 35, chance: 0.25, colour: "#c084fc" }),
   R("event-horizon", "EVENT HORIZON", "black-hole-burps", "bloodrush", // R1: rehomed off Pocket Boom (max 3 per card)
     { on: "onKill", effect: "singularity", radius: 110, dur: 3, dps: 45, chance: 0.2, colour: "#a855f7" }),
-  { ...R("eclipse", "ECLIPSE", "shadow-legion", "quake-boots",
+  { ...R("eclipse", "ECLIPSE", "shadow-legion", "body-slam", // 2026-11-22 cut: rehomed off Quake Boots
     { on: "onDash", effect: "nova", radius: 220, dmgMult: 9, colour: "#b983ff" }), minLevel: 2, supersedes: "phantom-quake" },
   R("golden-age", "GOLDEN AGE", "midas-apocalypse", "rage-juice",
     { on: "onKill", effect: "nova", radius: 130, dmgMult: 6, chance: 0.35, colour: "#ffc233" }),

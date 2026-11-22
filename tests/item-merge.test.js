@@ -10,7 +10,9 @@ import { buildDay } from "../src/daily.js";
 import { cardLine } from "../src/ui/augment-copy.js";
 
 export const RETIRED = ["chain-gang-grin", "skewer-storm", "ricochet-rapture", "pilot-light", "revenge-pinata", "volcano-burp", "phase-stomp",
-  "overcharged-spleen", "wrecking-skull", "crit-cathedral", "kill-spree-fever", "level-up-lunacy", "veterans-itch", "prism-splitter"];
+  "overcharged-spleen", "wrecking-skull", "crit-cathedral", "kill-spree-fever", "level-up-lunacy", "veterans-itch", "prism-splitter",
+  // the 2026-11-22 cut
+  "fizzy-legs", "barnacle-orbit", "drone-dock", "quake-boots", "barnacle-boots", "slip-wake", "plant-and-charge", "retaliation-gland", "rewind-rift"];
 const hook = (id) => getAugment(id).hooks[0];
 
 test("retired cards stay readable as data (history, the archive, old saves)", () => {

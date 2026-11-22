@@ -63,11 +63,11 @@ test("returns fewer than 3 when the pool is exhausted", () => {
 test("linkedIds: reaction partners and shared non-kinetic elements, never owned L3", () => {
   const l = linkedIds(new Map([["boing-bullets", 1]]));
   assert.ok(l.has("pocket-boom"), "reaction partner");
-  assert.ok(l.has("quake-boots"), "gravity sibling");
+  assert.ok(l.has("black-hole-burps"), "gravity sibling");
   assert.ok(!l.has("rage-juice"), "kinetic is not an element link");
   const l3 = linkedIds(new Map([["boing-bullets", 3]]));
   assert.ok(!l3.has("boing-bullets"));
-  assert.ok(l3.has("pocket-boom"));
+  assert.ok(l3.has("black-hole-burps"));
   assert.equal(linkedIds(new Map([["rage-juice", 1]])).has("bullet-hose-gland"), true, "rage-juice reaction partner (sugar-rush)");
   assert.equal(linkedIds(new Map()).size, 0);
 });

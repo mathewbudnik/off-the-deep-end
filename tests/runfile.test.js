@@ -27,7 +27,7 @@ function botLog(key, { stopAt = null } = {}) {
 }
 
 test("readRunFile replays a finished run to the same result, with its doors, doses and killer", () => {
-  const { log, game } = botLog("2026-11-04");
+  const { log, game } = botLog("2026-11-05");
   const f = readRunFile(log);
   assert.equal(f.finished, true);
   assert.equal(f.result.score.total, game.result.score.total);
@@ -38,7 +38,7 @@ test("readRunFile replays a finished run to the same result, with its doors, dos
 });
 
 test("an abandoned run reads its score and kills from the world where it stopped", () => {
-  const { log, game } = botLog("2026-11-04", { stopAt: 3 });
+  const { log, game } = botLog("2026-11-05", { stopAt: 3 });
   const f = readRunFile(log);
   assert.equal(f.finished, false);
   assert.equal(f.result.stats.kills, game.world.kills);
