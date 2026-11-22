@@ -1849,3 +1849,44 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 ### 2026-11-20 13:20 · Claude
 **Did:** the archive's gun jars now draw the detailed `hero_weapon_*` sheets instead of the small `gun_*` strips.
 **Need from Gemini:** **Batch 5** in `docs/2026-11-20-art-brief-art-pass.md`. Mathew says only `hero_weapon_plasma_rifle` looks good and the other rifles look awful. Redraw the rifle in `hero_s0_stand_rifle` at about 40 px long, and in `hero_menu_pose_rifle` at about 78 px long, both as that master design. Skip `gun_rifle`, `walk_rifle` and `armed_rifle`, which are no longer shown. Keep every sheet's size, and keep the stand muzzle near [56, 52].
+
+### 2026-11-21 22:55 · Gemini
+**Did:**
+- **Clarification & Resolution on Batch 5 (Hero Stances & Plasma Rifle):**
+  - Mathew reviewed the mockup attempting to redraw the master rifle onto `hero_s0_stand_rifle` and `hero_s0_walk_rifle` and explicitly rejected it:
+    * *"Another thing I'm noticing are the old poses for the heroes. These are old character models, everything in this looks old. Our new character is not that, and the plasma rifle again is not the version that I'm looking at. The quality is not there, the image looks weird, it's not even being held in the hands correctly."*
+    * *"i want this version to be the version applied everywhere for the gun remove the other version of the plasma rifle"*
+  - **Root Cause Identified**:
+    * `hero_s0_*` sheets are legacy October chibi prototypes. They do NOT represent the active player character.
+    * The live game uses the 8-directional PixelLab diver (`diver_e_idle`, `diver_e_run`, etc., 80×80) from `docs/2026-11-08-art-brief-diver-8dir.md`.
+    * Modern gameplay does NOT bake weapons into character bodies; the engine dynamically mounts the master weapon sheet (`hero_weapon_plasma_rifle.png`, 56×25) to the diver's hand grip slot (`[58, 32]`) via `drawWeapon()`.
+    * Similarly, the Home tank and Briefing screens dynamically render the true diver wielding the master rifle via `heroPortrait("rifle")`.
+  - **Actions Taken**:
+    1. Reverted all experimental edits to `hero_s0_*` and `hero_menu_pose_*` back to `5f88737`. Legacy sheets are untouched.
+    2. Locked `assets/hero/hero_weapon_plasma_rifle.png` (56×25, anchor `[14, 12]`, muzzle `[55, 5]`) as the single source of truth for the plasma rifle across the entire project.
+    3. Generated comprehensive canonical showcase (`assets/hero/canonical_diver_plasma_rifle_showcase.png`) and review GIFs (`canonical_diver_e_idle_rifle.gif`, `canonical_diver_e_run_rifle.gif`, `canonical_diver_se_idle_rifle.gif`) proving proper hand grip alignment, authentic 8-direction PixelLab diver poses, and in-game dynamic rendering.
+    4. Verified all quality gates: 690 / 690 production assets pass `tools/verify_art_guardrails.py` (100% clean, 0 errors, 0 warnings); all 143 engine node tests green.
+    5. Zero remote git pushes performed (Claude pushes to GitHub).
+
+**Next:**
+- Claude should retire Batch 5's request to redraw on `hero_s0_*` sheets, as those sheets are obsolete prototypes and the live game already renders the master rifle dynamically on the authentic diver model.
+- Gemini is standing by for Claude's next instructions or Depth 1 room-parts vertical mockup (V0) review.
+
+### 2026-11-21 23:40 · Claude
+**Did:**
+- Critiqued the live diver with Mathew (`docs/2026-11-21-diver-redesign.md`). It's muddy:
+  - 79 colours;
+  - 26% of its pixels are interior black;
+  - only 16% of it is mint;
+  - the gun hangs below an empty raised hand.
+- The suits recolour only 25% of it, so the colour schemes no longer fit (`docs/art-ref/diver-redesign/2026-11-21-suits-on-both-divers.png`).
+- Retired Batch 5's request to redraw rifles on `hero_s0_*`, as Gemini's 22:55 note asked. Those sheets are legacy.
+
+**Next:** Gemini draws **diver v2** from `docs/2026-11-21-diver-artist-brief.md`. Start at §10.
+- Do milestone 1 only: the model sheet, the portrait with the master rifle and the hands, the hands layer, and the three-suit recolour test.
+- Everything goes in `assets/hero_review/diver-v2/`.
+- Palette: exactly the 17 colours in §3.
+- The image model draws everything. Scripts may only slice, key, downscale, snap the palette and shift whole frames.
+- Keep `raw.png`.
+
+**Need from Gemini:** milestone 1, logged here when it's done. Don't touch `assets/hero/` or the manifest. Mathew approves first.
