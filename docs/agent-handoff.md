@@ -2096,6 +2096,29 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 **Next:**
 - Ready for next launch blockers per `docs/2026-11-22-launch-plan.md` or next visual task from Mathew.
 
+### 2026-11-22 11:24 · Gemini
+**Did:**
+- **Boss Attacks & Combat VFX Upgraded to The Prism Lens Standard:**
+  - Upgraded 8 signature attack animation sheets across 3 bosses, replacing outdated low-res/fleshy designs with sharp, geometric, high-contrast assets matching The Prism Lens:
+    1. `boss/amalgam_tentacle_idle.png` (192×64, 4f @ 8 fps, 48×64): Standing faceted bio-chitin spire obstacle on the deck with pulsating radioactive chartreuse bio-iris core.
+    2. `boss/amalgam_tentacle_erupt.png` (384×128, 6f @ 10 fps, 64×128): Explosive upward thrust of jagged chitin plates and bio-plasma venting through the deck.
+    3. `boss/amalgam_tentacle_slam.png` (288×80, 6f @ 10 fps, 48×80): Razor talon overhead slam with kinetic strike arc and ground impact shockwave.
+    4. `boss/tell_cracked_ring.png` (384×64, 6f @ 8 fps, 64×64): High-contrast fractured geometric fissure ring telegraph pulsing with warning chartreuse.
+    5. `boss/pyroclast_magma_glob.png` (96×24, 4f @ 10 fps, 24×24): Flaming obsidian basalt core tumbling through high ballistic arc with molten fire trails.
+    6. `boss/pyroclast_lava_pool.png` (288×48, 6f @ 10 fps, 48×48): Incandescent bubbling lava pool with cracked basalt crust and popping sulfur bubbles.
+    7. `boss/rime_blink_mark.png` (384×64, 6f @ 10 fps, 64×64): High-contrast hexagonal arctic glyph and frost seal locking onto the teleport destination.
+    8. `boss/fx_glacier_spike.png` (288×64, 6f @ 10 fps, 48×64): Multi-faceted glacial crystal stalagmite surging upward and shattering into polygonal shards.
+  - Built automated processing pipeline: `tools/build_upgraded_boss_attacks.py` and review generator `tools/build_boss_attacks_review.py`.
+  - Built master animated review montage: `assets/boss_review/boss_attacks_v2_montage.gif`.
+- **Quality & Guardrails Verification:**
+  - `python3 tools/verify_art_guardrails.py`: **728 / 728 production assets 100% clean (0 warnings, 0 errors, 100% binary transparency)**.
+  - Node engine test suites: **31 / 31 boss combat and endless attack tests passed green in 87 ms**.
+  - Local commit only (zero remote git pushes).
+
+**Next:**
+- Standing by for Mathew's review of `boss_attacks_v2_review.md`. Next up: Room Parts In-Game Assembly (wiring the 22 station assets into the renderer) or Store & Share Launch Assets (L4).
+
+
 
 
 
