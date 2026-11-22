@@ -51,6 +51,12 @@ on Mathew's Mac) and the game at `https://daily-lab.pages.dev`, both deployed by
 
 ## Going live (Mathew, once)
 
+**Auto-deploy status (2026-11-21):** the `live` branch, the Worker, the D1 migrations and `BOARD_URL` are in place, and the promote
+workflow now also uploads the game to the direct-upload Pages project (step "Upload the game to Pages"). Left for Mathew: the
+`CLOUDFLARE_API_TOKEN` (template "Edit Cloudflare Workers", plus Account > Cloudflare Pages > Edit and Account > D1 > Edit) and
+`CLOUDFLARE_ACCOUNT_ID` secrets, `ADMIN_TOKEN` (`gh secret set ADMIN_TOKEN < ~/.daily-lab-admin-token`), then `BOARD_LIVE`.
+`PLAYTEST` stays true while friends playtest (step 6 is for the public release).
+
 `.github/workflows/promote-live.yml` moves `main` to `live`: at once when the sim is unchanged, at the ET rollover (with a Worker
 deploy and a `sim-<version>` tag) when it changed. Before it can run:
 
