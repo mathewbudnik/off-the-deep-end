@@ -7823,7 +7823,7 @@
     },
     "mutants/boss_amalgam_burrow.png": {
       "file": "mutants/boss_amalgam_burrow.png",
-      "name": "The Amalgam Spire Convergence & Subterranean Sink",
+      "name": "The Amalgam Phase 0 (Layer 0 Swarm - Bio-Jade) Subterranean Sink",
       "frameW": 160,
       "frameH": 160,
       "frames": 4,
@@ -7836,7 +7836,7 @@
     },
     "mutants/boss_amalgam_flinch.png": {
       "file": "mutants/boss_amalgam_flinch.png",
-      "name": "The Amalgam Stagger Flinch",
+      "name": "The Amalgam Phase 0 (Layer 0 Swarm - Bio-Jade) Stagger Flinch",
       "frameW": 160,
       "frameH": 160,
       "frames": 2,
@@ -7849,7 +7849,7 @@
     },
     "mutants/boss_amalgam_gulp.png": {
       "file": "mutants/boss_amalgam_gulp.png",
-      "name": "The Amalgam Iris Bloom & Maw Inhale",
+      "name": "The Amalgam Phase 0 (Layer 0 Swarm - Bio-Jade) Maw Inhale",
       "frameW": 160,
       "frameH": 160,
       "frames": 4,
@@ -7862,7 +7862,7 @@
     },
     "mutants/boss_amalgam_hop.png": {
       "file": "mutants/boss_amalgam_hop.png",
-      "name": "The Amalgam Bio-Magnetic Sideways Hop",
+      "name": "The Amalgam Phase 0 (Layer 0 Swarm - Bio-Jade) Sideways Hop",
       "frameW": 160,
       "frameH": 160,
       "frames": 3,
@@ -7875,7 +7875,7 @@
     },
     "mutants/boss_amalgam_idle.png": {
       "file": "mutants/boss_amalgam_idle.png",
-      "name": "The Amalgam Chitin Sovereign Hive Core Idle",
+      "name": "The Amalgam Phase 0 (Layer 0 Swarm - Bio-Jade) Idle",
       "frameW": 160,
       "frameH": 160,
       "frames": 4,
@@ -7888,7 +7888,7 @@
     },
     "mutants/boss_amalgam_move.png": {
       "file": "mutants/boss_amalgam_move.png",
-      "name": "The Amalgam Chitin Sovereign Propulsion Move",
+      "name": "The Amalgam Phase 0 (Layer 0 Swarm - Bio-Jade) Move",
       "frameW": 160,
       "frameH": 160,
       "frames": 6,
@@ -7901,7 +7901,7 @@
     },
     "mutants/boss_amalgam_surface.png": {
       "file": "mutants/boss_amalgam_surface.png",
-      "name": "The Amalgam Deck Eruption & Stunned Punish Window",
+      "name": "The Amalgam Phase 0 (Layer 0 Swarm - Bio-Jade) Deck Eruption",
       "frameW": 160,
       "frameH": 160,
       "frames": 4,
@@ -12041,6 +12041,188 @@
         16,
         16
       ]
+    },
+    "mutants/boss_amalgam_p1_idle.png": {
+      "file": "mutants/boss_amalgam_p1_idle.png",
+      "name": "The Amalgam Phase 1 (Layer 1 Flesh - Chitin Amber) Idle",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 4,
+      "anchor": [
+        80,
+        80
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "mutants/boss_amalgam_p1_move.png": {
+      "file": "mutants/boss_amalgam_p1_move.png",
+      "name": "The Amalgam Phase 1 (Layer 1 Flesh - Chitin Amber) Move",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 6,
+      "anchor": [
+        80,
+        80
+      ],
+      "fps": 10,
+      "loop": true
+    },
+    "mutants/boss_amalgam_p1_gulp.png": {
+      "file": "mutants/boss_amalgam_p1_gulp.png",
+      "name": "The Amalgam Phase 1 (Layer 1 Flesh - Chitin Amber) Maw Inhale",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 4,
+      "anchor": [
+        80,
+        80
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "mutants/boss_amalgam_p1_burrow.png": {
+      "file": "mutants/boss_amalgam_p1_burrow.png",
+      "name": "The Amalgam Phase 1 (Layer 1 Flesh - Chitin Amber) Subterranean Sink",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 4,
+      "anchor": [
+        80,
+        80
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "mutants/boss_amalgam_p1_surface.png": {
+      "file": "mutants/boss_amalgam_p1_surface.png",
+      "name": "The Amalgam Phase 1 (Layer 1 Flesh - Chitin Amber) Deck Eruption",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 4,
+      "anchor": [
+        80,
+        80
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "mutants/boss_amalgam_p1_flinch.png": {
+      "file": "mutants/boss_amalgam_p1_flinch.png",
+      "name": "The Amalgam Phase 1 (Layer 1 Flesh - Chitin Amber) Stagger Flinch",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 2,
+      "anchor": [
+        80,
+        80
+      ],
+      "fps": 10,
+      "loop": false
+    },
+    "mutants/boss_amalgam_p1_hop.png": {
+      "file": "mutants/boss_amalgam_p1_hop.png",
+      "name": "The Amalgam Phase 1 (Layer 1 Flesh - Chitin Amber) Sideways Hop",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 3,
+      "anchor": [
+        80,
+        80
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "mutants/boss_amalgam_p2_idle.png": {
+      "file": "mutants/boss_amalgam_p2_idle.png",
+      "name": "The Amalgam Phase 2 (Layer 2 Barrier - Hive Rose) Idle",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 4,
+      "anchor": [
+        80,
+        80
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "mutants/boss_amalgam_p2_move.png": {
+      "file": "mutants/boss_amalgam_p2_move.png",
+      "name": "The Amalgam Phase 2 (Layer 2 Barrier - Hive Rose) Move",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 6,
+      "anchor": [
+        80,
+        80
+      ],
+      "fps": 10,
+      "loop": true
+    },
+    "mutants/boss_amalgam_p2_gulp.png": {
+      "file": "mutants/boss_amalgam_p2_gulp.png",
+      "name": "The Amalgam Phase 2 (Layer 2 Barrier - Hive Rose) Maw Inhale",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 4,
+      "anchor": [
+        80,
+        80
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "mutants/boss_amalgam_p2_burrow.png": {
+      "file": "mutants/boss_amalgam_p2_burrow.png",
+      "name": "The Amalgam Phase 2 (Layer 2 Barrier - Hive Rose) Subterranean Sink",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 4,
+      "anchor": [
+        80,
+        80
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "mutants/boss_amalgam_p2_surface.png": {
+      "file": "mutants/boss_amalgam_p2_surface.png",
+      "name": "The Amalgam Phase 2 (Layer 2 Barrier - Hive Rose) Deck Eruption",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 4,
+      "anchor": [
+        80,
+        80
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "mutants/boss_amalgam_p2_flinch.png": {
+      "file": "mutants/boss_amalgam_p2_flinch.png",
+      "name": "The Amalgam Phase 2 (Layer 2 Barrier - Hive Rose) Stagger Flinch",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 2,
+      "anchor": [
+        80,
+        80
+      ],
+      "fps": 10,
+      "loop": false
+    },
+    "mutants/boss_amalgam_p2_hop.png": {
+      "file": "mutants/boss_amalgam_p2_hop.png",
+      "name": "The Amalgam Phase 2 (Layer 2 Barrier - Hive Rose) Sideways Hop",
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 3,
+      "anchor": [
+        80,
+        80
+      ],
+      "fps": 12,
+      "loop": false
     }
   },
   "hero/diver_side_idle": {

@@ -1079,7 +1079,9 @@ export function drawEnemy(ctx, world, e) {
   if (e.type === "boss" && !e.busy && (e.hopT ?? 0) > 0 && (a.name === "move" || a.name === "idle") && getSheet(`${base}_hop`)) { // the strafe's hop (world.js strafeBoss)
     a.name = "hop"; a.t = BOSS_STRAFE.hop - e.hopT;
   }
-  const name = getSheet(`${base}_${a.name}`) ? `${base}_${a.name}` : `${base}_idle`, sheet = getSheet(name);
+  const phaseP = e.boss?.strainId === "hive_mother" && e.boss.phaseIndex ? `_p${e.boss.phaseIndex}` : "";
+  const phaseName = `${base}${phaseP}_${a.name}`, phaseIdle = `${base}${phaseP}_idle`;
+  const name = getSheet(phaseName) ? phaseName : getSheet(phaseIdle) ? phaseIdle : getSheet(`${base}_${a.name}`) ? `${base}_${a.name}` : `${base}_idle`, sheet = getSheet(name);
   const age = world.t - (e.hitT ?? -Infinity), flash = age < FLASH_SECONDS;
   const sq = age >= 0 && age < SQUASH_SECONDS ? SQUASH * (1 - age / SQUASH_SECONDS) : 0, sx = 1 + sq, sy = 1 - sq; // squash and stretch after a hit
   const swell = def.burst && e.burstT < def.burst.windup ? 1 + 0.25 * (1 - e.burstT / def.burst.windup) : 1;
