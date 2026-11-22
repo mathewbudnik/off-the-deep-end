@@ -40,7 +40,7 @@ import { onDash, onDashThrough, onDashTrailStep, onRecallArrival, onDashEnd, RUS
 import { BASE_SHOT, WEAPONS, composeShotSpec, splitShotSpec, rangeMult } from "./shots.js";
 import { PROP_DEFS, propSchedule } from "./props.js";
 import { podOffers, rewardOffers } from "./offers.js";
-import { endlessPod, landPod, podSchedule, tickPod } from "./pods.js";
+import { endlessPod, endlessPodDue, landPod, podSchedule, tickPod } from "./pods.js";
 import { GRATE, gratesRng, tickGrates } from "./grates.js";
 import { DOORS } from "./doors.js";
 import { createScore, scoreBossDown, scoreFloorEnd, scoreFloorStart, scoreHurt, tickChain } from "./score.js";
@@ -88,7 +88,9 @@ export const BOSS_HIT_EXTRA = Object.freeze([0, 1, 1]);
 export const bossHitExtra = (world) => { const b = world.enemies.find((e) => e.type === "boss" && e.hp > 0 && e.boss); return b ? BOSS_HIT_EXTRA[Math.min(2, b.boss.phaseIndex ?? 0)] : 0; };
 export const BOSS_TOUCH_HEARTS = 2, ELITE_TOUCH_HEARTS = 2, LUNGE_HEARTS = 2, BEAM_HEARTS = 2;
 // Beefcake Gland's bubble (design 2026-11-01 §12.4): absorbs one hit of any size, regrows this many seconds after it pops (by level).
-export const SHIELD_REGROW = [7, 5, 3.5], SHIELD_ID = "beefcake-gland";
+// 7 / 5.5 / 4.5 (was 7 / 5 / 3.5; 2026-11-22 board audit, docs/2026-11-22-endless-outlier-audit.md): in all four depth-56+ runs a
+// 3.5 s full-hit block was worth 11 depths, and deep hits only cost extra hearts when nothing blocks them. L1 is unchanged.
+export const SHIELD_REGROW = [7, 5.5, 4.5], SHIELD_ID = "beefcake-gland";
 // Healer Drone's rotation (augments.js): shield (world.droneShield blocks one hit), rally (fire rate), heart (+1), fury (damage).
 export const DRONE_ID = "healer-drone", DRONE_BOONS = ["shield", "rally", "heart", "fury"];
 const DRONE_STAT = { rally: "fireRatePct", fury: "damagePct" };
@@ -105,11 +107,13 @@ export const BOSS_ENRAGE_MAX = 4; // a stalled boss speeds up by finalEscalation
 export const ENRAGE_OUTRUN = 1.5;
 // Deep endless hits harder (Mathew 2026-11-20 removed the hunt: "find a better way to balance the end game"). Endless enemy damage already
 // doubled every 45 s, but a grunt's touch always cost 1 heart, so the doubling never reached the hearts. From DEEP_HITS.from s of endless
-// every hit that lands costs 1 more heart, and 1 more each DEEP_HITS.every s after: 2 at 12:00, 3 at 18:00, 4 at 24:00. Blocks, bubbles,
+// every hit that lands costs 1 more heart, and 1 more each DEEP_HITS.every s after: 2 at 8:00, 3 at 12:00, 4 at 16:00. Blocks, bubbles,
 // dodges and i-frames still stop the whole hit, so it's a steady climb you can play around, with no timer or cliff. After the Binding of
 // Isaac's later floors (full-heart hits) and Risk of Rain 2's difficulty clock. Provisional: with it every god-build day ends by about
-// 1300 s of endless (the gate is 1800); without it day 6 ran to 2345 s.
-export const DEEP_HITS = Object.freeze({ from: 720, every: 360 });
+// 1300 s of endless (the gate is 1800); without it day 6 ran to 2345 s. 8:00 / 4:00 (was 12:00 / 6:00; 2026-11-22 board audit,
+// docs/2026-11-22-endless-outlier-audit.md): the top board runs kited unkillable grunts from about depth 44 to 61, and the bot's normal
+// endless runs mostly end before 8:00, so the earlier clock only reaches the outliers.
+export const DEEP_HITS = Object.freeze({ from: 480, every: 240 });
 export const deepHitExtra = (world) => (world.endless ? Math.max(0, Math.floor((world.endlessT - DEEP_HITS.from) / DEEP_HITS.every) + 1) : 0);
 export const FLINCH_SECONDS = 0.08, KNOCKBACK = 10;
 const HELPER_ORBIT = 40, FLEE_MARGIN = 12;
@@ -245,7 +249,7 @@ function rollEndlessTier(world, tier) {
   world.bossSpawned = false;
   world.door = null;
   world.podNext = 0;
-  world.podSpecs = ruleOf(world.day)?.noPods ? [] : [endlessPod(key, tier)];
+  world.podSpecs = ruleOf(world.day)?.noPods || !endlessPodDue(tier) ? [] : [endlessPod(key, tier)];
   world.grateNext = GRATE.first;
   endTierChallenge(world); // a challenge still running when the tier rolls over fails, as on a regular floor
   world.challenges[tier - 1] = endlessChallenges(key, tier);

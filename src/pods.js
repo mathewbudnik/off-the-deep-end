@@ -40,6 +40,12 @@ export function podSchedule(seedKey) {
   });
 }
 
+// From depth ENDLESS_POD_SPARSE_FROM an endless pod lands on even depths only (2026-11-22 board audit, docs/2026-11-22-endless-outlier-audit.md):
+// a pod every 25 s plus events gave the top runs 35-39 items by depth 60, every key item at L3 by depth 30. Vampire Survivors and
+// Brotato slow level-ups as a run goes on for the same reason. Events and boss rewards are unchanged.
+export const ENDLESS_POD_SPARSE_FROM = 16;
+export const endlessPodDue = (tier) => tier < ENDLESS_POD_SPARSE_FROM || tier % 2 === 0;
+
 export const endlessPod = (seedKey, tier) => {
   const rng = rngFor(seedKey, "endlessPod" + tier);
   const [at] = times(rng, 1, AT_MIN, TIER_SECONDS - POD.life);

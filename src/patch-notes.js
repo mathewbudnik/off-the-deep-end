@@ -7,6 +7,16 @@
 //   seenOnBoot(notes, seenId, { newPlayer }) -> the id to store at boot (a new player starts with every update seen), or null
 export const PATCH_NOTES = Object.freeze([
   {
+    id: 8, date: "22 NOV", title: "Endless gets tougher sooner",
+    lines: [
+      "Deep endless hits now cost an extra heart from 8:00 of endless (was 12:00), and one more every 4 minutes.",
+      "From depth 16, an endless pod lands every other depth.",
+      "Meltdown Core: +60/75/90% damage by level (was 60/120/156%).",
+      "Beefcake Gland's bubble regrows in 7/5.5/4.5 seconds (was 7/5/3.5).",
+      "Fountain Fangs at level 3 heals at most once every 4 seconds (was 3).",
+    ],
+  },
+  {
     id: 7, date: "22 NOV", title: "New daily rules and item tuning",
     lines: [
       "OVERCLOCK: faster fire, twice the foe health.",

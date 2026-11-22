@@ -203,7 +203,7 @@ export const AUGMENTS = [
 
   // Stop to aim: standing still for `still` s turns every dart into a heavy round (Brotato/VS stand-still builds; Hunt: Showdown's steady aim).
   passive("deadeye-stance", "Deadeye Stance", "prismatic", "DS", "Stand still for heavy shots and a beam", { effect: "steady", still: 0.25, dmgMult: 3, beam: 1.2, reach: 360, width: 10 }), // tuning pass 2026-11-19: was 0.4 s, x2.2, beam 0.8 // was pierce 3 (docs/2026-11-10-beam-items-design.md)
-  { ...onStatus("meltdown-core", "Meltdown Core", "prismatic", "MC", "Status triggers leave foes exposed", { effect: "expose", mult: 0.6, dur: 4 }), requires: ["rusty-hook", "toxic-drool"] },
+  { ...onStatus("meltdown-core", "Meltdown Core", "prismatic", "MC", "Status triggers leave foes exposed", { effect: "expose", mult: 0.6, dur: 4, levels: [{ mult: 0.6 }, { mult: 0.75 }, { mult: 0.9 }] }), requires: ["rusty-hook", "toxic-drool"] }, // +60/75/90% (was 60/120/156%, 2026-11-22 board audit): statuses trigger nonstop, so it is always on; the top carry in all four depth-56+ runs
 
   // Slay the Spire's Body Slam: the dash rams each foe it passes for perHeart x damage per max heart (2026-11-07 design, ported 2026-11-19).
   { ...dash("body-slam", "Body Slam", "prismatic", "SL", "Dashes ram foes for more per max heart", { effect: "bodySlam", perHeart: 0.5 }), dashCdLevels: DASH_CD_LEVELS },

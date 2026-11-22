@@ -87,7 +87,7 @@ test("cardLine: every item shows the numbers it really uses, current→next whil
   assert.equal(cardLine("rage-juice", 1), "Lv1→Lv2: For 5s after you lose a heart: +50→90% damage, +40→70% fire rate, +20→30% speed");
   assert.equal(cardLine("battle-scars", 0), "+3% crit, +10% crit damage per heart lost (up to 10 hearts)");
   assert.equal(cardLine("beefcake-gland", 0), "A bubble blocks one hit of any size, then regrows after 7s");
-  assert.equal(cardLine("beefcake-gland", 1), "Lv1→Lv2: A bubble blocks one hit of any size, then regrows after 7→5s");
+  assert.equal(cardLine("beefcake-gland", 1), "Lv1→Lv2: A bubble blocks one hit of any size, then regrows after 7→5.5s"); // 2026-11-22 board audit (was 7→5)
   // Playtest 2026-11-10: "it doesn't tell you what's going on". The rule leads with what happens and names every frenzy number.
   assert.equal(cardLine("immortal-meat-pact", 0), "Survive a killing blow: 5s unhurt, +900% damage, +200% fire rate, +1 heart every 1s, and a 12x blast that clears shots. 1 save per run, +3 hearts");
   assert.equal(cardLine("overcharged-spleen", 0), "+30% damage, +10% fire rate");

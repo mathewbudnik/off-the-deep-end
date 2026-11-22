@@ -40,8 +40,9 @@ export const TRAIL_RADIUS = 24, SPREAD_RANGE = 120; // shown on cards (ui/augmen
 // On-kill heals (lifeNova reaction, heal-on-kill augments) share one cooldown of fight time.
 export const KILL_HEAL_GAP = 8;
 // A heal-on-kill item's own cooldown shrinks with its level, or upgrades did nothing once kills came fast (playtest 2026-11-03).
-// 8 / 5 / 3 s (playtest 2026-11-10: each level should clearly cut it; the square-root curve gave 8 / 6.3 / 5.4).
-export const HEAL_GAPS = [KILL_HEAL_GAP, 5, 3];
+// 8 / 5 / 3 s (playtest 2026-11-10: each level should clearly cut it; the square-root curve gave 8 / 6.3 / 5.4). L3 4 s (was 3; 2026-11-22
+// board audit, docs/2026-11-22-endless-outlier-audit.md): a heart every 3 s was the main heal in three of the four depth-56+ runs.
+export const HEAL_GAPS = [KILL_HEAL_GAP, 5, 4];
 export const healGap = (lvl) => HEAL_GAPS[Math.min(3, Math.max(1, lvl | 0)) - 1];
 // One reaction hit does at most this share of a normal enemy's max hp (bosses are exempt).
 export const REACTION_HP_CAP = 0.5;

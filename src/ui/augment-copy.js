@@ -323,7 +323,7 @@ const HOOK_FORMAT = {
   build: (h) => ["Hits build ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), ` ${h.status}`)], // what a full meter does: statLines
   spread: (h) => ["Kills pass ", pctOf((f) => Math.min(1, h.share * f)), " of their rupture and toxin buildup to the nearest foe"],
   spray: (h) => ["A rupture flings rivets that build ", num((lvl) => Math.round(h.amount * levelFactor(lvl)), " rupture"), " on every foe nearby"],
-  expose: (h) => ["After a rupture or toxin triggers, the foe takes ", pctOf((f) => h.mult * f), ` more damage for ${h.dur}s`],
+  expose: (h) => ["After a rupture or toxin triggers, the foe takes ", pctOf((f, lvl) => at(h, "mult")(lvl) * f), ` more damage for ${h.dur}s`],
   aura: (h) => ["Foes near you take ", pctOf((f) => h.dps * f / BASE_DAMAGE), " of your damage per second"],
   wake: (h) => ["Swim path leaves a hazard trail building ", num((lvl) => Math.round(at(h, "rupture")(lvl) * FACTOR(lvl)), " rupture/s"), " and ", num((lvl) => Math.round(at(h, "toxin")(lvl) * FACTOR(lvl)), " toxin/s"), ", plus ", pctOf((f, lvl) => at(h, "dps")(lvl) * f / BASE_DAMAGE), " damage/s"],
   orbit: (h) => [`${h.n} barnacles circle you, hitting for `, pctOf((f) => h.dmgMult * f), " damage"],

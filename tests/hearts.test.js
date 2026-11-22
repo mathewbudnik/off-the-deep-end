@@ -217,7 +217,7 @@ test("hearts: Beefcake's bubble absorbs one hit of any size, then the next hit l
 
 test("hearts: the bubble regrows 8 / 6 / 4 s after it pops, by level", async () => {
   const { bubbleUp, SHIELD_REGROW } = await import("../src/world.js");
-  assert.deepEqual(SHIELD_REGROW, [7, 5, 3.5]);
+  assert.deepEqual(SHIELD_REGROW, [7, 5.5, 4.5]); // 2026-11-22 board audit (was 7 / 5 / 3.5)
   for (const lvl of [1, 2, 3]) {
     const w = quiet(new Map([["beefcake-gland", lvl]]));
     const e = onPlayer(w, "swarmer");

@@ -169,9 +169,9 @@ test("heal on kill restores 1 heart every N kills, capped at max hearts", () => 
 });
 
 // Playtest 2026-11-03: past level 1 the kill count dropped but the shared 8 s cooldown capped it, so upgrades did nothing.
-// Playtest 2026-11-10: each level should cut the heal cooldown clearly, not by a square root.
-test("fountain-fangs heals at most once per 8s, 5s, 3s at levels 1-3", () => {
-  assert.deepEqual([1, 2, 3].map(healGap), [8, 5, 3]);
+// Playtest 2026-11-10: each level should cut the heal cooldown clearly, not by a square root. L3 4 s (was 3): 2026-11-22 board audit.
+test("fountain-fangs heals at most once per 8s, 5s, 4s at levels 1-3", () => {
+  assert.deepEqual([1, 2, 3].map(healGap), [8, 5, 4]);
 });
 
 test("a higher fountain-fangs level also heals again sooner", () => {

@@ -6,7 +6,7 @@ import { buildDay } from "../src/daily.js";
 import { podOffers } from "../src/offers.js";
 import { rngFor } from "../src/rng.js";
 import { BUILD_END, FINAL_TIER, OPEN_SECONDS, TIER_SECONDS } from "../src/waves.js";
-import { ARRIVE_SECONDS, BREACH_WARN, SCATTER, POD, endlessPod, landPod, podPos, podSchedule, tickPod } from "../src/pods.js";
+import { ARRIVE_SECONDS, BREACH_WARN, SCATTER, POD, ENDLESS_POD_SPARSE_FROM, endlessPod, endlessPodDue, landPod, podPos, podSchedule, tickPod } from "../src/pods.js";
 import { skipCue } from "./skip-cue.js";
 
 const DT = 1 / 60;
@@ -300,4 +300,10 @@ test("the landing throws nearby enemies clear and stuns them, without hurting th
   assert.equal(far.y, 400 + SCATTER.radius + 5, "outside the radius stays put");
   assert.equal(near.stunT, SCATTER.stun);
   assert.equal(near.hp, hp, "a shove, not a hit");
+});
+
+// 2026-11-22 board audit (docs/2026-11-22-endless-outlier-audit.md): every endless depth has a pod until ENDLESS_POD_SPARSE_FROM, then even depths only.
+test("endless pods thin out to every other depth from ENDLESS_POD_SPARSE_FROM", () => {
+  for (let t = 7; t < ENDLESS_POD_SPARSE_FROM; t++) assert.ok(endlessPodDue(t), `depth ${t}`);
+  for (let t = ENDLESS_POD_SPARSE_FROM; t < ENDLESS_POD_SPARSE_FROM + 20; t++) assert.equal(endlessPodDue(t), t % 2 === 0, `depth ${t}`);
 });
