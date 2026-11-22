@@ -54,7 +54,7 @@ function botRun(key, { rngSeed, dtAt = () => 1 / 20 } = {}) {
     else if (game.state === "fight" || game.state === "endless") game.step(dtAt(i++), autopilot(game.world, podWant));
     else if (game.state === "pick") { const { offers } = game.world.pendingPick; game.takePick(strat.pick(offers, game.owned) ?? offers[0] ?? null); }
     else if (game.state === "reel") {
-      if (strat.reroll(game.reelOffers, game.owned) && game.reroll()) continue;
+      if (strat.reroll(game.reelOffers, game.owned) && game.rerolls > 0 && game.reroll()) continue; // never the depth-3 blood reroll (locker.js)
       game.takeReel(strat.pick(game.reelOffers, game.owned));
     } else if (game.state === "door") game.takeDoor(1);
     else if (game.state === "finalChoice") game.chooseEndless(true);

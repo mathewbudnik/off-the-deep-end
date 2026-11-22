@@ -45,10 +45,13 @@ const BADGE_SOCKETS = [
 const POD_GREEN = "#33FF66", POD_DEEP = "#0E7A34"; // pods are go-to green (render/palette.js pod)
 const FLUSH_SPRING = { k: 260, damp: 16 }; // the chain's return: stiffness and damping per second (a slight overshoot, then rest)
 const FLUSH_NO = { pod: "Pods are final sale.", spent: "Out of refunds. Out of patience.", early: "Pull the handle first. Then complain." };
+// Depth 3's reel trades (locker.js, ROADMAP 3.3): the machine takes a heart for one more flush, or gives one for a refill.
+const TRADE_LINES = { blood: "One heart. Pleasure doing business.", patch: "Patched up. Refund forfeited." };
 const FLUSH_BTN = { x: 19, y: 305, w: 31, h: 21 }, FLUSH_STUDS = [306, 315, 325, 334], FLUSH_STUD_X = 58;
 
 // opts: { offers: [{ id, tier }], kind, depth, rng, plan?, views, refills, memory, reroll() -> offers, reducedMotion, reduceFx, rolls?: { at, of, reel },
-//         chained? (a later roll of a floor-end visit: no push-in, no boot), more? (another roll follows: no pull-back), audio, audioCtx, buzz, reserve }
+//         chained? (a later roll of a floor-end visit: no push-in, no boot), more? (another roll follows: no pull-back), audio, audioCtx, buzz, reserve,
+//         bleed?() -> bool (out of refills, FLUSH still pulls once for a heart), canPatch?() -> bool and patch?() -> bool (a lit refill light for a heart) }
 // The element chip on an item's file: four letters, so nanites never reads "NAN".
 export const ELEMENT_TAG = Object.freeze({ plasma: "PLAS", radiation: "RAD", nanites: "NANO", gravity: "GRAV", cryo: "CRYO" });
 // The chip's text: the element's symbol, then its tag (Roadmap 0.5, colour-blind cue).
@@ -142,7 +145,10 @@ export function showDispensary(root, opts, onPick) {
   let line = "", lineAt = 0, lineDur = 0, face = pod || opts.chained ? "neutral" : "off", faceUntil = 0, afterWink = false, greeted = pod || !!opts.chained; // chained: a later roll of one visit (ui/rolls.js), the machine is already up
   let handle = 0, handleV = 0, locked = false, autoPull = false, lastDetent = 0, drag = null;
   let cover = 0, coverV = 0, coverOpen = false, cord = 0, cordV = 0, refills = refillsMax, flushes = 0, pressAt = -1e9, spentAt = -1e9;
-  const flushReady = () => phase === "choose" && refills > 0 && !flushing;
+  let bledLast = false;
+  const bleedOk = () => !pod && refills <= 0 && !!opts.bleed?.(); // FLUSH pulls once more, for a heart
+  const patchOk = () => !pod && refills > 0 && !!opts.canPatch?.(); // a lit refill light trades for a heart
+  const flushReady = () => phase === "choose" && (refills > 0 || bleedOk()) && !flushing;
   let finger = null, down = false, lastInput = start, boops = 0, flapAt = -1e9, pill = { x: 118, v: 0 }, idleSaid = false;
   let blinkUntil = 0, nextBlink = start + 2500, glanceUntil = 0, nextGlance = start + 9000, nextPuff = start + 6000, nextTap = 0;
   let glitchUntil = 0, nextGlitch = start + 1500 + Math.random() * 3000, delightUntil = 0, flareUntil = 0, recoilAt = -1e9, poseName = "rest";
@@ -266,21 +272,23 @@ export function showDispensary(root, opts, onPick) {
     setTimeout(() => { destroy(); onPick(offers[i].id); }, opts.more ? 600 : 900); // more: another roll follows in this visit, so no pull-back
   }
   function toggleCover() {
-    if (phase !== "choose" || refills <= 0) { play("detent", 0, 0); return; } // locked: nothing left to flush
+    if (phase !== "choose" || (refills <= 0 && !bleedOk())) { play("detent", 0, 0); return; } // locked: nothing left to flush
     coverOpen = !coverOpen; play("cover", 0); buzz(HAPTICS.tick);
     if (coverOpen) setFace("suspicious", 900);
   }
   function flush() {
-    if (refills <= 0) return;
-    refills--; flushes++; coverOpen = false; selected = -1; cord = 1; spentAt = performance.now();
+    const bled = refills <= 0;
+    if (bled && !bleedOk()) return;
+    if (!bled) refills--;
+    bledLast = bled; flushes++; coverOpen = false; selected = -1; cord = 1; spentAt = performance.now();
     play("cord", 0); play("tink", 120); play("suck", 150); play("whoosh", 260); buzz(HAPTICS.flush);
-    recoilAt = performance.now(); if (!say(flushes >= 3 ? "flush3" : "flush")) setFace("suspicious", 900);
+    recoilAt = performance.now(); if (bled) speak(TRADE_LINES.blood, "happy"); else if (!say(flushes >= 3 ? "flush3" : "flush")) setFace("suspicious", 900);
     flushing = { at: performance.now() };
   }
   function finishFlush() {
     flushing = null;
     const list = opts.reroll?.();
-    if (!list) { refills++; return; } // refused (nothing else to offer): the flush is given back, never eaten
+    if (!list) { if (!bledLast) refills++; return; } // refused (nothing else to offer): the flush is given back, never eaten (a refused blood flush took no heart)
     load(list);
     pressure = 0; cracked = 0; lightTier = null; containerTier = plan.startTier; shards = []; sparks = []; ring = null;
     handle = 0; locked = false; idleSaid = false; lastInput = performance.now();
@@ -324,6 +332,10 @@ export function showDispensary(root, opts, onPick) {
     if (inBox(p, 84, 380, 56, 20)) { pill.v = (p.x < pill.x ? 1 : -1) * 0.12; play("tink", 0); return; }
     if ((phase === "await" || phase === "build") && inBox(p, HANDLE.x - 30, HANDLE.top - 10, 60, HANDLE.travel + 70)) { drag = { kind: "handle", y0: p.y - handle * HANDLE.travel / PULL_RATIO, t0: now, moved: false, vy: 0, py: p.y, pt: now }; return; }
     const hasFront = !!getSheet("dose/front");
+    if (hasFront && phase === "choose" && patchOk() && inBox(p, FLUSH_STUD_X - 6, FLUSH_STUDS[0] - 6, 13, FLUSH_STUDS[3] - FLUSH_STUDS[0] + 12) && opts.patch?.()) {
+      refills--; spentAt = now; play("tink", 0); play("servo", 80, 0.1); buzz(HAPTICS.clack); speak(TRADE_LINES.patch, "happy"); // ROLL FOR A PATCH
+      return;
+    }
     if (hasFront && phase !== "leaving" && inBox(p, 10, 298, phase === "choose" && selected >= 0 ? 28 : 52, 98)) { // the open dossier covers the right of the button
       pressAt = now;
       if (flushReady()) {
@@ -1536,11 +1548,16 @@ export function showDispensary(root, opts, onPick) {
   function drawDiver() {
     const line = diverLine(diver?.stats);
     if (!line) return;
+    // Prominent (Mathew 2026-11-22: "they feel really subtle"): a bigger brass-framed plate, the numbers in gold, the labels in cream.
     const y = opts.rolls?.of > 1 ? 24 : 4;
-    g.font = FONT(7); const w = Math.min(ART_W - 8, g.measureText(line).width + 12), x = Math.round((ART_W - w) / 2);
-    RR(x - 1, y - 1, w + 2, 13, 3, INK); RR(x, y, w, 11, 3, PANEL); R(x + 2, y + 1, w - 4, 1, STEEL_HI);
-    const [f] = fitLines(line, w - 8, 7, 1);
-    T(f.text, ART_W / 2, y + 8.5, f.px, CREAM, "center");
+    const [f] = fitLines(line, ART_W - 22, 9, 1);
+    g.font = FONT(f.px); const tw = g.measureText(f.text).width, w = Math.min(ART_W - 6, tw + 14), x = Math.round((ART_W - w) / 2);
+    RR(x - 2, y - 2, w + 4, 19, 4, INK); RR(x - 1, y - 1, w + 2, 17, 4, BRASS); RR(x, y, w, 15, 3, PANEL); R(x + 2, y + 1, w - 4, 1, STEEL_HI);
+    let cx = ART_W / 2 - tw / 2;
+    for (const word of f.text.split(/( )/)) { // word by word: a number (10, 3.0, 1.6s) in gold, a label in cream
+      if (word.trim()) T(word, cx, y + 11, f.px, /\d/.test(word) ? BRASS_HI : CREAM, "left");
+      cx += g.measureText(word).width;
+    }
   }
 
   function drawRolls(now) {
@@ -1588,9 +1605,11 @@ export function showDispensary(root, opts, onPick) {
       RR(fx, fy + sink, fw, fh, 2, ready ? (sink > 0.5 ? "#A81F35" : RED) : live ? "#7A1C2E" : "#3E1A24");
       if (ready) { R(fx + 2, fy + 1 + sink, fw - 4, 1, PINK); R(fx + 2, fy + fh - 2 + sink, fw - 4, 1, "#7E1830"); }
       T("FLUSH", fx + fw / 2, fy + 14 + sink, 9, ready ? CREAM : CREAM_DK);
+      const trade = phase === "choose" && !flushing ? (bleedOk() ? "-1 HEART" : patchOk() ? "1 LIGHT = +1 HEART" : "") : ""; // depth 3's reel trades (locker.js)
+      if (trade) { const k = Math.floor(now / 350) % 2; RR(fx - 1, fy - 11, trade.length * 4 + 6, 9, 2, INK); T(trade, fx + 2, fy - 4, 7, k ? PINK : CREAM, "left"); }
       for (let i = 0; i < Math.min(refillsMax, FLUSH_STUDS.length); i++) {
-        const lit = i < refills, y = FLUSH_STUDS[i], spending = i === refills && now - spentAt < 400;
-        R(FLUSH_STUD_X - 1, y - 1, 3, 3, spending ? (Math.floor((now - spentAt) / 80) % 2 ? MINT_HI : INK) : lit ? MINT : INK);
+        const lit = i < refills, y = FLUSH_STUDS[i], spending = i === refills && now - spentAt < 400, offer = lit && patchOk() && Math.floor(now / 350) % 2;
+        R(FLUSH_STUD_X - 1, y - 1, 3, 3, spending ? (Math.floor((now - spentAt) / 80) % 2 ? MINT_HI : INK) : offer ? PINK : lit ? MINT : INK);
         if (lit) R(FLUSH_STUD_X, y - 1, 1, 1, MINT_HI);
       }
       // the beaded pull chain and brass ring under the button: it stretches with the pull, springs back past rest and settles

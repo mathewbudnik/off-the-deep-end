@@ -238,6 +238,12 @@ Today the only choice is the 3-card reel. Roguelike players expect a risk-or-rew
 
 **3.3 Something to spend.** A mid-run stop after floor 3 where you spend what the run gave you: trade a heart for a reroll charge, trade a reroll for a heal, or scrap an item for one level on another. No new currency unless playtests ask for one.
 
+**3.3 built (2026-11-22), provisional, waiting on a phone playtest** (`docs/2026-11-22-supply-locker-design.md`):
+- No stop and no new screen (Mathew: "we need fluidity"): depth 3's reel takes the trades on the machine. Out of rerolls, FLUSH pulls once more for 1 heart (BLOOD FOR A ROLL); a lit refill light turns into 1 heart (ROLL FOR A PATCH). Once each a run.
+- SCRAP is not built: the machine's three cradles can't show "pick two of your items". It waits on playtests.
+- `src/locker.js`, `game.patch()` (logged), `game.trades` / `result.trades`. The synergy bot uses both (62 October runs: 15 patches, 6 blood rolls). Tests: `tests/locker.test.js`. SIM_VERSION restamped; the board Worker needs a redeploy with it.
+- Also: the dispenser's diver stat plate is bigger, brass-framed, with gold numbers.
+
 Each of these changes offers or spawns, so each goes behind the balance gates and gets its own retune entry in the `src/waves.js` ledger.
 
 Done when: the synergy bot uses each choice; the balance test passes without loosened bounds; a playtester can say why they picked a door.

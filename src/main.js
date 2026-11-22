@@ -58,6 +58,7 @@ import { ensureLabType } from "./ui/lab-type.css.js";
 import { showBriefing } from "./ui/briefing.js";
 import { showFinalChoice } from "./ui/final.js";
 import { showDoors, doorsModel } from "./ui/doors.js";
+import { canBleed, canPatch } from "./locker.js";
 import { DOSE_COSTS, DOSE_LEVEL } from "./doses.js";
 import { buildModel, countLeft, createPause, pausable, pause, resume, tickPause } from "./pause.js";
 import { pauseButton, showCount, showPause } from "./ui/pause.js";
@@ -526,6 +527,8 @@ function sync() {
       gun: game.world?.weapon ?? game.day.weapon,
       refills: game.rerolls,
       reroll: () => (game.reroll() ? reelCards() : null),
+      bleed: () => canBleed(game), // depth 3's reel trades (locker.js, ROADMAP 3.3): FLUSH for a heart once out of rerolls,
+      canPatch: () => canPatch(game), patch: () => game.patch(), // and a lit refill light for a heart
       audio: dAudio,
       audioCtx: dCtx,
       buzz: doseBuzz,

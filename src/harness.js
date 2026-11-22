@@ -274,7 +274,10 @@ function synergyStrategy(key) {
     const needed = counters.filter((c) => ![...owned.keys()].some((id) => c.has(id)));
     return !pool.some((i) => partners.has(i) || needed.some((c) => c.has(i)));
   };
-  return { draft: (day) => pick(day.draft, new Map()), reel: pick, pod: pick, reroll };
+  // Depth 3's reel trades (locker.js): patch up when 2+ hearts down with a reroll to spare; bleed for a roll only at 4+ full hearts.
+  const patch = (game) => { const p = game.world.player; return p.maxHp - p.hp >= 2; };
+  const bleed = (game) => { const p = game.world.player; return p.hp === p.maxHp && p.hp >= 4; };
+  return { draft: (day) => pick(day.draft, new Map()), reel: pick, pod: pick, reroll, patch, bleed };
 }
 
 const STRATEGIES = {
@@ -319,7 +322,8 @@ export function simulateRun(key, strategy, seed = 0, opts = {}) {
       game.takePick(strat.pod(offers, game.owned, game.world.tier) ?? offers[0] ?? null);
     }
     else if (game.state === "reel") {
-      if (strat.reroll?.(game.reelOffers, game.owned) && game.reroll()) continue; // only the synergy bot rerolls
+      if (strat.patch?.(game) && game.patch()) continue; // depth 3's reel trades (locker.js): only the synergy bot makes them
+      if (strat.reroll?.(game.reelOffers, game.owned) && (game.rerolls > 0 || strat.bleed?.(game)) && game.reroll()) continue; // only the synergy bot rerolls
       game.takeReel(strat.reel(game.reelOffers, game.owned));
     } else if (game.state === "door") game.takeDoor(strat.door?.(game.doors, game) ?? 0); // a seeded random door unless the bot has a policy
     else if (game.state === "finalChoice") game.chooseEndless(true);

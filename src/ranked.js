@@ -13,7 +13,7 @@ import { breakdown } from "./score.js";
 
 export const TICKET_WAIT_MS = 3000;
 export const CHECKPOINT_SECONDS = 30;
-const WRAPPED = ["step", "dive", "release", "takePick", "reroll", "takeReel", "takeDoor", "chooseEndless", "takeReward"]; // runlog.js's ACTIONS and step
+const WRAPPED = ["step", "dive", "release", "takePick", "reroll", "takeReel", "takeDoor", "patch", "chooseEndless", "takeReward"]; // runlog.js's ACTIONS and step
 
 export function askTicket(client, { day, wait = TICKET_WAIT_MS, onLate } = {}) {
   let timer, waited = false;

@@ -2,6 +2,7 @@
 // A death holds "dying" for DEATH_SECONDS (world.deathT counts up; the world itself is frozen) before the result.
 //   createGame(key, storage, {rngSeed?, firstMeet?}) -> game (firstMeet overrides the history-derived value; a replay passes the logged one)
 //   briefing --dive()--> lab --release(id)--> fight --step--> reel --takeReel(id|null)--> fight ... --> finalChoice
+//   Depth 3's reel also takes trades (locker.js, ROADMAP 3.3): out of rerolls, reroll() costs a heart once; patch() turns a reroll into a heart once.
 //   Reels 1-4 lead to section doors (doors.js, ROADMAP 3.1): reel --takeReel--> door --takeDoor(0|1)--> fight. game.doors = [kindA, kindB].
 //   fight --step (landed pod entered, or an event's pick won)--> banked: world.banked, and the fight goes on (viral loop V6). At the floor's end
 //   (tierClear, or the boss down) each banked pick opens: pick --takePick--> the next one, then reel (or finalChoice).
@@ -18,6 +19,7 @@ import { FINAL_TIER } from "./waves.js";
 import { reelOffers, rewardOffers, reelGain } from "./offers.js";
 import { DOORS, doorsFor, raisedTier } from "./doors.js";
 import { DOSE_LEVEL, doseFor } from "./doses.js";
+import { canBleed, canPatch } from "./locker.js";
 import { breakdown } from "./score.js";
 import { hash, mulberry } from "./rng.js";
 import { REACTIONS } from "./reactions.js";
@@ -35,7 +37,7 @@ export function createGame(key, storage, { rngSeed, firstMeet: meet, rule } = {}
   const firstMeet = meet ?? !(storage.history?.() ?? []).some((r) => r.key !== key && bossForDay(r.key) === bossForDay(key) && r.tierReached >= FINAL_TIER);
   const game = {
     key, day: { ...buildDay(key, rule === undefined ? undefined : { rule }), weapon: weaponForDay(key), props: true, firstMeet }, owned: null, world: null, result: null, // day.weapon: the Gun of the Day, the same for everyone
-    state: attempt ? "locked" : "briefing", reelOffers: [], reelDose: null, rerolls: null, reelRoll: 0, doors: null, route: [],
+    state: attempt ? "locked" : "briefing", reelOffers: [], reelDose: null, rerolls: null, reelRoll: 0, doors: null, route: [], trades: [],
   };
   game.rerolls = ruleOf(game.day)?.rerolls ?? REROLLS; // NO REROLLS (rules.js) takes the pool away
   if (attempt) {
@@ -57,6 +59,7 @@ export function createGame(key, storage, { rngSeed, firstMeet: meet, rule } = {}
     result.stats = { kills: w.kills, time: w.runTime, weapon: game.day.weapon ?? "dart", levels: Object.fromEntries(game.owned), dashes: w.dashCount, heartsLost: w.heartsLost }; // for the autopsy tiles and build strip; dashes and heartsLost feed career feats
     result.score = breakdown(w); // the board ranks by result.score.total (score.js)
     result.doses = w.doses.map((d) => ({ ...d })); // contaminated doses taken (ROADMAP 3.2)
+    result.trades = [...game.trades]; // the depth-3 reel trades taken (locker.js, ROADMAP 3.3): "blood", "patch"
     result.doors = [...game.route]; // the section doors taken, in order (ROADMAP 3.1)
     result.rule = game.day.rule ?? null; // the daily rule the run was played under (rules.js): the autopsy's ledger names it
     result.eventsWon = w.eventsWon; // floor events won: a line on the career receipt (career.js)
@@ -119,7 +122,8 @@ export function createGame(key, storage, { rngSeed, firstMeet: meet, rule } = {}
   // Returns false (and spends nothing) anywhere else, with none left, or when there is nothing else to offer.
   // reelRoll counts the rerolls on the open offer; it starts at 0 for the draft and is reset when a reel or a reward opens.
   game.reroll = () => {
-    if (game.rerolls <= 0) return false;
+    const bleed = game.rerolls <= 0 && canBleed(game); // BLOOD FOR A ROLL (locker.js): one more, for a heart
+    if (game.rerolls <= 0 && !bleed) return false;
     const w = game.world, roll = game.reelRoll + 1;
     if (game.state === "lab") {
       const next = buildDraft(key, roll, game.day.draft);
@@ -135,7 +139,16 @@ export function createGame(key, storage, { rngSeed, firstMeet: meet, rule } = {}
       if (!next.length) return false;
       game.rewardOffers = next;
     } else return false;
-    game.rerolls--; game.reelRoll = roll;
+    if (bleed) { w.player.hp -= 1; game.trades.push("blood"); } else game.rerolls--;
+    game.reelRoll = roll;
+    return true;
+  };
+
+  // ROLL FOR A PATCH (locker.js): on depth 3's reel, one unspent reroll becomes a heart, once a run. Returns whether it happened.
+  game.patch = () => {
+    if (!canPatch(game)) return false;
+    const p = game.world.player;
+    game.rerolls--; p.hp = Math.min(p.maxHp, p.hp + 1); game.trades.push("patch");
     return true;
   };
 
