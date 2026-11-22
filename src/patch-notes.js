@@ -7,6 +7,15 @@
 //   seenOnBoot(notes, seenId, { newPlayer }) -> the id to store at boot (a new player starts with every update seen), or null
 export const PATCH_NOTES = Object.freeze([
   {
+    id: 7, date: "22 NOV", title: "New daily rules",
+    lines: [
+      "OVERCLOCK: faster fire, twice the foe health.",
+      "THIN AIR: the dash recharges twice as fast, but you have one less heart.",
+      "FRAGILE CHAIN: a hit drops the chain to x1.",
+      "Your board's MINE tab shows your best score under each rule once you've dived it twice.",
+    ],
+  },
+  {
     id: 6, date: "21 NOV", title: "Immortal Meat Pact",
     lines: [
       "Immortal Meat Pact no longer recharges. Each level is one save for the run, and levelling it up gives a fresh one.",

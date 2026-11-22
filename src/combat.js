@@ -27,6 +27,8 @@ import { damageBoss } from "./bosses.js";
 import { healPlayer, ARENA } from "./world.js";
 import { STATUS, buildUp, decayMeters, rupturePct } from "./status.js";
 import * as M from "./dmath.js";
+import { ruleOf } from "./rules.js";
+const VOLATILE_COLOUR = "#FF8A3D"; // VOLATILE's shards (rules.js): hot orange, apart from every boss and puffer shot colour
 
 export const CHAIN_RANGE = 120;
 const LIGHTNING_RANGE = 250, BURST_RANGE = 200;
@@ -394,6 +396,14 @@ export function onKill(world, enemy, source = "hit") {
   const pts = scoreKill(world, enemy); // the chain and the run's score (score.js)
   world.events.kills?.push({ x: enemy.x, y: enemy.y, type: enemy.type, elite: !!enemy.elite || enemy.type === "boss", pts });
   world.killLog?.push({ t: world.t, id: enemy.id, near: M.hypot(enemy.x - player.x, enemy.y - player.y) });
+  const vol = ruleOf(world.day)?.volatile; // VOLATILE (rules.js): a grunt bursts into slow, short shards; the ring's turn is fixed by its id
+  if (vol && enemy.type !== "boss" && !enemy.boss) {
+    const a0 = ((enemy.id * 0.618) % 1) * (Math.PI * 2 / vol.n);
+    for (let i = 0; i < vol.n; i++) {
+      const a = a0 + (i / vol.n) * Math.PI * 2;
+      world.enemyShots.push({ x: enemy.x, y: enemy.y, vx: M.cos(a) * vol.speed, vy: M.sin(a) * vol.speed, dmg: 1, colour: VOLATILE_COLOUR, life: vol.life });
+    }
+  }
 
   const fuel = source === "hit" || source === "status" || source === "rupture" || rng() < CHAIN_PROC; // a status kill is the status build's dart kill
   for (const { h, f, id } of hooks) {

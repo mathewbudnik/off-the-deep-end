@@ -367,3 +367,25 @@ test("the board page switches between TODAY, ALL TIME and MINE", async (t) => {
   all(empty).find((e) => e.tagName === "button" && e.text === "MINE").listeners.click();
   assert.match(empty.textContent, /no dives on this device yet/);
 });
+
+test("ruleBests: a best score per rule once it's been dived twice, best first; quiet days count, unrecorded dives don't", async () => {
+  const { ruleBests, recordsModel } = await import("../src/ui/board.js");
+  const d = (key, rule, score) => ({ key, rule, score, tierReached: 3, time: 60, kills: 10 });
+  const h = [d("2026-11-01", "swarm", 500), d("2026-11-03", "swarm", 900), d("2026-11-02", "longChain", 300),
+    d("2026-11-04", null, 200), d("2026-11-11", null, 250), d("2026-11-05", "longChain", 100), d("2026-11-06", "noRerolls", 9999),
+    d("2026-10-20", undefined, 50000)];
+  assert.deepEqual(ruleBests(h), [
+    { name: "SWARM", value: "900", dives: 2 }, { name: "LONG CHAIN", value: "300", dives: 2 }, { name: "QUIET", value: "250", dives: 2 }]);
+  assert.deepEqual(ruleBests([]), []);
+  assert.equal(recordsModel(h).byRule.length, 3);
+});
+
+test("a filed dive keeps its daily rule for MINE's per-rule bests", async () => {
+  const { createStorage } = await import("../src/storage.js");
+  const st = createStorage();
+  st.recordDive({ key: "2026-11-21", rule: "swarm", stats: { kills: 1, time: 10 }, score: { total: 50 } });
+  st.recordDive({ key: "2026-11-22", rule: null, stats: { kills: 1, time: 10 }, score: { total: 60 } });
+  const hist = st.history();
+  assert.equal(hist.find((r) => r.key === "2026-11-21").rule, "swarm");
+  assert.equal(hist.find((r) => r.key === "2026-11-22").rule, null);
+});

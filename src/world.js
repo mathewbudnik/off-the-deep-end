@@ -32,10 +32,10 @@
 // facing is the unit vector to the nearest living enemy (kept when none is alive); darts fly straight along it at fire time, no homing. moveFacing is the last swim direction (dash, camera).
 // shotN counts valid player shots across tiers; lastShotT is their latest world.t (-Infinity before firing).
 // world.bonusMaxHp (default 0) is added to stats.maxHp each frame: a test/harness hook for god builds.
-import { applyRule, ruleOf } from "./rules.js";
+import { applyRule, ruleOf, ruleStats } from "./rules.js";
 import { ELEMENTS } from "./elements.js";
 import { rngFor } from "./rng.js";
-import { buildStats, getAugment, dashCharges, factorFor, BRACE } from "./augments.js";
+import { buildStats, getAugment, dashCharges, factorFor, BRACE, DASH_CD_FLOOR } from "./augments.js";
 import { onDash, onDashThrough, onDashTrailStep, onRecallArrival, onDashEnd, RUSH_REACH, dashesThrough, resolveHit, applyDamage, tickEffects, tickPassives, steadyShot, mythicFx, fireLance, tickBeam, onHurt } from "./combat.js";
 import { BASE_SHOT, WEAPONS, composeShotSpec, splitShotSpec, rangeMult } from "./shots.js";
 import { PROP_DEFS, propSchedule } from "./props.js";
@@ -145,13 +145,14 @@ export function statsCtx(world) {
 export function statsWith(world, id, to) {
   const owned = new Map(world.owned); owned.set(id, to);
   const ctx = statsCtx(world);
-  return { before: buildStats(world.owned, world.player.level, ctx), after: buildStats(owned, world.player.level, ctx) };
+  const rule = ruleOf(world.day);
+  return { before: ruleStats(buildStats(world.owned, world.player.level, ctx), rule, DASH_CD_FLOOR), after: ruleStats(buildStats(owned, world.player.level, ctx), rule, DASH_CD_FLOOR) };
 }
 
 export function refreshStats(world) {
   const { player } = world;
-  world.stats = buildStats(world.owned, player.level, statsCtx(world));
-  world.stats.maxHp = Math.max(1, world.stats.maxHp - (world.taintHp ?? 0)) + world.bonusMaxHp; // a contaminated dose's heart (doses.js), never below 1
+  world.stats = ruleStats(buildStats(world.owned, player.level, statsCtx(world)), ruleOf(world.day), DASH_CD_FLOOR);
+  world.stats.maxHp = Math.max(1, world.stats.maxHp - (world.taintHp ?? 0) + (ruleOf(world.day)?.maxHp ?? 0)) + world.bonusMaxHp; // THIN AIR's heart (rules.js) // a contaminated dose's heart (doses.js), never below 1
   player.maxHp = world.stats.maxHp;
   player.hp = Math.min(player.hp, player.maxHp);
   const shotKey = (world.weapon ?? "dart") + "#" + [...world.owned].map(([id, level]) => `${id}:${level}`).sort().join("|");
@@ -213,7 +214,7 @@ export function startTier(world, tier, door = null) {
   world.bossSpawned = false;
   world.podNext = 0;
   world.eventNext = 0;
-  world.podSpecs = world.pods[tier - 1] ?? [];
+  world.podSpecs = ruleOf(world.day)?.noPods ? [] : world.pods[tier - 1] ?? []; // DRY (rules.js)
   world.grateNext = GRATE.first; world.holes = [];
   world.gruntN = 0; world.specimenAt = specimenOrdinals(world.day.seedKey, tier); world.specimenLayer = specimenLayer(world.day.key, tier);
   world.plan = isBossTier(tier) ? bossWave(world.day.seedKey, tier) : applyRule(tierPlan(world.day.seedKey, tier), ruleOf(world.day)); // the daily rule (rules.js) never touches a boss wave
@@ -243,7 +244,7 @@ function rollEndlessTier(world, tier) {
   world.bossSpawned = false;
   world.door = null;
   world.podNext = 0;
-  world.podSpecs = [endlessPod(key, tier)];
+  world.podSpecs = ruleOf(world.day)?.noPods ? [] : [endlessPod(key, tier)];
   world.grateNext = GRATE.first;
   endTierChallenge(world); // a challenge still running when the tier rolls over fails, as on a regular floor
   world.challenges[tier - 1] = endlessChallenges(key, tier);

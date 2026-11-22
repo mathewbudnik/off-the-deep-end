@@ -78,6 +78,63 @@ test("NO REROLLS takes the reroll pool away and leaves the reels as they were", 
   assert.deepEqual(buildDay(k, { rule: "noRerolls" }).reelTiers, tiers);
 });
 
+// R3 levers (2026-11-21)
+const runIn = (rule) => { const g = createGame("2026-11-03", mem(), { rule }); g.dive(); g.release(g.day.draft[0]); return g.world; };
+
+test("OVERCLOCK raises fire rate and doubles a regular floor's foe health", () => {
+  const o = runIn("overclock"), p = runIn(null);
+  assert.ok(Math.abs(o.stats.fireRate - p.stats.fireRate * RULES.overclock.fireRate) < 1e-9);
+  assert.equal(o.plan.hpMult, p.plan.hpMult * RULES.overclock.hp);
+});
+
+test("THIN AIR halves the dash cooldown (never under the floor) and takes a heart", async () => {
+  const { DASH_CD_FLOOR } = await import("../src/augments.js");
+  const a = runIn("thinAir"), p = runIn(null);
+  assert.equal(a.stats.dashCd, Math.max(DASH_CD_FLOOR, p.stats.dashCd * 0.5));
+  assert.equal(a.player.maxHp, p.player.maxHp - 1);
+});
+
+test("FRAGILE CHAIN drops the chain to x1 on a hit; a plain day halves it", async () => {
+  const { scoreHurt } = await import("../src/score.js");
+  const w = (rule) => ({ day: { rule }, score: { stage: 6, chain: 0 } });
+  const f = w("fragileChain"), p = w(null);
+  scoreHurt(f); scoreHurt(p);
+  assert.equal(f.score.stage, 0);
+  assert.equal(p.score.stage, 3);
+});
+
+test("DRY lands no pods, in a floor or in endless, and every reel is one rarity up", async () => {
+  const { raisedTier } = await import("../src/doors.js");
+  const d = runIn("dry"), p = runIn(null);
+  assert.deepEqual(d.podSpecs, []);
+  assert.ok(p.pods.some((t) => t.length), "a plain day has pods to lose");
+  assert.deepEqual(buildDay("2026-11-03", { rule: "dry" }).reelTiers, reelTiers("2026-11-03").map((t) => raisedTier(t, 1)));
+});
+
+test("CONTAMINATED puts a dose on every reel 2-5: reel 5 costs a heart, the others the dash", async () => {
+  const { doseReels } = await import("../src/doses.js");
+  for (const k of days.slice(0, 20)) {
+    const r = doseReels(buildDay(k, { rule: "contaminated" }));
+    assert.deepEqual(Object.keys(r).map(Number).sort(), [2, 3, 4, 5], k);
+    assert.equal(r[5], "heart"); for (const n of [2, 3, 4]) assert.equal(r[n], "dash");
+  }
+});
+
+test("VOLATILE: a grunt bursts into the rule's shards; a boss never does", async () => {
+  const { onKill } = await import("../src/combat.js");
+  const { spawnEnemy } = await import("../src/world.js");
+  const w = runIn("volatile"); w.enemyShots = [];
+  const e = Object.assign(spawnEnemy(w, "swarmer", 1, 1), { x: 100, y: 100 });
+  onKill(w, e);
+  assert.equal(w.enemyShots.length, RULES.volatile.volatile.n);
+  const plain = runIn(null); plain.enemyShots = [];
+  onKill(plain, Object.assign(spawnEnemy(plain, "swarmer", 1, 1), { x: 100, y: 100 }));
+  assert.equal(plain.enemyShots.length, 0);
+  const b = Object.assign(spawnEnemy(w, "swarmer", 1, 1), { type: "boss", x: 50, y: 50 }); w.enemyShots = [];
+  onKill(w, b);
+  assert.equal(w.enemyShots.length, 0);
+});
+
 // Balance gate 1 (design §4): the 10-seed benchmark still has every run reach depth 3 under each rule. The score and clear-rate gates
 // need hundreds of runs: tools/rule_report.mjs.
 for (const id of POOL) {

@@ -16,8 +16,19 @@ export const RULES = Object.freeze({
   // The design's "one more item on reel 1" needs a fourth slot the dispenser does not have. A rarer first reel in its place made the
   // day easier, not harder (ace clears +29 points, score 1.69x; rule_report 2026-11-19), so the rule is the cost alone. Provisional.
   noRerolls: Object.freeze({ id: "noRerolls", name: "NO REROLLS", line: "No rerolls today.", rerolls: 0 }),
+  // R3 (2026-11-21), provisional; numbers from tools/rule_report.mjs, see the design doc's "R3 built".
+  volatile: Object.freeze({ id: "volatile", name: "VOLATILE", line: "Foes burst into shards when they die.", volatile: { n: 2, speed: 60, life: 0.6 } }),
+  dry: Object.freeze({ id: "dry", name: "DRY", line: "No pods. Every reel is one rarity up.", noPods: true, reelUp: 1 }),
+  overclock: Object.freeze({ id: "overclock", name: "OVERCLOCK", line: "Faster fire, twice the foe health.", fireRate: 1.5, hp: 2 }),
+  thinAir: Object.freeze({ id: "thinAir", name: "THIN AIR", line: "Dash twice as fast. One heart less.", dashCd: 0.5, maxHp: -1 }),
+  contaminated: Object.freeze({ id: "contaminated", name: "CONTAMINATED", line: "Every reel holds a contaminated dose.", allDoses: true }),
+  fragileChain: Object.freeze({ id: "fragileChain", name: "FRAGILE CHAIN", line: "A hit drops the chain to x1.", fragileChain: true }),
 });
-export const POOL = Object.freeze(Object.keys(RULES));
+// Out of the pool until a lever passes the gates (rule_report 2026-11-21, 14 days x 3 seeds; never loosen a gate): VOLATILE kept clears but
+// scored 0.12x (shards break the chain and shorten endless; 3 fast shards scored 0.03x, -29 clears); CONTAMINATED kept clears, scored 0.24x;
+// DRY starved builds even with rarer reels (0.09x, -36 clears). Defined and tested, so a tool can force them.
+export const OUT_OF_POOL = Object.freeze(["volatile", "dry", "contaminated"]);
+export const POOL = Object.freeze(Object.keys(RULES).filter((id) => !OUT_OF_POOL.includes(id)));
 
 const DAY_MS = 86400000, FIRST_DIVE = Date.UTC(2026, 9, 27); // dive 1, as daily.js diveNumber
 export const QUIET_EVERY = 7; // every 7th dive has no rule, so the others read as rules
@@ -43,6 +54,13 @@ export function ruleForDay(key) {
 }
 
 export const ruleOf = (day) => (day?.rule ? RULES[day.rule] ?? null : null);
+
+// The rule's stat levers on built stats (world.js refreshStats and statsWith): OVERCLOCK's fire rate, THIN AIR's dash (never under the floor).
+export function ruleStats(stats, rule, dashFloor) {
+  if (rule?.fireRate) stats.fireRate *= rule.fireRate;
+  if (rule?.dashCd) stats.dashCd = Math.max(dashFloor, stats.dashCd * rule.dashCd);
+  return stats;
+}
 
 export function applyRule(plan, rule) {
   if (!rule?.spawn && !rule?.hp) return plan;

@@ -64,6 +64,7 @@ export function createStorage(backend) {
       eventsByType: result.eventsByType ?? null, // the Archive's events tab: type -> { seen, won, best floor }
       levels: st.levels ? { ...st.levels } : null, // the Archive's best level per item (ui/archive.js pageRecord)
       score: result.score?.total ?? null, bestChain: result.score?.bestChain ?? null, // personal bests (the tally's NEW BEST, score design §3.2)
+      rule: result.rule === undefined ? undefined : result.rule, // the daily rule (rules.js; null a quiet day): per-rule bests on MINE (rule design R4)
     });
     write("history", list);
   }

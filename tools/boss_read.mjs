@@ -39,7 +39,7 @@ const policies = {
 };
 
 export function probe(strain, layer, policy, seconds = Number(secs)) {
-  const day = buildDay(days[strain]);
+  const day = buildDay(days[strain], { rule: null }); // the boss alone: no daily rule (rules.js) on the probe
   const w = createWorld(day, new Map(), rngFor(day.seedKey, "run"));
   startTier(w, FINAL_TIER);
   w.bonusMaxHp = 1e9;

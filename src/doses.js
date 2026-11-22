@@ -12,9 +12,10 @@ const DOSE_REELS = [2, 3, 4, 5];
 
 export function doseReels(day) {
   const rng = rngFor(day.seedKey ?? day.key, "doses");
-  const count = rng() < 0.5 ? 1 : 2;
+  const count = day.rule === "contaminated" ? DOSE_REELS.length : rng() < 0.5 ? 1 : 2; // CONTAMINATED (rules.js): every reel 2-5
   const out = {};
-  for (const n of shuffle(rng, DOSE_REELS).slice(0, count)) out[n] = n === 5 ? "heart" : pick(rng, ["heart", "dash"]);
+  const all = day.rule === "contaminated"; // every reel's dose stacking -1 max heart ended runs (rule_report 2026-11-21): reels 2-4 cost the dash
+  for (const n of shuffle(rng, DOSE_REELS).slice(0, count)) out[n] = n === 5 ? "heart" : all ? "dash" : pick(rng, ["heart", "dash"]);
   return out;
 }
 

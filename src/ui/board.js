@@ -14,6 +14,7 @@ import { depthOf, labDepth } from "../depth.js";
 import { compareRank, rankOf, rankOfResult } from "../rank.js";
 import { ensureStyle, formatTime, h } from "./lab.js";
 import { createScene } from "./scene.js";
+import { RULES } from "../rules.js";
 import { showLabPanel } from "./lab-board.js";
 
 export function rankLine({ ranked, rank, verdict = null }) {
@@ -121,7 +122,23 @@ export function recordsModel(history = []) {
   const byDay = new Map(history.map((r) => [r.key, Number.isInteger(r.score) ? r.score : 0]));
   const bins = Array.from({ length: LINE_DAYS }, (_, i) => byDay.get(dayBefore(last, LINE_DAYS - 1 - i)) ?? 0);
   const lifetime = { dives: history.length, kills: history.reduce((a, r) => a + (r.kills ?? 0), 0), cleared: history.filter((r) => r.cleared).length };
-  return { bests, line: { bins, mine: LINE_DAYS - 1 }, lifetime };
+  return { bests, line: { bins, mine: LINE_DAYS - 1 }, lifetime, byRule: ruleBests(history) };
+}
+
+// Per-rule bests (rule design R4; Slay the Spire keeps one daily best, Hades a best per weapon): a SWARM day scores higher than a
+// LONG CHAIN day, so MINE also shows your best score under each rule, once you've dived it twice (one dive is not yet a record).
+// Quiet days count as QUIET. Dives saved before the rule was recorded (rule undefined) are left out. Best score first.
+export const RULE_BEST_AFTER = 2;
+export function ruleBests(history = []) {
+  const by = new Map();
+  for (const r of history) {
+    if (r.rule === undefined || !Number.isInteger(r.score)) continue;
+    const id = r.rule ?? "quiet", b = by.get(id) ?? { id, dives: 0, best: -1 };
+    b.dives++; b.best = Math.max(b.best, r.score); by.set(id, b);
+  }
+  return [...by.values()].filter((b) => b.dives >= RULE_BEST_AFTER && (b.id === "quiet" || RULES[b.id]))
+    .sort((a, b) => b.best - a.best)
+    .map((b) => ({ name: b.id === "quiet" ? "QUIET" : RULES[b.id].name, value: fmtN(b.best), dives: b.dives }));
 }
 export const lifetimeLine = (l) => `${fmtN(l.dives)} ${l.dives === 1 ? "dive" : "dives"} · ${fmtN(l.kills)} kills · ${fmtN(l.cleared)} contained`;
 
@@ -187,6 +204,9 @@ const CSS = `
 .bd-rec-k{font-family:'Allerta Stencil',monospace;font-size:11px;letter-spacing:.02em;color:#6FA892;text-shadow:none}
 .bd-rec-v{font-size:19px;color:#FFC86B;text-shadow:0 0 6px #E0A82E66;white-space:nowrap}
 .bd-life{flex:none;font-size:16px;color:#6FA892;text-align:center}
+.bd-rrow{flex:none;display:flex;align-items:baseline;gap:8px;padding:2px 6px;border:2px solid #3E6B5C;background:#0B1A16}
+.bd-rrow-k{font-family:'Allerta Stencil',monospace;font-size:13px;letter-spacing:.08em;color:#9FB3AE;text-shadow:none}
+.bd-rrow-n{flex:1;font-size:12px;color:#6FA892;text-shadow:none}
 .bd-list>*{flex-shrink:0} /* a long MINE scrolls; nothing in it squashes */
 .bd-list .bd-hist{flex:none;margin-top:0}
 .bd-row.bd-open{cursor:pointer} .bd-row.bd-open:active{filter:brightness(1.25)}
@@ -316,7 +336,9 @@ export function showBoard(root, { rows, mine = null, failed = false, history = [
     for (const b of r.bests) { const c = h("div", "bd-rec"); c.append(h("span", "bd-rec-k", b.label), h("span", "bd-rec-v", b.value)); grid.appendChild(c); }
     const line = histogramEl(r.line, "LAST");
     line?.setAttribute("aria-label", "Your score on each of the last 14 days");
-    return [h("div", "bd-head", "RECORDS"), grid, h("div", "bd-head", "LAST 14 DAYS"), ...(line ? [line] : []), h("div", "bd-life", lifetimeLine(r.lifetime))];
+    const rules = (r.byRule ?? []).map((b) => { const e = h("div", "bd-rrow"); e.append(h("span", "bd-rrow-k", b.name), h("span", "bd-rrow-n", `${b.dives} dives`), h("span", "bd-rec-v", b.value)); return e; });
+    return [h("div", "bd-head", "RECORDS"), grid, ...(rules.length ? [h("div", "bd-head", "BEST BY RULE"), ...rules] : []),
+      h("div", "bd-head", "LAST 14 DAYS"), ...(line ? [line] : []), h("div", "bd-life", lifetimeLine(r.lifetime))];
   }
   function showMine() {
     const m = mineModel(history);

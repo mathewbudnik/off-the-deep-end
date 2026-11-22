@@ -141,3 +141,29 @@ Each slice lands with tests, `verify_build` and a review view. It gets a phone p
 - Ten rules is a first guess. The pool could start with four (R1) and grow as playtests prove each one.
 - The quiet day once a week: keep it, or a rule every day?
 - Per-rule bests (R4): worth it, or noise on MINE?
+
+### R3 built (2026-11-21), provisional
+
+Six rules written; three pass the §4 gates and join the pool (`tools/rule_report.mjs 14 3`, the same days and seeds as R1; no-rule baseline median 2,465,519, ace clears 62%):
+
+| Rule | Levers | Median score vs no rule | Ace clears vs no rule | Gates |
+| --- | --- | --- | --- | --- |
+| OVERCLOCK, "Faster fire, twice the foe health." | fire rate x1.5, floor health x2 | 1.09x | +7 pts | pass |
+| THIN AIR, "Dash twice as fast. One heart less." | dash cooldown x0.5 (never under the 0.6 s floor), max hearts -1 | 0.74x | +5 | pass |
+| FRAGILE CHAIN, "A hit drops the chain to x1." | `scoreHurt` resets the stage | 1.00x | 0 | pass |
+| VOLATILE (out) | a grunt bursts into shards: 3 at 90/0.9 s, then 2 at 60/0.6 s | 0.03x, then 0.12x | -29, then 0 | fail |
+| CONTAMINATED (out) | a dose on every reel 2-5; then reels 2-4 cost the dash, reel 5 a heart | 0.24x both times | 0, then +2 | fail |
+| DRY (out) | no pods; then also every reel one rarity up | 0.09x both times | -40, then -36 | fail |
+
+- OVERCLOCK at the design's x2 fire rate scored 1.87x and +26 clears: on-hit items scale with fire rate faster than foe health. x1.5 passes.
+- VOLATILE and CONTAMINATED stopped costing clears once eased, but they shorten endless, which is where most of the score is. They need a lever that leaves endless alone (VOLATILE only on floors 1-5, say) before they return.
+- DRY: pods are too much of the build to take away. It needs something in their place that is not more items (a reroll per lost pod, say).
+- The three are in `rules.js` `OUT_OF_POOL`: defined and tested, never drawn. No clash filter was needed, since the rules that could clash (DRY, CONTAMINATED) are out.
+- Adding rules to the pool redraws every day's rule from the new sim version on; past dives keep the rule they were saved with.
+- Stamps for the new rules wait on Gemini's A8, like the R1 rules.
+
+### R4 built (2026-11-21), provisional
+
+- Each filed dive saves its rule (`storage.js` `recordDive`: the rule id, `null` on a quiet day). Dives filed before this have none and are left out.
+- MINE's records gain a BEST BY RULE list under the record tiles: a rule's best score, once you have dived it twice (`board.js` `ruleBests`, `RULE_BEST_AFTER`), best first, with the dive count. Quiet days count as QUIET.
+- Tests: `tests/ui-board.test.js` (ruleBests, the saved rule).

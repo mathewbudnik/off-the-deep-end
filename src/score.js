@@ -59,7 +59,7 @@ export function scoreKill(world, enemy) {
 export function scoreHurt(world) {
   const s = world.score;
   if (!s) return;
-  s.stage = Math.floor(s.stage / 2);
+  s.stage = ruleOf(world.day)?.fragileChain ? 0 : Math.floor(s.stage / 2); // FRAGILE CHAIN (rules.js): a hit drops it to x1
   s.chain = s.stage * CHAIN.per;
 }
 
