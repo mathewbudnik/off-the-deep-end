@@ -353,7 +353,7 @@ test("the board page switches between TODAY, ALL TIME and MINE", async (t) => {
   const v = showBoard(root, { rows: [{ position: 1, username: "Ann", tier: 6, killed: true, timeAlive: 300, clearTime: 300 }], history, onTab: (tab) => asked.push(tab) });
   const tab = (label) => all(root).find((e) => e.tagName === "button" && e.text === label);
   assert.match(root.textContent, /TODAY/);
-  tab("ALL TIME").listeners.click();
+  tab("SEASON").listeners.click();
   assert.deepEqual(asked, ["alltime"]);
   assert.match(root.textContent, /loading/);
   v.set({ rows: [{ position: 1, username: "Ann", day: "2026-11-02", tier: 6, killed: true, timeAlive: 250, clearTime: 250 }] });

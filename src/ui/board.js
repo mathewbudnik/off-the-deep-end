@@ -239,8 +239,8 @@ function ensureBoardCss() { if (!styled && typeof document !== "undefined" && do
 
 // onSearch(q) -> Promise<usernames | null>; onPlayer(name, tab) -> Promise<row | null> (that player's row for today, or their all-time best).
 // onTab("today" | "alltime") asks for that board; the caller answers with set(). MINE draws `history` and makes no call.
-const TABS3 = [["today", "TODAY"], ["alltime", "ALL TIME"], ["mine", "MINE"]];
-const TABS4 = [["today", "TODAY"], ["alltime", "ALL TIME"], ["lab", "LAB"], ["mine", "MINE"]]; // friend labs (viral loop V5)
+const TABS3 = [["today", "TODAY"], ["alltime", "SEASON"], ["mine", "MINE"]];
+const TABS4 = [["today", "TODAY"], ["alltime", "SEASON"], ["lab", "LAB"], ["mine", "MINE"]]; // friend labs (viral loop V5)
 const BOARD_TABS = [{ x: 4, y: 186, w: 112, h: 36 }, { x: 139, y: 186, w: 112, h: 36 }, { x: 274, y: 186, w: 112, h: 36 }]; // the plate's three tab sockets
 const BOARD_TABS4 = [0, 1, 2, 3].map((i) => ({ x: 4 + i * 96, y: 186, w: 94, h: 36 })); // four tabs over the same strip (the tab art covers it)
 export function showBoard(root, { rows, mine = null, failed = false, history = [], onTab, onSearch, onPlayer, onBack, onStats, onRow = null, labs = null, rule = null } = {}) { // rule: today's rule name (rules.js), on the TODAY title

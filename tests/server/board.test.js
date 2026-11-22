@@ -261,3 +261,18 @@ test("a player's best is their all-time row with the same position, or 404", asy
   assert.equal((await get(e, '/players/Gone/best')).status, 404);
   assert.equal((await get(e, '/players/nobody/best')).status, 404);
 });
+
+// The season (Mathew 2026-11-22): all time counts only runs from SEASON_START on; older runs stay stored but leave the board.
+test('all time and a player best count only the season: runs before SEASON_START leave the board', async () => {
+  const e = { ...env(), SEASON_START: '2026-11-04' };
+  await seed(e, 'Old', { tier: 61, tiebreak: 10, day: '2026-11-03' });  // last season's runaway run
+  await seed(e, 'Mat', { tier: 9, tiebreak: 10, day: '2026-11-03' });
+  await seed(e, 'Mat', { tier: 4, tiebreak: 10, day: '2026-11-04' });
+  await seed(e, 'Ann', { tier: 6, tiebreak: 10, day: DAY });
+  const rows = await (await get(e, '/board/all-time')).json();
+  assert.deepEqual(rows.map((r) => [r.position, r.username, r.tier]), [[1, 'Ann', 6], [2, 'Mat', 4]]);
+  assert.equal((await get(e, '/players/old/best')).status, 404);
+  assert.deepEqual(await (await get(e, '/players/mat/best')).json(), rows[1]);
+  const open = await (await get({ ...e, SEASON_START: 'nonsense' }, '/board/all-time')).json(); // unset or malformed: every day counts
+  assert.equal(open[0].username, 'Old');
+});

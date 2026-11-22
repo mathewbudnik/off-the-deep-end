@@ -8,6 +8,9 @@ ORIGIN = "https://daily-lab.pages.dev,https://*.trycloudflare.com"
 REPLAY_PROVEN = "false"
 # The live sim version; the promote workflow fills it per deploy.
 SIM_VERSION = ""
+# The all-time board's season starts on this ET board day (src/board.js BEST); runs before it stay stored but leave the board.
+# Fresh season 2026-11-23 (Mathew 2026-11-22): the first day on the leaderboard-audit retune. Move it forward with each balance update.
+SEASON_START = "2026-11-23"
 
 # The repo whose workflows the release clock starts (src/cron.js).
 GITHUB_REPO = "mathewbudnik/off-the-deep-end"

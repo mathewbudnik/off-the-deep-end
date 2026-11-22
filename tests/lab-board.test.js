@@ -53,7 +53,7 @@ test("the LAB tab: no lab offers start and join; a lab shows its rows (tap to wa
   const root = new El("div");
   const view = showBoard(root, { rows: [], labs });
   const tabs = all(root).filter((e) => (e.className || "").includes("bd-tab"));
-  assert.deepEqual(tabs.map((b) => b.text), ["TODAY", "ALL TIME", "LAB", "MINE"]);
+  assert.deepEqual(tabs.map((b) => b.text), ["TODAY", "SEASON", "LAB", "MINE"]);
   tabs[2].listeners.click();
   await settle();
   assert.equal(view.tab(), "lab");
@@ -89,5 +89,5 @@ test("without lab handlers the board keeps its three tabs", async (t) => {
   const { showBoard } = await import("../src/ui/board.js");
   const root = new El("div");
   showBoard(root, { rows: [] }).destroy();
-  assert.deepEqual(all(root).filter((e) => (e.className || "").includes("bd-tab")).map((b) => b.text), ["TODAY", "ALL TIME", "MINE"]);
+  assert.deepEqual(all(root).filter((e) => (e.className || "").includes("bd-tab")).map((b) => b.text), ["TODAY", "SEASON", "MINE"]);
 });

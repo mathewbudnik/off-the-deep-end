@@ -95,9 +95,12 @@ export function numbered(results, extra = () => ({}), value = null) { // (labs.j
   });
 }
 
-// All time (docs/2026-11-10-board-views-design.md): each account's best counted run over every day, as `r`, so COUNTED and BOARD_ORDER apply.
-const BEST = `WITH ranked AS (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY r.account_id ORDER BY ${BOARD_ORDER}) AS nth FROM runs r WHERE ${COUNTED}),
+// All time (docs/2026-11-10-board-views-design.md): each account's best counted run over every day of the season, as `r`, so COUNTED and
+// BOARD_ORDER apply. The season (Mathew 2026-11-22: runs from different versions all competing felt messy) starts on env.SEASON_START,
+// an ET board day: older runs stay in the database but leave the all-time board. Move it forward when a balance update ships.
+export const BEST = `WITH ranked AS (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY r.account_id ORDER BY ${BOARD_ORDER}) AS nth FROM runs r WHERE ${COUNTED} AND r.day >= ?),
   best AS (SELECT * FROM ranked WHERE nth = 1)`;
+export const seasonStart = (env) => (/^\d{4}-\d{2}-\d{2}$/.test(env.SEASON_START ?? '') ? env.SEASON_START : '0000-00-00');
 const BEST_ROW = 'a.username, a.clearance, a.feats, a.title, a.suit, r.day, r.score, r.tier, r.killed, r.tiebreak, r.time_alive, r.clear_time, r.build';
 const withDay = (r) => ({ day: r.day });
 
@@ -105,16 +108,16 @@ route('GET', '/board/all-time', async ({ env, url }) => {
   const raw = Number(url.searchParams.get('limit'));
   const limit = url.searchParams.get('limit') === null || !Number.isFinite(raw) ? 50 : Math.min(100, Math.max(1, Math.trunc(raw)));
   const { results } = await env.DB.prepare(
-    `${BEST} SELECT ${BEST_ROW} FROM best r JOIN accounts a ON a.id = r.account_id ORDER BY ${BOARD_ORDER} LIMIT ?`).bind(limit).all();
+    `${BEST} SELECT ${BEST_ROW} FROM best r JOIN accounts a ON a.id = r.account_id ORDER BY ${BOARD_ORDER} LIMIT ?`).bind(seasonStart(env), limit).all();
   return numbered(results, withDay);
 });
 
 route('GET', '/players/:name/best', async ({ env, params }) => {
   const r = await env.DB.prepare(
-    `${BEST} SELECT ${BEST_ROW} FROM best r JOIN accounts a ON a.id = r.account_id WHERE a.username_lc = ?`).bind(params.name.toLowerCase()).first();
+    `${BEST} SELECT ${BEST_ROW} FROM best r JOIN accounts a ON a.id = r.account_id WHERE a.username_lc = ?`).bind(seasonStart(env), params.name.toLowerCase()).first();
   if (!r) return json({ error: 'not_found' }, 404);
   const { n } = await env.DB.prepare(
-    `${BEST} SELECT COUNT(*) AS n FROM best r WHERE ${ABOVE}`).bind(...aboveBinds(r.score, r.tier, r.killed, r.tiebreak)).first();
+    `${BEST} SELECT COUNT(*) AS n FROM best r WHERE ${ABOVE}`).bind(seasonStart(env), ...aboveBinds(r.score, r.tier, r.killed, r.tiebreak)).first();
   return { ...rowOf(r, 1 + n), ...withDay(r) };
 });
 
