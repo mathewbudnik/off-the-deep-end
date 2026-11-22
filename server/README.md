@@ -55,7 +55,7 @@ on Mathew's Mac) and the game at `https://daily-lab.pages.dev`, both deployed by
 workflow now also uploads the game to the direct-upload Pages project (step "Upload the game to Pages"). Left for Mathew: the
 `CLOUDFLARE_API_TOKEN` (template "Edit Cloudflare Workers", plus Account > Cloudflare Pages > Edit and Account > D1 > Edit) and
 `CLOUDFLARE_ACCOUNT_ID` secrets, `ADMIN_TOKEN` (`gh secret set ADMIN_TOKEN < ~/.daily-lab-admin-token`), then `BOARD_LIVE`.
-`PLAYTEST` stays true while friends playtest (step 6 is for the public release).
+`RELEASE` (src/release.js) stays false while friends playtest (step 6 is for the public release).
 
 `.github/workflows/promote-live.yml` moves `main` to `live`: at once when the sim is unchanged, at the ET rollover (with a Worker
 deploy and a `sim-<version>` tag) when it changed. Before it can run:
@@ -68,10 +68,17 @@ deploy and a `sim-<version>` tag) when it changed. Before it can run:
    from `server/`) and tag that commit `sim-<version>`.
 5. Set `ORIGIN` in `wrangler.toml` to the Pages origin, and `BOARD_URL` in `src/board-config.js` to the Worker URL. While
    `BOARD_URL` is empty the game makes no board calls.
-6. Set `PLAYTEST = false` in `src/main.js` (no Reset run button on the published link; the dev kit already stays off whenever the
-   board client exists).
+6. Set `RELEASE = true` in `src/release.js` (no Reset run button and no dev kit on the published link), and in the same commit drop
+   the `trycloudflare` tunnel from `ORIGIN` above (`tests/release.test.js` refuses one without the other).
 7. Set the repo variable `BOARD_LIVE` to `true` (Settings, Secrets and variables, Actions, Variables). Until then neither
    `promote-live.yml` nor `verify-board.yml` runs anything.
+8. **The release clock (2026-11-22, launch plan L2).** GitHub never fired the workflows' own cron schedules, so the Worker's cron
+   triggers start them (`src/cron.js`: promote at 15 past 04-07 UTC with `rollover`, the verifier at 06:40, the missed-rollover
+   watch at 08:30). It needs a fine-grained GitHub token: repository `off-the-deep-end` only, permission **Actions: Read and write**,
+   no other access. Store it on the Worker with `npx wrangler secret put GITHUB_TOKEN` from `server/`, then redeploy the Worker
+   (run `promote-live` by hand with `worker_only` ticked). Without the secret the triggers do nothing (`no-token` in the Worker log).
+   A missed rollover or a failed verifier opens a GitHub issue; GitHub emails the repo owner about new issues.
+   To promote by hand inside the window: Actions, `promote-live`, Run workflow, tick `rollover`.
 
 ## Sim commits hold later pushes
 

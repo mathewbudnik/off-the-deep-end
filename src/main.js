@@ -11,6 +11,7 @@ import { createBoardClient } from "./board.js";
 import { askTicket, loadRunId, reloadOnce, saveRunId, trackRankedRun } from "./ranked.js";
 import { createGame } from "./game.js";
 import { SIM_VERSION } from "./sim-version.js";
+import { RELEASE } from "./release.js";
 import { encodeLog, recordGame } from "./runlog.js";
 import { createStorage } from "./storage.js";
 import { createHintQueue, fightHints, reelNote, REEL_NOTES } from "./ui/hints.js";
@@ -104,8 +105,8 @@ const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 const sim = local && params.has("sim"); // dev hooks (day override, __game) only on a local server
 const dev = local && params.has("dev");
 // Playtest build: the dev kit and a "Reset run" button are available everywhere (the published link too), except that the dev kit (god
-// mode) never loads once the board is on (a client exists), so it cannot reach a ranked run. Set false for release.
-const PLAYTEST = true;
+// mode) never loads once the board is on (a client exists), so it cannot reach a ranked run. Off in the public build (release.js).
+const PLAYTEST = !RELEASE;
 // ?retry (viral loop V2): today's seed again, unranked, on in-memory storage, only once today's attempt is filed (so it never shows the day early).
 const retryToday = (() => { if (!params.has("retry")) return null; const d = boardDayKey(new Date()); try { return createStorage(window.localStorage).getAttempt(d)?.result ? d : null; } catch { return null; } })();
 const practice = isPracticeKey(params.get("practice")) ? params.get("practice") : retryToday;
@@ -826,7 +827,7 @@ function intakeDate() { const [y, m, d] = key.split("-"); return `${Number(d)} $
 function flashHero() { if (game.world) game.world.pickFlashAt = wallSeconds(); }
 
 // Playtest only: forget today's attempt and start fresh.
-const onReset = PLAYTEST ? () => { storage.clearAttempt(key); location.reload(); } : undefined;
+const onReset = PLAYTEST || dev ? () => { storage.clearAttempt(key); location.reload(); } : undefined;
 
 function showLocked() {
   if (game.result) return showResult(ui, game.result, { note: "Come back tomorrow", onReset, reveal: false, career: award }); // a file already read: shown whole

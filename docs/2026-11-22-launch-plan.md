@@ -53,6 +53,19 @@ Play each on the phone. Keep, tune or park it.
 
 **Done when:** a sim change reaches live at the next rollover without anyone watching, and a missed rollover tells Mathew within the hour.
 
+**Built (2026-11-22):**
+- **The finding:** GitHub has never fired either workflow's schedule (no scheduled run of `promote-live` or `verify-board` from 2026-11-06 to 2026-11-22). Every rollover so far was started by hand, and **the nightly board verifier has never run**.
+- **The Worker is now the clock** (`server/src/cron.js`, `wrangler.toml` `[triggers]`):
+  - it dispatches `promote-live` at 15 past 04-07 UTC with `rollover=true` (two dispatches a night fall in the ET window, in both seasons);
+  - `verify-board` at 06:40 UTC;
+  - the new `rollover-watch` at 08:30 UTC.
+- **A manual "promote now":** `promote-live` with `rollover` ticked. A dispatched run with live already on main stops at once.
+- **Alerts:** the watch opens an issue when live is still behind main's sim after the window. The verifier opens one when it fails.
+- **Left for Mathew** (`server/README.md` "Going live", step 8):
+  - create the GitHub token and `wrangler secret put GITHUB_TOKEN`;
+  - redeploy the Worker (`promote-live` with `worker_only`).
+- **Not done** until that's in place and one night has rolled over by itself.
+
 ### L3. The public build's switches (C)
 
 - `PLAYTEST = true` in `src/main.js` puts the dev kit and "Reset run" on the public link. Set it to false, and keep both behind `?dev` on localhost only.
@@ -60,6 +73,14 @@ Play each on the phone. Keep, tune or park it.
 - The board must take only runs that played under the public switches.
 
 **Done when:** a test fails if the public build can reset an attempt or load the dev kit, and the live site shows neither.
+
+**Built (2026-11-22):**
+- **One switch:** `src/release.js` `RELEASE`. `main.js`'s `PLAYTEST` is its opposite. On localhost, `?dev` still opens the dev kit and the reset either way.
+- **`tests/release.test.js`:**
+  - with the switch on, the public build has no Reset run (the locked screen, the result screen and the dev kit all build it only from `onReset`) and no dev kit, signed in or not;
+  - with it on, `wrangler.toml`'s `ORIGIN` must drop the `trycloudflare` tunnel and have no wildcard.
+- **The board was never at risk:** the server hands out one ranked ticket per account per day (`UNIQUE(account_id, day)`). A reset attempt comes back as practice, so a reset was a fairness and look problem, not a cheat.
+- **Flip it at soft launch (L7),** not before: Mathew still uses Reset run to playtest. The flip is two lines (`RELEASE = true`, `ORIGIN` without the tunnel), and the test refuses one without the other.
 
 ### L4. The face of the game (G draws, M approves, C wires)
 
