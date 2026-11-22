@@ -16,7 +16,7 @@ export function writeIndex(dir = DROP) {
   mkdirSync(dir, { recursive: true });
   const files = readdirSync(dir).filter((f) => /\.(png|gif)$/i.test(f)).sort();
   const newest = Math.max(0, ...files.map((f) => statSync(path.join(dir, f)).mtimeMs));
-  const index = { updated: newest ? new Date(newest).toISOString().slice(0, 16).replace("T", " ") : null, files };
+  const index = { updated: newest ? new Date(newest).toISOString().slice(0, 16).replace("T", " ") + " UTC" : null, files };
   writeFileSync(path.join(dir, "index.json"), JSON.stringify(index, null, 1) + "\n");
   return index;
 }

@@ -65,7 +65,12 @@ function card(entry) {
     const { k, css } = scales(), img = suited(entry.img, entry.key);
     const fw = entry.frames > 1 ? ART : entry.img.width, fh = entry.frames > 1 ? ART : entry.img.height;
     const pad = entry.grip ? 30 : 0, W = (fw + pad) * k, H = fh * k;
-    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; cv.style.width = `${W * css}px`; cv.style.height = `${H * css}px`; }
+    if (cv.width !== W || cv.height !== H) {
+      cv.width = W; cv.height = H;
+      // a presentation image (not game-sized art) fits the screen width; game art keeps its true phone size
+      const fit = entry.frames === 1 && entry.img.width > 2 * ART;
+      cv.style.width = fit ? "100%" : `${W * css}px`; cv.style.height = fit ? "auto" : `${H * css}px`;
+    }
     const g = cv.getContext("2d"); g.imageSmoothingEnabled = false; g.clearRect(0, 0, W, H);
     const f = entry.frames > 1 ? frameAt(entry, now) : 0;
     const grip = entry.grip?.[f];
@@ -103,7 +108,9 @@ const timingFor = (name, frames, fps) => {
 
 async function entries() {
   const [index, manifest, rifleImg] = await Promise.all([json(DROP + "index.json"), json("assets/manifest.json"), load(`assets/${rifle.sprite}.png`)]);
-  const files = index?.files ?? [];
+  const ORDER = ["model_sheet", "portrait", "suit_test"]; // the milestone-1 files first, in the order to judge them
+  const rank = (f) => { const i = ORDER.findIndex((o) => f.startsWith(o)); return i < 0 ? ORDER.length : i; };
+  const files = [...(index?.files ?? [])].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   const hands = files.includes("rifle_hands.png") ? await load(DROP + "rifle_hands.png") : null;
   const out = [];
   for (const file of files) {
