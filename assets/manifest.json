@@ -7823,77 +7823,81 @@
     },
     "mutants/boss_amalgam_burrow.png": {
       "file": "mutants/boss_amalgam_burrow.png",
-      "name": "The Amalgam Subterranean Burrow Sink",
+      "name": "The Amalgam Spire Convergence & Subterranean Sink",
       "frameW": 160,
       "frameH": 160,
       "frames": 4,
-      "fps": 8,
-      "loop": false,
       "anchor": [
         80,
-        150
-      ]
+        80
+      ],
+      "fps": 8,
+      "loop": false
     },
     "mutants/boss_amalgam_flinch.png": {
       "file": "mutants/boss_amalgam_flinch.png",
-      "name": "Boss Amalgam Flinch",
+      "name": "The Amalgam Stagger Flinch",
       "frameW": 160,
       "frameH": 160,
       "frames": 2,
       "anchor": [
         80,
-        150
+        80
       ],
-      "fps": 10
+      "fps": 10,
+      "loop": false
     },
     "mutants/boss_amalgam_gulp.png": {
       "file": "mutants/boss_amalgam_gulp.png",
-      "name": "The Amalgam Maw Gulp",
+      "name": "The Amalgam Iris Bloom & Maw Inhale",
       "frameW": 160,
       "frameH": 160,
       "frames": 4,
-      "fps": 8,
-      "loop": false,
       "anchor": [
         80,
-        150
-      ]
+        80
+      ],
+      "fps": 8,
+      "loop": false
     },
     "mutants/boss_amalgam_hop.png": {
       "file": "mutants/boss_amalgam_hop.png",
-      "name": "Boss Amalgam Tentacle Slap Sideways Hop",
+      "name": "The Amalgam Bio-Magnetic Sideways Hop",
       "frameW": 160,
       "frameH": 160,
       "frames": 3,
-      "fps": 12,
-      "loop": false,
       "anchor": [
         80,
-        150
-      ]
+        80
+      ],
+      "fps": 12,
+      "loop": false
     },
     "mutants/boss_amalgam_idle.png": {
       "file": "mutants/boss_amalgam_idle.png",
-      "name": "Boss Amalgam Idle",
+      "name": "The Amalgam Chitin Sovereign Hive Core Idle",
       "frameW": 160,
       "frameH": 160,
-      "frames": 1,
+      "frames": 4,
       "anchor": [
         80,
-        150
-      ]
+        80
+      ],
+      "fps": 6,
+      "loop": true
     },
     "mutants/boss_amalgam_move.png": {
       "file": "mutants/boss_amalgam_move.png",
-      "name": "Boss Amalgam Undulation Move",
+      "name": "The Amalgam Chitin Sovereign Propulsion Move",
       "frameW": 160,
       "frameH": 160,
       "frames": 6,
       "anchor": [
         80,
-        150
+        80
       ],
-      "fps": 10
+      "fps": 10,
+      "loop": true
     },
     "mutants/boss_amalgam_surface.png": {
       "file": "mutants/boss_amalgam_surface.png",
@@ -7901,12 +7905,12 @@
       "frameW": 160,
       "frameH": 160,
       "frames": 4,
-      "fps": 8,
-      "loop": false,
       "anchor": [
         80,
-        150
-      ]
+        80
+      ],
+      "fps": 8,
+      "loop": false
     },
     "mutants/boss_dread_maw_beached.png": {
       "file": "mutants/boss_dread_maw_beached.png",

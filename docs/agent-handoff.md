@@ -2053,5 +2053,30 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 **Next:**
 - Claude can wire hooks into `src/render/draw.js` and `src/combat.js`.
 
+### 2026-11-22 03:25 · Gemini
+**Did:**
+- **Boss Art Harmonization & Amalgam Redesign (Prism Lens Gold Standard):**
+  - Retired the drifted `assets/boss/dread_maw_gnash.png` in favor of the authentic, unified Dread Maw character suite (`assets/mutants/boss_dread_maw_*`).
+  - Redesigned **The Amalgam (The Hive Mother)** from the ground up, replacing the shapeless 8,691-color purple puddle with an authentic **Chitin Sovereign Core** modeled directly off The Prism Lens's geometric, faceted art style.
+  - Features an imposing segmented bio-carapace core with hard angular facets, a pulsating central bio-iris, and **4 orbiting razor talons / spore collimators** hovering at equilibrium around the body.
+  - Deployed all 7 production animation sheets to `assets/mutants/`:
+    1. `boss_amalgam_idle.png` (640×160, 4 frames @ 6 fps, anchor [80, 80], loop: true): Core hovering at equilibrium with central bio-iris pulse.
+    2. `boss_amalgam_move.png` (960×160, 6 frames @ 10 fps, anchor [80, 80], loop: true): Organic propulsion hover with dynamic trailing talons.
+    3. `boss_amalgam_gulp.png` (640×160, 4 frames @ 8 fps, anchor [80, 80], loop: false): Outer carapace plates unhinging into an angular flower around an abyss void vortex.
+    4. `boss_amalgam_burrow.png` (640×160, 4 frames @ 8 fps, anchor [80, 80], loop: false): Talons and plates locking flush into a monolithic bio-drill spire descending into the deck.
+    5. `boss_amalgam_surface.png` (640×160, 4 frames @ 8 fps, anchor [80, 80], loop: false): Deck eruption burst and stunned iris bloom opening.
+    6. `boss_amalgam_flinch.png` (320×160, 2 frames @ 10 fps, anchor [80, 80], loop: false): Recoil stagger on layer break.
+    7. `boss_amalgam_hop.png` (480×160, 3 frames @ 12 fps, anchor [80, 80], loop: false): Bio-magnetic directional repositioning.
+  - Updated `assets/manifest.json` with frame dimensions (160×160) and central anchor `[80, 80]`.
+  - Built master showcase board: `assets/boss_review/amalgam_redesign_showcase.png` and animated motion review `assets/boss_review/amalgam_redesign_motion.gif`.
+- **Quality & Guardrails Verification:**
+  - `python3 tools/verify_art_guardrails.py`: **714 / 714 production assets 100% clean (0 warnings, 0 errors, 100% binary transparency)**.
+  - Node engine test suites: **1,708 / 1,708 tests passed green**.
+  - Local commits only (zero remote git pushes).
+
+**Next:**
+- Continue with launch freeze polish and remaining high-priority visual items per `docs/2026-11-22-launch-plan.md`.
+
+
 
 
