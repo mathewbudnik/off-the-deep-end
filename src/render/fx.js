@@ -16,6 +16,7 @@ export const PICKUP = Object.freeze({ life: 0.9, rise: 18, ring: 30, hudPop: 0.5
 import { ENEMY_TYPES } from "../waves.js";
 import { PROP_DEFS } from "../props.js";
 import { paintProceduralDeck, drawCaustics } from "./procedural_floor.js";
+import { paintRoom } from "./room.js";
 import { SCATTER } from "../pods.js";
 
 export const CAPS = { gibs: 24, impacts: 32, ripples: 40, bubbles: 60, leak: 30, sparks: 20, bursts: 24, parts: 96, stains: 40, goo: 40, hearts: 6, blasts: 24, arcs: 24, shots: 48, points: 8 };
@@ -373,8 +374,12 @@ const browser = () => typeof document !== "undefined";
 const canvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
 
 function paintStatic(g, fx) {
-  const floors = sheetNames("world/floor_"), walls = sheetNames("world/wall_");
   g.fillStyle = PALETTE.world.deep; g.fillRect(0, 0, W, H);
+  if (paintRoom(g, fx?.seedKey || fx?.seed || 1, fx?.tier || 1)) {
+    floodGrade(g);
+    return;
+  }
+  const floors = sheetNames("world/floor_"), walls = sheetNames("world/wall_");
   if (floors.length) {
     if (sheetNames("world/floor_plate_clean").length && paintProceduralDeck(g, fx?.seedKey || fx?.seed || 1, fx?.tier || 1)) {
       // Procedural deck & decals rendered
