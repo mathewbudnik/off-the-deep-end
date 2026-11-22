@@ -9,6 +9,9 @@ REPLAY_PROVEN = "false"
 # The live sim version; the promote workflow fills it per deploy.
 SIM_VERSION = ""
 
+# The repo whose workflows the release clock starts (src/cron.js).
+GITHUB_REPO = "mathewbudnik/off-the-deep-end"
+
 # ADMIN_TOKEN is a secret: `wrangler secret put ADMIN_TOKEN` (never put it here).
 
 [[d1_databases]]
@@ -16,3 +19,8 @@ binding = "DB"
 database_name = "daily-lab-board"
 # Placeholder: paste the id printed by `wrangler d1 create daily-lab-board`.
 database_id = "f903f9f0-1f28-4883-8cf4-cb0ea9fb8016"
+
+# The release clock (src/cron.js DISPATCH: these must be exactly its keys). GitHub's own cron never fired for this repo.
+# GITHUB_TOKEN is a secret: a fine-grained token with Actions: write on the repo, `wrangler secret put GITHUB_TOKEN`.
+[triggers]
+crons = ["15 4-7 * * *", "40 6 * * *", "30 8 * * *"]

@@ -1,0 +1,38 @@
+# Missed-rollover watch (launch plan L2). Dispatched by the board Worker's cron (server/src/cron.js) at 08:30 UTC, after the ET
+# rollover window in both seasons. If main's sim still differs from live's, tonight's rollover didn't happen: it opens an issue
+# (one per sim version), so Mathew hears about it instead of players finding a stale day.
+name: rollover-watch
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    if: vars.BOARD_LIVE == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Compare main's sim with live's
+        id: decide
+        run: node tools/promote.mjs origin/live
+      - name: Open an issue if the rollover was missed
+        if: steps.decide.outputs.decision == 'wait'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIM: ${{ steps.decide.outputs.sim }}
+        run: |
+          title="Missed rollover: live is not on main's sim $SIM"
+          if [ -z "$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[].number')" ]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
+              --body "After tonight's ET rollover window, live still runs an older sim than main ($SIM). Promote by hand inside the next window: run promote-live with rollover=true. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          fi

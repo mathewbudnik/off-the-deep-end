@@ -9,6 +9,11 @@ import './career.js';
 import './replays.js';
 import './labs.js';
 import './counts.js';
+import { dispatch } from './cron.js';
 
 export { handle };
-export default { fetch: (request, env) => handle(request, env) };
+export default {
+  fetch: (request, env) => handle(request, env),
+  // The release clock (cron.js): starts the promote, verify and watch workflows on GitHub.
+  scheduled: (event, env, ctx) => ctx.waitUntil(dispatch(event.cron, env).then((r) => console.log(event.cron, JSON.stringify(r)))),
+};

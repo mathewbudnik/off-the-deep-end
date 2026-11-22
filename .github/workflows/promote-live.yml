@@ -8,6 +8,9 @@
 # While main's sim differs from live's, every later push (UI and art included) waits for the rollover too: live can only fast-forward.
 # A manual run with worker_only redeploys just the Worker (main's server/ on live's sim, SIM_VERSION = live's) for a server-only fix.
 # Every promotion also uploads the game to the daily-lab Pages project (direct upload, not git-connected).
+# GitHub never fired this file's schedule (no scheduled run 2026-11-06 to 2026-11-22), so the board Worker's cron (server/src/cron.js)
+# dispatches it at 15 past 04-07 UTC with rollover=true; a rollover-dispatched run may promote like a scheduled one. The schedule
+# stays as a second clock. A dispatched run with live already on main stops at the up-to-date check (no tests, no upload).
 # Nothing runs until the repo variable BOARD_LIVE is 'true' (server/README.md, "Going live").
 name: promote-live
 
@@ -20,6 +23,10 @@ on:
     inputs:
       worker_only:
         description: "Only redeploy the Worker (main's server/ with live's sim and SIM_VERSION); live is not moved"
+        type: boolean
+        default: false
+      rollover:
+        description: "Promote a changed sim now, if it's inside the ET rollover window (hours 0-2); outside it nothing moves"
         type: boolean
         default: false
 
@@ -47,7 +54,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Up to date?
+        id: same
+        run: echo "same=$([ "$(git rev-parse origin/live)" = "$(git rev-parse HEAD)" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - name: Tests
+        if: steps.same.outputs.same != 'true' || inputs.worker_only
         run: node --test
       - name: Redeploy the Worker only, at live's SIM_VERSION
         if: inputs.worker_only
@@ -64,7 +75,7 @@ jobs:
           git worktree remove --force "$dir"
       - name: Compare main's sim with live's
         id: decide
-        if: ${{ !inputs.worker_only }}
+        if: ${{ !inputs.worker_only && steps.same.outputs.same != 'true' }}
         run: |
           node tools/sim-version.mjs --check
           node tools/promote.mjs origin/live
@@ -72,7 +83,7 @@ jobs:
         if: steps.decide.outputs.decision == 'now'
         run: git push origin HEAD:refs/heads/live
       - name: Promote the new sim at the ET rollover
-        if: github.event_name == 'schedule' && steps.decide.outputs.decision == 'rollover'
+        if: (github.event_name == 'schedule' || inputs.rollover) && steps.decide.outputs.decision == 'rollover'
         env:
           SIM: ${{ steps.decide.outputs.sim }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -90,7 +101,7 @@ jobs:
       # daily-lab.pages.dev is a direct-upload Pages project (server/README.md "Playtest deploy"): moving the live branch ships nothing,
       # so every promotion uploads the staged game too, exactly as the hand deploy does.
       - name: Upload the game to Pages
-        if: steps.decide.outputs.decision == 'now' || (github.event_name == 'schedule' && steps.decide.outputs.decision == 'rollover')
+        if: steps.decide.outputs.decision == 'now' || ((github.event_name == 'schedule' || inputs.rollover) && steps.decide.outputs.decision == 'rollover')
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

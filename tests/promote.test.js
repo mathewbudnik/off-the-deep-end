@@ -49,3 +49,46 @@ test("sim-version --check exits 1 on a stale stamp and 0 on a fresh one", async 
     assert.equal(check(), 1);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+// The release clock (server/src/cron.js; launch plan L2): GitHub's own cron never fired, so the Worker dispatches the workflows.
+test("the release clock: wrangler.toml's crons are exactly cron.js's DISPATCH keys", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { DISPATCH } = await import("../server/src/cron.js");
+  const crons = JSON.parse(readFileSync("server/wrangler.toml", "utf8").match(/\ncrons = (\[.*\])\n/)[1]);
+  assert.deepEqual([...crons].sort(), Object.keys(DISPATCH).sort());
+  for (const jobs of Object.values(DISPATCH)) for (const { workflow } of jobs) assert.ok(readFileSync(`.github/workflows/${workflow}`, "utf8").includes("workflow_dispatch"), workflow);
+});
+
+test("the release clock: two promote dispatches a night land inside the ET rollover window, in EST and in EDT", async () => {
+  const { DISPATCH } = await import("../server/src/cron.js");
+  const [cron] = Object.entries(DISPATCH).find(([, jobs]) => jobs.some((j) => j.workflow === "promote-live.yml"));
+  const [min, hours] = cron.split(" "), [h0, h1] = hours.split("-").map(Number);
+  for (const day of ["2026-11-23", "2026-07-01"]) { // EST, EDT
+    const inWindow = Array.from({ length: h1 - h0 + 1 }, (_, k) => new Date(`${day}T${String(h0 + k).padStart(2, "0")}:${min.padStart(2, "0")}:00Z`))
+      .filter((d) => promoteDecision({ simOnMain: "b", simOnLive: "a", etHour: etHour(d) }) === "rollover");
+    assert.ok(inWindow.length >= 2, `${day}: ${inWindow.length} dispatches in the window`);
+  }
+});
+
+test("the release clock: dispatch posts each workflow on main with its inputs, and does nothing without a token", async () => {
+  const { DISPATCH, dispatch } = await import("../server/src/cron.js");
+  const calls = [];
+  const fetchFn = async (url, init) => { calls.push({ url, init }); return { status: 204 }; };
+  const cron = Object.keys(DISPATCH).find((c) => DISPATCH[c][0].workflow === "promote-live.yml");
+  assert.deepEqual(await dispatch(cron, { GITHUB_TOKEN: "t", GITHUB_REPO: "o/r" }, fetchFn), [{ workflow: "promote-live.yml", status: 204 }]);
+  assert.equal(calls[0].url, "https://api.github.com/repos/o/r/actions/workflows/promote-live.yml/dispatches");
+  assert.deepEqual(JSON.parse(calls[0].init.body), { ref: "main", inputs: { rollover: "true" } });
+  assert.equal(calls[0].init.headers.Authorization, "Bearer t");
+  assert.deepEqual(await dispatch(cron, {}, fetchFn), [{ workflow: "promote-live.yml", status: "no-token" }]);
+  assert.equal(calls.length, 1);
+});
+
+test("a rollover dispatch may promote like the schedule; the watch and the verifier open issues", async () => {
+  const { readFileSync } = await import("node:fs");
+  const promote = readFileSync(".github/workflows/promote-live.yml", "utf8");
+  assert.match(promote, /rollover:[\s\S]*?type: boolean/);
+  assert.match(promote, /- name: Promote the new sim at the ET rollover\n\s+if: \(github\.event_name == 'schedule' \|\| inputs\.rollover\) && steps\.decide\.outputs\.decision == 'rollover'/);
+  const watch = readFileSync(".github/workflows/rollover-watch.yml", "utf8"), verify = readFileSync(".github/workflows/verify-board.yml", "utf8");
+  assert.match(watch, /if: steps\.decide\.outputs\.decision == 'wait'[\s\S]*gh issue create/);
+  assert.match(verify, /if: failure\(\)[\s\S]*gh issue create/);
+});
