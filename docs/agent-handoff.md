@@ -2077,6 +2077,26 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 **Next:**
 - Continue with launch freeze polish and remaining high-priority visual items per `docs/2026-11-22-launch-plan.md`.
 
+### 2026-11-22 10:15 · Gemini
+**Did:**
+- **Dynamic 3-Phase Color-Swaying System for The Amalgam:**
+  - Implemented multi-phase visual evolution across health layers per Mathew's direction:
+    * **Phase 0 (Layer 0, Swarm)**: **Bio-Jade Chrysalis** (`assets/mutants/boss_amalgam_*`): Deep viridian/malachite emerald chitin (`#1E4D3A`, `#388A6A`, `#50BD92`) with radioactive acid chartreuse bio-core (`#8CFF00`, `#B7FF38`, `#D8FF70`).
+    * **Phase 1 (Layer 1, Flesh)**: **Chitin Amber Sovereign** (`assets/mutants/boss_amalgam_p1_*`): Burnished hornet-amber carapace (`#61431E`, `#8C5E28`, `#E8A64D`) with electric cyan plasma core (`#00C8E6`, `#28E6FF`, `#80FFF2`).
+    * **Phase 2 (Layer 2, Barrier / Bloom)**: **Hive Rose / Carnal Overdrive** (`assets/mutants/boss_amalgam_p2_*`): Carmine orchid-rose chitin (`#6B1D3E`, `#9E2D58`, `#F768A2`, matching `src/suits.js:23` `"HIVE ROSE"`) with molten solar-amber bio-core (`#FFAA00`, `#FFCC33`, `#FFE680`).
+  - Deployed all 21 production sheets (7 sheets per phase) at 160×160 frame size with central anchor `[80, 80]`.
+  - Wired dynamic phase rendering into `src/render/draw.js`: reads `e.boss.phaseIndex` during Hive Mother encounters to render `_p1` or `_p2` sheets, safely falling back to base.
+  - Registered all 21 sheets in `assets/manifest.json` (728 assets registered total).
+  - Built master showcase GIF: `assets/boss_review/amalgam_3phase_sway.gif`.
+- **Quality & Guardrails Verification:**
+  - `python3 tools/verify_art_guardrails.py`: **728 / 728 production assets 100% clean (0 warnings, 0 errors, 100% binary transparency)**.
+  - Node engine test suites: **1,805 / 1,805 tests passed green (0 fail)**.
+  - Committed locally in `95c5e18` (zero remote git pushes).
+
+**Next:**
+- Ready for next launch blockers per `docs/2026-11-22-launch-plan.md` or next visual task from Mathew.
+
+
 
 
 
