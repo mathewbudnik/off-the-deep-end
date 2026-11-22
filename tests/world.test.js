@@ -843,6 +843,7 @@ test("kinetic-only build deals resist damage to every layer", () => {
   const { w, boss } = bossWorld();
   for (let i = 0; i < 3; i++) {
     const before = boss.boss.hp;
+    w.t += 1; // the boss damage soak (combat.js BOSS_SOAK) refills, so the bot's own hits this frame don't soak this one
     applyDamage(w, boss, 10, { source: "hit" });
     assert.equal(before - boss.boss.hp, 5);
     assert.equal(w.events.damage.at(-1).tone, "resist");

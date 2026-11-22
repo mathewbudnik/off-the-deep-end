@@ -265,7 +265,10 @@ export const dashCharges = (owned) => Math.max(1, ...[...owned].map(([id, lvl]) 
 
 // The dash cooldown never drops under DASH_CD_FLOOR s: it must stay above the longest dash i-frames (world.js DASH_THROUGH_IFRAMES 0.5),
 // or chained dashes never end. Was 0.3, which nothing reached until Fizzy Legs L3 met Bubble Bladder L3 (dash split, 2026-11-12).
-export const DASH_CD_FLOOR = 0.6;
+// 1.0 (was 0.6; Mathew 2026-11-22: "you can stack a lot of iframes and get insanely low dash cooldown"): three of the four top board runs sat
+// on the 0.6 floor and were invulnerable 59-66% of deep endless. 0.88 is exactly Fizzy Legs L3 alone, so stacking more dash cards past it
+// buys held dashes (Bubble Bladder), never more dashes per second: a dash's i-frames cover at most a third of the time (dash-through items: 57%).
+export const DASH_CD_FLOOR = 0.88;
 // Every mythic you hold adds this much damage per tier survived (Mathew 2026-11-17: mythics are meant to be broken and to carry deep endless runs).
 export const MYTHIC_SURGE = 0.1;
 const KEYS = ["damagePct", "fireRatePct", "crit", "critMult", "maxHp", "speedPct", "dashCdPct"];

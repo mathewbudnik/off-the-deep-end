@@ -21,13 +21,13 @@ function makeWorld({ owned = [], enemies = [] } = {}) {
 const atk = (w) => ({ stats: w.stats, owned: w.owned, rng: w.rng });
 const hitsToFill = (id, need = BASE_THRESHOLD * STATUS.gruntFirst) => Math.ceil(need / getAugment(id).hooks[0].amount);
 
-test("Rusty Hook: hits build rupture; the hit that fills it takes 35% of max health on top", () => {
-  const e = enemy(1, 20, 0), w = makeWorld({ owned: ["rusty-hook"], enemies: [e] });
+test("Rusty Hook: hits build rupture; the hit that fills it takes 35% of max health on top", () => { // under the rupture cap (status.js RUPTURE_DMG_CAP)
+  const e = enemy(1, 20, 0, { hp: 400, maxHp: 400 }), w = makeWorld({ owned: ["rusty-hook"], enemies: [e] });
   const n = hitsToFill("rusty-hook");
   for (let i = 0; i < n - 1; i++) resolveHit(atk(w), e, 10, w);
-  assert.equal(e.hp, 1000 - 10 * (n - 1), "no rupture before the meter fills");
+  assert.equal(e.hp, 400 - 10 * (n - 1), "no rupture before the meter fills");
   resolveHit(atk(w), e, 10, w);
-  assert.equal(e.hp, 1000 - 10 * n - STATUS.rupture.pct * 1000);
+  assert.equal(e.hp, 400 - 10 * n - STATUS.rupture.pct * 400);
 });
 
 test("rupture on a boss takes 5% of the current layer, through the layer matchup", () => {

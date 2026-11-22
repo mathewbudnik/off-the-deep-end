@@ -21,6 +21,11 @@ export const STATUS_KINDS = ["rupture", "toxin"];
 // Endless health doubles every 45 s, but a share of max hp ignores health, so a status build never died: a firstCard bot sat at 9/9 hearts on endless
 // tier 216. This follows Colossus's heart cap, which also lapses in hard endless. Pure: the caller passes world.endless ? world.endlessT : 0.
 export const RUPTURE_FADE = [180, 900];
+// A rupture burst never deals more than RUPTURE_DMG_CAP x the diver's damage (Mathew 2026-11-22: "normal damage was a few thousand ...
+// red rupture numbers for millions"). Before the cap it was a share of max hp, so it grew with the foe, not the build: the top board builds'
+// bursts hit 1,050x (median) to 11,500x (p90) a dart. 15x keeps floors 1-6 as they were (the bot's p90 burst there is 14x) and makes it
+// scale with your build in endless. The cap holds after every multiplier (Meltdown Core, gold, chill), so no burst reads in the millions.
+export const RUPTURE_DMG_CAP = 15;
 export function rupturePct(boss, endlessT = 0) {
   const { pct, bossPct } = STATUS.rupture;
   if (boss) return bossPct;

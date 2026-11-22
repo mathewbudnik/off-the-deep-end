@@ -52,3 +52,38 @@ Mythics were left alone (they are meant to be the broken part), and so was the 6
 | After | 22.6% | 11 / 23 / 25 / 28 / 35 |
 
 The clear rate and the typical run are unchanged. The tail is shorter.
+
+## Pass 2: fast daily runs (same day)
+
+Mathew's direction after more playtesting: fast daily runs, depth 30+ extremely hard, never a 30-minute build. He also flagged i-frame and dash stacking, rupture numbers in the millions, spread items that do a lot but don't read, and bosses melting.
+
+Targets used:
+- The top board builds (ghost runs): median depth under 30 and run time around 11-12 minutes.
+- The synergy bot: clear rate inside the balance test's band (7-45%), median clear time 170-220 s, and the typical run's depth about where it was.
+- A rupture burst at most 15x a dart. The day's boss lasts at least about 30 s and an endless boss at least about 15 s, even for the top builds.
+
+What the data showed:
+- **i-frames.** In the real replays, three of the four top runs sat on the 0.6 s dash floor and were invulnerable 59-66% of the time past depth 35 (Athew: 65 dashes a minute). The bot doesn't dash-spam, so the ghost runs don't show this; the fix is set by the arithmetic.
+- **Rupture.** It was a share of max hp, so it grew with the foe, not the build. In the top builds' runs it did 45% of all damage, with single bursts of 1,050x (median) to 11,500x (p90) a dart.
+- **Bosses.** The top builds broke the day's boss in 27 s and endless bosses in 8-9 s. The bot's normal runs took 46 s and 15 s.
+
+Changes:
+1. **Dash cooldown floor 0.88 s (was 0.6).** That is exactly Fizzy Legs L3 alone, so stacking more dash cards buys held dashes, never faster ones. Dash i-frames cover at most a third of the time (57% with dash-through items). Enter the Gungeon and Hades keep the dodge on a fixed clock for the same reason.
+2. **A rupture burst deals at most 15x the diver's damage, after every multiplier.** On floors 1-6 this barely bites (the bot's p90 burst there is 14x). In endless it scales with your build instead of the foe's health. Rupture-spreading items (Popped Rivets, Plague Pustule, Bloodrush, Meltdown Core) lose their late-game reach through this cap.
+3. **Boss damage soak.** A layer takes full damage up to 10% of its max hp a second, and 25% of anything past that budget. A fresh layer starts with a full budget. This follows Hush's damage-per-second cap in the Binding of Isaac.
+4. **Deep hits +1 heart every 3:00 after 8:00 (was 4:00).** Bots rarely live that long; it is aimed at players who dodge better than the bot.
+5. **Meltdown Core reads.** An exposed foe pulses amber, and the meltdown burst sprite now plays when Meltdown exposes a foe. It used to play on every toxin trigger, with or without the item. Rivets and Pustule already draw their spread lines.
+
+Before / after (sim, the commit before this pass vs this pass):
+
+| | Before | After |
+|---|---|---|
+| Top builds (ghost, 24 runs): depth p50 / p90 / max | 33 / 36 / 39 | 29 / 30 / 30 |
+| Top builds: run minutes p50 / p90 | 12.4 / 14.3 | 11.4 / 11.9 |
+| Top builds: day's boss s (median) / endless boss s | 26.7 / 9 | 32.1 / 16 |
+| Top builds: biggest rupture burst / dart (p50 / p90) | 177x / 2,956x | 15x / 15x |
+| Synergy bot (270 runs): clear rate | 22.6% | 18.5% |
+| Synergy bot: clear time median | 172 s | 174 s |
+| Synergy bot: endless depth of clears p50 / max | 21 / 35 | 22 / 33 |
+| Synergy bot: run minutes of clears p50 | 9.2 | 9.6 |
+| Synergy bot: day's boss s / endless boss s (median) | 47 / 15 | 49 / 22 |

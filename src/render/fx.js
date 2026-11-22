@@ -56,6 +56,7 @@ export function blastSprites(b, getSheet) {
     return pocket.length ? pocket : [...at("world/fx_shockwave_ring"), ...at("world/fx_explosion_fire")];
   }
   if (b.kind === "reaction") return [...at("world/fx_shockwave_ring"), ...first("world/fx_explosion_plasma", "world/fx_explosion_fire")];
+  if (b.kind === "expose") return at("fx/fx_meltdown_burst"); // Meltdown Core exposes a foe (Mathew 2026-11-22: spread items must read)
   if (b.kind === "shock" || b.kind === "quake") {
     if (b.r >= 100) { const p = at("fx/fx_phase_stomp"); if (p.length) return p; }
     if (b.kind === "quake" || b.r >= 35) { const q = at("fx/fx_quake_slam"); if (q.length) return q; }
@@ -613,14 +614,9 @@ export function fxDraw(ctx, fx, world, layer, rect) {
       if (sprites.length) drewSprite = true;
       else if (b.kind === "status") {
         const shRupture = (b.r >= 20 || b.colour === PALETTE.status?.rupture) && getSheet("fx/fx_status_rupture");
-        const shMeltdown = (b.colour === PALETTE.status?.toxin) && getSheet("fx/fx_meltdown_burst");
         if (shRupture) {
           const f = Math.min(shRupture.frames - 1, Math.floor(progress * shRupture.frames));
           drawSprite(ctx, "fx/fx_status_rupture", f, b.x, b.y, { scale: 1.25 });
-          drewSprite = true;
-        } else if (shMeltdown) {
-          const f = Math.min(shMeltdown.frames - 1, Math.floor(progress * shMeltdown.frames));
-          drawSprite(ctx, "fx/fx_meltdown_burst", f, b.x, b.y, { scale: 0.95 });
           drewSprite = true;
         }
       } else if (b.kind === "bubble") {

@@ -1119,6 +1119,8 @@ export function drawEnemy(ctx, world, e) {
     drawTinted(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, { flip: a.flip, scale, colour: PALETTE.flash, alpha: 0.3 + 0.25 * Math.sin(world.t * 28) });
   } else if (e.status?.gild && world.t < e.status.gild.until) { // Midas Apocalypse: a gold statue, held still (item pass I1)
     drawTinted(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, { flip: a.flip, scale, colour: PALETTE.gild, alpha: 0.7 + 0.1 * Math.sin(world.t * 10) });
+  } else if (e.status?.exposed && world.t < e.status.exposed.until) { // Meltdown Core: an exposed foe throbs amber (Mathew 2026-11-22: spread items must read)
+    drawTinted(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, { flip: a.flip, scale, colour: PALETTE.exposed, alpha: 0.35 + 0.2 * Math.sin(world.t * 14) });
   } else if (e.status?.toxin) { // poisoned: a slow green pulse on the body itself, no bar (cached silhouette, cheap)
     drawTinted(ctx, name, currentFrame, e.x + jitterX, e.y + bobY, { flip: a.flip, scale, colour: PALETTE.status.toxin, alpha: 0.2 + 0.15 * Math.sin(world.t * 6) });
   } else if (e.status?.burn) { // burning: a fast plasma-orange flicker on the body (item design §4.3 system 2: no extra sprites)

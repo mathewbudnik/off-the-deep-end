@@ -25,7 +25,7 @@ import { xpForKill, levelFromXp } from "./progression.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENTS, calculateDamage } from "./elements.js";
 import { damageBoss } from "./bosses.js";
 import { healPlayer, ARENA } from "./world.js";
-import { STATUS, buildUp, decayMeters, rupturePct } from "./status.js";
+import { RUPTURE_DMG_CAP, STATUS, buildUp, decayMeters, rupturePct } from "./status.js";
 import * as M from "./dmath.js";
 import { ruleOf } from "./rules.js";
 const VOLATILE_COLOUR = "#FF8A3D"; // VOLATILE's shards (rules.js): hot orange, apart from every boss and puffer shot colour
@@ -154,6 +154,21 @@ export function readLayer(world, layer, tone, at) {
   world.events.words?.push({ x: at.x, y: at.y - (at.radius || 10) - 6, word: WORDS[tone], tone, layer });
 }
 
+// Boss damage soak (Mathew 2026-11-22: "a lot of the bosses were getting shredded extremely fast"): a layer takes full damage up to
+// BOSS_SOAK.perSec x its max hp per second (a budget that refills, holding at most one second's worth); damage past the budget lands at
+// BOSS_SOAK.over. After Hush's damage-per-second cap in the Binding of Isaac. Top board builds broke the day's boss in 27 s and endless bosses
+// in 8 s; a normal build (median 46 s) mostly stays under the budget.
+export const BOSS_SOAK = Object.freeze({ perSec: 0.1, over: 0.25 });
+function bossSoak(world, boss, amount) {
+  const cap = BOSS_SOAK.perSec * boss.maxHp;
+  if (boss.soakLayer !== boss.phaseIndex) { boss.soakLayer = boss.phaseIndex; boss.soak = cap; boss.soakT = world.t; } // a fresh layer starts full
+  boss.soak = Math.min(cap, boss.soak + cap * Math.max(0, world.t - boss.soakT));
+  boss.soakT = world.t;
+  const full = Math.min(amount, boss.soak);
+  boss.soak -= full;
+  return full + (amount - full) * BOSS_SOAK.over;
+}
+
 // Boss damage: scaled by the layer matchup, then routed through damageBoss (kinetic = neutral there, the multiplier is already applied).
 // e.hp / e.maxHp mirror the current layer. A layer break pushes events.layerBreak (world.js then spawns the swarmers) and speeds the boss up.
 function applyBossDamage(world, enemy, amount, meta) {
@@ -162,8 +177,9 @@ function applyBossDamage(world, enemy, amount, meta) {
   const { mult, tone, element } = bossLayerMultiplier(world.owned, layer);
   readLayer(world, layer, tone, enemy);
   const dashBonus = meta.bossDashMult ?? 1;
-  const res = damageBoss(boss, amount * mult * dashBonus, ELEMENTS.KINETIC);
-  const ev = { targetId: enemy.id, amount: amount * mult * dashBonus, crit: !!meta.crit, source: meta.source || "augment", x: enemy.x, y: enemy.y, tone }; // the real layer matchup, so a dash never reads as the counter element
+  const dealt = bossSoak(world, boss, amount * mult * dashBonus);
+  const res = damageBoss(boss, dealt, ELEMENTS.KINETIC);
+  const ev = { targetId: enemy.id, amount: dealt, crit: !!meta.crit, source: meta.source || "augment", x: enemy.x, y: enemy.y, tone }; // the real layer matchup, so a dash never reads as the counter element
   if (element || meta.element) ev.element = element || meta.element;
   if (meta.tick) ev.tick = true;
   if (meta.gun) ev.gun = true;
@@ -226,6 +242,7 @@ function dealDamage(world, enemy, amount, meta = {}) {
   const chill = enemy.status?.chill;
   if (chill && world.t < chill.until && enemy.status.slow) amount *= 1 + chill.mult; // Frostbite Fang: slowed foes take more
   if (gilded(world, enemy)) amount *= enemy.status.gild.mult; // Midas Apocalypse: gold takes x mult (bosses are never gilded)
+  if (meta.source === "rupture") amount = Math.min(amount, RUPTURE_DMG_CAP * world.stats.damage); // after every multiplier (status.js)
   if (enemy.boss) return applyBossDamage(world, enemy, amount, meta);
   if (meta.source === "reaction") amount = Math.min(amount, (enemy.maxHp ?? enemy.hp) * REACTION_HP_CAP);
   let tone = null;
@@ -263,7 +280,7 @@ function buildStatus(world, target, kind, amount, sprayed = false) {
 
 function triggerStatus(world, t, kind, sprayed) {
   if (kind === "rupture") { // a share of max health at once; a boss's maxHp mirrors its current layer
-    applyDamage(world, t, rupturePct(!!t.boss, world.endless ? world.endlessT : 0) * (t.maxHp ?? t.hp), { source: "rupture", element: ELEMENTS.KINETIC });
+    applyDamage(world, t, rupturePct(!!t.boss, world.endless ? world.endlessT : 0) * (t.maxHp ?? t.hp), { source: "rupture", element: ELEMENTS.KINETIC }); // capped in dealDamage
   } else if (kind === "toxin" && alive(t)) {
     t.status ??= {};
     t.status.toxin = { dps: STATUS.toxin.dmgMult * world.stats.damage, life: STATUS.toxin.dur, acc: 0 };
@@ -277,6 +294,7 @@ function triggerStatus(world, t, kind, sprayed) {
     } else if (h.effect === "expose" && alive(t)) {
       t.status ??= {};
       t.status.exposed = { until: world.t + h.dur, mult: h.mult * f };
+      world.events.blasts?.push({ kind: "expose", x: t.x, y: t.y, r: 30, colour: EXPOSE_COLOUR }); // Mathew 2026-11-22: spread items must read; render draws the meltdown burst
     }
   }
 }
@@ -664,7 +682,8 @@ function drain(o, dt) {
 // zone every `step` units swum (never while dashing: dash trails are their own items). Orbit: barnacles at fixed angles round the diver, each
 // foe hit at most every `gap` s; world.orbiters is their spots for drawing. Steady: p.stillT counts held-still time (world.js autoFire reads it).
 export const AURA_COLOUR = "#FF8A1A", WAKE_COLOUR = "#FF2250", ORBIT_COLOUR = "#C06BFF";
-const STATUS_ARC = { rupture: "#FF5A4A", toxin: "#7CFF4F" }; // Popped Rivets' and Plague Pustule's lines: rupture red, toxin green (green is toxin's)
+const STATUS_ARC = { rupture: "#FF5A4A", toxin: "#7CFF4F" };
+export const EXPOSE_COLOUR = "#FFB347"; // Meltdown Core: an exposed foe pulses amber (render/draw.js) // Popped Rivets' and Plague Pustule's lines: rupture red, toxin green (green is toxin's)
 export function tickPassives(world, dt) {
   const p = world.player, swimming = p.moving && !(world.dashLeft > 0);
   p.stillT = p.moving || world.dashLeft > 0 ? 0 : (p.stillT ?? 0) + dt;

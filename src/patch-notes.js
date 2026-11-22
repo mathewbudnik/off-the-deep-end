@@ -7,10 +7,19 @@
 //   seenOnBoot(notes, seenId, { newPlayer }) -> the id to store at boot (a new player starts with every update seen), or null
 export const PATCH_NOTES = Object.freeze([
   {
-    id: 8, date: "22 NOV", title: "Endless gets tougher sooner",
+    id: 9, date: "22 NOV", title: "Faster, harder deep runs",
     lines: [
-      "Deep endless hits now cost an extra heart from 8:00 of endless (was 12:00), and one more every 4 minutes.",
+      "Deep endless hits cost an extra heart from 8:00 of endless (was 12:00), and one more every 3 minutes.",
       "From depth 16, an endless pod lands every other depth.",
+      "A rupture burst deals at most 15x your damage, so the red numbers stop running into the millions.",
+      "Bosses soak damage past a tenth of a layer each second, so no build melts them in seconds.",
+      "The dash cooldown bottoms out at 0.88 s (was 0.6 s). More dash cards give held dashes, not faster ones.",
+      "Meltdown Core flashes and turns a foe amber when it exposes it.",
+    ],
+  },
+  {
+    id: 8, date: "22 NOV", title: "Item tuning",
+    lines: [
       "Meltdown Core: +60/75/90% damage by level (was 60/120/156%).",
       "Beefcake Gland's bubble regrows in 7/5.5/4.5 seconds (was 7/5/3.5).",
       "Fountain Fangs at level 3 heals at most once every 4 seconds (was 3).",

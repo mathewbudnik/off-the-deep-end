@@ -48,7 +48,7 @@ test("Bubble Bladder is rare and offered: 2/3/3 dashes held, -50% cooldown only 
   assert.deepEqual([1, 2, 3].map((l) => dashCharges(new Map([["bubble-bladder", l]]))), [2, 3, 3]);
   near(cdWith([["bubble-bladder", 1]]), BASE);
   near(cdWith([["bubble-bladder", 2]]), BASE);
-  near(cdWith([["bubble-bladder", 3]]), BASE * 0.5, "L3");
+  near(cdWith([["bubble-bladder", 3]]), Math.max(DASH_CD_FLOOR, BASE * 0.5), "L3"); // at the dash floor since 2026-11-22
   assert.equal(cardLine("bubble-bladder", 0), "Hold 2 dashes");
   assert.equal(cardLine("bubble-bladder", 1), "Lv1→Lv2: Hold 2→3 dashes");
   assert.equal(cardLine("bubble-bladder", 2), "Lv2→Lv3: Hold 3 dashes, -0→50% dash cooldown");

@@ -107,13 +107,13 @@ export const BOSS_ENRAGE_MAX = 4; // a stalled boss speeds up by finalEscalation
 export const ENRAGE_OUTRUN = 1.5;
 // Deep endless hits harder (Mathew 2026-11-20 removed the hunt: "find a better way to balance the end game"). Endless enemy damage already
 // doubled every 45 s, but a grunt's touch always cost 1 heart, so the doubling never reached the hearts. From DEEP_HITS.from s of endless
-// every hit that lands costs 1 more heart, and 1 more each DEEP_HITS.every s after: 2 at 8:00, 3 at 12:00, 4 at 16:00. Blocks, bubbles,
+// every hit that lands costs 1 more heart, and 1 more each DEEP_HITS.every s after: 2 at 8:00, 3 at 11:00, 4 at 14:00. Blocks, bubbles,
 // dodges and i-frames still stop the whole hit, so it's a steady climb you can play around, with no timer or cliff. After the Binding of
 // Isaac's later floors (full-heart hits) and Risk of Rain 2's difficulty clock. Provisional: with it every god-build day ends by about
 // 1300 s of endless (the gate is 1800); without it day 6 ran to 2345 s. 8:00 / 4:00 (was 12:00 / 6:00; 2026-11-22 board audit,
 // docs/2026-11-22-endless-outlier-audit.md): the top board runs kited unkillable grunts from about depth 44 to 61, and the bot's normal
 // endless runs mostly end before 8:00, so the earlier clock only reaches the outliers.
-export const DEEP_HITS = Object.freeze({ from: 480, every: 240 });
+export const DEEP_HITS = Object.freeze({ from: 480, every: 180 }); // every 3:00 (was 4:00, Mathew 2026-11-22: depth 30+ should be extremely hard)
 export const deepHitExtra = (world) => (world.endless ? Math.max(0, Math.floor((world.endlessT - DEEP_HITS.from) / DEEP_HITS.every) + 1) : 0);
 export const FLINCH_SECONDS = 0.08, KNOCKBACK = 10;
 const HELPER_ORBIT = 40, FLEE_MARGIN = 12;
