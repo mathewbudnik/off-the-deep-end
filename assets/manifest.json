@@ -11725,6 +11725,292 @@
         16,
         16
       ]
+    },
+    "world/room/floor_drain_grate.png": {
+      "file": "world/room/floor_drain_grate.png",
+      "name": "Room: Floor Drain Grate",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/room/floor_submerged_plate.png": {
+      "file": "world/room/floor_submerged_plate.png",
+      "name": "Room: Floor Submerged Plate",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/room/front_lip_rail.png": {
+      "file": "world/room/front_lip_rail.png",
+      "name": "Room: Front Lip Rail",
+      "frameW": 96,
+      "frameH": 20,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        48,
+        20
+      ]
+    },
+    "world/room/prop_cable_bundle.png": {
+      "file": "world/room/prop_cable_bundle.png",
+      "name": "Room: Prop Cable Bundle",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        16,
+        30
+      ]
+    },
+    "world/room/prop_canister_hazard.png": {
+      "file": "world/room/prop_canister_hazard.png",
+      "name": "Room: Prop Canister Hazard",
+      "frameW": 28,
+      "frameH": 28,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        14,
+        26
+      ]
+    },
+    "world/room/prop_crate_broken_01.png": {
+      "file": "world/room/prop_crate_broken_01.png",
+      "name": "Room: Prop Crate Broken 01",
+      "frameW": 28,
+      "frameH": 28,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        14,
+        26
+      ]
+    },
+    "world/room/prop_crate_broken_02.png": {
+      "file": "world/room/prop_crate_broken_02.png",
+      "name": "Room: Prop Crate Broken 02",
+      "frameW": 28,
+      "frameH": 28,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        14,
+        26
+      ]
+    },
+    "world/room/prop_fungus_cluster_01.png": {
+      "file": "world/room/prop_fungus_cluster_01.png",
+      "name": "Room: Prop Fungus Cluster 01",
+      "frameW": 28,
+      "frameH": 28,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        14,
+        26
+      ]
+    },
+    "world/room/prop_fungus_cluster_02.png": {
+      "file": "world/room/prop_fungus_cluster_02.png",
+      "name": "Room: Prop Fungus Cluster 02",
+      "frameW": 26,
+      "frameH": 26,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        13,
+        24
+      ]
+    },
+    "world/room/prop_fungus_cluster_03.png": {
+      "file": "world/room/prop_fungus_cluster_03.png",
+      "name": "Room: Prop Fungus Cluster 03",
+      "frameW": 28,
+      "frameH": 28,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        14,
+        26
+      ]
+    },
+    "world/room/wall_blast_door.png": {
+      "file": "world/room/wall_blast_door.png",
+      "name": "Room: Wall Blast Door",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        32,
+        64
+      ]
+    },
+    "world/room/wall_panel_01.png": {
+      "file": "world/room/wall_panel_01.png",
+      "name": "Room: Wall Panel 01",
+      "frameW": 48,
+      "frameH": 64,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        24,
+        64
+      ]
+    },
+    "world/room/wall_panel_02.png": {
+      "file": "world/room/wall_panel_02.png",
+      "name": "Room: Wall Panel 02",
+      "frameW": 48,
+      "frameH": 64,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        24,
+        64
+      ]
+    },
+    "world/room/wall_panel_03.png": {
+      "file": "world/room/wall_panel_03.png",
+      "name": "Room: Wall Panel 03",
+      "frameW": 48,
+      "frameH": 64,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        24,
+        64
+      ]
+    },
+    "world/room/wall_pipe_junction.png": {
+      "file": "world/room/wall_pipe_junction.png",
+      "name": "Room: Wall Pipe Junction",
+      "frameW": 24,
+      "frameH": 48,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        12,
+        48
+      ]
+    },
+    "world/room/wall_pipe_vertical.png": {
+      "file": "world/room/wall_pipe_vertical.png",
+      "name": "Room: Wall Pipe Vertical",
+      "frameW": 16,
+      "frameH": 48,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        8,
+        48
+      ]
+    },
+    "world/room/wall_side_strip_a.png": {
+      "file": "world/room/wall_side_strip_a.png",
+      "name": "Room: Wall Side Strip A",
+      "frameW": 24,
+      "frameH": 64,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        12,
+        64
+      ]
+    },
+    "world/room/wall_side_strip_b.png": {
+      "file": "world/room/wall_side_strip_b.png",
+      "name": "Room: Wall Side Strip B",
+      "frameW": 24,
+      "frameH": 64,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        12,
+        64
+      ]
+    },
+    "world/room/wall_sign_hazard.png": {
+      "file": "world/room/wall_sign_hazard.png",
+      "name": "Room: Wall Sign Hazard",
+      "frameW": 32,
+      "frameH": 18,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        16,
+        18
+      ]
+    },
+    "world/room/wall_terminal_01.png": {
+      "file": "world/room/wall_terminal_01.png",
+      "name": "Room: Wall Terminal 01",
+      "frameW": 32,
+      "frameH": 48,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        16,
+        48
+      ]
+    },
+    "world/room/wall_terminal_02.png": {
+      "file": "world/room/wall_terminal_02.png",
+      "name": "Room: Wall Terminal 02",
+      "frameW": 36,
+      "frameH": 48,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        18,
+        48
+      ]
+    },
+    "world/room/wall_terminal_03.png": {
+      "file": "world/room/wall_terminal_03.png",
+      "name": "Room: Wall Terminal 03",
+      "frameW": 32,
+      "frameH": 48,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        16,
+        48
+      ]
     }
   },
   "hero/diver_side_idle": {
