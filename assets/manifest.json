@@ -10236,16 +10236,16 @@
     },
     "vfx/meat_frenzy.png": {
       "file": "vfx/meat_frenzy.png",
-      "name": "Immortal Meat Pact Fight For Your Life Aura",
-      "frameW": 104,
-      "frameH": 104,
-      "frames": 12,
-      "anchor": [
-        52,
-        52
-      ],
+      "name": "VFX: Immortal Meat Pact Fight For Your Life Frenzy Heartbeat",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 6,
       "fps": 12,
-      "loop": true
+      "loop": true,
+      "anchor": [
+        24,
+        24
+      ]
     },
     "vfx/plant_charge.png": {
       "file": "vfx/plant_charge.png",
@@ -12010,6 +12010,45 @@
       "anchor": [
         16,
         48
+      ]
+    },
+    "boss/dread_maw_gnash.png": {
+      "file": "boss/dread_maw_gnash.png",
+      "name": "Boss: Dread Maw Snapping Jaw Attack",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 5,
+      "fps": 12,
+      "loop": false,
+      "anchor": [
+        24,
+        24
+      ]
+    },
+    "fx/drone_tether.png": {
+      "file": "fx/drone_tether.png",
+      "name": "FX: Healer Drone Restorative Energy Tether",
+      "frameW": 32,
+      "frameH": 16,
+      "frames": 4,
+      "fps": 12,
+      "loop": true,
+      "anchor": [
+        0,
+        8
+      ]
+    },
+    "fx/gunbot_hatch.png": {
+      "file": "fx/gunbot_hatch.png",
+      "name": "FX: Gunbot Brood Pod Hatch Burst",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 5,
+      "fps": 14,
+      "loop": false,
+      "anchor": [
+        16,
+        16
       ]
     }
   },

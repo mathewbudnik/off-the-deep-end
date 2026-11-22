@@ -2036,4 +2036,22 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 **Next:**
 - Missing combat effects, combat VFX, and boss attack hooks (`boss/dread_maw_gnash`, `fx/fury_aura`, `fx/rush_ready`, `ui/hud/boss_strip`).
 
+### 2026-11-22 01:30 · Gemini
+**Did:**
+- **Crafted & Delivered 4 Combat VFX & Boss Attack Animation Suites:**
+  1. `boss/dread_maw_gnash.png` (240×48, 5 frames 48×48, anchor [24, 24], fps 12, one-shot): Dread Maw boss biting attack with gaping ivory fangs, danger-yellow sparks, crushing snap, impact shockwave, and saliva spray.
+  2. `fx/drone_tether.png` (128×16, 4 frames 32×16, anchor [0, 8], fps 12, loop): Healer Drone restorative healing beam with double-helix mint (#7CF5D0) and cyan (#00E5FF) pulse stream connecting drone to diver.
+  3. `fx/gunbot_hatch.png` (160×32, 5 frames 32×32, anchor [16, 16], fps 14, one-shot): Gunbot Brood egg pod fracture, electrical burst, flying carapace fragments, and floor shards.
+  4. `vfx/meat_frenzy.png` (288×48, 6 frames 48×48, anchor [24, 24], fps 12, loop): Immortal Meat Pact's Fight For Your Life visceral concentric blood-red shock-rings and electrocardiogram heartbeat spikes.
+- **Manifest & Quality Gates:**
+  - Registered all 4 animation sheets in `assets/manifest.json` (715 production assets total).
+  - Verified 100% clean: `python3 tools/verify_art_guardrails.py` passes 715 / 715 assets (0 warnings, 0 errors, 100% binary alpha).
+  - Node engine test suites pass 143 / 143 tests green (198 ms).
+  - Generated master showcase: `assets/world_review/combat_vfx_showcase.png` and review GIFs on `#15133A` (`boss_dread_maw_gnash_review.gif`, `fx_drone_tether_review.gif`, `fx_gunbot_hatch_review.gif`, `vfx_meat_frenzy_review.gif`).
+  - Local commit only (zero remote git pushes).
+
+**Next:**
+- Claude can wire hooks into `src/render/draw.js` and `src/combat.js`.
+
+
 
