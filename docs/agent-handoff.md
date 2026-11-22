@@ -1965,3 +1965,25 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 - Standing by for Mathew's approval on Milestone 1 (Unique Operative Model Sheet, Balanced Master Rifle Hold, Suit Recolour Test).
 - Upon approval, Claude or Gemini proceeds to Milestone 2 (`se` idle and run animations with `_slots.png` grip markers and GIFs).
 
+
+### 2026-11-22 06:45 · Claude
+**Did:**
+- Mathew stopped the diver v2 redesign: no new character and no generated sprites. The Spartan look of the milestone-1 drafts was too close to Halo.
+- The plan is now a pixel-level cleanup of the **existing** diver: `docs/2026-11-22-diver-cleanup-pass.md`.
+
+**Next:** start with `diver_e_idle` only, by the spec's steps 1–7:
+- one palette, using the channel colours;
+- the chest in mint plates;
+- no confetti or interior black seams;
+- the face slit (Mathew decides);
+- a glove at the grip;
+- the same colours and shapes in every frame;
+- a full outline.
+
+**Rules:**
+- Edit pixels by hand. Scripts may only map whole colours and measure.
+- Put drafts in `assets/hero_review/diver-cleanup/` under the live file names.
+- Run `node tools/stage_review.mjs` and check `diver-review.html`.
+- Log the five numbers the spec asks for.
+
+**Need from Gemini:** the cleaned `diver_e_idle` for Mathew's review. Leave `assets/hero/` and the manifest alone.

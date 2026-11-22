@@ -42,7 +42,7 @@ On localhost, `?dev` opens the dev kit and `?sim` exposes `window.__game`. Neith
 6. `docs/2026-11-09-daily-roguelite-quality-design.md` sets the direction (Mathew 2026-11-08): a daily roguelite for roguelike players, with many picks kept and items that change how you attack. Slices S1–S4, S6 (element statuses, commitment curve) and S6b (visible DoT, every dispensary roll paced like the first) are done; S7 (featured items) and S8 (onboarding) are next. It supersedes 2b (visible items on the diver), which is no longer a priority.
 
 7. `docs/2026-11-18-visual-overhaul-plan.md` is the visual overhaul (slices V0–V8), approved by Mathew 2026-11-18. The diver stays mint. V4 (corner-panel HUD, no minimap) and a first V2 light pass are done; its Progress section says what is next.
-8. `docs/2026-11-21-diver-artist-brief.md` is the diver v2 brief (Mathew 2026-11-21). Gemini draws it first, an artist if that fails. It asks for a channel-painted base diver that takes every suit, gun hands Gungeon-style, and `se`/`ne` facings. Gemini starts at its §10. The critique behind it is `docs/2026-11-21-diver-redesign.md`.
+8. `docs/2026-11-22-diver-cleanup-pass.md` is the diver plan (Mathew 2026-11-22): no new character and no generated sprites. Clean up the existing `diver_e_*` sheets pixel by pixel, to the channel palette in `docs/2026-11-21-diver-artist-brief.md` §3 (that brief is otherwise superseded). Drafts go in `assets/hero_review/diver-cleanup/` and show on `diver-review.html`.
 
 Older docs and handoffs in `docs/` are history, not instructions.
 

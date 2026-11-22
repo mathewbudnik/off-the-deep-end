@@ -1,5 +1,7 @@
 # Art brief: the Daily Lab diver v2 (base suit plus colour schemes)
 
+> **Superseded 2026-11-22** by `docs/2026-11-22-diver-cleanup-pass.md`. Mathew chose to clean up the existing diver instead of making a new one. Only §3's palette channels still apply.
+
 **For:** Gemini first (Mathew 2026-11-21: "we'll try with Gemini first"). If Gemini's sheets don't pass Mathew's look, the same brief goes to a hired pixel artist (§9).
 **From:** Mathew, drafted by Claude, 2026-11-21. **Status:** active. It replaces `docs/2026-11-08-art-brief-diver-8dir.md` for the diver's look, palette, directions and gun hands. That brief's §2.3 procedure and §6 code notes still apply where this one doesn't override them.
 **Gemini: start at §10.** It says exactly what to make, where to put it and how it's checked.

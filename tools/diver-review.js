@@ -5,7 +5,8 @@ import { SUITS, MINT, recolourPixels } from "../src/suits.js";
 import { WEAPONS } from "../src/shots.js";
 import { GUN_GROW } from "../src/render/hero.js";
 
-const DROP = "assets/hero_review/diver-v2/";
+// The cleanup pass (docs/2026-11-22-diver-cleanup-pass.md) by default; ?drop=diver-v2 shows the shelved v2 redesign drafts.
+const DROP = `assets/hero_review/${new URLSearchParams(location.search).get("drop") === "diver-v2" ? "diver-v2" : "diver-cleanup"}/`;
 const LIVE = ["idle", "run", "dash", "hit"].map((a) => `hero/diver_e_${a}`);
 // Frame timings from the brief (§5), by animation name; a still image or an unknown name plays at 8 fps.
 const TIMING = { idle: [160], run: [70, 90, 70, 60, 70, 90, 70, 60], dash: [50, 40, 40, 90], hit: [60, 80, 110], death: [100] };
@@ -120,7 +121,7 @@ async function entries() {
     const frames = img.height === ART && img.width % ART === 0 ? img.width / ART : 1;
     const still = frames > 1 && !Object.keys(TIMING).some((a) => file.includes(a)); // model sheet, suit test: poses side by side
     const slots = files.includes(file.replace(".png", "_slots.png")) ? await load(DROP + file.replace(".png", "_slots.png")) : null;
-    out.push({ title: `NEW · ${file}`, key: DROP + file, img, frames, still, rifle: rifleImg, hands, away: /_(n|ne)_/.test(file),
+    out.push({ title: `${DROP.includes("cleanup") ? "CLEANED" : "NEW"} · ${file}`, key: DROP + file, img, frames, still, rifle: rifleImg, hands, away: /_(n|ne)_/.test(file),
       grip: slots ? gripsOf(slots, frames) : null, timing: timingFor(file, frames),
       note: `${img.width}×${img.height}, ${still ? `${frames} poses` : `${frames} frame${frames > 1 ? "s" : ""}`}${slots ? ", rifle on its grip marker" : frames > 1 && !still ? ", no _slots.png: no rifle" : ""}` });
   }

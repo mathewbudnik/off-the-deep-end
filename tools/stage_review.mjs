@@ -9,10 +9,10 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const DROP = path.join(ROOT, "assets/hero_review/diver-v2");
+const DROPS = ["diver-cleanup", "diver-v2"].map((d) => path.join(ROOT, "assets/hero_review", d)); // cleanup pass first; v2 drafts are shelved
 const OUT = path.join(ROOT, ".pages-dist");
 
-export function writeIndex(dir = DROP) {
+export function writeIndex(dir = DROPS[0]) {
   mkdirSync(dir, { recursive: true });
   const files = readdirSync(dir).filter((f) => /\.(png|gif)$/i.test(f)).sort();
   const newest = Math.max(0, ...files.map((f) => statSync(path.join(dir, f)).mtimeMs));
@@ -22,13 +22,15 @@ export function writeIndex(dir = DROP) {
 }
 
 if (import.meta.main ?? process.argv[1] === import.meta.filename) {
-  const index = writeIndex();
-  console.log(`indexed ${index.files.length} files in assets/hero_review/diver-v2 (newest ${index.updated ?? "none"})`);
+  for (const dir of DROPS) {
+    const index = writeIndex(dir);
+    console.log(`indexed ${index.files.length} files in ${path.relative(ROOT, dir)} (newest ${index.updated ?? "none"})`);
+  }
   execFileSync(process.execPath, [path.join(ROOT, "tools/stage_pages.mjs")], { stdio: "inherit" });
   cpSync(path.join(ROOT, "diver-review.html"), path.join(OUT, "diver-review.html"));
   mkdirSync(path.join(OUT, "tools"), { recursive: true });
   cpSync(path.join(ROOT, "tools/diver-review.js"), path.join(OUT, "tools/diver-review.js"));
-  if (!existsSync(path.join(OUT, "assets/hero_review/diver-v2/index.json"))) throw new Error("staging missed the drop folder");
+  if (!existsSync(path.join(OUT, "assets/hero_review/diver-cleanup/index.json"))) throw new Error("staging missed the drop folder");
   if (process.argv.includes("--deploy")) {
     execFileSync("npx", ["--yes", "wrangler", "pages", "deploy", OUT, "--project-name", "daily-lab", "--branch", "review", "--commit-dirty=true"], { stdio: "inherit", cwd: ROOT });
     console.log("review page: https://review.daily-lab.pages.dev/diver-review.html");
