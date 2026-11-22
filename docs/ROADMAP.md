@@ -1,6 +1,8 @@
 # Daily Lab roadmap: from a good run to a complete roguelike
 
 **Status:** set by Mathew 2026-11-09. Every design call below is provisional until he playtests it.
+**Until launch, `docs/2026-11-22-launch-plan.md` sets the order (Mathew 2026-11-22: feature freeze).** No new mechanics; work the launch blockers L1–L7. The phases below describe the game after launch. The section doors (3.1) are parked (`src/doors.js` `DOORS_ON = false`), and so are rifts (`docs/2026-11-22-rifts-design.md`, draft).
+
 **Read this first.** Every agent (Claude, Gemini, Codex) checks its work against this page. A slice that isn't on this page needs a reason.
 
 ## 1. What we're building
@@ -218,7 +220,7 @@ Today the only choice is the 3-card reel. Roguelike players expect a risk-or-rew
 
 **3.1 Section doors.** After each reel, choose one of two seeded next floors, each showing its hazard and its reward: "Flooded: faster foes, one extra pod" or "Vents: breach spawns, a rarer reel" (Hades doors, the Slay the Spire map). Both doors are the same for everyone that day, so the daily stays fair and the route becomes something to compare on the board.
 
-**3.1 built (2026-11-16), provisional, waiting on a phone playtest** (`docs/2026-11-16-section-doors-design.md`):
+**3.1 parked (2026-11-22, Mathew: "the screen that's redundant"):** the game skips the doors (`DOORS_ON = false`); code and pure tests kept, game tests skipped. Their power is given back without the screen: reels 2-4 are one rarity up (`daily.js` `REELS_UP`; 540 synergy runs: doors on 31.5% clears / 171.75 s median clear, doors off 22.0% / 169.35 s under the 170 s floor, with the tune 22.4% / 171.35 s). Was: **3.1 built (2026-11-16), provisional** (`docs/2026-11-16-section-doors-design.md`):
 - After reels 1-4, two seeded doors lead to the next depth: FLOODED (foes +20% speed, +1 pod), VENTS (a breach every 3.5 s on top of the stream, the next reel one rarity up) or QUIET (neither). The pair is the same for everyone that day; the boss floor has no doors.
 - `src/doors.js`, the `"door"` game state and `game.takeDoor(i)` (a logged action), the door screen `src/ui/doors.js`, the door named on the floor card, `result.doors`. Tests: `tests/doors.test.js`.
 - Bots take door 0 (a seeded random door) unless a strategy has a `door` policy. SIM_VERSION restamped; the board Worker needs a redeploy with it.

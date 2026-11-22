@@ -53,12 +53,17 @@ export function buildDraft(key, roll = 0, skip = []) {
 
 // Reel i draws its rarity from weightsFor(i), so later reels run rarer. Every day gets at least one
 // prismatic-or-better reel (else the last reel becomes prismatic) and at most one mythic (later ones become prismatic).
+// Reels 2-4 one rarity up (never past prismatic; a mythic stays): the power the section doors gave (VENTS' rarer reel, FLOODED's pod), given
+// back without the door screen when the doors were parked (Mathew 2026-11-22). Measured on the balance test's 540 synergy runs: doors on
+// 31.5% clears, median clear 171.75 s; doors off 22.0%, 169.35 s (under the 170 s floor); reels 2-4 up 22.4%, 171.35 s. Provisional.
+export const REELS_UP = [1, 2, 3];
 export function reelTiers(key) {
   const rng = rngFor(key, "reelTiers");
   const out = Array.from({ length: SHOP_COUNT }, (_, i) => pickType(rng, weightsFor(i)));
   if (!out.some((t) => t === "prismatic" || t === "mythic")) out[SHOP_COUNT - 1] = "prismatic";
   let mythics = 0;
   for (let i = 0; i < out.length; i++) if (out[i] === "mythic" && mythics++) out[i] = "prismatic";
+  for (const i of REELS_UP) out[i] = raisedTier(out[i]);
   return out;
 }
 

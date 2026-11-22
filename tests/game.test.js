@@ -112,9 +112,7 @@ test("tier clear goes to reel; takeReel(id) starts the next tier and logs the pi
   assert.ok(g.reelOffers.length >= 1 && g.reelOffers.length <= 3);
   const offered = [...g.reelOffers], first = offered[0];
   g.takeReel(first);
-  assert.equal(g.state, "door", "reel 1 leads to the section doors");
-  assert.equal(g.world.tier, 1);
-  g.takeDoor(0);
+  if (g.state === "door") g.takeDoor(0); // the doors are parked (doors.js DOORS_ON)
   assert.equal(g.state, "fight");
   assert.equal(g.world.tier, 2);
   assert.equal(g.owned.get(first), 1);
@@ -466,10 +464,7 @@ test("reel rerolls: REROLLS per run, each one redraws in tier, none left means n
   assert.equal(g.reroll(), false);
   assert.deepEqual(g.reelOffers, shown);
   g.takeReel(g.reelOffers[0]);
-  assert.equal(g.state, "door");
-  assert.equal(g.reroll(), false, "no reroll at the doors");
-  g.takeDoor(0);
-  assert.equal(g.state, "fight");
+  assert.equal(g.state, "fight"); // the doors are parked (doors.js DOORS_ON)
   assert.equal(g.reroll(), false, "no reroll outside a reel");
 });
 

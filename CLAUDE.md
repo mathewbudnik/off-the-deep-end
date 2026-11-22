@@ -32,7 +32,9 @@ On localhost, `?dev` opens the dev kit and `?sim` exposes `window.__game`. Neith
 
 ## Design docs (current)
 
-**Start with `docs/ROADMAP.md`.** It is the overall plan (Mathew, 2026-11-09): what the finished game is, the principles every slice must pass, and the phases in order (stabilise, lab career, Archive and Bestiary, run decisions, breadth, mastery, ship basics). Find your slice there before you build, and update it when the slice lands. The docs below are the detailed designs for slices already under way.
+**Until launch, start with `docs/2026-11-22-launch-plan.md`** (Mathew 2026-11-22: feature freeze; no new mechanics; work the launch blockers in order). Then `docs/ROADMAP.md`.
+
+**`docs/ROADMAP.md`** It is the overall plan (Mathew, 2026-11-09): what the finished game is, the principles every slice must pass, and the phases in order (stabilise, lab career, Archive and Bestiary, run decisions, breadth, mastery, ship basics). Find your slice there before you build, and update it when the slice lands. The docs below are the detailed designs for slices already under way.
 
 1. `docs/2026-11-01-item-pipeline-design.md` is the active design. It holds the build slices; slices 1, 1b (orientation tank) and 2 are done, 2b (visible items) is next.
 2. `docs/2026-10-27-composable-items-augments-design.md` still governs composition, proc limits, presentation and test gates. Item sections are superseded by (1).

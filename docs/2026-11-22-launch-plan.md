@@ -1,0 +1,118 @@
+# Launch plan: from playtest build to a public daily game
+
+**Decision (Mathew, 2026-11-22):** stop the scope creep and ship. Until launch:
+- no new mechanics;
+- work only on what blocks a public launch, in the order below;
+- everything else waits for a post-launch update.
+
+**Supersedes:** the order of `docs/ROADMAP.md` until launch. The roadmap's phases still describe the game after launch.
+
+## Feature freeze: what's in, what's parked
+
+**In the launch game:**
+- the daily run: 6 floors, events, the layered boss, endless;
+- items, reels, pods, contaminated doses;
+- the depth-3 trades on the dispenser (3.3);
+- the score and the board;
+- practice, the orientation run, the autopsy, the share card;
+- the career so far, the Archive as it is.
+
+**Parked, out of the game, code kept:**
+
+| What | Why | Where it sleeps |
+| --- | --- | --- |
+| Section doors (3.1) | the door screen was one screen too many between floors | `src/doors.js` `DOORS_ON = false`; their game tests are skipped as parked |
+| Rifts | a new system; post-launch | `docs/2026-11-22-rifts-design.md` (draft) |
+| SCRAP (3.3) | the machine can't show it | design doc §"SCRAP is out" |
+| Phases 4 and 5 (biomes, more enemies and items, Hazard levels, the weekly Breach) | content for after launch | ROADMAP |
+
+**The freeze rule:** if a playtest says something is unfun, the fix is to tune it or park it, never to add a system.
+
+## Launch blockers, in order
+
+Each blocker has a "done when". Owner: **M** = Mathew, **C** = a code agent, **G** = Gemini (art from a brief).
+
+### L1. Settle the open slices (M plays, C tunes)
+
+Six slices are "built, waiting on a phone playtest":
+- Phase 0: 0.3 and 0.5;
+- doses (3.2);
+- the 3.3 trades;
+- the floor-end visit;
+- the item tuning pass.
+
+Play each on the phone. Keep, tune or park it.
+
+**Done when:** no slice in ROADMAP says "waiting on a phone playtest", and each one is either kept (the roadmap says so) or parked (in the table above).
+
+### L2. A release pipeline you can trust (C)
+
+- **The problem:** a sim change goes live only from GitHub's scheduled runs at 04:00, 05:00 and 06:00 UTC. On 2026-11-22 none of them fired, so the new build missed its rollover. With players, a missed rollover is a stale day at best.
+- **The fix:** a manual "promote at rollover now" input on the workflow, allowed only inside the ET window. A check after the window that pages Mathew (a GitHub issue or an email) if live's sim isn't main's. And one command that does what a rollover does (tag, Worker deploy, Pages upload), so a rollover can be done by hand.
+- **The nightly verifier** (`verify-board.yml`) must also report failures somewhere Mathew sees them.
+
+**Done when:** a sim change reaches live at the next rollover without anyone watching, and a missed rollover tells Mathew within the hour.
+
+### L3. The public build's switches (C)
+
+- `PLAYTEST = true` in `src/main.js` puts the dev kit and "Reset run" on the public link. Set it to false, and keep both behind `?dev` on localhost only.
+- Check every "playtest" or "dev" path for a way to replay the daily, skip floors or reach god mode on the public site.
+- The board must take only runs that played under the public switches.
+
+**Done when:** a test fails if the public build can reset an attempt or load the dev kit, and the live site shows neither.
+
+### L4. The face of the game (G draws, M approves, C wires)
+
+- **The diver cleanup pass** (`docs/2026-11-22-diver-cleanup-pass.md`): `diver_e_idle`, run, hit and dash, then `diver_s_idle`. Every screenshot and trailer shows this character.
+- **Placeholders a player can see:** code-drawn item icons (two-letter codes), the chain gauge and other "code-drawn until art lands" pieces (Phase 3b's art list). Make a list with `tools/review.html`, then draw each one or cut it from the screen.
+- **The store and share images:** the app icon, the link preview image, 3 to 5 phone screenshots, a 15-second clip from the game's own clip maker.
+
+**Done when:** no screen in a normal run shows a placeholder, the diver sheets are approved and live, and the share images exist at their final sizes.
+
+### L5. Strangers can play it (M runs it, C fixes)
+
+- **A cold-player test:** 5 to 10 people who have never seen the game. Each plays the orientation run and one daily on their own phone, with nobody explaining. Write down where each stalls or quits.
+- **Fix what they hit first:** most likely onboarding (S8), floors 1–2 difficulty (the mercy idea in 0.3) and reading the dispenser.
+- **Phone basics:**
+  - a steady frame rate in a floor-5 surge on a mid-range phone (`src/render/perf.js`);
+  - works at 360 px wide;
+  - text size;
+  - the reduce-effects and shake switches.
+
+**Done when:** at least 7 of 10 cold players finish the orientation run and one daily unaided, and the frame-rate test passes on a mid-range phone.
+
+### L6. A product, not a link (M decides, C builds)
+
+- **A domain.** Then the link preview image (`index.html` waits for the final domain), the Worker's address and the Pages address.
+- **Privacy policy and terms**, linked from Settings and the intake form. They cover accounts (a username and a device secret), the board (public names and runs), counts (per-day device counts, no personal data) and replays.
+- **Contact:** an address for name complaints and takedowns; the blocklist is in `server/src/blocklist.js`.
+- **Keeping your name:** an account lives on one device's secret today (`server/src/accounts.js`), so a lost or reset phone loses the name. The minimum for launch is a recovery code shown once and kept by the player. Cloud save comes later.
+- **Install and offline:** the home-screen install works (`app.webmanifest`). Offline play needs a service worker (Phase 6); for launch, at least say clearly when the board can't be reached.
+- **Numbers to judge marketing:** the counts already record shares, opens from a link, dives and next-day returns (`src/counts.js`). Add "finished orientation" and "reached depth 3" so the funnel reads end to end, plus a private page to read them.
+- **Costs:** check the Worker, D1 and replay storage costs at 1,000 daily players. The "top 3 replays only" plan in Phase 6 is the lever if needed.
+
+**Done when:**
+- the game is on its own domain with a working link preview;
+- privacy and terms are live;
+- a player can recover their name on a new phone;
+- the funnel page shows a day's numbers;
+- the cost at 1,000 players a day is written down.
+
+### L7. Soft launch, then launch (M)
+
+- **Soft launch:** a small group (friends, one roguelike community) for 7 days. Watch the day-2 and day-7 return, crashes and board disputes.
+- **Fix only what the week shows.**
+- **Then market:** the store and share images from L4, a post with the clip, the daily link.
+
+**Done when:** a week of soft launch with no missed rollover, no unverifiable board run and no blocker bug.
+
+## After launch (the first updates, in roadmap order)
+
+Unpark in small updates, one at a time, each with its own patch note (`src/patch-notes.js`):
+1. the doors or the rifts (one of them, decided by playtest);
+2. career depth and skins;
+3. the Bestiary;
+4. Hazard levels;
+5. biomes.
+
+A daily game benefits from a steady drip of these.

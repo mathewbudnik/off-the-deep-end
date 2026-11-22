@@ -17,7 +17,7 @@ import { ALL_BOSS_LAYERS, bossForDay } from "./bosses.js";
 import { weaponForDay } from "./shots.js";
 import { FINAL_TIER } from "./waves.js";
 import { reelOffers, rewardOffers, reelGain } from "./offers.js";
-import { DOORS, doorsFor, raisedTier } from "./doors.js";
+import { DOORS, DOORS_ON, doorsFor, raisedTier } from "./doors.js";
 import { DOSE_LEVEL, doseFor } from "./doses.js";
 import { canBleed, canPatch } from "./locker.js";
 import { breakdown } from "./score.js";
@@ -165,7 +165,7 @@ export function createGame(key, storage, { rngSeed, firstMeet: meet, rule } = {}
       refreshStats(w);
     }
     game.reelOffers = []; game.reelDose = null;
-    const doors = doorsFor(game.day, game.world.tier + 1);
+    const doors = DOORS_ON && doorsFor(game.day, game.world.tier + 1); // parked: doors.js DOORS_ON
     if (doors) { game.doors = doors; game.state = "door"; return; }
     startTier(game.world, game.world.tier + 1);
     game.state = "fight";

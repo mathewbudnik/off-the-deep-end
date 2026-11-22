@@ -1,7 +1,8 @@
 // Section doors (ROADMAP 3.1, docs/2026-11-16-section-doors-design.md): two seeded doors into floors 2-5, each a hazard and a reward.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DOORS, DOOR_KINDS, DOOR_FLOORS, doorsFor, doorLines, raisedTier } from "../src/doors.js";
+import { DOORS, DOORS_ON, DOOR_KINDS, DOOR_FLOORS, doorsFor, doorLines, raisedTier } from "../src/doors.js";
+const parked = DOORS_ON ? {} : { skip: "doors parked (doors.js DOORS_ON, 2026-11-22)" };
 import { buildDay } from "../src/daily.js";
 import { createGame } from "../src/game.js";
 import { createStorage } from "../src/storage.js";
@@ -106,7 +107,7 @@ function toDoors(n, pick = 0) {
   throw new Error("never reached the doors");
 }
 
-test("the game: reels 1-4 open the doors, takeDoor starts the floor through the one taken; reel 5 goes straight to the boss", () => {
+test("the game: reels 1-4 open the doors, takeDoor starts the floor through the one taken; reel 5 goes straight to the boss", parked, () => {
   const g = toDoors(1);
   assert.deepEqual(g.doors, doorsFor(g.day, 2));
   assert.equal(g.world.tier, 1);
@@ -132,7 +133,7 @@ test("the game: reels 1-4 open the doors, takeDoor starts the floor through the 
   assert.equal(five.route.length, 4);
 });
 
-test("taking VENTS raises the next reel one rarity for this game only", () => {
+test("taking VENTS raises the next reel one rarity for this game only", parked, () => {
   for (const key of days) {
     const day = buildDay(key);
     const f = DOOR_FLOORS.find((x) => doorsFor(day, x).includes("vents"));
@@ -154,7 +155,7 @@ test("taking VENTS raises the next reel one rarity for this game only", () => {
   assert.fail("no day in range offers VENTS");
 });
 
-test("takeDoor is logged; a replay takes the same doors to the same result, which names them", () => {
+test("takeDoor is logged; a replay takes the same doors to the same result, which names them", parked, () => {
   const game = createGame(KEY, createStorage(), { rngSeed: 11 });
   const rec = recordGame(game, { simVersion: "test", rngSeed: 11 });
   game.dive(); game.release(game.day.draft[0]);
@@ -182,7 +183,7 @@ test("the sim reads doors only through the day and the world; rngFor is its only
   assert.match(src, /rngFor\(day\.seedKey \?\? day\.key, "doors" \+ floor\)/);
 });
 
-test("the door screen and the watch card show both doors with their real lines; the floor card names a risky door", async () => {
+test("the door screen and the watch card show both doors with their real lines; the floor card names a risky door", parked, async () => {
   const { doorsModel } = await import("../src/ui/doors.js");
   const { pickCard } = await import("../src/ui/watch.js");
   const { cueText } = await import("../src/render/draw.js");

@@ -7,6 +7,10 @@
 import { rngFor, shuffle } from "./rng.js";
 import { FINAL_TIER } from "./waves.js";
 
+// Parked (Mathew 2026-11-22): the door screen was one screen too many between floors, so the game skips it. The doors stay defined and
+// tested; game.js offers them only while this is true.
+export const DOORS_ON = false;
+
 export const DOORS = Object.freeze({
   flooded: Object.freeze({ name: "FLOODED", speed: 1.2, pods: 1 }),
   vents: Object.freeze({ name: "VENTS", grateEvery: 3.5, grateFree: true, reelUp: 1 }),
