@@ -29,3 +29,9 @@ test("a pod opened mid-fight in endless is not a visit", () => {
   assert.deepEqual(visitRolls({ state: "pick", resumeState: "endless", world: { banked: [] } }), { left: 0, reel: false });
   assert.equal(createVisit().step({ state: "fight", world: {} }), null);
 });
+
+test("a banked pod whose items are all at level 3 is skipped by the game, so it is not counted as a roll", () => {
+  const owned = new Map([["a", 3], ["b", 3], ["c", 1]]);
+  const game = { state: "pick", resumeState: "floorEnd", ending: "tierClear", world: { owned, banked: [{ offers: ["a", "b"] }, { offers: ["b", "c"] }] } };
+  assert.deepEqual(visitRolls(game), { left: 3, reel: true }); // this pod, the pod with c, the reel
+});

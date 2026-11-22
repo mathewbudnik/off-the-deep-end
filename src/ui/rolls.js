@@ -10,7 +10,9 @@ export function visitRolls(game) {
   if (game.state === "reel") return { left: 1, reel: true };
   if (game.state === "pick" && game.resumeState === "floorEnd") {
     const reel = game.ending === "tierClear";
-    return { left: 1 + (w?.banked?.length ?? 0) + (reel ? 1 : 0), reel };
+    // A banked pod whose every item is already at level 3 is skipped by world.js nextBanked, so it is no roll ("ROLL 1 OF 3" then the reel)
+    const opens = (b) => !b.offers?.length || b.offers.some((id) => (w.owned?.get(id) || 0) < 3);
+    return { left: 1 + (w?.banked?.filter(opens).length ?? 0) + (reel ? 1 : 0), reel };
   }
   return { left: 0, reel: false };
 }
