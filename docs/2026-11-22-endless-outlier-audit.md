@@ -107,3 +107,5 @@ Mathew approved "a brutal cut and clean everything" once the retune landed. The 
 The most-taken cards for comparison: Immortal Meat Pact 13 / 13, Callus Patch 12 / 15, Midas 12 / 15.
 
 After the cut there are 42 cards in the offers: 14 common, 16 rare, 5 prismatic, 7 mythic (was 51). Seven dash-triggered cards became four. Every reaction still has two live cards (reactions.js: Soda Geyser, Flash Freeze, Sonic Boom, Phantom Quake, Eclipse and Last Stand were rehomed). Art and copy for the cut cards stay in place, since retired cards are still drawn for old runs.
+
+Difficulty after the cut (synergy bot, 90 days x 3 seeds, same as pass 2): clear rate 18.5% to 18.9%, median clear time about 174 s to 183 s (still inside the 170-220 s target), the day's boss 49 s to about 56 s, endless depth of clears max 33 to 30. The cut cards were rarely the bot's picks too, so the curve barely moved.
