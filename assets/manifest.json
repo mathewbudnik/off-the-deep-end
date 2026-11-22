@@ -12012,19 +12012,6 @@
         48
       ]
     },
-    "boss/dread_maw_gnash.png": {
-      "file": "boss/dread_maw_gnash.png",
-      "name": "Boss: Dread Maw Snapping Jaw Attack",
-      "frameW": 48,
-      "frameH": 48,
-      "frames": 5,
-      "fps": 12,
-      "loop": false,
-      "anchor": [
-        24,
-        24
-      ]
-    },
     "fx/drone_tether.png": {
       "file": "fx/drone_tether.png",
       "name": "FX: Healer Drone Restorative Energy Tether",
