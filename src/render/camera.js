@@ -10,11 +10,23 @@ export function viewScale(cw, ch) {
   return Math.max(cw / VIEW_MAX.w, ch / VIEW_MAX.h, Math.min(cw / VIEW.w, ch / VIEW.h));
 }
 
-// Canvas pixels per CSS pixel. Sprites are 2 art px per unit, so drawing finer than MAX_PX_PER_UNIT adds pixels, not detail;
-// the browser upscales the canvas (image-rendering: pixelated). On a big hi-dpi window this draws several times fewer pixels.
-export const MAX_PX_PER_UNIT = 3;
+// Canvas pixels per CSS pixel. Sprites are 2 art px per unit, so the canvas draws a whole number of pixels per art pixel or none
+// at all: 4 px per unit (each art pixel exactly 2x2) when the screen has at least that many device pixels per unit, else the
+// screen's own density (1:1 with the device, one resample only). The old cap of 3 px per unit put each art pixel on 1.5 canvas
+// pixels, which the browser stretched again, so pixels came out 1 to 4 device pixels wide (diver critique 2026-11-21: "muddy").
+// Drawing finer than MAX_PX_PER_UNIT adds pixels, not detail; the browser upscales the rest (image-rendering: pixelated).
+export const MAX_PX_PER_UNIT = 4;
 export function canvasRatio(cssW, cssH, deviceRatio = 1) {
-  return Math.max(0.5, Math.min(deviceRatio, 2, MAX_PX_PER_UNIT / viewScale(cssW, cssH)));
+  const css = viewScale(cssW, cssH), device = css * deviceRatio;
+  const target = device >= MAX_PX_PER_UNIT ? MAX_PX_PER_UNIT : device;
+  return Math.max(0.5, target / css);
+}
+
+// The canvas scale snapped to a whole number of canvas pixels per art pixel (an even number per unit) when it is within 2% of
+// one, so the canvas size's rounding can't turn 2 px per art pixel into 1.999 and drop a column of pixels.
+export function crispScale(s) {
+  const even = 2 * Math.round(s / 2);
+  return even > 0 && Math.abs(s - even) <= 0.02 * even ? even : s;
 }
 
 export const createCamera =(world) => ({ x: world.player.x, y: world.player.y });

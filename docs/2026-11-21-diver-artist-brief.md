@@ -142,6 +142,12 @@ Read `docs/2026-11-21-diver-redesign.md` (what's wrong now) and §2–§7 above 
 | 2. `se` idle and run | `assets/hero_review/diver-v2/diver_se_idle.png` and `diver_se_run.png`, each with a `_slots.png` twin (the `#FF8000` grip pixel per frame), `raw.png`, and GIFs at 1× and 4× |
 | 3. The rest of phase 1 | the same pattern for `ne` idle and run, then dash, hit and death for both |
 
+**After every drop:**
+- run `node tools/stage_review.mjs`, which indexes the folder for the review page;
+- open `http://localhost:8790/diver-review.html` and check every file shows there: animated at phone size, with the rifle on the grip marker and the suit buttons recolouring it.
+
+Mathew checks the same page on his phone at `https://review.daily-lab.pages.dev/diver-review.html` once it's uploaded (`node tools/stage_review.mjs --deploy`, run by Mathew or by Claude with his OK).
+
 **When Mathew approves a milestone,** Claude:
 - moves its sheets into `assets/hero/` and registers them in the manifest with `"approved": true`;
 - wires the gun hands and the exact-match suit recolour (accent and visor channels too);

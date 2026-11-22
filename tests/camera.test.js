@@ -90,12 +90,29 @@ test("the camera settles on the diver within a quarter second of stopping (playt
   assert.ok(Math.abs(cam.x - w.player.x) < 3, `camera ${cam.x.toFixed(1)} vs diver ${w.player.x}`);
 });
 
-import { canvasRatio, MAX_PX_PER_UNIT } from "../src/render/camera.js";
+import { canvasRatio, crispScale, MAX_PX_PER_UNIT } from "../src/render/camera.js";
 test("canvasRatio never draws finer than MAX_PX_PER_UNIT canvas px per world unit", () => {
   const big = canvasRatio(1800, 1100, 2), scale = viewScale(1800 * big, 1100 * big);
   assert.ok(scale <= MAX_PX_PER_UNIT + 1e-9, `big hi-dpi window: ratio ${big}, ${scale} px/unit`);
-  const phone = canvasRatio(390, 844, 3); // a phone at dpr 3 is capped too
-  assert.ok(phone <= 2 && viewScale(390 * phone, 844 * phone) <= MAX_PX_PER_UNIT + 1e-9);
-  assert.equal(canvasRatio(200, 360, 1), 1); // a small window keeps its own ratio (2 ratio 1 would be under the cap anyway)
+  assert.equal(canvasRatio(200, 360, 1), 1); // a small window keeps its own ratio
   assert.equal(canvasRatio(8000, 8000, 1), 0.5); // never below half
+});
+
+// Diver critique 2026-11-21: at 3 px per unit each art pixel (2 per unit) sat on 1.5 canvas pixels, then the browser stretched
+// the canvas again, so pixels came out 1 to 4 device pixels wide. Now an art pixel is exactly 2x2 canvas pixels, or the canvas
+// matches the screen 1:1 so there is only one resample.
+test("a sharp phone draws every art pixel as exactly 2x2 canvas pixels", () => {
+  for (const [w, h, dpr] of [[390, 844, 3], [375, 812, 3], [430, 932, 3], [1800, 1100, 2]]) {
+    const r = canvasRatio(w, h, dpr), view = computeView(Math.round(w * r), Math.round(h * r));
+    assert.equal(view.scale, 4, `${w}x${h} @${dpr}: ${view.scale} px/unit`);
+  }
+});
+test("a screen with fewer than 4 device px per unit draws 1:1 with the device, never stretched twice", () => {
+  for (const [w, h, dpr] of [[375, 812, 2], [360, 780, 1.5], [390, 844, 1]]) assert.ok(Math.abs(canvasRatio(w, h, dpr) - dpr) < 1e-9, `${w}x${h} @${dpr}`);
+});
+test("crispScale snaps only when within 2% of a whole number of canvas px per art pixel", () => {
+  assert.equal(crispScale(3.997), 4);
+  assert.equal(crispScale(4.05), 4);
+  assert.equal(crispScale(3.33), 3.33);
+  assert.equal(crispScale(5.2), 5.2);
 });

@@ -34,7 +34,7 @@ import { frameAt, enemyAnim, bossPhase } from "./anim.js";
 import { fxDraw, deckTier, PICKUP } from "./fx.js";
 import { depthFor, drawDepth, drawHeroPool } from "./depth.js";
 import { drawPerimeter } from "./perimeter.js";
-import { viewScale, createCamera, worldToScreen } from "./camera.js";
+import { viewScale, crispScale, createCamera, worldToScreen } from "./camera.js";
 import { borrowsSheet, sheetBase } from "./enemy-sheets.js";
 export const BORROWED_TINT = 0.5, SLOW_TINT = 0.4;
 // A flicker per enemy (its id offsets the phase so a burning pack doesn't pulse in lockstep), 0.2-0.5.
@@ -54,7 +54,7 @@ const SURGE_STAMP_SECONDS = 1.2, TIER_STAMP_SECONDS = 1;
 // topInset (canvas pixels, default 0) is the top safe area: the HUD and top edge arrows sit below it.
 export function computeView(cw, ch, topInset = 0) {
   const hs = Math.min(cw / HUD_W, ch / HUD_H);
-  return { scale: viewScale(cw, ch), cw, ch, hud: { scale: hs, ox: (cw - HUD_W * hs) / 2, oy: topInset } };
+  return { scale: crispScale(viewScale(cw, ch)), cw, ch, hud: { scale: hs, ox: (cw - HUD_W * hs) / 2, oy: topInset } };
 }
 
 const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); };

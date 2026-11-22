@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Diver review</title>
+  <style>
+    html, body { margin: 0; background: #0B0A1F; color: #C9B8FF; font: 13px ui-monospace, monospace; }
+    header { position: sticky; top: 0; z-index: 2; background: #0B0A1F; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; border-bottom: 1px solid #2A253E; }
+    h1 { margin: 0 0 6px; font-size: 15px; color: #F4F1E8; }
+    .row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+    button { background: #15133A; color: #C9B8FF; border: 1px solid #3A3570; padding: 7px 9px; font: inherit; border-radius: 6px; }
+    button.on { border-color: #7CF5D0; color: #7CF5D0; }
+    main { padding: 12px; display: flex; flex-direction: column; gap: 18px; }
+    h2 { margin: 0 0 4px; font-size: 13px; color: #7CF5D0; }
+    h2.live { color: #9FB3AE; }
+    .card p { margin: 0 0 6px; color: #8F86B8; font-size: 12px; }
+    .stage { background: #12282C; border: 1px solid #2A253E; overflow-x: auto; }
+    canvas { display: block; image-rendering: pixelated; }
+    .empty { color: #8F86B8; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Diver review</h1>
+    <div id="build"></div>
+    <div class="row" id="size"></div>
+    <div class="row" id="suits"></div>
+  </header>
+  <main id="list"></main>
+  <script type="module" src="tools/diver-review.js"></script>
+</body>
+</html>
