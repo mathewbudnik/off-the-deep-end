@@ -60,6 +60,8 @@ const CSS = `
 .bf-feat-name{font-family:'Allerta Stencil',monospace;font-size:16px;letter-spacing:.06em;color:#F4C542;text-shadow:2px 2px 0 #07060F}
 .bf-feat-row{display:flex;justify-content:center;gap:8px}
 .bf-rule-line{font-size:17px;line-height:1.05;text-align:center;color:#C9D6D2}
+.bf-rule-head{display:flex;align-items:center;gap:8px}
+.bf-rule-icon{width:32px;height:32px;image-rendering:pixelated;flex:none}
 .bf-feat-row div{display:flex;flex-direction:column;align-items:center;width:96px;font-size:15px;line-height:1;text-align:center;color:#C9D6D2}
 .bf-feat-row img{width:32px;height:32px;image-rendering:pixelated}
 .dl-brief-gun{position:relative;display:flex;align-items:center;gap:10px;padding:2px 4px;border:14px solid transparent;border-image:url(assets/ui/parts/gun_card.png) 16 fill / 14px stretch;image-rendering:pixelated;text-align:left}
@@ -137,7 +139,7 @@ export function featuredBlock(day) {
 // Shown on every dive, the first included: unlike the featured items, the rule changes the run whether or not you read it.
 export function ruleModel(day) {
   const r = ruleOf(day), n = diveNumber(day.key);
-  if (r) return { name: r.name, line: r.line };
+  if (r) return { name: r.name, line: r.line, icon: `assets/ui/rules/${r.id.replace(/[A-Z]/g, (c) => "_" + c.toLowerCase())}.png` }; // Gemini's rule icons (longChain -> long_chain)
   return n >= 1 && n % QUIET_EVERY === 0 ? { name: "QUIET DAY", line: "No rule today." } : null;
 }
 export function ruleBlock(day) {
@@ -145,7 +147,13 @@ export function ruleBlock(day) {
   if (!m) return null;
   const box = h("div", "bf-feat bf-rule");
   box.setAttribute("aria-label", `Today's rule: ${m.name}. ${m.line}`);
-  box.append(h("div", "bf-lbl", "TODAY'S RULE"), h("div", "bf-feat-name", m.name), h("div", "bf-rule-line", m.line));
+  let name = h("div", "bf-feat-name", m.name);
+  if (m.icon) {
+    const icon = h("img", "bf-rule-icon");
+    icon.src = m.icon; icon.alt = ""; icon.onerror = () => icon.remove(); // decorative: the name says it; a missing file leaves the text
+    const head = h("div", "bf-rule-head"); head.append(icon, name); name = head;
+  }
+  box.append(h("div", "bf-lbl", "TODAY'S RULE"), name, h("div", "bf-rule-line", m.line));
   return box;
 }
 

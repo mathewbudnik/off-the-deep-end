@@ -11,7 +11,7 @@ const mem = () => { const m = new Map(); return { getAttempt: () => null, startA
 
 test("the briefing names the day's rule with its line", () => {
   const k = Array.from({ length: 30 }, (_, i) => keyAt(i)).find((d) => ruleForDay(d) === "longChain");
-  assert.deepEqual(ruleModel(buildDay(k)), { name: RULES.longChain.name, line: RULES.longChain.line });
+  assert.deepEqual(ruleModel(buildDay(k)), { name: RULES.longChain.name, line: RULES.longChain.line, icon: "assets/ui/rules/long_chain.png" });
 });
 
 test("a quiet day says so, and the orientation tank and pre-daily practice say nothing", () => {
@@ -19,6 +19,16 @@ test("a quiet day says so, and the orientation tank and pre-daily practice say n
   assert.deepEqual(ruleModel(buildDay(quiet)), { name: "QUIET DAY", line: "No rule today." });
   assert.equal(ruleModel(buildDay("2000-06-01")), null);
   assert.equal(ruleModel(buildDay("2015-03-14")), null);
+});
+
+test("every rule shows Gemini's icon, and every icon file exists", async () => {
+  const { existsSync } = await import("node:fs");
+  for (const id of Object.keys(RULES)) {
+    const k = Array.from({ length: 400 }, (_, i) => keyAt(i)).find((d) => ruleForDay(d) === id);
+    if (!k) continue; // a rule no day draws yet
+    const { icon } = ruleModel(buildDay(k));
+    assert.ok(existsSync(new URL("../" + icon, import.meta.url)), `${id}: ${icon}`);
+  }
 });
 
 test("every rule's briefing line is short enough for one phone line, with no hint about items", () => {

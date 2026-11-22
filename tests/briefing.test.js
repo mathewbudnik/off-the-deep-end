@@ -52,7 +52,7 @@ test("briefing shows DIVE #n, diver vs ? strain, the strain, three hidden layer 
   const strain = bossForDay("2026-11-03");
   assert.equal(root.textContent, `${HEAD}DIVERVS?STRAINCLASSIFIED${STRAIN_NAMES[strain]}${RULE}${TILES}REELS${FEAT}GUN OF THE DAYPLASMA PISTOLFires in quick bursts, then has a reloadDIVE`);
   assert.equal(root.all((e) => e.tagName === "button").length, 1);
-  assert.equal(root.all((e) => e.tagName === "canvas" || e.tagName === "img").length, 0, "no boss picture");
+  assert.equal(root.all((e) => (e.tagName === "canvas" || e.tagName === "img") && !String(e.className).includes("bf-rule-icon")).length, 0, "no boss picture (the rule's icon is not one)");
 });
 
 test("the briefing never gives the answer: no layer name, no element, no WEAK TO, no emoji", (t) => {
