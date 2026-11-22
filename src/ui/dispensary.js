@@ -7,7 +7,7 @@ import { CLASS_OF, CLASS_COLOR, PRESSURE_COLOR, PACES, dispensePace, revealPlan,
 import { HAPTICS } from "../dispense-audio.js";
 import { createDoseMemory, noteTaken, doseLine, doseBand, stationHealth, decayLine } from "../dose-brain.js";
 import { BOOP_LINES, BOOP_NOTE, VEY_STICKIES, SMALL_PRINT } from "./dose-lines.js";
-import { TIERS, getAugment, iconCode } from "../augments.js";
+import { TIERS, getAugment, iconCode, activeWhen } from "../augments.js";
 import { cardLine, effectLine, statLines, AUGMENT_COPY } from "./augment-copy.js";
 import { realDamage, diverLine } from "./readable.js";
 import { AUGMENT_ELEMENT_MAP, ELEMENT_GLYPHS } from "../elements.js";
@@ -65,6 +65,14 @@ export function showDispensary(root, opts, onPick) {
   const diver = opts.diver ?? null;
   const real = (text) => realDamage(text, diver?.stats);
   const deltaOf = (o, haveLvl) => diver?.delta?.(o.id, Math.min(3, haveLvl + (o.gain ?? 1))) ?? [];
+  // The label's line (readable numbers, Mathew 2026-11-21: "see exactly what's being changed and how much"): an item that moves your stats
+  // says it in your own numbers, now → after ("Dart 10 → 20 · 3.0 → 3.9 shots/s, at full hearts"); anything else keeps its rule.
+  // Each change is glued with no-break spaces, so a line never wraps inside "Dart 10 → 20".
+  const leadLine = (o, haveLvl) => {
+    const pv = deltaOf(o, haveLvl), when = activeWhen(getAugment(o.id));
+    return pv.length ? pv.map((s) => s.replaceAll(" ", " ")).join(" · ") + (when ? ", " + when : "") : "";
+  };
+  const railLine = (o, haveLvl) => leadLine(o, haveLvl) || real(cardLine(o.id, haveLvl, Math.min(3, haveLvl + (o.gain ?? 1))));
   const reduceFx = opts.reduceFx || reducedMotion;
   const mem = opts.memory ?? createDoseMemory();
   const pod = kind === "pod", pace = dispensePace({ kind, depth }), P = PACES[pace];
@@ -1331,7 +1339,11 @@ export function showDispensary(root, opts, onPick) {
     const o = offers[selected], a = getAugment(o.id), col = CLASS_COLOR[o.tier], haveLvl = owned.get(o.id) || 0, toLvl = Math.min(3, haveLvl + (o.gain ?? 1));
     const el = AUGMENT_ELEMENT_MAP[o.id];
     const isMythic = o.tier === "mythic";
-    const dx = 38, dy = 274, dw = 176, dh = 120;
+    // The lead (your stats now → after) gets up to 3 lines clear of the TAKE button; a third line lifts the panel's top by one line.
+    const lead = leadLine(o, haveLvl), dw = 176;
+    const leadLines = lead ? fitLines(lead, dw - 50, 7, 3) : [];
+    const extra = Math.max(0, leadLines.length - 2) * 7;
+    const dx = 38, dy = 274 - extra, dh = 120 + extra, ay = dy + extra; // ay: the action bar stays put
     const openK = easeOut(clamp01((now - selectedAt) / 180));
     const curH = Math.round(dh * openK);
     g.save(); g.beginPath(); g.rect(dx, dy, dw, curH); g.clip();
@@ -1398,20 +1410,20 @@ export function showDispensary(root, opts, onPick) {
       }
 
       // 5. Combat Stats (y = dy + 91..104)
-      const pv = deltaOf(o, haveLvl), stats = [...(pv.length ? [pv.join(" · ")] : []), ...statLines(o.id, Math.min(3, haveLvl + 1), { layers: showLayers, gun: opts.gun, owned })];
-      if (stats.length > 0) {
-        R(dx + 5, dy + 91, dw - 10, 1, STEEL);
-        const s1 = stats[0] ? (pv.length ? "" : "• ") + stats[0] : "";
-        const s2 = stats[1] ? "• " + stats[1] : "";
-        if (s1) { const [f] = fitLines(s1, dw - 12, 7, 1); T(f.text, dx + 6, dy + 98, f.px, FROST, "left"); }
-        if (s2) { const [f] = fitLines(s2, dw - 50, 7, 1); T(f.text, dx + 6, dy + 105, f.px, CREAM_SH, "left"); } // stops short of the TAKE button
-      }
+      const stats = statLines(o.id, Math.min(3, haveLvl + 1), { layers: showLayers, gun: opts.gun, owned });
+      if (leadLines.length || stats.length) R(dx + 5, dy + 91, dw - 10, 1, STEEL);
+      leadLines.forEach((f, k) => T(f.text, dx + 6, dy + 98 + k * 7, f.px, FROST, "left"));
+      const rest = leadLines.length ? (leadLines.length === 1 ? stats.slice(0, 1) : []) : stats.slice(0, 2);
+      rest.forEach((s, k) => {
+        const row = leadLines.length + k, w = row === 0 ? dw - 12 : dw - 50; // the second row stops short of the TAKE button
+        const [f] = fitLines("• " + s, w, 7, 1); T(f.text, dx + 6, dy + 98 + row * 7, f.px, row === 0 ? FROST : CREAM_SH, "left");
+      });
 
       // 6. Action Bar (y = dy + 107..118)
       const pulse = Math.floor(now / 350) % 2 === 0;
-      if (o.dose) T("CONTAMINATED: " + o.dose, dx + 6, dy + 115, 6.5, pulse ? RED : PINK, "left"); // the dose's cost, in place of the tap line
-      else T("TAP TWICE TO TAKE", dx + 6, dy + 115, 7, pulse ? PEACH : PEACH_LO, "left");
-      const bx = dx + dw - 40, by = dy + 105, bw = 34, bh = 12;
+      if (o.dose) T("CONTAMINATED: " + o.dose, dx + 6, ay + 115, 6.5, pulse ? RED : PINK, "left"); // the dose's cost, in place of the tap line
+      else T("TAP TWICE TO TAKE", dx + 6, ay + 115, 7, pulse ? PEACH : PEACH_LO, "left");
+      const bx = dx + dw - 40, by = ay + 105, bw = 34, bh = 12;
       RR(bx, by, bw, bh, 2, BRASS);
       R(bx, by, bw, 1, BRASS_HI);
       R(bx, by + bh - 1, bw, 1, BRASS_DK);
@@ -1509,7 +1521,7 @@ export function showDispensary(root, opts, onPick) {
     const badgeW = 28, badgeX = rx + rw - badgeW - 3;
     g.strokeStyle = col; g.lineWidth = 1; g.strokeRect(badgeX + 0.5, 287.5, badgeW, 9); T(`BSL-${CLASS_OF[o.tier]}`, badgeX + badgeW / 2, 295, 8, INK);
     const haveLvl = owned.get(o.id) || 0;
-    fitLines(real(cardLine(o.id, haveLvl, Math.min(3, haveLvl + (o.gain ?? 1)))), rw - 10, 8, 2).forEach((l, k) => T(l.text, rx + 4, 303 + k * 7, l.px, CREAM_DK, "left"));
+    fitLines(railLine(o, haveLvl), rw - 10, 8, 2).forEach((l, k) => T(l.text, rx + 4, 303 + k * 7, l.px, CREAM_DK, "left"));
     RR(rx + 4, 316, Math.min(80, rw - 50), 9, 2, PINK); T(SMALL_PRINT, rx + 4 + Math.min(80, rw - 50) / 2, 323, 7, INK);
     // Explicit TAKE action pill button
     RR(rx + rw - 34, 316, 31, 9, 2, BRASS);

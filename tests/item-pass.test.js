@@ -83,7 +83,7 @@ test("Midas: a gilded foe that dies shatters into shards at the nearest foes", (
 });
 
 // I2b, I2c (Mathew 2026-11-11): Rage Juice is a rage after a hit; Battle Scars turns hearts lost into crit for the run.
-test("Rage Juice: for 3 s after a heart is lost the diver hits harder, fires faster and swims faster, then it fades", () => {
+test("Rage Juice: for 5 s after a heart is lost the diver hits harder, fires faster and swims faster, then it fades", () => {
   const w = quiet([["rage-juice", 2]]);
   w.bonusMaxHp = 0;
   const calm = { ...w.stats };
@@ -92,9 +92,9 @@ test("Rage Juice: for 3 s after a heart is lost the diver hits harder, fires fas
   assert.ok(w.heartsLost > 0, "the bite landed");
   w.enemies = [];
   update(w, DT, idle);
-  assert.ok(Math.abs(w.stats.damage - calm.damage * 1.45) < 1e-9 && Math.abs(w.stats.speed - calm.speed * 1.3) < 1e-9, "L2: +45% damage, +30% speed");
-  for (let i = 0; i < 3 / DT + 2; i++) update(w, DT, idle);
-  assert.equal(w.stats.damage, calm.damage, "the rage fades after 3 s");
+  assert.ok(Math.abs(w.stats.damage - calm.damage * 1.9) < 1e-9 && Math.abs(w.stats.speed - calm.speed * 1.3) < 1e-9, "L2: +90% damage, +30% speed");
+  for (let i = 0; i < 5 / DT + 2; i++) update(w, DT, idle);
+  assert.equal(w.stats.damage, calm.damage, "the rage fades after 5 s");
 });
 
 test("Battle Scars: every heart lost this run adds crit for good, up to its cap", () => {

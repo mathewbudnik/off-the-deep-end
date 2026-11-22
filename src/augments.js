@@ -82,8 +82,10 @@ export const AUGMENTS = [
   // Item pass I2b (Mathew 2026-11-11: "a flat 20% feels like a non-item"): getting hit enrages you for dur s, +20/30/40% damage, fire rate
   // and speed by level (rage: modLevels, outside the level factor). After Risk of Rain 2's Red Whip turned around and Hades' Privileged Status:
   // a risk card, not a percentage. It was +20/35/50% damage, absorbing Overcharged Spleen and Wrecking Skull.
-  A("rage-juice", "Rage Juice", "common", "🧃", "Getting hit enrages you for 3s", "rage", { dur: 3,
-    modLevels: [{ damagePct: 0.2, fireRatePct: 0.2, speedPct: 0.2 }, { damagePct: 0.45, fireRatePct: 0.4, speedPct: 0.3 }, { damagePct: 0.8, fireRatePct: 0.7, speedPct: 0.4 }] }),
+  // Uptime pass 2026-11-21: a skilled diver spends 0-5% of a floor within 3 s of a hit (Zane's 28:46 run, the gamer bot 11%), so the window is
+  // 5 s and the rage hits about twice as hard. Was 3 s at +20/45/80% damage.
+  A("rage-juice", "Rage Juice", "common", "🧃", "Getting hit enrages you for 5s", "rage", { dur: 5,
+    modLevels: [{ damagePct: 0.5, fireRatePct: 0.4, speedPct: 0.2 }, { damagePct: 0.9, fireRatePct: 0.7, speedPct: 0.3 }, { damagePct: 1.5, fireRatePct: 1.1, speedPct: 0.4 }] }),
   A("beefcake-gland", "Beefcake Gland", "common", "🥩", "A bubble blocks one hit, then regrows", "shield"), // world.js SHIELD_REGROW: §12.4
   // Dash split (Mathew 2026-11-12): Fizzy Legs is the plain dash-cooldown card again, -15/24/35% by level; the held dashes it carried
   // since item pass I2 moved to Bubble Bladder (rare).
@@ -152,7 +154,9 @@ export const AUGMENTS = [
   { ...stat("bubble-bladder", "Bubble Bladder", "rare", "BL", "Hold extra dashes", { dashCdPct: 0 }),
     statLevels: [{ dashCdPct: 0 }, { dashCdPct: 0 }, { dashCdPct: 0.5 }], charges: [2, 3, 3] },
   scale("veterans-itch", "Veteran's Itch", "rare", "🎖️", "+10% damage per tier survived", "tier", { damagePct: 0.1 }, 6),
-  cond("glass-cannon-heart", "Glass Cannon Heart", "rare", "🔮", "+40% damage, +15% fire rate at full health", "hpFull", 1, { damagePct: 0.4, fireRatePct: 0.15 }), // tuning pass 2026-11-19: was +25% damage
+  // Uptime pass 2026-11-21 (ROADMAP principle 11): +40% / +15% was barely over Overcharged Spleen's always-on +30% / +10%, and one hit turns it
+  // off. Doubled toward Risk of Rain 2's Shaped Glass (+100% damage). Was +25% damage before the 2026-11-19 tuning pass.
+  cond("glass-cannon-heart", "Glass Cannon Heart", "rare", "🔮", "+50% damage, +15% fire rate at full health", "hpFull", 1, { damagePct: 0.5, fireRatePct: 0.15 }),
 
   // Item pass I2: rupture by level, and the dash also cuts each foe it passes for cut x damage (it measured 4.30, about no item).
   { ...dash("barnacle-boots", "Barnacle Boots", "rare", "BB", "Dashing through foes cuts and builds rupture", { effect: "dashRupture", amount: 60, cut: 1.5,
@@ -283,6 +287,23 @@ export const lowHeartActive = (owned, hearts, maxHearts = 5) =>
     if (a?.kind !== "conditional") return false;
     return a.when === "missing" ? missingShare(hearts, maxHearts) >= 0.5 : a.when === "heartsAtMost" && hearts <= lowHeartLimit(a, maxHearts);
   });
+
+// A conditional item's state when it is on, as buildStats context, and the words for it (readable numbers, Mathew 2026-11-21: "see exactly
+// what's happening"). null for an item that is always on. Desperado scales with missing hearts, so it is read at 1 heart, its most.
+export function activeCtx(a, maxHearts = 5) {
+  if (!a) return null;
+  if (a.kind === "conditional") return a.when === "hpFull" ? { hpFrac: 1, hearts: maxHearts } : { hpFrac: 1 / maxHearts, hearts: 1 };
+  if (a.kind === "rage") return { hurtAgo: 0 };
+  if (a.kind === "plant") return { plant: 1 };
+  return null;
+}
+export function activeWhen(a) {
+  if (!a) return "";
+  if (a.kind === "conditional") return a.when === "hpFull" ? "at full hearts" : a.when === "missing" ? "at 1 heart, less with more" : "on your last heart";
+  if (a.kind === "rage") return `for ${a.dur}s after a hit`;
+  if (a.kind === "plant") return "standing still";
+  return "";
+}
 
 export function buildStats(owned, playerLevel, ctx = {}) {
   const sum = Object.fromEntries(KEYS.map((k) => [k, 0]));

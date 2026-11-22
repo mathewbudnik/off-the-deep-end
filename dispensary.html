@@ -37,7 +37,14 @@
   <script type="module">
     import { loadAssets } from "./src/render/assets.js";
     import { AUGMENTS, TIERS } from "./src/augments.js";
-    import { mulberry } from "./src/rng.js";
+    import { mulberry, rngFor } from "./src/rng.js";
+    import { createWorld, refreshStats, statsWith } from "./src/world.js";
+    import { buildDay } from "./src/daily.js";
+    import { statChanges } from "./src/ui/readable.js";
+    // A sample diver (level 1, no items, 3 of 5 hearts) so the cards read in real numbers, as in a run (readable numbers).
+    const sampleWorld = createWorld(buildDay("2026-11-03", { rule: null }), new Map(), rngFor("preview", "run"));
+    refreshStats(sampleWorld); sampleWorld.player.hp = 3; refreshStats(sampleWorld);
+    const diver = { stats: sampleWorld.stats, delta: (id, to) => { const { before, after } = statsWith(sampleWorld, id, to, { active: true }); return statChanges(before, after); } };
     import { showDispensary, sampleOffers } from "./src/ui/dispensary.js";
     import { createDispenseAudio, createBuzz } from "./src/dispense-audio.js";
     import { createDoseMemory } from "./src/dose-brain.js";
@@ -72,7 +79,9 @@
       screen?.remove();
       const kind = $("kind").value, tier = kind === "starter" ? "common" : $("tier").value;
       const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0, rng = mulberry(seed);
+      const ids = new URLSearchParams(location.search).get("ids")?.split(","); // ?ids=a,b,c deals those items, for checking card copy
       const deal = () => {
+        if (ids) return ids.map((id) => ({ id, tier: AUGMENTS.find((a) => a.id === id).tier }));
         const o = sampleOffers(tier, rng, { pod: kind === "pod", pool: AUGMENTS });
         if (kind === "pod" && $("tier").value !== "common") o[1] = { ...sampleOffers($("tier").value, rng, { pool: AUGMENTS })[0] };
         return o;
@@ -84,7 +93,7 @@
         : f === "force" ? { startTier: TIERS[i - 1], upgrade: true } : undefined;
       const views = Number($("views").value) || 0;
       screen = window.__screen = showDispensary($("stage"), {
-        offers, kind, depth: Number($("depth").value), rng, plan, views, memory, refills: Number($("refills").value), reroll: deal,
+        offers, kind, depth: Number($("depth").value), rng, plan, views, memory, diver, refills: Number($("refills").value), reroll: deal,
         reducedMotion: $("reduced").checked, reduceFx: $("reducefx").checked, audio: $("sound").checked ? audio : null, audioCtx: ctx, buzz,
         reserve: $("bar").offsetHeight + $("log").offsetHeight + 8,
       }, (id) => {

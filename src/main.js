@@ -404,7 +404,7 @@ let shown = null, screen = null, toReport = false;
 const diverOpts = () => {
   const w = game.world;
   if (!w?.stats) return {};
-  return { diver: { stats: w.stats, delta: (id, to) => { const { before, after } = statsWith(w, id, to); return statChanges(before, after); } } };
+  return { diver: { stats: w.stats, delta: (id, to) => { const { before, after } = statsWith(w, id, to, { active: true }); return statChanges(before, after); } } };
 };
 const visit = createVisit(); // a floor end's pods and reel open as rolls of one dispenser visit (ui/rolls.js)
 let archiveTab = "reactions";

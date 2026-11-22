@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { realDamage, statChanges, diverLine } from "../src/ui/readable.js";
 import { buildDay } from "../src/daily.js";
 import { createWorld, statsWith } from "../src/world.js";
+import { activeCtx, activeWhen, getAugment } from "../src/augments.js";
 import { rngFor } from "../src/rng.js";
 
 const S = { damage: 10, fireRate: 3, maxHp: 5, dashCd: 1.6, crit: 0.05, critMult: 2, speed: 120 };
@@ -41,4 +42,27 @@ test("statsWith previews a pick against the run's stats without changing the wor
   const rage = statsWith(w, "rage-juice", 1);
   assert.deepEqual(statChanges(rage.before, rage.after), []); // only while enraged: nothing moves now
   assert.equal(JSON.stringify(w.stats), kept);
+});
+
+// Mathew 2026-11-21: "they can directly see their fire rate increasing, their damage directly increasing". A conditional item's card
+// shows its numbers while it is on, and says when that is.
+test("statsWith { active: true } previews a conditional item while it is on", () => {
+  const day = buildDay("2026-10-24", { rule: null });
+  const w = createWorld(day, new Map(), rngFor(day.seedKey, "run"));
+  const d = w.stats.damage, f = w.stats.fireRate;
+  const glass = statsWith(w, "glass-cannon-heart", 1, { active: true });
+  assert.ok(Math.abs(glass.after.damage - d * 1.5) < 1e-9 && Math.abs(glass.after.fireRate - f * 1.15) < 1e-9, "+50% damage, +15% fire rate");
+  const rage = statsWith(w, "rage-juice", 1, { active: true });
+  assert.ok(Math.abs(rage.after.damage - d * 1.5) < 1e-9, "+50% damage while enraged");
+  assert.ok(statChanges(statsWith(w, "last-gasp-glory", 1, { active: true }).before, statsWith(w, "last-gasp-glory", 1, { active: true }).after).length >= 4);
+  assert.equal(statsWith(w, "overcharged-spleen", 1, { active: true }).after.damage, statsWith(w, "overcharged-spleen", 1).after.damage, "always-on items are unchanged");
+});
+
+test("activeCtx and activeWhen name the moment a conditional item is on", () => {
+  assert.deepEqual(activeCtx(getAugment("glass-cannon-heart"), 5), { hpFrac: 1, hearts: 5 });
+  assert.deepEqual(activeCtx(getAugment("rage-juice")), { hurtAgo: 0 });
+  assert.equal(activeCtx(getAugment("overcharged-spleen")), null);
+  assert.equal(activeWhen(getAugment("glass-cannon-heart")), "at full hearts");
+  assert.equal(activeWhen(getAugment("rage-juice")), "for 5s after a hit");
+  assert.equal(activeWhen(getAugment("overcharged-spleen")), "");
 });

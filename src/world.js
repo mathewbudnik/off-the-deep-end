@@ -35,7 +35,7 @@
 import { applyRule, ruleOf, ruleStats } from "./rules.js";
 import { ELEMENTS } from "./elements.js";
 import { rngFor } from "./rng.js";
-import { buildStats, getAugment, dashCharges, factorFor, BRACE, DASH_CD_FLOOR } from "./augments.js";
+import { buildStats, getAugment, dashCharges, factorFor, BRACE, DASH_CD_FLOOR, activeCtx } from "./augments.js";
 import { onDash, onDashThrough, onDashTrailStep, onRecallArrival, onDashEnd, RUSH_REACH, dashesThrough, resolveHit, applyDamage, tickEffects, tickPassives, steadyShot, mythicFx, fireLance, tickBeam, onHurt } from "./combat.js";
 import { BASE_SHOT, WEAPONS, composeShotSpec, splitShotSpec, rangeMult } from "./shots.js";
 import { PROP_DEFS, propSchedule } from "./props.js";
@@ -142,9 +142,10 @@ export function statsCtx(world) {
 }
 
 // A card's before → after at the run's current state: the stats now, and with `id` at level `to` (before the contaminated-heart and bonus-heart adjustments).
-export function statsWith(world, id, to) {
+// active: read a conditional item as if its condition held (activeCtx), so a card shows what it does when it is on (readable numbers).
+export function statsWith(world, id, to, { active = false } = {}) {
   const owned = new Map(world.owned); owned.set(id, to);
-  const ctx = statsCtx(world);
+  const ctx = { ...statsCtx(world), ...(active ? activeCtx(getAugment(id), world.player.maxHp) : {}) };
   const rule = ruleOf(world.day);
   return { before: ruleStats(buildStats(world.owned, world.player.level, ctx), rule, DASH_CD_FLOOR), after: ruleStats(buildStats(owned, world.player.level, ctx), rule, DASH_CD_FLOOR) };
 }

@@ -83,8 +83,8 @@ test("no headline talks about the old health bar", () => {
 
 test("cardLine: every item shows the numbers it really uses, current→next while levelling", async () => {
   const { cardLine } = await import("../src/ui/augment-copy.js");
-  assert.equal(cardLine("rage-juice", 0), "For 3s after you lose a heart: +20% damage, +20% fire rate, +20% speed"); // item pass I2b
-  assert.equal(cardLine("rage-juice", 1), "Lv1→Lv2: For 3s after you lose a heart: +20→45% damage, +20→40% fire rate, +20→30% speed");
+  assert.equal(cardLine("rage-juice", 0), "For 5s after you lose a heart: +50% damage, +40% fire rate, +20% speed"); // uptime pass 2026-11-21
+  assert.equal(cardLine("rage-juice", 1), "Lv1→Lv2: For 5s after you lose a heart: +50→90% damage, +40→70% fire rate, +20→30% speed");
   assert.equal(cardLine("battle-scars", 0), "+3% crit, +10% crit damage per heart lost (up to 10 hearts)");
   assert.equal(cardLine("beefcake-gland", 0), "A bubble blocks one hit of any size, then regrows after 7s");
   assert.equal(cardLine("beefcake-gland", 1), "Lv1→Lv2: A bubble blocks one hit of any size, then regrows after 7→5s");

@@ -30,11 +30,14 @@ test("buildStats", () => {
   assert.deepEqual(buildStats(new Map(), 1, ctx0), baseStats());
   const skull = getAugment("wrecking-skull"); // retired, still readable: +50% x the level factor
   near(buildStats(new Map([[skull.id, 1]]), 1, ctx0).damage, 15);
-  // Rage Juice (item pass I2b): +20/45/80% damage, +20/40/70% fire rate, +20/30/40% speed for 3 s after a heart is lost, nothing otherwise
+  // Rage Juice (uptime pass 2026-11-21): +50/90/150% damage, +40/70/110% fire rate, +20/30/40% speed for 5 s after a heart is lost, nothing otherwise
   const rage = (lvl, hurtAgo) => buildStats(new Map([["rage-juice", lvl]]), 1, { ...ctx0, hurtAgo });
   assert.deepEqual(rage(1, Infinity), baseStats());
-  near(rage(1, 1).damage, 12); near(rage(2, 1).fireRate, 4.2); near(rage(3, 2.9).speed, 196);
-  near(rage(3, 3).damage, 10);
+  near(rage(1, 1).damage, 15); near(rage(2, 1).fireRate, 5.1); near(rage(3, 4.9).speed, 196);
+  near(rage(3, 5).damage, 10);
+  // Glass Cannon Heart (uptime pass 2026-11-21): +50% damage, +15% fire rate at full hearts only
+  const glass = (hpFrac) => buildStats(new Map([["glass-cannon-heart", 1]]), 1, { ...ctx0, hpFrac });
+  near(glass(1).damage, 15); near(glass(1).fireRate, 3.45); near(glass(0.8).damage, 10);
   // Battle Scars (I2c): +3% crit and +0.1 crit damage per heart lost, up to 10 hearts, times the level factor
   const scars = (lvl, heartsLost) => buildStats(new Map([["battle-scars", lvl]]), 1, { ...ctx0, heartsLost });
   near(scars(1, 4).crit, 0.05 + 0.12); near(scars(1, 4).critMult, 2.4); near(scars(1, 40).crit, 0.05 + 0.3); near(scars(3, 10).crit, 0.05 + 0.66);
