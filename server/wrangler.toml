@@ -23,6 +23,26 @@ database_name = "daily-lab-board"
 # Placeholder: paste the id printed by `wrangler d1 create daily-lab-board`.
 database_id = "f903f9f0-1f28-4883-8cf4-cb0ea9fb8016"
 
+# Rate limits per caller address (src/router.js limiterFor). period is 10 or 60 seconds; namespace_id is any number unique in the account.
+# The unsafe.bindings form because the pinned wrangler (promote-live.yml WRANGLER_VERSION 4.20.0) predates the [[ratelimits]] table.
+[[unsafe.bindings]]
+name = "RL_ACCOUNTS"
+type = "ratelimit"
+namespace_id = "7101"
+simple = { limit = 5, period = 60 }
+
+[[unsafe.bindings]]
+name = "RL_WRITE"
+type = "ratelimit"
+namespace_id = "7102"
+simple = { limit = 120, period = 60 }
+
+[[unsafe.bindings]]
+name = "RL_READ"
+type = "ratelimit"
+namespace_id = "7103"
+simple = { limit = 600, period = 60 }
+
 # The release clock (src/cron.js DISPATCH: these must be exactly its keys). GitHub's own cron never fired for this repo.
 # GITHUB_TOKEN is a secret: a fine-grained token with Actions: write on the repo, `wrangler secret put GITHUB_TOKEN`.
 [triggers]

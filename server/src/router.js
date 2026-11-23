@@ -53,9 +53,24 @@ function withCors(res, env, request) {
 
 route('GET', '/health', () => ({ ok: true }));
 
+// Rate limits (launch plan L6, 2026-11-23): Workers rate-limit bindings keyed by the caller's address, one per kind of request.
+// New accounts are the tightest (name squatting, account farming), other writes next (a run posts a checkpoint per floor), reads loosest.
+// Limits live in wrangler.toml [[ratelimits]]; a missing binding (tests, local dev) or a missing address means no limit.
+export function limiterFor(env, method, path) {
+  if (method === 'POST' && path === '/accounts') return env.RL_ACCOUNTS;
+  if (method === 'POST') return env.RL_WRITE;
+  return env.RL_READ;
+}
+async function limited(request, env, path) {
+  const rl = limiterFor(env, request.method, path), ip = request.headers.get('cf-connecting-ip');
+  if (!rl || !ip) return false;
+  try { return !(await rl.limit({ key: ip })).success; } catch { return false; } // a limiter outage never takes the board down
+}
+
 export async function handle(request, env, now = new Date()) {
   if (request.method === 'OPTIONS') return withCors(new Response(null, { status: 204 }), env, request);
   const url = new URL(request.url);
+  if (await limited(request, env, url.pathname)) return withCors(json({ error: 'rate_limited' }, 429, { 'retry-after': '60' }), env, request);
   let res = json({ error: 'not_found' }, 404);
   for (const [method, pattern, handler] of routes) {
     if (method !== request.method) continue;
