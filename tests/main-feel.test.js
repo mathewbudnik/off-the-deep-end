@@ -17,6 +17,13 @@ class Element extends EventTarget {
   getContext() { return {}; }
 }
 
+// The board day these tests play (2026-11-23: on the real clock they broke on days whose weapon has a shot kick or crits often).
+const RealDate = Date, FIXED = new RealDate("2026-10-25T15:00:00Z").getTime();
+class FixedDate extends RealDate {
+  constructor(...a) { super(...(a.length ? a : [FIXED])); }
+  static now() { return FIXED; }
+}
+
 let instance = 0;
 async function boot(t, sim = false) {
   let now = 10_000;
@@ -38,6 +45,7 @@ async function boot(t, sim = false) {
     matchMedia: () => motion,
     requestAnimationFrame: (fn) => pending.push(fn),
     fetch: async () => ({ ok: false }), // No asset network requests or image work.
+    Date: FixedDate, // main.js picks today's run from the clock; a fixed day keeps the weapon of the day (and its kick and crits) the same
   };
   for (const [name, value] of Object.entries(globals)) {
     const previous = Object.getOwnPropertyDescriptor(globalThis, name);
