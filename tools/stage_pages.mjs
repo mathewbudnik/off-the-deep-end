@@ -12,7 +12,7 @@ const keep = (src) => !src.endsWith(".wav") && !src.endsWith(".DS_Store");
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT);
-for (const entry of ["index.html", "app.webmanifest", "src", "assets", "audio"]) {
+for (const entry of ["index.html", "privacy.html", "terms.html", "app.webmanifest", "src", "assets", "audio"]) {
   cpSync(path.join(ROOT, entry), path.join(OUT, entry), { recursive: true, filter: keep });
 }
 const [hash, time] = execFileSync("git", ["log", "-1", "--format=%h|%cI"], { cwd: ROOT, encoding: "utf8" }).trim().split("|");

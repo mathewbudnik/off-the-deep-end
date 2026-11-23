@@ -50,3 +50,13 @@ test("released: the Worker takes no requests from the playtest tunnel, and the b
   }
   assert.ok(BOARD_URL.startsWith("https://"), "the board is on");
 });
+
+// Launch plan L6: the privacy and terms pages ship with the game and are linked from Settings; a public build can't carry the [CONTACT] blank.
+test("privacy and terms: staged for Pages, linked from Settings, and filled in before release", () => {
+  const stage = readFileSync("tools/stage_pages.mjs", "utf8"), settings = readFileSync("src/ui/settings.js", "utf8");
+  for (const page of ["privacy.html", "terms.html"]) {
+    assert.ok(stage.includes(`"${page}"`), `stage_pages.mjs ships ${page}`);
+    assert.ok(settings.includes(`"${page}"`), `Settings links ${page}`);
+    if (RELEASE) assert.ok(!readFileSync(page, "utf8").includes("[CONTACT]"), `${page} still has the [CONTACT] blank`);
+  }
+});

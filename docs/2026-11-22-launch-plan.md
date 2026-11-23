@@ -119,6 +119,15 @@ Play each on the phone. Keep, tune or park it.
 - the funnel page shows a day's numbers;
 - the cost at 1,000 players a day is written down.
 
+**Built (2026-11-23):**
+- **Rate limits:** per-address limits on new accounts, writes and reads (`server/src/router.js`, `wrangler.toml` `unsafe.bindings`). The Worker gets them on its next deploy.
+- **Name recovery:** Settings has a "Name recovery" box. It shows this phone's recovery code (the account's id and secret) and restores a code on a new phone, checked against `GET /me`. There's no server change.
+- **Board offline:** a dive that couldn't get a ticket in time shows "BOARD OFFLINE · UNRANKED". A late ticket that still ranks the run removes it.
+- **Funnel:** two new counts, `orient` (done or skip) and `depth` 3. `node tools/funnel.mjs [days]` prints the funnel from `/admin/counts`.
+- **Privacy and terms:** drafts in `privacy.html` and `terms.html`, staged for Pages and linked from Settings. Mathew checks them and fills `[CONTACT]`. `tests/release.test.js` refuses a release build that still has the blank.
+- **Costs:** `docs/2026-11-23-launch-costs.md`. Workers Paid ($5 a month) from about 300 players a day. Replays fill D1's 10 GB in about 4 months at 1,000 a day, so cut replays or move them to R2 before then.
+- **Left for Mathew:** the domain, the contact address, and reading both pages.
+
 ### L7. Soft launch, then launch (M)
 
 - **Soft launch:** a small group (friends, one roguelike community) for 7 days. Watch the day-2 and day-7 return, crashes and board disputes.
