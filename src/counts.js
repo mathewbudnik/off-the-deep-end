@@ -5,6 +5,8 @@
 //   link_dive a device's first dive ever, after arriving by one of those links
 //   dive      a device's daily dive (the return rate's denominator)
 //   return    a daily dive by a device that dived the board day before
+//   orient    the orientation tank finished: done (played to its report) or skip (skipped to it) (launch plan L6 funnel)
+//   depth     a daily run reached depth 3 (launch plan L6 funnel)
 // A device counts each (day, kind, src) once (createCounter remembers today's in its store), so a count reads as "devices that did it".
 // Wordle's own numbers came from the same few counts: shares, opens from a share, and who came back the next day.
 export const COUNT_KINDS = Object.freeze({
@@ -13,6 +15,8 @@ export const COUNT_KINDS = Object.freeze({
   link_dive: ["r", "lab", "watch"],
   dive: [""],
   return: [""],
+  orient: ["done", "skip"],
+  depth: ["3"],
 });
 export const validCount = (kind, src = "") => Object.hasOwn(COUNT_KINDS, kind) && COUNT_KINDS[kind].includes(src);
 
