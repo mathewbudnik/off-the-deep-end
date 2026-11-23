@@ -125,10 +125,10 @@ const liveGame = new Proxy({}, { get: (_, k) => game[k], set: (_, k, v) => { gam
 const client = BOARD_URL && !sim && !dev && !practice && !tutorial && !watch ? createBoardClient({ base: BOARD_URL, fetch: (...a) => fetch(...a), store: backend }) : null;
 // Counting the loop (viral loop V9, src/counts.js): day counts of shares, link opens, first dives from a link, dives and next-day returns.
 // Counts only, once per device a day; a watched replay counts its link and its clip, a practice or the tank counts nothing.
-const counter = BOARD_URL && !sim && !dev && !practice && !tutorial ? createCounter({
-  send: (kind, src) => fetch(BOARD_URL + "/counts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, src }), keepalive: true }).catch(() => {}),
-  store: backend, today: boardDayKey(new Date()),
-}) : null;
+const sendCount = (kind, src) => fetch(BOARD_URL + "/counts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, src }), keepalive: true }).catch(() => {});
+const counter = BOARD_URL && !sim && !dev && !practice && !tutorial ? createCounter({ send: sendCount, store: backend, today: boardDayKey(new Date()) }) : null;
+// The tank counts only its own end (orient done | skip), on a counter of its own, finishTutorial.
+const tankCounter = BOARD_URL && !sim && !dev && tutorial ? createCounter({ send: sendCount, store: backend, today: boardDayKey(new Date()) }) : null;
 if (linkSource(params)) counter?.arrived(linkSource(params));
 // ?sim records the run; L downloads the log (tools/replay.mjs, tools/replay-proof.html). Every daily is recorded, so it can be watched (V3).
 const rec = !watch && (sim || client || (!practice && !tutorial)) ? recordGame(game, { simVersion: SIM_VERSION }) : null;
@@ -282,7 +282,8 @@ let settingsSheet = null;
 function openSettings() {
   if (settingsSheet) return;
   playUi("open");
-  settingsSheet = showSettings(ui, settings, { onChange: changeSetting, onClose: () => { playUi("close"); settingsSheet?.destroy(); settingsSheet = null; }, onCredits: openCredits, onWhatsNew: () => openWhatsNew(PATCH_NOTES.slice(0, 3)) });
+  settingsSheet = showSettings(ui, settings, { onChange: changeSetting, onClose: () => { playUi("close"); settingsSheet?.destroy(); settingsSheet = null; }, onCredits: openCredits, onWhatsNew: () => openWhatsNew(PATCH_NOTES.slice(0, 3)),
+    account: client?.restore ? { username: client.account()?.username ?? null, code: client.recoveryCode, restore: client.restore, onRestored: () => setTimeout(() => location.reload(), 900) } : undefined });
 }
 // What's new (src/patch-notes.js): home's tag opens it (Mathew 2026-11-20: a button, never a pop-up); NEW marks an unread update.
 const NOTES_KEY = "dl.notesSeen";
@@ -432,6 +433,7 @@ function sync() {
   music.setState(want === "intro" ? "result" : game.state);
   music.setTrack(musicTrack(game.state, game.world));
   if (watch) return syncWatch();
+  if ((game.world?.tier ?? 0) >= 3 && !boardPractice) counter?.count("depth", "3"); // the funnel's depth 3 (once a day per device)
   if (want === shown) return;
   if ((want === "home" || game.state === "briefing" || game.state === "lab") && !assetsReady) return;
   const loader = document.getElementById("dl-loader");
@@ -698,7 +700,7 @@ async function diveAsked(go) {
   if (!client || game.state !== "briefing" || boardPractice) return go();
   if (asking) return;
   if (!client.account()) { asking = true; await giveName(); asking = false; }
-  if (!client.account()) return go(); // offline or refused: the run plays unranked, as a guest's always did
+  if (!client.account()) { offlineTag(); return go(); } // offline or refused: the run plays unranked, as a guest's always did
   if (rankedRunId) { trackRankedRun({ game, rec, client, runId: rankedRunId }); return go(); }
   asking = true;
   const t = await askTicket(client, { day: key, onLate: lateTicket });
@@ -706,6 +708,7 @@ async function diveAsked(go) {
   if ((t?.reload || (t?.runId && t.day !== key)) && reloadOnce(sessionStorageOrNull(), `${SIM_VERSION}|${key}`)) { location.reload(); return; } // a new sim or a new day: this page is stale
   if (t?.practice) { game = createGame(key, createStorage(), { firstMeet: game.day.firstMeet }); boardPractice = true; practiceTag(); }
   else if (t?.runId) { rankedRunId = t.runId; saveRunId(backend, key, t.runId); trackRankedRun({ game, rec, client, runId: t.runId }); }
+  else offlineTag(); // no answer in time: say so, rather than let an unranked run look ranked (launch plan L6)
   go();
 }
 // The waiver's PRINT NAME (playtest 2026-11-19). A guest with a given name renames it; one with no account yet claims it outright. When the
@@ -773,6 +776,7 @@ function lateTicket(t) {
   if (!t?.runId || t.day !== key || rankedRunId || boardPractice || game.state === "result") return;
   if (w ? !(w.tier === 1 && w.runTime < LATE_TICKET_SECONDS) : game.state !== "lab") return;
   rankedRunId = t.runId; saveRunId(backend, key, t.runId); trackRankedRun({ game, rec, client, runId: t.runId });
+  offline?.remove(); offline = null; // ranked after all
 }
 function sessionStorageOrNull() { try { return sessionStorage; } catch { return null; } } // blocked: reloadOnce is false, play unranked
 
@@ -1002,13 +1006,19 @@ function startLoop() {
   requestAnimationFrame(tick);
 }
 
-function practiceTag() { // also on a board "practice" answer (diveAsked)
+function bottomTag(text, colour) {
   ensureLabType();
   const tag = document.createElement("div");
-  tag.textContent = "PRACTICE · UNRANKED";
-  tag.style.cssText = "position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:998;pointer-events:none;padding:2px 8px;border:2px solid #F4E04D;color:#F4E04D;font:13px 'Allerta Stencil',monospace;letter-spacing:.08em;background:#07060FB3";
+  tag.textContent = text;
+  tag.style.cssText = `position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:998;pointer-events:none;padding:2px 8px;border:2px solid ${colour};color:${colour};font:13px 'Allerta Stencil',monospace;letter-spacing:.08em;background:#07060FB3;white-space:nowrap`;
   document.body.appendChild(tag);
+  return tag;
 }
+function practiceTag() { bottomTag("PRACTICE · UNRANKED", "#F4E04D"); } // also on a board "practice" answer (diveAsked)
+// The board didn't answer before the dive (offline, or the board server is down): the run plays unranked, and says so. A late ticket
+// that still ranks the run (lateTicket) takes the tag away.
+let offline = null;
+function offlineTag() { if (!offline) offline = bottomTag("BOARD OFFLINE · UNRANKED", "#FF8A5B"); }
 if (practice) practiceTag();
 // ---- watching a run (viral loop V3) ----
 // The run plays in the real renderer at its logged pace (1x, 2x or 4x), held by the same hit-stops as a live fight. Each pick stops it
@@ -1100,8 +1110,8 @@ function syncWatch() { // no lab screens while watching: the canvas is the scree
 }
 if (watch) bootWatch();
 // ---- the orientation tank ----
-let tut = null, notes = null;
-function finishTutorial() { lab.saveProfile({ ...lab.getProfile(), coached: true }); goCut(`${location.pathname}${sim ? "?sim" : ""}`); }
+let tut = null, notes = null, tutSkipped = false;
+function finishTutorial() { tankCounter?.count("orient", tutSkipped ? "skip" : "done"); lab.saveProfile({ ...lab.getProfile(), coached: true }); goCut(`${location.pathname}${sim ? "?sim" : ""}`); }
 // The HUD hearts in CSS px, through the HUD's own scale and offset (it is centred and scaled on wide or tall screens).
 function heartsAt(w) {
   const r = heartsRow(w), h = view.hud;
@@ -1119,7 +1129,7 @@ function placeNote(w) {
 if (tutorial) {
   ensureLabType();
   tut = startTutorial(game);
-  notes = showTutorialNotes(document.body, { onSkip: () => { toReport = true; sync(); } }); // skip: the same report, now
+  notes = showTutorialNotes(document.body, { onSkip: () => { tutSkipped = true; toReport = true; sync(); } }); // skip: the same report, now
   startLoop();
 }
 resize();

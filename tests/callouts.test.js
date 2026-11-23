@@ -157,6 +157,6 @@ test("main.js routes the banner and the toasts through one channel; the toast cl
   assert.match(src, /callouts\.poke\(\)/);
   const showBanner = src.slice(src.indexOf("function showBanner"), src.indexOf("function showBanner") + 400);
   assert.doesNotMatch(showBanner, /appendChild|setTimeout/, "the banner no longer puts itself on screen");
-  const tag = /bottom:calc\((\d+)px[^;]*;[^"]*font:(\d+)px/.exec(src.slice(src.indexOf("function practiceTag")));
+  const tag = /bottom:calc\((\d+)px[^;]*;[^"]*font:(\d+)px/.exec(src.slice(src.indexOf("function bottomTag")));
   assert.ok(TOAST_BOTTOM > Number(tag[1]) + Number(tag[2]) + 8, "the toast sits above the PRACTICE · UNRANKED tag");
 });
