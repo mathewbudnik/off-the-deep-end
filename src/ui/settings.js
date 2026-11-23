@@ -1,7 +1,8 @@
 // The settings sheet (docs/2026-11-11-polish-audit.md P2): a lab form on the clipboard, opened from home's maintenance panel
 // and from the pause sheet. Sliders for levels, ticked boxes for switches (the intake form's boxes), every change applied at once.
 //   settingsRows(settings) -> [{ key, label, kind: "slider" | "box", value, text }] (pure, tested)
-//   showSettings(root, settings, { onChange(key, value), onClose, onCredits?, onWhatsNew? }) -> { destroy }
+//   showSettings(root, settings, { onChange(key, value), onClose, onCredits?, onWhatsNew?, account? }) -> { destroy }
+//     account: { username|null, code() -> string|null, restore(code) -> Promise<{ ok, username } | { error }>, onRestored() } (name recovery, launch plan L6)
 //   maintenancePanel(onOpen) -> the wall panel on home that opens it
 import { ensureLabType } from "./lab-type.css.js";
 
@@ -56,6 +57,13 @@ const CSS = `
 .st-panel span{font-family:'Allerta Stencil',monospace;font-size:11px;letter-spacing:.08em;color:#F4F1E8}
 html.dl-large :is(.rp-sheet,.bf-sheet,.st-sheet,.ps-sheet,.in-form)>*{zoom:1.15}
 html.dl-large :is(.bf-sheet){overflow-y:auto}
+.st-acct{margin-top:10px;padding:8px;background:#23272B;box-shadow:inset 0 0 0 2px #07060F;color:#E8E2CC}
+.st-acct .st-lbl{color:#E0A82E}
+.st-acct p{margin:4px 0;font-size:12px}
+.st-acct textarea,.st-acct input{box-sizing:border-box;width:100%;margin-top:4px;background:#0E1012;color:#7CF5D0;border:2px solid #07060F;font-family:'IBM Plex Mono',monospace;font-size:11px;padding:4px;word-break:break-all}
+.st-acct textarea{height:58px;resize:none}
+.st-acct .st-link{color:#E0A82E;min-height:36px}
+.st-msg{color:#E0A82E}
 .cr-sec{margin-top:10px}
 .cr-row{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dotted #2A4A9A55;padding:2px 0}
 .cr-row span:last-child{text-align:right;color:#4A4360}
@@ -70,7 +78,7 @@ function el(tag, cls, text) {
   return e;
 }
 
-export function showSettings(root, settings, { onChange, onClose, onCredits, onWhatsNew } = {}) {
+export function showSettings(root, settings, { onChange, onClose, onCredits, onWhatsNew, account } = {}) {
   ensureCss();
   const wrap = el("div", "st-wrap");
   wrap.setAttribute("role", "dialog");
@@ -103,17 +111,63 @@ export function showSettings(root, settings, { onChange, onClose, onCredits, onW
     }
     sheet.append(row);
   }
+  if (account) sheet.append(accountBox(account));
   const foot = el("div", "st-foot");
   const done = el("button", "st-done", "FILE AND CLOSE");
   done.addEventListener("click", () => onClose?.());
   foot.append(done);
   if (onWhatsNew) { const c = el("button", "st-link", "what's new"); c.addEventListener("click", () => onWhatsNew()); foot.append(c); } // patch notes (src/patch-notes.js)
   if (onCredits) { const c = el("button", "st-link", "credits"); c.addEventListener("click", () => onCredits()); foot.append(c); }
+  for (const [href, text] of [["privacy.html", "privacy"], ["terms.html", "terms"]]) { const l = el("a", "st-link", text); Object.assign(l, { href, target: "_blank", rel: "noopener" }); foot.append(l); }
   sheet.append(foot);
   wrap.append(sheet);
   wrap.addEventListener("click", (e) => { if (e.target === wrap) onClose?.(); });
   root.appendChild(wrap);
   return { destroy: () => wrap.remove() };
+}
+
+const RESTORE_ERRORS = { invalid: "That isn't a recovery code.", wrong: "No name matches that code.", offline: "Can't reach the board. Try again online.", failed: "That didn't work. Try again." };
+
+// Name recovery: the account lives on this device's secret, so a lost phone loses the name unless the player kept this code.
+function accountBox({ username, code, restore, onRestored }) {
+  const box = el("div", "st-acct");
+  box.append(el("div", "st-lbl", "Name recovery"));
+  const mine = code?.();
+  box.append(el("p", "", mine ? `Your board name is ${username}. Keep this code somewhere safe: it puts your name on a new phone. Anyone with it can play as you.`
+    : "No board name on this phone yet. Have a code from another phone? Restore it here."));
+  if (mine) {
+    const show = el("button", "st-link", "show my recovery code");
+    show.addEventListener("click", () => {
+      const t = el("textarea");
+      Object.assign(t, { readOnly: true, value: mine });
+      t.setAttribute("aria-label", "Recovery code");
+      const copy = el("button", "st-link", "copy");
+      copy.addEventListener("click", () => { t.select(); navigator.clipboard?.writeText(mine).then(() => { copy.textContent = "copied"; }, () => {}); });
+      show.replaceWith(t, copy);
+      t.select();
+    });
+    box.append(show);
+  }
+  const open = el("button", "st-link", mine ? "restore a different name" : "restore a name");
+  open.addEventListener("click", () => {
+    const input = el("input");
+    Object.assign(input, { type: "text", placeholder: "paste your recovery code", autocomplete: "off", spellcheck: false });
+    input.setAttribute("aria-label", "Recovery code to restore");
+    const go = el("button", "st-link", "restore");
+    const msg = el("p", "st-msg", mine ? `This replaces ${username} on this phone. Save its code first.` : "");
+    go.addEventListener("click", async () => {
+      go.disabled = true;
+      msg.textContent = "Checking...";
+      const r = await restore(input.value);
+      go.disabled = false;
+      if (r?.ok) { msg.textContent = `Welcome back, ${r.username}.`; onRestored?.(); }
+      else msg.textContent = RESTORE_ERRORS[r?.error] ?? RESTORE_ERRORS.failed;
+    });
+    open.replaceWith(input, go, msg);
+    input.focus();
+  });
+  box.append(open);
+  return box;
 }
 
 export function maintenancePanel(onOpen, label = "SETTINGS", aria = "Settings") {

@@ -116,6 +116,28 @@ export function createBoardClient({ base, fetch, store }) {
       return { error: r.data?.error ?? "failed" };
     },
 
+    // Name recovery (launch plan L6): the account is this device's id and secret, so the recovery code is exactly that pair. Shown once on
+    // request in Settings, kept by the player; on a new phone restore(code) checks it against GET /me and makes it this device's account.
+    recoveryCode: () => (acct ? `${acct.id}.${acct.secret}` : null),
+    // { ok, username } | { error: "invalid" (not a code) | "wrong" (no such account) | "offline" | "failed" }
+    async restore(code) {
+      const m = /^([0-9a-f-]{36})\.([0-9a-f]{64})$/i.exec(String(code ?? "").replace(/\s+/g, ""));
+      if (!m) return { error: "invalid" };
+      const id = m[1].toLowerCase(), secret = m[2].toLowerCase();
+      let r;
+      try {
+        const res = await fetch(base + "/me", { method: "GET", headers: { authorization: `Bearer ${id}.${secret}` } });
+        let data = null;
+        try { data = await res.json(); } catch { /* odd body */ }
+        r = { status: res.status, data };
+      } catch { return { error: "offline" }; }
+      if (r.status === 401) return { error: "wrong" };
+      if (r.status !== 200 || !r.data?.username) return { error: "failed" };
+      acct = { id, username: r.data.username, secret };
+      save(ACCOUNT_KEY, acct);
+      return { ok: true, username: acct.username };
+    },
+
     // Swaps a given name for a chosen one (POST /me/name): { ok } | { error: "taken" | "invalid" | "named" | "offline" | "failed" }.
     async rename(username) {
       if (!acct) return { error: "failed" };
