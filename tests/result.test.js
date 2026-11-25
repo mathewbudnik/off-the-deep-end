@@ -86,14 +86,18 @@ async function resultDom(t) {
 const lossResult = { key: "2026-01-01", dive: 3, build: ["daisy-zapper"], tierReached: 6, cleared: false, layersBroken: 1, path: [], stats: { kills: 140, time: 200, weapon: "dart" },
   anomaly: { cls: 3, name: "Aberrant", oneIn: 240 } };
 
-test("the file reveals one step at a time: verdict, each layer, the lesson, the build, the close", async (t) => {
+// The full file (daily cut step 6): the card's FULL FILE key opens the typed autopsy.
+const openFile = (root, all) => all(root).find((e) => e.text === "FULL FILE \u203a").listeners.click();
+test("the full file reveals one step at a time once it is opened: verdict, each layer, the lesson, the build, the tail", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
   const { showResult, REVEAL_SECONDS, El, all } = await resultDom(t);
   const root = new El("main");
   const view = showResult(root, lossResult, { streakDays: 2 });
   const steps = all(root).filter((e) => e.className === "rp-step");
-  assert.deepEqual(steps.map((s) => s.step), ["verdict", "layer", "layer", "layer", "lesson", "build", "close"]);
+  assert.deepEqual(steps.map((s) => s.step), ["verdict", "layer", "layer", "layer", "lesson", "build", "tail"]);
   const shown = () => steps.filter((s) => s.style.display !== "none").length;
+  assert.equal(shown(), 0, "the card first: the file waits for its key");
+  openFile(root, all);
   assert.equal(shown(), 1, "only the verdict at first");
   assert.match(steps[0].textContent, /Lab depth/);
   assert.doesNotMatch(steps[0].textContent, /Confirmed kills|Time in water/);
@@ -298,13 +302,13 @@ test("receiptModel: a level-up stamps the new level and fills its bar from empty
   assert.deepEqual([reopened.stamp, reopened.bar.from, reopened.bar.to], [null, 10 / 125, 10 / 125]);
 });
 
-test("the receipt is its own step before the close, shows every row and the total, and is absent without a career", async (t) => {
+test("the receipt is its own step before the tail, shows every row and the total, and is absent without a career", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
   const { showResult, El, all } = await resultDom(t);
   const root = new El("main");
   const view = showResult(root, lossResult, { career: awardOf(lossResult, { streak: 2 }, 90) });
   const steps = all(root).filter((e) => e.className === "rp-step");
-  assert.deepEqual(steps.map((s) => s.step).slice(-2), ["clearance", "close"]);
+  assert.deepEqual(steps.map((s) => s.step).slice(-2), ["clearance", "tail"]);
   const text = steps.at(-2).textContent;
   for (const want of ["CLEARANCE RECEIPT", "DEPTH REACHED", "LAYERS BROKEN", "STREAK · DAY 2", "+78", "GRANTED"]) assert.ok(text.includes(want), want);
   assert.ok(!text.includes("ENDLESS"), "lines that paid nothing are left out");
@@ -367,6 +371,7 @@ test("the receipt ticks in line by line, a tap lands it at once, and reduced mot
   const play = () => {
     const root = new El("main");
     const view = showResult(root, lossResult, { career });
+    openFile(root, all);
     const steps = all(root).filter((e) => e.className === "rp-step");
     const rows = () => all(steps.find((s) => s.step === "clearance")).filter((e) => e.className === "rp-row" && e.children.length === 4);
     const total = () => all(root).find((e) => e.className === "rp-total").text;
@@ -404,34 +409,39 @@ test("after a clear the debrief is a FIELD DEBRIEF: STRAIN DESTROYED and Vey's l
   assert.doesNotMatch(text, /DEATH DEBRIEF|See you tomorrow/);
 });
 
-test("the report stays up until the DEBRIEF key is pressed: taps on the sheet never leave it, and the REPORT key goes back (Mathew 2026-11-18)", async (t) => {
+test("the result opens on the card; FULL FILE opens the report, taps on it never leave it, and BACK returns to the card", async (t) => {
   const { showResult, El, all } = await resultDom(t);
   const deb = (root) => all(root).find((e) => e.className === "rp-debrief");
-  const key = (root) => all(root).find((e) => e.text === "DEBRIEF ›");
   const a = new El("main");
   const va = showResult(a, lossResult, { reveal: true, onBack() {} });
-  assert.equal(deb(a).style.display, "none", "the report shows first");
-  key(a).listeners.click();
-  assert.equal(deb(a).style.display, "");
-  assert.ok(all(a).filter((e) => e.className === "rp-step").every((s) => s.style.display !== "none"), "the report is whole behind it");
-  va.destroy();
-
-  const b = new El("main");
-  const vb = showResult(b, lossResult, { reveal: true });
-  const sheet = all(b).find((e) => e.className === "rp-sheet");
+  assert.equal(deb(a).style.display, "", "the card shows first, with the bay's keys");
+  for (const s of ["LAB DEPTH", "in the water"]) assert.match(a.textContent, new RegExp(s));
+  openFile(a, all);
+  assert.equal(deb(a).style.display, "none", "the full file is up");
+  const sheet = all(a).find((e) => e.className === "rp-sheet");
   sheet.listeners.click(); // shows it all
-  assert.equal(deb(b).style.display, "none");
   sheet.listeners.click(); // a second tap is reading, not leaving
-  assert.equal(deb(b).style.display, "none", "the finished report stays up");
-  key(b).listeners.click();
-  assert.equal(deb(b).style.display, "");
-  all(b).find((e) => e.text === "\u2039 REPORT").listeners.click();
-  assert.equal(deb(b).style.display, "none", "the REPORT key goes back to the report");
-  vb.destroy();
-
+  assert.equal(deb(a).style.display, "none", "the finished report stays up");
+  assert.ok(all(a).filter((e) => e.className === "rp-step").every((s) => s.style.display !== "none"));
+  all(a).find((e) => e.text === "\u2039 BACK").listeners.click();
+  assert.equal(deb(a).style.display, "", "BACK goes to the card");
+  va.destroy();
   const c = new El("main");
   showResult(c, lossResult, { reveal: false }).destroy();
-  assert.equal(deb(c).style.display, "", "a returning view opens on the debrief");
+  assert.equal(deb(c).style.display, "", "a returning view opens on the card too");
+});
+
+test("the card names the killer, the lesson and the build; practice and watch live in the full file", async (t) => {
+  const { showResult, El, all } = await resultDom(t);
+  const root = new El("main");
+  showResult(root, lossResult, { reveal: false, postmortem: pm, onPractice() {}, onWatch() {} }).destroy();
+  const card = all(root).find((e) => String(e.className).includes("rp-card"));
+  assert.match(card.textContent, /Terminated by LUNGER/);
+  assert.ok(all(card).some((e) => e.className === "rp-cardbuild"), "the build as one row of icons");
+  assert.doesNotMatch(card.textContent, /dive today again|watch your dive|CLEARANCE/, "the rest is one key away");
+  const tail = all(root).find((e) => e.step === "tail");
+  assert.match(tail.textContent, /dive today again/);
+  assert.match(tail.textContent, /watch your dive/);
 });
 
 test("the bay's keys: TRANSMIT, BOARD and back to lab sit in their sockets; a key with no handler is left out", async (t) => {

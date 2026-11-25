@@ -55,17 +55,17 @@ test("resultRankLine: guest and ranked ask the day's rank; a guest also gets the
   assert.equal(calls.length, 0);
 });
 
-test("the result's close step holds the rank line once it arrives, and a guest's claim button opens the sheet", async (t) => {
+test("the result card holds the rank line once it arrives, and a guest's claim button opens the sheet", async (t) => {
   withDom(t);
   const { showResult } = await import("../src/ui/result.js");
   const root = new El("main");
   let claimed = 0;
   const v = showResult(root, result, { reveal: false, rankLine: Promise.resolve({ text: "Would have placed top 18% today. Claim a name to rank tomorrow.", top: "#1 Mat · 6/6 · 5:00", guest: true }), onClaim: (done) => { claimed++; done(); } });
-  const close = all(root).find((e) => e.step === "close");
+  const close = all(root).find((e) => e.className === "rp-close");
   assert.ok(!close.textContent.includes("Would have placed"), "empty placeholder first");
   await tick();
   assert.match(close.textContent, /Would have placed top 18% today/);
-  assert.match(close.textContent, /#1 Mat · 6\/6 · 5:00/);
+  assert.match(all(root).find((e) => e.className === "rp-more").textContent, /#1 Mat · 6\/6 · 5:00/, "the board's top line is in the full file");
   const btn = all(close).find((e) => e.tagName === "button" && e.text === "Claim a name");
   btn.listeners.click();
   assert.equal(claimed, 1);
@@ -79,11 +79,11 @@ test("a rank line that never arrives or fails leaves the close step as today", a
   const root = new El("main");
   const v = showResult(root, result, { reveal: false, rankLine: Promise.reject(new Error("x")) });
   await tick();
-  const close = all(root).find((e) => e.step === "close");
+  const close = all(root).find((e) => e.className === "rp-close");
   assert.ok(!/placed|Top|unavailable/.test(close.textContent));
   const root2 = new El("main");
   showResult(root2, result, { reveal: false });
-  assert.equal(all(root2).find((e) => e.step === "close").children.filter((c) => c.className === "rp-rank").length, 0, "no board: no placeholder");
+  assert.equal(all(root2).find((e) => e.className === "rp-close").children.filter((c) => c.className === "rp-rank").length, 0, "no board: no placeholder");
   v.destroy();
 });
 
@@ -167,7 +167,7 @@ test("a verdict that lands after the rank is picked up by the recheck, in place 
   verdict = null;
   const root = new El("main");
   const v = showResult(root, result, { reveal: false, recheckMs: 5, rankLine: resultRankLine(client, result, "run1") });
-  const close = all(root).find((e) => e.step === "close");
+  const close = all(root).find((e) => e.className === "rp-close");
   await tick();
   assert.match(close.textContent, /Top 18% today/);
   verdict = { status: "rejected", reason: "x" };
@@ -266,14 +266,14 @@ test("resultRankLine sends the run's score and passes on the histogram and the r
   assert.equal(calls[1][2], null, "a result from before the score sends none");
 });
 
-test("the debrief's rank slot shows the histogram CRT and the rival tag under the line", async (t) => {
+test("the full file shows the histogram CRT and the rival tag for the rank", async (t) => {
   withDom(t);
   const { showResult } = await import("../src/ui/result.js");
   const root = new El("main");
   const v = showResult(root, result, { reveal: false, rankLine: Promise.resolve({ text: "Top 40% today · #4 of 10 so far", top: "", guest: false,
     histogram: { bins: [1, 2, 3, 0], max: 9000, mine: 2 }, rival: "Kelp_Queen is 340 ahead" }) });
   await tick();
-  const close = all(root).find((e) => e.step === "close");
+  const close = all(root).find((e) => e.className === "rp-more"); // the card keeps the line; the spread is in the full file (daily cut step 6)
   const hist = all(close).find((e) => e.className === "bd-hist");
   assert.ok(hist, "the histogram");
   const bars = all(hist).filter((e) => e.className.startsWith("bd-bar"));

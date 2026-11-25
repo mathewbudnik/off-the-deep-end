@@ -467,11 +467,28 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     }
   }
 
-  // The debrief console (the second page): the level bar, Vey's note, then the board line, the streak and the full file.
-  const console_ = el("div", "rp-screen dl-scroll", null, "left:42px;top:346px;width:314px;height:280px;padding:4px 6px;overflow-y:auto;scrollbar-width:none;font-size:18px;line-height:1.08");
-  if (clearanceBar) console_.appendChild(clearanceBar);
-  console_.appendChild(el("div", "rp-vey", result.cleared ? DEBRIEF_NOTE.clear : DEBRIEF_NOTE.loss, `margin-top:10px;padding:6px 10px;border:2px solid ${CRT.line};border-style:none solid;font-size:20px;line-height:1.1;color:${CRT.text}`));
-  const close = step("close", undefined, console_);
+  // The result card (daily cut step 6, docs/2026-11-25-daily-cut.md): the page a dive opens on. One screen: how deep and how long, what
+  // killed you and the one move that beats it, the build, the board line (and the name prompt), the streak; the bay's TRANSMIT, BOARD, back.
+  // Everything else (the typed autopsy, score, Clearance receipt, damage, watch, practice) is the full file, one key away.
+  const console_ = el("div", "rp-screen rp-card dl-scroll", null, "left:42px;top:346px;width:314px;height:280px;padding:4px 6px;overflow-y:auto;scrollbar-width:none;font-size:18px;line-height:1.08");
+  const fieldOf = (k) => m.fields.find(([f]) => f === k)?.[1];
+  console_.appendChild(el("div", "rp-big", `LAB DEPTH ${fieldOf("Lab depth")}`, `font-family:'Allerta Stencil',monospace;font-size:26px;letter-spacing:.04em;color:${CRT.amber};text-shadow:0 0 8px ${CRT.amber}66`));
+  console_.appendChild(el("div", "rp-time", [fieldOf("Time in water") + " in the water", fieldOf("Endless survived") && `endless ${fieldOf("Endless survived")}`].filter(Boolean).join(" · "), `font-size:18px;color:${CRT.dim}`));
+  if (killer) {
+    const kl = el("div", "rp-killer", null, `margin-top:6px;display:flex;align-items:center;gap:8px;font-size:17px;color:${CRT.amber}`);
+    kl.append(el("div", "rp-kpic", null, `flex:none;width:30px;height:30px;border:2px solid #07060F;background:#E8F4EE url(assets/${killer.sprite}) 0 0/auto 100% no-repeat;image-rendering:pixelated`),
+      el("span", "", `Terminated by ${killer.boss ? m.strain : killer.name}`));
+    console_.appendChild(kl);
+  }
+  if (m.margin) console_.appendChild(el("div", "rp-hand", m.margin, "margin-top:4px;font-size:19px;line-height:1.1;transform:rotate(-1deg)"));
+  if (m.mutations.length) {
+    const row = el("div", "rp-cardbuild", null, "margin-top:6px;display:flex;flex-wrap:wrap;gap:2px");
+    for (const id of m.mutations) { const a = getAugment(id); if (!a) continue; const s = el("div", "rp-sticker"); s.setAttribute("aria-label", a.name); s.appendChild(iconEl(id, a.tier, 1)); row.appendChild(s); }
+    console_.appendChild(row);
+  }
+  const close = el("div", "rp-close");
+  console_.appendChild(close);
+  const more = el("div", "rp-more"); // the board's histogram, rival and top line: the full file's
   let alive = true, recheck = null;
   if (rankLine) { // filled in when the board answers; the empty line holds its place, nothing waits on it
     const slot = el("div", "rp-rank", null, `margin-top:8px;min-height:16px;font-size:18px;line-height:1.1;color:${CRT.text}`);
@@ -482,10 +499,10 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
       if (onBoard) { first.setAttribute("aria-label", `${r.text}. Open the daily board`); first.addEventListener("click", onBoard); }
       slot.appendChild(first);
       const hist = histogramEl(r.histogram), rival = rivalEl(r.rival); // score design §3.3 (S3): where today's scores sit, and the one name to beat
-      if (hist) slot.appendChild(hist);
-      if (rival) slot.appendChild(rival);
+      if (hist) more.appendChild(hist);
+      if (rival) more.appendChild(rival);
       if (r.recheck) recheck = setTimeout(() => { if (alive) first.textContent = r.recheck(); }, recheckMs);
-      if (r.top) slot.appendChild(el("div", "", r.top, `color:${CRT.dim}`));
+      if (r.top) more.appendChild(el("div", "", r.top, `color:${CRT.dim}`));
       if ((r.guest && onClaim) || onName) { // a guest claims a name; a given name (Subject_1234, viral loop V1) is swapped once
         const b = el("button", "rp-act", onName ? "pick your name" : "Claim a name", `flex:none;height:44px;padding:0 12px;margin-top:4px;border:2px dashed ${CRT.dim};color:${CRT.text};font-family:VT323,monospace;font-size:18px`);
         b.addEventListener("click", () => (onName ?? onClaim)(() => b.remove()));
@@ -499,12 +516,17 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     tick = setInterval(() => { next.textContent = nextLine(streakDays, msUntilNextDay(new Date())); }, 30000);
     close.appendChild(next);
   }
+  // The full file's last step: Clearance, Vey's note, the board's spread, practice, watch, then the folded rest.
+  const tail = step("tail");
+  if (clearanceBar) tail.appendChild(clearanceBar);
+  tail.appendChild(el("div", "rp-vey", result.cleared ? DEBRIEF_NOTE.clear : DEBRIEF_NOTE.loss, `margin-top:10px;padding:6px 10px;border:2px solid ${CRT.line};border-style:none solid;font-size:20px;line-height:1.1;color:${CRT.text}`));
+  tail.appendChild(more);
   if (onPractice) { // the daily is spent, the practice tank is not: one tap from the debrief (Spelunky 2 and Slay the Spire both leave a run open beside the daily)
     // Viral loop V2: the daily's own seed again, unranked (Spelunky's daily leaves you itching to retry; here you can, once it counts for nothing).
     const again = el("button", "rp-practice", result.practice ? "dive again \u203a" : "dive today again \u00b7 unranked \u203a", `display:block;width:100%;min-height:34px;margin-top:8px;padding:2px 6px;text-align:left;background:transparent;border:2px solid ${CRT.green};color:${CRT.green};font-family:VT323,monospace;font-size:19px;letter-spacing:.04em;cursor:pointer`);
     again.setAttribute("aria-label", result.practice ? "Dive again, unranked" : "Dive today's run again. It does not count");
     again.addEventListener("click", onPractice);
-    close.appendChild(again);
+    tail.appendChild(again);
   }
   // Viral loop V3: watch your own dive back, and the run a friend sent you, which waited for this dive (Spelunky's daily: compare runs).
   for (const [go, label, aria] of [[onWatchSent, "watch the run you were sent \u203a", "Watch the run you were sent"], [onWatch, "watch your dive \u203a", "Watch your dive back"]]) {
@@ -512,7 +534,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     const b = el("button", "rp-watch", label, `display:block;width:100%;min-height:34px;margin-top:8px;padding:2px 6px;text-align:left;background:transparent;border:2px solid ${CRT.violet};color:${CRT.violet};font-family:VT323,monospace;font-size:19px;letter-spacing:.04em;cursor:pointer`);
     b.setAttribute("aria-label", aria);
     b.addEventListener("click", go);
-    close.appendChild(b);
+    tail.appendChild(b);
   }
 
   // The full file: everything for the expert, folded so a newcomer never has to read it (quality plan P10).
@@ -545,7 +567,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     if (m.fileLesson) file.appendChild(el("div", "rp-hand", m.fileLesson, "margin-top:6px;font-size:16px;line-height:1.15"));
   }
   file.appendChild(el("div", "rp-hand", m.signoff, "margin-top:10px;font-size:15px;line-height:1.2;transform:rotate(-1deg)"));
-  close.appendChild(file);
+  tail.appendChild(file);
 
   // The button bay: Gemini's three grey arcade keys, lit in the mock-up's colours by a glass layer; a key with nothing to do stays grey.
   const bay = el("div", "", null, "position:absolute;left:0;top:0;width:390px;height:844px;pointer-events:none");
@@ -593,8 +615,8 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
 
   // The terminal's scanlines over the report, and its side monitor: the way on to the debrief.
   if (!reducedMotion()) scene.place(el("div", "rp-scan"), { x: 44, y: 84, w: 332, h: 572 });
-  const key = el("button", "rp-key", "DEBRIEF ›");
-  key.setAttribute("aria-label", "On to the debrief");
+  const key = el("button", "rp-key", "\u2039 BACK");
+  key.setAttribute("aria-label", "Back to the result");
   scene.place(key, { x: 306, y: 702, w: 72, h: 64 });
 
   // The debrief page: Gemini's two-monitor console over the terminal (the mock-up's DEATH DEBRIEF; FIELD DEBRIEF after a clear).
@@ -609,9 +631,10 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   row.append(el("div", "rp-stamp", result.cleared ? "STRAIN DESTROYED" : "TERMINATED", `flex:none;padding:2px 8px;border:3px solid ${stampInk};color:${stampInk};font-size:${result.cleared ? 17 : 22}px`), snap);
   snap.style.transform = "scale(.8)"; snap.style.margin = "-14px -10px -14px 0";
   monitor.appendChild(row);
-  const reread = el("button", "rp-key", "\u2039 REPORT", "position:absolute;left:266px;top:70px;width:80px;height:44px");
-  reread.setAttribute("aria-label", "Read the autopsy report again");
-  deb.append(monitor, reread, console_, bay);
+  const reread = el("button", "rp-key rp-filekey", "FULL FILE \u203a", `display:block;width:100%;min-height:34px;margin-top:8px;padding:2px 6px;text-align:left;border:2px solid ${CRT.line};font-size:19px;letter-spacing:.04em`);
+  reread.setAttribute("aria-label", "Open the full file: the autopsy, score and Clearance");
+  console_.appendChild(reread); // the card's last row: everything else is one key away
+  deb.append(monitor, console_, bay);
   scene.place(deb, { x: 0, y: 0, w: 390, h: 844 });
   if (!reducedMotion()) deb.appendChild(el("div", "rp-scan", null, "position:absolute;left:48px;top:70px;width:298px;height:174px"));
 
@@ -620,12 +643,20 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     if (onDebrief) return; onDebrief = true;
     showAll();
     deb.style.display = "";
-    if (!reducedMotion()) for (const e of [monitor, console_]) { const keep = e === console_ ? " dl-scroll" : ""; e.className = "rp-screen" + keep; void e.offsetWidth; e.className = "rp-screen rp-crt-on" + keep; } // the CRTs power on
+    if (!reducedMotion()) for (const e of [monitor, console_]) { const keep = e === console_ ? " rp-card dl-scroll" : ""; e.className = "rp-screen" + keep; void e.offsetWidth; e.className = "rp-screen rp-crt-on" + keep; } // the CRTs power on
   };
-  const goAutopsy = () => { onDebrief = false; deb.style.display = "none"; };
+  let opened = false;
+  const goAutopsy = () => { // the full file: typed out step by step the first time (a tap finishes it), whole after that
+    onDebrief = false; deb.style.display = "none";
+    if (opened) return; opened = true;
+    if (reveal) { next = 0; for (const s of steps) s.style.display = "none"; showNext(); }
+  };
   key.addEventListener("click", goDebrief);
   reread.addEventListener("click", goAutopsy);
-  // A tap on the report finishes typing it. Only the DEBRIEF key moves on: the file stays up for as long as it is being read.
-  if (reveal) { sheet.addEventListener("click", () => { if (next < steps.length) showAll(); }); showNext(); } else { steps[0].sound(); goDebrief(); }
+  if (reveal) sheet.addEventListener("click", () => { if (next < steps.length) showAll(); });
+  // The page opens on the card. Only the keys move between the card and the file: a file stays up for as long as it is being read.
+  steps[0].sound(); deb.style.display = "";
+  if (!reducedMotion()) for (const e of [monitor, console_]) { const keep = e === console_ ? " rp-card dl-scroll" : ""; e.className = "rp-screen" + keep; void e.offsetWidth; e.className = "rp-screen rp-crt-on" + keep; }
+  onDebrief = true;
   return { destroy: () => { alive = false; clearTimeout(recheck); clearInterval(tick); clearTimeout(timer); receiptTimers.forEach(clearTimeout); scene.destroy(); } };
 }
