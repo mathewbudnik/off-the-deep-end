@@ -3,7 +3,7 @@
 // Art hooks: getSheet("dose/<name>") is drawn when it exists, else the placeholder: head + faces (DX-01), front (DX-03),
 // carrier (DX-05), bsl1..bsl4 (DX-06), glove (DX-09). Still code-only: neck and arm (DX-02), tubes and gauge (DX-04),
 // controls (DX-08), label and notes (DX-10), FX (DX-12), decay (DX-13). No DOM at import.
-import { CLASS_OF, CLASS_COLOR, PRESSURE_COLOR, PACES, dispensePace, revealPlan, hurryAllowed, hurryTarget, arrivalBeats, buildBeats, releaseBeats, phaseLength } from "../dispense.js";
+import { CLASS_OF, CLASS_COLOR, PRESSURE_COLOR, PACES, dispensePace, revealPlan, hurryAllowed, hurryTarget, arrivalBeats, buildBeats, releaseBeats, swapBeats, autoPulls, phaseLength } from "../dispense.js";
 import { HAPTICS } from "../dispense-audio.js";
 import { createDoseMemory, noteTaken, doseLine, doseBand, stationHealth, decayLine } from "../dose-brain.js";
 import { BOOP_LINES, BOOP_NOTE, VEY_STICKIES, SMALL_PRINT } from "./dose-lines.js";
@@ -50,7 +50,8 @@ const TRADE_LINES = { blood: "One heart. Pleasure doing business.", patch: "Patc
 const FLUSH_BTN = { x: 19, y: 305, w: 31, h: 21 }, FLUSH_STUDS = [306, 315, 325, 334], FLUSH_STUD_X = 58;
 
 // opts: { offers: [{ id, tier }], kind, depth, rng, plan?, views, refills, memory, reroll() -> offers, reducedMotion, reduceFx, rolls?: { at, of, reel },
-//         chained? (a later roll of a floor-end visit: no push-in, no boot), more? (another roll follows: no pull-back), audio, audioCtx, buzz, reserve,
+//         chained? (a later roll of a floor-end visit: the cards swap in place, dispense.js swapBeats), more? (another roll follows: no pull-back),
+//         autoPull? (DOSE pulls the handle himself once the machine waits: every roll but the starter), audio, audioCtx, buzz, reserve,
 //         bleed?() -> bool (out of refills, FLUSH still pulls once for a heart), canPatch?() -> bool and patch?() -> bool (a lit refill light for a heart) }
 // The element chip on an item's file: four letters, so nanites never reads "NAN".
 export const ELEMENT_TAG = Object.freeze({ plasma: "PLAS", radiation: "RAD", nanites: "NANO", gravity: "GRAV", cryo: "CRYO" });
@@ -138,7 +139,8 @@ export function showDispensary(root, opts, onPick) {
   // ---- state ----
   const start = performance.now();
   const pushMs = reducedMotion || opts.chained ? 0 : pace === "cinematic" ? 800 : pod ? 300 : 400; // the camera leans in from the arena (§3); pods too, shorter, so the machine never pops in
-  let phase = pushMs ? "approach" : "arrival", t0 = start + pushMs, beats = arrivalBeats(pace, carriers.length), fired = new Set();
+  const swapping = opts.chained ? swapBeats(pace, tier) : null; // a later roll of one visit: the cards swap in place (dispense.js swapBeats)
+  let phase = swapping ? "release" : pushMs ? "approach" : "arrival", t0 = swapping ? start : start + pushMs, beats = swapping ?? arrivalBeats(pace, carriers.length), fired = new Set();
   let pressure = 0, holding = false, holdSnd = null, cracked = 0, lastFrame = start;
   let trauma = 0, shards = [], sparks = [], puffs = [], ring = null, frozenUntil = 0;
   let lightTier = null, containerTier = plan.startTier, selected = -1, selectedAt = 0, leaving = null, flushing = null;
@@ -146,6 +148,7 @@ export function showDispensary(root, opts, onPick) {
   let handle = 0, handleV = 0, locked = false, autoPull = false, lastDetent = 0, drag = null;
   let cover = 0, coverV = 0, coverOpen = false, cord = 0, cordV = 0, refills = refillsMax, flushes = 0, pressAt = -1e9, spentAt = -1e9;
   let bledLast = false;
+  if (swapping) { pressure = 1; cracked = P.cracks.length; lightTier = plan.startTier; } // the machine is already primed from the roll before
   const bleedOk = () => !pod && refills <= 0 && !!opts.bleed?.(); // FLUSH pulls once more, for a heart
   const patchOk = () => !pod && refills > 0 && !!opts.canPatch?.(); // a lit refill light trades for a heart
   const flushReady = () => phase === "choose" && (refills > 0 || bleedOk()) && !flushing;
@@ -182,7 +185,7 @@ export function showDispensary(root, opts, onPick) {
       case "tell": lightTier = plan.startTier; play("tell", lead, CLASS_OF[plan.startTier]); buzz(HAPTICS.crack); kick(0.3); cracked = 3; break;
       case "silence": audio?.duck(audioAt(lead), -30, 0.05); break;
       case "freeze": frozenUntil = performance.now() + lead + b.dur; break;
-      case "burst": burst(lead); break;
+      case "burst": if (!swapping || flushes) burst(lead); break; // a swap's burst is only a marker
       case "land": land(lead, CLASS_OF[containerTier]); break;
       case "stutter": play("stutter", lead); buzz(HAPTICS.fake); if (!say("upgrade")) setFace("suspicious", 900); break;
       case "swap": containerTier = tier; lightTier = tier; shatterContainers(); land(lead + 120, cls); break;
@@ -463,6 +466,7 @@ export function showDispensary(root, opts, onPick) {
     }
     // the handle: tap-and-hold auto-pulls after 0.6 s; otherwise it springs back with one overshoot
     if (drag?.kind === "handle" && !drag.moved && !locked && (phase === "await" || phase === "build") && now - drag.t0 > 600) autoPull = true;
+    if (autoPulls({ autoPull: opts.autoPull, phase, locked, grabbed: drag?.kind === "handle" })) autoPull = true; // DOSE pulls it himself
     if (autoPull && !locked) { handle = Math.min(1, handle + dt / 160); if (handle >= 1) lockHandle(); }
     else if (!locked && drag?.kind !== "handle") { handleV += (-handle * 0.0006 - handleV * 0.03) * dt; handle += handleV * dt; }
     const det = Math.floor(clamp01(handle) * 5);

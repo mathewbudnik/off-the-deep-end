@@ -88,6 +88,19 @@ export function releaseBeats(paceName, tier, plan = { startTier: tier, upgrade: 
   return seq(pairs);
 }
 
+// A chained roll (the 2nd+ roll of one floor-end visit, daily cut step 1): no tube, no pull, no burst. Fresh containers drop into the
+// cradles, land, open and the cards rise (about 0.8 s at pod pace). "burst" is a 1 ms marker so the containers draw from the start; it
+// makes no blast. A mythic gets no swap (null): it keeps its whole vault.
+export function swapBeats(paceName, tier) {
+  if (tier === "mythic") return null;
+  const p = PACES[paceName], cls = CLASS_OF[tier];
+  return seq([["burst", 1], ["land", p.land], ["open", p.open[cls - 1]], ["rise", p.rise], ["settle", p.settle]]);
+}
+
+// DOSE pulls his own handle (daily cut step 1): on every roll but the day's starter, the handle drops by itself once the machine is
+// waiting, unless the player already has a finger on it.
+export const autoPulls = ({ autoPull = false, phase, locked = false, grabbed = false }) => !!autoPull && phase === "await" && !locked && !grabbed;
+
 // Hurry jumps to the start of the next beat (never straight to the result); the vault and the upgrade stutter never hurry.
 const locked = (b) => b.name.startsWith("vault") || b.name === "stutter";
 export function hurryTarget(beats, t) {

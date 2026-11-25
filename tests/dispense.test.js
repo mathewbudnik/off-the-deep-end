@@ -137,3 +137,31 @@ test("every dispensary pace keeps the starter's whole sequence: a hold, and no b
     assert.ok(releaseBeats(name, "rare").map((b) => b.name).join() === releaseBeats("cinematic", "rare").map((b) => b.name).join(), `${name}: same beats as the starter`);
   }
 });
+
+// Daily cut step 1 (docs/2026-11-25-daily-cut.md): DOSE pulls his own handle, and a later roll of one visit swaps its cards in place.
+import { swapBeats, autoPulls, releaseBeats as relBeats, phaseLength as lenOf } from "../src/dispense.js";
+test("swapBeats: a silent burst marker, then land, open, rise and settle, under a second at pod pace", () => {
+  const b = swapBeats("pod", "rare");
+  assert.deepEqual(b.map((x) => x.name), ["burst", "land", "open", "rise", "settle"]);
+  assert.equal(b[0].dur, 1, "the burst is only a marker");
+  assert.ok(lenOf(b) < 1000, `${lenOf(b)} ms`);
+  for (const tier of ["common", "rare", "prismatic"]) assert.ok(lenOf(swapBeats("standard", tier)) < lenOf(relBeats("standard", tier)), tier);
+});
+test("swapBeats: a mythic gets no swap, so it keeps the whole vault", () => {
+  assert.equal(swapBeats("pod", "mythic"), null);
+});
+test("autoPulls: only with the option on, only while the machine waits, never over a finger or a locked handle", () => {
+  assert.equal(autoPulls({ autoPull: true, phase: "await" }), true);
+  assert.equal(autoPulls({ autoPull: false, phase: "await" }), false, "the starter: the player pulls");
+  for (const phase of ["approach", "arrival", "build", "release", "choose"]) assert.equal(autoPulls({ autoPull: true, phase }), false, phase);
+  assert.equal(autoPulls({ autoPull: true, phase: "await", locked: true }), false);
+  assert.equal(autoPulls({ autoPull: true, phase: "await", grabbed: true }), false, "a finger on the handle wins");
+});
+test("main.js: every roll but the starter auto-pulls; the orientation tank and the starter keep the pull", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+  assert.equal((src.match(/autoPull: !tutorial/g) || []).length, 2, "the reel and the pod rolls");
+  assert.match(src, /kind: "reward",\s*autoPull: true/);
+  const starter = src.slice(src.indexOf('kind: "starter"'), src.indexOf('kind: "starter"') + 600);
+  assert.doesNotMatch(starter.slice(0, starter.indexOf("}, (id)")), /autoPull/, "the starter is the player's pull");
+});

@@ -521,6 +521,7 @@ function sync() {
       offers: reelCards(), // rarity is power: shown at the reel's rarity and level gain; a contaminated dose with its cost
       kind: "reel",
       ...rollOpts,
+      autoPull: !tutorial, // DOSE pulls his own handle on every roll but the starter (daily cut step 1); the orientation tank teaches the pull
       ...diverOpts(),
       depth: game.world.tier,
       rng,
@@ -551,6 +552,7 @@ function sync() {
     screen = showDispensary(ui, {
       offers: game.world?.pendingPick?.offers ?? [],
       ...rollOpts,
+      autoPull: !tutorial, // DOSE pulls his own handle on every roll but the starter (daily cut step 1); the orientation tank teaches the pull
       ...diverOpts(),
       kind: "pod",
       depth: game.world?.tier ?? 1,
@@ -579,6 +581,7 @@ function sync() {
     screen = showDispensary(ui, {
       offers: game.rewardOffers,
       kind: "reward",
+      autoPull: true, // DOSE pulls his own handle (daily cut step 1)
       ...diverOpts(),
       refills: game.rerolls,
       reroll: () => (game.reroll() ? game.rewardOffers : null),
