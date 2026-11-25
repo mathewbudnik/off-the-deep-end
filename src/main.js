@@ -144,8 +144,9 @@ if (sim) window.addEventListener("keydown", (e) => {
 // Every player-facing handoff fades to black, then navigates; the next page's loader starts black.
 const goCut = (url) => cutTo(() => { location.href = url; }, { reduced: !!matchMedia?.("(prefers-reduced-motion: reduce)").matches });
 const toTutorial = () => goCut(`${location.pathname}?${sim ? "sim&" : ""}tutorial`);
-// Viral loop V1 (docs/2026-11-15-viral-loop-design.md): the daily dive is the tutorial. A first visit opens on the briefing, one tap from
-// the first pick; the intake form waits until after the first dive, and the orientation tank is only ever opened from home's "how to".
+// The front door (docs/2026-11-25-daily-cut.md step 5; viral loop V1): until today's dive is spent, every visit opens on today's briefing,
+// one tap from the first pick. Home is behind its LAB tag, and home's DIVE dives at once. No intake form: the name is asked on the result.
+// The orientation tank is only ever opened from home's "how to".
 const onboarded = () => practice || tutorial || watch || lab.getProfile().onboarded;
 // A shared link (?r=<runId>, viral loop V2/V3): the run waits for the reader's own dive today; if that is already filed, it plays now.
 const sharedRun = !watch && !practice && !tutorial ? params.get("r") : null;
@@ -401,7 +402,7 @@ function placePauseBtn() {
 window.addEventListener("resize", resize);
 
 // ---- screens: shown whenever the game state (or the lab view in front of it) changes ----
-// labView: "intake" | "howto" | "home" | "report" | "stats" | "archive" | "board" | null. A first launch opens the intake form before home. Home sits in front of the briefing before the dive and of the locked state after it.
+// labView: "howto" | "home" | "report" | "stats" | "archive" | "board" | null. Before today's dive the page opens on the briefing (null); after it, on home.
 let shown = null, screen = null, toReport = false;
 // Readable numbers (ui/readable.js): the dispenser reads its cards against the diver's live stats.
 const diverOpts = () => {
@@ -411,8 +412,8 @@ const diverOpts = () => {
 };
 const visit = createVisit(); // a floor end's pods and reel open as rolls of one dispenser visit (ui/rolls.js)
 let archiveTab = "reactions";
-let labView = practice || tutorial || watch ? null : !onboarded() ? (game.state === "briefing" ? null : game.state === "locked" ? "intake" : null) : game.state === "briefing" || game.state === "locked" ? "home" : null;
-const goHome = () => { labView = onboarded() ? "home" : "intake"; sync(); }; // after a first dive, the lab's door is the intake form
+let labView = practice || tutorial || watch ? null : game.state === "locked" ? "home" : null;
+const goHome = () => { labView = "home"; sync(); };
 // A new deploy while this tab is open (src/update-check.js): reload on the home screen with no sheet open, never mid-dive.
 const updates = sim || practice || tutorial || watch ? null
   : watchBuild({ fetchBuild: () => fetch("__build", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)), onNew: () => reloadIfStale() });
@@ -482,7 +483,7 @@ function sync() {
     screen = showReport({ reveal: false }); // a file already read opens whole
   } else if (shown === "briefing") {
     // The dossier (polish P8): today's top three and the streak fill the space. Its DIVE asks for the ticket (a guest is given a name first, V1).
-    screen = showBriefing(ui, game.day, () => diveAsked(() => { setVariantShown(reveal().variant); if (!boardPractice) counter?.dived(lab.history()); game.dive(); sync(); }), { firstDive: firstDive(), featured: reveal().featured,
+    screen = showBriefing(ui, game.day, startDive, { firstDive: firstDive(), featured: reveal().featured, onLab: practice || tutorial || boardPractice ? null : goHome,
       streakDays: practice || tutorial || boardPractice ? null : streak(storage.history(), key) + 1, boardTop: client?.board && !practice && !tutorial ? client.board(key, 3).catch(() => null) : null, onOpen: () => playUi("stamp") });
   } else if (shown === "lab") {
     const { audio: dAudio, audioCtx: dCtx } = getDispensaryAudio();
@@ -676,7 +677,7 @@ function showLabHome() {
   return showHome(ui, { ...model, notesUnread: unreadNotes().length > 0 }, {
     reduced: reducedMotion(), firstShow, suitIssued, onGlass: () => { playUi("clunk"); doseBuzz([12]); }, // the living home (polish P6)
     weapon: game.day.weapon, printFile: printed,
-    onDive: () => { labView = null; sync(); }, // the briefing's DIVE asks for the ticket
+    onDive: startDive, // straight into the dive: the briefing was the page's first screen
     onOpenFile: () => { labView = "report"; sync(); },
     build, // the local server's last commit, when it says (a static host does not)
     onStats: () => { labView = "stats"; sync(); },
@@ -696,6 +697,8 @@ function showLabHome() {
 // A ticket already handed out today (stored, and the run never started: still briefing, say after a reload) is resumed, not asked again.
 // A ticket that answers after the wait still ranks the run if it has barely begun (lateTicket); otherwise it is ignored.
 let boardPractice = false, asking = false, rankedRunId = client?.account() ? loadRunId(backend, key) : null; // kept across a reload for the result's rank line
+// DIVE, from the briefing or from home: the ticket, then the starter roll.
+function startDive() { diveAsked(() => { setVariantShown(reveal().variant); labView = null; if (!boardPractice) counter?.dived(lab.history()); game.dive(); sync(); }); }
 async function diveAsked(go) {
   if (!client || game.state !== "briefing" || boardPractice) return go();
   if (asking) return;

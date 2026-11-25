@@ -163,7 +163,7 @@ export function ruleBlock(day) {
 // opts: { firstDive, streakDays (null for none), boardTop (a promise of board rows, or null), onOpen (the sting) }
 // onClaim(done): a guest's "Claim a name" before DIVE (Mathew 2026-11-11: name yourself off the bat, so the first run ranks); the caller
 // opens the claim sheet and calls done() after a successful claim, which removes the button. The ticket is asked at DIVE, after the claim.
-export function showBriefing(root, day, onDive, { firstDive = false, featured = true, streakDays = null, boardTop = null, onOpen, onClaim } = {}) {
+export function showBriefing(root, day, onDive, { firstDive = false, featured = true, streakDays = null, boardTop = null, onOpen, onClaim, onLab } = {}) {
   ensureStyle();
   if (!document.getElementById?.("dl-brief-style")) {
     const s = h("style"); s.id = "dl-brief-style"; s.textContent = CSS;
@@ -216,6 +216,12 @@ export function showBriefing(root, day, onDive, { firstDive = false, featured = 
     sheet.appendChild(claim);
   }
   scene.place(btn, { x: 38, y: 709, w: 315, h: 96 }); // the red bar in the plate's socket
+  if (onLab) { // the way into the lab (home: settings, practice, the file) from the page's first screen (daily cut step 5)
+    const back = h("button", "bf-alt bf-lab", "LAB");
+    back.setAttribute("aria-label", "Open the lab");
+    back.addEventListener("click", () => { if (!done) onLab(); });
+    scene.place(back, { x: 26, y: 28, w: 96, h: 48 });
+  }
   onOpen?.();
   return { destroy: () => scene.destroy() };
 }

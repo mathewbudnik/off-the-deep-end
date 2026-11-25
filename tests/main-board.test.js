@@ -97,15 +97,19 @@ async function boot(t, { boardUrl = "https://board.test", client = stubClient(),
     await settle();
   } finally { hooks.deregister(); }
   const key = boardDayKey(new Date());
+  const homeDive = () => ui.children.at(-1).children.find((c) => c.className === "lab-stage")?.children.find((c) => c.textContent === "DIVE" && c.className !== "bf-go"); // home's DIVE, not the briefing's
   return {
+    homeDive,
     state, saved, reloads, key, first: state.game, body: globalThis.document.body,
-    // Home's DIVE (skipped on a first visit, which opens on the briefing), then the briefing's DIVE (which gives a guest a name and asks
-    // for the ticket; `wait` ms pass after it) and the lab release.
-    async dive({ wait = 0, home = true } = {}) {
-      if (home) ui.children.at(-1).children.find((c) => c.className === "lab-stage").children.find((c) => c.textContent === "DIVE").dispatchEvent(new Event("click"));
-      await settle();
-      const find = (el) => (el.className === "bf-go" ? el : (el.children ?? []).map(find).find(Boolean));
-      find(ui.children.at(-1)).dispatchEvent(new Event("click")); // the briefing dossier's DIVE (polish P8)
+    // The page opens on the briefing (daily cut step 5). Its DIVE gives a guest a name and asks for the ticket (`wait` ms pass after it);
+    // viaLab goes through the briefing's LAB tag to home and dives from home's DIVE instead. Then the lab release.
+    async dive({ wait = 0, viaLab = false } = {}) {
+      const find = (cls, el = ui.children.at(-1)) => (String(el.className ?? "").split(" ").includes(cls) ? el : (el.children ?? []).map((c) => find(cls, c)).find(Boolean));
+      if (viaLab) {
+        find("bf-lab").dispatchEvent(new Event("click"));
+        await settle();
+        homeDive().dispatchEvent(new Event("click"));
+      } else find("bf-go").dispatchEvent(new Event("click")); // the briefing dossier's DIVE (polish P8)
       if (wait) await new Promise((r) => setTimeout(r, wait));
       await settle();
       if (reloads.length) return;
@@ -196,15 +200,32 @@ test("main: a taken given name tries a tailed one; offline plays unranked with n
   assert.ok(b.saved.has("dailylab:" + b.key));
 });
 
-// Viral loop V1: a first visit (no intake signed) opens on the briefing, one tap from the first pick: no form and no orientation tank first.
-test("main: a first visit opens on the briefing and dives in one tap; the intake waits until after the dive", async (t) => {
+// The front door (daily cut step 5; viral loop V1): a first visit opens on the briefing, one tap from the first pick: no form and no
+// orientation tank first.
+test("main: a first visit opens on the briefing and dives in one tap", async (t) => {
   const client = stubClient({ account: null, ticket: { runId: "r1", day: boardDayKey(new Date()) } });
   const app = await boot(t, { client, stored: { "dailylab:profile": JSON.stringify({ subject: "0427", signature: null, onboarded: false, coached: false }) } });
   assert.equal(app.reloads.length, 0, "no redirect to the orientation tank");
   assert.equal(app.state.game.state, "briefing");
-  await app.dive({ home: false });
+  assert.equal(app.homeDive(), undefined, "the briefing is the first screen, not home");
+  await app.dive();
   assert.equal(app.state.game.state, "fight", "one tap on the briefing, then the first pick");
-  assert.equal(JSON.parse(app.saved.get("dailylab:profile")).onboarded, false, "the intake has not been asked yet");
+});
+
+test("main: a returning player also opens on the briefing; home's DIVE dives at once, with no second briefing", async (t) => {
+  const client = stubClient({ ticket: { runId: "r1", day: boardDayKey(new Date()) } });
+  const app = await boot(t, { client });
+  assert.equal(app.homeDive(), undefined, "the page opens on the briefing");
+  await app.dive({ viaLab: true });
+  assert.equal(client.calls.startRun, 1, "home's DIVE asks for the ticket itself");
+  assert.equal(app.state.game.state, "fight");
+});
+
+test("main: nothing routes to the intake form any more; home is the lab's only door", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const src = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /labView\s*=[^;]*"intake"/, "no path sets labView to the intake");
+  assert.match(src, /const goHome = \(\) => \{ labView = "home"; sync\(\); \};/);
 });
 
 test("main: offline (a null ticket) plays unranked with no uploads", async (t) => {
@@ -289,18 +310,15 @@ test("main: a ticket that answers after 10 s of the run is ignored", async (t) =
   assert.equal(app.saved.has(`dailylab:board-run:${key}`), false);
 });
 
-test("main: after a first dive the way into the lab is the intake form, and signing it opens home with no orientation tank", async (t) => {
+test("main: after a first dive the page opens on home: no intake form and no orientation tank", async (t) => {
   const key = boardDayKey(new Date());
   const result = { key, build: [], tierReached: 2, cleared: false, reactions: [], reactionIds: [], layersBroken: 0, cracked: [null, null, null], path: [], dive: 1, stats: { kills: 3, time: 40, weapon: "pistol", levels: {} } };
   const app = await boot(t, { client: stubClient({ account: null }), stored: {
     "dailylab:profile": JSON.stringify({ subject: "0427", signature: null, onboarded: false, coached: false }),
     ["dailylab:" + key]: JSON.stringify({ started: true, v: 2, result }) } });
-  assert.ok(app.state.intake, "the intake form is up");
-  app.state.intake.handlers.onDone([[[0, 0], [200, 0]]]);
-  const p = JSON.parse(app.saved.get("dailylab:profile"));
-  assert.equal(p.onboarded, true);
-  assert.equal(p.coached, true, "the orientation tank is never forced; home's how-to still opens it");
-  assert.equal(app.reloads.length, 0);
+  assert.equal(app.state.intake, undefined, "no intake form (daily cut step 5: the name is asked on the result)");
+  assert.ok(app.homeDive() === undefined && app.ui.children.at(-1).children.some((c) => c.className === "lab-stage"), "home is up");
+  assert.equal(app.reloads.length, 0, "the orientation tank is never forced; home's how-to still opens it");
 });
 
 // Viral loop V5: a lab invite (?lab=CODE) joins at once with an account, or after the first DIVE gives a guest its name.
