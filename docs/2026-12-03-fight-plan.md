@@ -163,20 +163,22 @@ The audit's point about outside players still holds. Each stage's build is the t
 
 ### Stage 4 as built (2026-12-04, branch `feat/fight-stage-4`, on top of stage 3)
 
-- **Walls.** Floor 2 always has one wall across the room with two gaps, above or below the middle. Floor 4 always has two solid blocks, one above and one below the middle, with a lane round each. Floor 5 gets one of three layouts by the day's seed: the wall with gaps, the two blocks, or six pillars. Floors 1 and 3, the boss floor and endless have no walls and run exactly as before.
+- **Walls.** Floor 2 always has one wall across the room with two gaps, above or below the middle. Floor 4 always has two solid blocks, one above and one below the middle, with a lane round each. Floor 5 gets one of three layouts by the day's seed: the wall with gaps, the two blocks, or six pillars. Floors 1 and 3, the boss floor and endless have no room layout. A bulkhead event can still shut its door there.
 - **What a wall stops:** you, a dash, every enemy, your darts, enemy shots, the eel's beam, and any touch, slash or lunge from the far side.
 - **Aim.** Darts go to the nearest enemy in sight and you hold fire when none is in sight. This changes your standing rule 3 (nearest living enemy) and is yours to reverse. It applies only on floors with walls. Gunbots and clones follow the same rule.
 - **Steering.** An enemy that cannot see you heads for the corner that leads round the wall. In the app, 13 enemies that started behind floor 2's wall came round to the diver in 14 seconds, and none ended inside a wall.
 - **Placement.** Over 60 days, nothing on floors 2, 4 and 5 lands inside a wall: you, crates and barrels, pods, the zone, canisters, the guard drone, the Brood.
 - **The bulkhead.** A new event. A door is marked across the room 110 units above or below you, shuts after 1.5 seconds and stays shut for 6. Enemies keep arriving on your side, and a pod never lands on the far side. It pays a heal when it lifts. It cannot be failed, so it is a free heal for surviving a smaller room; bots won it 10 times out of 10.
-- **Art.** Walls are flat code-drawn slabs. A crate or barrel under a closing bulkhead stays where it is and shows through the door.
+- **Art.** Walls are flat code-drawn slabs. A crate or barrel under a closing bulkhead stays where it is and shows through the door. The gas and the bulkhead have no event icon.
+- **Known gap.** A pod that lands during the bulkhead's 1.5-second warning can end up on the far side of the door, out of reach until it lifts.
+- **Seen at phone size (375 by 812):** floor 2's wall shows both of its ends from the start spot, so the gaps read. The pillar layout shows only slivers of two pillars at the screen's edges until you move. The gas's full ring nearly fills the screen's width. Every new card fits: GET OUT OF THE GAS, SURVIVE THE SMALL ROOM, and floor 5's THIS DEPTH: DOSE STATION.
 
 **Rulings on items and walls, for you to check:**
 
 | What | Ruling |
 | --- | --- |
 | Darts, split darts, bounces, pierces, sprays | Stopped by a wall |
-| Gunbot, clone and sentry shots | Stopped by a wall; they aim only at enemies in sight |
+| Gunbots and clones | They hit only enemies they can see |
 | Needle lance and the Deadeye beam | Stopped at the first wall |
 | Blasts: novas, shatters, kill explosions, dash shockwaves, the Bloater's burst, barrels | Pass through walls |
 | Zones: burning trails, wakes, acid puddles, the gas | Pass through walls |
@@ -187,7 +189,7 @@ The audit's point about outside players still holds. Each stage's build is the t
 **Numbers on the final build:**
 
 - Balance test's own sample (540 runs): clear rate 15.2% (limits 7% to 45%), median cleared run 178 seconds (limits 170 to 220). Before stage 3 these were 18.0% and 181.
-- Deaths on floor 2 rose from 3 to 11 of 540 with the wall there. Before the bot was taught to kite in the room's biggest open space, 3 of 10 benchmark runs died on floor 2 on one day; after, 0 of 40.
+- Deaths on floor 2 rose from 3 to 11 of 540 with the wall there: about four times deadlier for the bots, though still 2% of runs. Teaching the bot to kite in the room's biggest open space fixed one benchmark day (3 of 10 runs dying on floor 2, then 0 of 40) but did not move that wider number.
 - Chaser share by floor: 100%, 76%, 60%, 58%, 60%. Unchanged by stages 3 and 4.
 - Shield-bearers stop about 27 darts on floor 4. A Brood hatches about 8 swarmers a floor.
 - Events won by the bot over 40 days: dose station 14 of 29, gas 11 of 12, bulkhead 10 of 10.
