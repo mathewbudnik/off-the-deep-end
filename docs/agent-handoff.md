@@ -2184,3 +2184,18 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 **Not done here:** the bulkhead. It is a temporary wall, so it is built on stage 4's walls.
 
 **Verified:** `node tools/verify_build.mjs` all gates pass; art guardrails clean.
+
+## 2026-12-04: Fight plan stage 4 (branch `feat/fight-stage-4`, on top of stage 3, not merged)
+
+**Done:**
+- `src/walls.js`: layouts (`wallLayout`), geometry (`firstHit`, `clearLine`, `pushOut`, `moveClamped`), waypoints (`buildNav`, `steer`).
+- `src/world.js`: `world.walls` and `world.nav` (`setWalls`), one resolve pass for every body (`resolveWalls`), darts and enemy shots stop, the eel's beam is cut (`e.beamLen`), no touch hit through a wall, aim at the nearest mutant in sight (`nearestEnemy`).
+- Placement clear of walls: props, pods, grates, event markers, the brood, the diver at a floor's start.
+- The bulkhead event: a temporary wall (`door`, `temp: true`), removed in `finish`.
+- The bot paths round walls to its goal, keeps off them, and kites round the roomiest point.
+
+**Changed rule:** darts aim at the nearest mutant in sight on walled floors (was: nearest living). Mathew's to reverse.
+
+**Verified:** `node tools/verify_build.mjs` all gates pass (1878 tests); art guardrails clean. Balance sample: 15.2% clear, 178 s median.
+
+**Next:** Mathew plays stages 1 to 4. Nothing is merged or pushed.
