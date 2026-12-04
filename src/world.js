@@ -896,7 +896,7 @@ function hurtPlayer(world, hearts, from) {
     p.x = Math.min(ARENA.w, Math.max(0, p.x + ux * HURT_PUSH));
     p.y = Math.min(ARENA.h, Math.max(0, p.y + uy * HURT_PUSH));
   }
-  world.events.hurt.push({ x: p.x, y: p.y, hearts, left: p.hp, deep: deep > 0 });
+  world.events.hurt.push({ x: p.x, y: p.y, hearts, left: p.hp, deep: deep > 0, ...(from?.burst ? { by: from.type } : {}) }); // by: a bloater's burst names itself (its body is gone; postmortem.js)
 }
 
 function initializeShot(s) {
@@ -1372,7 +1372,7 @@ function advance(world, dt, input) {
     world.tiersSurvived++;
     scoreFloorEnd(world);
     world.events.cleared = world.enemies.map((e) => ({ x: e.x, y: e.y, type: e.type })); // the breather pops them: no kills, xp or heals
-    world.enemies = []; world.shots = []; world.enemyShots = []; world.pod = null; world.grate = null;
+    world.enemies = []; world.shots = []; world.enemyShots = []; world.pod = null; world.grate = null; world.fuses = [];
     startCue(world, "clear", CLEAR_SECONDS);
   } else if (bossDown) {
     world.clearTime = world.runTime; world.bossesBeaten = 1;

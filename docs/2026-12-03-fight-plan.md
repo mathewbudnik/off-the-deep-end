@@ -140,7 +140,7 @@ The audit's point about outside players still holds. Each stage's build is the t
 - **The Bloater's numbers:** health 60, speed 80, half-second fuse, burst radius 60, four times your damage to enemies, one heart to you. It sets off barrels in range. Its stand-in is the swarmer sheet at 1.7 times the size, in dusty rose.
 - **Left out:** the extra barrels on floor 3. Prop odds are unchanged.
 - **Chaser share, measured over 21 days of bot runs:** 100%, 77%, 59%, 59% and 59% by floor. Floors 2 and 3 are near the target. Floors 4 and 5 are short of the 45% and 40% targets, and the gap is left for the Shield-bearer and Brood in stage 2.
-- **Bots:** the best bot's clear rate fell from 18 of 60 days to 13 of 60, and deaths on floors 2 and 3 rose from 2 to 9. The test limits still pass as they are, so none was loosened. Six fixture tests that relied on a bot surviving a given day were moved to other days or seeds.
+- **Bots:** the best bot's clear rate fell from 18 of 60 days to 13 of 60, and deaths on floors 2 and 3 rose from 2 to 9. The test suite's own limits still pass as they are, so none was loosened. On that same 60-day sample the median cleared run fell from 181 to 167 seconds, which is under the 170-second floor; the suite measures a different sample, so it did not trip. Six fixture tests that relied on a bot surviving a given day were moved to other days or seeds.
 
 ## 10. Not in this plan
 

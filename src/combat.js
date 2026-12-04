@@ -408,7 +408,7 @@ export function onKill(world, enemy, source = "hit") {
   if (enemy.dead) return;
   enemy.dead = true;
   const bloat = ENEMY_TYPES[enemy.type]?.bloat; // a bloater bursts bloat.fuse s after it dies (world.js tickFuses)
-  if (bloat) world.fuses?.push({ x: enemy.x, y: enemy.y, t: bloat.fuse, type: enemy.type });
+  if (bloat) world.fuses?.push({ x: enemy.x, y: enemy.y, t: bloat.fuse, type: enemy.type, burst: true });
   const { owned, stats, rng, player } = world;
   if (gilded(world, enemy)) shatterGold(world, enemy);
   const hooks = hooksOf(owned, "onKill");

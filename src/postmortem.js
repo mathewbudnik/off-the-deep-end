@@ -29,6 +29,7 @@ export function tallyFrame(t, world) {
   const hurt = world.events?.hurt;
   if (!hurt?.length) return;
   const at = hurt[hurt.length - 1];
+  if (at.by) { t.killer = { type: at.by, elite: false, specimen: null, depth: world.tier }; return; } // a hit that names its source (a bloater's burst)
   let best = null, bestD = Infinity;
   for (const e of world.enemies ?? []) {
     if (!(e.hp > 0)) continue;

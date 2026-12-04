@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { buildDay } from "../src/daily.js";
 import { mulberry } from "../src/rng.js";
 import { createWorld, spawnEnemy, startTier, update } from "../src/world.js";
-import { ARRIVALS, ENEMY_TYPES, FINAL_TIER, HEAVIES, LATE_AT, bossWave, lungerFrom, tierPlan } from "../src/waves.js";
+import { ARRIVALS, ENEMY_TYPES, FINAL_TIER, HEAVIES, LATE_AT, TIER_SECONDS, bossWave, lungerFrom, tierPlan } from "../src/waves.js";
+import { createTally, killerOf, tallyFrame } from "../src/postmortem.js";
 import { applyDamage } from "../src/combat.js";
 import { skipCue } from "./skip-cue.js";
 
@@ -123,8 +124,24 @@ test("a burst sets off a barrel in range and far mutants are untouched", () => {
 
 test("a floor that ends clears any fuse still burning", () => {
   const w = quiet();
+  w.tierT = TIER_SECONDS - 0.2;
   const b = place(w, "bloater", 60, 60, 10);
   applyDamage(w, b, 99, { source: "hit" });
-  startTier(w, 4);
-  assert.equal(w.fuses.length, 0);
+  run(w, 0.3); // the floor's clock runs out with the fuse half burnt
+  assert.equal(w.tier, 3);
+  assert.equal(w.cue?.kind, "clear");
+  assert.equal(w.fuses.length, 0, "no danger ring is left through the breather");
+});
+
+test("a diver killed by a burst is told a bloater did it, not the nearest mutant left standing", () => {
+  const w = quiet();
+  w.player.hp = w.player.maxHp = 1;
+  const b = place(w, "bloater", w.player.x + 30, w.player.y, 10);
+  place(w, "spitter", w.player.x + 200, w.player.y).stunT = 5;
+  applyDamage(w, b, 99, { source: "hit" });
+  const tally = createTally();
+  for (let t = 0; t < B.fuse + 0.1; t += 0.05) { w.player.hp = 1; w.bonusMaxHp = 0; update(w, 0.05, STILL); w.shots = []; tallyFrame(tally, w); if (w.state === "dead") break; }
+  assert.equal(w.state, "dead");
+  assert.equal(tally.killer.type, "bloater");
+  assert.equal(killerOf(tally).name, "BLOATER");
 });
