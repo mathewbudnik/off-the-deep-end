@@ -165,7 +165,7 @@ The audit's point about outside players still holds. Each stage's build is the t
 
 - **Walls.** Floor 2 always has one wall across the room with two gaps, above or below the middle. Floor 4 always has two solid blocks, one above and one below the middle, with a lane round each. Floor 5 gets one of three layouts by the day's seed: the wall with gaps, the two blocks, or six pillars. Floors 1 and 3, the boss floor and endless have no room layout. A bulkhead event can still shut its door there.
 - **What a wall stops:** you, a dash, every enemy, your darts, enemy shots, the eel's beam, and any touch, slash or lunge from the far side.
-- **Aim.** Darts go to the nearest enemy in sight and you hold fire when none is in sight. This changes your standing rule 3 (nearest living enemy) and is yours to reverse. It applies only on floors with walls. Gunbots and clones follow the same rule.
+- **Aim.** Darts go to the nearest enemy in sight and you hold fire when none is in sight. This changes your standing rule 3 (nearest living enemy); you confirmed it on 2026-12-04. It applies only on floors with walls. Gunbots and clones follow the same rule.
 - **Steering.** An enemy that cannot see you heads for the corner that leads round the wall. In the app, 13 enemies that started behind floor 2's wall came round to the diver in 14 seconds, and none ended inside a wall.
 - **Placement.** Over 60 days, nothing on floors 2, 4 and 5 lands inside a wall: you, crates and barrels, pods, the zone, canisters, the guard drone, the Brood.
 - **The bulkhead.** A new event. A door is marked across the room 110 units above or below you, shuts after 1.5 seconds and stays shut for 6. Enemies keep arriving on your side, and a pod never lands on the far side. It pays a heal when it lifts. It cannot be failed, so it is a free heal for surviving a smaller room; bots won it 10 times out of 10.
@@ -208,7 +208,7 @@ The audit's point about outside players still holds. Each stage's build is the t
 3. **Stand-in art or new sprites.** Decided 2026-12-03: stand-ins first, made from existing sprites, each with a clear difference in size or colour from the enemy it borrows. New sprites wait until an enemy has proved itself in play.
 4. **Floor length**, if floor 4 feels cramped.
 5. **Which build this goes into.** Decided 2026-12-03: the classic. The Trial stays parked.
-6. **The aim rule behind walls.** Only stage 4 needs it. Your standing rule is the nearest living enemy. My recommendation is the nearest enemy you can see, holding fire when none is in sight.
+6. **The aim rule behind walls.** Decided 2026-12-04: on floors with walls, darts go to the nearest enemy in sight and hold fire when none is. On open floors the rule is still the nearest living enemy.
 
 ## 12. My calls, for you to check
 
