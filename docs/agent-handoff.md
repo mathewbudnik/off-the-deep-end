@@ -2161,3 +2161,15 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 **Verified:** `node --test` 1839 tests pass; `node tools/verify_build.mjs` 10/10; art guardrails clean. Balance limits unchanged and passing.
 
 **Next:** Mathew plays it. Then stage 2 (Shield-bearer, Brood) on his word.
+
+## 2026-12-03: Fight plan stage 2 (branch `feat/fight-stage-2`, on top of stage 1, not merged)
+
+**Done:**
+- The Shield-bearer (`shieldbearer`): its front stops darts (`stepShots` in `src/world.js`), it turns at `shield.turn` rad/s. Two open floor 4; the puffer waits until 12 s there.
+- The Brood (`brood`): settles at the far spot (`broodSpot`), hatches swarmers on a timer, harmless to touch, edge arrow. One opens floor 5.
+- Heavies have per-type caps (`heavyMax`), replacing the single `heavyCap`.
+- The test bot swims to a Brood.
+
+**Verified:** `node tools/verify_build.mjs` all gates pass (1848 tests); art guardrails clean.
+
+**Next:** Mathew plays it. Stage 3 (dose station, bulkhead, gas) on his word.

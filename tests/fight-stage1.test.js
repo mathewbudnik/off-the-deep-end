@@ -67,13 +67,13 @@ test("a floor opens with a pair of its new type inside the usual opening burst",
 });
 
 test("heavies are their own capped channel from floor 3; boss floors have none", () => {
-  assert.deepEqual(HEAVIES.map((h) => h.type), ["bloater"]);
+  assert.equal(HEAVIES[0].type, "bloater");
   for (const tier of [1, 2]) assert.equal(tierPlan(KEY, tier).heavyShare, 0, `floor ${tier}`);
   for (const tier of [3, 4, 5, 8]) {
     const plan = tierPlan(KEY, tier);
     assert.ok(plan.heavyShare > 0, `floor ${tier}`);
-    assert.deepEqual(Object.keys(plan.heavyMix), ["bloater"]);
-    assert.ok(plan.heavyCap >= 1 && plan.heavyCap <= 3, `floor ${tier}`);
+    assert.equal(Object.keys(plan.heavyMix)[0], "bloater");
+    assert.ok(plan.heavyMax.bloater >= 1 && plan.heavyMax.bloater <= 3, `floor ${tier}`);
   }
   assert.equal(bossWave(KEY, FINAL_TIER).heavyShare, 0);
 });
@@ -83,7 +83,7 @@ test("a full floor never holds more bloaters than its cap, and some do come", ()
   w.bonusMaxHp = 1e9; w.player.hp = 1e9;
   let most = 0;
   for (let t = 0; t < 24; t += 0.05) { update(w, 0.05, STILL); w.shots = []; most = Math.max(most, w.enemies.filter((e) => e.type === "bloater").length); }
-  assert.ok(most >= 1 && most <= w.plan.heavyCap, `most ${most}, cap ${w.plan.heavyCap}`);
+  assert.ok(most >= 1 && most <= w.plan.heavyMax.bloater, `most ${most}, cap ${w.plan.heavyMax.bloater}`);
 });
 
 test("a dead bloater bursts after its fuse, not before", () => {

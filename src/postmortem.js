@@ -10,7 +10,7 @@ import { WEAPON_NAMES } from "./shots.js";
 
 export const BUCKETS = ["weapon", "items", "reactions", "status", "lab"];
 const LABELS = { items: "Items", reactions: "Reactions", status: "Burns and toxins", lab: "Lab events" };
-const ENEMY_NAMES = { swarmer: "SWARMER", runner: "RUNNER", lunger: "LUNGER", marked: "MARKED TARGET", spitter: "SPITTER", eel: "EEL", puffer: "PUFFER", bloater: "BLOATER" };
+const ENEMY_NAMES = { swarmer: "SWARMER", runner: "RUNNER", lunger: "LUNGER", marked: "MARKED TARGET", spitter: "SPITTER", eel: "EEL", puffer: "PUFFER", bloater: "BLOATER", shieldbearer: "SHIELD-BEARER", brood: "BROOD" };
 const BOSS_SPRITES = { sentinel: "warden", hive_mother: "amalgam", prism_core: "lens", dread_maw: "dread_maw", pyroclast: "pyroclast", vector: "vector", rime_stalker: "rime_stalker" };
 
 export const createTally = () => ({ damage: Object.fromEntries(BUCKETS.map((b) => [b, 0])), killer: null, kills: {}, events: {} }); // kills: type -> count, for the Bestiary; events: type -> { seen, won, best } for the Archive (2.3)

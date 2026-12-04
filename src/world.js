@@ -311,6 +311,15 @@ export const STRAIN_HP = Object.freeze({ prism_core: 1.35, pyroclast: 1.35, drea
 const ENDLESS_STRAINS = ["sentinel", "hive_mother", "prism_core", "dread_maw", "pyroclast", "vector", "rime_stalker"];
 export const bossStrain = (world) => (world.endless ? ENDLESS_STRAINS[world.bossesBeaten % ENDLESS_STRAINS.length] : bossForDay(world.day.key));
 
+// Where a brood settles: the spot of BROOD_SPOTS farthest from the diver (no rng draw). The arena's corners and the middle of its short walls.
+const BROOD_INSET = 50;
+const BROOD_SPOTS = [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0], [0.5, 1]].map(([u, v]) => ({ x: BROOD_INSET + u * (ARENA.w - 2 * BROOD_INSET), y: BROOD_INSET + v * (ARENA.h - 2 * BROOD_INSET) }));
+function broodSpot(world) {
+  let best = BROOD_SPOTS[0];
+  for (const q of BROOD_SPOTS) if (dist(q, world.player) > dist(best, world.player)) best = q;
+  return { x: best.x, y: best.y };
+}
+
 export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) {
   const def = ENEMY_TYPES[type], rng = world.spawnRng;
   const edge = forceEdge ?? Math.floor(rng() * 4), along = forceAlong ?? rng();
@@ -325,6 +334,8 @@ export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) 
   if (def.lunge) Object.assign(e, { mode: "chase", modeT: 0, lx: 0, ly: 0, hitThisLunge: false });
   if (def.beam) Object.assign(e, { mode: "chase", modeT: 0, bx: 0, by: 0 });
   if (def.burst) e.burstT = def.burst.every;
+  if (def.shield) { const d = M.hypot(world.player.x - x, world.player.y - y) || 1; e.fx = (world.player.x - x) / d; e.fy = (world.player.y - y) / d; } // it arrives facing the diver
+  if (def.brood) { Object.assign(e, broodSpot(world), { broodT: def.brood.first }); }
   if (type === "boss") world.events.hint.push("boss");
   world.enemies.push(e);
   return e;
@@ -365,8 +376,8 @@ function spawnWave(world, dt) {
   world.heavyAcc += (plan.specialRate?.(world.tierT) ?? 0) * (plan.heavyShare ?? 0) * dt; // after the specials: fixed spawnRng order. A share of the special rate, so a plan with no specials has no heavies
   while (world.heavyAcc >= 1) {
     world.heavyAcc -= 1;
-    const heavies = world.enemies.filter((e) => HEAVIES.some((h) => h.type === e.type)).length;
-    if (heavies < plan.heavyCap && world.enemies.length + (world.vip ? 1 : 0) < world.cap) spawnEnemy(world, pickType(world.spawnRng, plan.heavyMix), plan.hpMult * esc, plan.dmgMult * esc);
+    const room = Object.fromEntries(Object.entries(plan.heavyMix).filter(([type]) => world.enemies.filter((e) => e.type === type).length < (plan.heavyMax?.[type] ?? 0))); // each heavy under its own cap
+    if (Object.keys(room).length && world.enemies.length + (world.vip ? 1 : 0) < world.cap) spawnEnemy(world, pickType(world.spawnRng, room), plan.hpMult * esc, plan.dmgMult * esc);
   }
   tickGrates(world, dt, (type) => spawnEnemy(world, type, plan.hpMult * esc, plan.dmgMult * esc, 0, 0)); // forced edge: no spawnRng draw, the grate places it
   for (const s of plan.spawns || []) {
@@ -535,6 +546,23 @@ function moveEnemies(world, dt) {
     if (e.stunT > 0) { e.stunT = Math.max(0, e.stunT - dt); if (!enraged) continue; }
     const slow = e.status.slow && !enraged ? 1 - e.status.slow.pct : 1;
     const d = dist(e, p) || 1;
+    if (def.brood) { // it never moves; every brood.every s it hatches brood.n swarmers beside itself, room under the cap allowing
+      e.broodT -= dt;
+      if (e.broodT <= 0) {
+        e.broodT = def.brood.every;
+        for (let i = 0; i < def.brood.n && world.enemies.length + (world.vip ? 1 : 0) < world.cap; i++) {
+          const h = spawnEnemy(world, "swarmer", world.plan.hpMult, world.plan.dmgMult, 0, 0), a = ((e.id * 0.618 + i / def.brood.n) % 1) * Math.PI * 2; // forced edge: no spawnRng draw
+          h.x = Math.min(ARENA.w, Math.max(0, e.x + M.cos(a) * (e.radius + h.radius + 4))); h.y = Math.min(ARENA.h, Math.max(0, e.y + M.sin(a) * (e.radius + h.radius + 4)));
+          h.hatched = true;
+        }
+      }
+      continue;
+    }
+    if (def.shield) { // the shield turns toward the diver at shield.turn rad/s
+      const want = M.atan2(p.y - e.y, p.x - e.x), have = M.atan2(e.fy, e.fx), gap = M.atan2(M.sin(want - have), M.cos(want - have));
+      const a = have + Math.sign(gap) * Math.min(Math.abs(gap), def.shield.turn * slow * dt);
+      e.fx = M.cos(a); e.fy = M.sin(a);
+    }
     if (def.flees) {
       const step = def.speed * slow * dt;
       e.x = Math.min(ARENA.w - FLEE_MARGIN, Math.max(FLEE_MARGIN, e.x - ((p.x - e.x) / d) * step));
@@ -1041,6 +1069,7 @@ function seekSecondary(world, s, speed) {
   s.vx = ((target.x - s.x) / d) * speed; s.vy = ((target.y - s.y) / d) * speed;
 }
 
+const BLOCK_WORD_GAP = 0.8; // seconds between a shield-bearer's BLOCKED words
 function stepShots(world, dt) {
   const attacker = { stats: world.stats, owned: world.owned, rng: world.rng }, pending = [];
   for (const s of world.shots) {
@@ -1066,6 +1095,12 @@ function stepShots(world, dt) {
       }
       s.x += hit.dx * hit.entry; s.y += hit.dy * hit.entry;
       remaining *= 1 - hit.entry;
+      const shield = ENEMY_TYPES[hit.target.type].shield; // a dart into a shield-bearer's front is spent: no damage, flinch or procs
+      if (shield && -(s.vx * hit.target.fx + s.vy * hit.target.fy) / speed >= M.cos((shield.arc / 2) * Math.PI / 180)) {
+        if (world.t - (hit.target.blockT ?? -Infinity) > BLOCK_WORD_GAP) { hit.target.blockT = world.t; world.events.words?.push({ x: hit.target.x, y: hit.target.y - hit.target.radius - 6, word: "BLOCKED", tone: "resist" }); }
+        hit.target.blockHitT = world.t; s.done = true;
+        break;
+      }
       const direct = s.hitCount === 0 && s.spec.proc.coefficient > 0;
       const damageMult = s.hitCount === 0 ? s.spec.damageMult * rangeMult(s.spec, M.hypot(s.x - (s.ox ?? s.x), s.y - (s.oy ?? s.y))) : s.spec.secondaryDamageMult;
       resolveHit({ ...attacker, shotN: s.n, procCoefficient: direct ? s.spec.proc.coefficient : 0, generation: s.spec.proc.generation,
@@ -1214,7 +1249,7 @@ function contactDamage(world, dt) {
   const p = world.player;
   for (const e of world.enemies) {
     const def = ENEMY_TYPES[e.type], d = dist(e, p);
-    if (!alive(e) || def.ranged) continue;
+    if (!alive(e) || def.ranged || def.brood) continue;
     if (e.mode === "lunge") { // the lunge hits a narrow strip along its locked path, cone.length ahead of the lunger, once per lunge
       if (onLungePath(e, def.lunge, p) && !e.hitThisLunge && !(e.stunT > 0)) { e.hitThisLunge = true; hurtPlayer(world, LUNGE_HEARTS, e); }
     } else if (!e.mode || e.mode === "chase" || e.mode === "attack") {

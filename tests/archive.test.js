@@ -72,12 +72,12 @@ test("archive copy says divers, not subjects", async () => {
   assert.ok(!/of subjects/.test(src));
 });
 
-// The Bestiary (ROADMAP 2.1): the specimens tab, eight enemies then seven bosses, filling in by stage.
-test("the bestiary lists the eight enemies then the seven bosses, all dark until met", async () => {
+// The Bestiary (ROADMAP 2.1): the specimens tab, ten enemies then seven bosses, filling in by stage.
+test("the bestiary lists the ten enemies then the seven bosses, all dark until met", async () => {
   const { TAB_LABELS } = await import("../src/ui/archive.js");
   assert.equal(TAB_LABELS.specimens, "bestiary");
   const m = archiveModel([], "specimens", null, []);
-  assert.equal(m.total, 15);
+  assert.equal(m.total, 17);
   assert.ok(m.jars.every((j) => !j.found));
 });
 
@@ -166,7 +166,7 @@ test("every jar's art file exists, with all item icons in place", async () => {
     ...WEAPON_IDS.map((id) => ({ id, kind: "gun" })), ...["sentinel", "hive_mother", "prism_core", "dread_maw", "pyroclast", "vector", "rime_stalker"].map((id) => ({ id, kind: "specimen" })),
   ].map((d) => ({ ...d, key: "2026-10-21", dive: 1 }));
   const { CHALLENGE_TYPES } = await import("../src/challenges.js");
-  const kills = [{ key: "2026-10-21", killsByType: Object.fromEntries(["swarmer", "runner", "lunger", "marked", "spitter", "eel", "puffer", "bloater"].map((t) => [t, 1])),
+  const kills = [{ key: "2026-10-21", killsByType: Object.fromEntries(["swarmer", "runner", "lunger", "marked", "spitter", "eel", "puffer", "bloater", "shieldbearer", "brood"].map((t) => [t, 1])),
     eventsByType: Object.fromEntries(CHALLENGE_TYPES.map((t) => [t, { seen: 1, won: 0, best: 0 }])) }];
   // Cards ported 2026-11-19 wait on Gemini's icons: until each lands, its jar shows the code-drawn tile (art.code), never a blank.
   const AWAITING_ART = new Set(["callus-patch", "thick-hide", "slick-mucus", "heavy-heart", "retaliation-gland", "plant-and-charge", "sentry-spawn",

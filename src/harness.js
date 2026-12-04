@@ -40,6 +40,8 @@ function goal(world, podWant) {
   }
   const pod = world.pod;
   if (pod && podWant && podWant(pod) != null) return pod;
+  const brood = world.enemies.find((e) => e.type === "brood" && e.hp > 0); // it hatches swarmers until it dies, and darts only reach the nearest mutant: swim to it
+  if (brood) return brood;
   return null;
 }
 

@@ -142,6 +142,14 @@ The audit's point about outside players still holds. Each stage's build is the t
 - **Chaser share, measured over 21 days of bot runs:** 100%, 77%, 59%, 59% and 59% by floor. Floors 2 and 3 are near the target. Floors 4 and 5 are short of the 45% and 40% targets, and the gap is left for the Shield-bearer and Brood in stage 2.
 - **Bots:** the best bot's clear rate fell from 18 of 60 days to 13 of 60, and deaths on floors 2 and 3 rose from 2 to 9. The test suite's own limits still pass as they are, so none was loosened. On that same 60-day sample the median cleared run fell from 181 to 167 seconds, which is under the 170-second floor; the suite measures a different sample, so it did not trip. Six fixture tests that relied on a bot surviving a given day were moved to other days or seeds.
 
+### Stage 2 as built (2026-12-03, branch `feat/fight-stage-2`, on top of stage 1)
+
+- **In:** two Shield-bearers open floor 4, with the puffer held to 12 seconds; one Brood opens floor 5. Each heavy has its own cap: three Bloaters, two Shield-bearers, one Brood.
+- **The Shield-bearer's numbers:** health 70, speed 55. Its front stops darts across 140 degrees and it turns at 1.4 radians a second, so you can out-circle it from inside about 100 units. A stopped dart shows BLOCKED. Area and status damage, and a dash through it, are not stopped. Stand-in: the lunger sprite in slate blue with a bone-coloured arc for the shield.
+- **The Brood's numbers:** health 110. It settles at whichever corner or short-wall midpoint is farthest from you, and hatches two swarmers every 4 seconds, the first after 2.5. Touching it costs nothing. An arrow at the screen edge points to it. Stand-in: three of the Amalgam's egg sacs.
+- **Chaser share, measured over 21 days of bot runs:** 100%, 77%, 59%, 57% and 61% by floor. Floors 4 and 5 did not reach the 45% and 40% targets. The heavies are capped at six alive, and the Brood's hatchlings are chasers. Closing the gap means spawning fewer plain chasers, which thins the floors, so I left the spawn rate alone.
+- **Bots:** the best bot now clears 9 of 60 days (18 before stage 1, 13 after it). The bot swims to a Brood; it does not know to circle a Shield-bearer. The test suite's limits still pass unchanged. On the 60-day sample the median cleared run is 168 seconds, still under the 170-second floor.
+
 ## 10. Not in this plan
 
 - **A new button.** Ruled out by you.

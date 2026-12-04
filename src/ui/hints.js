@@ -34,8 +34,10 @@ export const HINTS = {
   "enemy:eel": "Eels lock on, then fire a beam down that line",
   "enemy:puffer": "Puffers swell, then burst a ring of shots",
   "enemy:bloater": "Bloaters burst after they die: back away",
+  "enemy:shieldbearer": "Shield-bearers stop darts in front: get behind",
+  "enemy:brood": "A Brood hatches swarmers: swim to it",
 };
-export const INTRODUCED = ["lunger", "spitter", "eel", "puffer", "bloater"];
+export const INTRODUCED = ["lunger", "spitter", "eel", "puffer", "bloater", "shieldbearer", "brood"];
 
 // Reel lines: a caption under the reel title (the toast sits under menus), once each, never on a card.
 export const REEL_NOTES = {

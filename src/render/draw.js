@@ -797,7 +797,7 @@ export function phaseAge(e, phase, now) {
   if (!s || s.phase !== phase) PHASE_START.set(e, (s = { phase, start: now }));
   return Math.max(0, now - s.start);
 }
-const SPECIAL_SCALE = { puffer: 1.3, bloater: 1.7 }, EEL_ANIM = { aim: "windup", beam: "lunge" }, SPIT_TELL = 0.35; // spitter glows this long before a shot
+const SPECIAL_SCALE = { puffer: 1.3, bloater: 1.7, shieldbearer: 1.15 }, EEL_ANIM = { aim: "windup", beam: "lunge" }, SPIT_TELL = 0.35; // spitter glows this long before a shot
 
 const FLASH_SECONDS = 0.05, SQUASH_SECONDS = 0.1, SQUASH = 0.15;
 // whiten: the white hit flash (a tinted silhouette from assets.js with semi-transparent impact highlight).
@@ -998,10 +998,35 @@ export function drawStatusMarks(ctx, world, e, r) {
   ctx.restore();
 }
 
+// The shield-bearer's shield (stand-in, fight plan stage 2): a thick arc across its front, shield.arc degrees wide, so where it faces reads
+// at a glance. It flashes white for a moment when it stops a dart.
+function drawShield(ctx, world, e, def) {
+  const a = Math.atan2(e.fy ?? 1, e.fx ?? 0), half = (def.shield.arc / 2) * Math.PI / 180, hit = world.t - (e.blockHitT ?? -Infinity) < 0.12;
+  ctx.save(); ctx.lineCap = "round";
+  ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(e.x, e.y, e.radius + 6, a - half, a + half); ctx.stroke();
+  ctx.strokeStyle = hit ? PALETTE.flash : PALETTE.mutant[3]; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(e.x, e.y, e.radius + 6, a - half, a + half); ctx.stroke();
+  ctx.restore();
+}
+
+// The brood (stand-in, fight plan stage 2): a cluster of the Amalgam's egg sacs that swells as the next hatch nears; a code-drawn cluster
+// in its own colour when the sac sheet is not loaded.
+function drawBrood(ctx, world, e, def) {
+  const k = 1 - Math.max(0, Math.min(1, (e.broodT ?? def.brood.every) / def.brood.every)), swell = 1 + 0.18 * k * k;
+  const flash = world.t - (e.hitT ?? -Infinity) < FLASH_SECONDS, sheet = getSheet("boss/amalgam_sac");
+  ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = PALETTE.world.abyss; ctx.translate(e.x, e.y + e.radius * 0.7); ctx.scale(1, 0.4); circle(ctx, 0, 0, e.radius + 6); ctx.fill(); ctx.restore();
+  for (const [dx, dy, s] of [[-9, 3, 1.1], [9, 3, 1.1], [0, -7, 1.35]]) {
+    const x = e.x + dx, y = e.y + dy, frame = sheet ? frameAt(sheet, world.t + dx) : 0;
+    if (sheet && drawSprite(ctx, "boss/amalgam_sac", frame, x, y, { scale: s * swell })) { if (flash) drawTinted(ctx, "boss/amalgam_sac", frame, x, y, { colour: PALETTE.flash, scale: s * swell, alpha: 0.55 }); continue; }
+    ctx.fillStyle = flash ? PALETTE.flash : def.colour; ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 1.5; circle(ctx, x, y, 8 * s * swell); ctx.fill(); ctx.stroke();
+  }
+}
+
 export function drawEnemy(ctx, world, e) {
   const def = ENEMY_TYPES[e.type];
   const special = !!(def.beam || def.ranged || def.burst);
+  if (def.brood) { drawBrood(ctx, world, e, def); return; }
   if (special) drawSpecialTell(ctx, world, e, def);
+  if (def.shield) drawShield(ctx, world, e, def);
   if (e.specimen) { // a specimen wears a boss layer (specimens.js): fallback ring when shield sheet is not loaded
     const shieldSheet = getSheet(`vfx/shield_${e.specimen}`);
     if (!shieldSheet) {
@@ -3487,7 +3512,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
 
 const ARROW_INSET = 28, ARROW_SIZE = 14; // HUD units: clears the timer and the mute button's corner
 
-// Arrows (canvas pixels) for off-screen targets: the live pod, hunt mark and drone (hope), elites and the boss (danger).
+// Arrows (canvas pixels) for off-screen targets: the live pod, hunt mark and drone (hope), elites, a brood and the boss (danger).
 export function edgeArrows(world, cam, view) {
   const targets = [];
   if (world.pod) targets.push([podPos(world.pod), "pod"]);
@@ -3499,7 +3524,7 @@ export function edgeArrows(world, cam, view) {
   }
   for (const e of world.enemies) {
     if (e.type === "marked") targets.push([e, "hope"]);
-    else if (e.type === "boss" || e.elite) targets.push([e, "danger"]);
+    else if (e.type === "boss" || e.elite || e.type === "brood") targets.push([e, "danger"]); // the brood: it sits far off and must be swum to
   }
   const inset = ARROW_INSET * view.hud.scale, top = view.hud.oy + (HUD_ROW_H + 14) * view.hud.scale; // below the HUD row
   const cx = view.cw / 2, cy = view.ch / 2, hx = cx - inset, out = [];
