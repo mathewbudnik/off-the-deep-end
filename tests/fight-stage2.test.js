@@ -90,6 +90,23 @@ test("a brood spawns far from the diver, stays put and does not hurt to touch", 
   assert.equal(w.player.hp, 5);
 });
 
+test("on a live floor a brood is not moved by darts, a burst or the diver walking into it, and being shot does not pause its hatch", () => {
+  const w = quiet(5);
+  const b = spawnEnemy(w, "brood", 1, 1);
+  b.hp = b.maxHp = 1e6;
+  const [x, y] = [b.x, b.y];
+  w.player.x = b.x + (b.x < 225 ? 60 : -60); w.player.y = b.y + (b.y < 400 ? 60 : -60); // close: every dart goes into it
+  const toward = { mx: Math.sign(b.x - w.player.x), my: Math.sign(b.y - w.player.y), dash: false };
+  let hatched = 0;
+  for (let t = 0; t < BR.first + 0.5; t += 0.05) { update(w, 0.05, toward); hatched = Math.max(hatched, w.enemies.filter((e) => e.type === "swarmer").length); w.enemies = w.enemies.filter((e) => e.type === "brood"); }
+  assert.ok(b.hp < 1e6, "the darts did land");
+  assert.deepEqual([b.x, b.y], [x, y]);
+  assert.equal(hatched, BR.n, "it hatched on time while under fire");
+  w.fuses.push({ x: b.x + 10, y: b.y, t: 0.01, type: "bloater", burst: true });
+  update(w, 0.05, STILL);
+  assert.deepEqual([b.x, b.y], [x, y]);
+});
+
 test("a brood hatches swarmers on its timer, beside itself, until it dies", () => {
   const w = quiet(5);
   const b = spawnEnemy(w, "brood", 1, 1);

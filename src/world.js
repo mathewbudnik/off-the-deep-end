@@ -335,7 +335,7 @@ export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) 
   if (def.beam) Object.assign(e, { mode: "chase", modeT: 0, bx: 0, by: 0 });
   if (def.burst) e.burstT = def.burst.every;
   if (def.shield) { const d = M.hypot(world.player.x - x, world.player.y - y) || 1; e.fx = (world.player.x - x) / d; e.fy = (world.player.y - y) / d; } // it arrives facing the diver
-  if (def.brood) { Object.assign(e, broodSpot(world), { broodT: def.brood.first }); }
+  if (def.brood) { Object.assign(e, broodSpot(world), { broodT: def.brood.first }); e.ax = e.x; e.ay = e.y; } // ax, ay: where it is pinned
   if (type === "boss") world.events.hint.push("boss");
   world.enemies.push(e);
   return e;
@@ -542,11 +542,7 @@ function moveEnemies(world, dt) {
   for (const e of world.enemies) {
     const def = ENEMY_TYPES[e.type];
     if (e.busy) continue; // a boss mid-attack moves itself (warden.js)
-    const enraged = e.type === "boss" && e.enrage >= BOSS_ENRAGE_MAX;
-    if (e.stunT > 0) { e.stunT = Math.max(0, e.stunT - dt); if (!enraged) continue; }
-    const slow = e.status.slow && !enraged ? 1 - e.status.slow.pct : 1;
-    const d = dist(e, p) || 1;
-    if (def.brood) { // it never moves; every brood.every s it hatches brood.n swarmers beside itself, room under the cap allowing
+    if (def.brood) { // before the stun check: a flinch never pauses the hatch. It never moves (separate() pins it); every brood.every s it hatches brood.n swarmers beside itself, room under the cap allowing
       e.broodT -= dt;
       if (e.broodT <= 0) {
         e.broodT = def.brood.every;
@@ -558,6 +554,10 @@ function moveEnemies(world, dt) {
       }
       continue;
     }
+    const enraged = e.type === "boss" && e.enrage >= BOSS_ENRAGE_MAX;
+    if (e.stunT > 0) { e.stunT = Math.max(0, e.stunT - dt); if (!enraged) continue; }
+    const slow = e.status.slow && !enraged ? 1 - e.status.slow.pct : 1;
+    const d = dist(e, p) || 1;
     if (def.shield) { // the shield turns toward the diver at shield.turn rad/s
       const want = M.atan2(p.y - e.y, p.x - e.x), have = M.atan2(e.fy, e.fx), gap = M.atan2(M.sin(want - have), M.cos(want - have));
       const a = have + Math.sign(gap) * Math.min(Math.abs(gap), def.shield.turn * slow * dt);
@@ -1097,7 +1097,7 @@ function stepShots(world, dt) {
       remaining *= 1 - hit.entry;
       const shield = ENEMY_TYPES[hit.target.type].shield; // a dart into a shield-bearer's front is spent: no damage, flinch or procs
       if (shield && -(s.vx * hit.target.fx + s.vy * hit.target.fy) / speed >= M.cos((shield.arc / 2) * Math.PI / 180)) {
-        if (world.t - (hit.target.blockT ?? -Infinity) > BLOCK_WORD_GAP) { hit.target.blockT = world.t; world.events.words?.push({ x: hit.target.x, y: hit.target.y - hit.target.radius - 6, word: "BLOCKED", tone: "resist" }); }
+        if (world.t - (hit.target.blockT ?? -Infinity) > BLOCK_WORD_GAP) { hit.target.blockT = world.t; world.events.words?.push({ x: hit.target.x, y: hit.target.y - hit.target.radius - 6, word: "BLOCKED", tone: "block" }); }
         hit.target.blockHitT = world.t; s.done = true;
         break;
       }
@@ -1237,6 +1237,7 @@ function separate(world) {
     const dx = a.x - p.x, dy = a.y - p.y, d = M.hypot(dx, dy), overlap = push(a) + PLAYER_PUSH - d;
     if (overlap > 0 && d > 0) { a.x += (dx / d) * overlap; a.y += (dy / d) * overlap; }
   }
+  for (const e of es) if (e.ax !== undefined) { e.x = e.ax; e.y = e.ay; } // a brood is pinned: no dart, burst, shove or crowd moves it
   for (const q of [...world.props]) { // the player: a dash smashes through, otherwise the prop pushes back
     const dx = p.x - q.x, dy = p.y - q.y, d = M.hypot(dx, dy), overlap = PLAYER_PUSH + q.r - 2 - d;
     if (overlap <= 0) continue;
@@ -1385,6 +1386,7 @@ function advance(world, dt, input) {
   for (const e of world.enemies) if (e.boss) tickBoss(e.boss, dt);
   const fell = world.enemies.find((e) => e.type === "boss" && !alive(e));
   if (fell) { world.bossFall = { ...fell, at: world.t }; scoreBossDown(world); } // bossFall: drawing only, the kill beat draws the boss where it died
+  for (const e of world.enemies) if (e.ax !== undefined) { e.x = e.ax; e.y = e.ay; } // a brood ends every frame where it settled (darts knock back after separate())
   world.enemies = world.enemies.filter(alive);
 
   const d = world.events.damage;

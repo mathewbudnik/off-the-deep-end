@@ -149,6 +149,9 @@ The audit's point about outside players still holds. Each stage's build is the t
 - **The Brood's numbers:** health 110. It settles at whichever corner or short-wall midpoint is farthest from you, and hatches two swarmers every 4 seconds, the first after 2.5. Touching it costs nothing. An arrow at the screen edge points to it. Stand-in: three of the Amalgam's egg sacs.
 - **Chaser share, measured over 21 days of bot runs:** 100%, 77%, 59%, 57% and 61% by floor. Floors 4 and 5 did not reach the 45% and 40% targets. The heavies are capped at six alive, and the Brood's hatchlings are chasers. Closing the gap means spawning fewer plain chasers, which thins the floors, so I left the spawn rate alone.
 - **Bots:** the best bot now clears 9 of 60 days (18 before stage 1, 13 after it). The bot swims to a Brood; it does not know to circle a Shield-bearer. The test suite's limits still pass unchanged. On the 60-day sample the median cleared run is 168 seconds, still under the 170-second floor.
+- **At full crowd, over 40 days of bot runs:** Shield-bearers stop about 22 darts on floor 4 and stay alive for nearly the whole floor, so they do get in the way. The Brood does not bite yet. A bot told to ignore it clears as many days (5 of 40) and dies on floor 5 as often as one that swims to it, and it ends with more kills (966 against 865), because hatchlings pay full score. A Brood hatches only 6 to 9 swarmers a floor, since hatching stops when the floor is at its enemy cap.
+- **The Brood is pinned.** Darts, bursts, the crowd and the diver cannot move it, and shooting it does not pause its hatch timer.
+- **Not checked:** floors start with the diver near the middle, so the opening Brood may settle in the same corner every day.
 
 ## 10. Not in this plan
 
