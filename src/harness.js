@@ -92,6 +92,11 @@ function dodge(world, tells = false, react = REACT) {
   for (const t of world.tentacles ?? []) // a tentacle's aim and slam: its line
     if ((t.phase === "aim" || t.phase === "slam") && seen(t)) lines.push({ x: t.x, y: t.y, ux: t.dx, uy: t.dy, len: TENTACLE.length, margin: BEAM_MARGIN,
       now: t.phase === "slam" || t.t > TENTACLE.warn + TENTACLE.aim - 0.12 }); // dash just as it comes down
+  const gas = world.challenge?.status === "active" && world.challenge.gas; // a gas leak: swim out of the cloud's full size
+  if (gas) {
+    const rx = p.x - gas.x, ry = p.y - gas.y, d = Math.hypot(rx, ry), R = CHALLENGE_DEFS.gas.r + BEAM_MARGIN;
+    if (d <= R) { dx += (d > 1 ? rx / d : 1) * 3; dy += (d > 1 ? ry / d : 0) * 3; }
+  }
   for (const f of world.fuses ?? []) { // a dead bloater's fuse: get out of the burst, dash if it is about to go off
     const rx = p.x - f.x, ry = p.y - f.y, d = Math.hypot(rx, ry) || 1, R = ENEMY_TYPES.bloater.bloat.radius + BEAM_MARGIN;
     if (d > R || !seen(f)) continue;

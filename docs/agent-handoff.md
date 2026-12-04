@@ -2173,3 +2173,14 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 **Verified:** `node tools/verify_build.mjs` all gates pass (1848 tests); art guardrails clean.
 
 **Next:** Mathew plays it. Stage 3 (dose station, bulkhead, gas) on his word.
+
+## 2026-12-04: Fight plan stage 3 (branch `feat/fight-stage-3`, on top of stage 2, not merged)
+
+**Done:**
+- Floor 5's event is always the dose station: a `holdZone` spec with `station: true`, reward `pick`, its own name (`STATION`, `eventText` in `src/challenges.js`) and a code-drawn DOSE cabinet.
+- The gas leak (`gas`) joins the event pool: it rises where the diver stands, grows to 120 units, costs a heart after 1.2 s inside once live, and burns mutants inside it. Reward: a heal for getting out.
+- The test bot swims out of the gas.
+
+**Not done here:** the bulkhead. It is a temporary wall, so it is built on stage 4's walls.
+
+**Verified:** `node tools/verify_build.mjs` all gates pass; art guardrails clean.

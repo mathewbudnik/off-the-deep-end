@@ -12,6 +12,7 @@ export const HINTS = {
   pod: "Swim into a pod: its pick opens when the floor ends",
   boss: "Each boss layer is weak to one element",
   "event:holdZone": "Stay inside the ring until it fills",
+  "event:gas": "Gas rises where you stand: swim out of the ring",
   "event:noDash": "Dashing now fails the event",
   "event:untouched": "Take no hits until the timer ends",
   "event:hunt": "Catch the marked one before it escapes",

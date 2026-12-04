@@ -12,7 +12,7 @@ import { aimShot, BOSS_SHOT } from "../boss_moves.js";
 import { ENDLESS_MOVES, endlessTune } from "../endless_boss_attacks.js";
 import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER, BUILD_END, BOSS_AT, phaseAt } from "../waves.js";
 import { formatTime } from "../ui/lab.js";
-import { CHALLENGE_DEFS, EVENT_MAX, CANISTER_FADE } from "../challenges.js";
+import { CHALLENGE_DEFS, EVENT_MAX, CANISTER_FADE, eventText } from "../challenges.js";
 import { POD, podPos, BREACH_WARN, ARRIVE_SECONDS } from "../pods.js";
 import { GRATE } from "../grates.js";
 import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
@@ -121,9 +121,10 @@ export function challengeHudText(world) {
     ring = e ? 1 - e.hp / e.maxHp : 1; progressText = `Elite ${Math.round(ring * 100)}%`;
   } else if (c.type === "collector") { ring = c.progress / c.canisters.length; timeLeft = c.fadeT; progressText = `${c.progress}/${c.canisters.length} grabbed`; }
   else if (c.type === "vent") { ring = c.inVent / def.limit; progressText = `In vent ${c.inVent.toFixed(1)}/${def.limit}s`; }
+  else if (c.type === "gas") { ring = c.t / EVENT_MAX.gas; progressText = c.inGas > 0 ? "In the gas" : `${Math.ceil(Math.max(0, timeLeft))}s left`; }
   else ring = c.t / EVENT_MAX[c.type]; // keepAway and noDash run on the clock
   if (!progressText) progressText = `${Math.ceil(Math.max(0, timeLeft))}s left`;
-  return { title: def.label, goal: def.goal, progressText, reward: c.reward, ring: Math.min(1, Math.max(0, ring)), timeLeft: Math.max(0, timeLeft) };
+  return { title: eventText(c).label, goal: eventText(c).goal, progressText, reward: c.reward, ring: Math.min(1, Math.max(0, ring)), timeLeft: Math.max(0, timeLeft) };
 }
 
 export function drawEffects(ctx, world) {
@@ -349,6 +350,22 @@ export function drawEffects(ctx, world) {
 }
 
 // The vent: an atmospheric underwater hydrothermal vent surge with subtle, non-distracting cavitation currents
+// The gas leak (fight plan stage 3, code-drawn): the cloud at its current size in the acid vat's green, its final edge dashed in danger yellow from
+// the start so the way out reads at once, and a solid danger ring once it burns.
+function drawGas(ctx, c, t) {
+  const g = c.gas, def = CHALLENGE_DEFS.gas, live = c.t >= def.safe;
+  ctx.save();
+  ctx.fillStyle = PROP_DEFS.vat.colour; ctx.globalAlpha = (live ? 0.26 : 0.14) + 0.05 * Math.sin(t * 6); circle(ctx, g.x, g.y, Math.max(1, g.r)); ctx.fill();
+  for (let i = 0; i < 6; i++) { // slow puffs inside the cloud
+    const a = i * 1.047 + t * 0.5, d = g.r * (0.35 + 0.3 * ((i * 0.37 + t * 0.2) % 1));
+    ctx.globalAlpha = 0.18; circle(ctx, g.x + Math.cos(a) * d, g.y + Math.sin(a) * d, 10 + (i % 3) * 5); ctx.fill();
+  }
+  ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2; ctx.globalAlpha = 0.85;
+  ctx.setLineDash([7, 6]); ctx.lineDashOffset = -t * 20; circle(ctx, g.x, g.y, def.r); ctx.stroke(); ctx.setLineDash([]);
+  if (live) { ctx.globalAlpha = 0.9; circle(ctx, g.x, g.y, Math.max(1, g.r)); ctx.stroke(); }
+  ctx.restore();
+}
+
 function drawVent(ctx, v, t) {
   const shVent = getSheet("world/fx_vent_surge");
   const cx = Math.cos(v.dir), cy = Math.sin(v.dir);
@@ -408,6 +425,21 @@ function drawVent(ctx, v, t) {
   ctx.globalAlpha = 1;
 }
 
+// The dose station (fight plan stage 3, code-drawn stand-in): one of DOSE's cabinets in the middle of its ring. Its window fills in gold as
+// the diver holds the zone, and its name sits over it.
+function drawStation(ctx, world, c) {
+  const x = c.zone.x, y = c.zone.y, k = Math.min(1, c.progress / CHALLENGE_DEFS.holdZone.hold), w = 20, h = 28;
+  ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = PALETTE.world.abyss; ctx.translate(x, y + h / 2); ctx.scale(1, 0.4); circle(ctx, 0, 0, w * 0.8); ctx.fill(); ctx.restore();
+  ctx.save();
+  ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - w / 2 - 1.5, y - h / 2 - 1.5, w + 3, h + 3);
+  ctx.fillStyle = PALETTE.mutant[3]; ctx.fillRect(x - w / 2, y - h / 2, w, h);
+  ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - w / 2 + 3, y - h / 2 + 4, w - 6, 11); // the window
+  ctx.fillStyle = GOLD; ctx.fillRect(x - w / 2 + 3, y - h / 2 + 4 + 11 * (1 - k), w - 6, 11 * k);
+  ctx.fillStyle = PALETTE.ink; for (let i = 0; i < 3; i++) ctx.fillRect(x - w / 2 + 4, y + 4 + i * 3, w - 8, 1.5); // the grille
+  ctx.font = font(7); ctx.textAlign = "center"; ctx.textBaseline = "bottom"; outlined(ctx, "DOSE", x, y - h / 2 - 3, GOLD, 7);
+  ctx.restore();
+}
+
 function drawMarkers(ctx, world) {
   const c = world.challenge;
   if (c && c.status === "active") {
@@ -417,9 +449,11 @@ function drawMarkers(ctx, world) {
       ctx.globalAlpha = 0.9; ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.stroke(); ctx.setLineDash([]);
       ctx.globalAlpha = 1;
       const zs = getSheet("hope/zone_emitter");
-      if (zs) drawSprite(ctx, "hope/zone_emitter", zoneFrame(world, c, zs), c.zone.x, c.zone.y, { scale: 1.5 });
+      if (c.station) drawStation(ctx, world, c);
+      else if (zs) drawSprite(ctx, "hope/zone_emitter", zoneFrame(world, c, zs), c.zone.x, c.zone.y, { scale: 1.5 });
     }
     if (c.vent) drawVent(ctx, c.vent, world.t);
+    if (c.gas) drawGas(ctx, c, world.t);
     if (c.type === "collector") {
       ctx.fillStyle = PALETTE.hope.pink;
       const cs = getSheet("hope/canister");
@@ -1408,7 +1442,7 @@ export function cueText(world) {
   const big = world.tier >= FINAL_TIER ? "BOSS" : `DEPTH ${world.tier}`;
   const third = Math.min(2, Math.max(0, Math.floor(((cue.total - cue.left) / cue.total) * 3)));
   const spec = world.challenges?.[world.tier - 1]?.[0]; // the floor's event names the floor (design 2026-11-09 S4)
-  return { big, small: String(3 - third), ...(spec && CHALLENGE_DEFS[spec.type] ? { event: CHALLENGE_DEFS[spec.type].label, eventType: spec.type } : {}),
+  return { big, small: String(3 - third), ...(spec && CHALLENGE_DEFS[spec.type] ? { event: eventText(spec).label, eventType: spec.type } : {}),
     ...(world.door && world.door !== "quiet" ? { door: DOORS[world.door].name } : {}), // the section door taken in (ROADMAP 3.1)
     ...(world.dashLockTier === world.tier ? { lock: "NO DASH" } : {}) }; // a contaminated dose's cost (ROADMAP 3.2)
 }

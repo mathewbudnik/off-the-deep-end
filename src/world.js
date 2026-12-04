@@ -877,7 +877,7 @@ function tickColossus(world, dt) {
 }
 
 // A hit costs whole hearts and starts HURT_IFRAMES, so at most one hit lands per window. `from` ({x,y} or null) is the attacker, for the push.
-function hurtPlayer(world, hearts, from) {
+export function hurtPlayer(world, hearts, from) {
   if (world.iframes > 0) return;
   const p = world.player;
   const raging = enragedBossUp(world); // a fully enraged boss breaks the dodge and Colossus's cap (the defence design's limits)
