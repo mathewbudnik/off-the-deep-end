@@ -311,6 +311,7 @@ export const STRAIN_HP = Object.freeze({ prism_core: 1.35, pyroclast: 1.35, drea
 const ENDLESS_STRAINS = ["sentinel", "hive_mother", "prism_core", "dread_maw", "pyroclast", "vector", "rime_stalker"];
 export const bossStrain = (world) => (world.endless ? ENDLESS_STRAINS[world.bossesBeaten % ENDLESS_STRAINS.length] : bossForDay(world.day.key));
 
+export const BROOD_OVER = 12; // the most hatchlings alive at once (they ignore the floor's enemy cap, so this bounds a brood nobody kills)
 // Where a brood settles: the spot of BROOD_SPOTS farthest from the diver (no rng draw). The arena's corners and the middle of its short walls.
 const BROOD_INSET = 50;
 const BROOD_SPOTS = [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0], [0.5, 1]].map(([u, v]) => ({ x: BROOD_INSET + u * (ARENA.w - 2 * BROOD_INSET), y: BROOD_INSET + v * (ARENA.h - 2 * BROOD_INSET) }));
@@ -542,11 +543,11 @@ function moveEnemies(world, dt) {
   for (const e of world.enemies) {
     const def = ENEMY_TYPES[e.type];
     if (e.busy) continue; // a boss mid-attack moves itself (warden.js)
-    if (def.brood) { // before the stun check: a flinch never pauses the hatch. It never moves (separate() pins it); every brood.every s it hatches brood.n swarmers beside itself, room under the cap allowing
+    if (def.brood) { // before the stun check: a flinch never pauses the hatch. It never moves (separate() pins it); every brood.every s it hatches brood.n swarmers beside itself
       e.broodT -= dt;
       if (e.broodT <= 0) {
         e.broodT = def.brood.every;
-        for (let i = 0; i < def.brood.n && world.enemies.length + (world.vip ? 1 : 0) < world.cap; i++) {
+        for (let i = 0; i < def.brood.n && world.enemies.filter((q) => q.hatched && alive(q)).length < BROOD_OVER; i++) { // past the floor's cap: an ignored brood only makes the floor worse
           const h = spawnEnemy(world, "swarmer", world.plan.hpMult, world.plan.dmgMult, 0, 0), a = ((e.id * 0.618 + i / def.brood.n) % 1) * Math.PI * 2; // forced edge: no spawnRng draw
           h.x = Math.min(ARENA.w, Math.max(0, e.x + M.cos(a) * (e.radius + h.radius + 4))); h.y = Math.min(ARENA.h, Math.max(0, e.y + M.sin(a) * (e.radius + h.radius + 4)));
           h.hatched = true;

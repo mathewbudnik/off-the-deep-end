@@ -43,7 +43,7 @@ export const multiplier = (s) => CHAIN.stages[s.stage];
 // Returns the points the kill scored (0 with no score), which the kill event carries for the floating +points.
 export function scoreKill(world, enemy) {
   const s = world.score;
-  if (!s) return 0;
+  if (!s || enemy.hatched) return 0; // a brood's hatchling pays no score and builds no chain (fight plan stage 2)
   s.chain++;
   s.floorKills++;
   s.lastKillT = world.t;

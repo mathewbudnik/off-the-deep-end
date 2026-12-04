@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildDay } from "../src/daily.js";
 import { mulberry } from "../src/rng.js";
-import { createWorld, spawnEnemy, startTier, update } from "../src/world.js";
+import { BROOD_OVER, createWorld, spawnEnemy, startTier, update } from "../src/world.js";
 import { ARRIVALS, ENEMY_TYPES, HEAVIES, LATE_AT, tierPlan } from "../src/waves.js";
 import { applyDamage } from "../src/combat.js";
 import { computeView, edgeArrows } from "../src/render/draw.js";
@@ -131,4 +131,32 @@ test("an off-screen brood gets a danger arrow", () => {
   assert.equal(arrows.length, 1);
   assert.equal(arrows[0].tone, "danger");
   assert.ok(b);
+});
+
+test("a hatchling pays no score, chain or experience; a swarmer from the floor still does", () => {
+  const w = quiet(5);
+  const b = spawnEnemy(w, "brood", 1, 1);
+  b.hp = b.maxHp = 1e6;
+  run(w, BR.first + 0.1);
+  const hatchling = w.enemies.find((e) => e.type === "swarmer");
+  const before = { combat: w.score.combat, chain: w.score.chain, xp: w.player.xp, kills: w.kills };
+  applyDamage(w, hatchling, 1e7, { source: "hit" });
+  assert.deepEqual({ combat: w.score.combat, chain: w.score.chain, xp: w.player.xp }, { combat: before.combat, chain: before.chain, xp: before.xp });
+  assert.equal(w.kills, before.kills + 1, "it still counts as a kill");
+  const wild = place(w, "swarmer", 100, 700, 1);
+  applyDamage(w, wild, 1e7, { source: "hit" });
+  assert.ok(w.score.combat > before.combat && w.player.xp > before.xp);
+});
+
+test("a brood hatches past the floor's enemy limit, up to BROOD_OVER hatchlings alive", () => {
+  const w = quiet(5);
+  const b = spawnEnemy(w, "brood", 1, 1);
+  b.hp = b.maxHp = 1e6;
+  w.plan = { ...w.plan, cap: 1 }; w.cap = 1; // the floor is already full: the brood itself
+  w.bonusMaxHp = 1e9; w.player.hp = 1e9; // the hatchlings reach the diver; it must outlive the test
+  run(w, BR.first + 0.1);
+  assert.equal(w.enemies.filter((e) => e.hatched).length, BR.n, "full floor or not, it hatches");
+  let most = 0;
+  for (let i = 0; i < 12; i++) { w.tierT = 6; run(w, BR.every); most = Math.max(most, w.enemies.filter((e) => e.hatched).length); } // the floor's clock is held back so it does not end
+  assert.equal(most, BROOD_OVER, "but an ignored brood stops at BROOD_OVER"); // the diver shoots the odd one point-blank, so the peak is the bound
 });

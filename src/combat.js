@@ -412,10 +412,10 @@ export function onKill(world, enemy, source = "hit") {
   const { owned, stats, rng, player } = world;
   if (gilded(world, enemy)) shatterGold(world, enemy);
   const hooks = hooksOf(owned, "onKill");
-  player.xp += xpForKill(enemy);
+  if (!enemy.hatched) player.xp += xpForKill(enemy); // a brood's hatchling pays no experience, chain or score: leaving a brood alive is never a farm
   player.level = levelFromXp(player.xp);
   world.kills++;
-  const pts = scoreKill(world, enemy); // the chain and the run's score (score.js)
+  const pts = scoreKill(world, enemy); // the chain and the run's score (score.js); 0 for a brood's hatchling
   world.events.kills?.push({ x: enemy.x, y: enemy.y, type: enemy.type, elite: !!enemy.elite || enemy.type === "boss", pts });
   world.killLog?.push({ t: world.t, id: enemy.id, near: M.hypot(enemy.x - player.x, enemy.y - player.y) });
   const vol = ruleOf(world.day)?.volatile; // VOLATILE (rules.js): a grunt bursts into slow, short shards; the ring's turn is fixed by its id
