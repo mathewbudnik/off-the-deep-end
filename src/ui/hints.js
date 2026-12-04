@@ -33,8 +33,9 @@ export const HINTS = {
   "enemy:spitter": "Spitters hang back and glow before they shoot",
   "enemy:eel": "Eels lock on, then fire a beam down that line",
   "enemy:puffer": "Puffers swell, then burst a ring of shots",
+  "enemy:bloater": "Bloaters burst after they die: back away",
 };
-export const INTRODUCED = ["lunger", "spitter", "eel", "puffer"];
+export const INTRODUCED = ["lunger", "spitter", "eel", "puffer", "bloater"];
 
 // Reel lines: a caption under the reel title (the toast sits under menus), once each, never on a card.
 export const REEL_NOTES = {

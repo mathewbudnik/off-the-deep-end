@@ -797,7 +797,7 @@ export function phaseAge(e, phase, now) {
   if (!s || s.phase !== phase) PHASE_START.set(e, (s = { phase, start: now }));
   return Math.max(0, now - s.start);
 }
-const SPECIAL_SCALE = { puffer: 1.3 }, EEL_ANIM = { aim: "windup", beam: "lunge" }, SPIT_TELL = 0.35; // spitter glows this long before a shot
+const SPECIAL_SCALE = { puffer: 1.3, bloater: 1.7 }, EEL_ANIM = { aim: "windup", beam: "lunge" }, SPIT_TELL = 0.35; // spitter glows this long before a shot
 
 const FLASH_SECONDS = 0.05, SQUASH_SECONDS = 0.1, SQUASH = 0.15;
 // whiten: the white hit flash (a tinted silhouette from assets.js with semi-transparent impact highlight).
@@ -1307,6 +1307,19 @@ export function drawEnemy(ctx, world, e) {
 
 // Destructible props: a contact shadow, the sprite standing on its base (anchor at the feet), a white flash for 0.08 s after a hit.
 // Hazards (barrel, vat) get a faint pulse in their own colour so they read as dangerous to touch off. Shapes when no sprite is loaded.
+// A dead bloater's fuse (world.fuses): the whole burst area in faint danger yellow, and a ring that swells to its edge as the fuse runs out.
+function drawFuses(ctx, world) {
+  const B = ENEMY_TYPES.bloater.bloat;
+  for (const f of world.fuses ?? []) {
+    const k = 1 - Math.max(0, f.t) / B.fuse;
+    ctx.save();
+    ctx.fillStyle = PALETTE.danger; ctx.globalAlpha = 0.12 + 0.1 * k; circle(ctx, f.x, f.y, B.radius); ctx.fill();
+    ctx.strokeStyle = PALETTE.danger; ctx.globalAlpha = 0.9; ctx.lineWidth = 2; circle(ctx, f.x, f.y, B.radius); ctx.stroke();
+    ctx.globalAlpha = 0.55; ctx.fillStyle = ENEMY_TYPES.bloater.colour; circle(ctx, f.x, f.y, 10 + (B.radius - 10) * k); ctx.fill();
+    ctx.restore();
+  }
+}
+
 function drawProps(ctx, world) {
   for (const q of world.props ?? []) {
     const def = PROP_DEFS[q.type], fy = q.y + q.r * 0.8, flash = world.t - q.hitT < 0.08;
@@ -3300,6 +3313,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   const ea = getSheet("fx/elite_aura");
   if (ea) for (const e of enemies) if (e.elite && !e.dead) drawSprite(ctx, "fx/elite_aura", frameAt(ea, world.t), e.x, e.y + 2, { scale: (e.radius * 2.6) / (ea.frameW * SPRITE_K) });
   drawProps(ctx, world);
+  drawFuses(ctx, world);
   if (world.introDoor) drawSprite(ctx, world.introDoor.sprite || "world/wall_d6_door", 0, world.introDoor.x, world.introDoor.y, { scale: 2 });
   const stagger = breakBeat(world); // the boss staggers through its break: a shake that dies away
   for (const e of enemies) {

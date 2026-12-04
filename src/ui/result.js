@@ -79,7 +79,7 @@ function solvedText(result) {
 
 // The dare (viral loop V2; Wordle's grid invites a reply, Spelunky's daily a comparison): how it ended, never what killed you by name when
 // that names today's strain, then one question back at the reader. Old results without a killer still read.
-const ENEMY_WORDS = { swarmer: "a swarmer", runner: "a runner", lunger: "a lunger", marked: "the marked one", spitter: "a spitter", eel: "an eel", puffer: "a puffer" };
+const ENEMY_WORDS = { swarmer: "a swarmer", runner: "a runner", lunger: "a lunger", marked: "the marked one", spitter: "a spitter", eel: "an eel", puffer: "a puffer", bloater: "a bloater" };
 // A death shows no time: depth is its score (the board ranks a death by depth).
 export function endLine(result) {
   if (result.endedBy?.boss) return `the boss took me on layer ${Math.min(3, (result.layersBroken ?? 0) + 1)} of 3`;
@@ -171,6 +171,7 @@ export const DEATH_LESSONS = {
   spitter: "spitters glow before they spit. move when they light up.",
   eel: "an eel fires down the line it locked. step off the line.",
   puffer: "a puffer bursts in a ring. be elsewhere when it swells.",
+  bloater: "a bloater bursts after it dies. back off, or kill it in the pack.",
 };
 
 // opts: { subject, discoveries, table?, metBoss?, killer? } (killer: postmortem's killerOf, for the death lesson) (metBoss: any saved run has reached the final tier). Old saved results (no layersBroken / reactionIds / stats) still read.

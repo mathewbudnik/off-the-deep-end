@@ -51,7 +51,7 @@ import { cancelLens, tickLens } from "./lens.js";
 import { cancelEndlessBosses, tickEndlessBosses } from "./endless_boss_attacks.js";
 import { bossForDay, createBoss, mutationForDay, tickBoss } from "./bosses.js";
 import { SPECIMEN_HP, specimenLayer, specimenOrdinals } from "./specimens.js";
-import { ENDLESS_HARD_AFTER, ENDLESS_GRACE_SECONDS, FINAL_GRACE_SECONDS, ENEMY_TYPES, FINAL_TIER, OPENING_PACK, SPECIALS, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
+import { ENDLESS_HARD_AFTER, ENDLESS_GRACE_SECONDS, FINAL_GRACE_SECONDS, ENEMY_TYPES, FINAL_TIER, OPENING_PACK, SPECIALS, HEAVIES, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
 import * as M from "./dmath.js";
 
 export const ARENA = { w: 450, h: 800 };
@@ -190,7 +190,7 @@ export function createWorld(day, owned, rng) {
     day, rng, spawnRng: rngFor(day.seedKey, "spawns"), grateRng: gratesRng(day.seedKey), grate: null, grateNext: 0, holes: [], owned, weapon: day.weapon ?? "dart", props: [], propsOn: !!day.props, t: 0, runTime: 0, tier: 1, tierT: 0, endless: false, endlessT: 0, bossesBeaten: 0, layersBroken: 0, state: "fight",
     cue: null, bossFall: null, breakFx: null, breakAdds: 0, tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0, taintHp: 0, dashLockTier: null, doses: [], score: createScore(),
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
-    enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
+    enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [], fuses: [], heavyAcc: 0,
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [], grate: [], mythic: [] },
     vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, eventsWon: 0, heartsLost: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, frenzyT: 0, frenzyRegen: 0, pactUsed: 0, droneT: 0, droneStep: 0, broodKills: 0, droneShield: false, droneBoosts: {}, droneLastBoon: null, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null, banked: [],
@@ -204,7 +204,7 @@ export function createWorld(day, owned, rng) {
 
 function clearField(world) {
   world.enemies = []; world.shots = []; world.enemyShots = []; world.effects = []; world.helpers = [];
-  world.spawnAcc = 0; world.lungerAcc = 0; world.specialAcc = 0;
+  world.spawnAcc = 0; world.lungerAcc = 0; world.specialAcc = 0; world.heavyAcc = 0; world.fuses = [];
   world.challenge = null; world.vip = null; world.pod = null; world.eventPickDue = null; world.grate = null; world.breaches = [];
 }
 
@@ -228,6 +228,8 @@ export function startTier(world, tier, door = null) {
   world.spawnAcc = world.plan.burst;
   // A fresh seeded set of props each regular floor (game runs only: day.props); the boss floor is an open arena; endless keeps whatever is standing.
   world.props = world.propsOn && !isBossTier(tier) ? propSchedule(world.day.seedKey, tier, ARENA).map((q, i) => ({ ...q, id: i, hp: PROP_DEFS[q.type].hp, r: PROP_DEFS[q.type].r, hitT: -Infinity })) : [];
+  const opening = world.plan.opening; // the floor's new type opens it as a pair, taken out of the opening burst (waves.js ARRIVALS)
+  if (opening) { world.spawnAcc -= opening.n; for (let i = 0; i < opening.n; i++) spawnEnemy(world, opening.type, world.plan.hpMult, world.plan.dmgMult); }
   if (tier === 1) { // Floor 1 opens on frame 0 with the swarmer pack rushing from the bulkheads, in place of the random burst
     world.spawnAcc = 0;
     for (const s of OPENING_PACK) spawnEnemy(world, s.type, world.plan.hpMult, world.plan.dmgMult, s.edge, s.along);
@@ -357,7 +359,14 @@ function spawnWave(world, dt) {
   while (world.specialAcc >= 1) {
     world.specialAcc -= 1;
     const specials = world.enemies.filter((e) => SPECIALS.some((s) => s.type === e.type)).length;
-    if (specials < plan.specialCap && world.enemies.length + (world.vip ? 1 : 0) < world.cap) spawnEnemy(world, pickType(world.spawnRng, plan.specialMix), plan.hpMult * esc, plan.dmgMult * esc);
+    const due = Object.fromEntries(Object.entries(plan.specialMix).filter(([type]) => world.tierT >= (plan.heldUntil?.[type] ?? 0))); // a floor's second arrival waits (waves.js LATE_AT)
+    if (specials < plan.specialCap && world.enemies.length + (world.vip ? 1 : 0) < world.cap && Object.keys(due).length) spawnEnemy(world, pickType(world.spawnRng, due), plan.hpMult * esc, plan.dmgMult * esc);
+  }
+  world.heavyAcc += (plan.specialRate?.(world.tierT) ?? 0) * (plan.heavyShare ?? 0) * dt; // after the specials: fixed spawnRng order. A share of the special rate, so a plan with no specials has no heavies
+  while (world.heavyAcc >= 1) {
+    world.heavyAcc -= 1;
+    const heavies = world.enemies.filter((e) => HEAVIES.some((h) => h.type === e.type)).length;
+    if (heavies < plan.heavyCap && world.enemies.length + (world.vip ? 1 : 0) < world.cap) spawnEnemy(world, pickType(world.spawnRng, plan.heavyMix), plan.hpMult * esc, plan.dmgMult * esc);
   }
   tickGrates(world, dt, (type) => spawnEnemy(world, type, plan.hpMult * esc, plan.dmgMult * esc, 0, 0)); // forced edge: no spawnRng draw, the grate places it
   for (const s of plan.spawns || []) {
@@ -949,6 +958,28 @@ export function hitProp(world, prop, hits = 1) {
   }
 }
 
+// A dead bloater's fuse (combat.js onKill pushes world.fuses {x, y, t, type}): when it runs out the burst hits every mutant in range for
+// bloat.dmgMult x player damage and shoves it, sets off barrels in range, and costs the diver 1 heart inside the radius (i-frames hold, so
+// a dash through it is safe). A bloater killed by a burst starts its own fuse: a chain takes a fuse each.
+function tickFuses(world, dt) {
+  if (!world.fuses.length) return;
+  const B = ENEMY_TYPES.bloater.bloat, p = world.player;
+  for (const f of world.fuses) {
+    f.t -= dt;
+    if (f.t > 0) continue;
+    world.events.blasts.push({ kind: "blast", x: f.x, y: f.y, r: B.radius, colour: ENEMY_TYPES.bloater.colour });
+    for (const e of world.enemies) {
+      const d = dist(e, f);
+      if (!alive(e) || d > B.radius + e.radius) continue;
+      applyDamage(world, e, world.stats.damage * B.dmgMult, { source: "augment" });
+      if (alive(e) && !e.boss && d > 0) { e.x = Math.min(ARENA.w, Math.max(0, e.x + ((e.x - f.x) / d) * B.push)); e.y = Math.min(ARENA.h, Math.max(0, e.y + ((e.y - f.y) / d) * B.push)); }
+    }
+    for (const q of [...world.props]) if (q.type === "barrel" && dist(q, f) <= B.radius) hitProp(world, q, 99);
+    if (dist(p, f) <= B.radius) hurtPlayer(world, 1, f);
+  }
+  world.fuses = world.fuses.filter((f) => f.t > 0);
+}
+
 // Earliest living, not-yet-hit capsule intercept along this step's remaining travel.
 function sweepShot(world, s, travelT, speed) {
   const tip = (s.spec.length - s.spec.width) / 2;
@@ -1298,6 +1329,7 @@ function advance(world, dt, input) {
   stepAllies(world, dt);
   tickPassives(world, dt);
   tickEffects(world, dt);
+  tickFuses(world, dt);
   const bossHurt = (w, hearts, from) => hurtPlayer(w, hearts + bossHitExtra(w), from); // a boss move costs the layer's extra (BOSS_HIT_EXTRA)
   tickWarden(world, dt, { hurt: bossHurt }); // before contact damage, so a charge hits for its own 3 hearts
   tickLens(world, dt, { hurt: bossHurt });

@@ -90,6 +90,12 @@ function dodge(world, tells = false, react = REACT) {
   for (const t of world.tentacles ?? []) // a tentacle's aim and slam: its line
     if ((t.phase === "aim" || t.phase === "slam") && seen(t)) lines.push({ x: t.x, y: t.y, ux: t.dx, uy: t.dy, len: TENTACLE.length, margin: BEAM_MARGIN,
       now: t.phase === "slam" || t.t > TENTACLE.warn + TENTACLE.aim - 0.12 }); // dash just as it comes down
+  for (const f of world.fuses ?? []) { // a dead bloater's fuse: get out of the burst, dash if it is about to go off
+    const rx = p.x - f.x, ry = p.y - f.y, d = Math.hypot(rx, ry) || 1, R = ENEMY_TYPES.bloater.bloat.radius + BEAM_MARGIN;
+    if (d > R || !seen(f)) continue;
+    dx += (rx / d) * 2; dy += (ry / d) * 2;
+    if (f.t < 0.15) urgent = true;
+  }
   for (const line of lines) {
     const px = p.x - line.x, py = p.y - line.y, along = px * line.ux + py * line.uy, side = px * line.uy - py * line.ux;
     if (along < 0 || along > line.len || Math.abs(side) > line.margin) continue;

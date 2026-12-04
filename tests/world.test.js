@@ -68,7 +68,7 @@ test("startTier resets the tier clock, heals and clears enemies", () => {
   assert.equal(w.tier, 2);
   assert.equal(w.tierT, 0);
   assert.equal(w.state, "fight");
-  assert.equal(w.enemies.length, 0);
+  assert.deepEqual(w.enemies.map((e) => e.type), ["spitter", "spitter"]); // only floor 2's opening pair (fight plan stage 1)
   assert.equal(w.player.hp, w.player.maxHp);
 });
 

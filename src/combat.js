@@ -28,6 +28,7 @@ import { healPlayer, ARENA } from "./world.js";
 import { RUPTURE_DMG_CAP, STATUS, buildUp, decayMeters, rupturePct } from "./status.js";
 import * as M from "./dmath.js";
 import { ruleOf } from "./rules.js";
+import { ENEMY_TYPES } from "./waves.js";
 const VOLATILE_COLOUR = "#FF8A3D"; // VOLATILE's shards (rules.js): hot orange, apart from every boss and puffer shot colour
 
 export const CHAIN_RANGE = 120;
@@ -406,6 +407,8 @@ export function resolveHit(attacker, target, base, world) {
 export function onKill(world, enemy, source = "hit") {
   if (enemy.dead) return;
   enemy.dead = true;
+  const bloat = ENEMY_TYPES[enemy.type]?.bloat; // a bloater bursts bloat.fuse s after it dies (world.js tickFuses)
+  if (bloat) world.fuses?.push({ x: enemy.x, y: enemy.y, t: bloat.fuse, type: enemy.type });
   const { owned, stats, rng, player } = world;
   if (gilded(world, enemy)) shatterGold(world, enemy);
   const hooks = hooksOf(owned, "onKill");

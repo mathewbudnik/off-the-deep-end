@@ -2147,3 +2147,17 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 
 
 
+
+## 2026-12-03: Fight plan stage 1 (branch `feat/fight-stage-1`, not merged)
+
+**Plan:** `docs/2026-12-03-fight-plan.md` (Mathew: the fight goes first; depth from enemies and rooms; no new button).
+
+**Done:**
+- The lunger arrives on floor 2 every day (`lungerFrom`).
+- A floor's new type opens it as a pair inside the opening burst; a second type waits until 12 s (`ARRIVALS`, `LATE_AT` in `src/waves.js`).
+- The Bloater: a heavy chaser in its own capped channel from floor 3 (`HEAVIES`). It bursts 0.5 s after it dies (`world.fuses`, `tickFuses` in `src/world.js`): 4x player damage to mutants in 60 units, 1 heart to the diver, sets off barrels. Stand-in art: the swarmer sheet at 1.7x.
+- The test bot leaves a burst (`src/harness.js` dodge).
+
+**Verified:** `node --test` 1839 tests pass; `node tools/verify_build.mjs` 10/10; art guardrails clean. Balance limits unchanged and passing.
+
+**Next:** Mathew plays it. Then stage 2 (Shield-bearer, Brood) on his word.

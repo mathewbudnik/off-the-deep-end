@@ -12,8 +12,8 @@ import { rankOf } from '../src/rank.js';
 import { breakdown } from '../src/score.js';
 import { verifyDay } from '../tools/verify-board.mjs';
 
-const DAY = '2026-11-05', SIM = 'abc123def456', TOKEN = 'admin-' + 'y'.repeat(24), SECRET = 'cd'.repeat(32);
-const T0 = new Date('2026-11-05T15:00:00Z'); // on DAY (2026-11-04 until the item cut, 2026-11-22: its recorded first-offer run now dies on floor 2; moved from 2026-11-05 with element statuses)
+const DAY = '2026-11-07', SIM = 'abc123def456', TOKEN = 'admin-' + 'y'.repeat(24), SECRET = 'cd'.repeat(32);
+const T0 = new Date('2026-11-07T15:00:00Z'); // on DAY (2026-11-05 until fight plan stage 1, 2026-12-03: its recorded first-offer run now dies on floor 2; 2026-11-04 until the item cut, 2026-11-22: its recorded first-offer run now dies on floor 2; moved from 2026-11-05 with element statuses)
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const checkoutSim = () => ROOT;
 
@@ -173,7 +173,7 @@ test('a run whose chunk seqs skip one gets mismatch "chunk gap"', async () => {
 });
 
 // A run on 2026-10-02 (harness seed 19 since element statuses, 2026-11-09; seed 24 before that; was seed 7 until the movement items joined the reels, 2026-11-08, and seed 10 on 2026-10-18 before Rewind Rift and Bloodrush) that the first-offer bot plays onto the boss floor, cut off as it enters tier 6.
-const SIX = '2026-10-02', deep = botRun(SIX, { rngSeed: 16 * 7919 + 1, stopAt: 6 }); // harness seed 16 since the doors were parked and reels 2-4 went up (2026-11-22); 4 since the item tuning pass (2026-11-19, late); 1 since the defence and ally items port (2026-11-19); 2 since the mythic rework (2026-11-17); 7 since the Rupture and Toxin buff (2026-11-16); 9 since banked pods (viral loop V6, 2026-11-15); 1 since the burst pistol (2026-11-12; 8 since the item pass's Bloodrush, 2026-11-11); 5 since the narrowed rarity gain, 2026-11-09 (6 after the R1 merge, 19 before)
+const SIX = '2026-10-02', deep = botRun(SIX, { rngSeed: 12 * 7919 + 1, stopAt: 6 }); // harness seed 12 since fight plan stage 1 (2026-12-03); 16 since the doors were parked and reels 2-4 went up (2026-11-22); 4 since the item tuning pass (2026-11-19, late); 1 since the defence and ally items port (2026-11-19); 2 since the mythic rework (2026-11-17); 7 since the Rupture and Toxin buff (2026-11-16); 9 since banked pods (viral loop V6, 2026-11-15); 1 since the burst pistol (2026-11-12; 8 since the item pass's Bloodrush, 2026-11-11); 5 since the narrowed rarity gain, 2026-11-09 (6 after the R1 merge, 19 before)
 test('an abandoned run cut at the entry to tier 6 verifies honestly, and is a mismatch when stored as killed with a fake clearTime', async () => {
   const c = deep.cuts.at(-1);
   assert.equal(c.tier, 6);
@@ -249,7 +249,7 @@ test('the loop stops after 10 passes, and a version with no sim is checked out o
   assert.equal(checkouts, 1);
 });
 
-const KILL = '2026-09-02'; // re-picked when balance moves, scanning with the recorder on (it snaps dt and the stick, so a plain harness run differs) (2026-09-03 until the item cut, 2026-11-22; 2026-09-02 until the balance caps, 2026-11-22; 2026-09-07 until the doors were parked, 2026-11-22; 2026-09-02 until the Rupture and Toxin buff, 2026-11-16; 2026-10-07 until section doors, 2026-11-16; 2026-10-09 until banked pods, 2026-11-15; 2026-10-14 until the boss tuning of 2026-11-09); 2026-10-18's boss beats this bot
+const KILL = '2026-09-12'; // re-picked when balance moves, scanning with the recorder on (it snaps dt and the stick, so a plain harness run differs) (2026-09-02 until fight plan stage 1, 2026-12-03; 2026-09-03 until the item cut, 2026-11-22; 2026-09-02 until the balance caps, 2026-11-22; 2026-09-07 until the doors were parked, 2026-11-22; 2026-09-02 until the Rupture and Toxin buff, 2026-11-16; 2026-10-07 until section doors, 2026-11-16; 2026-10-09 until banked pods, 2026-11-15; 2026-10-14 until the boss tuning of 2026-11-09); 2026-10-18's boss beats this bot
 // The synergy bot kills the KILL day's boss with harness seed 1 (rngSeed 7920). The run is tracked by src/ranked.js as main.js would, its
 // checkpoints posted through the real routes up to the boss-kill one; the player then walks away at the choice (no finish).
 test('an abandoned run whose last checkpoint is the boss kill verifies and ranks [6, 1, -clearTime]', async () => {

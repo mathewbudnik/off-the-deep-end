@@ -71,9 +71,9 @@ function notesWritten(history) {
 // Sighted at the first kill (a boss: when met), studied at 25 kills (a boss: 1), dissected at 250 (a boss: 5).
 export const STAGES = ["SIGHTED", "STUDIED", "DISSECTED"];
 export const STUDY_AT = { enemy: [1, 25, 250], boss: [1, 1, 5] };
-const ENEMIES = ["swarmer", "runner", "lunger", "marked", "spitter", "eel", "puffer"];
-const ENEMY_NAMES = { swarmer: "SWARMER", runner: "RUNNER", lunger: "LUNGER", marked: "MARKED TARGET", spitter: "SPITTER", eel: "EEL", puffer: "PUFFER" };
-const ENEMY_SHEET = { marked: "marked_target" };
+const ENEMIES = ["swarmer", "runner", "lunger", "marked", "spitter", "eel", "puffer", "bloater"];
+const ENEMY_NAMES = { swarmer: "SWARMER", runner: "RUNNER", lunger: "LUNGER", marked: "MARKED TARGET", spitter: "SPITTER", eel: "EEL", puffer: "PUFFER", bloater: "BLOATER" };
+const ENEMY_SHEET = { marked: "marked_target", bloater: "swarmer" }; // the bloater is a stand-in on the swarmer sheet (fight plan stage 1)
 export const BOSS_SHEET = { sentinel: "boss_warden", hive_mother: "boss_amalgam", prism_core: "boss_lens", dread_maw: "boss_dread_maw", pyroclast: "boss_pyroclast", vector: "boss_vector", rime_stalker: "boss_rime_stalker" };
 // How it moves and attacks, in the lab's voice (the STUDIED stage).
 const HABITS = {
@@ -84,6 +84,7 @@ const HABITS = {
   spitter: "Keeps its distance and spits. Close the gap and it backs off.",
   eel: "Locks a beam on you, holds, then fires down the line. Step off the line.",
   puffer: "Swells, then bursts a ring of spines. Be elsewhere when it pops.",
+  bloater: "Bursts a moment after it dies, on everything near it. Kill it inside the pack.",
   sentinel: "Charges down straight lanes, and pounds a ring with one gap in it.",
   hive_mother: "Raises tentacles along lines, lobs egg sacs and sweeps an arm across half the room.",
   prism_core: "Sweeps a beam that bends off its crystals; from afar, a fan of shards.",

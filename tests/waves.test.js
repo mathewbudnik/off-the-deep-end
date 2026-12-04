@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   TIER_SECONDS, FINAL_TIER, BOSS_AT, BOSS_ADDS, SURGE_SECONDS, ENDLESS_HARD_AFTER, ENEMY_TYPES,
-  tierPlan, bossWave, isBossTier, lungerFrom, endlessPressure, pickType, LUNGER_INTRO, LUNGER_SHARE,
+  tierPlan, bossWave, isBossTier, lungerFrom, endlessPressure, pickType, LUNGER_INTRO, LUNGER_SHARE, LATE_AT,
   finalEscalation, FINAL_GRACE_SECONDS, ENDLESS_GRACE_SECONDS,
 } from '../src/waves.js';
 import { PALETTE } from '../src/render/palette.js';
@@ -57,14 +57,8 @@ test('burst is 5', () => {
 
 const DAYS = (n) => Array.from({ length: n }, (_, i) => `2026-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`);
 
-test('lungerFrom is 2-4 and varies across 60 days', () => {
-  const seen = new Set();
-  for (const k of DAYS(60)) {
-    const v = lungerFrom(k);
-    assert.ok(Number.isInteger(v) && v >= 2 && v <= 4, `${k} ${v}`);
-    seen.add(v);
-  }
-  assert.ok(seen.size >= 2);
+test('lungerFrom is floor 2 every day (fight plan stage 1; was seeded 2-4)', () => {
+  for (const k of DAYS(60)) assert.equal(lungerFrom(k), 2, k);
 });
 
 test('lungers are their own channel: none before lungerFrom(key), a rate from it on, never in the mix', () => {
@@ -73,8 +67,8 @@ test('lungers are their own channel: none before lungerFrom(key), a rate from it
     for (let tier = 1; tier <= 8; tier++) {
       const plan = tierPlan(k, tier);
       assert.equal(plan.mix.lunger, undefined, `${k} tier ${tier}`);
-      assert.equal(plan.lungerRate(10) > 0, tier >= from, `${k} tier ${tier}`);
-      assert.equal(plan.lungerRate(0) > 0, tier >= from, `${k} tier ${tier}`);
+      assert.equal(plan.lungerRate(LATE_AT) > 0, tier >= from, `${k} tier ${tier}`);
+      assert.equal(plan.lungerRate(0) > 0, tier > from, `${k} tier ${tier}`); // on their first floor they wait until LATE_AT
     }
   }
 });
@@ -84,7 +78,7 @@ test('lungers arrive at LUNGER_INTRO of their rate on their first tier, then ful
   const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
   for (const k of DAYS(30)) {
     const from = lungerFrom(k);
-    close(tierPlan(k, from).lungerRate(0), LUNGER_INTRO * LUNGER_SHARE * base(from));
+    close(tierPlan(k, from).lungerRate(LATE_AT), LUNGER_INTRO * LUNGER_SHARE * base(from) * (1 + 0.5 * LATE_AT / 25));
     close(tierPlan(k, from + 1).lungerRate(0), LUNGER_SHARE * base(from + 1));
   }
 });
@@ -221,8 +215,8 @@ test('pickType is weighted', () => {
   assert.ok(share > 0.7 && share < 0.8, `swarmer share ${share}`);
 });
 
-test('ENEMY_TYPES is exactly swarmer, runner, lunger, marked, spitter, eel, puffer, boss with the required fields', () => {
-  assert.deepEqual(Object.keys(ENEMY_TYPES), ['swarmer', 'runner', 'lunger', 'marked', 'spitter', 'eel', 'puffer', 'boss']);
+test('ENEMY_TYPES is exactly swarmer, runner, lunger, marked, spitter, eel, puffer, bloater, boss with the required fields', () => {
+  assert.deepEqual(Object.keys(ENEMY_TYPES), ['swarmer', 'runner', 'lunger', 'marked', 'spitter', 'eel', 'puffer', 'bloater', 'boss']);
   for (const [name, e] of Object.entries(ENEMY_TYPES)) {
     for (const field of ['hp', 'speed', 'damage', 'radius', 'xp', 'colour']) {
       assert.notEqual(e[field], undefined, `${name}.${field}`);
