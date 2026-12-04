@@ -9,6 +9,7 @@ import { pickType, isBossTier } from "./waves.js";
 import { ARENA } from "./world.js";
 import { DOORS } from "./doors.js";
 import * as M from "./dmath.js";
+import { inWall } from "./walls.js";
 
 // first/every: seconds of floor time. near: never closer than this to the diver; reach: how far across and down the view a grate may sit
 // (inside the nominal 225 x 400 phone view, so it is seen; literal because world.js imports this module). edge: kept clear of the walls. spread: the pack climbs out within this of the grate centre.
@@ -26,6 +27,7 @@ export function gratePoint(world, rng) {
     if (x < GRATE.edge || x > ARENA.w - GRATE.edge || y < GRATE.edge || y > ARENA.h - GRATE.edge) continue;
     if (M.hypot(x - p.x, y - p.y) < GRATE.near) continue;
     if (world.props.some((q) => q.hp > 0 && M.hypot(x - q.x, y - q.y) < q.r + 12)) continue;
+    if (world.walls?.length && inWall(world.walls, x, y, 14)) continue;
     if (world.pod && M.hypot(x - world.pod.x, y - world.pod.y) < 40) continue;
     return { x, y };
   }

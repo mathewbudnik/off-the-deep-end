@@ -121,6 +121,7 @@ export function challengeHudText(world) {
     ring = e ? 1 - e.hp / e.maxHp : 1; progressText = `Elite ${Math.round(ring * 100)}%`;
   } else if (c.type === "collector") { ring = c.progress / c.canisters.length; timeLeft = c.fadeT; progressText = `${c.progress}/${c.canisters.length} grabbed`; }
   else if (c.type === "vent") { ring = c.inVent / def.limit; progressText = `In vent ${c.inVent.toFixed(1)}/${def.limit}s`; }
+  else if (c.type === "bulkhead") { ring = c.t / (def.warn + def.hold); progressText = c.shut ? `Sealed ${Math.ceil(Math.max(0, def.warn + def.hold - c.t))}s` : "Door closing"; }
   else if (c.type === "gas") { ring = c.t / EVENT_MAX.gas; progressText = c.inGas > 0 ? "In the gas" : `${Math.ceil(Math.max(0, timeLeft))}s left`; }
   else ring = c.t / EVENT_MAX[c.type]; // keepAway and noDash run on the clock
   if (!progressText) progressText = `${Math.ceil(Math.max(0, timeLeft))}s left`;
@@ -454,6 +455,10 @@ function drawMarkers(ctx, world) {
     }
     if (c.vent) drawVent(ctx, c.vent, world.t);
     if (c.gas) drawGas(ctx, c, world.t);
+    if (c.door && !c.shut) { // the bulkhead's warning: where the door will shut, flashing in danger yellow
+      ctx.save(); ctx.globalAlpha = 0.35 + 0.35 * Math.abs(Math.sin(world.t * 10)); ctx.fillStyle = PALETTE.danger; ctx.fillRect(c.door.x, c.door.y, c.door.w, c.door.h);
+      ctx.globalAlpha = 1; ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -world.t * 30; ctx.strokeRect(c.door.x, c.door.y, c.door.w, c.door.h); ctx.restore();
+    }
     if (c.type === "collector") {
       ctx.fillStyle = PALETTE.hope.pink;
       const cs = getSheet("hope/canister");
@@ -862,7 +867,7 @@ function drawSpecialTell(ctx, world, e, def) {
   const p = world.player;
   ctx.save();
   if (def.beam && (e.mode === "aim" || e.mode === "beam")) {
-    const B = def.beam, x1 = e.x + e.bx * B.length, y1 = e.y + e.by * B.length;
+    const B = def.beam, reach = e.beamLen ?? B.length, x1 = e.x + e.bx * reach, y1 = e.y + e.by * reach; // cut at a wall (world.js stepEel)
     ctx.strokeStyle = PALETTE.danger; ctx.lineCap = "round";
     if (e.mode === "aim") {
       const k = 1 - e.modeT / B.windup, locked = e.modeT <= B.lock;
@@ -1366,6 +1371,22 @@ export function drawEnemy(ctx, world, e) {
 
 // Destructible props: a contact shadow, the sprite standing on its base (anchor at the feet), a white flash for 0.08 s after a hit.
 // Hazards (barrel, vat) get a faint pulse in their own colour so they read as dangerous to touch off. Shapes when no sprite is loaded.
+// Rooms with shape (fight plan stage 4, code-drawn stand-in): each wall a solid slab of hull plate, a lit lip along its top edge and a dark
+// foot under it, so it reads as standing up off the floor. A bulkhead (q.temp) wears the danger colour on its lip.
+const WALL_LIP = 5;
+function drawWalls(ctx, world) {
+  for (const q of world.walls ?? []) {
+    ctx.save();
+    ctx.globalAlpha = 0.45; ctx.fillStyle = PALETTE.world.abyss; ctx.fillRect(q.x + 2, q.y + q.h, q.w, 5); ctx.globalAlpha = 1;
+    ctx.fillStyle = PALETTE.ink; ctx.fillRect(q.x - 1.5, q.y - 1.5, q.w + 3, q.h + 3);
+    ctx.fillStyle = PALETTE.world.edge; ctx.fillRect(q.x, q.y, q.w, q.h);
+    ctx.fillStyle = q.temp ? PALETTE.danger : PALETTE.world.sheen; ctx.fillRect(q.x, q.y, q.w, Math.min(WALL_LIP, q.h));
+    ctx.fillStyle = PALETTE.world.plate;
+    for (let x = q.x + 14; x < q.x + q.w - 4; x += 28) ctx.fillRect(x, q.y + WALL_LIP + 2, 2, Math.max(0, q.h - WALL_LIP - 4)); // plate seams
+    ctx.restore();
+  }
+}
+
 // A dead bloater's fuse (world.fuses): the whole burst area in faint danger yellow, and a ring that swells to its edge as the fuse runs out.
 function drawFuses(ctx, world) {
   const B = ENEMY_TYPES.bloater.bloat;
@@ -3371,6 +3392,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   ctx.restore();
   const ea = getSheet("fx/elite_aura");
   if (ea) for (const e of enemies) if (e.elite && !e.dead) drawSprite(ctx, "fx/elite_aura", frameAt(ea, world.t), e.x, e.y + 2, { scale: (e.radius * 2.6) / (ea.frameW * SPRITE_K) });
+  drawWalls(ctx, world);
   drawProps(ctx, world);
   drawFuses(ctx, world);
   if (world.introDoor) drawSprite(ctx, world.introDoor.sprite || "world/wall_d6_door", 0, world.introDoor.x, world.introDoor.y, { scale: 2 });

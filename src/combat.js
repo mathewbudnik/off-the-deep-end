@@ -29,6 +29,7 @@ import { RUPTURE_DMG_CAP, STATUS, buildUp, decayMeters, rupturePct } from "./sta
 import * as M from "./dmath.js";
 import { ruleOf } from "./rules.js";
 import { ENEMY_TYPES } from "./waves.js";
+import { firstHit } from "./walls.js";
 const VOLATILE_COLOUR = "#FF8A3D"; // VOLATILE's shards (rules.js): hot orange, apart from every boss and puffer shot colour
 
 export const CHAIN_RANGE = 120;
@@ -736,6 +737,7 @@ export function steadyShot(world) {
 // Lances and beams (docs/2026-11-10-beam-items-design.md; Nuclear Throne's laser guns, Enter the Gungeon's beams): the piercing
 // items draw the line they hit along. foesOnLine: living foes whose body touches the segment from (x, y) along the unit (ux, uy).
 export function foesOnLine(world, x, y, ux, uy, reach, width) {
+  if (world.walls?.length) reach *= firstHit(world.walls, x, y, x + ux * reach, y + uy * reach, 0) ?? 1; // a lance or a beam stops at the first wall (fight plan stage 4)
   return world.enemies.filter((e) => {
     if (!alive(e)) return false;
     const px = e.x - x, py = e.y - y, along = px * ux + py * uy;

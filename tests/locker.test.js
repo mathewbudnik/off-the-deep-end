@@ -66,10 +66,10 @@ test("ROLL FOR A PATCH: one unspent reroll for one heart, once, only with a hear
   assert.equal(canPatch(toReel({ tier: 2, rerolls: 2, hp: 1 })), false);
 });
 
-test("the trades go in the result, are logged, and replay to the same run", () => {
+test("the trades go in the result, are logged, and replay to the same run", () => { // on 2026-10-01 since fight plan stage 4 (2026-12-04): KEY's first-offer bot now dies before depth 3
   let rec, game;
   const bot = { draft: (day) => day.draft[0], reel: (offers) => offers[0] ?? null, pod: () => null, patch: () => true, reroll: () => false };
-  simulateRun(KEY, null, 0, { strategy: bot, rule: null, onGame: (g) => { game = g; rec = recordGame(g, { simVersion: "t", rngSeed: 1 }); } });
+  simulateRun("2026-10-01", null, 0, { strategy: bot, rule: null, onGame: (g) => { game = g; rec = recordGame(g, { simVersion: "t", rngSeed: 1 }); } });
   assert.ok(game.result.tierReached > LOCKER_TIER, "the bot got past depth 3");
   const log = rec.log();
   if (game.result.trades.includes("patch")) assert.ok(log.entries.some((e) => e[0] === "a" && e[1] === "patch"));

@@ -10,6 +10,7 @@ import { rngFor } from "./rng.js";
 import { BUILD_END, OPEN_SECONDS, TIER_SECONDS } from "./waves.js";
 import { ARENA } from "./world.js";
 import * as M from "./dmath.js";
+import { inWall, pushOut } from "./walls.js";
 
 export const POD = { radius: 26, life: 8, clearance: 80 }; // 8 s landed (was 6): time to swim to it; the edge arrow pulses while it is off-screen
 export const ARRIVE_SECONDS = 0.5, BREACH_WARN = 0.5; // world art plan C-01: the warning at the wall, before the pod breaks through
@@ -72,10 +73,13 @@ export function podPos(pod) {
 export function landPod(world, spec, offers) {
   const p = world.player;
   const zones = [world.challenge?.zone, ...(world.challenges?.[spec.tier - 1] ?? []).map((s) => s.zone)].filter(Boolean);
-  const outside = (c) => !zones.some((z) => dist(c, z) < z.r + 30);
+  const door = world.challenge?.shut ? world.challenge.door : null; // a shut bulkhead: the pod lands on the diver's side of it
+  const outside = (c) => !zones.some((z) => dist(c, z) < z.r + 30) && !inWall(world.walls ?? [], c.x, c.y, POD.radius + 4) && (!door || (c.y < door.y) === (p.y < door.y)); // never on a zone or in a wall
   const farthest = (list) => list.reduce((best, k) => (dist(k, p) > dist(best, p) ? k : best));
   const cs = spec.candidates;
-  const c = cs.find((k) => dist(k, p) >= POD.clearance && outside(k)) ?? farthest(cs.filter(outside).length ? cs.filter(outside) : cs);
+  const c = { ...(cs.find((k) => dist(k, p) >= POD.clearance && outside(k)) ?? farthest(cs.filter(outside).length ? cs.filter(outside) : cs)) }; // a copy: the spec's candidates are never moved
+  if (door && (c.y < door.y) !== (p.y < door.y)) c.y = 2 * (door.y + door.h / 2) - c.y; // every candidate was on the far side: mirror it across the door
+  if (world.walls?.length) Object.assign(c, pushOut(world.walls, c.x, c.y, POD.radius + 4)); // every candidate was walled in: the nearest clear spot
   world.pod = { x: c.x, y: c.y, life: POD.life, open: false, offers, state: "breaching", warnT: 0, arriveT: 0, ...entry(c) };
   world.events.pod.push({ kind: "warn", x: world.pod.from.x, y: world.pod.from.y, side: world.pod.side });
   return world.pod;
