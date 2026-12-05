@@ -8166,64 +8166,64 @@
     "mutants/boss_rime_stalker_frozen.png": {
       "file": "mutants/boss_rime_stalker_frozen.png",
       "name": "Boss Rime Stalker Frozen Opening",
-      "frameW": 64,
-      "frameH": 64,
+      "frameW": 160,
+      "frameH": 160,
       "frames": 4,
       "anchor": [
-        32,
-        32
+        80,
+        90
       ],
       "fps": 8
     },
     "mutants/boss_rime_stalker_hop.png": {
       "file": "mutants/boss_rime_stalker_hop.png",
       "name": "Boss Rime Stalker Frost Streak Sideways Hop",
-      "frameW": 64,
-      "frameH": 64,
+      "frameW": 160,
+      "frameH": 160,
       "frames": 3,
       "fps": 12,
       "loop": false,
       "anchor": [
-        32,
-        32
+        80,
+        90
       ]
     },
     "mutants/boss_rime_stalker_idle.png": {
       "file": "mutants/boss_rime_stalker_idle.png",
       "name": "Boss Rime Stalker Cryo Phantom Idle",
-      "frameW": 64,
-      "frameH": 64,
+      "frameW": 160,
+      "frameH": 160,
       "frames": 4,
       "anchor": [
-        32,
-        32
+        80,
+        90
       ],
       "fps": 6
     },
     "mutants/boss_rime_stalker_move.png": {
       "file": "mutants/boss_rime_stalker_move.png",
       "name": "Boss Rime Stalker Spectral Frost Glide Move",
-      "frameW": 64,
-      "frameH": 64,
+      "frameW": 160,
+      "frameH": 160,
       "frames": 6,
       "fps": 8,
       "loop": true,
       "anchor": [
-        32,
-        32
+        80,
+        90
       ]
     },
     "mutants/boss_rime_stalker_slash.png": {
       "file": "mutants/boss_rime_stalker_slash.png",
       "name": "Boss Rime Stalker Glacial Scythe Cleave",
-      "frameW": 64,
-      "frameH": 64,
-      "frames": 6,
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 4,
       "anchor": [
-        32,
-        32
+        80,
+        90
       ],
-      "fps": 10
+      "fps": 7
     },
     "mutants/boss_vector_cast.png": {
       "file": "mutants/boss_vector_cast.png",

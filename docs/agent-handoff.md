@@ -2276,3 +2276,13 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 - `beached` was drawn facing left and is mirrored to face right like the rest. Gemini refused the first wording of it ("third-party content providers"); a reworded prompt went through.
 - One scale for all six (they came from one chat at one size), a 64-colour palette from the set (40 lost the cyan side dots).
 - Known: a thin violet rim from the magenta key on some edges.
+
+## 2026-12-05 — Art batch 5, boss 3: the Rime Stalker at 160 px (Claude)
+
+- `mutants/boss_rime_stalker_{idle,move,hop,slash,frozen}` redrawn at 160x160 in the Gemini web tab (one chat, the old 64 px rows and the new Dread Maw idle as references), anchor [80,90]. Raw sheets and a contact sheet in `assets/boss_review/rime_stalker_160/`.
+- `slash` is now 4 frames at 7 fps (was 6 at 10, about the same length): Gemini drew 4, and its first try hid the horns behind the raised blade, so it was redone with the blade out to the side.
+- The move sheet came back with a box round each frame on the second try; the boxes are stripped before cutting. Move and hop were drawn smaller than the idle, so they get their own scale to match its size.
+- Frames are centred on the face, not the bounding box, so the scythe doesn't pull the body sideways. Pieces of a neighbouring frame's blade are dropped from each slice.
+- Checked in the fight with `boss: 'rime_stalker'`: idle, tell, slash, blink and frozen all draw at the new size.
+- Known: the ice block's outline changes a little between frozen frames; a few magenta specks remain on some edges.
+- Next in batch 5: Vector, Warden.
