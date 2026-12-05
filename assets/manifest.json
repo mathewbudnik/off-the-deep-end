@@ -8290,12 +8290,12 @@
     "mutants/boss_warden_bash.png": {
       "file": "mutants/boss_warden_bash.png",
       "name": "The Warden Close Shield Bash Swipe",
-      "frameW": 64,
-      "frameH": 64,
+      "frameW": 160,
+      "frameH": 160,
       "frames": 4,
       "anchor": [
-        32,
-        34
+        80,
+        90
       ],
       "fps": 8,
       "loop": false
@@ -8303,98 +8303,98 @@
     "mutants/boss_warden_brace.png": {
       "file": "mutants/boss_warden_brace.png",
       "name": "Boss Warden Brace",
-      "frameW": 64,
-      "frameH": 64,
+      "frameW": 160,
+      "frameH": 160,
       "frames": 4,
       "anchor": [
-        32,
-        34
+        80,
+        90
       ],
       "fps": 8
     },
     "mutants/boss_warden_charge.png": {
       "file": "mutants/boss_warden_charge.png",
       "name": "Boss Warden Charge Rush",
-      "frameW": 64,
-      "frameH": 64,
+      "frameW": 160,
+      "frameH": 160,
       "frames": 4,
       "anchor": [
-        32,
-        34
+        80,
+        90
       ],
       "fps": 10
     },
     "mutants/boss_warden_hop.png": {
       "file": "mutants/boss_warden_hop.png",
       "name": "The Warden Shield-First Sidestep Hop",
-      "frameW": 64,
-      "frameH": 64,
+      "frameW": 160,
+      "frameH": 160,
       "frames": 3,
       "fps": 12,
       "loop": false,
       "anchor": [
-        32,
-        34
+        80,
+        90
       ]
     },
     "mutants/boss_warden_idle.png": {
       "file": "mutants/boss_warden_idle.png",
       "name": "Boss Warden Idle",
-      "frameW": 64,
-      "frameH": 64,
-      "frames": 4,
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 2,
       "anchor": [
-        32,
-        34
+        80,
+        90
       ],
-      "fps": 6
+      "fps": 4
     },
     "mutants/boss_warden_move.png": {
       "file": "mutants/boss_warden_move.png",
       "name": "The Warden Heavy Hydraulic Stomp",
-      "frameW": 64,
-      "frameH": 64,
+      "frameW": 160,
+      "frameH": 160,
       "frames": 6,
       "fps": 8,
       "loop": true,
       "anchor": [
-        32,
-        48
+        80,
+        90
       ]
     },
     "mutants/boss_warden_pound.png": {
       "file": "mutants/boss_warden_pound.png",
       "name": "Boss Warden Ground Pound",
-      "frameW": 64,
-      "frameH": 64,
+      "frameW": 160,
+      "frameH": 160,
       "frames": 6,
       "anchor": [
-        32,
-        34
+        80,
+        90
       ],
       "fps": 8
     },
     "mutants/boss_warden_stunned.png": {
       "file": "mutants/boss_warden_stunned.png",
       "name": "Boss Warden Stunned Exposed",
-      "frameW": 64,
-      "frameH": 64,
+      "frameW": 160,
+      "frameH": 160,
       "frames": 4,
       "anchor": [
-        32,
-        38
+        80,
+        90
       ],
       "fps": 6
     },
     "mutants/boss_warden_toss.png": {
       "file": "mutants/boss_warden_toss.png",
       "name": "The Warden Far Plate Toss",
-      "frameW": 64,
-      "frameH": 64,
+      "frameW": 160,
+      "frameH": 160,
       "frames": 4,
       "anchor": [
-        32,
-        34
+        80,
+        90
       ],
       "fps": 8,
       "loop": false

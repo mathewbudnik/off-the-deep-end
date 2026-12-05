@@ -2296,3 +2296,14 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 - Checked in the fight with `boss: 'vector'`: idle, grid tell, grid, cast and reboot all draw at the new size.
 - Known: a faint violet edge on some legs; the two idle frames differ a little in shell brightness.
 - Next in batch 5: Warden.
+
+## 2026-12-05 — Art batch 5, boss 5: the Warden at 160 px (Claude)
+
+- `mutants/boss_warden_{idle,move,hop,brace,charge,pound,stunned,bash,toss}` redrawn at 160x160 in the Gemini web tab, all anchor [80,90] (the old sheets had three different anchors). Raw sheets and a contact sheet in `assets/boss_review/warden_160/`.
+- One design now. The old 64 px set mixed two creatures: the hunched riot-armoured brute (idle, hop, brace, charge, pound, stunned) and a boxy navy robot (move, bash, toss). All nine are now the brute, which matches warden.js's "riot-armoured jailer": bash swipes its hazard-striped forearm plate, toss tears the striped plate off its shoulder and throws it.
+- `idle` is 2 frames at 4 fps: two of Gemini's four idle frames dropped the shoulder stripes, which would flicker. The kept frame was attached as the reference for the other eight.
+- `charge` is drawn side-on, running right; bosses are mirrored to face the diver, so it turns correctly.
+- Gemini drew the sheets at different sizes; each is scaled by the height of its standing frames (the charge, which has none, by eye) and every frame stands on one ground line, centred on its feet (the charge on its body).
+- Checked in the fight with `boss: 'sentinel'`: idle, toss, brace, charge and stunned all draw at the new size.
+- Known: the bash swipe arc is a soft grey band; the brace's last two frames have a cross-shaped eye glint.
+- Batch 5 is done: all seven bosses are at 160 px.
