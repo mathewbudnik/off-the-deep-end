@@ -2260,3 +2260,11 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 - All ten rule icons in `assets/ui/rules/` redrawn as bold round badges (dark plate, thick ring in each rule's old accent colour, one filled symbol), 48x48, same names, so the briefing picks them up with no code change. Raw sheets in `assets/ui_review/rules/`.
 - Cut with an edge flood fill (the plain magenta test ate the swarm and contaminated violets), BOX-reduced and snapped to a 48-colour palette taken from the set.
 - Weakest reads at 24 px: thin_air, fragile_chain, dry. Worth a second pass if Mathew wants.
+
+## 2026-12-05 — Art batch 5, boss 1: the Pyroclast at 160 px (Claude)
+
+- `mutants/boss_pyroclast_{idle,move,hop,vent,overheated}` redrawn at 160x160, same names and frame counts, anchor [80,90]. `bossBodyScale` picks the new frame size up on its own; no code change.
+- Idle by Antigravity; Antigravity then hit its image quota, so move, hop, vent and overheated came from the Gemini web tab with the new idle as the reference. Raw sheets in `assets/boss_review/pyroclast_160/`.
+- Cut by body: each frame centred on its body, feet on one ground line per sheet (keeps the hop's lift), every sheet scaled to the same body width (hop by its airborne frame), snapped to a 40-colour palette taken from the five sheets.
+- Known: the vent plume is clipped flat at the top of the frame in its peak frames; the boss draws about 12% smaller than the old 64 px sheet did (same scale as the Amalgam and the Lens now).
+- Next in batch 5: Dread Maw, Rime Stalker, Vector, Warden, one per drop.
