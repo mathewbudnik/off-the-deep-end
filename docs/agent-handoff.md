@@ -2225,3 +2225,12 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 **Not done:** the bulkhead door (`q.temp`) keeps its code-drawn stand-in. Gemini's door pieces didn't fit: the closing animation came as one strip, and the shut frames are plain grey at two widths. That needs another door-only pass. No corner or end caps yet; the ink outline stands in.
 
 **Checked:** `verify_build` (1876 tests, 10/10 benchmark) and the art guardrails pass. Seen in the browser at phone size: the gap wall on floor 2, the ring blocks on floor 4, and the pillars on floor 5.
+
+## 2026-12-04: Bulkhead door art (branch `feat/wall-art`)
+
+**What:** the bulkhead is drawn from Gemini's door-only pass (`assets/world_review/walls_raw/door_pass4_gemini_2026-12-04.jpeg`, not committed), not the code-drawn stand-in.
+- `assets/world/walls/door_segment.png` (69×48): one segment of the hazard-striped door. It was cut from the three-copy row by finding the repeat period, and it tiles with no seam.
+- `src/render/draw.js` `drawDoorArt`: the segment repeats across the door rect. During the last 0.4 s of the 1.5 s warning (`DOOR_SLIDE`), the door slides out of the left wall. Its segments move with the leading edge, so it is all the way across when it turns solid. The flashing warning strip is unchanged.
+- Gemini's closing and shut frames were not used: they didn't match the segment. The door still vanishes at once when it lifts.
+
+**Checked:** `verify_build` (1876 tests, 10/10) and the art guardrails pass. Seen at phone size: mid-slide at t = 1.3 s, and shut.

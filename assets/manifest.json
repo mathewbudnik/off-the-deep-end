@@ -12288,6 +12288,19 @@
         0,
         0
       ]
+    },
+    "world/walls/door_segment.png": {
+      "file": "world/walls/door_segment.png",
+      "name": "Walls: Bulkhead Door Segment",
+      "frameW": 69,
+      "frameH": 48,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        0,
+        0
+      ]
     }
   },
   "hero/diver_side_idle": {

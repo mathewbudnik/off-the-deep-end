@@ -458,6 +458,8 @@ function drawMarkers(ctx, world) {
     if (c.door && !c.shut) { // the bulkhead's warning: where the door will shut, flashing in danger yellow
       ctx.save(); ctx.globalAlpha = 0.35 + 0.35 * Math.abs(Math.sin(world.t * 10)); ctx.fillStyle = PALETTE.danger; ctx.fillRect(c.door.x, c.door.y, c.door.w, c.door.h);
       ctx.globalAlpha = 1; ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -world.t * 30; ctx.strokeRect(c.door.x, c.door.y, c.door.w, c.door.h); ctx.restore();
+      const slideFrom = CHALLENGE_DEFS.bulkhead.warn - DOOR_SLIDE; // the door slides out over the warning's last moments
+      if (c.t > slideFrom) drawDoorArt(ctx, c.door, (c.t - slideFrom) / DOOR_SLIDE);
     }
     if (c.type === "collector") {
       ctx.fillStyle = PALETTE.hope.pink;
@@ -1374,7 +1376,7 @@ export function drawEnemy(ctx, world, e) {
 // Rooms with shape (fight plan stage 4, code-drawn stand-in): each wall a solid slab of hull plate, a lit lip along its top edge and a dark
 // foot under it, so it reads as standing up off the floor. A bulkhead (q.temp) wears the danger colour on its lip.
 // With Gemini's wall parts loaded (2026-12-04, assets/world/walls/), a solid wall is drawn from them instead: the top tiled over the rect in
-// four variants fixed by position, the dark front face along its bottom edge. The bulkhead keeps the stand-in until its door art lands.
+// four variants fixed by position, the dark front face along its bottom edge. The bulkhead (q.temp) is drawn from the door segment instead.
 const WALL_LIP = 5;
 const WALL_TOPS = ["world/walls/wall_top_01", "world/walls/wall_top_02", "world/walls/wall_top_03", "world/walls/wall_top_04"];
 function drawWallArt(ctx, q) {
@@ -1391,12 +1393,26 @@ function drawWallArt(ctx, q) {
   ctx.restore();
   return true;
 }
+// The bulkhead from Gemini's door segment (2026-12-04), repeated across the rect and scaled to its height. k (0..1) is how far it has slid
+// out of the left wall: the segments move with the door's leading edge rather than being uncovered in place.
+const DOOR_SLIDE = 0.4; // seconds at the end of the warning in which the door slides shut, so it is all the way across as it turns solid
+function drawDoorArt(ctx, q, k = 1) {
+  const s = getSheet("world/walls/door_segment");
+  if (!s) return false;
+  const scale = q.h / (s.frameH * SPRITE_K), sw = s.frameW * SPRITE_K * scale, edge = q.x + q.w * Math.min(1, k);
+  ctx.save();
+  ctx.fillStyle = PALETTE.ink; ctx.fillRect(q.x - 1.5, q.y - 1.5, edge - q.x + 3, q.h + 3);
+  ctx.beginPath(); ctx.rect(q.x, q.y, edge - q.x, q.h); ctx.clip();
+  for (let x = edge - Math.ceil(q.w / sw) * sw; x < edge; x += sw) drawSprite(ctx, "world/walls/door_segment", 0, x, q.y, { scale });
+  ctx.restore();
+  return true;
+}
 function drawWalls(ctx, world) {
   for (const q of world.walls ?? []) {
     ctx.save();
     ctx.globalAlpha = 0.45; ctx.fillStyle = PALETTE.world.abyss; ctx.fillRect(q.x + 2, q.y + q.h, q.w, 5); ctx.globalAlpha = 1;
     ctx.fillStyle = PALETTE.ink; ctx.fillRect(q.x - 1.5, q.y - 1.5, q.w + 3, q.h + 3);
-    if (!q.temp && drawWallArt(ctx, q)) { ctx.restore(); continue; }
+    if (q.temp ? drawDoorArt(ctx, q) : drawWallArt(ctx, q)) { ctx.restore(); continue; }
     ctx.fillStyle = PALETTE.world.edge; ctx.fillRect(q.x, q.y, q.w, q.h);
     ctx.fillStyle = q.temp ? PALETTE.danger : PALETTE.world.sheen; ctx.fillRect(q.x, q.y, q.w, Math.min(WALL_LIP, q.h));
     ctx.fillStyle = PALETTE.world.plate;
