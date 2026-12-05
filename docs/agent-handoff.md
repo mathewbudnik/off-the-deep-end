@@ -2199,3 +2199,18 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 **Verified:** `node tools/verify_build.mjs` all gates pass (1878 tests); art guardrails clean. Balance sample: 15.2% clear, 178 s median.
 
 **Next:** Mathew plays stages 1 to 4. Nothing is merged or pushed.
+
+## 2026-12-04: Art brief for Gemini: the fight's stand-ins and launch polish (branch `feat/fight-stage-4`)
+
+**For Gemini.** Brief: `docs/2026-12-04-art-brief-fight-and-polish.md` (on the fight branch; not yet on `main`). Launch-plan step L4.
+
+**Why:** a phone walkthrough found the menus finished and the fight full of stand-ins: flat purple walls and bulkhead, borrowed sprites for the three new mutants, a near-invisible gas cloud, faint rule icons, and five bosses on old 64-pixel sheets.
+
+**Batches, in order:**
+1. Wall and bulkhead-door pieces.
+2. Bloater, Shield-bearer, Brood.
+3. Gas cloud, event icons, dose station.
+4. Rule icons.
+5. The five old bosses at 160×160.
+
+**Rules:** raw images on magenta into each batch's `_review` folder. Claude cuts, wires and commits. Log each drop here.
