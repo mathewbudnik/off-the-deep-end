@@ -2234,3 +2234,15 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 - Gemini's closing and shut frames were not used: they didn't match the segment. The door still vanishes at once when it lifts.
 
 **Checked:** `verify_build` (1876 tests, 10/10) and the art guardrails pass. Seen at phone size: mid-slide at t = 1.3 s, and shut.
+
+## 2026-12-04: Batch 2 mutant art: Bloater, Shield-bearer, Brood (branch `feat/wall-art`)
+
+**What:** the three fight-plan mutants have their own sprites instead of tinted loans. Gemini drew them in one chat, one creature per prompt, with a reference image of the swarmer, runner and lunger. Raw sheets are in `assets/enemy_review/` (not committed).
+- **Bloater** (`mutants/bloater_idle|move|windup|flinch`, 48 px, 4 frames each). Recoloured: deep purple body, near-white lavender sac, bone legs and spines. The dead Bloater's fuse now plays `bloater_windup` (swell, then burst) instead of a code-drawn disc.
+- **Shield-bearer** (`mutants/shieldbearer_idle|move|idle_up|move_up|block|flinch`, 48 px). Recoloured: indigo body, Gemini's bone shield and pale violet back. It draws the `_up` (back) view when its shield points up the screen, mirrors by `e.fx`, and plays `block` for 0.25 s after a stopped dart. The code-drawn shield arc stays, since it shows the exact blocking angle.
+- **Brood** (`mutants/brood_idle|hatch|flinch|death`, 64 px, drawn at 1.3×). Colours as Gemini drew them (Mathew: "last mutant looks good, don't change that one"). `hatch` plays in the last 0.5 s before each hatch, `flinch` for 0.3 s after a hit.
+- `OWN_SCALE` in `draw.js` sizes types on their own art; `SPECIAL_SCALE` still sizes borrowed sheets. The Bloater's code colour `#B08F8A` was left alone: `waves.js` is a sim source, and changing it moves `SIM_VERSION`.
+
+**Not used:** `brood_death` has no hook (the dead Brood pops like other mutants), and the Brood's 32 px arrow icon wasn't cut.
+
+**Checked:** `verify_build` (1876 tests, 10/10) and the art guardrails pass. Seen in the browser at phone size: the Bloater; the Shield-bearer facing down and up; and the Brood idle and mid-hatch.

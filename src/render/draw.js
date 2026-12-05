@@ -838,7 +838,8 @@ export function phaseAge(e, phase, now) {
   if (!s || s.phase !== phase) PHASE_START.set(e, (s = { phase, start: now }));
   return Math.max(0, now - s.start);
 }
-const SPECIAL_SCALE = { puffer: 1.3, bloater: 1.7, shieldbearer: 1.15 }, EEL_ANIM = { aim: "windup", beam: "lunge" }, SPIT_TELL = 0.35; // spitter glows this long before a shot
+// SPECIAL_SCALE sizes a type on a borrowed sheet; OWN_SCALE once its own art is loaded (Gemini's batch 2, 2026-12-04: 48 px frames, the Brood 64).
+const SPECIAL_SCALE = { puffer: 1.3, bloater: 1.7, shieldbearer: 1.15 }, OWN_SCALE = { bloater: 1.3, shieldbearer: 1.2 }, EEL_ANIM = { aim: "windup", beam: "lunge" }, SPIT_TELL = 0.35; // spitter glows this long before a shot
 
 const FLASH_SECONDS = 0.05, SQUASH_SECONDS = 0.1, SQUASH = 0.15;
 // whiten: the white hit flash (a tinted silhouette from assets.js with semi-transparent impact highlight).
@@ -1049,12 +1050,22 @@ function drawShield(ctx, world, e, def) {
   ctx.restore();
 }
 
-// The brood (stand-in, fight plan stage 2): a cluster of the Amalgam's egg sacs that swells as the next hatch nears; a code-drawn cluster
-// in its own colour when the sac sheet is not loaded.
+// The brood: its own sheets when loaded; else (stand-in, fight plan stage 2) a cluster of the Amalgam's egg sacs that swells as the next
+// hatch nears, or a code-drawn cluster in its own colour when the sac sheet is not loaded either.
+const BROOD_HATCH = 0.5; // seconds before a hatch in which the sac splits (brood_hatch, 4 frames at 8 fps)
+const BROOD_SCALE = 1.3; // bigger than the other mutants (the brief): the room's biggest thing to swim to
 function drawBrood(ctx, world, e, def) {
   const k = 1 - Math.max(0, Math.min(1, (e.broodT ?? def.brood.every) / def.brood.every)), swell = 1 + 0.18 * k * k;
   const flash = world.t - (e.hitT ?? -Infinity) < FLASH_SECONDS, sheet = getSheet("boss/amalgam_sac");
   ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = PALETTE.world.abyss; ctx.translate(e.x, e.y + e.radius * 0.7); ctx.scale(1, 0.4); circle(ctx, 0, 0, e.radius + 6); ctx.fill(); ctx.restore();
+  if (getSheet("mutants/brood_idle")) { // its own art (Gemini, 2026-12-04): the sac splits in the last moments before a hatch, shudders when hit
+    const hitAge = world.t - (e.hitT ?? -Infinity), left = e.broodT ?? def.brood.every;
+    const [anim, t] = left < BROOD_HATCH ? ["hatch", BROOD_HATCH - left] : hitAge < 0.3 ? ["flinch", hitAge] : ["idle", world.t + (e.id ?? 0) * 0.37];
+    const name = getSheet(`mutants/brood_${anim}`) ? `mutants/brood_${anim}` : "mutants/brood_idle", frame = frameAt(getSheet(name), t), y = e.y + e.radius * 0.8;
+    drawSprite(ctx, name, frame, e.x, y, { scale: BROOD_SCALE });
+    if (flash) drawTinted(ctx, name, frame, e.x, y, { colour: PALETTE.flash, alpha: 0.5, scale: BROOD_SCALE });
+    return;
+  }
   for (const [dx, dy, s] of [[-9, 3, 1.1], [9, 3, 1.1], [0, -7, 1.35]]) {
     const x = e.x + dx, y = e.y + dy, frame = sheet ? frameAt(sheet, world.t + dx) : 0;
     if (sheet && drawSprite(ctx, "boss/amalgam_sac", frame, x, y, { scale: s * swell })) { if (flash) drawTinted(ctx, "boss/amalgam_sac", frame, x, y, { colour: PALETTE.flash, scale: s * swell, alpha: 0.55 }); continue; }
@@ -1145,13 +1156,19 @@ export function drawEnemy(ctx, world, e) {
   if (e.type === "boss" && !e.busy && (e.hopT ?? 0) > 0 && (a.name === "move" || a.name === "idle") && getSheet(`${base}_hop`)) { // the strafe's hop (world.js strafeBoss)
     a.name = "hop"; a.t = BOSS_STRAFE.hop - e.hopT;
   }
+  if (def.shield && family === e.type) { // its own art: faces where its shield points (e.fx, e.fy), not where it walks; the back view when that is up the screen
+    const blockAge = world.t - (e.blockHitT ?? -Infinity);
+    if (blockAge < 0.25 && getSheet(`${base}_block`)) { a.name = "block"; a.t = blockAge; }
+    else if ((e.fy ?? 1) < 0 && getSheet(`${base}_${a.name}_up`)) a.name += "_up";
+    a.flip = (e.fx ?? 0) < 0;
+  }
   const phaseP = e.boss?.strainId === "hive_mother" && e.boss.phaseIndex ? `_p${e.boss.phaseIndex}` : "";
   const phaseName = `${base}${phaseP}_${a.name}`, phaseIdle = `${base}${phaseP}_idle`;
   const name = getSheet(phaseName) ? phaseName : getSheet(phaseIdle) ? phaseIdle : getSheet(`${base}_${a.name}`) ? `${base}_${a.name}` : `${base}_idle`, sheet = getSheet(name);
   const age = world.t - (e.hitT ?? -Infinity), flash = age < FLASH_SECONDS;
   const sq = age >= 0 && age < SQUASH_SECONDS ? SQUASH * (1 - age / SQUASH_SECONDS) : 0, sx = 1 + sq, sy = 1 - sq; // squash and stretch after a hit
   const swell = def.burst && e.burstT < def.burst.windup ? 1 + 0.25 * (1 - e.burstT / def.burst.windup) : 1;
-  const scale = (e.elite ? CHALLENGE_DEFS.elite.radiusMult : 1) * (SPECIAL_SCALE[e.type] ?? 1) * swell * (e.type === "boss" && sheet ? bossBodyScale(sheet) : 1);
+  const scale = (e.elite ? CHALLENGE_DEFS.elite.radiusMult : 1) * ((borrowed ? SPECIAL_SCALE : OWN_SCALE)[e.type] ?? 1) * swell * (e.type === "boss" && sheet ? bossBodyScale(sheet) : 1);
   const jitterX = (e.mode === "windup") ? Math.sin(world.t * 80) * 1.5 : 0;
   // Distance-synchronized walk frames to eliminate foot-skating / sliding
   const stridePerFrame = sheet ? Math.max(4, (def.speed || 90) / (sheet.fps || 10)) : 9;
@@ -1429,7 +1446,10 @@ function drawFuses(ctx, world) {
     ctx.save();
     ctx.fillStyle = PALETTE.danger; ctx.globalAlpha = 0.12 + 0.1 * k; circle(ctx, f.x, f.y, B.radius); ctx.fill();
     ctx.strokeStyle = PALETTE.danger; ctx.globalAlpha = 0.9; ctx.lineWidth = 2; circle(ctx, f.x, f.y, B.radius); ctx.stroke();
-    ctx.globalAlpha = 0.55; ctx.fillStyle = ENEMY_TYPES.bloater.colour; circle(ctx, f.x, f.y, 10 + (B.radius - 10) * k); ctx.fill();
+    ctx.restore();
+    const sw = getSheet("mutants/bloater_windup"); // its own death swell once the art is loaded: the sac bulges frame by frame, the last frame the burst
+    if (sw) { drawSprite(ctx, "mutants/bloater_windup", Math.min(sw.frames - 1, Math.floor(k * sw.frames)), f.x, f.y + 6, { scale: OWN_SCALE.bloater }); continue; }
+    ctx.save(); ctx.globalAlpha = 0.55; ctx.fillStyle = ENEMY_TYPES.bloater.colour; circle(ctx, f.x, f.y, 10 + (B.radius - 10) * k); ctx.fill();
     ctx.restore();
   }
 }

@@ -12301,6 +12301,178 @@
         0,
         0
       ]
+    },
+    "mutants/bloater_idle.png": {
+      "file": "mutants/bloater_idle.png",
+      "name": "Bloater Idle",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 4,
+      "anchor": [
+        24,
+        44
+      ]
+    },
+    "mutants/bloater_move.png": {
+      "file": "mutants/bloater_move.png",
+      "name": "Bloater Move",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 10,
+      "anchor": [
+        24,
+        44
+      ]
+    },
+    "mutants/bloater_windup.png": {
+      "file": "mutants/bloater_windup.png",
+      "name": "Bloater Windup",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        24,
+        44
+      ],
+      "loop": false
+    },
+    "mutants/bloater_flinch.png": {
+      "file": "mutants/bloater_flinch.png",
+      "name": "Bloater Flinch",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 10,
+      "anchor": [
+        24,
+        44
+      ]
+    },
+    "mutants/shieldbearer_idle.png": {
+      "file": "mutants/shieldbearer_idle.png",
+      "name": "Shieldbearer Idle",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 4,
+      "anchor": [
+        24,
+        44
+      ]
+    },
+    "mutants/shieldbearer_move.png": {
+      "file": "mutants/shieldbearer_move.png",
+      "name": "Shieldbearer Move",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        24,
+        44
+      ]
+    },
+    "mutants/shieldbearer_idle_up.png": {
+      "file": "mutants/shieldbearer_idle_up.png",
+      "name": "Shieldbearer Idle Up",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 4,
+      "anchor": [
+        24,
+        44
+      ]
+    },
+    "mutants/shieldbearer_move_up.png": {
+      "file": "mutants/shieldbearer_move_up.png",
+      "name": "Shieldbearer Move Up",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        24,
+        44
+      ]
+    },
+    "mutants/shieldbearer_block.png": {
+      "file": "mutants/shieldbearer_block.png",
+      "name": "Shieldbearer Block",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 2,
+      "fps": 12,
+      "anchor": [
+        24,
+        44
+      ],
+      "loop": false
+    },
+    "mutants/shieldbearer_flinch.png": {
+      "file": "mutants/shieldbearer_flinch.png",
+      "name": "Shieldbearer Flinch",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 10,
+      "anchor": [
+        24,
+        44
+      ]
+    },
+    "mutants/brood_idle.png": {
+      "file": "mutants/brood_idle.png",
+      "name": "Brood Idle",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 4,
+      "anchor": [
+        32,
+        60
+      ]
+    },
+    "mutants/brood_hatch.png": {
+      "file": "mutants/brood_hatch.png",
+      "name": "Brood Hatch",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        32,
+        60
+      ],
+      "loop": false
+    },
+    "mutants/brood_flinch.png": {
+      "file": "mutants/brood_flinch.png",
+      "name": "Brood Flinch",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 10,
+      "anchor": [
+        32,
+        60
+      ]
+    },
+    "mutants/brood_death.png": {
+      "file": "mutants/brood_death.png",
+      "name": "Brood Death",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        32,
+        60
+      ],
+      "loop": false
     }
   },
   "hero/diver_side_idle": {
