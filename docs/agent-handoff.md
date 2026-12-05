@@ -2268,3 +2268,11 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 - Cut by body: each frame centred on its body, feet on one ground line per sheet (keeps the hop's lift), every sheet scaled to the same body width (hop by its airborne frame), snapped to a 40-colour palette taken from the five sheets.
 - Known: the vent plume is clipped flat at the top of the frame in its peak frames; the boss draws about 12% smaller than the old 64 px sheet did (same scale as the Amalgam and the Lens now).
 - Next in batch 5: Dread Maw, Rime Stalker, Vector, Warden, one per drop.
+
+## 2026-12-05 — Art batch 5, boss 2: the Dread Maw at 160 px (Claude)
+
+- `mutants/boss_dread_maw_{idle,move,hop,snap,gnash,beached}` redrawn at 160x160 in the Gemini web tab (one chat, the new idle as the reference for the rest), anchor [80,90]. Raw sheets in `assets/boss_review/dread_maw_160/`.
+- `move` is now 5 frames: Gemini's first frame had lost the lure, so it was dropped. The first move try changed pose every frame and flipped the lure, so it was redone with "only the tail moves".
+- `beached` was drawn facing left and is mirrored to face right like the rest. Gemini refused the first wording of it ("third-party content providers"); a reworded prompt went through.
+- One scale for all six (they came from one chat at one size), a 64-colour palette from the set (40 lost the cyan side dots).
+- Known: a thin violet rim from the magenta key on some edges.

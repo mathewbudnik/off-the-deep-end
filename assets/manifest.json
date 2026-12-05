@@ -7915,74 +7915,74 @@
     "mutants/boss_dread_maw_beached.png": {
       "file": "mutants/boss_dread_maw_beached.png",
       "name": "Boss Dread Maw Beached Opening",
-      "frameW": 64,
-      "frameH": 64,
+      "frameW": 160,
+      "frameH": 160,
       "frames": 4,
       "anchor": [
-        32,
-        36
+        80,
+        90
       ],
       "fps": 8
     },
     "mutants/boss_dread_maw_gnash.png": {
       "file": "mutants/boss_dread_maw_gnash.png",
       "name": "Boss Dread Maw Gnash Bite",
-      "frameW": 64,
-      "frameH": 64,
+      "frameW": 160,
+      "frameH": 160,
       "frames": 4,
       "anchor": [
-        32,
-        36
+        80,
+        90
       ],
       "fps": 12
     },
     "mutants/boss_dread_maw_hop.png": {
       "file": "mutants/boss_dread_maw_hop.png",
       "name": "Boss Dread Maw Tail Flick Sideways Hop",
-      "frameW": 64,
-      "frameH": 64,
+      "frameW": 160,
+      "frameH": 160,
       "frames": 3,
       "fps": 12,
       "loop": false,
       "anchor": [
-        32,
-        36
+        80,
+        90
       ]
     },
     "mutants/boss_dread_maw_idle.png": {
       "file": "mutants/boss_dread_maw_idle.png",
       "name": "Boss Dread Maw Abyssal Angler Idle",
-      "frameW": 64,
-      "frameH": 64,
+      "frameW": 160,
+      "frameH": 160,
       "frames": 4,
       "anchor": [
-        32,
-        36
+        80,
+        90
       ],
       "fps": 6
     },
     "mutants/boss_dread_maw_move.png": {
       "file": "mutants/boss_dread_maw_move.png",
       "name": "Boss Dread Maw Undulating Sideways Swim",
-      "frameW": 64,
-      "frameH": 64,
-      "frames": 6,
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 5,
       "fps": 8,
       "loop": true,
       "anchor": [
-        32,
-        36
+        80,
+        90
       ]
     },
     "mutants/boss_dread_maw_snap.png": {
       "file": "mutants/boss_dread_maw_snap.png",
       "name": "Boss Dread Maw Apex Chomp Snap",
-      "frameW": 64,
-      "frameH": 64,
+      "frameW": 160,
+      "frameH": 160,
       "frames": 6,
       "anchor": [
-        32,
-        34
+        80,
+        90
       ],
       "fps": 10
     },
