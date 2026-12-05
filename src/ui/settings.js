@@ -48,6 +48,9 @@ const CSS = `
 .st-foot{margin-top:10px;display:flex;gap:8px;align-items:center}
 .st-done{flex:1;height:70px;border:0;padding:0 0 4px;background:url(assets/ui/prefs/btn_save_up.png) center/contain no-repeat;image-rendering:pixelated;color:#F4FFE8;font-family:'Allerta Stencil',monospace;font-size:16px;letter-spacing:.08em;text-shadow:1px 2px 0 #0C3A10;cursor:pointer}
 .st-done:active{background-image:url(assets/ui/prefs/btn_save_down.png);padding-top:4px}
+.st-foot-prefs{flex-wrap:wrap;justify-content:space-around;row-gap:0}
+.st-foot-prefs .st-done{flex:1 0 100%;white-space:nowrap}
+.st-foot-prefs .st-link{display:inline-flex;align-items:center}
 .st-link{min-height:44px;background:transparent;border:0;color:#4A2E08;font-family:'Special Elite',monospace;font-size:13px;text-decoration:underline;cursor:pointer}
 .st-panel{position:absolute;box-sizing:border-box;padding:0;border:2px solid #07060F;background:linear-gradient(#5A5578,#3A3560);box-shadow:inset 0 0 0 2px #8A86A855,2px 3px 0 #07060F;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}
@@ -112,7 +115,7 @@ export function showSettings(root, settings, { onChange, onClose, onCredits, onW
     sheet.append(row);
   }
   if (account) sheet.append(accountBox(account));
-  const foot = el("div", "st-foot");
+  const foot = el("div", "st-foot st-foot-prefs"); // the button on its own row, the links below it: side by side, the label wrapped at phone width
   const done = el("button", "st-done", "FILE AND CLOSE");
   done.addEventListener("click", () => onClose?.());
   foot.append(done);

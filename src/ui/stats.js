@@ -136,9 +136,10 @@ export function showStats(root, m, h = {}) {
 
   const cmds = el("div", "", null, `position:absolute;left:10px;right:10px;bottom:10px;display:flex;justify-content:space-between;font-family:VT323,monospace;font-size:16px;line-height:18px;color:${CRT};text-shadow:0 0 5px #5BE38A88`); // below the scrolling records, never over them
   const keys = { n: h.onNotebook, s: h.onShare, l: h.onLab };
-  for (const [k, label, fn] of [["n", "[N] NOTEBOOK", h.onNotebook], ["s", "[S] SHARE", h.onShare], ["l", "[L] LAB", h.onLab]]) {
-    const b = el("button", "st-cmd", label);
-    b.setAttribute("aria-label", label.slice(4).toLowerCase());
+  const keyboard = !!globalThis.matchMedia?.("(hover: hover) and (pointer: fine)").matches; // the [N] key hints only where there is a keyboard to press them
+  for (const [k, name, fn] of [["n", "NOTEBOOK", h.onNotebook], ["s", "SHARE", h.onShare], ["l", "LAB", h.onLab]]) {
+    const b = el("button", "st-cmd", keyboard ? `[${k.toUpperCase()}] ${name}` : name);
+    b.setAttribute("aria-label", name.toLowerCase());
     if (!fn) b.disabled = true;
     else if (k === "s") bindTransmit(b, fn);
     else b.addEventListener("click", fn);
