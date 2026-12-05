@@ -528,7 +528,7 @@ test("vent placement is deterministic for the run and tier", () => {
 
 test("every event goal is caps, 5 words or fewer, and the exact card text", () => {
   const goals = { holdZone: "STAND IN THE ZONE", noDash: "DON'T DASH", untouched: "DON'T GET HIT", hunt: "KILL THE MARKED ONE", frenzy: "KILL 12 FAST",
-    collector: "GRAB ALL CANISTERS", closeCall: "KILL 7 UP CLOSE", keepAway: "GUARD THE DRONE", elite: "KILL THE ELITE", vent: "STAY OUT OF THE VENT", gas: "GET OUT OF THE GAS", bulkhead: "SURVIVE THE SMALL ROOM" };
+    collector: "GRAB ALL CANISTERS", closeCall: "KILL 7 UP CLOSE", keepAway: "GUARD THE DRONE", elite: "KILL THE ELITE", vent: "STAY OUT OF THE VENT", gas: "GET OUT OF THE GAS", bulkhead: "NO HITS WHILE SEALED" };
   for (const type of CHALLENGE_TYPES) {
     const g = CHALLENGE_DEFS[type].goal;
     assert.equal(g, goals[type], type);

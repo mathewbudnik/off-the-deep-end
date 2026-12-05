@@ -121,7 +121,7 @@ export function challengeHudText(world) {
     ring = e ? 1 - e.hp / e.maxHp : 1; progressText = `Elite ${Math.round(ring * 100)}%`;
   } else if (c.type === "collector") { ring = c.progress / c.canisters.length; timeLeft = c.fadeT; progressText = `${c.progress}/${c.canisters.length} grabbed`; }
   else if (c.type === "vent") { ring = c.inVent / def.limit; progressText = `In vent ${c.inVent.toFixed(1)}/${def.limit}s`; }
-  else if (c.type === "bulkhead") { ring = c.t / (def.warn + def.hold); progressText = c.shut ? `Sealed ${Math.ceil(Math.max(0, def.warn + def.hold - c.t))}s` : "Door closing"; }
+  else if (c.type === "bulkhead") { ring = c.t / (def.warn + def.hold); progressText = c.hit ? "Hit: no reward" : c.shut ? `Sealed ${Math.ceil(Math.max(0, def.warn + def.hold - c.t))}s` : "Door closing"; }
   else if (c.type === "gas") { ring = c.t / EVENT_MAX.gas; progressText = c.inGas > 0 ? "In the gas" : `${Math.ceil(Math.max(0, timeLeft))}s left`; }
   else ring = c.t / EVENT_MAX[c.type]; // keepAway and noDash run on the clock
   if (!progressText) progressText = `${Math.ceil(Math.max(0, timeLeft))}s left`;

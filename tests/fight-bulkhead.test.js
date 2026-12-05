@@ -24,7 +24,7 @@ const run = (w, s, input = STILL) => { for (let t = 0; t < s - 1e-9; t += 0.05) 
 
 test("the bulkhead is in the event pool, pays a heal and fits the window", () => {
   assert.ok(CHALLENGE_TYPES.includes("bulkhead"));
-  assert.equal(B.goal, "SURVIVE THE SMALL ROOM");
+  assert.equal(B.goal, "NO HITS WHILE SEALED");
   assert.ok(B.warn + B.hold <= EVENT_MAX.bulkhead && EVENT_MAX.bulkhead <= 12);
   const days = Array.from({ length: 365 }, (_, i) => buildDay(new Date(2026, 0, 1 + i).toISOString().slice(0, 10)).seedKey);
   let seen = 0;
@@ -59,6 +59,35 @@ test("the door lifts when the event ends: won at the end of the hold, with the h
   assert.equal(w.challenge.status, "won");
   assert.equal(w.walls.includes(door), false);
   assert.equal(w.player.hp, 4);
+});
+
+test("a hit while the door is shut loses the reward, and the door still stays shut for its full time", () => {
+  const w = quiet(), door = seal(w);
+  w.player.hp = 3;
+  run(w, B.warn + 0.5);
+  const e = spawnEnemy(w, "swarmer", 1, 1); e.x = w.player.x; e.y = w.player.y; e.hp = e.maxHp = 1e6; // it bites once
+  run(w, 0.2);
+  assert.equal(w.player.hp, 2);
+  w.enemies = [];
+  assert.equal(w.challenge.status, "active", "the event runs on");
+  assert.equal(w.walls.includes(door), true, "and the door stays shut");
+  run(w, B.hold);
+  assert.equal(w.challenge.status, "failed");
+  assert.equal(w.walls.includes(door), false);
+  assert.equal(w.player.hp, 2, "no heal");
+});
+
+test("a hit during the warning, before the door shuts, does not count", () => {
+  const w = quiet(), door = seal(w);
+  w.player.hp = 3;
+  const e = spawnEnemy(w, "swarmer", 1, 1); e.x = w.player.x; e.y = w.player.y; e.hp = e.maxHp = 1e6;
+  run(w, 0.2);
+  w.enemies = [];
+  assert.equal(w.player.hp, 2);
+  run(w, B.warn + B.hold + 0.2);
+  assert.equal(w.challenge.status, "won");
+  assert.equal(w.player.hp, 3, "the heal");
+  assert.ok(door);
 });
 
 test("a floor that ends with the door shut does not keep it; floor 2's own wall is untouched by a bulkhead coming and going", () => {

@@ -39,7 +39,9 @@ export const CHALLENGE_DEFS = {
   gas: { label: "GAS LEAK!", goal: "GET OUT OF THE GAS", r: 120, grow: 2.5, safe: 1.2, tick: 1.2, dpsMult: 1.2, step: 0.25 },
   // Fight plan stage 4: the lab shuts a door across the room, off units above or below the diver (seeded), warn s after it is marked. For hold s
   // it is a wall like any other (world.walls, temp: true): the room is smaller, and what is on the far side waits there. It lifts when the event ends.
-  bulkhead: { label: "BULKHEAD!", goal: "SURVIVE THE SMALL ROOM", off: 110, warn: 1.5, hold: 6, thick: 24 },
+  // A hit taken while it is shut loses the reward (Mathew 2026-12-04: "make the bulkhead failable"; it paid 10 times in 10). The door still
+  // stays shut for the whole hold, so a hit is never a way out.
+  bulkhead: { label: "BULKHEAD!", goal: "NO HITS WHILE SEALED", off: 110, warn: 1.5, hold: 6, thick: 24 },
 };
 // The dose station (fight plan stage 3): floor STATION_TIER's event is always a hold zone dressed as one of DOSE's machines, paying an item pick.
 // It pulls the pack onto the diver just before the boss, and can be skipped. spec.station marks it; eventText gives it its own name.
@@ -245,8 +247,9 @@ export function tickChallenge(world, dt) {
     else if (c.t >= VENT_HOLD) finish(world, "won");
   } else if (c.type === "bulkhead") {
     c.progress = c.t;
-    if (!c.shut && c.t >= def.warn) { c.shut = true; setWalls(world, [...world.walls, c.door]); }
-    if (c.t >= def.warn + def.hold) { finish(world, "won"); return; }
+    if (!c.shut && c.t >= def.warn) { c.shut = true; c.shutAt = world.t; setWalls(world, [...world.walls, c.door]); }
+    c.hit = c.shut && world.lastHurtT >= c.shutAt; // a hit taken behind the shut door
+    if (c.t >= def.warn + def.hold) { finish(world, c.hit ? "failed" : "won"); return; }
   } else if (c.type === "gas") {
     const g = c.gas;
     g.r = def.r * Math.min(1, c.t / def.grow);
