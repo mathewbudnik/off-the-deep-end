@@ -12473,6 +12473,91 @@
         60
       ],
       "loop": false
+    },
+    "fx/gas_cloud.png": {
+      "file": "fx/gas_cloud.png",
+      "name": "FX: gas leak cloud",
+      "frameW": 128,
+      "frameH": 128,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "anchor": [
+        64,
+        64
+      ]
+    },
+    "fx/gas_cloud_warn.png": {
+      "file": "fx/gas_cloud_warn.png",
+      "name": "FX: gas leak cloud, about to burn",
+      "frameW": 128,
+      "frameH": 128,
+      "frames": 2,
+      "fps": 8,
+      "loop": true,
+      "anchor": [
+        64,
+        64
+      ]
+    },
+    "ui/event_gas.png": {
+      "file": "ui/event_gas.png",
+      "name": "Gas Leak Event Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "ui/event_bulkhead.png": {
+      "file": "ui/event_bulkhead.png",
+      "name": "Bulkhead Event Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "ui/event_station.png": {
+      "file": "ui/event_station.png",
+      "name": "Dose Station Event Icon",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "world/station_cabinet.png": {
+      "file": "world/station_cabinet.png",
+      "name": "World: dose station cabinet",
+      "frameW": 48,
+      "frameH": 64,
+      "frames": 2,
+      "fps": 4,
+      "loop": true,
+      "anchor": [
+        24,
+        63
+      ]
+    },
+    "world/station_cabinet_active.png": {
+      "file": "world/station_cabinet_active.png",
+      "name": "World: dose station cabinet, active",
+      "frameW": 48,
+      "frameH": 64,
+      "frames": 2,
+      "fps": 4,
+      "loop": true,
+      "anchor": [
+        24,
+        63
+      ]
     }
   },
   "hero/diver_side_idle": {

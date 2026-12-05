@@ -356,8 +356,10 @@ export function drawEffects(ctx, world) {
 function drawGas(ctx, c, t) {
   const g = c.gas, def = CHALLENGE_DEFS.gas, live = c.t >= def.safe;
   ctx.save();
-  ctx.fillStyle = PROP_DEFS.vat.colour; ctx.globalAlpha = (live ? 0.26 : 0.14) + 0.05 * Math.sin(t * 6); circle(ctx, g.x, g.y, Math.max(1, g.r)); ctx.fill();
-  for (let i = 0; i < 6; i++) { // slow puffs inside the cloud
+  const sheetName = live ? "fx/gas_cloud" : "fx/gas_cloud_warn", sh = getSheet(sheetName); // Antigravity's cloud (2026-12-04): yellow-rimmed until it burns
+  if (sh && g.r > 1) drawSprite(ctx, sheetName, frameAt(sh, t), g.x, g.y, { scale: (2 * g.r) / (sh.frameW * SPRITE_K), alpha: live ? 0.7 : 0.55 });
+  else { ctx.fillStyle = PROP_DEFS.vat.colour; ctx.globalAlpha = (live ? 0.26 : 0.14) + 0.05 * Math.sin(t * 6); circle(ctx, g.x, g.y, Math.max(1, g.r)); ctx.fill(); }
+  for (let i = 0; i < 6 && !sh; i++) { // slow puffs inside the code-drawn cloud
     const a = i * 1.047 + t * 0.5, d = g.r * (0.35 + 0.3 * ((i * 0.37 + t * 0.2) % 1));
     ctx.globalAlpha = 0.18; circle(ctx, g.x + Math.cos(a) * d, g.y + Math.sin(a) * d, 10 + (i % 3) * 5); ctx.fill();
   }
@@ -431,6 +433,12 @@ function drawVent(ctx, v, t) {
 function drawStation(ctx, world, c) {
   const x = c.zone.x, y = c.zone.y, k = Math.min(1, c.progress / CHALLENGE_DEFS.holdZone.hold), w = 20, h = 28;
   ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = PALETTE.world.abyss; ctx.translate(x, y + h / 2); ctx.scale(1, 0.4); circle(ctx, 0, 0, w * 0.8); ctx.fill(); ctx.restore();
+  const inside = Math.hypot(world.player.x - x, world.player.y - y) <= c.zone.r, art = inside ? "world/station_cabinet_active" : "world/station_cabinet", sh = getSheet(art);
+  if (sh) { // Antigravity's cabinet (2026-12-04): a blinking light, glowing gold while the diver is in its zone
+    drawSprite(ctx, art, frameAt(sh, world.t), x, y + h / 2);
+    ctx.save(); ctx.font = font(7); ctx.textAlign = "center"; ctx.textBaseline = "bottom"; outlined(ctx, "DOSE", x, y + h / 2 - sh.frameH * SPRITE_K - 3, GOLD, 7); ctx.restore();
+    return;
+  }
   ctx.save();
   ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - w / 2 - 1.5, y - h / 2 - 1.5, w + 3, h + 3);
   ctx.fillStyle = PALETTE.mutant[3]; ctx.fillRect(x - w / 2, y - h / 2, w, h);
@@ -1478,7 +1486,7 @@ function drawChallengeHud(ctx, world) {
     const w = ctx.measureText(h.progressText).width, x0 = Math.round((HUD_W - 20 - w) / 2), cy = HUD_ROW_H + 8;
     ctx.strokeStyle = PALETTE.shade; ctx.lineWidth = 3; circle(ctx, x0 + 7, cy, 7); ctx.stroke();
     ctx.strokeStyle = GOLD; ctx.beginPath(); ctx.arc(x0 + 7, cy, 7, -Math.PI / 2, -Math.PI / 2 + h.ring * Math.PI * 2); ctx.stroke();
-    eventIcon(ctx, c.type, x0 + 7, cy, 12);
+    eventIcon(ctx, c.station ? "station" : c.type, x0 + 7, cy, 12);
     outlined(ctx, h.progressText, x0 + 20, cy - 6, TEXT, 11);
   }
   const hud = world.hud, since = hud ? world.t - hud.since : Infinity;
@@ -1517,7 +1525,7 @@ export function cueText(world) {
   const big = world.tier >= FINAL_TIER ? "BOSS" : `DEPTH ${world.tier}`;
   const third = Math.min(2, Math.max(0, Math.floor(((cue.total - cue.left) / cue.total) * 3)));
   const spec = world.challenges?.[world.tier - 1]?.[0]; // the floor's event names the floor (design 2026-11-09 S4)
-  return { big, small: String(3 - third), ...(spec && CHALLENGE_DEFS[spec.type] ? { event: eventText(spec).label, eventType: spec.type } : {}),
+  return { big, small: String(3 - third), ...(spec && CHALLENGE_DEFS[spec.type] ? { event: eventText(spec).label, eventType: spec.station ? "station" : spec.type } : {}),
     ...(world.door && world.door !== "quiet" ? { door: DOORS[world.door].name } : {}), // the section door taken in (ROADMAP 3.1)
     ...(world.dashLockTier === world.tier ? { lock: "NO DASH" } : {}) }; // a contaminated dose's cost (ROADMAP 3.2)
 }
@@ -1544,7 +1552,7 @@ function drawEventCard(ctx, world, view) {
   ctx.save();
   ctx.translate(HUD_W / 2, HUD_H * 0.38); ctx.scale(s, s);
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  eventIcon(ctx, c.type, 0, -50, 48);
+  eventIcon(ctx, c.station ? "station" : c.type, 0, -50, 48);
   ctx.font = font(30); outlined(ctx, h.goal, 0, 0, PALETTE.crit, 30);
   if (REWARD_LABEL[h.reward]) {
     rewardGlyph(ctx, h.reward, 0, 58, 36, GOLD);

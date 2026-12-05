@@ -2246,3 +2246,11 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 **Not used:** `brood_death` has no hook (the dead Brood pops like other mutants), and the Brood's 32 px arrow icon wasn't cut.
 
 **Checked:** `verify_build` (1876 tests, 10/10) and the art guardrails pass. Seen in the browser at phone size: the Bloater; the Shield-bearer facing down and up; and the Brood idle and mid-hatch.
+
+## 2026-12-04 — Art batch 3 (event pieces), drawn by Antigravity (Claude)
+
+- First batch made through the Antigravity CLI (`agy -p --sandbox`) instead of the Gemini web tab. Raw sheets in `assets/world_review/events_raw/`.
+- `fx/gas_cloud` (4-frame loop) and `fx/gas_cloud_warn` (2 frames, yellow rim for the 1.2 s before it burns), 128 px, drawn scaled to the cloud's radius in `drawGas`. The dashed final edge and the solid burn ring stay.
+- `ui/event_gas`, `ui/event_bulkhead`, `ui/event_station` (32 px). The station floor now asks for `event_station` instead of the hold-zone icon (cue card, event card, HUD).
+- `world/station_cabinet` (idle, blinking light) and `_active` (gold glow while the diver is in the zone), 48x64, in `drawStation`. The code box stays as the fallback; the window's gold progress fill went with it (the zone ring and HUD ring still show progress).
+- Not done: the cloud is drawn at about 1.5 units per art pixel, chunkier than the 0.5 of other sprites.
