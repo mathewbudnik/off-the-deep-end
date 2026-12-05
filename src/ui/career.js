@@ -12,12 +12,12 @@ import { getSheet } from "../render/assets.js";
 import { heroPortrait } from "../render/hero.js";
 import { createScene } from "./scene.js";
 
-// A wardrobe slot shows the diver in that suit (2026-11-12): the first south idle frame, as loaded (mint), recoloured with
+// A wardrobe slot shows the diver in that suit (2026-11-12): the first idle frame, as loaded (mint), recoloured with
 // the suit's ramp exactly as the fight recolours it (render/assets.js applySuit). Browser only; null (the colour chip) without a canvas.
 const thumbs = new Map();
 function suitThumb(id) {
   if (thumbs.has(id)) return thumbs.get(id);
-  const sheet = getSheet("hero/diver_s_idle"), src = sheet?.art ?? sheet?.img, suit = SUITS.find((x) => x.id === id);
+  const sheet = getSheet("hero/diver_e_idle"), src = sheet?.art ?? sheet?.img, suit = SUITS.find((x) => x.id === id);
   let url = null;
   try {
     if (src?.width && suit && typeof document !== "undefined") {

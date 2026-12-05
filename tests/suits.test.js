@@ -56,8 +56,8 @@ test("no two swatches look alike: every pair of chips is at least 45 RGB apart",
   }
 });
 
-test("skinReady: all 20 drawn sheets and their bases approved, with the base's frames, size and anchor", () => {
-  assert.equal(SKIN_SHEETS.length, 20);
+test("skinReady: all 4 drawn sheets and their bases approved, with the base's frames, size and anchor", () => {
+  assert.equal(SKIN_SHEETS.length, 4);
   assert.equal(skinSheet("chrome", "hero/diver_ne_dash"), "hero/skins/chrome/diver_ne_dash");
   const entry = (frames, approved = true, anchor = [40, 72]) => ({ frames, frameW: 80, frameH: 80, anchor, approved });
   const frames = (name) => ({ idle: 6, run: 8, dash: 4, hit: 3 })[name.split("_").at(-1)];
@@ -67,9 +67,9 @@ test("skinReady: all 20 drawn sheets and their bases approved, with the base's f
   assert.equal(skinReady(getSuit("glitch"), (n) => full.get(n) ?? null), false, "another suit's art is not this one's");
   assert.equal(skinReady(getSuit("mint"), (n) => full.get(n) ?? null), false, "mint has no skin");
   const without = (mutate) => { const m = new Map(full); mutate(m); return (n) => m.get(n) ?? null; };
-  assert.equal(skinReady(chrome, without((m) => m.delete(skinSheet("chrome", "hero/diver_n_hit")))), false, "one sheet missing");
-  assert.equal(skinReady(chrome, without((m) => m.set(skinSheet("chrome", "hero/diver_s_run"), entry(8, false)))), false, "one sheet unapproved");
-  assert.equal(skinReady(chrome, without((m) => m.set("hero/diver_s_run", entry(8, false)))), false, "its base unapproved");
+  assert.equal(skinReady(chrome, without((m) => m.delete(skinSheet("chrome", "hero/diver_e_hit")))), false, "one sheet missing");
+  assert.equal(skinReady(chrome, without((m) => m.set(skinSheet("chrome", "hero/diver_e_run"), entry(8, false)))), false, "one sheet unapproved");
+  assert.equal(skinReady(chrome, without((m) => m.set("hero/diver_e_run", entry(8, false)))), false, "its base unapproved");
   assert.equal(skinReady(chrome, without((m) => m.set(skinSheet("chrome", "hero/diver_e_idle"), entry(5)))), false, "a different frame count");
   assert.equal(skinReady(chrome, without((m) => m.set(skinSheet("chrome", "hero/diver_e_idle"), entry(6, true, [40, 70])))), false, "a different anchor");
 });

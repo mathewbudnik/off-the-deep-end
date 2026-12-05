@@ -125,8 +125,8 @@ function baseSheet(anim, skin = "diver", weapon) {
   return null;
 }
 
-// The 8-direction diver (docs/2026-11-08-art-brief-diver-8dir.md): the body faces the aim in octants (facing.js), drawn as
-// hero/diver_<dir>_<anim> with dir s|se|e|ne|n; sw|w|nw mirror se|e|ne. Render state only, keyed by the player.
+// The body turns with the aim in octants (facing.js), but only to pick which way it faces: every octant draws the side-on
+// hero/diver_e_<anim>, mirrored for a left aim. Render state only, keyed by the player.
 const facingState = new WeakMap();
 // No straight-up or straight-down body (playtest 2026-11-19: the side-view gun stood on end in one hand of the front and
 // back poses). Like Nuclear Throne and Enter the Gungeon, the diver stays side-on to an up or down aim and only the gun turns;
@@ -146,17 +146,13 @@ export function heroFacing(world) {
   return { octant, ...dirOf(octant) };
 }
 
-// A direction not drawn yet borrows its nearest drawn neighbour (ne shows se until it lands), and the east-facing diver stands in for any aim
-// until its own direction is drawn; then today's sheets take over.
+// The diver is drawn side-on only (Mathew 2026-12-05: the front and back sheets looked wrong with the gun, so they were removed).
 // Only sheets marked "approved": true in the manifest count, so a fresh art drop never replaces the diver before review.
-const DIR_FALLBACK = { s: ["s", "se", "e"], se: ["se", "e", "s"], e: ["e", "se"], ne: ["ne", "se", "e"], n: ["n", "ne", "se", "e"] }; // the east-facing diver is the last resort for every aim
 const DIVER_ANIM = { idle: "idle", walk: "run", dash: "dash", hit: "hit", death: "idle" };
-// The aim's own direction comes first: a dash or hit not drawn facing south shows the south idle, not the side-on slide.
-function diverSheet(anim, dir) {
-  for (const d of DIR_FALLBACK[dir]) for (const a of [DIVER_ANIM[anim] ?? "idle", "idle"]) if (getSheet(`hero/diver_${d}_${a}`)?.approved) return `hero/diver_${d}_${a}`;
+function diverSheet(anim) {
+  for (const a of [DIVER_ANIM[anim] ?? "idle", "idle"]) if (getSheet(`hero/diver_e_${a}`)?.approved) return `hero/diver_e_${a}`;
   return null;
 }
-const AWAY = new Set(["n", "ne", "nw"]); // facing away from the camera: the gun is drawn behind the body
 
 // The gun hangs on the frame's grip point when the art gives one, else on the right arm. It is held no higher than GRIP_TORSO art px
 // above the feet: the east sheets' raised fist put it in front of the face (Mathew 2026-11-12: "in the torso hand region").
@@ -380,7 +376,7 @@ export function drawHero(ctx, world) {
   }
   const skin = world.skin || "diver";
   const face = skin === "diver" ? heroFacing(world) : null;
-  const diverName = face && diverSheet(anim.name, face.dir);
+  const diverName = face && diverSheet(anim.name);
   const baseName = diverName ?? baseSheet(anim.name, skin, world.weapon), base = baseName && getSheet(baseName);
   const flip = diverName ? face.flip : world.facing[0] < 0, fx = p.x;
   let fy = p.y + FEET;
@@ -395,8 +391,6 @@ export function drawHero(ctx, world) {
   const hit = hurtFlashFor(p.lastHitHearts ?? 1), flashing = p.hurtT < hit.dur && !hidden, redA = hit.alpha * (1 - p.hurtT / hit.dur);
   let tinted = false;
   const frame = base ? heroFrame(base, anim, p.backpedaling) : 0;
-  const gunBehind = !!diverName && AWAY.has(face.octant);
-  if (gunBehind) { const hand = gripAnchor(base, frame, flip); drawWeapon(ctx, world, fx + hand[0], fy + hand[1], flip); }
   if (!base) fallback(ctx, p);
   else {
     const seen = {};
@@ -445,7 +439,7 @@ export function drawHero(ctx, world) {
   }
   const muzzle = baseName === `hero/hero_s0_stand_${world.weapon}` && STAND_MUZZLE[world.weapon];
   if (muzzle) drawBakedFlash(ctx, world, base, muzzle, fx, fy, flip);
-  else if (!gunBehind) {
+  else {
     const hand = gripAnchor(base, frame, flip);
     drawWeapon(ctx, world, fx + hand[0], fy + hand[1], flip, !!base?.hold);
   }

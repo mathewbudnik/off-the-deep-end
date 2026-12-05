@@ -13,7 +13,7 @@ test("a worn wardrobe suit with approved art swaps in its own diver sheets, load
   t.mock.method(globalThis, "fetch", async () => ({ ok: true, json: async () => [
     ...SKIN_SHEETS.map((b) => sheet(b)),
     ...SKIN_SHEETS.map((b) => sheet(skinSheet("chrome", b))),
-    ...SKIN_SHEETS.slice(0, 5).map((b) => sheet(skinSheet("glitch", b))), // glitch's art is unfinished
+    ...SKIN_SHEETS.slice(0, 2).map((b) => sheet(skinSheet("glitch", b))), // glitch's art is unfinished
   ] }));
   Object.defineProperty(globalThis, "Image", { configurable: true, value: class { set src(v) { this._src = v; loaded.push(v); this.onload?.(); } get src() { return this._src; } } });
   t.after(() => { delete globalThis.Image; });
@@ -22,11 +22,11 @@ test("a worn wardrobe suit with approved art swaps in its own diver sheets, load
 
   await loadAssets("test-assets/");
   assert.ok(!loaded.some((s) => s.includes("hero/skins/")), "no skin is downloaded at load");
-  assert.equal(getSheet(skinSheet("chrome", "hero/diver_s_idle")), null, "skin sheets are not sheets of their own");
+  assert.equal(getSheet(skinSheet("chrome", "hero/diver_e_idle")), null, "skin sheets are not sheets of their own");
 
   await res(() => applySuit(getSuit("chrome")));
   for (const b of SKIN_SHEETS) assert.match(src(b), new RegExp(`hero/skins/chrome/${b.slice(5)}\\.png$`), b);
-  assert.equal(getSheet("hero/diver_s_idle").frames, 6, "frames, anchor and slots stay the base sheet's");
+  assert.equal(getSheet("hero/diver_e_idle").frames, 6, "frames, anchor and slots stay the base sheet's");
   assert.ok(!loaded.some((s) => s.includes("hero/skins/glitch/")), "only the worn suit's art is downloaded");
 
   await applySuit(getSuit("glitch"));
