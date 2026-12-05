@@ -2254,3 +2254,9 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 - `ui/event_gas`, `ui/event_bulkhead`, `ui/event_station` (32 px). The station floor now asks for `event_station` instead of the hold-zone icon (cue card, event card, HUD).
 - `world/station_cabinet` (idle, blinking light) and `_active` (gold glow while the diver is in the zone), 48x64, in `drawStation`. The code box stays as the fallback; the window's gold progress fill went with it (the zone ring and HUD ring still show progress).
 - Not done: the cloud is drawn at about 1.5 units per art pixel, chunkier than the 0.5 of other sprites.
+
+## 2026-12-04 — Art batch 4 (today's-rule badges), drawn by Antigravity (Claude)
+
+- All ten rule icons in `assets/ui/rules/` redrawn as bold round badges (dark plate, thick ring in each rule's old accent colour, one filled symbol), 48x48, same names, so the briefing picks them up with no code change. Raw sheets in `assets/ui_review/rules/`.
+- Cut with an edge flood fill (the plain magenta test ate the swarm and contaminated violets), BOX-reduced and snapped to a 48-colour palette taken from the set.
+- Weakest reads at 24 px: thin_air, fragile_chain, dry. Worth a second pass if Mathew wants.
