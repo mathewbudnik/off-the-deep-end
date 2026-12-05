@@ -2286,3 +2286,13 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 - Checked in the fight with `boss: 'rime_stalker'`: idle, tell, slash, blink and frozen all draw at the new size.
 - Known: the ice block's outline changes a little between frozen frames; a few magenta specks remain on some edges.
 - Next in batch 5: Vector, Warden.
+
+## 2026-12-05 — Art batch 5, boss 4: the Vector at 160 px (Claude)
+
+- `mutants/boss_vector_{idle,move,hop,cast,reboot}` redrawn at 160x160 in the Gemini web tab, anchor [80,90]. Raw sheets and a contact sheet in `assets/boss_review/vector_160/`.
+- `idle` is now 2 frames at 4 fps: Gemini's idle had two broken frames (body floating off the legs) and it repeated them when asked again, so only its two good frames are used (the core and shell lighting changes between them). That good frame was then attached as the reference for move, hop, cast and reboot.
+- `cast` shows the head-sac opening and a lime nanite shell launching out of it.
+- Gemini drew each sheet at a different size, so every sheet is scaled to the same head-sac width and centred on the head. Move frames have their feet pinned to the ground (the drawing bobbed a lot). The magenta key is tightened so the violet shell isn't eaten; beige dust puffs on the hop landing are removed.
+- Checked in the fight with `boss: 'vector'`: idle, grid tell, grid, cast and reboot all draw at the new size.
+- Known: a faint violet edge on some legs; the two idle frames differ a little in shell brightness.
+- Next in batch 5: Warden.

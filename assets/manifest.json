@@ -8228,62 +8228,62 @@
     "mutants/boss_vector_cast.png": {
       "file": "mutants/boss_vector_cast.png",
       "name": "Boss Vector Nanite Artillery Launch",
-      "frameW": 64,
-      "frameH": 64,
+      "frameW": 160,
+      "frameH": 160,
       "frames": 6,
       "anchor": [
-        32,
-        32
+        80,
+        90
       ],
       "fps": 10
     },
     "mutants/boss_vector_hop.png": {
       "file": "mutants/boss_vector_hop.png",
       "name": "Boss Vector Spider Skitter Sideways Hop",
-      "frameW": 64,
-      "frameH": 64,
+      "frameW": 160,
+      "frameH": 160,
       "frames": 3,
       "fps": 12,
       "loop": false,
       "anchor": [
-        32,
-        32
+        80,
+        90
       ]
     },
     "mutants/boss_vector_idle.png": {
       "file": "mutants/boss_vector_idle.png",
       "name": "Boss Vector Nanite Queen Matriarch Idle",
-      "frameW": 64,
-      "frameH": 64,
-      "frames": 4,
+      "frameW": 160,
+      "frameH": 160,
+      "frames": 2,
       "anchor": [
-        32,
-        32
+        80,
+        90
       ],
-      "fps": 6
+      "fps": 4
     },
     "mutants/boss_vector_move.png": {
       "file": "mutants/boss_vector_move.png",
       "name": "Boss Vector Cyber Spider Strafe Move",
-      "frameW": 64,
-      "frameH": 64,
+      "frameW": 160,
+      "frameH": 160,
       "frames": 6,
       "fps": 8,
       "loop": true,
       "anchor": [
-        32,
-        32
+        80,
+        90
       ]
     },
     "mutants/boss_vector_reboot.png": {
       "file": "mutants/boss_vector_reboot.png",
       "name": "Boss Vector Reboot Opening",
-      "frameW": 64,
-      "frameH": 64,
+      "frameW": 160,
+      "frameH": 160,
       "frames": 4,
       "anchor": [
-        32,
-        32
+        80,
+        90
       ],
       "fps": 8
     },
