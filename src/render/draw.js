@@ -1373,12 +1373,30 @@ export function drawEnemy(ctx, world, e) {
 // Hazards (barrel, vat) get a faint pulse in their own colour so they read as dangerous to touch off. Shapes when no sprite is loaded.
 // Rooms with shape (fight plan stage 4, code-drawn stand-in): each wall a solid slab of hull plate, a lit lip along its top edge and a dark
 // foot under it, so it reads as standing up off the floor. A bulkhead (q.temp) wears the danger colour on its lip.
+// With Gemini's wall parts loaded (2026-12-04, assets/world/walls/), a solid wall is drawn from them instead: the top tiled over the rect in
+// four variants fixed by position, the dark front face along its bottom edge. The bulkhead keeps the stand-in until its door art lands.
 const WALL_LIP = 5;
+const WALL_TOPS = ["world/walls/wall_top_01", "world/walls/wall_top_02", "world/walls/wall_top_03", "world/walls/wall_top_04"];
+function drawWallArt(ctx, q) {
+  const face = getSheet("world/walls/wall_face");
+  if (!face || !WALL_TOPS.every(getSheet)) return false;
+  const T = 32 * SPRITE_K, fw = face.frameW * SPRITE_K, fh = Math.min(face.frameH * SPRITE_K, q.h / 2), topH = q.h - fh;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(q.x, q.y, q.w, q.h); ctx.clip();
+  for (let y = q.y; y < q.y + topH; y += T) for (let x = q.x; x < q.x + q.w; x += T) {
+    const h = (Math.floor(x / T) * 73856093) ^ (Math.floor(y / T) * 19349663); // the same variant on the same spot every frame
+    drawSprite(ctx, WALL_TOPS[(h >>> 0) % 4], 0, x, y);
+  }
+  for (let x = q.x; x < q.x + q.w; x += fw) drawSprite(ctx, "world/walls/wall_face", 0, x, q.y + topH);
+  ctx.restore();
+  return true;
+}
 function drawWalls(ctx, world) {
   for (const q of world.walls ?? []) {
     ctx.save();
     ctx.globalAlpha = 0.45; ctx.fillStyle = PALETTE.world.abyss; ctx.fillRect(q.x + 2, q.y + q.h, q.w, 5); ctx.globalAlpha = 1;
     ctx.fillStyle = PALETTE.ink; ctx.fillRect(q.x - 1.5, q.y - 1.5, q.w + 3, q.h + 3);
+    if (!q.temp && drawWallArt(ctx, q)) { ctx.restore(); continue; }
     ctx.fillStyle = PALETTE.world.edge; ctx.fillRect(q.x, q.y, q.w, q.h);
     ctx.fillStyle = q.temp ? PALETTE.danger : PALETTE.world.sheen; ctx.fillRect(q.x, q.y, q.w, Math.min(WALL_LIP, q.h));
     ctx.fillStyle = PALETTE.world.plate;

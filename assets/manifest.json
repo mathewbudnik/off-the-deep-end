@@ -12223,6 +12223,71 @@
       ],
       "fps": 12,
       "loop": false
+    },
+    "world/walls/wall_top_01.png": {
+      "file": "world/walls/wall_top_01.png",
+      "name": "Walls: Wall Top 01",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        0,
+        0
+      ]
+    },
+    "world/walls/wall_top_02.png": {
+      "file": "world/walls/wall_top_02.png",
+      "name": "Walls: Wall Top 02",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        0,
+        0
+      ]
+    },
+    "world/walls/wall_top_03.png": {
+      "file": "world/walls/wall_top_03.png",
+      "name": "Walls: Wall Top 03",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        0,
+        0
+      ]
+    },
+    "world/walls/wall_top_04.png": {
+      "file": "world/walls/wall_top_04.png",
+      "name": "Walls: Wall Top 04",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        0,
+        0
+      ]
+    },
+    "world/walls/wall_face.png": {
+      "file": "world/walls/wall_face.png",
+      "name": "Walls: Wall Face",
+      "frameW": 148,
+      "frameH": 22,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "anchor": [
+        0,
+        0
+      ]
     }
   },
   "hero/diver_side_idle": {

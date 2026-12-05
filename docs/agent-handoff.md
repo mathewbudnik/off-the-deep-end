@@ -2214,3 +2214,14 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 5. The five old bosses at 160×160.
 
 **Rules:** raw images on magenta into each batch's `_review` folder. Claude cuts, wires and commits. Log each drop here.
+
+## 2026-12-04: Wall art from Gemini's batch 1 is in (branch `feat/wall-art`)
+
+**What:** solid walls on floors 2, 4 and 5 are now drawn from Gemini's third-pass wall sheet instead of flat purple blocks.
+- New sprites in `assets/world/walls/`: `wall_top_01`–`04` (32×32, the floor tile's pixel size) and `wall_face` (148×22), registered in `assets/manifest.json`.
+- `src/render/draw.js` `drawWallArt`: the top is tiled over the wall rect, with variants fixed by position; the face runs along the bottom edge. The ink outline and floor shadow stay. If the sheets are missing, the old code-drawn wall still draws.
+- Cut by magenta key, BOX downsample and the station palette (same method as `tools/build_room_parts.py`). The raw sheets and previews are in `assets/world_review/walls_raw/` (not committed).
+
+**Not done:** the bulkhead door (`q.temp`) keeps its code-drawn stand-in. Gemini's door pieces didn't fit: the closing animation came as one strip, and the shut frames are plain grey at two widths. That needs another door-only pass. No corner or end caps yet; the ink outline stands in.
+
+**Checked:** `verify_build` (1876 tests, 10/10 benchmark) and the art guardrails pass. Seen in the browser at phone size: the gap wall on floor 2, the ring blocks on floor 4, and the pillars on floor 5.
