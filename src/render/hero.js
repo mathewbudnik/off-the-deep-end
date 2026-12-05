@@ -3,7 +3,7 @@
 import { getAugment } from "../augments.js";
 import { HURT_IFRAMES } from "../world.js";
 import { PALETTE } from "./palette.js";
-import { getSheet, drawSprite, drawTinted } from "./assets.js";
+import { getSheet, drawSprite, drawTinted, wornRamp } from "./assets.js";
 import { frameAt, heroAnim } from "./anim.js";
 import { OCTANTS, createFacing, dirOf, stepFacing } from "./facing.js";
 import { boltWindow, WEAPONS } from "../shots.js";
@@ -165,7 +165,51 @@ function gripAnchor(base, frame, flip) {
   const g = base?.slots?.[frame % base.frames]?.grip;
   if (!g) return pieceAnchor(base || FALLBACK_BASE, frame, "armR", flip);
   const dx = (g[0] - base.anchor[0]) * 0.5;
-  return [flip ? -dx : dx, (Math.max(g[1], base.anchor[1] - GRIP_TORSO) - base.anchor[1]) * 0.5];
+  const gy = base.hold ? g[1] : Math.max(g[1], base.anchor[1] - GRIP_TORSO); // a held gun rides the frame's bob
+  return [flip ? -dx : dx, (gy - base.anchor[1]) * 0.5];
+}
+
+// The two-handed hold (Mathew 2026-12-05, art in assets/hero_review/pixellab_test/gun_hold): on sheets marked `hold` the
+// diver's arms are drawn in code, so they follow the gun at any aim and the body's bob. Fists sit on each gun's grip and
+// handguard (gun sprite px); the far arm goes behind the gun, the near arm and both fists in front.
+export const HOLD_FISTS = Object.freeze({
+  "hero/hero_weapon_plasma_rifle": { rear: [14, 15], front: [38, 14] },
+  "hero/hero_weapon_plasma_pistol": { rear: [10, 22], front: [34, 21] },
+  "hero/hero_weapon_trench_shotgun": { rear: [14, 16], front: [38, 16] },
+  "hero/hero_weapon_bolt_sniper": { rear: [15, 15], front: [36, 13] },
+});
+const SHOULDER = { near: [-2, -4], far: [-4, -2.5] }; // world units from the grip, facing right (art px [-4,-8] and [-8,-5])
+// Pure: where the arms go, in world units. x, y: the grip; aim: radians; recoil: the gun's kick back along the aim;
+// k: world units per gun px (SPRITE_K * the gun's scale); anchor: the gun's anchor; fists: a HOLD_FISTS entry.
+export function holdPoints({ x, y, aim, flip, recoil = 0, k, anchor, fists }) {
+  const dir = flip ? -1 : 1, c = Math.cos(aim), s = Math.sin(aim);
+  const fist = ([px, py]) => {
+    const lx = (px - anchor[0]) * k - recoil, ly = (py - anchor[1]) * k * (flip ? -1 : 1);
+    return [x + c * lx - s * ly, y + s * lx + c * ly];
+  };
+  const local = ([wx, wy]) => [(wx - x) * dir, wy - y], world = ([ux, uy]) => [x + ux * dir, y + uy];
+  const rear = fist(fists.rear), front = fist(fists.front);
+  const [rx, ry] = local(rear), [fx, fy] = local(front), [nx, ny] = SHOULDER.near, [ax, ay] = SHOULDER.far;
+  return {
+    near: [world(SHOULDER.near), world([Math.min(nx, rx) - 1, Math.max(ny + 3.5, ry + 0.5)]), rear], // elbow low and back: an L
+    far: [world(SHOULDER.far), world([(ax + fx) / 2 - 0.5, (ay + fy) / 2 + 1.5]), front],
+    fists: [rear, front],
+  };
+}
+const ARM_INK = PALETTE.world.abyss;
+function drawArm(ctx, [a, e, b], fill, hi) {
+  ctx.save();
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const [w, col, dy] of [[2.4, ARM_INK, 0], [1.4, fill, 0], [0.6, hi, -0.3]]) {
+    ctx.strokeStyle = col; ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(a[0], a[1] + dy); ctx.lineTo(e[0], e[1] + dy); ctx.lineTo(b[0], b[1] + dy); ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawFist(ctx, [x, y], fill, hi) {
+  ctx.fillStyle = ARM_INK; ctx.beginPath(); ctx.arc(x, y, 1.45, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, 1, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = hi; ctx.fillRect(x - 0.75, y - 0.75, 0.5, 0.5);
 }
 
 function fallback(ctx, p) {
@@ -246,7 +290,7 @@ export const muzzleOf = (world) => muzzleAt.get(world) ?? null;
 
 // Render-only size tweaks per held gun (Mathew 2026-11-20: the plasma rifle read too small). Kept out of shots.js so the sim fingerprint holds.
 export const GUN_GROW = Object.freeze({ "hero/hero_weapon_plasma_rifle": 1.15 });
-function drawWeapon(ctx, world, x, y, flip) {
+function drawWeapon(ctx, world, x, y, flip, hold = false) {
   const { flash, recoil } = shotFlash(world);
   const held = world.shotSpec?.gun;
   const isSniper = world.weapon === "sniper" || held?.sprite?.includes("sniper");
@@ -262,13 +306,17 @@ function drawWeapon(ctx, world, x, y, flip) {
   const muzzleY = gun ? (tip[1] - gun.anchor[1]) * 0.5 * scale : 0;
   const aim = Math.atan2(world.facing[1], world.facing[0]), my = flip ? -muzzleY : muzzleY;
   muzzleAt.set(world, { x: x + Math.cos(aim) * muzzleX - Math.sin(aim) * my, y: y + Math.sin(aim) * muzzleX + Math.cos(aim) * my });
+  const burst = !!world.shotSpec?.burst, kick = recoil * (beat ? 2.5 : burst ? 2 : 1);
+  const fists = hold && gun && HOLD_FISTS[gunName];
+  const arms = fists && holdPoints({ x, y, aim, flip, recoil: kick, k: 0.5 * scale, anchor: gun.anchor, fists });
+  const suit = arms && wornRamp();
+  if (arms) drawArm(ctx, arms.far, PALETTE.hero.tankShade, PALETTE.hero.tank);
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(aim);
   if (flip) ctx.scale(1, -1); // Keep the grip below the barrel on the left, without reversing aim.
   if (beat) drawScopeLine(ctx, world, x, y, muzzleX, muzzleY, beat.ready);
-  const burst = !!world.shotSpec?.burst;
-  ctx.translate(-recoil * (beat ? 2.5 : burst ? 2 : 1), 0); // the sniper kicks harder, the burst pistol bucks with every round
+  ctx.translate(-kick, 0); // the sniper kicks harder, the burst pistol bucks with every round
   // Bolt art: frame 0 at rest, frames 1.. play through the bolt cycle. Authentic DSR-50 sprite always takes precedence.
   if (gun) drawSprite(ctx, gunName, beat?.bolt != null && gun.frames > 1 ? 1 + Math.min(gun.frames - 2, Math.floor(beat.bolt * (gun.frames - 1))) : 0, 0, 0, { scale });
   else {
@@ -279,6 +327,10 @@ function drawWeapon(ctx, world, x, y, flip) {
   }
   if (flash) drawSpark(ctx, muzzleX, muzzleY, beat ? 2 : burst ? 1.7 : 1);
   ctx.restore();
+  if (arms) {
+    drawArm(ctx, arms.near, suit.shade, suit.main);
+    for (const f of arms.fists) drawFist(ctx, f, suit.shade, suit.main);
+  }
 }
 
 // The gun is part of the standing sheet: only the spark, at the drawn muzzle, mirrored with the body.
@@ -395,7 +447,7 @@ export function drawHero(ctx, world) {
   if (muzzle) drawBakedFlash(ctx, world, base, muzzle, fx, fy, flip);
   else if (!gunBehind) {
     const hand = gripAnchor(base, frame, flip);
-    drawWeapon(ctx, world, fx + hand[0], fy + hand[1], flip);
+    drawWeapon(ctx, world, fx + hand[0], fy + hand[1], flip, !!base?.hold);
   }
   // On the wall clock (seconds, main.js flashHero), not world.t: a pick lands just before a tier card, when world.t stands
   // still, and the bloom froze at full over the diver for the whole 2 s countdown. Drawing only, so the clock is allowed here.

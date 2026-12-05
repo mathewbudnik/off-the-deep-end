@@ -1,0 +1,36 @@
+{
+  "group_id": "3a15be64-c3e8-48db-8719-e8fbd17ae66c",
+  "states": [
+    {
+      "character": {
+        "id": "8a397921-8b1e-45bd-905f-253b162e71f1",
+        "name": "Idle",
+        "prompt": "chunky sci-fi space marine in heavy powered armour, cartoonish proportions, big rounded helmet with one wide glowing orange visor slit across the face, huge rounded shoulder pauldrons, thick chest plate, armoured gauntlets and heavy boots; armour plates bright mint green (#7CF5D0) with lighter edges and teal shading; dark navy armoured joints at neck, elbows, waist and knees; compact lavender purple power pack on the back with short vents; arms at the sides; clean bold shapes, flat cel shading",
+        "size": {
+          "width": 60,
+          "height": 60
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-12-05T06:07:16.791940+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {}
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-12-05T06:08:59.975816"
+}

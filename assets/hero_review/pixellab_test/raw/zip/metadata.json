@@ -1,0 +1,47 @@
+{
+  "group_id": "05779d90-d1ba-4f4f-9411-50f4f1fa834e",
+  "states": [
+    {
+      "character": {
+        "id": "ac05923a-608c-4bf2-8ea8-2b1e53b13e3b",
+        "name": "Idle",
+        "prompt": "chunky cartoonish deep-sea diver in a sealed containment suit, big round helmet, short legs; bright mint green (#7CF5D0) armour plates on helmet, shoulders, chest, thighs and shins; one wide bright orange visor band across the helmet front with a single white glint; lavender purple rebreather jaw under the visor, lavender hose and lavender air tank on the back; dark navy flexible undersuit at elbows, knees, waist; dark gloves; short arms hanging relaxed at the sides, empty hands; clean chunky shapes, flat shading with 3 tones per colour",
+        "size": {
+          "width": 80,
+          "height": 80
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-12-05T05:54:57.903237+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {
+          "run_test": {
+            "east": [
+              "Idle/animations/run_test/east/frame_000.png",
+              "Idle/animations/run_test/east/frame_001.png",
+              "Idle/animations/run_test/east/frame_002.png",
+              "Idle/animations/run_test/east/frame_003.png",
+              "Idle/animations/run_test/east/frame_004.png",
+              "Idle/animations/run_test/east/frame_005.png"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-12-05T05:59:14.483808"
+}
