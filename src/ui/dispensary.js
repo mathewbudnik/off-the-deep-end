@@ -70,8 +70,8 @@ export function showDispensary(root, opts, onPick) {
   const real = (text) => realDamage(text, diver?.stats);
   const deltaOf = (o, haveLvl) => diver?.delta?.(o.id, Math.min(3, haveLvl + (o.gain ?? 1))) ?? [];
   // The label's line (readable numbers, Mathew 2026-11-21: "see exactly what's being changed and how much"): an item that moves your stats
-  // says it in your own numbers, now → after ("Dart 10 → 20 · 3.0 → 3.9 shots/s, at full hearts"); anything else keeps its rule.
-  // Each change is glued with no-break spaces, so a line never wraps inside "Dart 10 → 20".
+  // says it in your own numbers, now → after ("DMG 10 → 20 · 3.0 → 3.9 shots/s, at full hearts"); anything else keeps its rule.
+  // Each change is glued with no-break spaces, so a line never wraps inside "DMG 10 → 20".
   const leadLine = (o, haveLvl) => {
     const pv = deltaOf(o, haveLvl), when = activeWhen(getAugment(o.id));
     return pv.length ? pv.map((s) => s.replaceAll(" ", " ")).join(" · ") + (when ? ", " + when : "") : "";

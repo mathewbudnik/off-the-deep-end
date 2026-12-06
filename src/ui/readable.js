@@ -3,8 +3,8 @@
 // stat boosts as before → after (Diablo's and Path of Exile's item comparison, Brotato's stat panel), and a strip with the diver's own
 // numbers to read them against. Facts only, never which card to take.
 //   realDamage(text, stats)          -> text with each "% damage" phrase turned into damage at the diver's current stats
-//   statChanges(before, after)       -> ["Dart 10 → 15", "3.0 → 3.8 shots/s", ...] for every stat that moves
-//   diverLine(stats)                 -> "DART 10 · 3.0 SHOTS/S · 5 HEARTS · DASH 1.6s"
+//   statChanges(before, after)       -> ["DMG 10 → 15", "3.0 → 3.8 shots/s", ...] for every stat that moves
+//   diverLine(stats)                 -> "DMG 10 · 3.0 SHOTS/S · 5 HEARTS · DASH 1.6s"
 const NUM = String.raw`(\d+(?:\.\d+)?)(?:→(\d+(?:\.\d+)?))?`;
 const fmt = (x) => (x < 10 ? String(Math.round(x * 10) / 10) : String(Math.round(x)));
 const scaled = (base) => (_, a, b) => (b ? `${fmt((a / 100) * base)}→${fmt((b / 100) * base)}` : fmt((a / 100) * base));
@@ -25,7 +25,7 @@ export function realDamage(text, stats) {
 
 const near = (a, b) => Math.abs(a - b) < 1e-6;
 const ROWS = [
-  ["damage", (a, b) => `Dart ${fmt(a)} → ${fmt(b)}`],
+  ["damage", (a, b) => `DMG ${fmt(a)} → ${fmt(b)}`],
   ["fireRate", (a, b) => `${a.toFixed(1)} → ${b.toFixed(1)} shots/s`],
   ["crit", (a, b) => `Crit ${Math.round(a * 100)}% → ${Math.round(b * 100)}%`],
   ["critMult", (a, b) => `Crits x${fmt(a)} → x${fmt(b)}`],
@@ -40,5 +40,5 @@ export function statChanges(before, after) {
 
 export function diverLine(stats) {
   if (!stats) return "";
-  return `DART ${fmt(stats.damage)} · ${stats.fireRate.toFixed(1)} SHOTS/S · ${stats.maxHp} HEARTS · DASH ${stats.dashCd.toFixed(1)}s`;
+  return `DMG ${fmt(stats.damage)} · ${stats.fireRate.toFixed(1)} SHOTS/S · ${stats.maxHp} HEARTS · DASH ${stats.dashCd.toFixed(1)}s`;
 }
