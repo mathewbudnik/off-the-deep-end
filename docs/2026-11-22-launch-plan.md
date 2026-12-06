@@ -90,6 +90,32 @@ Play each on the phone. Keep, tune or park it.
 
 **Done when:** no screen in a normal run shows a placeholder, the diver sheets are approved and live, and the share images exist at their final sizes.
 
+**Audit (2026-12-06):**
+- **How it was checked:**
+  - Seven whole dailies (2026-12-06 to 12-12) played through the real renderer by the harness autopilot, floors 1–6 and into endless, logging every sheet the renderer asked for and didn't have.
+  - All 41 views in `tools/review-views.mjs`, shot at phone size.
+- **Done:**
+  - The diver is the cleaned `diver_e_*` sheets with the two-handed hold, side-on at every aim; the n, s, ne and se sheets are gone (Mathew 2026-12-05).
+  - All 65 items have approved `icons/icon_<id>` art, so the two-letter placeholder tiles never show.
+  - The boss strip, chain gauge, rule stamps (`ui/rules/*`), walls, dose cabinet, pause key and every special enemy's own sheet have landed. The review notes that still call these code-drawn are stale.
+- **No placeholder shows in a normal run.** What's missing are animations, and the renderer already falls back when one is absent:
+  - every boss's `_flinch`;
+  - the Lens's `_tell`, `_recover` and `_cage`;
+  - `lunger_recover`, `eel_recover` and `shieldbearer_flinch_up`;
+  - `boss_amalgam_tentacles` and `_sacs`;
+  - `hope/breach_left` and `_right`, which use `breach_top` turned.
+  Polish, not a blocker.
+- **Worth a look (M):**
+  - **The app icon** (`assets/ui/app-icon-*`) shows a grey and black diver in a porthole, not the mint diver.
+  - **The result screen's middle socket** sits blank and grey when there's no BOARD button (practice, or no board). It reads as a dead button.
+  - **The wardrobe's eight suits** are recolours of the mint sheets. Their drawn-art plan waited on the 8-direction diver, which is gone, so the recolours can be the final art.
+  - **What's new** ends at update 10 (22 Nov).
+- **Still to make:**
+  - **The link preview:** 1200×630 `og:image` plus `twitter:card` `summary_large_image`. It can be drawn now; the tag waits for the domain (an absolute URL).
+  - **Phone screenshots:** 3 to 5 at 1080×1920 from the real game (the dossier, a floor-5 surge, the reel, the boss strip, the autopsy).
+  - **The 15-second clip** from the game's clip maker (`src/clip.js`).
+  - **A maskable 512 icon** for Android (`"purpose": "maskable"` in `app.webmanifest`).
+
 ### L5. Strangers can play it (M runs it, C fixes)
 
 - **A cold-player test:** 5 to 10 people who have never seen the game. Each plays the orientation run and one daily on their own phone, with nobody explaining. Write down where each stalls or quits.
