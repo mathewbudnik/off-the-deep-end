@@ -128,6 +128,22 @@ Play each on the phone. Keep, tune or park it.
 
 **Done when:** at least 7 of 10 cold players finish the orientation run and one daily unaided, and the frame-rate test passes on a mid-range phone.
 
+**Phone basics, desk check (2026-12-06):** all four pass in headless Chrome at phone size. Nothing needed a code fix.
+- **Frame rate:** the real loop, driven by the harness autopilot, at 390×844 ×3 (the canvas is 900×1948).
+  - **Floor-5 surge** (25–28 foes, 6 items): 60 fps. A frame's script work at 4× CPU slowdown (Chrome's mid-tier phone) is 6–7 ms at p95 and 15 ms at most, inside the 16.7 ms frame.
+  - **Deep endless** (depth 16–17, 8–10 items, 30–35 foes): 60 fps. At 4× slowdown, 5–6 ms at p95 and 27 ms worst.
+  - **The only hitch** is one 183 ms frame as the dispenser opens. That's a menu, not play.
+  - **Not covered:** the phone's GPU and its heat over a long run. The "Done when" still needs a real mid-range phone; `?dev`'s frame meter shows fps there.
+- **360 px wide:** all 41 review views at 360×740.
+  - No page scrolls sideways.
+  - Art that bleeds past the edge is the lab backdrop, on purpose. The personnel file's title strip is a sideways scroller.
+  - At 740 px tall, the settings sheet's bottom links (credits, privacy, terms) and, with Larger paper text, FILE AND CLOSE sit below the fold. The sheet scrolls (`overflow-y:auto`) but has no scrollbar or other cue.
+- **Text size:**
+  - The smallest DOM text is 11 px: small uppercase labels such as STATION 4 and ITEMS LOGGED.
+  - One exception is the intake's 8.5 px fine print ("Previous revisions of this form are void…"), which is flavour.
+  - Larger paper text (×1.15) is in settings.
+- **Effect switches:** a surge with Reduced effects, Screen flashes off and shake 0, beside the defaults. The damage numbers are gone and `dl-calm` is on. `tests/settings.test.js` checks that every setting reaches what it controls.
+
 ### L6. A product, not a link (M decides, C builds)
 
 - **A domain.** Then the link preview image (`index.html` waits for the final domain), the Worker's address and the Pages address.
