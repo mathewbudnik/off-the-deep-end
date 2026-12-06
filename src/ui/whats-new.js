@@ -1,7 +1,7 @@
 // What's new (src/patch-notes.js): a bulletin sheet in the settings sheet's style, like the credits page. It opens from
 // home's "what's new" tag (the unread entries, or the latest three) and from the settings sheet's link. Never by itself (Mathew 2026-11-20).
 //   showWhatsNew(root, notes, { onClose }) -> { destroy }
-import { ensureCss } from "./settings.js";
+import { ensureCss, scrollCue } from "./settings.js";
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -36,6 +36,7 @@ export function showWhatsNew(root, notes, { onClose } = {}) {
   done.addEventListener("click", () => onClose?.());
   foot.appendChild(done);
   sheet.appendChild(foot);
+  scrollCue(sheet);
   wrap.appendChild(sheet);
   wrap.addEventListener("click", (e) => { if (e.target === wrap) onClose?.(); });
   root.appendChild(wrap);

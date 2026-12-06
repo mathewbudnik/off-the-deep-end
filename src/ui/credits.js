@@ -1,7 +1,7 @@
 // The credits page (docs/2026-11-11-polish-audit.md P10), opened from the settings sheet's "credits" link.
 // Who made what, the tools, and every typeface with its licence (the licence texts ship in assets/fonts). Provisional wording.
 //   CREDITS: [{ head, rows: [[left, right]] }]    showCredits(root, { onClose }) -> { destroy }
-import { ensureCss } from "./settings.js";
+import { ensureCss, scrollCue } from "./settings.js";
 import { FONT_FAMILIES } from "./lab-type.css.js";
 
 export const FONTS = [
@@ -44,6 +44,7 @@ export function showCredits(root, { onClose } = {}) {
   done.addEventListener("click", () => onClose?.());
   foot.appendChild(done);
   sheet.appendChild(foot);
+  scrollCue(sheet);
   wrap.appendChild(sheet);
   wrap.addEventListener("click", (e) => { if (e.target === wrap) onClose?.(); });
   root.appendChild(wrap);

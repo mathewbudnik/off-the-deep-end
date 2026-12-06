@@ -70,9 +70,32 @@ html.dl-large :is(.bf-sheet){overflow-y:auto}
 .cr-sec{margin-top:10px}
 .cr-row{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dotted #2A4A9A55;padding:2px 0}
 .cr-row span:last-child{text-align:right;color:#4A4360}
-@media (prefers-reduced-motion: reduce){.st-wrap,.st-sheet,.st-box.on{animation:none}}`;
+.st-cue{position:sticky;bottom:0;height:0;pointer-events:none;z-index:2}
+.st-cue span{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);display:none;align-items:center;gap:6px;padding:3px 8px;background:#1A1626;box-shadow:0 0 0 2px #07060F;color:#E8E2CC;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.12em;animation:st-bob 1.2s ease-in-out infinite alternate}
+.st-cue span::after{content:"";border:5px solid transparent;border-top-color:#E0A82E;border-bottom:0}
+.st-more .st-cue span{display:flex}
+@keyframes st-bob{to{bottom:1px}}
+@media (prefers-reduced-motion: reduce){.st-wrap,.st-sheet,.st-box.on,.st-cue span{animation:none}}`;
 let styled = false;
 export function ensureCss() { if (styled) return; styled = true; ensureLabType(); const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
+
+// Short phones (360x740) cut the sheet's foot off with no scrollbar shown: a MORE tag sits on the bottom edge until the end is in view.
+export const moreBelow = ({ scrollTop, clientHeight, scrollHeight }) => scrollTop + clientHeight < scrollHeight - 4;
+export function scrollCue(sheet) {
+  const cue = el("div", "st-cue");
+  cue.appendChild(el("span", null, "MORE"));
+  sheet.appendChild(cue);
+  let shown = false; // the window listener goes once the sheet has been shown and closed
+  const update = () => {
+    if (!sheet.isConnected) { if (shown) globalThis.removeEventListener?.("resize", update); return; }
+    shown = true;
+    sheet.classList.toggle("st-more", moreBelow(sheet));
+  };
+  sheet.addEventListener("scroll", update, { passive: true });
+  sheet.addEventListener("click", () => requestAnimationFrame(update)); // a toggle (large text) can change the height
+  globalThis.addEventListener?.("resize", update);
+  globalThis.requestAnimationFrame?.(update);
+}
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -123,6 +146,7 @@ export function showSettings(root, settings, { onChange, onClose, onCredits, onW
   if (onCredits) { const c = el("button", "st-link", "credits"); c.addEventListener("click", () => onCredits()); foot.append(c); }
   for (const [href, text] of [["privacy.html", "privacy"], ["terms.html", "terms"]]) { const l = el("a", "st-link", text); Object.assign(l, { href, target: "_blank", rel: "noopener" }); foot.append(l); }
   sheet.append(foot);
+  scrollCue(sheet);
   wrap.append(sheet);
   wrap.addEventListener("click", (e) => { if (e.target === wrap) onClose?.(); });
   root.appendChild(wrap);
