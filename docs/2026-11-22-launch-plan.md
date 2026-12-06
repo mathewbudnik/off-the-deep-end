@@ -110,11 +110,11 @@ Play each on the phone. Keep, tune or park it.
   - **The result screen's middle socket** sits blank and grey when there's no BOARD button (practice, or no board). It reads as a dead button.
   - **The wardrobe's eight suits** are recolours of the mint sheets. Their drawn-art plan waited on the 8-direction diver, which is gone, so the recolours can be the final art.
   - **What's new** ends at update 10 (22 Nov).
-- **Still to make:**
-  - **The link preview:** 1200×630 `og:image` plus `twitter:card` `summary_large_image`. It can be drawn now; the tag waits for the domain (an absolute URL).
-  - **Phone screenshots:** 3 to 5 at 1080×1920 from the real game (the dossier, a floor-5 surge, the reel, the boss strip, the autopsy).
-  - **The 15-second clip** from the game's clip maker (`src/clip.js`).
-  - **A maskable 512 icon** for Android (`"purpose": "maskable"` in `app.webmanifest`).
+- **Made (2026-12-06):**
+  - **The link preview:** `assets/ui/share/link-card-1200x630.png`, drawn in the page with the game's own sprites and fonts (the mint diver with the rifle, the Pyroclast). `index.html` points `og:image` at `daily-lab.pages.dev` with `summary_large_image`. Move the address to the domain when there is one.
+  - **Five phone screenshots** at 1170×2532 (iPhone, 390×844 at 3x) in `docs/store/`: the dossier, the dispenser, a floor-5 surge, the Dread Maw's charge (all from real play) and the board (the review page's fixture). They live outside `assets/`, so they don't ship to players.
+  - **A maskable icon:** `assets/ui/app-icon-maskable-512.png`, the porthole inside Android's safe circle, listed in `app.webmanifest`.
+- **Still to make:** the 15-second clip. The game's clip maker records it on a phone after a run ("save clip"), so it's Mathew's to take from a good run.
 
 ### L5. Strangers can play it (M runs it, C fixes)
 
