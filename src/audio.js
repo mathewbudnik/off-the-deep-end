@@ -2,6 +2,10 @@
 // Pure helpers for level, ramping and ducking are tested in Node.
 // DOM, HTMLAudioElement and AudioContext are touched only lazily in the browser on user gestures.
 
+import { createChain } from "./sound/chain.js";
+import { createRenderer } from "./sound/render.js";
+import { RECIPES } from "./sound/recipes.js";
+
 const STORAGE_KEY = "dailylab:muted";
 
 // Mix (Mathew, 2026-10-28: the theme ate every sound effect): music sits well under the effects, quieter still in a fight.
@@ -85,7 +89,7 @@ export function playReelLock(index = 0) {
 }
 
 export function playHit() { activeMusicInstance?.playHit(); }
-export function playKill() { activeMusicInstance?.playKill(); }
+export function playKill(type) { activeMusicInstance?.playKill(type); }
 export function playCrit() { activeMusicInstance?.playCrit(); }
 export function playHurt() { activeMusicInstance?.playHurt(); }
 // A blast or reaction: a low boom that briefly ducks the music under it.
@@ -204,6 +208,7 @@ export function createMusic(src = "audio/theme.m4a") {
 
   // Web Audio and the element are created lazily on the first gesture.
   let audioCtx = null, musicBus = null, sfxBus = null, audio = null, lastBlipAt = -Infinity, lastShotBlipAt = -Infinity, noiseBuf = null;
+  let chain = null, renderer = null, lastBoomAt = -Infinity; // the helmet's buses and voice renderer (src/sound/), built with the context
   let playing = false; // play() has resolved
   let listening = false;
   let applied = -1; // last gain/volume written, to skip redundant writes
@@ -253,6 +258,7 @@ export function createMusic(src = "audio/theme.m4a") {
           sfxBus = audioCtx.createGain();
           musicBus.connect(audioCtx.destination);
           sfxBus.connect(audioCtx.destination);
+          try { chain = createChain(audioCtx, sfxBus, musicBus); renderer = createRenderer(audioCtx, chain); } catch { chain = renderer = null; }
           resumeCtx();
           loadStings();
         }
@@ -266,7 +272,7 @@ export function createMusic(src = "audio/theme.m4a") {
         audio.src = track;
         if (audioCtx && musicBus) {
           try {
-            audioCtx.createMediaElementSource(audio).connect(musicBus);
+            audioCtx.createMediaElementSource(audio).connect(chain?.musicIn ?? musicBus);
           } catch {
             musicBus = null; // element plays directly; fall back to element volume
           }
@@ -398,11 +404,26 @@ export function createMusic(src = "audio/theme.m4a") {
     },
 
     // Combat blips (hit, kill pop, crit): one short oscillator each, sharing one 50 ms throttle so they never stack into noise.
-    playHit() { this.blip({ type: "square", from: 220, to: 140, peak: 0.05, duration: 0.05 }); },
-    playKill() { this.blip({ type: "triangle", from: 300, to: 90, peak: 0.08, duration: 0.11 }); },
-    playHurt() { this.blip({ type: "sine", from: 130, to: 45, peak: 0.16, duration: 0.18 }); }, // a low thump
-    playCrit() { this.blip({ type: "sine", from: 740, to: 1480, peak: 0.07, duration: 0.09 }); },
-    playBoom() { this.blip({ type: "sawtooth", from: 160, to: 38, peak: 0.12, duration: 0.22, force: true }); this.duck(0.5, 0.3); }, // force: never swallowed by the blip throttle
+    // A recipe (src/sound/recipes.js) through the helmet's buses. throttle: share the 50 ms combat-blip gate (hit, kill, crit).
+    // claim: take the gate without checking it (hurt), so the frame's hit stays quiet as before.
+    voice(name, opts = {}, { throttle = false, claim = throttle } = {}) {
+      if (!audioCtx || !renderer || muted || !unlocked() || !RECIPES[name]) return;
+      const now = audioCtx.currentTime;
+      if (throttle && !soundThrottle(lastBlipAt, now)) return;
+      if (claim) lastBlipAt = now;
+      try { renderer.play(RECIPES[name](opts, Math.random)); } catch {}
+    },
+    playHit() { this.voice("hit", {}, { throttle: true }); },
+    playKill(type) { this.voice("kill", { type }, { throttle: true }); },
+    playHurt() { this.voice("hurt", {}, { claim: true }); }, // never gated (and it claims the gate, so this frame's hit stays quiet)
+    playCrit() { this.voice("crit", {}, { throttle: true }); },
+    playBoom() { // the signature blast; chained blasts in one burst sound once
+      const now = audioCtx?.currentTime ?? 0;
+      if (audioCtx && !soundThrottle(lastBoomAt, now, 0.08)) return;
+      lastBoomAt = now;
+      this.voice("boom");
+      this.duck(0.5, 0.3);
+    },
     playStamp() { this.blip({ type: "square", from: 95, to: 42, peak: 0.14, duration: 0.11, force: true }); }, // a rubber stamp landing on paper
     playCryoOpen() {
       // 1. Heavy latch unlock thunk
@@ -492,7 +513,7 @@ export function createMusic(src = "audio/theme.m4a") {
           this.blip({ type: "square", from: 1300, to: 800, peak: 0.03, duration: 0.03, at: burst.reload - 0.12, force: true });
         }
       } else {
-        this.blip({ type: "triangle", from: 420, to: 220, peak: 0.05, duration: 0.05, force: true });
+        this.voice("shot.dart");
       }
     },
     // A reward sting (STINGS); false when it is not loaded yet, muted or locked.

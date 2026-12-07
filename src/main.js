@@ -948,7 +948,7 @@ function frame(dt) {
   if (w.events.words?.length) for (const wd of w.events.words) playWord(wd.tone);
   if (w.events.hurt.length) playHurt(); // first, so the shared blip throttle never silences it; read (like the freeze above) before fxEvents drains the hurt events
   if (w.events.damage.some((ev) => ev.crit)) playCrit(); // one combat sound per frame: crit over kill over hit
-  else if (w.events.kills.length) playKill();
+  else if (w.events.kills.length) playKill(w.events.kills[0].type); // each enemy type dies with its own voice
   else if (w.events.damage.some((ev) => ev.amount > 0 && !ev.tick)) playHit();
   if (!tutorial && !watch) for (const k of fightHints(w)) hints.push(k); // read before fxEvents drains the status events and before layerBreak is cleared
   callouts.poke(); // a callout held by a beat shows once it ends

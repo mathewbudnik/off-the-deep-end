@@ -63,7 +63,7 @@
 
 Envelope for all: 0 at `at`, linear to `peak` by `at + attack`, exponential to 0.0001 by `at + dur`. A voice with `peak <= 0` or `dur <= 0` is dropped. Blocks set `pri` 0 on texture voices (bubbles, fizz) and 1 otherwise; a recipe may raise its voices to 2 with a helper `must(voices)`.
 
-**Voice budgets:** each recipe stays within its budget, asserted in tests: `boom` ≤ 12 voices, `layerBreak`/`cue.entrance`/`cue.kill`/`death` ≤ 16, every shot and `hit`/`crit`/`kill`/`hurt` ≤ 5, everything else ≤ 8.
+**Voice budgets:** each recipe stays within its budget, asserted in tests: `boom` ≤ 14 voices, `layerBreak`/`cue.entrance`/`cue.kill`/`death` ≤ 16, every shot and `hit`/`crit`/`kill`/`hurt` ≤ 5, everything else ≤ 8.
 
 **Phone speakers:** small speakers play almost nothing below ~150 Hz, and Mathew tests through a phone link. Every block whose body is below 150 Hz (`thump`, `groan`, the heartbeat, boss presence) also emits a harmonic voice between 150 and 500 Hz carrying the same envelope, so the punch survives on a phone.
 
@@ -122,7 +122,7 @@ Routing: `suit → out`; `water → lowpass(muffleCutoff) → out`, plus `water 
 
 **Interfaces:**
 - Produces: `RECIPES: Record<string, (opts, rng) -> Voice[]>`; this task adds `boom {size=1}`, `shot.dart`, `hit`, `crit`, `kill {type}`, `hurt`. Task 5 adds the rest under the same contract.
-- Signature sound `boom`: `thump({size})` + `bubbles({count: 5, size: .7, spread: .45})` + `fizz({dur: .3})` + `ring({pitch: 140, at: .05})`, ≤ 12 voices; the audio layer keeps the music duck `0.5, 0.3` and adds a retrigger guard: at most one boom per 0.08 s.
+- Signature sound `boom`: `thump({size})` + `bubbles({count: 5, size: .7, spread: .45})` + `fizz({dur: .3})` + `ring({pitch: 140, at: .05})` and a low-passed boiling rush, ≤ 14 voices; the audio layer keeps the music duck `0.5, 0.3` and adds a retrigger guard: at most one boom per 0.08 s.
 - `kill {type}` per enemy type: swarmer = small dry pop + 3 tiny bubbles; spitter = wet gulp (low sine up-chirp) + bubbles; puffer = creak (short groan at 220) then a bubble rush; eel = falling buzz (sawtooth 900→200, water) + fizz; boss/elite/unknown = the generic kill. `type` comes from `w.events.kills[i].type` (already in the sim); `main.js` passes the first kill's type.
 - `hurt`: helmet impact (thump on the suit bus) + a short gasp (bandpass noise swell, suit); all voices `pri` 2.
 - In `audio.js`: in `initAudio` build `createChain(audioCtx, sfxBus, musicBus)` and `createRenderer`; connect the media element source to `chain.musicIn` instead of `musicBus`. Add `voice(name, opts)` on the instance: guard as `blip` does (ctx, muted, unlocked), pick `RECIPES[name]`, render with `Math.random`. `playBoom`, `playHit`, `playCrit`, `playKill(type)`, `playHurt` and the dart branch of `playShoot` call it; keep `soundThrottle` gating for hit/kill/crit (shared 50 ms) and the per-weapon shot gaps. Every other sound stays on `blip` for now.

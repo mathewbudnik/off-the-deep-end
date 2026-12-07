@@ -330,10 +330,10 @@ test("suspended contexts and unsuccessful gesture unlocks create no reel nodes o
       const music = createMusic();
       fire("click");
       await tick();
-      const ctx = ctxs[0], resumes = ctx.resumes;
+      const ctx = ctxs[0], resumes = ctx.resumes, gains = ctx.gains.length; // the buses (music, effects, the helmet's) are built
       music.playReelTick(1, true);
       audioModule.playReelTick();
-      assert.equal(ctx.gains.length, 2);
+      assert.equal(ctx.gains.length, gains, "no reel envelope");
       assert.equal(ctx.oscillators.length, 0);
       assert.equal(ctx.resumes, resumes);
     });
@@ -355,7 +355,7 @@ test("mute immediately silences active reel and buffer SFX and blocks new source
     const music = createMusic();
     fire("click");
     await tick();
-    const ctx = ctxs[0], bus = ctx.gains[1], buffer = {};
+    const ctx = ctxs[0], bus = ctx.gains[1], buffer = {}, gains = ctx.gains.length;
     audioModule.playReelTick();
     playSfx(buffer);
     assert.equal(ctx.buffers[0].buffer, buffer);
@@ -374,7 +374,7 @@ test("mute immediately silences active reel and buffer SFX and blocks new source
     playSfx(buffer);
     music.playSfx(buffer);
     assert.equal(ctx.oscillators.length, 1);
-    assert.equal(ctx.gains.length, 3);
+    assert.equal(ctx.gains.length, gains + 1, "only the first reel envelope");
     assert.equal(ctx.buffers.length, 1);
     music.update(0.3);
     assert.equal(bus.gain.values.at(-1), 0);
@@ -640,4 +640,28 @@ test("the Bloodrush cut rises a step per chain link and stops climbing at the lo
   assert.equal(rushCutPitch(RUSH_PITCH_TOP + 4), rushCutPitch(RUSH_PITCH_TOP));
   assert.equal(rushCutPitch(undefined), rushCutPitch(0));
   assert.doesNotThrow(() => audioModule.playRushCut(3)); // no context in Node: a no-op
+});
+
+test("the helmet recipes stay silent when muted, before a gesture and while suspended; the effects slider silences every bus", async () => {
+  const play = () => { audioModule.playBoom(); audioModule.playHurt(); audioModule.playHit(); audioModule.playCrit(); audioModule.playKill("eel"); audioModule.playShoot("dart"); };
+  const sources = (ctx) => ctx.oscillators.length + ctx.buffers.length;
+  await withBrowser({ ctxState: "running" }, async ({ ctxs }) => { createMusic(); play(); assert.equal(ctxs.length, 0, "no context before a gesture"); });
+  await withBrowser({}, async ({ ctxs, fire }) => { createMusic(); fire("click"); await tick(); play(); assert.equal(sources(ctxs[0]), 0, "suspended"); });
+  await withBrowser({ ctxState: "running", storage: { getItem: () => "true" } }, async ({ ctxs, fire }) => {
+    createMusic(); fire("click"); await tick(); play(); assert.equal(sources(ctxs[0]), 0, "persisted mute");
+  });
+  await withBrowser({ ctxState: "running" }, async ({ ctxs, fire }) => {
+    const music = createMusic(); fire("click"); await tick();
+    const ctx = ctxs[0];
+    play();
+    assert.ok(sources(ctx) > 0, "plays when unmuted");
+    const before = sources(ctx);
+    music.toggleMute(); ctx.currentTime = 1; play();
+    assert.equal(sources(ctx), before, "live mute");
+    music.toggleMute();
+    music.setMix({ sfx: 0 });
+    assert.equal(ctx.gains[1].gain.values.at(-1), 0, "every bus feeds the effects gain, now silent");
+    const reaches = (node, target, seen = new Set()) => node === target || (!!node?.connections && !seen.has(node) && (seen.add(node), node.connections.some((n) => reaches(n, target, seen))));
+    for (const o of ctx.oscillators) assert.ok(reaches(o, ctx.gains[1]), "every voice goes through the effects gain");
+  });
 });

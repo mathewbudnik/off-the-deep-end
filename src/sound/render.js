@@ -54,7 +54,7 @@ export function createRenderer(ctx, buses) {
       src.type = v.wave ?? "sine";
       src.frequency.setValueAtTime(v.from, t0);
       if (v.to && v.to !== v.from) src.frequency.exponentialRampToValueAtTime(v.to, t1);
-      if (v.detune) src.detune.value = v.detune;
+      try { if (v.detune) src.detune.value = v.detune; } catch {} // an older engine without detune just plays it in tune
       src.connect(env);
       src.start(t0);
     }
