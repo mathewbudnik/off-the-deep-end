@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Lab sound test</title>
+<style>
+  body { background: #0b1418; color: #cfe8e0; font: 15px/1.4 system-ui, sans-serif; margin: 16px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p { margin: 0 0 12px; color: #8fb3a8; }
+  #sounds { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  button { background: #16302f; color: #dff7ee; border: 1px solid #2f6b5f; border-radius: 6px; padding: 12px 14px; font-size: 15px; }
+  button:active { background: #24504a; }
+  label { display: inline-flex; align-items: center; gap: 6px; margin: 0 14px 8px 0; }
+  table { border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+  td, th { border: 1px solid #23423d; padding: 3px 8px; text-align: right; }
+  td:first-child, th:first-child { text-align: left; }
+</style>
+</head>
+<body>
+<h1>Daily Lab: heard through your helmet</h1>
+<p>Tap a sound to hear it. Headphones or your phone speaker both work. Nothing plays until you tap.</p>
+<div>
+  <label>volume <input id="vol" type="range" min="0" max="1" step="0.05" value="0.8"></label>
+  <label>water muffle <input id="muffle" type="range" min="0" max="1" step="0.05" value="0"> <span id="muffleVal">0</span></label>
+  <label>blast size <input id="size" type="range" min="0" max="1" step="0.1" value="1"></label>
+  <label>enemy <select id="type"></select></label>
+  <label><input id="rapid" type="checkbox"> repeat 14 per second</label>
+  <button id="stop">stop</button>
+  voices sounding: <span id="voices">0</span>
+</div>
+<div id="sounds"></div>
+<button id="measure">measure all (silent)</button>
+<table id="table"></table>
+<script type="module" src="src/sound/test-page.js"></script>
+</body>
+</html>

@@ -25,7 +25,7 @@ export function thump(opts = {}, rng = Math.random) {
   const f = 90 - 50 * size, dur = 0.12 + 0.35 * size, h = audible(f);
   return finish([
     { kind: "osc", wave: "sine", from: f * 1.6, to: f, dur, peak: 0.5, attack: 0.004, bus },
-    { kind: "osc", wave: "triangle", from: h * 1.3, to: h * (0.9 + 0.1 * rng()), dur: dur * 0.55, peak: 0.22, attack: 0.003, bus },
+    { kind: "osc", wave: "triangle", from: h * 1.3, to: h * (0.9 + 0.1 * rng()), dur: dur * 0.6, peak: 0.32, attack: 0.003, bus },
     { kind: "noise", filter: "lowpass", freq: 400 - 250 * size, q: 0.7, dur: 0.06 + 0.1 * size, peak: 0.3, attack: 0.002, bus },
   ], opts, "thump");
 }

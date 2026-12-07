@@ -14,8 +14,8 @@ const KILLS = {
     bubbles({ count: 3, size: 0.45, spread: 0.15, gain: 0.6 }, rng)],
   puffer: (rng) => [click({ bright: 0.3, gain: 0.25 }, rng), [tone({ wave: "sawtooth", from: 220, to: 260, dur: 0.08, peak: 0.04 })],
     bubbles({ count: 3, size: 0.6, spread: 0.25, gain: 0.7 }, rng)],
-  eel: (rng) => [click({ bright: 0.8, gain: 0.3 }, rng), [tone({ wave: "sawtooth", from: 900, to: 200, dur: 0.12, peak: 0.04 })],
-    fizz({ dur: 0.15, gain: 0.8 }, rng)],
+  eel: (rng) => [click({ bright: 0.8, gain: 0.4 }, rng), [tone({ wave: "sawtooth", from: 900, to: 200, dur: 0.14, peak: 0.09 })],
+    fizz({ dur: 0.15, gain: 1.2 }, rng)],
 };
 const genericKill = (rng) => [click({ bright: 0.5, gain: 0.3 }, rng), thump({ size: 0.25, gain: 0.18 }, rng),
   bubbles({ count: 1, size: 0.4, gain: 0.5 }, rng)];
@@ -23,7 +23,7 @@ const genericKill = (rng) => [click({ bright: 0.5, gain: 0.3 }, rng), thump({ si
 export const RECIPES = {
   // The signature sound: a chest-deep pressure thump, the water boiling, cavitation crackle, then the hull rings.
   boom: ({ size = 1 } = {}, rng) => [
-    thump({ size, gain: 0.32 }, rng),
+    thump({ size, gain: 0.34 }, rng),
     [{ kind: "noise", filter: "lowpass", freq: 900, to: 220, q: 0.8, at: 0.02, dur: 0.55 + 0.25 * size, peak: 0.1, attack: 0.05, bus: "water", tag: "rush", pri: 1 }],
     bubbles({ count: 4, size: 0.7, spread: 0.45, at: 0.04, gain: 0.6 }, rng),
     fizz({ dur: 0.3, at: 0.02, gain: 0.6 }, rng),
@@ -37,7 +37,7 @@ export const RECIPES = {
     bubbles({ count: 2, size: 0.2, spread: 0.06, at: 0.01, gain: 0.25 }, rng),
   ].flat(),
 
-  hit: (_, rng) => [click({ bright: 0.4, gain: 0.3 }, rng), thump({ size: 0.1, gain: 0.12 }, rng)].flat(),
+  hit: (_, rng) => [click({ bright: 0.4, gain: 0.4 }, rng), thump({ size: 0.1, gain: 0.17 }, rng)].flat(),
 
   crit: (_, rng) => [click({ bright: 1, gain: 0.4 }, rng), bubbles({ count: 4, size: 0.25, spread: 0.08, gain: 0.7 }, rng)].flat(),
 
