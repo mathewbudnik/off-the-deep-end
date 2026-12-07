@@ -129,7 +129,7 @@ effects), chosen by ear. Loaded after the first screen so start-up stays fast.
 | **Cryo open / close** (archive) | blips + hiss | already close to the direction; add the water and lab layers |
 | **Death** (sequence) | boom + hurt + stamp | the suit cracks, a bubble rush, the world filters down to nothing over about a second, then the dry stamp |
 | **Dispensary** (`dispense-audio.js`) | own chain | already its own world; move it onto the shared buses and blocks so it matches |
-| **Unused stings** (`audio/sting-*.m4a`) | never played | decide by ear: use them if they fit the machinery rule, else drop them |
+| **Unused stings** (`audio/sting-*.m4a`) | never played | stay unplayed: Mathew rejected them as cheesy jingles on 2026-11-09 (pinned by a test) |
 
 ## 7. Goals, non-goals, anti-goals
 
