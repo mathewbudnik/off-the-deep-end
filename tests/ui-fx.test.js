@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { countUp, countValue, installPress, shutter, shuttered, SHUTTER_MS } from "../src/ui/fx.js";
-import { UI_SOUNDS } from "../src/audio.js";
+import { RECIPES } from "../src/sound/recipes.js";
 
 test("the shutter runs only between lab screens", () => {
   assert.equal(shuttered("home", "stats"), true);
@@ -64,9 +64,10 @@ test("installPress presses any button under the root and calls onPress", () => {
 });
 
 test("every UI sound is a short phrase on the effects bus", () => {
-  for (const [name, phrase] of Object.entries(UI_SOUNDS)) {
+  for (const name of ["press", "open", "close", "page", "tick", "clunk", "stamp"]) {
+    const phrase = RECIPES[`ui.${name}`]({}, Math.random);
     assert.ok(phrase.length >= 1, name);
-    for (const v of phrase) assert.ok(v.duration <= 0.15 && v.peak <= 0.15, name);
+    for (const v of phrase) assert.ok(v.dur <= 0.15 && v.peak <= 0.15 && v.bus === "suit", name);
   }
 });
 

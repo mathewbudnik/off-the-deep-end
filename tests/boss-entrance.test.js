@@ -6,7 +6,8 @@ import { rngFor } from "../src/rng.js";
 import { createWorld, startTier, update, ENTRANCE_SECONDS, SHOCK_RADIUS } from "../src/world.js";
 import { FINAL_TIER, BOSS_AT } from "../src/waves.js";
 import { bossWarning, entranceCam } from "../src/render/draw.js";
-import { soundCues, CUE_PHRASES, DRUM_SECONDS } from "../src/audio.js";
+import { soundCues, DRUM_SECONDS } from "../src/audio.js";
+import { RECIPES } from "../src/sound/recipes.js";
 import { skipCue } from "./skip-cue.js";
 
 const DT = 1 / 60, idle = { mx: 0, my: 0, dash: false };
@@ -69,7 +70,7 @@ test("the entrance pans the camera to the boss and back, leaving the follow came
 });
 
 test("a boss up has its drum, every DRUM_SECONDS of the fight and never during a cue", () => {
-  for (const k of ["warning", "entrance", "drum"]) assert.ok(CUE_PHRASES[k]?.length, k);
+  for (const k of ["warning", "entrance", "drum"]) assert.equal(typeof RECIPES[`cue.${k}`], "function", k);
   const memo = {}, boss = { type: "boss", hp: 100 };
   const fight = { state: "fight", cue: null, bossSpawned: true, enemies: [boss], player: { hp: 3, level: 1 } };
   assert.deepEqual(soundCues(memo, fight, 0), ["drum"]);

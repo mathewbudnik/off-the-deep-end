@@ -66,7 +66,7 @@ export function musicTrack(gameState, world) {
 
 // Reward stings: a cue with a loaded sting plays it on the effects bus and ducks the music under it; until it loads (or if it
 // fails) the cue falls back to its synth phrase. Empty since 2026-11-09: Mathew found the "Victory Jingle" cuts (audio/sting-*.m4a,
-// tools/cut_stings.py) cheesy, so clear, pick and level play the dry lab phrases in CUE_PHRASES instead.
+// tools/cut_stings.py) cheesy, so clear, pick and level play the dry lab recipes (cue.clear, cue.pick, cue.level) instead.
 export const STINGS = {};
 export const STING_GAIN = 0.12; // x SFX_GAIN: a full-scale clip, so well under the blips' peaks
 
@@ -95,18 +95,8 @@ export function playHurt() { activeMusicInstance?.playHurt(); }
 // A blast or reaction: a low boom that briefly ducks the music under it.
 export function playBoom() { activeMusicInstance?.playBoom(); }
 export function playStamp() { activeMusicInstance?.playStamp?.(); }
-// UI sounds (polish P4): synthesised like the hits, on the effects bus, so the effects volume and mute cover them.
-//   press: a button going down; open / close: a sheet or screen; page: a tab or page; tick: a count rolling; clunk: the shutter.
-export const UI_SOUNDS = {
-  press: [{ type: "square", from: 1400, to: 900, peak: 0.035, duration: 0.025 }],
-  open: [{ type: "triangle", from: 300, to: 620, peak: 0.07, duration: 0.09 }],
-  close: [{ type: "triangle", from: 560, to: 260, peak: 0.06, duration: 0.08 }],
-  page: [{ type: "sawtooth", from: 2200, to: 1200, peak: 0.02, duration: 0.04 }, { type: "sawtooth", from: 1800, to: 1000, peak: 0.015, duration: 0.03, at: 0.03 }],
-  tick: [{ type: "square", from: 1900, to: 1900, peak: 0.025, duration: 0.018 }],
-  clunk: [{ type: "square", from: 120, to: 48, peak: 0.12, duration: 0.12 }, { type: "triangle", from: 900, to: 400, peak: 0.03, duration: 0.05, at: 0.2 }],
-  stamp: [{ type: "square", from: 95, to: 42, peak: 0.14, duration: 0.11 }],
-};
-// The Archive's cryo tubes have their own longer sounds (playCryoOpen / playCryoClose below), outside the short UI_SOUNDS set.
+// UI sounds (polish P4): the suit computer (src/sound/recipes.js, ui.<name>: press, open, close, page, tick, clunk, stamp),
+// on the effects bus, so the effects volume and mute cover them.
 export function playUi(name) { activeMusicInstance?.playUi?.(name); }
 export function playCryoOpen() { activeMusicInstance?.playCryoOpen?.(); }
 export function playCryoClose() { activeMusicInstance?.playCryoClose?.(); }
@@ -157,29 +147,9 @@ export function soundCues(memo, world, t) {
   return out;
 }
 export function playCue(name) { activeMusicInstance?.playCue?.(name); }
-// at: seconds after the cue starts. Reward cues are the lab's machinery, never a jingle (Mathew 2026-11-09: the cheerful ones were
-// cheesy): clear: a hatch unlocking, a heavy clunk and a pressure release falling away; pick: a canister seating, a click and a
-// low thunk; level: two short low relay ticks. tell: a rising alarm swell;
-// beat: a soft double thump, the second quieter. kill (2.5 s, in step with draw.js killBeat): the impact, the burst as the body goes
-// (about 1.1 s in), then silence and the stamp's thud (about 1.75 s in); the music ducks out under all of it.
-// warning (2 s, in step with draw.js drawBossWarning): a low drone under a klaxon that sounds twice, the music dropping away under it.
-// entrance: the boss's impact and the shockwave's rush. drum: a low tom twice a second, the second quieter (silent under a boss track).
-export const CUE_PHRASES = {
-  clear: [{ type: "square", from: 110, to: 55, peak: 0.12, duration: 0.14 }, { type: "sawtooth", from: 1200, to: 180, peak: 0.035, duration: 0.55, at: 0.1 },
-    { type: "sine", from: 82, to: 82, peak: 0.06, duration: 0.5, at: 0.12 }],
-  pick: [{ type: "square", from: 1800, to: 1400, peak: 0.03, duration: 0.025 }, { type: "triangle", from: 150, to: 70, peak: 0.1, duration: 0.12, at: 0.03 }],
-  tell: [{ type: "sawtooth", from: 220, to: 440, peak: 0.06, duration: 0.28 }],
-  level: [{ type: "square", from: 330, to: 300, peak: 0.03, duration: 0.04 }, { type: "square", from: 330, to: 300, peak: 0.025, duration: 0.04, at: 0.09 }],
-  beat: [{ type: "sine", from: 70, to: 50, peak: 0.12, duration: 0.1 }, { type: "sine", from: 66, to: 48, peak: 0.08, duration: 0.1, at: 0.16 }],
-  kill: [{ type: "sawtooth", from: 150, to: 40, peak: 0.2, duration: 0.5 }, { type: "sine", from: 1400, to: 700, peak: 0.05, duration: 0.6 },
-    { type: "sawtooth", from: 320, to: 30, peak: 0.24, duration: 0.7, at: 1.12 }, { type: "triangle", from: 880, to: 1760, peak: 0.06, duration: 0.4, at: 1.12 },
-    { type: "square", from: 90, to: 55, peak: 0.14, duration: 0.12, at: 1.75 }],
-  warning: [{ type: "sine", from: 55, to: 50, peak: 0.1, duration: 2 }, { type: "sawtooth", from: 392, to: 330, peak: 0.06, duration: 0.45 },
-    { type: "sawtooth", from: 392, to: 330, peak: 0.06, duration: 0.45, at: 1 }],
-  entrance: [{ type: "sawtooth", from: 130, to: 32, peak: 0.24, duration: 0.6 }, { type: "square", from: 80, to: 45, peak: 0.12, duration: 0.15 },
-    { type: "sine", from: 600, to: 90, peak: 0.05, duration: 0.45, at: 0.05 }],
-  drum: [{ type: "triangle", from: 140, to: 70, peak: 0.05, duration: 0.1 }, { type: "triangle", from: 140, to: 70, peak: 0.03, duration: 0.1, at: 0.5 }],
-};
+// Cue sounds are recipes (src/sound/recipes.js, cue.<name>). Reward cues are the lab's machinery, never a jingle (Mathew 2026-11-09).
+// warning (2 s) sounds its klaxon at 0 and 1 s, in step with draw.js drawBossWarning; kill (2.5 s) bursts about 1.1 s in and stamps
+// about 1.75 s in, in step with draw.js killBeat; the music ducks out under both.
 
 // True when a sound may play: at least `gap` seconds since the last one (all times in seconds).
 export function soundThrottle(last, now, gap = 0.05) {
@@ -207,7 +177,7 @@ export function createMusic(src = "audio/theme.m4a") {
   let track = src, pendingTrack = null; // setTrack fades the music out, swaps the source at silence, and fades back in
 
   // Web Audio and the element are created lazily on the first gesture.
-  let audioCtx = null, musicBus = null, sfxBus = null, audio = null, lastBlipAt = -Infinity, lastShotBlipAt = -Infinity, noiseBuf = null;
+  let audioCtx = null, musicBus = null, sfxBus = null, audio = null, lastBlipAt = -Infinity, lastShotBlipAt = -Infinity;
   let chain = null, renderer = null, lastBoomAt = -Infinity; // the helmet's buses and voice renderer (src/sound/), built with the context
   let playing = false; // play() has resolved
   let listening = false;
@@ -381,29 +351,8 @@ export function createMusic(src = "audio/theme.m4a") {
       } catch {}
     },
 
-    playReelTick(progress = 0, locked = false) {
-      if (!audioCtx || !sfxBus || muted || !unlocked()) return;
-      const p = Math.max(0, Math.min(1, progress));
-      const now = audioCtx.currentTime;
-      const duration = locked ? 0.09 : 0.035;
-      const oscillator = audioCtx.createOscillator();
-      const envelope = audioCtx.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(locked ? 1320 : 330 + 550 * p, now);
-      envelope.gain.setValueAtTime(0, now);
-      envelope.gain.linearRampToValueAtTime(locked ? 0.05 : 0.04, now + 0.003);
-      envelope.gain.linearRampToValueAtTime(0, now + duration);
-      oscillator.connect(envelope);
-      envelope.connect(sfxBus);
-      oscillator.onended = () => {
-        oscillator.disconnect();
-        envelope.disconnect();
-      };
-      oscillator.start(now);
-      oscillator.stop(now + duration);
-    },
+    playReelTick(progress = 0, locked = false) { this.voice("reelTick", { progress, locked }); },
 
-    // Combat blips (hit, kill pop, crit): one short oscillator each, sharing one 50 ms throttle so they never stack into noise.
     // A recipe (src/sound/recipes.js) through the helmet's buses. throttle: share the 50 ms combat-blip gate (hit, kill, crit).
     // claim: take the gate without checking it (hurt), so the frame's hit stays quiet as before.
     voice(name, opts = {}, { throttle = false, claim = throttle } = {}) {
@@ -424,97 +373,32 @@ export function createMusic(src = "audio/theme.m4a") {
       this.voice("boom");
       this.duck(0.5, 0.3);
     },
-    playStamp() { this.blip({ type: "square", from: 95, to: 42, peak: 0.14, duration: 0.11, force: true }); }, // a rubber stamp landing on paper
-    playCryoOpen() {
-      // 1. Heavy latch unlock thunk
-      this.blip({ type: "square", from: 140, to: 45, peak: 0.14, duration: 0.12, force: true });
-      this.noiseHit({ freq: 800, q: 2, peak: 0.08, duration: 0.06 });
-      // 2. High-pressure cryogenic steam decompression hiss
-      this.noiseHit({ freq: 3600, q: 0.8, peak: 0.09, duration: 0.28, at: 0.03 });
-      // 3. Hydraulic servo sleeve lift whining upward
-      this.blip({ type: "triangle", from: 480, to: 980, peak: 0.07, duration: 0.24, at: 0.06, force: true });
-      // 4. Harmonic stasis telemetry confirmation chime
-      this.blip({ type: "sine", from: 1320, to: 1320, peak: 0.05, duration: 0.12, at: 0.24, force: true });
-    },
-    playCryoClose() {
-      // 1. Descending servo sleeve lowering
-      this.blip({ type: "triangle", from: 920, to: 400, peak: 0.06, duration: 0.20, force: true });
-      // 2. Air displacement rush
-      this.noiseHit({ freq: 2400, q: 1.2, peak: 0.06, duration: 0.16, at: 0.08 });
-      // 3. Heavy hermetic clamp lock
-      this.blip({ type: "square", from: 160, to: 38, peak: 0.16, duration: 0.15, at: 0.16, force: true });
-      this.noiseHit({ freq: 600, q: 3, peak: 0.10, duration: 0.08, at: 0.16 });
-    },
-    playUi(name) { for (const v of UI_SOUNDS[name] ?? []) this.blip({ ...v, force: true }); },
-    playDash() { this.blip({ type: "sine", from: 280, to: 120, peak: 0.14, duration: 0.16, force: true }); }, // water surge whoosh
-    playRushCut(link) { const f = rushCutPitch(link); this.blip({ type: "sawtooth", from: f, to: f * 0.6, peak: 0.09, duration: 0.08, force: true }); }, // a short bright slice
-    playPodWarn() { this.blip({ type: "sawtooth", from: 62, to: 44, peak: 0.1, duration: 0.5, force: true }); }, // the wall groaning under the pod
-    playPodLand() { this.blip({ type: "sine", from: 110, to: 36, peak: 0.18, duration: 0.24, force: true }); }, // a heavy hull thump on the deck
-    playGrateThud() { this.blip({ type: "square", from: 70, to: 38, peak: 0.1, duration: 0.22, force: true }); }, // something heavy hitting a floor grate from below (C-04)
-    playGrateBurst() { this.blip({ type: "sawtooth", from: 230, to: 60, peak: 0.12, duration: 0.18, force: true }); }, // the cover tearing off
-    playChainUp(stage) { const f = chainUpPitch(stage); this.blip({ type: "triangle", from: f, to: f * 1.5, peak: 0.12, duration: 0.14, force: true }); }, // a bright rising ping
-    playChainBreak() { this.blip({ type: "square", from: 520, to: 90, peak: 0.12, duration: 0.2, force: true }); }, // glass cracking
-    playLayerBreak() { this.blip({ type: "sawtooth", from: 180, to: 42, peak: 0.22, duration: 0.35, force: true }); this.duck(0.7, 0.45); }, // boss layer shatter crunch
-    playPropBreak(type = "crate") {
-      if (type === "plate") {
-        this.blip({ type: "sawtooth", from: 280, to: 48, peak: 0.16, duration: 0.22, force: true });
-      } else if (type === "crystal") {
-        this.blip({ type: "triangle", from: 960, to: 340, peak: 0.12, duration: 0.2, force: true });
-      } else if (type === "sac") {
-        this.blip({ type: "triangle", from: 220, to: 70, peak: 0.14, duration: 0.16, force: true });
-      } else if (type === "box") {
-        this.blip({ type: "square", from: 180, to: 55, peak: 0.12, duration: 0.16, force: true });
-      } else {
-        this.blip({ type: "sawtooth", from: 240, to: 65, peak: 0.11, duration: 0.14, force: true });
-      }
-    },
-    playWord(tone = "strong") {
-      if (tone === "strong") {
-        this.blip({ type: "triangle", from: 660, to: 660, peak: 0.08, duration: 0.09, force: true });
-        this.blip({ type: "sine", from: 990, to: 990, peak: 0.09, duration: 0.16, at: 0.06, force: true });
-      } else {
-        this.blip({ type: "square", from: 160, to: 95, peak: 0.09, duration: 0.09, force: true });
-      }
-    },
+    playStamp() { this.voice("stamp"); }, // a rubber stamp landing on paper: the one dry sound outside the water
+    playCryoOpen() { this.voice("cryoOpen"); },
+    playCryoClose() { this.voice("cryoClose"); },
+    playUi(name) { this.voice(`ui.${name}`); },
+    playDash() { this.voice("dash"); }, // the water pushed aside
+    playRushCut(link) { this.voice("rushCut", { link }); },
+    playPodWarn() { this.voice("podWarn"); }, // the wall groaning under the pod
+    playPodLand() { this.voice("podLand"); }, // a heavy hull impact on the deck
+    playGrateThud() { this.voice("grateThud"); }, // something heavy knocking on a floor grate from below (C-04)
+    playGrateBurst() { this.voice("grateBurst"); }, // the cover tearing off
+    playChainUp(stage) { this.voice("chainUp", { stage }); },
+    playChainBreak() { this.voice("chainBreak"); },
+    playLayerBreak() { this.voice("layerBreak"); this.duck(0.7, 0.45); }, // boss layer shatter
+    playPropBreak(type = "crate") { this.voice("prop", { type }); },
+    playWord(tone = "strong") { this.voice("word", { tone }); },
     // bolt: the sniper's bolt-cycle window ({at, dur} seconds after the shot, shots.js boltWindow) for its two clacks.
-    // burst: the burst pistol's { n: rounds fired so far this burst, reload: seconds until the next burst, set on its last round }.
+    // burst: the burst pistol's { n: rounds fired so far this burst, reload: seconds until the next burst, set on its last round };
+    // the shot throttle (PISTOL_SOUND_GAP) caps its rounds near 14 a second however much fire rate is stacked.
     playShoot(weapon = "dart", bolt = null, burst = null) {
-      if (!audioCtx || !sfxBus || muted || !unlocked()) return;
+      if (!audioCtx || !renderer || muted || !unlocked()) return;
       const now = audioCtx.currentTime;
       const minGap = weapon.includes("pistol") ? PISTOL_SOUND_GAP : weapon.includes("rifle") ? 0.05 : 0.08;
       if (!soundThrottle(lastShotBlipAt, now, minGap)) return;
       lastShotBlipAt = now;
-      if (weapon.includes("sniper")) { // a hard crack over a low boom, then the bolt: lift-and-pull, push-and-lock
-        this.blip({ type: "sawtooth", from: 1100, to: 90, peak: 0.12, duration: 0.16, force: true });
-        this.blip({ type: "square", from: 85, to: 38, peak: 0.10, duration: 0.24, force: true });
-        if (bolt) {
-          this.blip({ type: "square", from: 1500, to: 900, peak: 0.05, duration: 0.03, at: bolt.at, force: true });
-          this.blip({ type: "square", from: 1200, to: 700, peak: 0.06, duration: 0.035, at: bolt.at + bolt.dur * 0.75, force: true });
-        }
-      } else if (weapon.includes("shotgun")) {
-        this.blip({ type: "sawtooth", from: 140, to: 42, peak: 0.10, duration: 0.13, force: true });
-      } else if (weapon.includes("rifle")) {
-        this.blip({ type: "sawtooth", from: 540, to: 280, peak: 0.05, duration: 0.06, force: true });
-      } else if (weapon.includes("pistol")) {
-        // Burst (Mathew 2026-11-12): the first round of a burst lands with a crack and a thump; the rest are a lighter, quieter tick at
-        // about the rifle's level, and the shot throttle (PISTOL_SOUND_GAP) caps them near 14 a second however much fire rate is stacked.
-        // A first pass gave every round the full crack and thump: too loud next to the other guns (a tester muted the sound).
-        const first = (burst?.n ?? 1) <= 1, wob = 1 + 0.05 * Math.sin((burst?.n ?? 0) * 2.4);
-        if (first) {
-          this.noiseHit({ freq: 2400, q: 0.9, peak: 0.06, duration: 0.05 });
-          this.blip({ type: "square", from: 170, to: 55, peak: 0.06, duration: 0.07, force: true });
-        } else {
-          this.noiseHit({ freq: 2800 * wob, q: 1.2, peak: 0.03, duration: 0.03 });
-          this.blip({ type: "square", from: 480 * wob, to: 220, peak: 0.03, duration: 0.03, force: true });
-        }
-        if (burst?.reload > 0.5) { // empty: a soft clack as the cell drops, a click as the next one locks just before the next burst
-          this.noiseHit({ freq: 1500, q: 5, peak: 0.035, duration: 0.03, at: 0.12 });
-          this.noiseHit({ freq: 2200, q: 4, peak: 0.04, duration: 0.03, at: burst.reload - 0.12 });
-          this.blip({ type: "square", from: 1300, to: 800, peak: 0.03, duration: 0.03, at: burst.reload - 0.12, force: true });
-        }
-      } else {
-        this.voice("shot.dart");
-      }
+      const kind = ["sniper", "shotgun", "rifle", "pistol"].find((k) => weapon.includes(k)) ?? "dart";
+      this.voice(`shot.${kind}`, { bolt, burst });
     },
     // A reward sting (STINGS); false when it is not loaded yet, muted or locked.
     playSting(name) {
@@ -535,82 +419,12 @@ export function createMusic(src = "audio/theme.m4a") {
     playCue(name) {
       if (name === "drum" && BOSS_TRACK_SET.has(track)) return; // the boss track is the boss's music now; the drum stood in for it (SND-3)
       if (STINGS[name] && this.playSting(name)) return;
-      const phrase = CUE_PHRASES[name];
-      if (phrase) for (const v of phrase) this.blip({ ...v, force: true });
+      this.voice(`cue.${name}`);
       if (name === "kill") this.duck(0.95, 2.5); // silence under the kill beat, the music back by the choice
       if (name === "warning") this.duck(0.9, 3.5); // the music drops out for the warning and creeps back after the entrance
     },
-    // A burst of band-passed white noise: the crack and clack that oscillators can't make. v: { freq, q, peak, duration, at? }.
-    noiseHit(v) {
-      if (!audioCtx || !sfxBus || muted || !unlocked()) return;
-      if (!noiseBuf) {
-        noiseBuf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * 0.25), audioCtx.sampleRate);
-        const d = noiseBuf.getChannelData(0);
-        for (let i = 0, x = 1; i < d.length; i++) { x = (x * 16807) % 2147483647; d[i] = x / 1073741823.5 - 1; }
-      }
-      const now = audioCtx.currentTime + (v.at ?? 0);
-      const src = audioCtx.createBufferSource(), filter = audioCtx.createBiquadFilter(), envelope = audioCtx.createGain();
-      src.buffer = noiseBuf;
-      filter.type = "bandpass"; filter.frequency.setValueAtTime(v.freq, now); filter.Q.setValueAtTime(v.q ?? 1, now);
-      envelope.gain.setValueAtTime(0, now);
-      envelope.gain.linearRampToValueAtTime(v.peak, now + 0.002);
-      envelope.gain.exponentialRampToValueAtTime(0.0001, now + v.duration);
-      src.connect(filter); filter.connect(envelope); envelope.connect(sfxBus);
-      src.onended = () => { src.disconnect(); filter.disconnect(); envelope.disconnect(); };
-      src.start(now, 0.25 * ((v.freq * 7) % 1)); // a different stretch of the buffer each time
-      src.stop(now + v.duration);
-    },
-    blip(v) {
-      if (!audioCtx || !sfxBus || muted || !unlocked()) return;
-      const start = audioCtx.currentTime, now = start + (v.at ?? 0); // a phrase note starts later; the throttle runs on real time
-      if (!v.force && !soundThrottle(lastBlipAt, start)) return;
-      lastBlipAt = start;
-      const oscillator = audioCtx.createOscillator();
-      const envelope = audioCtx.createGain();
-      oscillator.type = v.type;
-      oscillator.frequency.setValueAtTime(v.from, now);
-      oscillator.frequency.exponentialRampToValueAtTime(v.to, now + v.duration);
-      envelope.gain.setValueAtTime(0, now);
-      envelope.gain.linearRampToValueAtTime(v.peak, now + 0.003);
-      envelope.gain.linearRampToValueAtTime(0, now + v.duration);
-      oscillator.connect(envelope);
-      envelope.connect(sfxBus);
-      oscillator.onended = () => {
-        oscillator.disconnect();
-        envelope.disconnect();
-      };
-      oscillator.start(now);
-      oscillator.stop(now + v.duration);
-    },
-
-    // Draft card lock: a falling low thud under a chime that climbs a fourth per card (index 0, 1, 2 left to right).
-    playReelLock(index = 0) {
-      if (!audioCtx || !sfxBus || muted || !unlocked()) return;
-      const now = audioCtx.currentTime;
-      const step = Math.max(0, index | 0);
-      const voices = [
-        { type: "triangle", from: 150, to: 55, peak: 0.12, duration: 0.16 },
-        { type: "sine", from: 880 * Math.pow(2, (5 * step) / 12), peak: 0.05, duration: 0.22 },
-      ];
-      for (const v of voices) {
-        const oscillator = audioCtx.createOscillator();
-        const envelope = audioCtx.createGain();
-        oscillator.type = v.type;
-        oscillator.frequency.setValueAtTime(v.from, now);
-        if (v.to) oscillator.frequency.exponentialRampToValueAtTime(v.to, now + v.duration);
-        envelope.gain.setValueAtTime(0, now);
-        envelope.gain.linearRampToValueAtTime(v.peak, now + 0.004);
-        envelope.gain.linearRampToValueAtTime(0, now + v.duration);
-        oscillator.connect(envelope);
-        envelope.connect(sfxBus);
-        oscillator.onended = () => {
-          oscillator.disconnect();
-          envelope.disconnect();
-        };
-        oscillator.start(now);
-        oscillator.stop(now + v.duration);
-      }
-    }
+    // Draft card lock: a falling thud under a sonar ping that climbs a fourth per card (index 0, 1, 2 left to right).
+    playReelLock(index = 0) { this.voice("reelLock", { index }); }
   };
 
   activeMusicInstance = inst;

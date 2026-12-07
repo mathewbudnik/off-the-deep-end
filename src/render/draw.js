@@ -3098,7 +3098,7 @@ export function entranceCam(cam, world, view) {
   return { x: cam.x + (bx - cam.x) * w, y: cam.y + (by - cam.y) * w };
 }
 
-// The warning: the screen dims and CONTAINMENT BREACH blinks twice, in step with the klaxon (audio.js CUE_PHRASES.warning).
+// The warning: the screen dims and CONTAINMENT BREACH blinks twice, in step with the klaxon (src/sound/recipes.js cue.warning).
 function drawBossWarning(ctx, world, view) {
   const w = bossWarning(world);
   if (!w) return;

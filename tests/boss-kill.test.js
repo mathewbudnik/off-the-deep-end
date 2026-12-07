@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { killBeat } from "../src/render/draw.js";
-import { soundCues, CUE_PHRASES } from "../src/audio.js";
+import { soundCues } from "../src/audio.js";
+import { RECIPES } from "../src/sound/recipes.js";
 import { KILL_SECONDS } from "../src/world.js";
 
 const at = (k) => ({ state: "cue", cue: { kind: "kill", total: KILL_SECONDS, left: KILL_SECONDS * (1 - k) }, bossFall: { x: 0, y: 0, radius: 30 }, enemies: [], player: { hp: 3, level: 1 } });
@@ -18,7 +19,7 @@ test("the kill beat runs freeze, then cracks, then the burst, then the stamp", (
 });
 
 test("the kill beat has its own sound, once, as it starts", () => {
-  assert.ok(CUE_PHRASES.kill?.length);
+  assert.equal(typeof RECIPES["cue.kill"], "function");
   const memo = {};
   assert.deepEqual(soundCues(memo, at(0), 0), ["kill"]);
   assert.deepEqual(soundCues(memo, at(0.5), 1), []);

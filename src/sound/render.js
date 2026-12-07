@@ -31,6 +31,7 @@ export function createRenderer(ctx, buses) {
 
   function voice(v, start, bus) {
     const t0 = start + (v.at ?? 0), t1 = t0 + v.dur, attack = Math.min(v.attack ?? 0.003, v.dur * 0.5);
+    if (v.kind === "noise") noise ??= noiseBuffer(ctx); // first, so an engine that cannot make one leaves no stray nodes
     const env = ctx.createGain();
     env.gain.setValueAtTime(0, t0);
     env.gain.linearRampToValueAtTime(v.peak, t0 + attack);
@@ -38,7 +39,6 @@ export function createRenderer(ctx, buses) {
     env.connect(bus);
     let src, mid = null;
     if (v.kind === "noise") {
-      noise ??= noiseBuffer(ctx);
       src = ctx.createBufferSource();
       src.buffer = noise; src.loop = true;
       mid = ctx.createBiquadFilter();

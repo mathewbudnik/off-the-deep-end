@@ -67,9 +67,9 @@ export function ring(opts = {}, rng = Math.random) {
 export function groan(opts = {}, rng = Math.random) {
   const pitch = opts.pitch ?? 55, dur = opts.dur ?? 1.5, h = audible(pitch * 2);
   return finish([
-    { kind: "osc", wave: "sawtooth", from: pitch, to: pitch * 0.85, dur, peak: 0.08, attack: dur * 0.3, bus: "lab" },
-    { kind: "osc", wave: "sawtooth", from: pitch * 1.01, to: pitch * 0.86, dur, peak: 0.08, attack: dur * 0.3, detune: rng() * 6, bus: "lab" },
-    { kind: "osc", wave: "triangle", from: h, to: h * 0.85, dur: dur * 0.8, peak: 0.04, attack: dur * 0.3, bus: "lab" },
+    { kind: "osc", wave: "sawtooth", from: pitch, to: pitch * 0.85, dur, peak: 0.055, attack: dur * 0.3, bus: "lab" },
+    { kind: "osc", wave: "sawtooth", from: pitch * 1.01, to: pitch * 0.86, dur, peak: 0.055, attack: dur * 0.3, detune: rng() * 6, bus: "lab" },
+    { kind: "osc", wave: "triangle", from: h, to: h * 0.85, dur: dur * 0.8, peak: 0.07, attack: dur * 0.3, bus: "lab" },
   ], opts, "groan");
 }
 
