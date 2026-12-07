@@ -22,7 +22,7 @@ function biquad(data, type, f, q = 0.707) {
 }
 const rms = (d) => { let s = 0; for (const x of d) s += x * x; return Math.sqrt(s / d.length); };
 
-export async function measureRecipe(name, opts = {}, { rapid = 0, muffle = 0 } = {}) {
+export async function measureRecipe(name, opts = {}, { rapid = 0, muffle = 0, textures = {} } = {}) {
   const ctx = new OfflineAudioContext(1, RATE * SECONDS, RATE);
   const out = ctx.createGain();
   out.gain.value = SFX_GAIN;
@@ -30,6 +30,7 @@ export async function measureRecipe(name, opts = {}, { rapid = 0, muffle = 0 } =
   const chain = createChain(ctx, out, null);
   if (muffle) chain.setMuffle(muffle, 0.01);
   const r = createRenderer(ctx, chain);
+  r.textures = textures; // decoded clips play in any context; without them the synth fallback is measured
   const times = rapid > 0 ? Array.from({ length: Math.floor(SECONDS * rapid * 0.75) }, (_, i) => i / rapid) : [0];
   for (const t of times) r.play(RECIPES[name](opts, Math.random), t + 0.01);
   const data = (await ctx.startRendering()).getChannelData(0);

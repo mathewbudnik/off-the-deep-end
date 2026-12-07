@@ -1,5 +1,5 @@
 // Voice specs (src/sound/blocks.js) -> WebAudio nodes on the chain's buses. One envelope per voice: 0 at `at`,
-// linear to `peak` by `at + attack`, exponential to silence by `at + dur`. Every node disconnects when its source ends.
+// linear to `peak` by `at + attack`, exponential to silence by `at + dur` (a recorded clip holds its peak, then fades). Every node disconnects when its source ends.
 // The cap keeps dense fights cheap and clean: sounding voices are never cut; past TEXTURE_CAP the bubbles and fizz
 // (pri 0) are skipped; past MAX_VOICES the bodies (pri 1) are too; must-play voices (pri 2: hurt, heartbeat, cues, UI)
 // still sound up to HARD_CAP. A sample voice plays its recorded clip from `textures` (src/sound/textures.js) when that clip
@@ -38,7 +38,11 @@ export function createRenderer(ctx, buses) {
     const env = ctx.createGain();
     env.gain.setValueAtTime(0, t0);
     env.gain.linearRampToValueAtTime(v.peak, t0 + attack);
-    env.gain.exponentialRampToValueAtTime(SILENT, t1);
+    if (v.kind === "sample") { // a recording carries its own shape: hold it, then a short release
+      const release = Math.min(0.08, v.dur * 0.3);
+      env.gain.setValueAtTime(v.peak, Math.max(t0 + attack, t1 - release));
+      env.gain.linearRampToValueAtTime(0, t1);
+    } else env.gain.exponentialRampToValueAtTime(SILENT, t1);
     env.connect(bus);
     let src, mid = null;
     if (v.kind === "sample") {

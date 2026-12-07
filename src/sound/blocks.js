@@ -14,9 +14,10 @@ export function isVoice(v) {
 
 // A recorded texture (src/sound/textures.js) standing in for synth voices: one clip played over the span of `fallback`, at its
 // loudest peak, on its bus and with its tag, a little faster or slower each time (rule 7). Without the clip, `fallback` plays.
+// `dur` lets a clip run longer than the synth it stands in for; `gain` sets the clip against the synth on the measure table.
 export function sample(name, fallback, opts = {}, rng = Math.random) {
   const at = Math.min(...fallback.map((v) => v.at)), end = Math.max(...fallback.map((v) => v.at + v.dur));
-  return { kind: "sample", name, rate: (opts.rate ?? 1) * (0.92 + 0.16 * rng()), at, dur: end - at, attack: opts.attack ?? 0.005,
+  return { kind: "sample", name, rate: (opts.rate ?? 1) * (0.92 + 0.16 * rng()), at, dur: opts.dur ?? end - at, attack: opts.attack ?? 0.005,
     peak: Math.min(1, Math.max(...fallback.map((v) => v.peak)) * (opts.gain ?? 1)), bus: opts.bus ?? fallback[0].bus, tag: fallback[0].tag,
     pri: Math.min(...fallback.map((v) => v.pri)), fallback };
 }

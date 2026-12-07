@@ -584,7 +584,8 @@ test("reward cues play the dry lab phrases, never the jingle stings (Mathew 2026
         music.playCue(cue);
         assert.ok(ctxs[0].oscillators.length > before, `${cue} plays its lab recipe`);
       }
-      assert.equal(ctxs[0].buffers.length, 0, "and no sampled sting");
+      const fetched = asked.filter((u) => !/theme/.test(u));
+      assert.ok(fetched.length && fetched.every((u) => u.startsWith("audio/tex/")), "the only clips fetched are the recorded texture kit");
     });
   } finally { globalThis.fetch = realFetch; }
   for (const cue of ["clear", "pick", "level"]) {

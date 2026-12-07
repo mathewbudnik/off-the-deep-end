@@ -4,10 +4,12 @@ import { createRenderer } from "./render.js";
 import { RECIPES } from "./recipes.js";
 import { SFX_GAIN } from "../audio.js";
 import { measureRecipe } from "./measure.js";
+import { loadTextures } from "./textures.js";
 
 const $ = (s) => document.querySelector(s);
 const KILL_TYPES = ["swarmer", "spitter", "puffer", "eel", "boss"];
-let ctx = null, out = null, chain = null, renderer = null, rapidTimer = null;
+let ctx = null, out = null, chain = null, renderer = null, rapidTimer = null, textures = {};
+const useTextures = () => ($("#tex").checked ? textures : {});
 
 function audio() {
   if (!ctx) {
@@ -17,6 +19,7 @@ function audio() {
     out.connect(ctx.destination);
     chain = createChain(ctx, out, null);
     renderer = createRenderer(ctx, chain);
+    loadTextures(ctx).then((t) => { textures = t; renderer.textures = useTextures(); $("#texCount").textContent = Object.keys(t).length; });
   }
   ctx.resume();
   return ctx;
@@ -45,14 +48,16 @@ function buttons() {
   $("#vol").oninput = () => { if (out) out.gain.value = SFX_GAIN * Number($("#vol").value); };
   $("#muffle").oninput = () => { audio(); chain.setMuffle(Number($("#muffle").value), 0.2); $("#muffleVal").textContent = $("#muffle").value; };
   $("#measure").onclick = measureAll;
+  $("#tex").onchange = () => { if (renderer) renderer.textures = useTextures(); };
 }
 
 // Every recipe (and every kill type) alone and at 14 per second; the table the plan's thresholds read from.
 export async function measureAll() {
-  const rows = [];
+  if (!Object.keys(textures).length) textures = await loadTextures(new OfflineAudioContext(1, 1, 44100)); // measuring needs no tap
+  const rows = [], tex = useTextures();
   const cases = Object.keys(RECIPES).flatMap((name) => (name === "kill" ? KILL_TYPES.map((type) => [name, { type }]) : [[name, {}]]));
   for (const [name, opts] of cases) {
-    const one = await measureRecipe(name, opts), rapid = await measureRecipe(name, opts, { rapid: 14 });
+    const one = await measureRecipe(name, opts, { textures: tex }), rapid = await measureRecipe(name, opts, { rapid: 14, textures: tex });
     rows.push({ name: opts.type ? `${name}:${opts.type}` : name, peak: one.peak, rapidPeak: rapid.peak, rms: one.rms, low: one.lowShare, phone: one.phoneShare, high: one.highShare });
   }
   const f = (x) => x.toFixed(3), pct = (x) => `${Math.round(x * 100)}%`;

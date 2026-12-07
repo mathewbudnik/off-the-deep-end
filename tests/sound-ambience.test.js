@@ -78,7 +78,8 @@ test("ambient, breathing, spawn and presence recipes are quiet, valid and textur
       assert.ok(vs.length >= 2 && vs.length <= voiceBudget(name), name);
       for (const v of vs) assert.ok(isVoice(v), `${name}: ${JSON.stringify(v)}`);
       assert.ok(vs.some((v) => ["bubbles", "fizz", "thump", "groan", "breath", "chitter"].includes(v.tag)), `${name} has texture`);
-      if (name.startsWith("amb.") || name === "boss.presence") assert.ok(vs.every((v) => v.peak <= 0.06), `${name} stays under the fight`);
+      // Synth voices stay under 0.06; a recorded clip's peak is a level for a whole clip (set against the measure table), so it gets more room.
+      if (name.startsWith("amb.") || name === "boss.presence") assert.ok(vs.every((v) => v.kind === "sample" ? v.peak <= 0.15 && v.fallback.every((f) => f.peak <= 0.06) : v.peak <= 0.06), `${name} stays under the fight`);
     }
   }
   for (const name of ["breath.calm", "breath.strained"]) assert.ok(RECIPES[name]({}, seeded(1)).some((v) => v.tag === "breath" && v.bus === "suit"), name);

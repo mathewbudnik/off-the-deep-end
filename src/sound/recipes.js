@@ -62,7 +62,7 @@ export const RECIPES = {
 
   hit: (_, rng) => [click({ bright: 0.4, gain: 0.4 }, rng), thump({ size: 0.1, gain: 0.17 }, rng)].flat(),
 
-  crit: (_, rng) => [...click({ bright: 1, gain: 0.4 }, rng), sample("bubbles-small", bubbles({ count: 4, size: 0.25, spread: 0.08, gain: 0.7 }, rng), {}, rng)],
+  crit: (_, rng) => [...click({ bright: 1, gain: 0.4 }, rng), sample("bubbles-small", bubbles({ count: 4, size: 0.25, spread: 0.08, gain: 0.7 }, rng), { gain: 0.5, dur: 0.35 }, rng)],
 
   kill: ({ type } = {}, rng) => (KILLS[type] ?? genericKill)(rng).flat(),
 
@@ -116,7 +116,7 @@ export const RECIPES = {
   prop: ({ type } = {}, rng) => (PROPS[type] ?? crunch)(rng).flat(),
 
   // --- Moment cues: always sound. Rewards are the lab's machinery, never a jingle (Mathew 2026-11-09). ---
-  "cue.clear": (_, rng) => must([thump({ size: 0.4, gain: 0.22 }, rng), [hiss({ at: 0.1, dur: 0.55 })], groan({ pitch: 82, dur: 0.8, gain: 0.5, at: 0.12 }, rng)].flat()),
+  "cue.clear": (_, rng) => must([thump({ size: 0.4, gain: 0.22 }, rng), [sample("hiss", [hiss({ at: 0.1, dur: 0.55 })], { attack: 0.05 }, rng)], groan({ pitch: 82, dur: 0.8, gain: 0.5, at: 0.12 }, rng)].flat()),
   "cue.pick": (_, rng) => must([click({ bright: 0.9, gain: 0.25 }, rng), [tone({ wave: "triangle", from: 150, to: 70, at: 0.03, dur: 0.12, peak: 0.1 })],
     bubbles({ count: 1, size: 0.8, at: 0.05, gain: 0.5 }, rng)].flat()),
   "cue.level": (_, rng) => must([click({ bright: 0.5, gain: 0.2 }, rng), click({ bright: 0.5, gain: 0.17, at: 0.09 }, rng),
@@ -169,22 +169,22 @@ export const RECIPES = {
   cryoClose: (_, rng) => must([[tone({ wave: "triangle", from: 920, to: 400, dur: 0.2, peak: 0.05 }), noise({ freq: 2400, q: 1.2, at: 0.08, dur: 0.16, peak: 0.05 })],
     thump({ size: 0.4, at: 0.16, gain: 0.14 }, rng), bubbles({ count: 2, size: 0.5, at: 0.2, gain: 0.5 }, rng)].flat()),
   // The lab around you (src/sound/ambience.js picks when): every part stays under 0.06 so it never covers a fight.
-  "amb.groan": (_, rng) => scale([[sample("groan", groan({ pitch: 42 + 16 * rng(), dur: 2.6, gain: 0.7 }, rng), {}, rng)], bubbles({ count: 2, size: 0.8, spread: 0.9, at: 0.8, gain: 0.25 }, rng)].flat(), 0.5),
-  "amb.creak": (_, rng) => scale([[sample(rng() < 0.5 ? "creak-1" : "creak-2", [noise({ freq: 650 + 200 * rng(), to: 900, q: 9, dur: 0.55, peak: 0.035, attack: 0.15, bus: "lab", tag: "creak" })], {}, rng),
+  "amb.groan": (_, rng) => scale([[sample("groan", groan({ pitch: 42 + 16 * rng(), dur: 2.6, gain: 0.7 }, rng), { gain: 1.7 }, rng)], bubbles({ count: 2, size: 0.8, spread: 0.9, at: 0.8, gain: 0.25 }, rng)].flat(), 0.5),
+  "amb.creak": (_, rng) => scale([[sample(rng() < 0.5 ? "creak-1" : "creak-2", [noise({ freq: 650 + 200 * rng(), to: 900, q: 9, dur: 0.55, peak: 0.035, attack: 0.15, bus: "lab", tag: "creak" })], { gain: 1.5 }, rng),
     tone({ wave: "triangle", from: 190, to: 165, dur: 0.5, peak: 0.025, attack: 0.15, bus: "lab" })], bubbles({ count: 1, size: 0.7, at: 0.4, gain: 0.2 }, rng)].flat(), 0.6),
   "amb.drip": (_, rng) => [[sample("drip", [...bubbles({ count: 1, size: 0.3, at: 0.02, gain: 0.25 }, rng),
-    tone({ from: 1100 + 500 * rng(), to: 1900, dur: 0.04, peak: 0.045, bus: "lab" })], { bus: "lab" }, rng)], ring({ pitch: 820 + 200 * rng(), dur: 0.5, gain: 0.25 }, rng)].flat(),
+    tone({ from: 1100 + 500 * rng(), to: 1900, dur: 0.04, peak: 0.045, bus: "lab" })], { bus: "lab", gain: 2, dur: 0.33 }, rng)], ring({ pitch: 820 + 200 * rng(), dur: 0.5, gain: 0.25 }, rng)].flat(),
   "amb.clank": (_, rng) => [thump({ size: 0.3, bus: "lab", gain: 0.1 }, rng), [sample("metal-strike", [noise({ freq: 800, q: 5, dur: 0.05, peak: 0.05, bus: "lab", tag: "knock" }),
-    ...ring({ pitch: 130 + 70 * rng(), dur: 1.4, gain: 0.4 }, rng)], {}, rng)]].flat(),
+    ...ring({ pitch: 130 + 70 * rng(), dur: 1.4, gain: 0.4 }, rng)], { gain: 2.5 }, rng)]].flat(),
   // The diver's breathing, rationed (rule 8): air in and out inside the helmet, the regulator's bubbles outside it.
   "breath.calm": (_, rng) => scale([
-    sample("breath-in", [noise({ freq: 600, to: 1100, q: 0.8, dur: 0.9, peak: 0.05, attack: 0.45, bus: "suit", tag: "breath" })], { attack: 0.3 }, rng),
-    sample("breath-out", [noise({ freq: 900, to: 480, q: 0.8, at: 1.1, dur: 1.0, peak: 0.04, attack: 0.2, bus: "suit", tag: "breath" })], { attack: 0.1 }, rng),
-    sample("bubbles-mid", bubbles({ count: 4, size: 0.6, spread: 0.5, at: 1.2, gain: 0.5 }, rng), {}, rng)], 0.35),
+    sample("breath-in", [noise({ freq: 600, to: 1100, q: 0.8, dur: 0.9, peak: 0.05, attack: 0.45, bus: "suit", tag: "breath" })], { attack: 0.3, gain: 1.2 }, rng),
+    sample("breath-out", [noise({ freq: 900, to: 480, q: 0.8, at: 1.1, dur: 1.0, peak: 0.04, attack: 0.2, bus: "suit", tag: "breath" })], { attack: 0.1, gain: 1.2 }, rng),
+    sample("bubbles-mid", bubbles({ count: 4, size: 0.6, spread: 0.5, at: 1.2, gain: 0.5 }, rng), { gain: 1.2 }, rng)], 0.35),
   "breath.strained": (_, rng) => scale([
     sample("breath-strained", [noise({ freq: 800, to: 1500, q: 0.9, dur: 0.45, peak: 0.07, attack: 0.2, bus: "suit", tag: "breath" }),
-      noise({ freq: 1200, to: 520, q: 0.9, at: 0.5, dur: 0.5, peak: 0.06, attack: 0.08, bus: "suit", tag: "breath" })], { attack: 0.1 }, rng),
-    sample("bubbles-small", bubbles({ count: 3, size: 0.5, spread: 0.3, at: 0.55, gain: 0.5 }, rng), {}, rng)], 0.4),
+      noise({ freq: 1200, to: 520, q: 0.9, at: 0.5, dur: 0.5, peak: 0.06, attack: 0.08, bus: "suit", tag: "breath" })], { attack: 0.1, gain: 1.1 }, rng),
+    sample("bubbles-small", bubbles({ count: 3, size: 0.5, spread: 0.3, at: 0.55, gain: 0.5 }, rng), { gain: 1.1 }, rng)], 0.4),
   // Each enemy kind announces itself once as it arrives (spawnVoices): chitter, gurgle, inflating creak, a hum.
   "spawn.swarmer": (_, rng) => scale([0, 0.05, 0.11].map((at) => noise({ freq: 2600 + 1400 * rng(), q: 8, at, dur: 0.025, peak: 0.06, attack: 0.001, tag: "chitter" }))
     .concat(tone({ wave: "triangle", from: 700, to: 520, dur: 0.12, peak: 0.025 }), bubbles({ count: 1, size: 0.3, at: 0.08, gain: 0.3 }, rng)), 0.7),

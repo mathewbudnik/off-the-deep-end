@@ -58,5 +58,8 @@ test("without its clip a sample voice plays its synth fallback; with it, one buf
   assert.equal(src.buffer, clip);
   assert.equal(src.playbackRate.value, v.rate);
   assert.equal(ctx.of("osc").length, 3, "no synth voices this time");
-  assert.deepEqual(src.connections[0].connections, [buses.water]);
+  const env = src.connections[0];
+  assert.deepEqual(env.connections, [buses.water]);
+  const ev = env.gain.events.map((e) => [e.type, +e.value.toFixed(4)]);
+  assert.deepEqual(ev.slice(-2), [["set", +v.peak.toFixed(4)], ["linear", 0]], "a clip holds its level and fades out, it does not decay like a synth voice");
 });
