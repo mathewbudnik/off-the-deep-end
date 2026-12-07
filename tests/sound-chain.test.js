@@ -84,3 +84,16 @@ test("a browser without a convolver or compressor still plays, dry", () => {
     assert.doesNotThrow(() => chain.setMuffle(1, 0.3));
   }
 });
+
+import { muffleTarget } from "../src/audio.js";
+test("the water closes in on the last heart, before a boss and at death, and opens again for the next run", () => {
+  const fight = (o = {}) => ({ state: "fight", bossSpawned: false, plan: { spawns: [] }, player: { hp: 3 }, ...o });
+  assert.equal(muffleTarget("fight", fight()), 0, "a healthy fight is open");
+  assert.equal(muffleTarget("fight", fight({ player: { hp: 1 } })), 0.45, "last heart");
+  assert.equal(muffleTarget("fight", fight({ plan: { spawns: [{ type: "boss" }] } })), 0.6, "the warning before a boss");
+  assert.equal(muffleTarget("fight", fight({ plan: { spawns: [{ type: "boss" }] }, bossSpawned: true })), 0, "the boss is here: back to open");
+  assert.equal(muffleTarget("dying", fight({ state: "dead", player: { hp: 0 } })), 1, "death closes it");
+  for (const s of ["lab", "pick", "reel", "result", "intro"]) assert.equal(muffleTarget(s, fight({ state: "dead", player: { hp: 0 } })), 0, `${s}: open`);
+  assert.equal(muffleTarget("fight", null), 0);
+  assert.equal(muffleTarget("fight", fight({ player: { hp: 0 } })), 0, "no heart left is the death beat, not the last-heart muffle");
+});

@@ -147,6 +147,16 @@ export function soundCues(memo, world, t) {
   return out;
 }
 export function playCue(name) { activeMusicInstance?.playCue?.(name); }
+// The live muffle (docs/2026-12-06-sound-direction.md §2): how closed the water is, 0 open .. 1 gone. The last heart and the
+// quiet before a boss close it partway, death closes it, and every screen outside the fight is open, so a new run starts clear.
+export function muffleTarget(gameState, world) {
+  if (gameState === "dying") return 1;
+  if (gameState !== "fight" || world?.state !== "fight") return 0;
+  if (!world.bossSpawned && world.plan?.spawns?.some((s) => s.type === "boss")) return 0.6; // the warning window (soundCues "warning")
+  const hp = world.player?.hp ?? 0;
+  return hp > 0 && hp <= 1 ? 0.45 : 0;
+}
+export function setMuffle(m) { activeMusicInstance?.setMuffle?.(m); }
 // Cue sounds are recipes (src/sound/recipes.js, cue.<name>). Reward cues are the lab's machinery, never a jingle (Mathew 2026-11-09).
 // warning (2 s) sounds its klaxon at 0 and 1 s, in step with draw.js drawBossWarning; kill (2.5 s) bursts about 1.1 s in and stamps
 // about 1.75 s in, in step with draw.js killBeat; the music ducks out under both.
@@ -361,6 +371,11 @@ export function createMusic(src = "audio/theme.m4a") {
       if (throttle && !soundThrottle(lastBlipAt, now)) return;
       if (claim) lastBlipAt = now;
       try { renderer.play(RECIPES[name](opts, Math.random)); } catch {}
+    },
+    // Ramps the water and music filters; death closes over a second, everything else over 0.4 s. Repeats are free.
+    setMuffle(m) {
+      if (!chain || chain.muffle === m) return;
+      chain.setMuffle(m, m >= 1 ? 1 : 0.4);
     },
     playHit() { this.voice("hit", {}, { throttle: true }); },
     playKill(type) { this.voice("kill", { type }, { throttle: true }); },

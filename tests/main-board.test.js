@@ -67,7 +67,8 @@ async function boot(t, { boardUrl = "https://board.test", client = stubClient(),
     [url("input.js"), "export function createInput() { return Object.assign(() => ({ mx: 0, my: 0, dash: false }), {}); }"],
     [url("audio.js"), `export function createMusic() { return globalThis.__mainBoard.music; }
       ${["playHit", "playKill", "playCrit", "playHurt", "playBoom", "playStamp", "duck", "playReelTick", "playReelLock", "playDash", "playRushCut", "playLayerBreak", "playChainUp", "playChainBreak", "playPodWarn",
-    "playPodLand", "playGrateThud", "playGrateBurst", "playShoot", "playPropBreak", "playWord", "playCue", "playUi", "playCryoOpen", "playCryoClose"].map((n) => `export const ${n} = () => {};`).join("\n")}
+    "playPodLand", "playGrateThud", "playGrateBurst", "playShoot", "playPropBreak", "playWord", "playCue", "playUi", "playCryoOpen", "playCryoClose", "setMuffle"].map((n) => `export const ${n} = () => {};`).join("\n")}
+      export const muffleTarget = () => 0;
       export const musicTrack = () => "audio/theme.m4a";
       export const soundCues = () => [];`],
     [url("render/draw.js"), `export * from ${JSON.stringify(url("render/draw.js?real"))};

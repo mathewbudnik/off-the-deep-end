@@ -85,7 +85,7 @@ import { endModel, pickCard, showPickCard, showWatchBar, showWatchEnd, showWatch
 import { bestMoment, clipLines, momentLabel } from "./clip.js";
 import { clipMime, showClipBadge, showClipReady, startClipRecorder } from "./ui/clip.js";
 import { freezeForFrame, shakeFor, critShakeFor, shakeOffset, podFeel, shotKickFor } from "./render/feel.js";
-import { createMusic, musicTrack, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playRushCut, playLayerBreak, playChainUp, playChainBreak, playPodWarn, playPodLand, playGrateThud, playGrateBurst, playShoot, playPropBreak, playWord, soundCues, playCue, playUi } from "./audio.js";
+import { createMusic, musicTrack, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playRushCut, playLayerBreak, playChainUp, playChainBreak, playPodWarn, playPodLand, playGrateThud, playGrateBurst, playShoot, playPropBreak, playWord, soundCues, playCue, playUi, muffleTarget, setMuffle } from "./audio.js";
 
 const params = new URLSearchParams(location.search);
 let errStore = null;
@@ -433,6 +433,7 @@ function sync() {
   const want = tutorial && (toReport || game.state === "result") ? "intro" : labView ?? game.state; // the intro dive ends in the lab's report, never the autopsy
   music.setState(want === "intro" ? "result" : game.state);
   music.setTrack(musicTrack(game.state, game.world));
+  setMuffle(muffleTarget(game.state, game.world)); // every screen change re-opens the water outside a fight
   if (watch) return syncWatch();
   if ((game.world?.tier ?? 0) >= 3 && !boardPractice) counter?.count("depth", "3"); // the funnel's depth 3 (once a day per device)
   if (want === shown) return;
@@ -880,6 +881,7 @@ function frame(dt) {
   const w = game.world;
   if (!w) return;
   music.setTrack(musicTrack(game.state, w)); // a boss arriving or reaching its last layer changes the track mid-fight
+  setMuffle(muffleTarget(game.state, w)); // the water closes in on the last heart, before a boss and at death
   if (shown === "intro") return;
   if (fxFor !== w) {
     freeze = { until: 0, lastAt: -1 };
