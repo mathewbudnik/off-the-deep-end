@@ -87,6 +87,8 @@ async function boot(t, sim = false) {
       export const playCryoOpen = () => {};
       export const playCryoClose = () => {};
       export const setMuffle = () => {};
+      export const setAmbience = () => {};
+      export const playSpawns = () => {};
       export const muffleTarget = () => 0;`],
     [url("render/draw.js"), `export * from ${JSON.stringify(url("render/draw.js?real"))};
       export function draw(...args) { globalThis.__mainFeel.renders.push(args); }

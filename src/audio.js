@@ -5,6 +5,7 @@
 import { createChain } from "./sound/chain.js";
 import { createRenderer } from "./sound/render.js";
 import { RECIPES } from "./sound/recipes.js";
+import { createAmbience } from "./sound/ambience.js";
 
 const STORAGE_KEY = "dailylab:muted";
 
@@ -157,6 +158,9 @@ export function muffleTarget(gameState, world) {
   return hp > 0 && hp <= 1 ? 0.45 : 0;
 }
 export function setMuffle(m) { activeMusicInstance?.setMuffle?.(m); }
+// The lab bed, rationed breathing and boss presence (src/sound/ambience.js): main.js says what the screen is each frame.
+export function setAmbience(s) { activeMusicInstance?.setAmbience?.(s); }
+export function playSpawns(names = []) { for (const n of names) activeMusicInstance?.voice?.(n); }
 // Cue sounds are recipes (src/sound/recipes.js, cue.<name>). Reward cues are the lab's machinery, never a jingle (Mathew 2026-11-09).
 // warning (2 s) sounds its klaxon at 0 and 1 s, in step with draw.js drawBossWarning; kill (2.5 s) bursts about 1.1 s in and stamps
 // about 1.75 s in, in step with draw.js killBeat; the music ducks out under both.
@@ -188,7 +192,7 @@ export function createMusic(src = "audio/theme.m4a") {
 
   // Web Audio and the element are created lazily on the first gesture.
   let audioCtx = null, musicBus = null, sfxBus = null, audio = null, lastBlipAt = -Infinity, lastShotBlipAt = -Infinity;
-  let chain = null, renderer = null, lastBoomAt = -Infinity; // the helmet's buses and voice renderer (src/sound/), built with the context
+  let chain = null, renderer = null, lastBoomAt = -Infinity, ambience = createAmbience(), ambienceNow = { mode: null }; // the helmet's buses and voice renderer (src/sound/), built with the context
   let playing = false; // play() has resolved
   let listening = false;
   let applied = -1; // last gain/volume written, to skip redundant writes
@@ -323,7 +327,10 @@ export function createMusic(src = "audio/theme.m4a") {
       }
       duckT += dt;
       applyGain();
+      if (audioCtx && renderer && !muted && unlocked()) for (const name of ambience.tick(dt, ambienceNow)) inst.voice(name);
     },
+
+    setAmbience(s) { ambienceNow = s ?? { mode: null }; },
 
     toggleMute() {
       muted = !muted;

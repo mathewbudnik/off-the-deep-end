@@ -85,7 +85,8 @@ import { endModel, pickCard, showPickCard, showWatchBar, showWatchEnd, showWatch
 import { bestMoment, clipLines, momentLabel } from "./clip.js";
 import { clipMime, showClipBadge, showClipReady, startClipRecorder } from "./ui/clip.js";
 import { freezeForFrame, shakeFor, critShakeFor, shakeOffset, podFeel, shotKickFor } from "./render/feel.js";
-import { createMusic, musicTrack, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playRushCut, playLayerBreak, playChainUp, playChainBreak, playPodWarn, playPodLand, playGrateThud, playGrateBurst, playShoot, playPropBreak, playWord, soundCues, playCue, playUi, muffleTarget, setMuffle } from "./audio.js";
+import { createMusic, musicTrack, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playRushCut, playLayerBreak, playChainUp, playChainBreak, playPodWarn, playPodLand, playGrateThud, playGrateBurst, playShoot, playPropBreak, playWord, soundCues, playCue, playUi, muffleTarget, setMuffle, setAmbience, playSpawns } from "./audio.js";
+import { ambienceState, spawnVoices } from "./sound/ambience.js";
 
 const params = new URLSearchParams(location.search);
 let errStore = null;
@@ -434,6 +435,7 @@ function sync() {
   music.setState(want === "intro" ? "result" : game.state);
   music.setTrack(musicTrack(game.state, game.world));
   setMuffle(muffleTarget(game.state, game.world)); // every screen change re-opens the water outside a fight
+  setAmbience(ambienceState(game.state, game.world));
   if (watch) return syncWatch();
   if ((game.world?.tier ?? 0) >= 3 && !boardPractice) counter?.count("depth", "3"); // the funnel's depth 3 (once a day per device)
   if (want === shown) return;
@@ -868,6 +870,7 @@ function showBanner(id) {
 let fx = null, cam = null, fxFor = null, shakeRng = null, freeze = { until: 0, lastAt: -1 }, shake = null, cueMemo = {}, chainMemo = {};
 let lastHurtT = -Infinity, lastCritShakeAt = -Infinity, lastShotN = 0;
 let lastMusic = performance.now();
+let spawnHeard = { w: null, ids: new Set(), at: -Infinity };
 function musicTick(now) {
   const dt = Math.min(0.1, (now - lastMusic) / 1000);
   lastMusic = now;
@@ -882,6 +885,7 @@ function frame(dt) {
   if (!w) return;
   music.setTrack(musicTrack(game.state, w)); // a boss arriving or reaching its last layer changes the track mid-fight
   setMuffle(muffleTarget(game.state, w)); // the water closes in on the last heart, before a boss and at death
+  setAmbience(ambienceState(game.state, w)); // the lab, the diver's breath and a boss's presence under the music
   if (shown === "intro") return;
   if (fxFor !== w) {
     freeze = { until: 0, lastAt: -1 };
@@ -952,6 +956,8 @@ function frame(dt) {
   if (w.events.damage.some((ev) => ev.crit)) playCrit(); // one combat sound per frame: crit over kill over hit
   else if (w.events.kills.length) playKill(w.events.kills[0].type); // each enemy type dies with its own voice
   else if (w.events.damage.some((ev) => ev.amount > 0 && !ev.tick)) playHit();
+  if (spawnHeard.w !== w) spawnHeard = { w, ids: new Set(w.enemies.map((e) => e.id)), at: -Infinity }; // a new run: what is already there stays quiet
+  if (w.t - spawnHeard.at >= 0.25) { const s = spawnVoices(spawnHeard.ids, w.enemies); if (s.play.length) { playSpawns(s.play); spawnHeard.at = w.t; } spawnHeard.ids = s.ids; } // arrivals announce themselves, four times a second at most
   if (!tutorial && !watch) for (const k of fightHints(w)) hints.push(k); // read before fxEvents drains the status events and before layerBreak is cleared
   callouts.poke(); // a callout held by a beat shows once it ends
   fx.noNumbers = !settings.numbers; // the damage-numbers setting hides the +points too
