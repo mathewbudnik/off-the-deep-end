@@ -45,8 +45,10 @@ test("rule 2 and 3: the blast is lower and longer than a hit, and rings the hull
 });
 
 test("rule 4: a crit bursts bubbles, never a sparkle chime", () => {
+  const synth = (vs) => vs.flatMap((v) => (v.fallback ? synth(v.fallback) : [v])); // the synth voices, without the recorded kit
   const crit = make("crit");
-  assert.ok(crit.filter((v) => v.tag === "bubbles").length >= 4);
+  assert.ok(synth(crit).filter((v) => v.tag === "bubbles").length >= 4);
+  assert.ok(crit.some((v) => v.kind === "sample" && v.tag === "bubbles"), "the recorded bubbles stand in when they have loaded");
   assert.ok(!crit.some((v) => v.bus === "suit" && v.kind === "osc" && v.to > 1500));
 });
 

@@ -6,6 +6,7 @@ import { createChain } from "./sound/chain.js";
 import { createRenderer } from "./sound/render.js";
 import { RECIPES } from "./sound/recipes.js";
 import { createAmbience } from "./sound/ambience.js";
+import { TEXTURES, loadTextures } from "./sound/textures.js";
 
 const STORAGE_KEY = "dailylab:muted";
 
@@ -243,6 +244,7 @@ export function createMusic(src = "audio/theme.m4a") {
           musicBus.connect(audioCtx.destination);
           sfxBus.connect(audioCtx.destination);
           try { chain = createChain(audioCtx, sfxBus, musicBus); renderer = createRenderer(audioCtx, chain); } catch { chain = renderer = null; }
+          if (renderer && TEXTURES.length) loadTextures(audioCtx).then((t) => { renderer.textures = t; }, () => {}); // the clips arrive after the first tap
           resumeCtx();
           loadStings();
         }

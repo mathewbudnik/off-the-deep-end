@@ -2,7 +2,8 @@
 // linear to `peak` by `at + attack`, exponential to silence by `at + dur`. Every node disconnects when its source ends.
 // The cap keeps dense fights cheap and clean: sounding voices are never cut; past TEXTURE_CAP the bubbles and fizz
 // (pri 0) are skipped; past MAX_VOICES the bodies (pri 1) are too; must-play voices (pri 2: hurt, heartbeat, cues, UI)
-// still sound up to HARD_CAP.
+// still sound up to HARD_CAP. A sample voice plays its recorded clip from `textures` (src/sound/textures.js) when that clip
+// has loaded, and its synth `fallback` voices when it has not.
 
 export const MAX_VOICES = 48, HARD_CAP = 64, TEXTURE_CAP = 32;
 const SILENT = 0.0001;
@@ -17,11 +18,13 @@ export function createRenderer(ctx, buses) {
   let noise = null, offset = 0;
   const r = {
     active: 0,
+    textures: {},
     play(voices, start = ctx.currentTime) {
       for (const v of voices ?? []) {
         if (!v || !(v.peak > 0) || !(v.dur > 0)) continue;
         const pri = v.pri ?? 1;
         if (r.active >= HARD_CAP || (pri < 2 && r.active >= MAX_VOICES) || (pri < 1 && r.active >= TEXTURE_CAP)) continue;
+        if (v.kind === "sample" && !r.textures[v.name]) { r.play(v.fallback, start); continue; }
         const bus = buses[v.bus] ?? buses.water;
         if (!bus) continue;
         try { voice(v, start, bus); } catch {}
@@ -38,7 +41,13 @@ export function createRenderer(ctx, buses) {
     env.gain.exponentialRampToValueAtTime(SILENT, t1);
     env.connect(bus);
     let src, mid = null;
-    if (v.kind === "noise") {
+    if (v.kind === "sample") {
+      src = ctx.createBufferSource();
+      src.buffer = r.textures[v.name];
+      src.playbackRate.value = v.rate ?? 1;
+      src.connect(env);
+      src.start(t0);
+    } else if (v.kind === "noise") {
       src = ctx.createBufferSource();
       src.buffer = noise; src.loop = true;
       mid = ctx.createBiquadFilter();
