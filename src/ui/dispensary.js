@@ -3,7 +3,7 @@
 // Art hooks: getSheet("dose/<name>") is drawn when it exists, else the placeholder: head + faces (DX-01), front (DX-03),
 // carrier (DX-05), bsl1..bsl4 (DX-06), glove (DX-09). Still code-only: neck and arm (DX-02), tubes and gauge (DX-04),
 // controls (DX-08), label and notes (DX-10), FX (DX-12), decay (DX-13). No DOM at import.
-import { CLASS_OF, CLASS_COLOR, PRESSURE_COLOR, PACES, dispensePace, revealPlan, hurryAllowed, hurryTarget, arrivalBeats, buildBeats, releaseBeats, swapBeats, autoPulls, phaseLength } from "../dispense.js";
+import { CLASS_OF, CLASS_COLOR, PRESSURE_COLOR, PACES, machineShake, dispensePace, revealPlan, hurryAllowed, hurryTarget, arrivalBeats, buildBeats, releaseBeats, swapBeats, autoPulls, phaseLength } from "../dispense.js";
 import { HAPTICS } from "../dispense-audio.js";
 import { createDoseMemory, noteTaken, doseLine, doseBand, stationHealth, decayLine } from "../dose-brain.js";
 import { BOOP_LINES, BOOP_NOTE, VEY_STICKIES, SMALL_PRINT } from "./dose-lines.js";
@@ -557,7 +557,7 @@ export function showDispensary(root, opts, onPick) {
   const passed = (name, t) => { const b = beat(name); return !!b && t >= b.at; };
 
   function draw(now, t, frozen, idle) {
-    const shake = reducedMotion ? [0, 0] : [0, 1].map(() => Math.round(P.shake * trauma * trauma * (Math.random() * 2 - 1)));
+    const shake = reducedMotion ? [0, 0] : [0, 1].map(() => machineShake(P.shake, trauma, opts.shake ?? 1));
     g.save(); g.clearRect(0, 0, ART_W, ART_H);
     // the push-in: the machine grows out of its arena niche; the pull-back reverses it after a take
     let k = 1;

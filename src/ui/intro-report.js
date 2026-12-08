@@ -36,7 +36,7 @@ export function introReportModel({ subject, dive, reachedDeck, picks, skipped = 
 const CSS = `
 .ir-form{background-color:${PAPER.report};background-image:radial-gradient(#7A6A2010 1px,transparent 1px);background-size:4px 4px;box-shadow:2px 4px 0 #07060F80;
   box-sizing:border-box;padding:22px 18px 16px;font-family:'Special Elite',monospace;color:#1A1626;font-size:15px;line-height:1.45}
-.ir-lbl{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.06em;color:#2A4A9A;text-transform:uppercase}
+.ir-lbl{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.06em;color:#2A4A9A;text-transform:uppercase}
 .ir-stamp{position:absolute;left:50%;top:330px;transform:translateX(-50%) rotate(-8deg);border:3px solid ${INK.red};color:${INK.red};padding:4px 12px;
   font-family:'Allerta Stencil',monospace;font-size:26px;letter-spacing:.08em;white-space:nowrap;opacity:.9}
 .ir-go{border:0;padding:9px 14px;background:${INK.green};color:${PAPER.report};font-family:'Allerta Stencil',monospace;font-size:14px;letter-spacing:.06em;white-space:nowrap;box-shadow:2px 3px 0 #07060F80}`;

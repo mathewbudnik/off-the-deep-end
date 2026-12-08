@@ -513,6 +513,7 @@ function sync() {
       audioCtx: dCtx,
       buzz: doseBuzz,
       reducedMotion: matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+      reduceFx, shake: shakeScale(settings), // the player's switches reach the machine too (L5)
     }, (id) => {
       incDispensaryViews();
       game.release(id);
@@ -545,6 +546,7 @@ function sync() {
       audioCtx: dCtx,
       buzz: doseBuzz,
       reducedMotion: matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+      reduceFx, shake: shakeScale(settings), // the player's switches reach the machine too (L5)
     }, (id) => {
       incDispensaryViews();
       game.takeReel(id);
@@ -573,6 +575,7 @@ function sync() {
       audioCtx: dCtx,
       buzz: doseBuzz,
       reducedMotion: matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+      reduceFx, shake: shakeScale(settings), // the player's switches reach the machine too (L5)
     }, (id) => {
       incDispensaryViews();
       game.takePick(id);
@@ -603,6 +606,7 @@ function sync() {
       audioCtx: dCtx,
       buzz: doseBuzz,
       reducedMotion: matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+      reduceFx, shake: shakeScale(settings), // the player's switches reach the machine too (L5)
     }, (id) => {
       incDispensaryViews();
       game.takeReward(id);
@@ -669,8 +673,8 @@ function watchProps() {
 }
 function showReport(opts = {}) {
   const p = lab.getProfile();
-  if (practice || boardPractice) return showResult(ui, game.result, { ...opts, subject: p.subject, signature: p.signature, transmit: false, onBack: toLab, onPractice: retryToday ? toRetry : practice ? toPractice : null });
-  return showResult(ui, game.result, { ...opts, subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, metBoss: metBoss(), anomaly: reveal().anomaly, reactions: reveal().reactions, share: transmit, onReset, onBack: goHome,
+  if (practice || boardPractice) return showResult(ui, game.result, { ...opts, shake: shakeScale(settings), subject: p.subject, signature: p.signature, transmit: false, onBack: toLab, onPractice: retryToday ? toRetry : practice ? toPractice : null });
+  return showResult(ui, game.result, { ...opts, shake: shakeScale(settings), subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, metBoss: metBoss(), anomaly: reveal().anomaly, reactions: reveal().reactions, share: transmit, onReset, onBack: goHome,
     streakDays: streak(storage.history(), key), history: storage.history(), buzz: doseBuzz, career: award, onBoard: client ? openBoardPage : null, onPractice: toRetry, ...watchProps(), postmortem: postmortem(), ...rankProps() });
 }
 

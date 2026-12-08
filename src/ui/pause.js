@@ -13,7 +13,7 @@ const CSS = `
   border-style:solid;border-width:58px 22px 30px;border-color:transparent;border-image:url(assets/ui/scenes/intake_desk.png) 58 22 30 fill / 58px 22px 30px stretch;image-rendering:pixelated;padding:12px 4px 4px;
   font-family:'Special Elite',monospace;font-size:13px;line-height:1.35;animation:ps-in .2s cubic-bezier(.2,1.4,.4,1) both} /* Gemini's amber clipboard, as settings */
 @keyframes ps-in{from{transform:translateY(40px);opacity:0}}
-.ps-lbl{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;color:#4A2E08;text-transform:uppercase}
+.ps-lbl{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.08em;color:#4A2E08;text-transform:uppercase}
 .ps-title{font-family:'Allerta Stencil',monospace;font-size:26px;letter-spacing:.06em;color:${INK.red};border:3px solid ${INK.red};width:fit-content;padding:0 10px;transform:rotate(-4deg);margin:4px 0 8px}
 .ps-items{overflow-y:auto;margin:6px 0 10px;display:flex;flex-direction:column;gap:8px;min-height:0;padding:4px 6px 6px;border:22px solid transparent;border-image:url(assets/ui/parts/intake_panel.png) 30 fill / 22px stretch;image-rendering:pixelated;color:#E8E2CC;scrollbar-width:none}
 .ps-item{display:flex;gap:10px;align-items:flex-start}

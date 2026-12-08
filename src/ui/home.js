@@ -155,7 +155,7 @@ export function showHome(root, model, h = {}) {
   place(tally(m.tally), { x: 168, y: 214 });
   place(el("div", "", m.streakDays === 1 ? "1 day" : `${m.streakDays} days`, `${crt};text-align:center;font-size:20px;line-height:22px;color:#F4F1E8;opacity:.9`), { x: 244, y: 219, w: 68 });
   place(el("div", "", m.after ? `${m.subject} · FILED` : `DIVER ${m.subject}`, `${crt};display:flex;align-items:center;justify-content:center;font-size:17px;line-height:1;color:#7CF5D0`), { x: 140, y: 545, w: 113, h: 15 }); // centred in the plate's dark slot (x 140-253, y 545-560)
-  if (m.title) place(el("div", "hm-title", m.title, `${stencil};text-align:center;font-size:11px;letter-spacing:.1em;color:#F4F1E8;opacity:.8`), { x: 138, y: 572, w: 114 }); // the worn title (career)
+  if (m.title) place(el("div", "hm-title", m.title, `${stencil};text-align:center;font-size:12px;letter-spacing:.1em;color:#F4F1E8;opacity:.8`), { x: 138, y: 572, w: 114 }); // the worn title (career)
   if (h.onCareer) place(hit("Personnel file: clearance, title and suit", h.onCareer), { x: 136, y: 536, w: 120, h: 56 });
 
   place(hit("Lab notebook", h.onNotebook), { x: 0, y: 296, w: 70, h: 110 });
@@ -181,7 +181,7 @@ export function showHome(root, model, h = {}) {
   place(el("div", "", "PRACTICE", `${stencil};text-align:center;font-size:12px;letter-spacing:.08em;color:${m.practiceOpen ? "#7CF5D0" : "#E0A82E"};pointer-events:none`), { x: AIRLOCK.x, y: AIRLOCK.y - 16, w: AIRLOCK.w });
   if (!m.after) place(el("div", "", m.practiceNote ?? "after today's dive", `${hand};text-align:center;font-size:12px;line-height:12px;color:#E0A82E;pointer-events:none`), { x: AIRLOCK.x - 4, y: AIRLOCK.y + AIRLOCK.h + 2, w: AIRLOCK.w + 8 });
 
-  if (h.onSettings) place(onPlate(maintenancePanel(h.onSettings)), { x: 336, y: 22, w: 54, h: 56 }); // the wall panel: settings (polish P2)
+  if (h.onSettings) place(onPlate(maintenancePanel(h.onSettings)), { x: 324, y: 22, w: 66, h: 56 }); // the wall panel: settings (polish P2); 66 wide so SETTINGS fits at 12 px (L5)
   if (h.onBoard) place(onPlate(boardPlate(h.onBoard)), { x: 0, y: 22, w: 54, h: 56 }); // the daily board's door, the twin of the SETTINGS panel (polish P3)
 
   // Both states watch the calendar: after the dive the countdown runs; before it, DIVE must never start yesterday's dive.
@@ -230,7 +230,7 @@ export function showHome(root, model, h = {}) {
     dive.addEventListener("click", () => h.onDive?.());
     place(dive, { x: 282, y: 720, w: 90, h: 90 });
   } else {
-    place(el("div", "", "NEXT DIVE", `${stencil};text-align:center;font-size:11px;letter-spacing:.1em;color:#F4F1E8;opacity:.75`), { x: 2, y: 228, w: 78 });
+    place(el("div", "", "NEXT DIVE", `${stencil};text-align:center;font-size:12px;letter-spacing:.1em;color:#F4F1E8;opacity:.75`), { x: 2, y: 228, w: 78 });
     clock = place(el("div", "hm-nixie", m.countdown, `${crt};text-align:center;font-size:30px;line-height:30px;letter-spacing:.04em;color:#FFB36B`), { x: 2, y: 244, w: 78 });
     place(el("div", "", "VACANT", `${type};padding:3px 10px;background:#F4F1E8D9;color:#07060F;font-size:15px;letter-spacing:.1em`), { x: 160, y: 380, rot: 3 });
     const con = el("div", "hm-crt", null, `${crt};font-size:16px;line-height:16px;color:${CRT};white-space:nowrap`);
@@ -254,7 +254,7 @@ export function showHome(root, model, h = {}) {
   }
   if (h.onWhatsNew) { // the bulletin is a tag on the wall, never a pop-up (Mathew 2026-11-20); NEW while an update is unread
     place(el("div", "", "what's new", `${type};padding:2px 8px;background:#F4F1E8E6;color:#07060F;font-size:13px;pointer-events:none`), { x: 6, y: 462, rot: 3 });
-    if (m.notesUnread) place(el("div", "", "NEW", `${stencil};padding:1px 4px;background:#E0A82E;color:#07060F;font-size:11px;letter-spacing:.08em;pointer-events:none`), { x: 70, y: 452, rot: -6 });
+    if (m.notesUnread) place(el("div", "", "NEW", `${stencil};padding:1px 4px;background:#E0A82E;color:#07060F;font-size:12px;letter-spacing:.08em;pointer-events:none`), { x: 70, y: 452, rot: -6 });
     place(hit(m.notesUnread ? "What's new: an update you haven't read" : "What's new", h.onWhatsNew), { x: 0, y: 450, w: 100, h: 44 });
   }
   place(hit("How to play", h.onHowTo), { x: 204, y: 800, w: 74, h: 44 }); // the plate's sticky note says "how to", before and after the dive

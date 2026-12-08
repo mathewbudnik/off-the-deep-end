@@ -25,7 +25,7 @@ const CSS = `
 .dr-door.quiet .dr-hatch{background-image:url(assets/ui/doors/hatch_quiet.png)}
 .dr-door:hover .dr-hatch{transform:scale(1.05);filter:brightness(1.15);transition:transform .12s ease-out}
 .dr-name{font-family:'Allerta Stencil',monospace;font-size:20px;letter-spacing:.1em}
-.dr-k{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.14em;color:#8FA59E;text-transform:uppercase}
+.dr-k{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.14em;color:#8FA59E;text-transform:uppercase}
 .dr-v{font-family:'IBM Plex Mono',monospace;font-size:14px;line-height:17px;text-align:center}
 .dr-v.hz{color:#FF7A86}.dr-v.rw{color:#F2C14E}.dr-v.none{color:#8FA59E}
 @media (prefers-reduced-motion: reduce){.dr-wrap,.dr-door{animation:none}}`;

@@ -30,7 +30,7 @@ const CSS = `
   border-style:solid;border-width:58px 22px 30px;border-color:transparent;border-image:url(assets/ui/scenes/intake_desk.png) 58 22 30 fill / 58px 22px 30px stretch;image-rendering:pixelated;padding:16px 4px 4px;
   font-family:'Special Elite',monospace;font-size:13px;line-height:1.35;animation:st-in .2s cubic-bezier(.2,1.4,.4,1) both} /* Gemini's amber clipboard (the intake's), 9-sliced */
 @keyframes st-in{from{transform:translateY(40px);opacity:0}}
-.st-lbl{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;color:#4A2E08;text-transform:uppercase}
+.st-lbl{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.08em;color:#4A2E08;text-transform:uppercase}
 .st-head{font-family:'Allerta Stencil',monospace;font-size:22px;letter-spacing:.03em;color:#1A1626;margin:2px 0 8px}
 .st-sheet .st-row{margin-top:4px;padding:6px 8px;display:flex;align-items:center;gap:8px;min-height:30px;background:#23272B;box-shadow:inset 0 0 0 2px #07060F,inset 0 3px 0 #3A4148;color:#E8E2CC} /* the form's dark metal row slots */
 .st-sheet .st-row label{flex:1}
@@ -54,13 +54,13 @@ const CSS = `
 .st-panel:active{transform:translate(1px,2px)}
 .st-panel i{display:block;width:22px;height:4px;background:#F4E04D;box-shadow:0 0 6px #F4E04D88}
 .st-panel i:nth-child(2){width:14px;background:#7CF5D0;box-shadow:0 0 6px #7CF5D088}
-.st-panel span{font-family:'Allerta Stencil',monospace;font-size:11px;letter-spacing:.08em;color:#F4F1E8}
+.st-panel span{font-family:'Allerta Stencil',monospace;font-size:12px;letter-spacing:.08em;color:#F4F1E8}
 html.dl-large :is(.rp-sheet,.bf-sheet,.st-sheet,.ps-sheet,.in-form)>*{zoom:1.15}
 html.dl-large :is(.bf-sheet){overflow-y:auto}
 .st-acct{margin-top:10px;padding:8px;background:#23272B;box-shadow:inset 0 0 0 2px #07060F;color:#E8E2CC}
 .st-acct .st-lbl{color:#E0A82E}
 .st-acct p{margin:4px 0;font-size:12px}
-.st-acct textarea,.st-acct input{box-sizing:border-box;width:100%;margin-top:4px;background:#0E1012;color:#7CF5D0;border:2px solid #07060F;font-family:'IBM Plex Mono',monospace;font-size:11px;padding:4px;word-break:break-all}
+.st-acct textarea,.st-acct input{box-sizing:border-box;width:100%;margin-top:4px;background:#0E1012;color:#7CF5D0;border:2px solid #07060F;font-family:'IBM Plex Mono',monospace;font-size:12px;padding:4px;word-break:break-all}
 .st-acct textarea{height:58px;resize:none}
 .st-acct .st-link{color:#E0A82E;min-height:36px}
 .st-msg{color:#E0A82E}

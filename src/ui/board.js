@@ -201,7 +201,7 @@ const CSS = `
 .bd-depth{font-size:14px;color:#6FA892;text-shadow:none}
 .bd-recs{flex:none;display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
 .bd-rec{display:flex;flex-direction:column;align-items:center;padding:2px 0;border:2px solid #3E6B5C;background:#0B1A16}
-.bd-rec-k{font-family:'Allerta Stencil',monospace;font-size:11px;letter-spacing:.02em;color:#6FA892;text-shadow:none}
+.bd-rec-k{font-family:'Allerta Stencil',monospace;font-size:12px;letter-spacing:.02em;color:#6FA892;text-shadow:none}
 .bd-rec-v{font-size:19px;color:#FFC86B;text-shadow:0 0 6px #E0A82E66;white-space:nowrap}
 .bd-life{flex:none;font-size:16px;color:#6FA892;text-align:center}
 .bd-rrow{flex:none;display:flex;align-items:baseline;gap:8px;padding:2px 6px;border:2px solid #3E6B5C;background:#0B1A16}
@@ -233,7 +233,7 @@ const CSS = `
 .bd-page .dl-btn.bd-tab.on{background-image:url(assets/ui/board/tab_on.png);color:#FFD27A;text-shadow:0 0 6px #E0A82E88,1px 1px 0 #07060F}
 .bd-page .dl-btn.bd-key{min-height:0;border:0;border-image:none;box-shadow:none;padding:0;background:transparent;font-family:'Allerta Stencil',monospace;font-size:14px;letter-spacing:.06em;line-height:1.15;color:#E8F0EC;text-shadow:1px 1px 0 #07060F;cursor:pointer}
 .bd-page .dl-btn.bd-key:active,.bd-page .dl-btn.bd-tab:active{transform:translateY(2px);filter:brightness(.85)}
-.bd-head{font-family:'Allerta Stencil',monospace;font-size:11px;letter-spacing:.1em;color:#6FA892;margin-top:4px}`;
+.bd-head{font-family:'Allerta Stencil',monospace;font-size:12px;letter-spacing:.1em;color:#6FA892;margin-top:4px}`;
 let styled = false;
 function ensureBoardCss() { if (!styled && typeof document !== "undefined" && document.head) { styled = true; const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); } }
 

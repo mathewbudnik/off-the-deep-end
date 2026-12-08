@@ -227,7 +227,7 @@ const CSS = `
 .rp-sheet::-webkit-scrollbar{display:none}
 .rp-lead{flex:1;border-bottom:2px dotted ${CRT.line};margin:0 6px 4px}
 .rp-row{display:flex;align-items:flex-end}
-.rp-h{margin-top:9px;font-family:'Allerta Stencil',monospace;font-size:11px;letter-spacing:.1em;color:${CRT.dim}}
+.rp-h{margin-top:9px;font-family:'Allerta Stencil',monospace;font-size:12px;letter-spacing:.1em;color:${CRT.dim}}
 .rp-hand{font-family:'Gochi Hand',cursive;color:#FF8A9A;text-shadow:none}
 .rp-stamp{font-family:'Allerta Stencil',monospace;letter-spacing:.08em;text-shadow:0 0 6px currentColor;animation:rp-thump .18s ease-out both}
 @keyframes rp-thump{from{transform:rotate(-11deg) scale(1.6);opacity:0}to{transform:rotate(-11deg) scale(1);opacity:.9}}
@@ -345,7 +345,7 @@ export const nextLine = (days, ms) => `streak ${days} day${days === 1 ? "" : "s"
 
 // streakDays: the daily streak including today, or null (practice, the come-back-tomorrow view) for no line.
 // reveal: false shows the whole file at once (a returning view of a file already read).
-export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare, streakDays = null, reveal = true, career = null, rankLine = null, onClaim = null, onName = null, onBoard = null, onPractice = null, onWatch = null, onWatchSent = null, recheckMs = 3000, postmortem = null, metBoss = false, anomaly = true, reactions = true, history = [], buzz = () => {} } = {}) {
+export function showResult(root, result, { subject = "0000", signature: sig = null, discoveries = [], table = null, onShare, onBack, onReset, transmit = true, share = defaultShare, streakDays = null, reveal = true, career = null, rankLine = null, onClaim = null, onName = null, onBoard = null, onPractice = null, onWatch = null, onWatchSent = null, recheckMs = 3000, postmortem = null, metBoss = false, anomaly = true, reactions = true, history = [], buzz = () => {}, shake = 1 } = {}) {
   ensureCss();
   const m = reportModel(result, { subject, discoveries, table, metBoss, killer: postmortem?.killer, anomaly, reactions });
   // Two pages in one scene (Mathew's mock-ups, 2026-11-11): the autopsy on the diagnostics terminal, then the debrief console with the buttons.
@@ -354,7 +354,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   const sheet = el("div", "rp-sheet");
   sheet.style.overflowY = "auto";
   scene.place(sheet, { x: 44, y: 84, w: 332, h: 572 }); // the terminal's screen
-  sheet.append(el("div", "", "STATION 4 · CONTAINMENT LAB", `font-family:'Allerta Stencil',monospace;font-size:11px;letter-spacing:.12em;color:${CRT.dim}`), el("div", "", "AUTOPSY REPORT", `margin-top:2px;font-family:'Allerta Stencil',monospace;font-size:24px;letter-spacing:.04em;color:${CRT.green};text-shadow:0 0 8px ${CRT.green}88`));
+  sheet.append(el("div", "", "STATION 4 · CONTAINMENT LAB", `font-family:'Allerta Stencil',monospace;font-size:12px;letter-spacing:.12em;color:${CRT.dim}`), el("div", "", "AUTOPSY REPORT", `margin-top:2px;font-family:'Allerta Stencil',monospace;font-size:24px;letter-spacing:.04em;color:${CRT.green};text-shadow:0 0 8px ${CRT.green}88`));
   const sub = el("div", "", `${m.header.label} · ${m.header.date} · Subject ${m.header.subject}`, `font-size:17px;color:${CRT.dim}`); // the lab's own report says subject (world premise)
   if (sig?.length) sheet.appendChild(signature(sig)); // signed beside the title
   sheet.appendChild(sub);
@@ -424,7 +424,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   if (tm) {
     const s = step("score");
     s.appendChild(el("div", "rp-h", "SCORE"));
-    const t = showTally(s, tm, { reveal, buzz, reduced: reducedMotion() });
+    const t = showTally(s, tm, { reveal, buzz, reduced: reducedMotion(), shake });
     s.appendChild(t.el);
     s.sound = () => { if (!reveal || reducedMotion()) { t.finish(); return; } s.hold = TALLY_ROW_MS * tm.rows.length + TALLY_ROLL_MS + 700; t.play(); };
     finishTally = t.finish;
@@ -629,7 +629,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   const row = el("div", "", null, "margin-top:2px;display:flex;align-items:center;justify-content:space-between");
   const snap = polaroid(m.strain, result.cleared);
   row.append(el("div", "rp-stamp", result.cleared ? "STRAIN DESTROYED" : "TERMINATED", `flex:none;padding:2px 8px;border:3px solid ${stampInk};color:${stampInk};font-size:${result.cleared ? 17 : 22}px`), snap);
-  snap.style.transform = "scale(.8)"; snap.style.margin = "-14px -10px -14px 0";
+  snap.style.margin = "-2px 0 -20px 0"; // full size: its handwritten caption stays at the 12 px floor (L5)
   monitor.appendChild(row);
   const reread = el("button", "rp-key rp-filekey", "FULL FILE \u203a", `display:block;width:100%;min-height:34px;margin-top:8px;padding:2px 6px;text-align:left;border:2px solid ${CRT.line};font-size:19px;letter-spacing:.04em`);
   reread.setAttribute("aria-label", "Open the full file: the autopsy, score and Clearance");

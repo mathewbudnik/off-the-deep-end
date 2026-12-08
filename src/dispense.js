@@ -5,6 +5,8 @@ import { TIERS } from "./augments.js";
 
 export const CLASS_OF = { common: 1, rare: 2, prismatic: 3, mythic: 4 };
 export const CLASS_COLOR = { common: "#F4F1E8", rare: "#3EC1FF", prismatic: "#B05CFF", mythic: "#FF9F1A" };
+// The machine's shake offset in px on one axis: max px times trauma squared, times the player's screen-shake setting (0 = still).
+export const machineShake = (max, trauma, scale = 1, r = Math.random) => Math.round(max * scale * trauma * trauma * (r() * 2 - 1)) || 0;
 export const PRESSURE_COLOR = "#9FE8FF"; // DOSE's neutral pressure light: the build never shows the class (§4 beat 3)
 export const FAKE_RATE = 1 / 6;
 

@@ -69,7 +69,10 @@ function ensureCss() {
   document.head.appendChild(s);
 }
 
-export function showTally(parent, model, { reveal = true, buzz = () => {}, reduced = false } = {}) {
+// The sheet's shake, in px, for a total: grows with the total, times the player's screen-shake setting (0 = none).
+export const tallyShakeAmp = (total, scale = 1) => scale * Math.max(1, Math.min(5, Math.log10(Math.max(10, total)) - 2));
+
+export function showTally(parent, model, { reveal = true, buzz = () => {}, reduced = false, shake = 1 } = {}) {
   ensureCss();
   const paper = sprite("ui/result/ledger");
   const el = div("tl-ledger", paper ? `background:${paper} 0 0/300px 260px no-repeat` : `background:#EFE7D6;border:2px solid #07060F`);
@@ -127,8 +130,8 @@ export function showTally(parent, model, { reveal = true, buzz = () => {}, reduc
       countUp({ set textContent(_) {} }, 0, model.total, { ms: reduced ? 0 : TALLY_ROLL_MS, reduced, format: (v) => { if (!done) setTubes(v); return ""; } }).then(() => {
         if (done) return res();
         setTubes(model.total);
-        const amp = Math.max(1, Math.min(5, Math.log10(Math.max(10, model.total)) - 2));
-        if (!reduced) el.animate?.([0, 1, 2, 3, 4].map((i) => ({ transform: `translate(${i % 2 ? amp : -amp}px,${i % 2 ? -amp / 2 : amp / 2}px)` })).concat({ transform: "none" }), { duration: 260 });
+        const amp = tallyShakeAmp(model.total, shake);
+        if (!reduced && amp > 0) el.animate?.([0, 1, 2, 3, 4].map((i) => ({ transform: `translate(${i % 2 ? amp : -amp}px,${i % 2 ? -amp / 2 : amp / 2}px)` })).concat({ transform: "none" }), { duration: 260 });
         buzz(model.newBest ? [30, 40, 60] : [20]);
         if (model.newBest) playStamp();
         land(); done = true; res();

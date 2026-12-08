@@ -72,14 +72,14 @@ export function careerModel(career, history, subject) {
 }
 
 const CSS = `
-.cr-chip{flex:none;min-height:26px;padding:0 8px;background:transparent;border:2px solid #4A555C;color:#9FB3AE;font-family:'Allerta Stencil',monospace;font-size:11px;letter-spacing:.06em}
+.cr-chip{flex:none;min-height:26px;padding:0 8px;background:transparent;border:2px solid #4A555C;color:#9FB3AE;font-family:'Allerta Stencil',monospace;font-size:12px;letter-spacing:.06em}
 .cr-chip.on{border-color:#5FE08A;color:#5FE08A;text-shadow:0 0 6px #5FE08A88}
 .cr-suit{position:absolute;padding:0;border:0;background:url(assets/ui/personnel/slot_open.png) 0 0/100% 100% no-repeat;image-rendering:pixelated;display:flex;align-items:center;justify-content:center;font-family:VT323,monospace;font-size:15px;color:#9FB3AE}
 .cr-suit.locked{background-image:url(assets/ui/personnel/slot_locked.png);color:#E0A82E;text-shadow:1px 1px 0 #07060F}
 .cr-suit.on{background-image:url(assets/ui/personnel/slot_selected.png)}
 .cr-suit i{position:absolute;inset:9px;display:block}
 .cr-suit:not(.locked):active{transform:translateY(2px)}
-.cr-lbl{font-family:'Allerta Stencil',monospace;font-size:11px;letter-spacing:.1em;color:#9FB3AE}
+.cr-lbl{font-family:'Allerta Stencil',monospace;font-size:12px;letter-spacing:.1em;color:#9FB3AE}
 .cr-pip{display:inline-block;width:14px;height:14px;background:url(assets/ui/personnel/feat_locked.png) 0 0/14px 14px no-repeat;image-rendering:pixelated}
 .cr-pip.on{background-image:url(assets/ui/personnel/feat_on.png);box-shadow:0 0 6px #5FE08A}
 .cr-back{border:0;padding:0 0 4px;background:url(assets/ui/parts/dive_bar_up.png) center/315px 96px no-repeat;image-rendering:pixelated;color:#FFE8EC;font-family:'Allerta Stencil',monospace;font-size:20px;letter-spacing:.12em;text-shadow:2px 2px 0 #5A0F1F}
@@ -117,7 +117,7 @@ export function showCareer(root, m, h = {}) {
   // The plate's bar slot is x 140-300, y 166-178 in the art; the worn title sits on the small plate under it (x 138-232, y 188-200).
   P(el("div", "", null, `height:12px;width:${(m.bar.pct * 160).toFixed(1)}px;background:#5FE08A;box-shadow:0 0 8px #5FE08A`), { x: 140, y: 166 }); // fills the plate's bar
   P(el("div", "", m.bar.text, `${crt};font-size:15px;line-height:12px;text-align:center;color:#E8FFF0;text-shadow:1px 1px 0 #07060F,0 0 3px #07060F;white-space:nowrap`), { x: 140, y: 166, w: 160 });
-  const title = P(el("div", "cr-title", null, `${stencil};font-size:11px;line-height:12px;letter-spacing:.02em;color:#5FE08A;text-align:center;white-space:nowrap`), { x: 138, y: 188, w: 94, h: 12 });
+  const title = P(el("div", "cr-title", null, `${stencil};font-size:12px;line-height:12px;letter-spacing:0;color:#5FE08A;text-align:center;white-space:nowrap`), { x: 138, y: 188, w: 94, h: 12 });
   const words = title.appendChild(el("span", "", m.title, "display:inline-block;transform-origin:left"));
   const wide = words.offsetWidth; // a long title ("CHIEF OF THE DEEP") is squeezed onto the plate, never shrunk under 11px
   if (wide > 94) { title.style.textAlign = "left"; words.style.transform = `scaleX(${(94 / wide).toFixed(3)})`; }
@@ -161,7 +161,7 @@ export function showCareer(root, m, h = {}) {
   for (const f of [...earned, ...m.feats.filter((x) => !x.earned)]) { const pip = el("span", f.earned ? "cr-pip on" : "cr-pip"); pip.title = f.earned ? f.title : "?"; pips.appendChild(pip); } // earned first: the order gives nothing away
   fp.appendChild(pips);
   const names = el("div", "cr-feats", null, "margin-top:5px;display:flex;flex-wrap:wrap;gap:2px 10px");
-  for (const f of earned) names.appendChild(el("span", "cr-feat", f.title, `${stencil};font-size:11px;letter-spacing:.06em;color:#5FE08A`));
+  for (const f of earned) names.appendChild(el("span", "cr-feat", f.title, `${stencil};font-size:12px;letter-spacing:.06em;color:#5FE08A`));
   fp.appendChild(names);
   P(fp, { x: 38, y: 484, w: 316, h: 102 });
 

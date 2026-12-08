@@ -35,11 +35,11 @@ const CSS = `
 .bf-sheet{box-sizing:border-box;padding:4px 10px 8px;display:flex;flex-direction:column;gap:8px;font-family:VT323,monospace;color:#C9D6D2;font-size:17px;line-height:1.1}
 .bf-in{animation:bf-in .35s cubic-bezier(.2,1.2,.4,1) both}
 @keyframes bf-in{from{translate:0 60px;opacity:0}}
-.bf-lbl{font-family:'Allerta Stencil',monospace;font-size:11px;letter-spacing:.12em;color:#9FB3AE}
+.bf-lbl{font-family:'Allerta Stencil',monospace;font-size:12px;letter-spacing:.12em;color:#9FB3AE}
 .bf-dive{font-family:'Allerta Stencil',monospace;font-size:28px;letter-spacing:.04em;line-height:1;color:#F4F1E8;text-shadow:2px 2px 0 #07060F}
 .bf-strain{font-family:'Allerta Stencil',monospace;font-size:24px;letter-spacing:.05em;color:#FF4058;text-align:center;text-shadow:0 0 8px #FF405888,2px 2px 0 #07060F}
 .dl-brief-vs{display:flex;align-items:center;justify-content:center;gap:12px;position:relative}
-.dl-brief-who{display:flex;flex-direction:column;align-items:center;gap:2px;font-family:'Allerta Stencil',monospace;font-size:11px;letter-spacing:.12em;color:#9FB3AE}
+.dl-brief-who{display:flex;flex-direction:column;align-items:center;gap:2px;font-family:'Allerta Stencil',monospace;font-size:12px;letter-spacing:.12em;color:#9FB3AE}
 .bf-frame{box-sizing:border-box;width:104px;height:100px;display:flex;align-items:center;justify-content:center;border:14px solid transparent;border-image:url(assets/ui/parts/portrait_frame.png) 14 fill / 14px stretch;image-rendering:pixelated}
 .dl-brief-hero{width:84px;height:84px;background-repeat:no-repeat;image-rendering:pixelated;animation:dl-brief-bob 2.4s ease-in-out infinite}
 @keyframes dl-brief-bob{50%{transform:translateY(-4px)}}
@@ -51,7 +51,7 @@ const CSS = `
 .dl-brief-tiles div{display:flex;gap:6px}
 .dl-brief-tiles i{font-style:normal;width:90px;height:27px;line-height:27px;text-align:center;font-family:'Allerta Stencil',monospace;font-size:15px;color:#E0A82E;text-shadow:1px 1px 0 #07060F;background:url(assets/ui/dossier/slot_shut.png) 0 0/90px 27px no-repeat;image-rendering:pixelated} /* Gemini's shut slot plates */
 .dl-brief-tiles span{font-size:15px;color:#9FB3AE}
-.dl-brief-reels{display:flex;align-items:center;justify-content:center;gap:6px;font-family:'Allerta Stencil',monospace;font-size:11px;letter-spacing:.12em;color:#9FB3AE}
+.dl-brief-reels{display:flex;align-items:center;justify-content:center;gap:6px;font-family:'Allerta Stencil',monospace;font-size:12px;letter-spacing:.12em;color:#9FB3AE}
 .dl-brief-pip{position:relative;width:14px;height:14px;background:url(assets/ui/dossier/pip_on.png) 0 0/14px 14px no-repeat;image-rendering:pixelated;filter:drop-shadow(0 0 4px var(--c))}
 .dl-brief-pip::after{content:"";position:absolute;inset:2px;border-radius:50%;background:var(--c);mix-blend-mode:multiply} /* Gemini's lamp, lit in the reel's rarity */
 .dl-brief-pip.common{--c:${PALETTE.loot.common}}.dl-brief-pip.rare{--c:${PALETTE.loot.rare}}

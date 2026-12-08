@@ -165,3 +165,12 @@ test("main.js: every roll but the starter auto-pulls; the orientation tank and t
   const starter = src.slice(src.indexOf('kind: "starter"'), src.indexOf('kind: "starter"') + 600);
   assert.doesNotMatch(starter.slice(0, starter.indexOf("}, (id)")), /autoPull/, "the starter is the player's pull");
 });
+
+test("the machine's shake follows the screen-shake setting (L5)", async () => {
+  const { machineShake } = await import("../src/dispense.js");
+  const r = () => 1; // the far edge of the shake
+  assert.equal(machineShake(4, 1, 1, r), 4);
+  assert.equal(machineShake(4, 1, 0, r), 0); // shake off: no offset at any trauma
+  assert.equal(machineShake(4, 1, 0.5, r), 2);
+  assert.equal(machineShake(4, 0.5, 1, r), 1); // trauma squared
+});

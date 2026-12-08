@@ -151,6 +151,76 @@ Not in a normal run, so out of scope: the section doors (parked), the synergy we
 
 **Done when:** at least 7 of 10 cold players finish the orientation run and one daily unaided, and the frame-rate test passes on a mid-range phone.
 
+#### Phone basics, checked (Claude, 2026-12-08)
+
+All checks ran in headless Chrome over the DevTools protocol at phone sizes, against `node tools/serve.mjs`.
+
+**1. Frame rate in a floor-5 surge: passed on the desktop stand-in. A real phone is still to do.**
+- **Setup:** 390×844 at 3x density (the canvas draws at 900×1948). Dev kit floor 5, an 8-item build (Stage 3), god mode, the diver strafing.
+- **Measured:** the last 6 s of the floor (the surge), with the enemy cap at 23.
+
+| CPU throttle | Runs | Surge fps | Frame gap p95 | Frames over 22 ms | Script time per frame, avg / p95 |
+|---|---|---|---|---|---|
+| 4x | 3 | 60.0 | 16.7–16.8 ms | 0% | 3.3–3.5 / 4.7–5.2 ms |
+| 6x | 3 | 59.9–60.0 | 16.8 ms | 0% | 4.6–4.9 / 6.5–6.9 ms |
+
+- **On a busy machine** (2026-12-07, other sessions running): 4x still held 59.9 fps with 0% over 22 ms. 6x fell to about 52 fps with 11% of frames over 22 ms.
+  - The automatic reduce-effects switch (`render/perf.js`) tripped, and with effects reduced 6x held 59.5 fps (1% over 22 ms).
+  - Profile: no JS hotspot. About a third of the time is native canvas work (`drawImage`, `save`/`restore`).
+- `SLOW_MS` is left at 45 fps. Lowering it made the sticky switch trip on a loaded 4x run.
+- **Limit:** CPU throttling does not slow the GPU, and the Mac's GPU is fast, so canvas fill cost on a real phone is untested.
+
+**2. 360 px wide: passed.**
+- **Screens:** briefing, home, settings (top and scrolled), stats, board, fight HUD, dispenser, result card, plus the intake form.
+- **Sizes:** 360×640, 390×664, 360×780 and 390×844.
+- No page scrolls sideways anywhere. Nothing on screen spills past the viewport, other than the dev-only Reset run knob.
+- Settings scrolls inside its sheet, so FILE AND CLOSE can be reached at 360×640.
+- **Fixed:** the home screen's SETTINGS label ran 2 px past the right edge of its 54 px panel. The panel is now 66 px wide (`ui/home.js`).
+
+**3. Text size: fixed against the floor. Absolute size on short screens is a decision for Mathew.**
+- **The floor:** 12 px. That is the smallest sentence copy the game already sets on its 390×844 stage (`.dl-offer .ln` 12 px, the intake form 12.5 px).
+- **Raised to the floor:**
+  - every 11 px label: dossier, home, settings, pause, intake, intro report, career, archive, board, doors and the autopsy;
+  - the waiver footnote on the intake form, from 8.5 to 12 px;
+  - the debrief polaroid, now full size instead of scaled to 0.8, so its handwritten caption renders at 12 instead of 9.7.
+- At 390×844 nothing in the DOM now renders under 12 px, apart from the dev-only Reset run knob.
+- **Canvas HUD labels:** raised as far as their plates allow. DEPTH went from 6.5 to 7.6 px, XP from 8.7 to 9.8, LV from 9.8 to 10.8. They are stamped labels beside 15–18 px numbers, and they stay under the floor.
+- **Short screens:** the lab screens are one 390×844 stage, scaled to fit the window (`ui/scene.js` `fitScale`), so a short window shrinks everything together.
+  - At 360×640 the scale is 0.76; at 390×664 (a typical phone browser tab) it is 0.79.
+  - At 360×640, 12 px labels render at about 9 px and 13 px copy at 9.9 px.
+  - Raising font sizes can't fix this; only a different fit can.
+- **Proposal (provisional):** let the stage fit by width down to about 0.88 and crop the art's empty top and bottom margin rather than shrinking. Hades and Dead Cells on phones keep UI scale fixed and let the scene crop.
+  - This is a design call for Mathew, because DIVE and TRANSMIT sit near the bottom edge.
+- **Small tap targets** (reported, not changed):
+  - the stats footer keys are 40–64 × 17 px at 360×640;
+  - the board's stat tabs are 49 × 20 px.
+
+**4. Reduce-effects and screen shake: fixed.**
+- **Already worked:** the fight's shake goes through `shakeScale` in `main.js` `frame()`. Reduce effects reaches the fight (`fx.low`, damage numbers) and card finishes (`dl-calm`).
+- **Fixed:** the dispenser never received the reduce-effects setting. Its machine shake and the score tally's sheet shake ignored the Screen shake slider.
+  - Both now take the player's setting: `machineShake` in `dispense.js`, `tallyShakeAmp` in `ui/tally.js`.
+  - `main.js` now passes `reduceFx` and the shake scale to all four dispenser calls and to the result screen.
+- **Tests:** `tests/dispense.test.js` and `tests/tally.test.js` check that shake 0 gives no offset.
+
+**5. Board offline: passed.**
+- **How:** a claimed-name dive on a plain local build (with a board client), with every request to the board host failing in three ways:
+  - connection refused;
+  - HTTP 500;
+  - no answer at all.
+- Refused and 500 showed "BOARD OFFLINE · UNRANKED" at once. No answer showed it after the 3 s wait.
+- No exception and no console error in any of the three.
+- **The tag:**
+  - it sits bottom centre (y 606–630 at 360×640) and takes no taps;
+  - it stays through the run;
+  - the result's rank line fails quietly (`resultRankLine` returns null).
+
+**Also fixed for the gate:** `node --test` had been failing since `aa483e7` (2026-12-06). It loaded the sound test page `src/sound/test-page.js` as a test. The page is renamed `src/sound/sound-page.js` and `sound-test.html` points at it.
+
+**For Mathew, on a real phone:**
+1. **Frame rate:** a floor-5 surge on a mid-range Android. On a local build, `?dev` → Frame meter shows fps and the slowest 5% of frames. The meter only runs on localhost, so on an Android phone use Chrome's USB port forwarding (desktop `chrome://inspect` → Port forwarding 8790 → localhost:8790), then open `http://localhost:8790/?dev` on the phone.
+2. **Text size:** decide whether short phone browser tabs keep the uniform shrink, or get the width-fit crop above.
+3. **Tap targets:** check that the stats footer keys (17 px tall) can be hit.
+
 ### L6. A product, not a link (M decides, C builds)
 
 - **A domain.** Then the link preview image (`index.html` waits for the final domain), the Worker's address and the Pages address.

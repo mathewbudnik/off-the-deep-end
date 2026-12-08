@@ -50,7 +50,7 @@ export const countLine = (count) => (count == null || !Number.isFinite(count) ? 
 
 const CSS = `
 .in-form{box-sizing:border-box;padding:14px 14px 12px;font-family:'Special Elite',monospace;color:#1A1626;font-size:12.5px;line-height:1.45}
-.in-lbl{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.06em;color:#4A2E08;text-transform:uppercase}
+.in-lbl{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.06em;color:#4A2E08;text-transform:uppercase}
 .in-panel{margin-top:10px;padding:6px 8px 8px;border:22px solid transparent;border-image:url(assets/ui/parts/intake_panel.png) 30 fill / 22px stretch;image-rendering:pixelated;color:#E8E2CC}
 .in-panel .in-lbl{color:#E0A82E}
 .in-panel .in-tick{border-color:#E0A82E}
@@ -72,7 +72,7 @@ const CSS = `
 .in-name::placeholder{color:#4A2E0866;font-size:15px}
 .in-name:focus{border-bottom-color:${INK.blue}}
 .in-nerr{min-height:16px;margin-top:2px;font-family:'Gochi Hand',cursive;font-size:15px;color:${INK.red}}
-.in-clear{background:transparent;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.1em;color:#4A2E08;padding:2px 4px;border:1px solid #4A2E0888}`;
+.in-clear{background:transparent;font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.1em;color:#4A2E08;padding:2px 4px;border:1px solid #4A2E0888}`;
 // The intake's motion classes; read-only and reduced-motion forms use none of them.
 export const INTAKE_MOTION = ["in-slide", "in-pop", "in-peel", "in-tear"];
 export const TEAR_MS = 340;
@@ -161,11 +161,11 @@ export function showIntake(root, { date, count = null, signature = null, readOnl
 
   const foot = el("div", "", null, "position:absolute;left:14px;right:14px;bottom:8px");
   const enter = el("button", "in-enter", readOnly ? "BACK TO LAB" : "ENTER THE LAB");
-  foot.append(enter, el("div", "", WAIVER.footer, "margin-top:2px;font-family:'IBM Plex Mono',monospace;font-size:8.5px;line-height:1.3;color:#4A2E08;opacity:.7"));
+  foot.append(enter, el("div", "", WAIVER.footer, "margin-top:2px;font-family:'IBM Plex Mono',monospace;font-size:12px;line-height:1.2;color:#4A2E08;opacity:.7"));
   form.appendChild(foot);
 
   let strokes = signature ? signature.map((s) => s.map((p) => [...p])) : [], drawing = false, popped = -1, leaving = false;
-  const flag = el("div", "", "SIGN HERE", "display:flex;align-items:center;padding-left:8px;box-sizing:border-box;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;color:#FFFFFF;background:#D8263C;clip-path:polygon(0 0,82% 0,100% 50%,82% 100%,0 100%);box-shadow:1px 2px 0 #07060F66;pointer-events:none");
+  const flag = el("div", "", "SIGN HERE", "display:flex;align-items:center;padding-left:8px;box-sizing:border-box;font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.08em;color:#FFFFFF;background:#D8263C;clip-path:polygon(0 0,82% 0,100% 50%,82% 100%,0 100%);box-shadow:1px 2px 0 #07060F66;pointer-events:none");
   const state = () => waiverState({ ticks, strokes, readOnly, askName, name });
   const refresh = () => {
     const st = state();

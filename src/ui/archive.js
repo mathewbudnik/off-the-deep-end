@@ -209,7 +209,7 @@ const CSS = `
 .ar-jar>img{position:absolute;left:10px;bottom:0;width:32px;image-rendering:pixelated;pointer-events:none}
 .ar-tint{position:absolute;left:14px;top:20px;width:24px;height:65px;mix-blend-mode:multiply;pointer-events:none;border-radius:2px}
 .ar-blob{position:absolute;left:18px;top:38px;width:16px;height:16px;border-radius:50%;pointer-events:none}
-.ar-label{position:absolute;left:14px;top:93px;width:24px;height:10px;font-family:VT323,monospace;font-size:11px;line-height:10px;text-align:center;color:#E8E2CC;text-shadow:1px 1px 0 #07060F;pointer-events:none;letter-spacing:-.04em}
+.ar-label{position:absolute;left:14px;top:93px;width:24px;height:10px;font-family:VT323,monospace;font-size:12px;line-height:10px;text-align:center;color:#E8E2CC;text-shadow:1px 1px 0 #07060F;pointer-events:none;letter-spacing:-.04em}
 
 /* Ambient lit cryo-tube animations */
 .ar-jar.lit{animation:cryoBreathe 3.5s ease-in-out infinite}
@@ -395,7 +395,7 @@ export function showArchive(root, m, h = {}) {
     const big = artEl(tagArt, tagArt?.icons?.length > 1 ? 32 : 64, j.colour); // the specimen itself, large, pinned to the tag
     big.style.cssText += ";position:absolute;right:14px;top:10px;flex-direction:row";
     t.append(el("div", "", null, "position:absolute;left:22px;top:82px;width:14px;height:14px;border-radius:50%;background:#15133A;box-shadow:inset 0 0 0 2px #8A6E44"), big,
-      el("div", "", `${KIND_LABELS[m.tab]} ${j.code}${j.stage ? " · " + j.stage : ""}`, "font-size:11px;letter-spacing:.1em;color:#A89EB8"),
+      el("div", "", `${KIND_LABELS[m.tab]} ${j.code}${j.stage ? " · " + j.stage : ""}`, "font-size:12px;letter-spacing:.1em;color:#A89EB8"),
       el("div", "", j.name, "margin-top:3px;font-size:20px;line-height:1.1;padding-right:70px;color:#F4F1E8;text-shadow:0 0 8px " + j.colour + "66"));
     if (j.recipe) t.appendChild(el("div", "", j.recipe, "margin-top:6px;padding-right:70px;color:#C8C2D8"));
     if (j.effect) t.appendChild(el("div", "", j.effect, (j.recipe ? "" : "margin-top:6px;") + "padding-right:70px;color:#B8B2C8")); // clear of the art pinned top-right

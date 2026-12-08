@@ -78,7 +78,7 @@ function drawXpConduit(ctx, world, tx, ty, tw, th) {
   }
   ctx.fillStyle = "#ffffff30"; ctx.fillRect(ix + 1, ty + 1, iw - 2, 1); // the glass shine
   ctx.fillStyle = "#00000040"; ctx.fillRect(ix, ty + th - 1.5, iw, 1.5);
-  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(6); ctx.fillStyle = "#06140e"; ctx.globalAlpha = 0.55;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(7); ctx.fillStyle = "#06140e"; ctx.globalAlpha = 0.55;
   ctx.fillText("XP", ix + iw / 2, ty + th / 2 + 0.5);
   ctx.globalAlpha = 1;
   for (const cx of [tx - 1, tx + tw - cap - 1]) { // the steel end caps, banded like the kit's
@@ -202,7 +202,7 @@ function drawLeft(ctx, world, rowEnd) {
   well(ctx, x + 4, HEART_WELL.y, heartWellWidth(rowEnd, w), HEART_WELL.h);
   // level badge and the XP tube
   plate(ctx, x + 4, LV_Y, 24, 12, MINT, MINT_HI, "#2f8a66");
-  ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(7); ctx.fillStyle = "#06140e";
+  ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font(8); ctx.fillStyle = "#06140e";
   ctx.fillText(`LV${world.player.level}`, x + 16, LV_Y + 6); ctx.restore();
   drawXpConduit(ctx, world, x + 32, XP_Y, w - 36, 10);
   // one gauge per element: lit with its boss multiplier once carried, a dark socket before
@@ -230,7 +230,7 @@ function drawRight(ctx, world, clock, fx) {
   // depth plate, the clock window, the pause key
   plate(ctx, x + 4, 8, 24, PAUSE_KEY.h, "#9aa6a8", "#d4dcdc", "#5a6466");
   ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#1a2226";
-  ctx.font = font(4.5); ctx.fillText("DEPTH", x + 16, 13);
+  ctx.font = font(5.5); ctx.fillText("DEPTH", x + 16, 12.5); // as large as the plate allows over the number (L5 text size)
   ctx.font = font(11); ctx.fillText(world.tier <= FINAL_TIER ? String(world.tier) : `+${world.tier - FINAL_TIER}`, x + 16, 23.5);
   ctx.restore();
   const cx0 = x + 32, clockW = PAUSE_KEY.x - 4 - cx0;

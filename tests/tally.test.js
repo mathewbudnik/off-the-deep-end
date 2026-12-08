@@ -46,3 +46,11 @@ test("nixie tubes: right-aligned digits with commas, unlit padding, commas dropp
   assert.equal(nixieGlyphs(98765432).length, TUBES);
   assert.ok(nixieGlyphs(98765432).every((g) => g >= 0 && g <= 9));
 });
+
+test("the tally's shake follows the screen-shake setting (L5)", async () => {
+  const { tallyShakeAmp } = await import("../src/ui/tally.js");
+  assert.equal(tallyShakeAmp(50000, 0), 0); // shake off: the sheet stays still
+  assert.equal(tallyShakeAmp(50000, 1), Math.min(5, Math.log10(50000) - 2));
+  assert.equal(tallyShakeAmp(50000, 0.5), tallyShakeAmp(50000, 1) / 2);
+  assert.equal(tallyShakeAmp(5, 1), 1); // a small total still nudges
+});
