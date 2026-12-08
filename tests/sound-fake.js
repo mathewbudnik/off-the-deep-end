@@ -35,6 +35,7 @@ export class FakeCtx {
     const data = Array.from({ length: channels }, () => new Float32Array(length));
     return { numberOfChannels: channels, length, sampleRate: rate, duration: length / rate, getChannelData: (i) => data[i] };
   }
+  createWaveShaper() { const w = new FakeNode("shaper"); w.curve = null; return this.track(w); }
   createOscillator() { const o = new FakeSource("osc"); o.type = "sine"; return this.track(o); }
   createBufferSource() { const s = new FakeSource("buffer"); return this.track(s); }
   of(kind) { return this.nodes.filter((n) => n.kind === kind); }

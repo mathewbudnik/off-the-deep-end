@@ -89,7 +89,8 @@ async function boot(t, sim = false) {
       export const setMuffle = () => {};
       export const setAmbience = () => {};
       export const playSpawns = () => {};
-      export const muffleTarget = () => 0;`],
+      export const muffleTarget = () => 0;
+      export const sharedAudio = () => null;`],
     [url("render/draw.js"), `export * from ${JSON.stringify(url("render/draw.js?real"))};
       export function draw(...args) { globalThis.__mainFeel.renders.push(args); }
       export function drawStick() {}`],

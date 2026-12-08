@@ -69,6 +69,7 @@ async function boot(t, { boardUrl = "https://board.test", client = stubClient(),
       ${["playHit", "playKill", "playCrit", "playHurt", "playBoom", "playStamp", "duck", "playReelTick", "playReelLock", "playDash", "playRushCut", "playLayerBreak", "playChainUp", "playChainBreak", "playPodWarn",
     "playPodLand", "playGrateThud", "playGrateBurst", "playShoot", "playPropBreak", "playWord", "playCue", "playUi", "playCryoOpen", "playCryoClose", "setMuffle", "setAmbience", "playSpawns"].map((n) => `export const ${n} = () => {};`).join("\n")}
       export const muffleTarget = () => 0;
+      export const sharedAudio = () => null;
       export const musicTrack = () => "audio/theme.m4a";
       export const soundCues = () => [];`],
     [url("render/draw.js"), `export * from ${JSON.stringify(url("render/draw.js?real"))};

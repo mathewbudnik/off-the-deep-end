@@ -85,7 +85,7 @@ import { endModel, pickCard, showPickCard, showWatchBar, showWatchEnd, showWatch
 import { bestMoment, clipLines, momentLabel } from "./clip.js";
 import { clipMime, showClipBadge, showClipReady, startClipRecorder } from "./ui/clip.js";
 import { freezeForFrame, shakeFor, critShakeFor, shakeOffset, podFeel, shotKickFor } from "./render/feel.js";
-import { createMusic, musicTrack, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playRushCut, playLayerBreak, playChainUp, playChainBreak, playPodWarn, playPodLand, playGrateThud, playGrateBurst, playShoot, playPropBreak, playWord, soundCues, playCue, playUi, muffleTarget, setMuffle, setAmbience, playSpawns } from "./audio.js";
+import { createMusic, musicTrack, duck, playHit, playKill, playCrit, playHurt, playBoom, playStamp, playDash, playRushCut, playLayerBreak, playChainUp, playChainBreak, playPodWarn, playPodLand, playGrateThud, playGrateBurst, playShoot, playPropBreak, playWord, soundCues, playCue, playUi, muffleTarget, setMuffle, setAmbience, playSpawns, sharedAudio } from "./audio.js";
 import { ambienceState, spawnVoices } from "./sound/ambience.js";
 
 const params = new URLSearchParams(location.search);
@@ -217,8 +217,12 @@ function getDispensaryAudio() {
   if (musicGain(settings) === 0 && sfxGain(settings) === 0) return { audio: null, audioCtx: null };
   if (!dispensaryAudio) {
     try {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (Ctx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext, shared = sharedAudio();
+      if (shared) { // the machine sounds through the same helmet as the fight: its impacts in the water, DOSE in the suit
+        dispensaryCtx = shared.ctx;
+        dispensaryAudio = createDispenseAudio(dispensaryCtx, shared.buses);
+        dispensaryAudio.setMix({ music: musicGain(settings), sfx: sfxGain(settings) });
+      } else if (Ctx) {
         dispensaryCtx = new Ctx();
         try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
         dispensaryAudio = createDispenseAudio(dispensaryCtx);

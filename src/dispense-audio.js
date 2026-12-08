@@ -4,7 +4,12 @@
 const A = 220, NOTE = (semis) => A * 2 ** (semis / 12); // A3 root; stings in A minor
 const STING_NOTES = { 1: [12], 2: [12, 19], 3: [12, 15, 19, 24], 4: [12, 16, 19, 24] }; // BSL-4 resolves to A major (C#)
 
-export function createDispenseAudio(ctx) {
+// With `buses` (the helmet chain, src/sound/chain.js, on the same context) the machine joins the game's world: its impacts
+// sound through the water and DOSE's speaker sits in the suit. Without them it plays dry, as it always has.
+// `buses.level` trims what goes in so the machine keeps its old loudness through the game's effects gain (and its mute).
+export function createDispenseAudio(ctx, buses = null) {
+  const into = (bus) => { if (!bus) return null; const g = ctx.createGain(); g.gain.value = buses.level ?? 1; g.connect(bus); return g; };
+  const water = into(buses?.water), suit = into(buses?.suit);
   const out = ctx.createDynamicsCompressor();
   out.threshold.value = -18; out.ratio.value = 4;
   const sfx = ctx.createGain(); sfx.gain.value = 0.9;
@@ -13,24 +18,29 @@ export function createDispenseAudio(ctx) {
   // DOSE's small speaker: 300 Hz - 4 kHz, and a bitcrusher for the voice that the station's health turns down.
   const speaker = ctx.createBiquadFilter(); speaker.type = "highpass"; speaker.frequency.value = 300;
   const speakerLp = ctx.createBiquadFilter(); speakerLp.type = "lowpass"; speakerLp.frequency.value = 4000;
-  speaker.connect(speakerLp); speakerLp.connect(sfx);
+  speaker.connect(speakerLp); speakerLp.connect(suit ?? sfx);
   const crushCurve = (bits) => { const n = 2 ** bits, c = new Float32Array(1024); for (let i = 0; i < 1024; i++) c[i] = Math.round((i / 511.5 - 1) * n / 2) / (n / 2); return c; };
   const crusher = ctx.createWaveShaper(); crusher.curve = crushCurve(8);
   const voiceBus = ctx.createGain(); voiceBus.gain.value = 0.7; voiceBus.connect(crusher); crusher.connect(speaker);
-  const lowpassed = ctx.createBiquadFilter(); lowpassed.type = "lowpass"; lowpassed.frequency.value = 1200; lowpassed.connect(sfx);
+  let lowpassed = water;
+  if (!lowpassed) { lowpassed = ctx.createBiquadFilter(); lowpassed.type = "lowpass"; lowpassed.frequency.value = 1200; lowpassed.connect(sfx); }
+  // Impacts follow `route`: the water bus while an impact cue is scheduling (onWater), the dry effects bus otherwise.
+  const impact = water ?? sfx;
+  let route = sfx;
+  const onWater = (fn) => (...args) => { route = impact; try { return fn(...args); } finally { route = sfx; } };
 
   const noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   { const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
 
   const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
-  function noise(t, dur, { type = "bandpass", f = 2000, q = 1, peak = 0.3, a = 0.002, to = null, dest = sfx } = {}) {
+  function noise(t, dur, { type = "bandpass", f = 2000, q = 1, peak = 0.3, a = 0.002, to = null, dest = route } = {}) {
     const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = noiseBuf; s.loop = true; fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = q;
     if (to) fl.frequency.exponentialRampToValueAtTime(to, t + dur);
     env(g, t, a, peak, dur); s.connect(fl); fl.connect(g); g.connect(dest);
     s.start(t, Math.random()); s.stop(t + a + dur + 0.05);
   }
-  function tone(t, f, dur, { type = "sine", peak = 0.3, a = 0.002, to = null, dest = sfx } = {}) {
+  function tone(t, f, dur, { type = "sine", peak = 0.3, a = 0.002, to = null, dest = route } = {}) {
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(f, t);
     if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
@@ -51,7 +61,7 @@ export function createDispenseAudio(ctx) {
       const o = ctx.createOscillator(), sh = ctx.createWaveShaper(), g = ctx.createGain();
       const curve = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; curve[i] = Math.tanh(3 * x); }
       sh.curve = curve; o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(30, t + 0.3);
-      env(g, t, 0.002, big, 0.3); o.connect(sh); sh.connect(g); g.connect(sfx); o.start(t); o.stop(t + 0.4);
+      env(g, t, 0.002, big, 0.3); o.connect(sh); sh.connect(g); g.connect(route); o.start(t); o.stop(t + 0.4);
       tone(t, 180, 0.25, { to: 60, peak: 0.3 }); // upper harmonic so phone speakers keep the weight
       noise(t + 0.01, 0.6, { type: "lowpass", f: 8000, to: 250, peak: 0.3 });
       for (let i = 0; i < 5 + cls * 2; i++) tone(t + 0.05 + Math.random() * 0.4, 1500 + Math.random() * 2500, 0.015, { type: "triangle", peak: 0.06 });
@@ -102,6 +112,8 @@ export function createDispenseAudio(ctx) {
     alarm(t) { tone(t, 880, 0.12, { to: 660, type: "sawtooth", peak: 0.15 }); tone(t + 0.13, 587, 0.12, { to: 440, type: "sawtooth", peak: 0.12 }); noise(t + 0.02, 0.1, { type: "lowpass", f: 1200, peak: 0.08 }); },
     rimshot(t) { tone(t, 880 * 2 ** (5 / 12), 0.12, { peak: 0.07 }); tone(t + 0.11, 880 * 2 ** (-2 / 12), 0.2, { peak: 0.07 }); },
   };
+
+  for (const name of ["thunk", "crack", "burst", "land", "door"]) cues[name] = onWater(cues[name]);
 
   // DOSE's voice (bible §8, Celeste's method): a sawtooth through moving vowel formants, one syllable per 2 typed
   // characters, through a small speaker and a bitcrusher. health 1..0 rots it: fewer bits, wobble, dropouts, sagging ends.

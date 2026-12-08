@@ -161,6 +161,8 @@ export function muffleTarget(gameState, world) {
 export function setMuffle(m) { activeMusicInstance?.setMuffle?.(m); }
 // The lab bed, rationed breathing and boss presence (src/sound/ambience.js): main.js says what the screen is each frame.
 export function setAmbience(s) { activeMusicInstance?.setAmbience?.(s); }
+// The helmet's context and buses for the Dispensary (dispense-audio.js), once the first tap has unlocked them; else null.
+export function sharedAudio() { return activeMusicInstance?.shared?.() ?? null; }
 export function playSpawns(names = []) { for (const n of names) activeMusicInstance?.voice?.(n); }
 // Cue sounds are recipes (src/sound/recipes.js, cue.<name>). Reward cues are the lab's machinery, never a jingle (Mathew 2026-11-09).
 // warning (2 s) sounds its klaxon at 0 and 1 s, in step with draw.js drawBossWarning; kill (2.5 s) bursts about 1.1 s in and stamps
@@ -333,6 +335,8 @@ export function createMusic(src = "audio/theme.m4a") {
     },
 
     setAmbience(s) { ambienceNow = s ?? { mode: null }; },
+
+    shared() { return audioCtx && chain && unlocked() ? { ctx: audioCtx, buses: { water: chain.water, suit: chain.suit, level: 0.9 / SFX_GAIN } } : null; },
 
     toggleMute() {
       muted = !muted;
