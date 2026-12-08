@@ -331,15 +331,15 @@ test("main redraws leave gameplay and spawn RNG streams unchanged", async (t) =>
   assert.deepEqual(streams[1], streams[0]);
 });
 
-test("a crit adds a 0.04 s hit-stop outside the freeze gap, and none inside it", async () => {
+test("a crit adds a 0.07 s hit-stop outside the freeze gap, and none inside it", async () => {
   const { freezeForFrame, critShakeFor } = await import("../src/render/feel.js");
   const crit = [{ targetId: 9, amount: 5, crit: true, source: "hit" }], plain = [{ targetId: 9, amount: 5, crit: false, source: "hit" }];
   const fresh = freezeForFrame({ until: 0, lastAt: -1 }, [], crit, [], 10);
-  assert.ok(Math.abs(fresh.until - 10.04) < 1e-9);
+  assert.ok(Math.abs(fresh.until - 10.07) < 1e-9);
   assert.equal(freezeForFrame({ until: 0, lastAt: -1 }, [], plain, [], 10).until, 0);
   assert.equal(freezeForFrame(fresh, [], crit, [], 10.5), fresh, "inside the 1 s hit-freeze gap");
   assert.ok(freezeForFrame(fresh, [], crit, [], 11.1).until > 11.1);
-  assert.deepEqual(critShakeFor(crit, 10, -Infinity), { amp: 1.5, dur: 0.15 });
+  assert.deepEqual(critShakeFor(crit, 10, -Infinity), { amp: 2.5, dur: 0.15 });
   assert.equal(critShakeFor(crit, 10.3, 10), null, "at most once per 0.5 s");
   assert.ok(critShakeFor(crit, 10.5, 10));
   assert.equal(critShakeFor(plain, 20, -Infinity), null);

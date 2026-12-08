@@ -393,13 +393,13 @@ export function createMusic(src = "audio/theme.m4a") {
     playHit() { this.voice("hit", {}, { throttle: true }); },
     playKill(type) { this.voice("kill", { type }, { throttle: true }); },
     playHurt() { this.voice("hurt", {}, { claim: true }); }, // never gated (and it claims the gate, so this frame's hit stays quiet)
-    playCrit() { this.voice("crit", {}, { throttle: true }); },
+    playCrit() { this.voice("crit", {}, { throttle: true }); this.duck(0.2, 0.12); }, // a small dip in the music makes room for it
     playBoom() { // the signature blast; chained blasts in one burst sound once
       const now = audioCtx?.currentTime ?? 0;
       if (audioCtx && !soundThrottle(lastBoomAt, now, 0.08)) return;
       lastBoomAt = now;
       this.voice("boom");
-      this.duck(0.5, 0.3);
+      this.duck(0.65, 0.4);
     },
     playStamp() { this.voice("stamp"); }, // a rubber stamp landing on paper: the one dry sound outside the water
     playCryoOpen() { this.voice("cryoOpen"); },
@@ -413,7 +413,7 @@ export function createMusic(src = "audio/theme.m4a") {
     playGrateBurst() { this.voice("grateBurst"); }, // the cover tearing off
     playChainUp(stage) { this.voice("chainUp", { stage }); },
     playChainBreak() { this.voice("chainBreak"); },
-    playLayerBreak() { this.voice("layerBreak"); this.duck(0.7, 0.45); }, // boss layer shatter
+    playLayerBreak() { this.voice("layerBreak"); this.duck(0.85, 0.6); }, // boss layer shatter
     playPropBreak(type = "crate") { this.voice("prop", { type }); },
     playWord(tone = "strong") { this.voice("word", { tone }); },
     // bolt: the sniper's bolt-cycle window ({at, dur} seconds after the shot, shots.js boltWindow) for its two clacks.

@@ -46,7 +46,7 @@ const genericKill = (rng) => [click({ bright: 0.5, gain: 0.3 }, rng), thump({ si
 export const RECIPES = {
   // The signature sound: a chest-deep pressure thump, the water boiling, cavitation crackle, then the hull rings.
   boom: ({ size = 1 } = {}, rng) => [
-    thump({ size, gain: 0.34 }, rng),
+    thump({ size, gain: 0.42 }, rng),
     [{ kind: "noise", filter: "lowpass", freq: 900, to: 220, q: 0.8, at: 0.02, dur: 0.55 + 0.25 * size, peak: 0.1, attack: 0.05, bus: "water", tag: "rush", pri: 1 }],
     [sample("bubbles-rush", bubbles({ count: 4, size: 0.7, spread: 0.45, at: 0.04, gain: 0.6 }, rng), {}, rng)],
     fizz({ dur: 0.3, at: 0.02, gain: 0.6 }, rng),
@@ -62,7 +62,10 @@ export const RECIPES = {
 
   hit: (_, rng) => [click({ bright: 0.4, gain: 0.4 }, rng), thump({ size: 0.1, gain: 0.17 }, rng)].flat(),
 
-  crit: (_, rng) => [...click({ bright: 1, gain: 0.4 }, rng), sample("bubbles-small", bubbles({ count: 4, size: 0.25, spread: 0.08, gain: 0.7 }, rng), { gain: 0.5, dur: 0.35 }, rng)],
+  // A crit has its own voice (Hades, Dead Cells give it a distinct layer): a sharp metal strike in the water over a low punch,
+  // louder than a hit, and still bubbles, never a chime (rule 4).
+  crit: (_, rng) => [...click({ bright: 1, gain: 0.45 }, rng), sample("metal-strike", [noise({ freq: 1800, q: 6, dur: 0.06, peak: 0.08, tag: "knock" })], { gain: 2, dur: 0.22, rate: 1.7 }, rng),
+    tone({ from: 160, to: 55, dur: 0.14, peak: 0.2 }), sample("bubbles-small", bubbles({ count: 4, size: 0.3, spread: 0.08, gain: 0.8 }, rng), { gain: 0.6, dur: 0.35 }, rng)],
 
   kill: ({ type } = {}, rng) => (KILLS[type] ?? genericKill)(rng).flat(),
 
@@ -104,7 +107,7 @@ export const RECIPES = {
   chainBreak: (_, rng) => [[tone({ wave: "square", from: 520, to: 90, dur: 0.2, peak: 0.06, bus: "suit" }), hiss({ freq: 4000, dur: 0.4, peak: 0.05 })],
     bubbles({ count: 3, size: 0.4, spread: 0.3, gain: 0.6 }, rng)].flat(),
   // A boss layer shatters: the body, the plating tearing, the water boiling, a long hull ring.
-  layerBreak: (_, rng) => must([thump({ size: 1, gain: 0.34 }, rng), [tear({ freq: 1800, to: 600, q: 4, dur: 0.35, peak: 0.08 })],
+  layerBreak: (_, rng) => must([thump({ size: 1, gain: 0.4 }, rng), [tear({ freq: 1800, to: 600, q: 4, dur: 0.35, peak: 0.08 })],
     bubbles({ count: 6, size: 0.8, spread: 0.6 }, rng), ring({ pitch: 95, dur: 1.8, gain: 0.9 }, rng), fizz({ dur: 0.3 }, rng),
     [sample("boss-screech", [tone({ wave: "sawtooth", from: 600, to: 220, at: 0.05, dur: 0.8, peak: 0.04, attack: 0.05 })], { gain: 3, dur: 1.5 }, rng)]].flat()),
 
