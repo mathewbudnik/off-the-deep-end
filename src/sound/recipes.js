@@ -80,7 +80,7 @@ export const RECIPES = {
   "shot.rifle": (_, rng) => [click({ bright: 0.7, gain: 0.3 }, rng), [tone({ from: 340, to: 180, dur: 0.045, peak: 0.06 })],
     bubbles({ count: 1, size: 0.2, gain: 0.3 }, rng)].flat(),
   // Heavy guns carry low end and a pressure blast (Doom 2016, Enter the Gungeon; Mathew 2026-12-07: shotgun and sniper should feel powerful).
-  "shot.shotgun": (_, rng) => [click({ bright: 0.4, gain: 0.45 }, rng), thump({ size: 0.45, gain: 0.24 }, rng),
+  "shot.shotgun": (_, rng) => [click({ bright: 0.4, gain: 0.45 }, rng), thump({ size: 0.45, gain: 0.16 }, rng),
     [rush({ freq: 1400, to: 300, dur: 0.18, peak: 0.08, attack: 0.003 }), tone({ wave: "triangle", from: 300, to: 200, dur: 0.08, peak: 0.06 })],
     bubbles({ count: 3, size: 0.45, spread: 0.12, gain: 0.7 }, rng)].flat(),
   // A deep pressure crack with a cavitation trail; the bolt (lift-and-pull, push-and-lock) stays dry in the suit.
