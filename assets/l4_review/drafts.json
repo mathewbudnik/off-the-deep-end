@@ -1,0 +1,17 @@
+[
+  { "id": "gunbot_hit", "title": "2. Mini-Me Maker: gunbot hit (fx/gunbot_hit)", "status": "draft",
+    "note": "Gemini, from the gunbot hatch, the slash and the item icon. 4 frames of 32x32. It plays where a gunbot bullet lands. Mint-cyan like the hatch, because the gunbot is the diver's own helper.",
+    "placeholder": "docs/l4/fx-placeholders.png",
+    "drafts": [ { "file": "assets/l4_review/drafts/gunbot_hit.png", "fw": 32, "fh": 32, "frames": 4, "fps": 14, "phone": 2 } ] },
+  { "id": "hud", "title": "1. Corner HUD panels: plate, well, plaque, depth plate", "status": "waiting",
+    "note": "Not generated yet: Gemini's image quota ran out on this batch (429, resets about 03:45 on 2026-12-08). The brief is in docs/l4/briefs.md.",
+    "placeholder": "docs/l4/hud-panels.png" },
+  { "id": "rush_cut", "title": "3. Bloodrush: the cut (fx/rush_cut)", "status": "waiting",
+    "note": "Not generated yet (Gemini quota).", "placeholder": "docs/l4/fx-placeholders.png" },
+  { "id": "gild", "title": "4. Midas Apocalypse: gild and shard (fx/gild_on, fx/gild_shard)", "status": "waiting",
+    "note": "Not generated yet (Gemini quota).", "placeholder": "docs/l4/fx-placeholders.png" },
+  { "id": "icon", "title": "App icon", "status": "waiting",
+    "note": "Today's icon (below) is off-spec: a dark diver with a red visor and a yellow-eyed creature. The new one shows the mint diver. Not generated yet (Gemini quota).",
+    "placeholder": "assets/ui/app-icon-512.png" },
+  { "id": "preview", "title": "Link preview 1200x630", "status": "waiting", "note": "None exists yet. Not generated yet (Gemini quota)." }
+]

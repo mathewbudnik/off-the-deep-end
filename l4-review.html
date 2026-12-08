@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>L4 art review</title>
+  <style>
+    html, body { margin: 0; background: #0B0A1F; color: #C9B8FF; font: 13px ui-monospace, monospace; }
+    header { position: sticky; top: 0; z-index: 2; background: #0B0A1F; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; border-bottom: 1px solid #2A253E; }
+    h1 { margin: 0; font-size: 15px; color: #F4F1E8; }
+    header p { margin: 4px 0 0; color: #8F86B8; font-size: 12px; line-height: 1.4; }
+    main { padding: 12px; display: flex; flex-direction: column; gap: 22px; max-width: 760px; }
+    h2 { margin: 0 0 4px; font-size: 14px; color: #F4F1E8; }
+    .card > p { margin: 0 0 8px; color: #8F86B8; font-size: 12px; line-height: 1.4; }
+    .pair { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start; }
+    figure { margin: 0; background: #12282C; border: 1px solid #2A253E; padding: 8px; }
+    figcaption { color: #9FB3AE; font-size: 11px; margin-bottom: 6px; }
+    figure img.shot { display: block; max-width: 100%; width: 340px; image-rendering: pixelated; }
+    canvas { display: block; image-rendering: pixelated; }
+    .status { display: inline-block; margin-left: 6px; padding: 1px 6px; border: 1px solid #3A3570; border-radius: 4px; font-size: 11px; color: #FFB59A; }
+    .status.approved { color: #7CF5D0; border-color: #7CF5D0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>L4: placeholders and their Gemini drafts</h1>
+    <p>Left: what a player sees today. Right: the draft, animated on the floor colour at phone scale and at 4x. Nothing here is wired into the game until approved. The list and the decisions are in docs/2026-11-22-launch-plan.md, L4.</p>
+  </header>
+  <main id="list"></main>
+  <script type="module">
+    const list = document.getElementById("list");
+    const items = await (await fetch("assets/l4_review/drafts.json", { cache: "no-cache" })).json();
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const anims = [];
+    for (const it of items) {
+      const card = el("section", "card");
+      const h = el("h2", null, it.title); h.append(el("span", `status ${it.status ?? ""}`, it.status ?? "draft")); card.append(h);
+      if (it.note) card.append(el("p", null, it.note));
+      const pair = el("div", "pair");
+      if (it.placeholder) { const f = el("figure"); f.append(el("figcaption", null, "today (placeholder)")); const i = el("img", "shot"); i.src = it.placeholder; f.append(i); pair.append(f); }
+      for (const d of it.drafts ?? []) {
+        const img = new Image(); img.src = d.file + "?v=" + Date.now();
+        await img.decode().catch(() => {});
+        for (const [label, k] of [["phone scale", d.phone ?? 1], ["4x", 4]]) {
+          const f = el("figure"); f.append(el("figcaption", null, `${d.label ?? d.file.split("/").pop()} · ${label}`));
+          const fw = d.fw ?? img.width, fh = d.fh ?? img.height, n = d.frames ?? 1;
+          const c = el("canvas"); c.width = Math.round(fw * k); c.height = Math.round(fh * k); c.style.background = d.bg ?? "#12282C";
+          f.append(c); pair.append(f);
+          anims.push({ c, img, fw, fh, n, fps: d.fps ?? 10, k });
+        }
+      }
+      card.append(pair); list.append(card);
+    }
+    const t0 = performance.now();
+    const tick = (now) => {
+      for (const a of anims) {
+        const ctx = a.c.getContext("2d"); ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, a.c.width, a.c.height);
+        const f = Math.floor(((now - t0) / 1000) * a.fps) % a.n;
+        ctx.drawImage(a.img, f * a.fw, 0, a.fw, a.fh, 0, 0, a.c.width, a.c.height);
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

@@ -90,6 +90,55 @@ Play each on the phone. Keep, tune or park it.
 
 **Done when:** no screen in a normal run shows a placeholder, the diver sheets are approved and live, and the share images exist at their final sizes.
 
+#### The placeholder list (Claude, 2026-12-07)
+
+How it was found:
+- 14 headless runs covering all 7 boss strains and 35 items, drawing every frame, with every sheet the renderer asked for and didn't have logged.
+- The 41 `review.html` views at phone size.
+- A live phone-size run of the briefing, the Dispensary, the fight and a pod breach.
+
+Screenshots are in `docs/l4/`. Each decision is provisional until Mathew approves it.
+
+**Draw (Gemini; drafts on `l4-review.html`, wired only after approval):**
+
+| # | Placeholder | Seen | Screenshot | Note |
+|---|---|---|---|---|
+| 1 | The corner HUD panels: riveted plates, wells, the `x1` chain plaque, the XP tube and the depth fuses | every fight | `l4/hud-panels.png` | Code-drawn since V4, because the Gemini kit (`assets/ui/hud/panel_*`, `score_nixie`, `plaque_multiplier`, `chain_gauge`) has its numbers baked in. Brief: the same kit with empty wells. The numbers, fuses and fills stay live in code. This also closes Phase 3b's chain-gauge item. |
+| 2 | Mini-Me Maker's gunbot hit (`fx/gunbot_hit`): a mint ring | runs with the item | `l4/fx-placeholders.png` | 32×32, about 4 frames |
+| 3 | Bloodrush's cut (`fx/rush_cut`): a code-drawn red and white X | runs with the mythic | `l4/fx-placeholders.png` | Drawn over the small `rush_slash` sprite because that sprite was hard to see (2026-11-11). Draw it large. |
+| 4 | Midas Apocalypse's gild (`fx/gild_on`, a gold ring closing) and shard (`fx/gild_shard`, a gold streak) | runs with the mythic | `l4/fx-placeholders.png` | Gold is "loot" warmth, which is on-spec |
+
+**Cut (code only, reusing existing art):**
+
+| # | Placeholder | Screenshot | Fix |
+|---|---|---|---|
+| 5 | The pod breach warning on the left and right walls: a flat purple polygon (`drawDent`) | `l4/breach-dent.png` | The breach itself already rotates `hope/breach_top` for side walls. The warning should do the same. |
+| 6 | The coach line at the bottom of the screen: a plain dark box | `l4/coach-box.png` | Frame it with the existing `ui/terminal_frame_9slice` |
+
+**Keep code-drawn.** These must match a hitbox, a meter or a live number exactly, so art would lie. Mathew may overrule.
+- Boss telegraphs and danger zones (danger yellow).
+- Item reach rings.
+- The status buildup meter over a foe (`l4/status-meter.png`).
+- Needle Nose's laser, stretched to its real hit line (`l4/needle-lance.png`).
+- Bloodrush's ready ring and target ticks, drawn over the `vfx/rush_ready` sprite.
+- Damage numbers.
+
+**Already fixed, nothing to do:**
+- The two-letter item icons: all 65 items load a Gemini icon, so the code tile never draws in a run.
+- `web.js`'s element tags: nothing shows that screen.
+- The boss strip: drawn from Gemini's A7 sheets. The "code-drawn" comment in `draw.js` is stale.
+
+**Waiting on the gemini-diver session:**
+- The diver's paper-doll pieces and suit damage stages. These draw nothing when missing, so they show no placeholder.
+- The wardrobe suits, which are the mint sheets recoloured flat.
+
+**Share images:**
+- **The app icon** (`assets/ui/app-icon-{1024,512,192,180}.png`): it exists but is off-spec. It shows a dark diver with a red visor and a yellow-eyed creature, not the mint hero. Regenerate it with the mint diver.
+- **The link preview** (1200×630): none exists yet. Make it now; the `og:image` tag still waits on the domain (L6).
+- **3 to 5 phone screenshots and the 15-second clip:** pending until the new diver is live.
+
+Not in a normal run, so out of scope: the section doors (parked), the synergy web, and the dev and review pages.
+
 ### L5. Strangers can play it (M runs it, C fixes)
 
 - **A cold-player test:** 5 to 10 people who have never seen the game. Each plays the orientation run and one daily on their own phone, with nobody explaining. Write down where each stalls or quits.

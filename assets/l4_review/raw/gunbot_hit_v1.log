@@ -1,0 +1,10 @@
+I've sent the brief and style references to the `image-generator` subagent to generate [gunbot_hit_v1.png](file:///Users/mathewbudnik/daily-lab/assets/l4_review/raw/gunbot_hit_v1.png). Waiting for it to finish.
+Checking the layout and bounding boxes of the generated sprite frames.
+Testing how `l4_process.py` detects the 4 frames in the generated image.
+Asking `image-generator` to adjust the cell padding and spacing between frames 2, 3, and 4 so all 4 frames fit cleanly in equal square cells and pass `l4_process.py` frame detection.
+Generated the 4-frame hit spark sprite strip using the `image-generator` subagent (referencing [gunbot_hatch.png](file:///Users/mathewbudnik/daily-lab/assets/fx/gunbot_hatch.png), [rush_slash.png](file:///Users/mathewbudnik/daily-lab/assets/fx/rush_slash.png), and [icon_mini-me-maker.png](file:///Users/mathewbudnik/daily-lab/assets/icons/icon_mini-me-maker.png)) and saved it to [gunbot_hit_v1.png](file:///Users/mathewbudnik/daily-lab/assets/l4_review/raw/gunbot_hit_v1.png).
+
+### Details
+- **Source generation**: `image-generator` produced [gunbot_hit_v1_final_1796705882918.jpg](file:///Users/mathewbudnik/.gemini/antigravity-cli/brain/d50ce58e-7e1d-4ebe-86bf-8fad898e115c/gunbot_hit_v1_final_1796705882918.jpg) (`1376x768`, `16:9` JPEG).
+- **Formatting & layout**: Because `generate_image` outputs `16:9` JPEGs, the 4 generated frames were arranged into 4 equal `440x440` square cells (`1760x440` RGB PNG) on flat `#FF00FF` magenta so no frame touches any cell edge and [l4_process.py](file:///Users/mathewbudnik/daily-lab/tools/l4_process.py) cleanly separates all 4 frames (`128x32`, `4x 32x32` in a `/tmp` verification run).
+- **Verification**: Ran `python3 /Users/mathewbudnik/daily-lab/tools/verify_art_guardrails.py` (`728` assets checked, `0` warnings, `0` errors).

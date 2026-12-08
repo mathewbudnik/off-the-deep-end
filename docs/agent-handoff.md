@@ -2176,3 +2176,18 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 - **Misses:** interior black is 23.5% against a target under 10%. About 100 of its 344 px are the gas mask; the rest are black seams between plates. The next brief asks for plate seams in the suit's deep shade `#1B3E45`. Lone pixels are just over the 8% target. The red eye uses two off-palette reds and does not recolour with suits.
 - **Blocked:** Gemini's image quota ran out (HTTP 429; it resets about 4h47m after 2026-12-07 ~22:55 local). Frames 2–4 (breathing, generated as Gemini edits of frame 1) wait for the reset.
 - **What I need (Mathew):** pick a face, A or B, and say whether the frame-1 look is right before I generate frames 2–4.
+
+## 2026-12-07 · Claude · L4 placeholders, batch 1: the list and a pilot sprite
+
+- **The list** is in `docs/2026-11-22-launch-plan.md` under L4, with screenshots in `docs/l4/`. Proposed: draw 4 pieces, cut 2, keep 6 as code (they match hitboxes or live numbers). All of it is provisional until Mathew answers.
+  - **Draw:** the corner HUD panels, `fx/gunbot_hit`, `fx/rush_cut`, `fx/gild_on` and `fx/gild_shard`.
+  - **Cut (code only):** the left/right pod breach dent, which should reuse `hope/breach_top` rotated; and the coach line box, which should use `ui/terminal_frame_9slice`.
+  - **Already gone:** the two-letter item icons. All 65 items load Gemini icons.
+- **How it was found:** a runtime probe, 14 headless runs drawing every frame with every missed `getSheet` logged; the 41 `review.html` views; a live phone run.
+- **Pipeline:**
+  - `agy -p` with up to 3 reference images per call.
+  - `tools/l4_process.py` keys out magenta, splits the cells, scales nearest-neighbour, snaps to the draft's own colours and forces alpha to 0/255. Snapping to a reference sheet's palette pulled the wrong hues in, so it uses the draft's own.
+- **Pilot:** `assets/l4_review/drafts/gunbot_hit.png`, 4 × 32×32, 6 colours, binary alpha. It is on `l4-review.html` (raw file in `assets/l4_review/raw/`). Nothing is wired and the manifest is untouched.
+- **Blocked:** Gemini's image quota (429, shared with the gemini-diver session) resets about 03:45 on 2026-12-08. The HUD pieces, rush_cut, gild, the app icon and the link preview wait for it. Their ready briefs are in `docs/l4/briefs.md`.
+- **Found:** the live app icon is off-spec. It shows a dark diver with a red visor and a yellow-eyed creature, not the mint hero.
+- **Next:** Mathew answers the list. Generate the waiting briefs after the reset. Wire the approved art and make the two cuts. Run `node --test`, `verify_build.mjs` and `verify_art_guardrails.py`.
