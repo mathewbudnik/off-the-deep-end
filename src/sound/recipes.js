@@ -8,7 +8,7 @@ export const rushPitch = (link) => 520 * 2 ** (Math.min(Math.max(0, link ?? 0), 
 export const chainPitch = (stage) => 440 * 2 ** (Math.max(0, stage ?? 0) * 3 / 12);
 
 // Voice budgets (plan: docs/superpowers/plans/2026-12-06-sound-system.md): the signature blast may spend the most.
-export const BUDGET = { boom: 14, layerBreak: 17, "cue.entrance": 17, "cue.kill": 16, "shot.sniper": 8, "shot.pistol": 7, hit: 5, crit: 5, kill: 5, hurt: 5 }; // layerBreak and cue.entrance +1 for the boss screech and scream (2026-12-07)
+export const BUDGET = { boom: 14, layerBreak: 17, "cue.entrance": 17, "cue.kill": 16, "shot.sniper": 11, "shot.shotgun": 9, "shot.pistol": 7, hit: 5, crit: 5, kill: 5, hurt: 5 }; // layerBreak and cue.entrance +1 for the boss screech and scream (2026-12-07)
 export const voiceBudget = (name) => BUDGET[name] ?? (name.startsWith("shot.") ? 5 : 8);
 
 // Per enemy type: each dies with its own voice, over the same readable click.
@@ -79,12 +79,14 @@ export const RECIPES = {
   // --- Shots: each keeps the readable click in the suit. ---
   "shot.rifle": (_, rng) => [click({ bright: 0.7, gain: 0.3 }, rng), [tone({ from: 340, to: 180, dur: 0.045, peak: 0.06 })],
     bubbles({ count: 1, size: 0.2, gain: 0.3 }, rng)].flat(),
-  "shot.shotgun": (_, rng) => [click({ bright: 0.4, gain: 0.35 }, rng),
-    [tone({ from: 120, to: 60, dur: 0.12, peak: 0.12 }), tone({ wave: "triangle", from: 300, to: 200, dur: 0.08, peak: 0.06 })],
-    bubbles({ count: 2, size: 0.4, spread: 0.1, gain: 0.6 }, rng)].flat(),
+  // Heavy guns carry low end and a pressure blast (Doom 2016, Enter the Gungeon; Mathew 2026-12-07: shotgun and sniper should feel powerful).
+  "shot.shotgun": (_, rng) => [click({ bright: 0.4, gain: 0.45 }, rng), thump({ size: 0.45, gain: 0.24 }, rng),
+    [rush({ freq: 1400, to: 300, dur: 0.18, peak: 0.08, attack: 0.003 }), tone({ wave: "triangle", from: 300, to: 200, dur: 0.08, peak: 0.06 })],
+    bubbles({ count: 3, size: 0.45, spread: 0.12, gain: 0.7 }, rng)].flat(),
   // A deep pressure crack with a cavitation trail; the bolt (lift-and-pull, push-and-lock) stays dry in the suit.
-  "shot.sniper": ({ bolt } = {}, rng) => [click({ bright: 1, gain: 0.5 }, rng),
-    [tone({ wave: "sawtooth", from: 900, to: 90, dur: 0.16, peak: 0.05 })], fizz({ dur: 0.25, gain: 0.8 }, rng),
+  "shot.sniper": ({ bolt } = {}, rng) => [click({ bright: 1, gain: 0.55 }, rng), thump({ size: 0.6, gain: 0.42 }, rng),
+    [tone({ wave: "sawtooth", from: 900, to: 90, dur: 0.16, peak: 0.07 })], fizz({ dur: 0.25, gain: 0.8 }, rng),
+    [sample("bubbles-rush", bubbles({ count: 2, size: 0.5, spread: 0.3, at: 0.05, gain: 0.4 }, rng), { gain: 0.5, dur: 0.6 }, rng)],
     bolt ? [click({ bright: 0.8, gain: 0.25, at: bolt.at }, rng), click({ bright: 0.6, gain: 0.3, at: bolt.at + bolt.dur * 0.75 }, rng)] : []].flat(2),
   // Burst (Mathew 2026-11-12): the first round lands heavier, the rest are light quick pops; an empty cell clacks out and the next clicks in.
   "shot.pistol": ({ burst } = {}, rng) => {

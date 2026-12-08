@@ -427,6 +427,7 @@ export function createMusic(src = "audio/theme.m4a") {
       lastShotBlipAt = now;
       const kind = ["sniper", "shotgun", "rifle", "pistol"].find((k) => weapon.includes(k)) ?? "dart";
       this.voice(`shot.${kind}`, { bolt, burst });
+      if (kind === "sniper") this.duck(0.35, 0.25); else if (kind === "shotgun") this.duck(0.25, 0.18); // the heavy guns push the music aside
     },
     // A reward sting (STINGS); false when it is not loaded yet, muted or locked.
     playSting(name) {

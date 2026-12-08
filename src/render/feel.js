@@ -73,5 +73,5 @@ export function podFeel(events) {
 
 // A heavy gun's recoil kick on every shot (the bolt sniper: one round per bolt, so each one should land like a hit). {amp, dur} or null.
 // The burst pistol rattles: a slight, short kick on every round (Mathew 2026-11-12; 1.1 was too much once fire rate stacked).
-export const SHOT_KICK = { "bolt-sniper": { amp: 2, dur: 0.12 }, "plasma-pistol": { amp: 0.5, dur: 0.04 } };
+export const SHOT_KICK = { "bolt-sniper": { amp: 3, dur: 0.14 }, "trench-shotgun": { amp: 2, dur: 0.1 }, "plasma-pistol": { amp: 0.5, dur: 0.04 } }; // heavy guns kick (Mathew 2026-12-07)
 export const shotKickFor = (spec) => SHOT_KICK[spec?.weaponId] ?? null;
