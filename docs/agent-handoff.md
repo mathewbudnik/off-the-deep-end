@@ -2160,3 +2160,19 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 **Next:**
 - Mathew's ear pass on a phone: sound-test.html lists every recipe with a "recorded textures" toggle and a measure table. Levels are set by the measure table, not by ear.
 - Merging feat/sound to main is Mathew's call.
+
+## 2026-12-07 · Claude · L4 diver regen with Gemini, batch 1: `diver_e_idle` frame 1, two faces
+
+- **How:** `agy -p` → its `image-generator` subagent (Nano Banana, `gemini-3.1-flash-image`). It takes at most **3** reference images per call (it read a 4th as text). It writes 1024² JPEGs and converts them to PNG at the path asked. Raw outputs, briefs and logs: `assets/hero_review/diver-cleanup/raw/`.
+- **Clean-up script:** `tools/diver_gen_pipeline.py`. It keys out magenta, finds Gemini's pixel grid (12.8 px = 1024/80, so Gemini drew on an 80-cell canvas), samples cell centres, snaps to the §3 palette, places the frame so the feet match the live sheet (bottom row 69, x 37), writes the `#FF8000` grip on the front glove, and measures. It draws nothing.
+- **Drafts on `diver-review.html`:** `face_a_red_eye.png` (generation v1) and `face_b_orange_visor.png` (a Gemini edit of v1 that changes only the eye). Each has a `_slots.png` whose grip is at (55, 38), on the new closed fist. The rifle sits in the fist. BURN TEAM recolours the whole body.
+
+| frame 1 | colours | mint | lone px | interior black | dark outline | size |
+|---|---|---|---|---|---|---|
+| live `diver_e_idle` | 79 | 16% | 28% | (26% per the critique) | n/a | 43 × 59 |
+| A red eye | 17 (2 off-palette reds, the eye) | 38.5% | 8.6% | 23.5% | 94% | 42 × 58 |
+| B orange visor | 16, all §3 | 38.5% | 9.4% | 23.6% | 94% | 42 × 58 |
+
+- **Misses:** interior black is 23.5% against a target under 10%. About 100 of its 344 px are the gas mask; the rest are black seams between plates. The next brief asks for plate seams in the suit's deep shade `#1B3E45`. Lone pixels are just over the 8% target. The red eye uses two off-palette reds and does not recolour with suits.
+- **Blocked:** Gemini's image quota ran out (HTTP 429; it resets about 4h47m after 2026-12-07 ~22:55 local). Frames 2–4 (breathing, generated as Gemini edits of frame 1) wait for the reset.
+- **What I need (Mathew):** pick a face, A or B, and say whether the frame-1 look is right before I generate frames 2–4.

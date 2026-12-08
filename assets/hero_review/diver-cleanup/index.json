@@ -1,4 +1,9 @@
 {
- "updated": null,
- "files": []
+ "updated": "2026-12-08 04:59 UTC",
+ "files": [
+  "face_a_red_eye.png",
+  "face_a_red_eye_slots.png",
+  "face_b_orange_visor.png",
+  "face_b_orange_visor_slots.png"
+ ]
 }

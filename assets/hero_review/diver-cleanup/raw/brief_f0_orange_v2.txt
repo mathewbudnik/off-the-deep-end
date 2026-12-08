@@ -1,0 +1,7 @@
+Use your image-generator subagent to EDIT an image. Attach as image inputs:
+1. /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/gen_f0_red_v1.png  (the image to edit: our pixel-art diver on magenta, every sprite pixel a 12.8x12.8 block on an 80x80 grid)
+2. /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/palette_swatch.png (the allowed colours)
+
+Change ONLY the eye. Keep every other pixel of image 1 exactly as it is: same pose, same size, same position, same grid, same colours, same magenta #FF00FF background.
+The round red eye on the right side of the dark gas mask becomes a short horizontal visor slit of the same size as the old eye: about 4 sprite pixels wide and 2 sprite pixels tall, inside the mask. Upper row orange #FF4500, lower row darker orange #C42B00, and ONE white #FFFFFF glint pixel at its top-left. No red anywhere on the face. Flat colours, no glow, no anti-aliasing.
+Save as /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/gen_f0_orange_v2.png (PNG, 1024x1024) and reply with the absolute path of every file you saved.

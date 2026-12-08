@@ -1,0 +1,20 @@
+Use your image-generator subagent with ALL of these reference images attached (pass them as image inputs):
+- /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/ref_live_e_idle_f0_12x.png : our current hero diver, frame 1 of the side idle, magnified 12x. This is THE character. Keep its silhouette, proportions, pose, big rounded helmet, gas-mask face shape, backpack tank on its back, chunky boots and level of detail.
+- /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/ref_live_e_idle_strip.png : the same diver, all 4 idle frames at real size (80x80 each).
+- /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/palette_swatch.png : the ONLY colours allowed, grouped by channel.
+- /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/ref_rifle_8x.png : the rifle the game mounts in the diver's front hand at run time. Context only: do NOT draw the rifle.
+
+Make ONE image, 1024x1024, flat solid magenta #FF00FF background, nothing else in it (no text, no shadow, no ground, no border).
+It is a clean pixel-art sprite of the same diver, facing RIGHT, standing idle, no gun. Draw it on a strict square pixel grid: every sprite pixel is exactly a 16x16 block of one flat colour. The figure is about 30 sprite pixels wide and 58 sprite pixels tall, centred.
+
+Fix these problems of the current sprite (they are the point of this redraw):
+1. Colours: use ONLY the exact colours on the palette swatch, flat, no gradients, no anti-aliasing, no dithering, no noise.
+   - SUIT channel (the mint ramp #D9FFF3 #7CF5D0 #3FC9A4 #1B3E45): helmet shell, shoulder pad, chest plate, thigh plates, shin plates and boots are hard mint armour plates. Mint must cover at least a third of the figure (today the chest and legs are purple; make the chest plate, thighs and shins mint).
+   - ACCENT channel (lavender #B9A4FF #8B76D9 #54469E): only the backpack tank, the hose and the rebreather jaw.
+   - UNDERSUIT (dark #3B3456 #2A253E #1F1B30): flexible suit at the joints (elbows, knees, waist), the belt, and the gloves.
+   - METAL (#8A93A6 #5A6070): at most a valve or a buckle.
+   - OUTLINE (#0B0A1F #151324): a clean 1-pixel dark outline all round the figure, and black only between overlapping parts. No black seams cutting plates into islands.
+2. No confetti: no lone single pixels, no scratches or specks on the helmet, no tiny dots on the tank. Every shape is a deliberate clean cluster of at least 2 pixels. Light comes from the top-left: each plate is a highlight on its top-left edge, main colour, shade on its bottom-right.
+3. Hands: the front (right-hand side) arm is NOT raised and NOT pointing. The forearm comes forward at chest height and ends in a CLOSED fist glove (dark undersuit colours) held in front of the chest, about at 60% of the figure's height from the feet, as if gripping the handle of a rifle that will be added later. The back arm hangs relaxed.
+4. Face: keep the dark gas-mask shape and the single round red eye exactly as in the reference (the only exception to the palette: the eye may use bright red #FF2A2A with a #A81020 shade and one white #FFFFFF glint pixel).
+Save the result as /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/gen_f0_red_v1.png (convert to PNG if the tool writes JPG) and reply with the absolute path of every file you saved.
