@@ -2191,3 +2191,20 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 - **Blocked:** Gemini's image quota (429, shared with the gemini-diver session) resets about 03:45 on 2026-12-08. The HUD pieces, rush_cut, gild, the app icon and the link preview wait for it. Their ready briefs are in `docs/l4/briefs.md`.
 - **Found:** the live app icon is off-spec. It shows a dark diver with a red visor and a yellow-eyed creature, not the mint hero.
 - **Next:** Mathew answers the list. Generate the waiting briefs after the reset. Wire the approved art and make the two cuts. Run `node --test`, `verify_build.mjs` and `verify_art_guardrails.py`.
+
+## 2026-12-08 · Claude · L4 placeholders, batch 2: Gemini drafts after the quota reset
+
+- **New drafts on `l4-review.html`**, all from `agy` with 3 references each, processed by `tools/l4_process.py`. Every draft has binary alpha and 6–12 colours.
+  - `fx/rush_cut` (5 × 64×64) and `fx/gild_on` (5 × 48×48).
+  - `fx/gild_shard` (4 × 32×16).
+  - The four blank HUD pieces, at 2× HUD units: a 9-slice plate, the score/clock well, the chain plaque and the depth plate.
+  - The app icon: the mint diver in a porthole, at 1024/512/192/180. It reads at 48 px.
+- **Not generated:** the link preview. It hit 429 again at 09:37 (resets about 14:20). The brief is in `docs/l4/briefs.md`.
+- **Pipeline fixes:**
+  - The frame scale now fits width and height separately. The thin shard came out too small before.
+  - The magenta key drops any pixel whose red and blue are both well above its green, which removes the purple fringe.
+  - The icon is snapped with octree quantisation, not median cut. Median cut erased its small red goggles.
+- **For Mathew:**
+  - Approve or redo each draft, and the L4 draw/cut/keep list.
+  - The icon's red goggles copy today's diver sheet. If the face pick on `diver-review.html` changes the eyes, I regenerate the icon.
+- **Still not done:** nothing is wired and the manifest is untouched. Wiring the HUD edits `src/render/hud-panels.js`, so I'll coordinate with the phone-basics session first.

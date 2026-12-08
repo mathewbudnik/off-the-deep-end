@@ -93,8 +93,7 @@ def main():
     fw, fh = map(int, o.size.lower().split("x"))
     img = keyed(Image.open(o.raw))
     boxes = frame_boxes(img, o.frames, o.cells)
-    big = max(max(b[2] - b[0], b[3] - b[1]) for b in boxes)
-    k = (min(fw, fh) * o.fill) / big
+    k = o.fill * min(fw / max(b[2] - b[0] for b in boxes), fh / max(b[3] - b[1] for b in boxes))  # one scale for every frame, fitting the cell both ways
     sheet = Image.new("RGBA", (fw * o.frames, fh), (0, 0, 0, 0))
     for i, b in enumerate(boxes):
         fr = img.crop(b)

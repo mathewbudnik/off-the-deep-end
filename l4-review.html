@@ -41,9 +41,10 @@
       for (const d of it.drafts ?? []) {
         const img = new Image(); img.src = d.file + "?v=" + Date.now();
         await img.decode().catch(() => {});
-        for (const [label, k] of [["phone scale", d.phone ?? 1], ["4x", 4]]) {
+        const fw = d.fw ?? img.width, fh = d.fh ?? img.height, n = d.frames ?? 1;
+        const zoom = Math.max(1, Math.min(4, Math.floor(340 / fw))); // fits a phone screen
+        for (const [label, k] of [["phone scale", d.phone ?? 1], [`${zoom}x`, zoom]]) {
           const f = el("figure"); f.append(el("figcaption", null, `${d.label ?? d.file.split("/").pop()} · ${label}`));
-          const fw = d.fw ?? img.width, fh = d.fh ?? img.height, n = d.frames ?? 1;
           const c = el("canvas"); c.width = Math.round(fw * k); c.height = Math.round(fh * k); c.style.background = d.bg ?? "#12282C";
           f.append(c); pair.append(f);
           anims.push({ c, img, fw, fh, n, fps: d.fps ?? 10, k });

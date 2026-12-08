@@ -1,0 +1,6 @@
+Started the `image-generator` subagent to create the 1.91:1 pixel-art link-preview banner using the three reference images. Waiting for it to finish.
+The `image-generator` subagent could not generate the image because the image generation tool returned a quota/capacity error (`HTTP 429 RESOURCE_EXHAUSTED`):
+
+> "You have exhausted your capacity on this model. Your quota will reset after 4h41m50s."
+
+Because this is a quota/capacity limit (rather than a `503`), no image was generated, nothing was copied to `/Users/mathewbudnik/daily-lab/assets/l4_review/raw/link_preview_v1.png`, and no repository files were modified. Please retry once your image-generation quota resets.

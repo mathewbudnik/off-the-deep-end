@@ -13,7 +13,10 @@ The script keys the background out, crops, scales nearest-neighbour, snaps to th
 All briefs share these rules: pixel art with big chunky pixels, hard edges, no blur, no gradients, no anti-aliasing, a 1 px `#0B0A1F` outline, no text, no emoji. Mint belongs to the diver only. Warm colours mean help. Yellow means danger.
 
 ## Done
-- `fx/gunbot_hit`, v1: draft on the review page.
+- `fx/gunbot_hit`, v1 (2026-12-07): draft on the review page.
+- 2026-12-08: `fx/rush_cut`, `fx/gild_on`, `fx/gild_shard`, the four HUD pieces and the app icon. All are drafts on the review page.
+- The link preview hit the quota again at 09:37 on 2026-12-08 (429, resets about 4 h 42 min later).
+- The HUD calls first failed with 503 ("no capacity"). One piece per call, with a retry, worked.
 
 ## Waiting on the quota
 

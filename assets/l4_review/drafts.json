@@ -1,17 +1,117 @@
 [
-  { "id": "gunbot_hit", "title": "2. Mini-Me Maker: gunbot hit (fx/gunbot_hit)", "status": "draft",
+  {
+    "id": "gunbot_hit",
+    "title": "2. Mini-Me Maker: gunbot hit (fx/gunbot_hit)",
+    "status": "draft",
     "note": "Gemini, from the gunbot hatch, the slash and the item icon. 4 frames of 32x32. It plays where a gunbot bullet lands. Mint-cyan like the hatch, because the gunbot is the diver's own helper.",
     "placeholder": "docs/l4/fx-placeholders.png",
-    "drafts": [ { "file": "assets/l4_review/drafts/gunbot_hit.png", "fw": 32, "fh": 32, "frames": 4, "fps": 14, "phone": 2 } ] },
-  { "id": "hud", "title": "1. Corner HUD panels: plate, well, plaque, depth plate", "status": "waiting",
-    "note": "Not generated yet: Gemini's image quota ran out on this batch (429, resets about 03:45 on 2026-12-08). The brief is in docs/l4/briefs.md.",
-    "placeholder": "docs/l4/hud-panels.png" },
-  { "id": "rush_cut", "title": "3. Bloodrush: the cut (fx/rush_cut)", "status": "waiting",
-    "note": "Not generated yet (Gemini quota).", "placeholder": "docs/l4/fx-placeholders.png" },
-  { "id": "gild", "title": "4. Midas Apocalypse: gild and shard (fx/gild_on, fx/gild_shard)", "status": "waiting",
-    "note": "Not generated yet (Gemini quota).", "placeholder": "docs/l4/fx-placeholders.png" },
-  { "id": "icon", "title": "App icon", "status": "waiting",
-    "note": "Today's icon (below) is off-spec: a dark diver with a red visor and a yellow-eyed creature. The new one shows the mint diver. Not generated yet (Gemini quota).",
-    "placeholder": "assets/ui/app-icon-512.png" },
-  { "id": "preview", "title": "Link preview 1200x630", "status": "waiting", "note": "None exists yet. Not generated yet (Gemini quota)." }
+    "drafts": [
+      {
+        "file": "assets/l4_review/drafts/gunbot_hit.png",
+        "fw": 32,
+        "fh": 32,
+        "frames": 4,
+        "fps": 14,
+        "phone": 2
+      }
+    ]
+  },
+  {
+    "id": "hud",
+    "title": "1. Corner HUD panels: plate, well, plaque, depth plate",
+    "status": "draft",
+    "note": "Gemini, from the HUD kit's two panels, the nixie window, the plaque and the depth badge. All four are blank on purpose: the plate stretches as a 9-slice behind each corner panel, the code draws the hearts, numbers, fuses and gauges on top live, and the brass plaque carries the x-multiplier. Drawn at 2x HUD units. Wiring edits src/render/hud-panels.js, so the phone-basics session hears about it first.",
+    "placeholder": "docs/l4/hud-panels.png",
+    "drafts": [
+      {
+        "file": "assets/l4_review/drafts/hud_plate.png",
+        "phone": 0.5,
+        "label": "plate (9-slice)"
+      },
+      {
+        "file": "assets/l4_review/drafts/hud_well.png",
+        "phone": 0.5,
+        "label": "well (score, clock)"
+      },
+      {
+        "file": "assets/l4_review/drafts/hud_plaque.png",
+        "phone": 0.5,
+        "label": "chain plaque"
+      },
+      {
+        "file": "assets/l4_review/drafts/hud_depth_plate.png",
+        "phone": 0.5,
+        "label": "depth plate"
+      }
+    ]
+  },
+  {
+    "id": "rush_cut",
+    "title": "3. Bloodrush: the cut (fx/rush_cut)",
+    "status": "draft",
+    "note": "Gemini, from the dash slash, the refresh ring and the item icon. 5 frames of 64x64, played at 2x where a dash cuts a foe. It replaces the code-drawn X (left, second row).",
+    "placeholder": "docs/l4/fx-placeholders.png",
+    "drafts": [
+      {
+        "file": "assets/l4_review/drafts/rush_cut.png",
+        "fw": 64,
+        "fh": 64,
+        "frames": 5,
+        "fps": 18,
+        "phone": 2
+      }
+    ]
+  },
+  {
+    "id": "gild",
+    "title": "4. Midas Apocalypse: gild and shard (fx/gild_on, fx/gild_shard)",
+    "status": "draft",
+    "note": "Gemini, from Midas's burst, coin and icon. Gild: 5 frames of 48x48, a gold ring snapping shut on a foe. Shard: 4 frames of 32x16, a gold streak (the code turns it toward its target). Warm gold is loot, so it is on-spec.",
+    "placeholder": "docs/l4/fx-placeholders.png",
+    "drafts": [
+      {
+        "file": "assets/l4_review/drafts/gild_on.png",
+        "fw": 48,
+        "fh": 48,
+        "frames": 5,
+        "fps": 14,
+        "phone": 2,
+        "label": "gild_on"
+      },
+      {
+        "file": "assets/l4_review/drafts/gild_shard.png",
+        "fw": 32,
+        "fh": 16,
+        "frames": 4,
+        "fps": 18,
+        "phone": 2,
+        "label": "gild_shard"
+      }
+    ]
+  },
+  {
+    "id": "icon",
+    "title": "App icon",
+    "status": "draft",
+    "note": "Left: today's icon, off-spec (a dark diver with a red visor and a yellow-eyed creature). Right: Gemini's new one, from the live mint diver sheet, the old icon's porthole and a floor plate; colours snapped to 48, sizes 1024/512/192/180 in assets/l4_review/drafts/. The red goggles copy today's diver sheet; if the gemini-diver face pick changes the eyes, the icon is regenerated to match.",
+    "placeholder": "assets/ui/app-icon-512.png",
+    "drafts": [
+      {
+        "file": "assets/l4_review/drafts/app_icon_192.png",
+        "phone": 1,
+        "label": "192 (home screen)"
+      },
+      {
+        "file": "assets/l4_review/drafts/app_icon_180.png",
+        "phone": 0.27,
+        "label": "about 48 px"
+      }
+    ]
+  },
+  {
+    "id": "preview",
+    "title": "Link preview 1200x630",
+    "status": "waiting",
+    "note": "Not generated: the brief ran on 2026-12-08 at 09:37 and hit Gemini's quota again (429, resets about 14:20). The brief is in docs/l4/briefs.md."
+  }
 ]
