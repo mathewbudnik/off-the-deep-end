@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { nextAmbient, breathDue, ambienceState, createAmbience, spawnVoices, AMBIENT_GAPS, CALM_BREATH, STRAINED_BREATH } from "../src/sound/ambience.js";
+import { nextAmbient, breathDue, ambienceState, createAmbience, spawnVoices, attackVoices, AMBIENT_GAPS, CALM_BREATH, STRAINED_BREATH } from "../src/sound/ambience.js";
 import { RECIPES, voiceBudget } from "../src/sound/recipes.js";
 import { isVoice } from "../src/sound/blocks.js";
 import { seeded } from "./sound-fake.js";
@@ -16,8 +16,9 @@ test("the lab sounds at its own pace: sparse in menus, closer in a run, closest 
   }
   const count = (mode) => { const rng = seeded(9), n = {}; for (let i = 0; i < 400; i++) { const r = nextAmbient(mode, rng).recipe; n[r] = (n[r] ?? 0) + 1; } return n; };
   const pre = count("preBoss");
-  assert.ok(pre["amb.groan"] > Math.max(pre["amb.creak"], pre["amb.drip"], pre["amb.clank"]), "before a boss the hull groans most");
-  assert.ok(count("preBoss")["amb.groan"] > count("run")["amb.groan"]);
+  assert.ok(Object.entries(pre).every(([k, n]) => k === "amb.hum" || pre["amb.hum"] > n), "before a boss the lab's hum swells most");
+  assert.ok(count("preBoss")["amb.hum"] > count("run")["amb.hum"]);
+  assert.ok(Object.keys(count("run")).length >= 6, "a run hears most of the lab");
 });
 
 test("breathing is rationed: never in a healthy fight", () => {
@@ -70,17 +71,38 @@ test("new enemies get a voice: one per type, two at most, never the boss, never 
 });
 
 test("ambient, breathing, spawn and presence recipes are quiet, valid and textured", () => {
-  const names = ["amb.groan", "amb.creak", "amb.drip", "amb.clank", "breath.calm", "breath.strained", "boss.presence",
-    "spawn.swarmer", "spawn.spitter", "spawn.puffer", "spawn.eel"];
+  const names = ["amb.hum", "amb.servo", "amb.door", "amb.vent", "amb.arc", "amb.drip", "amb.clank", "breath.calm", "breath.strained", "boss.presence",
+    "spawn.swarmer", "spawn.spitter", "spawn.puffer", "spawn.eel", "enemy.spit", "enemy.lunge"];
   for (const name of names) {
     for (const seed of [1, 2, 3]) {
       const vs = RECIPES[name]({}, seeded(seed));
       assert.ok(vs.length >= 2 && vs.length <= voiceBudget(name), name);
       for (const v of vs) assert.ok(isVoice(v), `${name}: ${JSON.stringify(v)}`);
-      assert.ok(vs.some((v) => ["bubbles", "fizz", "thump", "groan", "breath", "chitter"].includes(v.tag)), `${name} has texture`);
+      assert.ok(vs.some((v) => ["bubbles", "fizz", "thump", "groan", "breath", "chitter", "hiss"].includes(v.tag)), `${name} has texture`);
       // Synth voices stay under 0.06; a recorded clip's peak is a level for a whole clip (set against the measure table), so it gets more room.
       if (name.startsWith("amb.") || name === "boss.presence") assert.ok(vs.every((v) => v.kind === "sample" ? v.peak <= 0.15 && v.fallback.every((f) => f.peak <= 0.06) : v.peak <= 0.06), `${name} stays under the fight`);
     }
   }
   for (const name of ["breath.calm", "breath.strained"]) assert.ok(RECIPES[name]({}, seeded(1)).some((v) => v.tag === "breath" && v.bus === "suit"), name);
+});
+
+test("enemy attacks get a voice: a new shot spits, a new wind-up lunges, each heard once", () => {
+  const shot = { x: 0 }, eel = { id: 3, mode: "windup" };
+  let r = attackVoices({}, [], [shot]);
+  assert.deepEqual(r.play, ["enemy.spit"]);
+  assert.deepEqual(attackVoices(r.state, [], [shot]).play, [], "already heard");
+  r = attackVoices(r.state, [eel, { id: 4, mode: "windup" }], [shot, { x: 1 }, { x: 2 }]);
+  assert.deepEqual(r.play, ["enemy.spit", "enemy.lunge"], "one of each at most");
+  assert.deepEqual(attackVoices(r.state, [eel], []).play, [], "the same wind-up stays quiet");
+  assert.deepEqual(attackVoices(r.state, [{ id: 3, mode: "chase" }], []).play, []);
+});
+
+test("every sample voice names a clip in the kit, and no recipe reaches for the wooden ship", async () => {
+  const { TEXTURES } = await import("../src/sound/textures.js");
+  for (const [name, recipe] of Object.entries(RECIPES)) for (const seed of [1, 2]) for (const v of recipe({}, seeded(seed))) {
+    if (v.kind === "sample") assert.ok(TEXTURES.includes(v.name), `${name}: ${v.name}`);
+  }
+  const all = Object.entries(RECIPES).flatMap(([, r]) => r({}, seeded(1)));
+  assert.ok(!all.some((v) => /creak|groan|spitter|growl/.test(v.name ?? "")), "no wooden ship, no abomination recording");
+  for (const clip of ["boss-scream", "boss-screech", "power-down"]) assert.ok(all.some((v) => v.name === clip), clip);
 });

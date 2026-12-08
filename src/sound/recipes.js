@@ -8,7 +8,7 @@ export const rushPitch = (link) => 520 * 2 ** (Math.min(Math.max(0, link ?? 0), 
 export const chainPitch = (stage) => 440 * 2 ** (Math.max(0, stage ?? 0) * 3 / 12);
 
 // Voice budgets (plan: docs/superpowers/plans/2026-12-06-sound-system.md): the signature blast may spend the most.
-export const BUDGET = { boom: 14, layerBreak: 16, "cue.entrance": 16, "cue.kill": 16, "shot.sniper": 8, "shot.pistol": 7, hit: 5, crit: 5, kill: 5, hurt: 5 };
+export const BUDGET = { boom: 14, layerBreak: 17, "cue.entrance": 17, "cue.kill": 16, "shot.sniper": 8, "shot.pistol": 7, hit: 5, crit: 5, kill: 5, hurt: 5 }; // layerBreak and cue.entrance +1 for the boss screech and scream (2026-12-07)
 export const voiceBudget = (name) => BUDGET[name] ?? (name.startsWith("shot.") ? 5 : 8);
 
 // Per enemy type: each dies with its own voice, over the same readable click.
@@ -105,7 +105,8 @@ export const RECIPES = {
     bubbles({ count: 3, size: 0.4, spread: 0.3, gain: 0.6 }, rng)].flat(),
   // A boss layer shatters: the body, the plating tearing, the water boiling, a long hull ring.
   layerBreak: (_, rng) => must([thump({ size: 1, gain: 0.34 }, rng), [tear({ freq: 1800, to: 600, q: 4, dur: 0.35, peak: 0.08 })],
-    bubbles({ count: 6, size: 0.8, spread: 0.6 }, rng), ring({ pitch: 95, dur: 1.8, gain: 0.9 }, rng), fizz({ dur: 0.3 }, rng)].flat()),
+    bubbles({ count: 6, size: 0.8, spread: 0.6 }, rng), ring({ pitch: 95, dur: 1.8, gain: 0.9 }, rng), fizz({ dur: 0.3 }, rng),
+    [sample("boss-screech", [tone({ wave: "sawtooth", from: 600, to: 220, at: 0.05, dur: 0.8, peak: 0.04, attack: 0.05 })], { gain: 3, dur: 1.5 }, rng)]].flat()),
 
   // --- The lab answering. ---
   podWarn: (_, rng) => [groan({ pitch: 62, dur: 0.6, gain: 1.2 }, rng), bubbles({ count: 2, size: 0.6, spread: 0.4, gain: 0.4 }, rng)].flat(),
@@ -132,12 +133,14 @@ export const RECIPES = {
     bubbles({ count: 2, size: 0.7, spread: 1.5, gain: 0.4 }, rng)].flat()),
   // Something enormous arrives: displacement, a long boil, the room ringing.
   "cue.entrance": (_, rng) => must([thump({ size: 1, gain: 0.45 }, rng), [rush({ freq: 700, to: 150, dur: 1.2, peak: 0.12 })],
-    bubbles({ count: 6, size: 0.8, spread: 0.8 }, rng), ring({ pitch: 80, dur: 2.2, gain: 1 }, rng), fizz({ dur: 0.4 }, rng)].flat()),
+    bubbles({ count: 6, size: 0.8, spread: 0.8 }, rng), ring({ pitch: 80, dur: 2.2, gain: 1 }, rng), fizz({ dur: 0.4 }, rng),
+    [sample("boss-scream", [tone({ wave: "sawtooth", from: 140, to: 70, at: 0.2, dur: 1.2, peak: 0.05, attack: 0.1 })], { gain: 3 }, rng)]].flat()),
   // The boss fight's pulse: a slow pressure heartbeat in the water (speeds up per layer broken, audio.js drumSeconds).
   "cue.drum": (_, rng) => must([thump({ size: 0.5, gain: 0.18 }, rng), thump({ size: 0.5, gain: 0.11, at: 0.5 }, rng)].flat()),
   // 2.5 s, in step with draw.js killBeat: the impact, the body bursting (about 1.1 s in), silence, the stamp (about 1.75 s in).
   "cue.kill": (_, rng) => must([thump({ size: 1, gain: 0.45 }, rng), ring({ pitch: 90, dur: 1.2 }, rng),
-    bubbles({ count: 6, size: 0.8, spread: 0.6, at: 1.12 }, rng), [rush({ at: 1.12, dur: 0.9, peak: 0.12 }),
+    bubbles({ count: 6, size: 0.8, spread: 0.6, at: 1.12 }, rng), [sample("power-down", [tone({ wave: "sawtooth", from: 400, to: 40, at: 0.2, dur: 1.2, peak: 0.04 })], { gain: 2.5, dur: 1.5 }, rng),
+    rush({ at: 1.12, dur: 0.9, peak: 0.12 }),
     tone({ wave: "square", from: 90, to: 55, at: 1.75, dur: 0.12, peak: 0.1, bus: "suit" })]].flat()),
 
   // --- The suit computer: dry, close, always heard. ---
@@ -169,9 +172,16 @@ export const RECIPES = {
   cryoClose: (_, rng) => must([[tone({ wave: "triangle", from: 920, to: 400, dur: 0.2, peak: 0.05 }), noise({ freq: 2400, q: 1.2, at: 0.08, dur: 0.16, peak: 0.05 })],
     thump({ size: 0.4, at: 0.16, gain: 0.14 }, rng), bubbles({ count: 2, size: 0.5, at: 0.2, gain: 0.5 }, rng)].flat()),
   // The lab around you (src/sound/ambience.js picks when): every part stays under 0.06 so it never covers a fight.
-  "amb.groan": (_, rng) => scale([[sample("groan", groan({ pitch: 42 + 16 * rng(), dur: 2.6, gain: 0.7 }, rng), { gain: 1.7 }, rng)], bubbles({ count: 2, size: 0.8, spread: 0.9, at: 0.8, gain: 0.25 }, rng)].flat(), 0.5),
-  "amb.creak": (_, rng) => scale([[sample(rng() < 0.5 ? "creak-1" : "creak-2", [noise({ freq: 650 + 200 * rng(), to: 900, q: 9, dur: 0.55, peak: 0.035, attack: 0.15, bus: "lab", tag: "creak" })], { gain: 1.5 }, rng),
-    tone({ wave: "triangle", from: 190, to: 165, dur: 0.5, peak: 0.025, attack: 0.15, bus: "lab" })], bubbles({ count: 1, size: 0.7, at: 0.4, gain: 0.2 }, rng)].flat(), 0.6),
+  "amb.hum": (_, rng) => scale([[sample("lab-hum", groan({ pitch: 48 + 10 * rng(), dur: 1.5, gain: 0.7 }, rng), { gain: 1.6, attack: 0.25 }, rng)],
+    bubbles({ count: 2, size: 0.8, spread: 0.9, at: 0.6, gain: 0.25 }, rng)].flat(), 0.5),
+  "amb.servo": (_, rng) => scale([[sample("servo", [tone({ wave: "triangle", from: 320, to: 540, dur: 0.6, peak: 0.03, attack: 0.05, bus: "lab" }),
+    noise({ freq: 1800, q: 4, dur: 0.6, peak: 0.02, attack: 0.05, bus: "lab", tag: "fizz" })], { gain: 2.5, dur: 1.5 }, rng)], bubbles({ count: 1, size: 0.4, at: 0.5, gain: 0.2 }, rng)].flat(), 0.6),
+  "amb.door": (_, rng) => scale([[sample("lab-door", [noise({ freq: 500, to: 300, q: 2, dur: 1, peak: 0.035, attack: 0.15, bus: "lab", tag: "hiss" }),
+    ...thump({ size: 0.4, at: 0.95, bus: "lab", gain: 0.12 }, rng)], { gain: 2.5, dur: 1.5 }, rng)], bubbles({ count: 2, size: 0.6, spread: 0.4, at: 1, gain: 0.25 }, rng)].flat(), 0.5),
+  "amb.vent": (_, rng) => scale([[sample("vent", [hiss({ dur: 0.8, peak: 0.04, bus: "lab" })], { gain: 1.8, dur: 1 }, rng)],
+    bubbles({ count: 3, size: 0.4, spread: 0.3, at: 0.1, gain: 0.3 }, rng)].flat(), 0.5),
+  "amb.arc": (_, rng) => scale([[sample("arc", fizz({ dur: 0.25, freq: 4000, gain: 0.5 }, rng), { gain: 1, dur: 0.5 }, rng)],
+    [tone({ wave: "square", from: 120, dur: 0.3, peak: 0.02, bus: "lab" })]].flat(), 0.6),
   "amb.drip": (_, rng) => [[sample("drip", [...bubbles({ count: 1, size: 0.3, at: 0.02, gain: 0.25 }, rng),
     tone({ from: 1100 + 500 * rng(), to: 1900, dur: 0.04, peak: 0.045, bus: "lab" })], { bus: "lab", gain: 2, dur: 0.33 }, rng)], ring({ pitch: 820 + 200 * rng(), dur: 0.5, gain: 0.25 }, rng)].flat(),
   "amb.clank": (_, rng) => [thump({ size: 0.3, bus: "lab", gain: 0.1 }, rng), [sample("metal-strike", [noise({ freq: 800, q: 5, dur: 0.05, peak: 0.05, bus: "lab", tag: "knock" }),
@@ -186,13 +196,19 @@ export const RECIPES = {
       noise({ freq: 1200, to: 520, q: 0.9, at: 0.5, dur: 0.5, peak: 0.06, attack: 0.08, bus: "suit", tag: "breath" })], { attack: 0.1, gain: 1.1 }, rng),
     sample("bubbles-small", bubbles({ count: 3, size: 0.5, spread: 0.3, at: 0.55, gain: 0.5 }, rng), { gain: 1.1 }, rng)], 0.4),
   // Each enemy kind announces itself once as it arrives (spawnVoices): chitter, gurgle, inflating creak, a hum.
-  "spawn.swarmer": (_, rng) => scale([0, 0.05, 0.11].map((at) => noise({ freq: 2600 + 1400 * rng(), q: 8, at, dur: 0.025, peak: 0.06, attack: 0.001, tag: "chitter" }))
-    .concat(tone({ wave: "triangle", from: 700, to: 520, dur: 0.12, peak: 0.025 }), bubbles({ count: 1, size: 0.3, at: 0.08, gain: 0.3 }, rng)), 0.7),
-  "spawn.spitter": (_, rng) => scale([[tone({ from: 120, to: 210, dur: 0.22, peak: 0.06, attack: 0.03 })], bubbles({ count: 5, size: 0.7, spread: 0.25, gain: 0.6 }, rng)].flat(), 0.45),
-  "spawn.puffer": (_, rng) => scale([[tone({ wave: "sawtooth", from: 90, to: 140, dur: 0.4, peak: 0.035, attack: 0.3 }),
-    noise({ freq: 400, to: 900, q: 6, dur: 0.4, peak: 0.04, attack: 0.3, tag: "creak" })], bubbles({ count: 2, size: 0.6, at: 0.35, gain: 0.5 }, rng)].flat(), 0.4),
-  "spawn.eel": (_, rng) => scale([[tone({ wave: "sawtooth", from: 60, dur: 0.5, peak: 0.04, attack: 0.1 }), tone({ wave: "sawtooth", from: 61, dur: 0.5, peak: 0.04, attack: 0.1 }),
-    tone({ wave: "triangle", from: 240, dur: 0.45, peak: 0.04, attack: 0.1 })], fizz({ dur: 0.4, gain: 0.6 }, rng)].flat(), 0.5),
+  "spawn.swarmer": (_, rng) => scale([sample("swarmer", [0, 0.05, 0.11].map((at) => noise({ freq: 2600 + 1400 * rng(), q: 8, at, dur: 0.025, peak: 0.06, attack: 0.001, tag: "chitter" }))
+    .concat(tone({ wave: "triangle", from: 700, to: 520, dur: 0.12, peak: 0.025 })), { gain: 1.6, dur: 1.4 }, rng), ...bubbles({ count: 1, size: 0.3, at: 0.08, gain: 0.3 }, rng)], 0.7),
+  "spawn.spitter": (_, rng) => scale([tone({ from: 120, to: 210, dur: 0.22, peak: 0.06, attack: 0.03 }),
+    ...bubbles({ count: 5, size: 0.7, spread: 0.25, gain: 0.6 }, rng)], 0.45),
+  "spawn.puffer": (_, rng) => scale([sample("puffer", [tone({ wave: "sawtooth", from: 90, to: 140, dur: 0.4, peak: 0.035, attack: 0.3 }),
+    noise({ freq: 400, to: 900, q: 6, dur: 0.4, peak: 0.04, attack: 0.3, tag: "creak" })], { gain: 2, dur: 0.95 }, rng), ...bubbles({ count: 2, size: 0.6, at: 0.35, gain: 0.5 }, rng)], 0.4),
+  "spawn.eel": (_, rng) => scale([sample("eel", [tone({ wave: "sawtooth", from: 60, dur: 0.5, peak: 0.04, attack: 0.1 }), tone({ wave: "sawtooth", from: 61, dur: 0.5, peak: 0.04, attack: 0.1 }),
+    tone({ wave: "triangle", from: 240, dur: 0.45, peak: 0.04, attack: 0.1 })], { gain: 2, dur: 1.2 }, rng), ...fizz({ dur: 0.4, gain: 0.6 }, rng)], 0.5),
+  // Enemies attacking: a spitter's shot leaves with a wet bark, a lunge winds up with a shout (main.js throttles both).
+  "enemy.spit": (_, rng) => scale([tone({ from: 260, to: 140, dur: 0.12, peak: 0.06 }),
+    ...bubbles({ count: 2, size: 0.4, spread: 0.1, gain: 0.5 }, rng)], 0.5),
+  "enemy.lunge": (_, rng) => scale([sample("creature-attack", [tone({ wave: "sawtooth", from: 180, to: 420, dur: 0.25, peak: 0.06, attack: 0.03 })], { gain: 1.1, dur: 0.47 }, rng),
+    ...bubbles({ count: 2, size: 0.5, spread: 0.15, at: 0.1, gain: 0.4 }, rng)], 0.6),
   // A boss is in the room: a slow pressure pulse every 2 s while it lives, felt under the music.
   "boss.presence": (_, rng) => scale([[tone({ from: 38, dur: 1.6, peak: 0.06, attack: 0.4 }), tone({ wave: "triangle", from: 152, to: 148, dur: 1.4, peak: 0.035, attack: 0.4 })],
     groan({ pitch: 38, dur: 1.6, gain: 0.5 }, rng), bubbles({ count: 1, size: 0.9, at: 0.7, gain: 0.25 }, rng)].flat(), 0.33),

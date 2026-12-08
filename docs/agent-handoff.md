@@ -2147,3 +2147,16 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 
 
 
+
+## 2026-12-07 · Sound system (feat/sound, plan docs/superpowers/plans/2026-12-06-sound-system.md, Tasks 1–12)
+
+**Done:**
+- Synth recipes for every game sound, routed through three buses (suit dry, water muffled, lab room reverb), with water muffle that follows the last heart, boss warning and death.
+- The lab's ambience (src/sound/ambience.js): hum, servos, doors, vents, arcing lamps, drips, clanks; rationed breathing; boss presence pulse; one voice per new enemy type on arrival; enemy spits and lunges (throttled).
+- A recorded texture kit of 21 CC0 Freesound clips (audio/tex/, credits in audio/tex/CREDITS.md). Each sample voice has a synth fallback, so a missing clip never silences anything. The wooden-ship creaks and groan were cut (Mathew 2026-12-07); the lab, creatures and bosses now have recorded voices (boss scream on entrance, screech per layer, power-down at the kill). The two clips from the "abomination" recording were cut too (Mathew: horrible); the spitter and the boss presence stay synth.
+- The Dispensary shares the game's AudioContext and buses (it follows the game's mute).
+- Gates: all tests pass; sim fingerprint 5a2a166e5ec5 unchanged. Live muted run (dev kit, tier 6, god): boss reached and killed, peak 20 simultaneous voices (HARD_CAP 64), no audio errors.
+
+**Next:**
+- Mathew's ear pass on a phone: sound-test.html lists every recipe with a "recorded textures" toggle and a measure table. Levels are set by the measure table, not by ear.
+- Merging feat/sound to main is Mathew's call.
