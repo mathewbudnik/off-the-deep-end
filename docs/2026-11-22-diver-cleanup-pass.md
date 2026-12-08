@@ -1,5 +1,7 @@
 # Diver cleanup pass: fix the existing diver, pixel by pixel
 
+**Changed (Mathew, 2026-12-07):** the sheets are now regenerated with Gemini's image model, using the live sheets as references, not hand-edited ("No hand-drawn coded pixels. They just don't look good."). The targets below (palette channels, lone pixels, interior black, the face, the grip hand, frame consistency, the outline) are now the acceptance checks for each generated sheet. "How it's done" is replaced by CLAUDE.md item 8.
+
 **Decision (Mathew, 2026-11-22):** no new character and no generated sprites. Take the **current** diver and clean it up: recolour and reshape individual pixels until the art style is consistent and every pixel feels deliberate.
 **Supersedes:** the diver v2 brief (`docs/2026-11-21-diver-artist-brief.md`) as the plan. The v2 brief's palette channels (§3) are still the colour target here, so suits recolour the whole body.
 **Why:** the critique (`docs/2026-11-21-diver-redesign.md`) found the current diver muddy:
