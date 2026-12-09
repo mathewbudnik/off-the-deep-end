@@ -2246,3 +2246,12 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 - **Shelved:** the regenerated drafts `diver_e_idle.png` and `diver_e_run.png` moved to `raw/regen_shelved/`.
 - **Open point:** keeping the old arm pose means the hand stays raised above where the game hangs the rifle (grip clamped to y ≥ 42). The cleanup does not change it.
 - **Blocked:** Gemini's quota resets about 01:45 local on 2026-12-09. A queued job then edits the two idle poses (live frames 0 and 1; frames 2 and 3 repeat them) before anything else.
+
+### 2026-12-09 — Diver cleanup, idle (old model kept)
+- Gemini edited the live idle f0 and f1 (`raw/gen_clean_idle_f0_v1.png`, `_f1_v1.png`). The new tank and respirator are in; the specks on the shoulder, chest, belt and legs became solid plates. The helmet, red eye, pose, raised arm and legs are kept.
+- f0 is good. Gemini redrew f1 on its own (dark glove, different chest) and it flickered: 76% of pixels changed between poses.
+- So f1 was built the way the live idle's f1 is: rows 0–44 of the cleaned f0 drop 1 px (to 1–45) and the waist and legs stay. This only crops and moves Gemini's pixels; nothing is drawn. The poses differ by 41% (live: 51%).
+- Metrics: 15 colours (live 79), all on the §3 palette plus the red eye; mint 28% (live 16%); lone pixels 12.7% (live 28%); dark outline 93%.
+- Draft: `assets/hero_review/diver-cleanup/diver_e_idle.png` and `_slots.png`. GIF: `raw/screens/clean_idle_vs_live.gif`.
+- Grip slot: (57, 35–36). The hand is still raised above the hero.js clamp (y ≥ 42), the same as live. Not addressed.
+- Next, if Mathew approves: run (5), hit (6), dash (6) and s_idle (4) the same way. Nothing is live.
