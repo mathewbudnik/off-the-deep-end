@@ -1,0 +1,11 @@
+Use your image-generator subagent to EDIT an image. Attach exactly these 2 image inputs:
+1. /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/gen_c_breath_v1.png : frame 2 of an idle loop (pixel-art diver on magenta #FF00FF, every sprite pixel a 12.8x12.8 block on an 80x80 grid).
+2. /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/gen_f0_head_v4.png : frame 1 of the same loop, for reference (the diver standing tall).
+
+Make frame 3, the bottom of the breath, so the idle reads clearly on a phone:
+- The helmet, goggle, mask, oxygen tank, shoulders and chest move DOWN one more sprite pixel than image 1 (so two pixels lower than image 2's frame 1 position).
+- The front forearm and closed fist move down one more pixel too and tilt very slightly down, as if the arm relaxes on the out-breath.
+- The knees bend very slightly: the thighs get one pixel shorter; the boots stay exactly in place on the ground.
+Keep every part's shapes, details and colours identical to image 1 otherwise. Same grid, same magenta background, no new details, no lone specks, no anti-aliasing.
+If the image model returns a capacity error, wait 30 seconds and retry up to 3 times.
+Save as /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/gen_c_breath_v2.png (PNG, 1024x1024) and reply with the absolute path of every file you saved.

@@ -2223,3 +2223,10 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 - **Sheet:** `assets/hero_review/diver-cleanup/diver_e_idle.png` (320 × 80), frames C, breath, breath, C. The live sheet has the same rest/down/down/rest rhythm (helmet top 11, 12, 12, 11), and frames are reused whole, never pieced together. `diver_e_idle_slots.png` puts the grip on the fist at (55, 38), (55, 39), (55, 39), (55, 38). The raw output is `raw/diver_e_idle.raw.png`. The face drafts A, B and C moved to `raw/faces/`.
 - **Numbers:** 17 colours (the 2 eye reds are off-palette, the rest is §3), alpha only 0 or 255, mint 38.5–39.4%, lone pixels 11.4% (target < 8%), interior black 16% (target < 10%), dark outline 93–98%. The two misses come mostly from the helmet detail Mathew asked to keep.
 - **Next:** Mathew approves the sheet. Then copy it over `assets/hero/diver_e_idle.png` (the old one goes to `assets/hero_review/legacy/`), update the grip slots in the manifest, and run the three gates. After that come run, hit, dash and `diver_s_idle`.
+
+## 2026-12-08 · Claude · L4 diver: is the idle moving? (Mathew)
+
+- **Mathew:** the new idle doesn't seem to move its legs or arms, and he couldn't tell from the screenshots whether it works.
+- **Measured:** the live `diver_e_idle` has the same motion. It has 2 poses (frames 0 = 3 and 1 = 2), only rows 11–46 change, and the upper body drops 1 px. The legs and arms never move in either. The legs move in the run sheet.
+- **Tried a livelier idle:** a deeper breath (`raw/brief_c_breath_v2.txt`) where the fist drops and the knees bend. Gemini moved only the arm, dropped the fist far below the rifle grip and redrew the legs and the eye. Rejected; kept as `raw/frame_c_breath2.png`.
+- **For review:** `raw/screens/idle_live_vs_new_5x.gif` shows the live idle, the new idle and the live run side by side, animated at game speed.
