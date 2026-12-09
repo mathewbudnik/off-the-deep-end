@@ -1,0 +1,13 @@
+Use your image-generator subagent to EDIT an image. Attach exactly these 3 image inputs:
+1. /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/gen_f0_head_v3.png : the image to edit (pixel-art diver on magenta #FF00FF, every sprite pixel a 12.8x12.8 block on an 80x80 grid). Keep the body, arms, fist, legs, boots and tank exactly as they are.
+2. /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/ref_live_head_24x.png : the OLD head, magnified 24x. Copy its head details faithfully.
+3. /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/ref_live_e_idle_f0_12x.png : the old full sprite, for where the head details sit.
+
+Edit only the head so it matches image 2 much more closely:
+- TOP CREST: in the middle of the helmet dome, a dark-outlined grey metal mount (#5A6070 with #8A93A6 top) shaped like in image 2, with a bright pale bar (#D9FFF3) along its lower edge, about 8 sprite pixels wide.
+- GOGGLE: the red eye sits inside a squarish goggle frame on the front of the face: lavender rim (#B9A4FF / #8B76D9) around a dark-red lens (#A81020) with a bright red centre (#FF2A2A) and one white glint pixel, about 5x4 sprite pixels in all, as in image 2.
+- MASK: the dark gas-mask snout below and left of the goggle with a small grey filter canister (#8A93A6 / #5A6070), as in image 2.
+- Keep the grey strap and the rear rail you already have. Keep the helmet shell mint.
+Flat colours only, no anti-aliasing, no noise, no single lone specks. Same size, position and magenta background.
+If the image model returns a capacity error, wait 30 seconds and retry up to 3 times.
+Save as /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/gen_f0_head_v4.png (PNG, 1024x1024) and reply with the absolute path of every file you saved.

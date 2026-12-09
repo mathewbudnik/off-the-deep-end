@@ -1,9 +1,11 @@
 {
- "updated": "2026-12-08 04:59 UTC",
+ "updated": "2026-12-09 02:49 UTC",
  "files": [
   "face_a_red_eye.png",
   "face_a_red_eye_slots.png",
   "face_b_orange_visor.png",
-  "face_b_orange_visor_slots.png"
+  "face_b_orange_visor_slots.png",
+  "face_c_old_helmet.png",
+  "face_c_old_helmet_slots.png"
  ]
 }

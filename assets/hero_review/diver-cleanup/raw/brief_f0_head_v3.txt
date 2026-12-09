@@ -1,0 +1,13 @@
+Use your image-generator subagent to EDIT an image. Attach exactly these 3 image inputs:
+1. /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/gen_f0_red_v1.png  : the image to edit. Our pixel-art diver on magenta #FF00FF, every sprite pixel a 12.8x12.8 block on an 80x80 grid. KEEP ITS BODY: the clean mint chest, arms, closed fist, legs, boots and the lavender oxygen tank on the back stay exactly as they are, same pose, same position, same grid.
+2. /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/ref_live_head_24x.png : the OLD helmet and face, magnified 24x. Our art director prefers this head: bring its details back.
+3. /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/palette_swatch.png : the only colours allowed.
+
+Change only the HEAD (helmet and face), so it matches image 2 again:
+- The helmet keeps the big rounded mint shell, but restore its tactical hardware: the grey metal crest/mount plate on the top-front of the helmet with its light highlight bar; the grey rail and side module on the back-right of the helmet; the small grey fittings. Use the METAL colours #8A93A6 #5A6070 with the outline colours for these parts.
+- Restore the old goggles and gas mask: the round goggle lens with the glowing red eye (bright red #FF2A2A, darker #A81020, one white #FFFFFF glint pixel) sitting in a lavender-rimmed socket (#B9A4FF #8B76D9), and the dark gas-mask snout with its grey filter canister below it. Same size and placement as in image 2, scaled to this sprite.
+- Keep the head the same overall size and position as in image 1.
+Also: where two mint armour plates on the BODY meet, the seam between them is the deep shade #1B3E45 instead of near-black. Keep the near-black outline only around the outside of the figure.
+Everything flat colour, no anti-aliasing, no gradients, no noise, no lone single specks. Same magenta background.
+If the image model returns a capacity error, wait 30 seconds and retry up to 3 times.
+Save as /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/gen_f0_head_v3.png (PNG, 1024x1024) and reply with the absolute path of every file you saved.

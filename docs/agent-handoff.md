@@ -2208,3 +2208,10 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
   - Approve or redo each draft, and the L4 draw/cut/keep list.
   - The icon's red goggles copy today's diver sheet. If the face pick on `diver-review.html` changes the eyes, I regenerate the icon.
 - **Still not done:** nothing is wired and the manifest is untouched. Wiring the HUD edits `src/render/hud-panels.js`, so I'll coordinate with the phone-basics session first.
+
+## 2026-12-08 · Claude · L4 diver regen, batch 2: the old helmet back (`face_c_old_helmet`)
+
+- **Mathew on batch 1:** the body and tank are much cleaner, but the helmet lost its detail and the goggles lost quality. He wants the old helmet and goggles back.
+- **Done:** two Gemini edits of face A (briefs `raw/brief_f0_head_v3.txt`, `v4`) with the live head crop (`raw/ref_live_head_24x.png`) attached. Only the head changes. v4 has the top crest mount with its pale bar, the strap, the rear rail, the lavender-rimmed goggle with the red eye, and the mask with its grey filter. The body is unchanged. Staged as `face_c_old_helmet.png`, grip at (55, 38).
+- **Numbers (frame 1):** 17 colours (the 2 eye reds are off-palette), 39.4% mint, 11.4% lone pixels, 15.9% interior black, 93% dark outline. Interior black is down from 23.5%. Lone pixels are up from 8.6%, because the helmet detail Mathew asked for is small parts.
+- **Next:** once Mathew approves C, generate frames 2–4 (breathing) as Gemini edits of it.
