@@ -1,0 +1,12 @@
+Use your image-generator subagent to EDIT an image. This is a careful CLEAN-UP of existing pixel art, not a redesign. Attach exactly these 2 image inputs:
+1. SOURCE (the image to edit): our hero diver, one animation frame, on magenta #FF00FF; every sprite pixel is a 12.8x12.8 block on an 80x80 grid.
+2. /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/gen_f0_head_v4.png : a newer version of the same diver. Take ONLY two parts from it: the lavender OXYGEN TANK on the back, and the RESPIRATOR (the dark gas-mask snout with its grey filter canister on the face).
+
+KEEP from image 1, exactly, pixel for pixel where possible: the pose; the silhouette; the helmet and all its hardware; the red eye; both arms and hands in exactly the same position and shape; the legs and boots in exactly the same position; the size and position in the frame.
+CHANGE only:
+- Replace the backpack/tank with image 2's clean lavender tank, placed where image 1's tank is, same size.
+- Replace the gas-mask snout with image 2's respirator, placed where image 1's snout is.
+- Clean up the confetti: remove isolated single specks and scratch pixels on the shoulder pad, chest, belt and legs; merge broken little fragments into clean, solid plate shapes with a highlight on the top-left and shade on the bottom-right. Remove the stray orange/red dots on the chest and hip. Do not add new details.
+- Keep a clean 1-pixel dark outline around the figure.
+Flat colours, no anti-aliasing, no gradients, no noise. Same 80x80 grid, same flat magenta background, nothing else in the image.
+If the image model returns a capacity error, wait 30 seconds and retry up to 3 times.

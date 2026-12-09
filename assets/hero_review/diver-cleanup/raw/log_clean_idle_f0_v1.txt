@@ -1,0 +1,6 @@
+I've started the `image-generator` subagent to edit [edit_src_idle_f0.png](file:///Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/edit_src_idle_f0.png) using the tank and respirator from [gen_f0_head_v4.png](file:///Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/gen_f0_head_v4.png) and save the result to `gen_clean_idle_f0_v1.png`. Waiting for it to finish.
+The `image-generator` subagent could not produce [gen_clean_idle_f0_v1.png](file:///Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/gen_clean_idle_f0_v1.png) because `generate_image` returned a quota exhaustion error:
+
+> `ResourceExhausted (HTTP 429): image generation quota exceeded — "You have exhausted your capacity on this model. Your quota will reset after 2h48m56s."`
+
+Because the subagent's instructions forbid retrying quota/capacity errors (and the reset window is 2h 48m 56s rather than a transient 30-second capacity error), it did not retry and no files were saved. Once your image-generation quota resets, re-run the request (and note that `generate_image` writes to the subagent's artifact directory, so I will copy the output to `/Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/gen_clean_idle_f0_v1.png` if needed).

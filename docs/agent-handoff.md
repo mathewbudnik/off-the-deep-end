@@ -2238,3 +2238,11 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 - **Numbers:** 18 colours (§3 plus the 2 eye reds), mint 32.6–40%, lone pixels 11–12%, interior black 15–24% (frames 2–3 have darker legs), dark outline 88–94%. The character matches C in every frame.
 - **Review:** `raw/screens/new_set_vs_old_set_4x.gif` (new idle and run above, old idle and run below).
 - **Blocked:** Gemini's quota ran out again (HTTP 429, about 3 h from 2026-12-08 ~21:45 local). Next are hit (6 frames), dash (6) and `diver_s_idle` (4), the same way.
+
+## 2026-12-08 · Claude · L4 diver: back to cleaning up the old model (Mathew)
+
+- **Mathew:** the old diver looks much better. He likes its helmet, its walk and how it holds its arms. The regenerated walk looks weird and the suit looks strange. He likes only two parts of the regeneration: the new backpack tank and the respirator. **New direction:** clean up the old model instead of regenerating it.
+- **How:** Gemini *edits* of each live frame (`raw/edit_src_<anim>_f*.png`, the live frame upscaled to 1024²), with the new diver attached only as the source for the tank and the respirator (`raw/brief_cleanup_common.txt`). The edits keep the pose, helmet, arms and legs; swap in the tank and respirator; and remove specks and broken fragments on the shoulder, chest, belt and legs.
+- **Shelved:** the regenerated drafts `diver_e_idle.png` and `diver_e_run.png` moved to `raw/regen_shelved/`.
+- **Open point:** keeping the old arm pose means the hand stays raised above where the game hangs the rifle (grip clamped to y ≥ 42). The cleanup does not change it.
+- **Blocked:** Gemini's quota resets about 01:45 local on 2026-12-09. A queued job then edits the two idle poses (live frames 0 and 1; frames 2 and 3 repeat them) before anything else.
