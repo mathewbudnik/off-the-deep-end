@@ -1,0 +1,8 @@
+Use your image-generator subagent to EDIT an image. Attach exactly these 2 image inputs:
+1. /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/gen_f0_head_v4.png : frame 1 of an idle animation. Pixel-art diver on magenta #FF00FF; every sprite pixel is a 12.8x12.8 block on an 80x80 grid.
+2. /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/ref_live_e_idle_strip.png : the old 4-frame idle at real size, to show how small the breathing motion is.
+
+Make frame 2 of the idle loop (breathing out). Move the whole upper body DOWN by exactly ONE sprite pixel (one 12.8 px block): the helmet with all its hardware, the goggle and mask, the oxygen tank, the shoulders, the chest and both arms including the closed fist. The hips, legs and boots do not move at all; the belt may overlap the hips by one pixel.
+Change nothing else: every part keeps exactly the same shapes, details and colours as in image 1. Same grid, same magenta background, no new details, no lone specks, no anti-aliasing.
+If the image model returns a capacity error, wait 30 seconds and retry up to 3 times.
+Save as /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/gen_c_breath_v1.png (PNG, 1024x1024) and reply with the absolute path of every file you saved.

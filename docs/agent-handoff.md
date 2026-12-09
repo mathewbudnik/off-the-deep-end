@@ -2215,3 +2215,11 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 - **Done:** two Gemini edits of face A (briefs `raw/brief_f0_head_v3.txt`, `v4`) with the live head crop (`raw/ref_live_head_24x.png`) attached. Only the head changes. v4 has the top crest mount with its pale bar, the strap, the rear rail, the lavender-rimmed goggle with the red eye, and the mask with its grey filter. The body is unchanged. Staged as `face_c_old_helmet.png`, grip at (55, 38).
 - **Numbers (frame 1):** 17 colours (the 2 eye reds are off-palette), 39.4% mint, 11.4% lone pixels, 15.9% interior black, 93% dark outline. Interior black is down from 23.5%. Lone pixels are up from 8.6%, because the helmet detail Mathew asked for is small parts.
 - **Next:** once Mathew approves C, generate frames 2–4 (breathing) as Gemini edits of it.
+
+## 2026-12-08 · Claude · L4 diver regen, batch 3: `diver_e_idle` draft sheet (4 frames)
+
+- **Mathew approved face C** (the old helmet and goggles on the clean body) for animation.
+- **Frame 2 (breathing out)** is a Gemini edit of C (`raw/brief_c_breath_v1.txt`). The upper body moved down exactly 1 px and matches C at 94% after that shift. The legs are 99% unchanged.
+- **Sheet:** `assets/hero_review/diver-cleanup/diver_e_idle.png` (320 × 80), frames C, breath, breath, C. The live sheet has the same rest/down/down/rest rhythm (helmet top 11, 12, 12, 11), and frames are reused whole, never pieced together. `diver_e_idle_slots.png` puts the grip on the fist at (55, 38), (55, 39), (55, 39), (55, 38). The raw output is `raw/diver_e_idle.raw.png`. The face drafts A, B and C moved to `raw/faces/`.
+- **Numbers:** 17 colours (the 2 eye reds are off-palette, the rest is §3), alpha only 0 or 255, mint 38.5–39.4%, lone pixels 11.4% (target < 8%), interior black 16% (target < 10%), dark outline 93–98%. The two misses come mostly from the helmet detail Mathew asked to keep.
+- **Next:** Mathew approves the sheet. Then copy it over `assets/hero/diver_e_idle.png` (the old one goes to `assets/hero_review/legacy/`), update the grip slots in the manifest, and run the three gates. After that come run, hit, dash and `diver_s_idle`.
