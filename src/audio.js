@@ -393,7 +393,7 @@ export function createMusic(src = "audio/theme.m4a") {
     playHit() { this.voice("hit", {}, { throttle: true }); },
     playKill(type) { this.voice("kill", { type }, { throttle: true }); },
     playHurt() { this.voice("hurt", {}, { claim: true }); }, // never gated (and it claims the gate, so this frame's hit stays quiet)
-    playCrit() { this.voice("crit", {}, { throttle: true }); this.duck(0.2, 0.12); }, // a small dip in the music makes room for it
+    playCrit() { this.voice("crit", {}, { throttle: true }); },
     playBoom() { // the signature blast; chained blasts in one burst sound once
       const now = audioCtx?.currentTime ?? 0;
       if (audioCtx && !soundThrottle(lastBoomAt, now, 0.08)) return;
@@ -427,7 +427,7 @@ export function createMusic(src = "audio/theme.m4a") {
       lastShotBlipAt = now;
       const kind = ["sniper", "shotgun", "rifle", "pistol"].find((k) => weapon.includes(k)) ?? "dart";
       this.voice(`shot.${kind}`, { bolt, burst });
-      if (kind === "sniper") this.duck(0.35, 0.25); else if (kind === "shotgun") this.duck(0.25, 0.18); // the heavy guns push the music aside
+      if (kind === "sniper") this.duck(0.35, 0.25); // the slow heavy gun pushes the music aside; faster guns never pump it
     },
     // A reward sting (STINGS); false when it is not loaded yet, muted or locked.
     playSting(name) {

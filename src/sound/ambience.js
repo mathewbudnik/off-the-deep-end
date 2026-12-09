@@ -2,7 +2,7 @@
 // §1, §2, §5). Pure decisions only: tick(dt, state) says which recipes (src/sound/recipes.js) to play now; audio.js plays them.
 // Breathing is rationed (rule 8): the quiet between fights, the last heart and the boss warning, never a healthy fight.
 
-export const AMBIENT_GAPS = { menu: [8, 16], run: [4, 10], preBoss: [2, 5] }; // seconds between lab sounds
+export const AMBIENT_GAPS = { menu: [8, 16], run: [8, 16], preBoss: [3, 6] }; // seconds between lab sounds
 const WEIGHTS = { "amb.hum": 2, "amb.servo": 2, "amb.vent": 2, "amb.drip": 2, "amb.clank": 1, "amb.door": 1, "amb.arc": 1 }; // a working lab, not a hull (Mathew 2026-12-07)
 export const CALM_BREATH = 4.5, STRAINED_BREATH = 1.7, WARNING_BREATHS = 2, PRESENCE_SECONDS = 2;
 const RUN_STATES = new Set(["fight", "pick", "reel", "door", "reward"]);

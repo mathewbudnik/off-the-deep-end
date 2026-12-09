@@ -878,6 +878,7 @@ function showBanner(id) {
 let fx = null, cam = null, fxFor = null, shakeRng = null, freeze = { until: 0, lastAt: -1 }, shake = null, cueMemo = {}, chainMemo = {};
 let lastHurtT = -Infinity, lastCritShakeAt = -Infinity, lastShotN = 0;
 let lastMusic = performance.now();
+const CREATURE_GAP = 2;
 let spawnHeard = { w: null, ids: new Set(), at: -Infinity }, attackHeard = { w: null, state: {}, at: -Infinity };
 function musicTick(now) {
   const dt = Math.min(0.1, (now - lastMusic) / 1000);
@@ -965,9 +966,13 @@ function frame(dt) {
   else if (w.events.kills.length) playKill(w.events.kills[0].type); // each enemy type dies with its own voice
   else if (w.events.damage.some((ev) => ev.amount > 0 && !ev.tick)) playHit();
   if (spawnHeard.w !== w) spawnHeard = { w, ids: new Set(w.enemies.map((e) => e.id)), at: -Infinity }; // a new run: what is already there stays quiet
-  if (w.t - spawnHeard.at >= 0.25) { const s = spawnVoices(spawnHeard.ids, w.enemies); if (s.play.length) { playSpawns(s.play); spawnHeard.at = w.t; } spawnHeard.ids = s.ids; } // arrivals announce themselves, four times a second at most
   if (attackHeard.w !== w) attackHeard = { w, state: attackVoices({}, w.enemies, w.enemyShots).state, at: -Infinity };
-  { const a = attackVoices(attackHeard.state, w.enemies, w.enemyShots); attackHeard.state = a.state; if (a.play.length && w.t - attackHeard.at >= 0.35) { playSpawns(a.play); attackHeard.at = w.t; } } // enemy spits and lunges, three a second at most
+  { // One creature voice (an arrival or a lunge's wind-up) every CREATURE_GAP s at most; spits stay silent (Mathew 2026-12-07: too much at once).
+    const s = spawnVoices(spawnHeard.ids, w.enemies), a = attackVoices(attackHeard.state, w.enemies, w.enemyShots);
+    spawnHeard.ids = s.ids; attackHeard.state = a.state;
+    const next = a.play.find((n) => n === "enemy.lunge") ?? s.play[0];
+    if (next && w.t - spawnHeard.at >= CREATURE_GAP) { playSpawns([next]); spawnHeard.at = w.t; }
+  }
   if (!tutorial && !watch) for (const k of fightHints(w)) hints.push(k); // read before fxEvents drains the status events and before layerBreak is cleared
   callouts.poke(); // a callout held by a beat shows once it ends
   fx.noNumbers = !settings.numbers; // the damage-numbers setting hides the +points too

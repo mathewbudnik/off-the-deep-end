@@ -44,7 +44,7 @@ test("the scheduler breathes twice in a boss warning, pulses while a boss is up,
   assert.deepEqual(dead, []);
   const fight = [];
   for (let t = 0; t < 60; t += 0.1) fight.push(...amb.tick(0.1, { mode: "run" }));
-  assert.ok(fight.length >= 6 && fight.every((r) => r.startsWith("amb.")), "a minute of fighting hears the lab, never a breath");
+  assert.ok(fight.length >= 3 && fight.length <= 8 && fight.every((r) => r.startsWith("amb.")), "a minute of fighting hears the lab, never a breath");
 });
 
 test("ambienceState reads the screen and the fight", () => {
