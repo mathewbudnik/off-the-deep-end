@@ -1,0 +1,8 @@
+Use your image-generator subagent. Attach exactly these 2 image inputs:
+1. /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/gen_f0_head_v4.png : THE CHARACTER. Our approved new diver, standing, on magenta #FF00FF; every sprite pixel is a 12.8x12.8 block on an 80x80 grid. Copy this character exactly: the same helmet with its grey crest, strap and rear rail; the same lavender goggle with the red eye and the gas mask with its filter; the same clean mint chest, shoulder, thigh and shin plates; the same lavender oxygen tank; the same dark gloves and boots; the same colours, outline and size.
+2. /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/ref_live_e_run_f0_12x.png : THE POSE ONLY. Frame 1 of 5 of our old run cycle, facing right. Ignore its colours and details (that is the old design); copy only where the legs, arms, body and head are in this frame.
+
+Draw image 1's character in image 2's run pose. The front arm keeps the CLOSED FIST held forward at chest height (a rifle is added later at the fist), even if the pose reference shows an open or pointing hand. Same size as image 1, feet on the same ground line, facing right.
+Flat colours only, no anti-aliasing, no gradients, no lone specks, same 80x80 pixel grid, flat magenta #FF00FF background, no shadow, no text.
+If the image model returns a capacity error, wait 30 seconds and retry up to 3 times.
+Save as /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/gen_run_f0_v1.png (PNG, 1024x1024) and reply with the absolute path of every file you saved.

@@ -2230,3 +2230,11 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 - **Measured:** the live `diver_e_idle` has the same motion. It has 2 poses (frames 0 = 3 and 1 = 2), only rows 11–46 change, and the upper body drops 1 px. The legs and arms never move in either. The legs move in the run sheet.
 - **Tried a livelier idle:** a deeper breath (`raw/brief_c_breath_v2.txt`) where the fist drops and the knees bend. Gemini moved only the arm, dropped the fist far below the rifle grip and redrew the legs and the eye. Rejected; kept as `raw/frame_c_breath2.png`.
 - **For review:** `raw/screens/idle_live_vs_new_5x.gif` shows the live idle, the new idle and the live run side by side, animated at game speed.
+
+## 2026-12-08 · Claude · L4 diver regen, batch 4: `diver_e_run` draft, and the set ships together
+
+- **Mathew:** the live idle and the new idle look like different characters, and the game must keep one consistent character. **Changed plan:** no sheet goes live alone. All five (`diver_e_idle`, `run`, `hit`, `dash`, `diver_s_idle`) are regenerated from the approved face C, reviewed together, and swapped into the game in one change.
+- **Run:** each of the 5 frames is a Gemini generation with 2 references: C (the character, `raw/gen_f0_head_v4.png`) and the live run frame at 12× (the pose only, `raw/ref_live_e_run_f*_12x.png`). Briefs are `raw/brief_run_f*.txt`. Each frame's feet sit where the live run's feet do. Sheet `diver_e_run.png` (400 × 80) with `_slots.png`; the grip is on the fist in every frame, at (56–58, 38–41).
+- **Numbers:** 18 colours (§3 plus the 2 eye reds), mint 32.6–40%, lone pixels 11–12%, interior black 15–24% (frames 2–3 have darker legs), dark outline 88–94%. The character matches C in every frame.
+- **Review:** `raw/screens/new_set_vs_old_set_4x.gif` (new idle and run above, old idle and run below).
+- **Blocked:** Gemini's quota ran out again (HTTP 429, about 3 h from 2026-12-08 ~21:45 local). Next are hit (6 frames), dash (6) and `diver_s_idle` (4), the same way.

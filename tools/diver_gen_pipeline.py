@@ -5,7 +5,7 @@ Never draws or reshapes: it keys out the magenta background, samples the generat
 (nearest neighbour), snaps colours to the §3 palette, places whole frames so the feet sit on [40, 71], and measures.
 
   python3 tools/diver_gen_pipeline.py swatch OUT.png
-  python3 tools/diver_gen_pipeline.py frame RAW.png OUT.png [--pitch P] [--keep-red]   # one generated frame -> 80x80
+  python3 tools/diver_gen_pipeline.py frame RAW.png OUT.png [--pitch P] [--keep-red] [--foot X,Y]   # one generated frame -> 80x80
   python3 tools/diver_gen_pipeline.py strip OUT.png F1.png F2.png ...                     # 80x80 frames -> strip
   python3 tools/diver_gen_pipeline.py measure SHEET.png [FRAMES]
   python3 tools/diver_gen_pipeline.py slots SHEET.png OUT_slots.png                       # #FF8000 grip pixel on the front glove, per frame
@@ -168,7 +168,8 @@ if __name__ == "__main__":
     if a[0] == "swatch": swatch(a[1])
     elif a[0] == "frame":
         pitch = float(a[a.index("--pitch") + 1]) if "--pitch" in a else None
-        frame(a[1], a[2], pitch, "--keep-red" in a)
+        foot = tuple(int(v) for v in a[a.index("--foot") + 1].split(",")) if "--foot" in a else FOOT
+        frame(a[1], a[2], pitch, "--keep-red" in a, foot)
     elif a[0] == "strip": strip(a[1], a[2:])
     elif a[0] == "slots": slots(a[1], a[2])
     elif a[0] == "measure": measure(a[1], int(a[2]) if len(a) > 2 else None)
