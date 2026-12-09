@@ -173,3 +173,30 @@ if __name__ == "__main__":
     elif a[0] == "strip": strip(a[1], a[2:])
     elif a[0] == "slots": slots(a[1], a[2])
     elif a[0] == "measure": measure(a[1], int(a[2]) if len(a) > 2 else None)
+
+
+def align(frame_path, live_sheet, idx, out_path=None, r=10):
+    """Place a processed frame at the integer offset whose silhouette best overlaps the live frame. Moves pixels only."""
+    import numpy as np
+    fr = np.array(Image.open(frame_path).convert("RGBA"))
+    live = np.array(Image.open(live_sheet).convert("RGBA"))[:, idx * 80:(idx + 1) * 80]
+    A, L = fr[:, :, 3] > 0, live[:, :, 3] > 0
+    best = (-1, 0, 0)
+    for dy in range(-r, r + 1):
+        for dx in range(-r, r + 1):
+            s = np.roll(np.roll(A, dy, 0), dx, 1)
+            iou = (s & L).sum() / max(1, (s | L).sum())
+            if iou > best[0]:
+                best = (iou, dx, dy)
+    iou, dx, dy = best
+    out = np.zeros_like(fr)
+    ys, xs = np.nonzero(A)
+    ny, nx = ys + dy, xs + dx
+    ok = (ny >= 0) & (ny < 80) & (nx >= 0) & (nx < 80)
+    out[ny[ok], nx[ok]] = fr[ys[ok], xs[ok]]
+    Image.fromarray(out).save(out_path or frame_path)
+    print(f"align dx={dx} dy={dy} iou={iou:.2f}")
+
+
+if __name__ == "__main__" and sys.argv[1:2] == ["align"]:
+    align(sys.argv[2], sys.argv[3], int(sys.argv[4]))

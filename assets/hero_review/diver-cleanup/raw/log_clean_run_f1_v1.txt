@@ -1,0 +1,12 @@
+I've launched the `image-generator` subagent to edit [edit_src_run_f1.png](file:///Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/edit_src_run_f1.png) using [ref_cleaned_idle_f0.png](file:///Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/ref_cleaned_idle_f0.png) as the style guide. Waiting for it to finish.
+Image generation failed and no file was saved.
+
+The `image-generator` subagent invoked `generate_image` with [edit_src_run_f1.png](file:///Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/edit_src_run_f1.png) and [ref_cleaned_idle_f0.png](file:///Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/ref_cleaned_idle_f0.png), and received a quota error:
+
+```text
+RESOURCE_EXHAUSTED (code 429): You have exhausted your capacity on this model. Your quota will reset after 56h32m28s.
+```
+
+Notes:
+- The `image-generator` subagent did not run the 30-second retries because its built-in constraints prohibit retrying quota/capacity errors (and the reset timer is 56h32m28s).
+- Additionally, `generate_image` writes outputs to the agent's artifact directory rather than arbitrary workspace paths, so once quota resets, the resulting image will need to be copied to `/Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/gen_clean_run_f1_v1.png` after generation.

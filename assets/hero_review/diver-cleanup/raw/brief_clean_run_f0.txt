@@ -1,0 +1,14 @@
+Use your image-generator subagent to EDIT an image. This is a careful CLEAN-UP of existing pixel art, not a redesign. Attach exactly these 2 image inputs:
+1. SOURCE (the image to edit): our hero diver, one frame of an animation (POSE), on magenta #FF00FF; every sprite pixel is a 12.8x12.8 block on an 80x80 grid.
+2. /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/ref_cleaned_idle_f0.png : the APPROVED cleaned-up version of this same diver, standing still. It is the style guide. The result must look like the same character as image 2: the same clean lavender oxygen tank on the back, the same respirator (dark gas-mask snout with grey filter) on the face, the same solid mint armour plates and the same colours.
+
+KEEP from image 1, exactly, pixel for pixel where possible: the pose of this animation frame; the silhouette; the helmet and all its hardware; the red eye; both arms and hands in exactly the same position and shape; the legs and boots in exactly the same position; any squash, stretch or lean; the size and position in the frame.
+CHANGE only:
+- Replace the backpack/tank with image 2's clean lavender tank, placed where image 1's tank is, at the angle the body has in image 1.
+- Replace the gas-mask snout with image 2's respirator, placed where image 1's snout is.
+- Clean up the confetti: remove isolated single specks and scratch pixels on the shoulder pad, chest, belt and legs; merge broken little fragments into clean, solid plate shapes like image 2's. Remove stray orange/red dots on the chest and hip. Do not add new details.
+- Keep a clean 1-pixel dark outline around the figure.
+Do NOT copy image 2's pose. Flat colours, no anti-aliasing, no gradients, no noise. Same 80x80 grid, same flat magenta background, nothing else in the image.
+If the image model returns a capacity error, wait 30 seconds and retry up to 3 times.
+SOURCE image 1 is /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/edit_src_run_f0.png.
+Save as /Users/mathewbudnik/daily-lab/assets/hero_review/diver-cleanup/raw/gen_clean_run_f0_v1.png (PNG, 1024x1024) and reply with the absolute path of every file you saved.

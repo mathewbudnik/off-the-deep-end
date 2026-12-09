@@ -2255,3 +2255,10 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 - Draft: `assets/hero_review/diver-cleanup/diver_e_idle.png` and `_slots.png`. GIF: `raw/screens/clean_idle_vs_live.gif`.
 - Grip slot: (57, 35–36). The hand is still raised above the hero.js clamp (y ≥ 42), the same as live. Not addressed.
 - Next, if Mathew approves: run (5), hit (6), dash (6) and s_idle (4) the same way. Nothing is live.
+
+### 2026-12-09 — Diver cleanup, run/hit/dash/s_idle (Mathew: "do the rest")
+- Same edit as the idle, but image 2 is now the approved cleaned idle (`raw/ref_cleaned_idle_f0.png`), so every frame copies one tank, one respirator and one plate style. Brief: `raw/brief_cleanup_anim_common.txt`. Runner: `raw/run_cleanup_batch.sh` (18 frames: run 5, s_idle 1, hit 6, dash 6; it skips frames already generated).
+- `diver_s_idle` drops rows 11–45 by 1 px between poses like e_idle, so only f0 is generated and f1 is the 1 px drop.
+- New `diver_gen_pipeline.py align FRAME LIVE_SHEET IDX` places a processed frame at the integer offset with the best silhouette overlap against the live frame (for poses where the foot rule doesn't fit).
+- run f0 came out well: stride and arm kept, cleaned idle's tank and respirator, 98% overlap with the live silhouette.
+- Then Gemini quota: 429, resets about 2026-12-11 23:25. A background job restarts the runner then. If the session is gone, run `assets/hero_review/diver-cleanup/raw/run_cleanup_batch.sh`.
