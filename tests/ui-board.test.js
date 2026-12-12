@@ -389,3 +389,9 @@ test("a filed dive keeps its daily rule for MINE's per-rule bests", async () => 
   assert.equal(hist.find((r) => r.key === "2026-11-21").rule, "swarm");
   assert.equal(hist.find((r) => r.key === "2026-11-22").rule, null);
 });
+
+test("a small board's rank line gives the place, not a percent", () => {
+  assert.equal(rankLine({ ranked: true, rank: { percentile: 100, position: 1, total: 1 } }), "#1 of 1 today so far");
+  assert.equal(rankLine({ ranked: false, rank: { percentile: 60, position: 3, total: 5 } }), "Would have placed #3 of 5 today. Claim a name to rank tomorrow.");
+  assert.equal(rankLine({ ranked: true, rank: { percentile: 25, position: 5, total: 20 } }), "Top 25% today · #5 of 20 so far");
+});

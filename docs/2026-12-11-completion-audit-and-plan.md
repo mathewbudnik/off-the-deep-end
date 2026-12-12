@@ -140,6 +140,7 @@ Done on `main` (all gates pass):
 - The push to `main` went live at once (same sim), with `RELEASE` still false.
 
 - **Launch prep (later on 2026-12-12):** the mint-diver app icon is live (Gemini's draft from 2026-12-08); the Worker was redeployed with the new counts (`promote-live`, `worker_only`); `docs/2026-12-12-soft-launch-kit.md` holds the pre-flip checklist, the address decision (saves are per address, so pick it before anyone plays), the token steps, the ten-stranger test and draft post copy.
+- **Checked on the live site (2026-12-12, 375 px):** a first visit loads in about 2 s and opens in the tank; skip, the report, the dossier, the dispenser and a ranked dive to the death card all work. The real card (rank line, name prompt, streak) ran 391 px in its 280 px window, so the name prompt and FULL FILE were below the fold. Fixed: the time sits on the depth line, FULL FILE sits beside DIVE AGAIN, the name prompt sits beside the rank. A board under 20 players now shows the place without a percent (it read "Top 100% today · #1 of 1"). The Worker's rollover token is stored; its first real use is the next nightly rollover.
 
 Left, in order: Mathew's contact address in `privacy.html` and `terms.html`; the Worker deploy (new counts) and its GitHub token for the rollover; flip `RELEASE`; a domain; then the soft launch.
 

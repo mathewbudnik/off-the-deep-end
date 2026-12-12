@@ -17,11 +17,14 @@ import { createScene } from "./scene.js";
 import { RULES } from "../rules.js";
 import { showLabPanel } from "./lab-board.js";
 
+const SMALL_BOARD = 20;
 export function rankLine({ ranked, rank, verdict = null }) {
   if (verdict?.status === "rejected") return "this run couldn't be verified";
   if (!rank || rank.percentile == null || !(rank.total > 0)) return "rank unavailable";
+  const place = `#${rank.position} of ${rank.total.toLocaleString("en-US")}`;
+  if (rank.total < SMALL_BOARD) return ranked ? `${place} today so far` : `Would have placed ${place} today. Claim a name to rank tomorrow.`; // a percent of a handful reads wrong ("Top 100%" for #1 of 1)
   return ranked
-    ? `Top ${rank.percentile}% today · #${rank.position} of ${rank.total.toLocaleString("en-US")} so far`
+    ? `Top ${rank.percentile}% today · ${place} so far`
     : `Would have placed top ${rank.percentile}% today. Claim a name to rank tomorrow.`;
 }
 

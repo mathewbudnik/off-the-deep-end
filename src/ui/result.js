@@ -475,8 +475,10 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   // Everything else (the typed autopsy, score, Clearance receipt, damage, watch, practice) is the full file, one key away.
   const console_ = el("div", "rp-screen rp-card dl-scroll", null, "left:42px;top:346px;width:314px;height:280px;padding:4px 6px;overflow-y:auto;scrollbar-width:none;font-size:18px;line-height:1.08");
   const fieldOf = (k) => m.fields.find(([f]) => f === k)?.[1];
-  console_.appendChild(el("div", "rp-big", `LAB DEPTH ${fieldOf("Lab depth")}`, `font-family:'Allerta Stencil',monospace;font-size:26px;letter-spacing:.04em;color:${CRT.amber};text-shadow:0 0 8px ${CRT.amber}66`));
-  console_.appendChild(el("div", "rp-time", [fieldOf("Time in water") + " in the water", fieldOf("Endless survived") && `endless ${fieldOf("Endless survived")}`].filter(Boolean).join(" · "), `font-size:18px;color:${CRT.dim}`));
+  const head = el("div", "rp-head", null, "display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;column-gap:6px"); // one line where it fits: the card is 280 px tall and must hold the rank, the name prompt and the streak too
+  head.append(el("div", "rp-big", `LAB DEPTH ${fieldOf("Lab depth")}`, `font-family:'Allerta Stencil',monospace;font-size:24px;letter-spacing:.02em;color:${CRT.amber};text-shadow:0 0 8px ${CRT.amber}66`),
+    el("div", "rp-time", [fieldOf("Time in water") + " in the water", fieldOf("Endless survived") && `endless ${fieldOf("Endless survived")}`].filter(Boolean).join(" · "), `font-size:15px;white-space:nowrap;color:${CRT.dim}`));
+  console_.appendChild(head);
   if (killer) {
     const kl = el("div", "rp-killer", null, `margin-top:6px;display:flex;align-items:center;gap:8px;font-size:17px;color:${CRT.amber}`);
     kl.append(el("div", "rp-kpic", null, `flex:none;width:30px;height:30px;border:2px solid #07060F;background:#E8F4EE url(assets/${killer.sprite}) 0 0/auto 100% no-repeat;image-rendering:pixelated`),
@@ -485,27 +487,29 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   }
   if (m.margin) console_.appendChild(el("div", "rp-hand", m.margin, "margin-top:4px;font-size:19px;line-height:1.1;transform:rotate(-1deg)"));
   if (m.mutations.length) {
-    const row = el("div", "rp-cardbuild", null, "margin-top:6px;display:flex;flex-wrap:wrap;gap:2px");
+    const row = el("div", "rp-cardbuild", null, "margin-top:4px;display:flex;flex-wrap:wrap;gap:2px");
     for (const id of m.mutations) { const a = getAugment(id); if (!a) continue; const s = el("div", "rp-sticker"); s.setAttribute("aria-label", a.name); s.appendChild(iconEl(id, a.tier, 1)); row.appendChild(s); }
     console_.appendChild(row);
   }
   const close = el("div", "rp-close");
   console_.appendChild(close);
+  const keys = el("div", "rp-keys", null, "display:flex;gap:6px;margin-top:4px"); // DIVE AGAIN and FULL FILE share a row
+  close.appendChild(keys);
   if (onPractice) { // the first thing a death wants (Spelunky's quick restart, Vampire Survivors' retry): today's seed again on the card itself; the board keeps the first dive
-    const again = el("button", "rp-again", "DIVE AGAIN", `display:block;width:100%;min-height:38px;margin-top:6px;border:2px solid ${CRT.green};background:${CRT.green}22;color:${CRT.green};font-family:'Allerta Stencil',monospace;font-size:19px;letter-spacing:.08em`);
+    const again = el("button", "rp-again", "DIVE AGAIN", `display:block;flex:1;min-width:0;min-height:38px;padding:0 2px;white-space:nowrap;border:2px solid ${CRT.green};background:${CRT.green}22;color:${CRT.green};font-family:'Allerta Stencil',monospace;font-size:18px;letter-spacing:.04em`);
     again.appendChild(el("span", "rp-againnote", " \u00b7 unranked", `font-family:VT323,monospace;font-size:15px;letter-spacing:.02em;color:${CRT.dim}`)); // one line: the card is 280 px tall and the rank, the name prompt and FULL FILE sit under it
     again.setAttribute("aria-label", result.practice ? "Dive again, unranked" : "Dive today's run again, unranked. Your first dive stays on the board");
     again.addEventListener("click", onPractice);
-    close.appendChild(again);
+    keys.appendChild(again);
   }
   const more = el("div", "rp-more"); // the board's histogram, rival and top line: the full file's
   let alive = true, recheck = null;
   if (rankLine) { // filled in when the board answers; the empty line holds its place, nothing waits on it
-    const slot = el("div", "rp-rank", null, `margin-top:8px;min-height:16px;font-size:18px;line-height:1.1;color:${CRT.text}`);
+    const slot = el("div", "rp-rank", null, `margin-top:4px;min-height:16px;display:flex;align-items:stretch;gap:6px;font-size:18px;line-height:1.1;color:${CRT.text}`);
     close.appendChild(slot);
     Promise.resolve(rankLine).then((r) => {
       if (!alive || !r) return;
-      const first = el(onBoard ? "button" : "div", onBoard ? "rp-rankbtn" : "", r.text, onBoard ? `display:block;width:100%;min-height:30px;padding:2px 6px;text-align:left;background:transparent;border:2px solid ${CRT.violet};color:${CRT.violet};font-family:VT323,monospace;font-size:18px;cursor:pointer` : "");
+      const first = el(onBoard ? "button" : "div", onBoard ? "rp-rankbtn" : "", r.text, onBoard ? `display:block;flex:1;min-width:0;min-height:30px;padding:2px 6px;text-align:left;background:transparent;border:2px solid ${CRT.violet};color:${CRT.violet};font-family:VT323,monospace;font-size:18px;cursor:pointer` : "");
       if (onBoard) { first.setAttribute("aria-label", `${r.text}. Open the daily board`); first.addEventListener("click", onBoard); }
       slot.appendChild(first);
       const hist = histogramEl(r.histogram), rival = rivalEl(r.rival); // score design §3.3 (S3): where today's scores sit, and the one name to beat
@@ -514,7 +518,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
       if (r.recheck) recheck = setTimeout(() => { if (alive) first.textContent = r.recheck(); }, recheckMs);
       if (r.top) more.appendChild(el("div", "", r.top, `color:${CRT.dim}`));
       if ((r.guest && onClaim) || onName) { // a guest claims a name; a given name (Subject_1234, viral loop V1) is swapped once
-        const b = el("button", "rp-act", onName ? "pick your name" : "Claim a name", `flex:none;height:44px;padding:0 12px;margin-top:4px;border:2px dashed ${CRT.dim};color:${CRT.text};font-family:VT323,monospace;font-size:18px`);
+        const b = el("button", "rp-act", onName ? "pick your name" : "Claim a name", `flex:none;min-height:40px;padding:0 8px;border:2px dashed ${CRT.dim};color:${CRT.text};font-family:VT323,monospace;font-size:18px`);
         b.addEventListener("click", () => (onName ?? onClaim)(() => b.remove()));
         slot.appendChild(b);
       }
@@ -522,7 +526,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   }
   let tick = null;
   if (streakDays != null) {
-    const next = el("div", "rp-next", nextLine(streakDays, msUntilNextDay(new Date())), `margin-top:8px;font-size:18px;letter-spacing:.04em;color:${CRT.green}`);
+    const next = el("div", "rp-next", nextLine(streakDays, msUntilNextDay(new Date())), `margin-top:4px;font-size:18px;letter-spacing:.04em;color:${CRT.green}`);
     tick = setInterval(() => { next.textContent = nextLine(streakDays, msUntilNextDay(new Date())); }, 30000);
     close.appendChild(next);
   }
@@ -641,9 +645,9 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   row.append(el("div", "rp-stamp", result.cleared ? "STRAIN DESTROYED" : "TERMINATED", `flex:none;padding:2px 8px;border:3px solid ${stampInk};color:${stampInk};font-size:${result.cleared ? 17 : 22}px`), snap);
   snap.style.margin = "-2px 0 -20px 0"; // full size: its handwritten caption stays at the 12 px floor (L5)
   monitor.appendChild(row);
-  const reread = el("button", "rp-key rp-filekey", "FULL FILE \u203a", `display:block;width:100%;min-height:34px;margin-top:8px;padding:2px 6px;text-align:left;border:2px solid ${CRT.line};font-size:19px;letter-spacing:.04em`);
+  const reread = el("button", "rp-key rp-filekey", "FULL FILE \u203a", `display:block;flex:${onPractice ? "none" : 1};min-height:38px;padding:2px 6px;border:2px solid ${CRT.line};font-size:18px;white-space:nowrap`);
   reread.setAttribute("aria-label", "Open the full file: the autopsy, score and Clearance");
-  console_.appendChild(reread); // the card's last row: everything else is one key away
+  keys.appendChild(reread); // beside DIVE AGAIN (alone on the row when there is no retry): everything else is one key away
   deb.append(monitor, console_, bay);
   scene.place(deb, { x: 0, y: 0, w: 390, h: 844 });
   if (!reducedMotion()) deb.appendChild(el("div", "rp-scan", null, "position:absolute;left:48px;top:70px;width:298px;height:174px"));
