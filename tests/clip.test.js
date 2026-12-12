@@ -26,7 +26,7 @@ function botRun(key) {
   }
   return { game, log: rec.log() };
 }
-const run = botRun("2026-11-14"); // this bot breaks a boss layer and dies on the next (2026-11-14 since reels 2-4 went one rarity up, 2026-11-22; 2026-11-01 since the doors were parked, 2026-11-22; 2026-11-13 2026-11-06 until the defence and ally items port, 2026-11-19)
+const run = botRun("2026-11-09"); // this bot breaks a boss layer and dies on the next (2026-11-09 since fight plan stage 3, 2026-12-04; 2026-11-02 since stage 1, 2026-12-03; 2026-11-14 since reels 2-4 went one rarity up, 2026-11-22; 2026-11-01 since the doors were parked, 2026-11-22; 2026-11-13 2026-11-06 until the defence and ally items port, 2026-11-19)
 function breaksIn(log) { // boss layers broken, counted apart from bestMoment
   const r = createReplayer(log);
   let n = 0;

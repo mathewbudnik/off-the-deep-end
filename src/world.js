@@ -39,6 +39,7 @@ import { buildStats, getAugment, dashCharges, factorFor, BRACE, DASH_CD_FLOOR, a
 import { onDash, onDashThrough, onDashTrailStep, onRecallArrival, onDashEnd, RUSH_REACH, dashesThrough, resolveHit, applyDamage, tickEffects, tickPassives, steadyShot, mythicFx, fireLance, tickBeam, onHurt } from "./combat.js";
 import { BASE_SHOT, WEAPONS, composeShotSpec, splitShotSpec, rangeMult } from "./shots.js";
 import { PROP_DEFS, propSchedule } from "./props.js";
+import { SIGHT_PAD, buildNav, clearLine, firstHit, inWall, moveClamped, pushOut, steer, wallLayout } from "./walls.js";
 import { podOffers, rewardOffers } from "./offers.js";
 import { endlessPod, endlessPodDue, landPod, podSchedule, tickPod } from "./pods.js";
 import { GRATE, gratesRng, tickGrates } from "./grates.js";
@@ -51,7 +52,7 @@ import { cancelLens, tickLens } from "./lens.js";
 import { cancelEndlessBosses, tickEndlessBosses } from "./endless_boss_attacks.js";
 import { bossForDay, createBoss, mutationForDay, tickBoss } from "./bosses.js";
 import { SPECIMEN_HP, specimenLayer, specimenOrdinals } from "./specimens.js";
-import { ENDLESS_HARD_AFTER, ENDLESS_GRACE_SECONDS, FINAL_GRACE_SECONDS, ENEMY_TYPES, FINAL_TIER, OPENING_PACK, SPECIALS, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
+import { ENDLESS_HARD_AFTER, ENDLESS_GRACE_SECONDS, FINAL_GRACE_SECONDS, ENEMY_TYPES, FINAL_TIER, OPENING_PACK, SPECIALS, HEAVIES, endlessPressure, finalEscalation, isBossTier, TIER_SECONDS, bossWave, pickType, tierPlan } from "./waves.js";
 import * as M from "./dmath.js";
 
 export const ARENA = { w: 450, h: 800 };
@@ -128,11 +129,14 @@ function segDist(e, x1, y1, x2, y2) {
   return M.hypot(e.x - (x1 + k * vx), e.y - (y1 + k * vy));
 }
 
+// With walls up (fight plan stage 4) only a mutant in sight counts: a dart can reach it. None in sight: no target, and the shooter holds fire.
 function nearestEnemy(world, from) {
   let best = null, bd = Infinity;
+  const walls = world.walls;
   for (const e of world.enemies) {
     if (!alive(e)) continue;
     const d = dist(e, from);
+    if (walls.length && d < bd && !clearLine(walls, from, e, SIGHT_PAD)) continue;
     if (d < bd) { bd = d; best = e; }
   }
   return best;
@@ -190,7 +194,7 @@ export function createWorld(day, owned, rng) {
     day, rng, spawnRng: rngFor(day.seedKey, "spawns"), grateRng: gratesRng(day.seedKey), grate: null, grateNext: 0, holes: [], owned, weapon: day.weapon ?? "dart", props: [], propsOn: !!day.props, t: 0, runTime: 0, tier: 1, tierT: 0, endless: false, endlessT: 0, bossesBeaten: 0, layersBroken: 0, state: "fight",
     cue: null, bossFall: null, breakFx: null, breakAdds: 0, tiersSurvived: 0, picks: [], pickLog: [], kills: 0, clearTime: null, bonusMaxHp: 0, taintHp: 0, dashLockTier: null, doses: [], score: createScore(),
     player: { x: ARENA.w / 2, y: ARENA.h / 2, hp: 1, maxHp: 1, xp: 0, level: 1, moving: false, backpedaling: false, hurtT: Infinity },
-    enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [],
+    enemies: [], killLog: [], shots: [], enemyShots: [], effects: [], helpers: [], fuses: [], heavyAcc: 0, walls: [], nav: null,
     events: { firstReaction: null, seen: new Set(), damage: [], challenge: null, kills: [], dash: [], layerBreak: [], heal: [], hurt: [], cleared: [], hint: [], blasts: [], props: [], status: [], words: [], pod: [], grate: [], mythic: [] },
     vip: null, eventNext: 0, eventPickDue: null, dashCount: 0, eventsWon: 0, heartsLost: 0, lastHurtT: -Infinity, lastKillHealT: -Infinity, frenzyT: 0, frenzyRegen: 0, pactUsed: 0, droneT: 0, droneStep: 0, broodKills: 0, droneShield: false, droneBoosts: {}, droneLastBoon: null, challenge: null, challenges: challengeSchedule(day.seedKey),
     pods: podSchedule(day.seedKey), podSpecs: [], podNext: 0, pod: null, pendingPick: null, banked: [],
@@ -204,7 +208,7 @@ export function createWorld(day, owned, rng) {
 
 function clearField(world) {
   world.enemies = []; world.shots = []; world.enemyShots = []; world.effects = []; world.helpers = [];
-  world.spawnAcc = 0; world.lungerAcc = 0; world.specialAcc = 0;
+  world.spawnAcc = 0; world.lungerAcc = 0; world.specialAcc = 0; world.heavyAcc = 0; world.fuses = [];
   world.challenge = null; world.vip = null; world.pod = null; world.eventPickDue = null; world.grate = null; world.breaches = [];
 }
 
@@ -227,7 +231,11 @@ export function startTier(world, tier, door = null) {
   world.cap = world.plan.cap;
   world.spawnAcc = world.plan.burst;
   // A fresh seeded set of props each regular floor (game runs only: day.props); the boss floor is an open arena; endless keeps whatever is standing.
-  world.props = world.propsOn && !isBossTier(tier) ? propSchedule(world.day.seedKey, tier, ARENA).map((q, i) => ({ ...q, id: i, hp: PROP_DEFS[q.type].hp, r: PROP_DEFS[q.type].r, hitT: -Infinity })) : [];
+  setWalls(world, world.propsOn ? wallLayout(world.day.seedKey, tier, ARENA) : []); // rooms with shape (walls.js): game runs only, like the props
+  world.props = world.propsOn && !isBossTier(tier) ? propSchedule(world.day.seedKey, tier, ARENA).map((q, i) => ({ ...q, id: i, hp: PROP_DEFS[q.type].hp, r: PROP_DEFS[q.type].r, hitT: -Infinity })).filter((q) => !inWall(world.walls, q.x, q.y, q.r + 6)) : [];
+  Object.assign(world.player, pushOut(world.walls, world.player.x, world.player.y, PLAYER_PUSH)); // the diver starts a floor where the last one ended
+  const opening = world.plan.opening; // the floor's new type opens it as a pair, taken out of the opening burst (waves.js ARRIVALS)
+  if (opening) { world.spawnAcc -= opening.n; for (let i = 0; i < opening.n; i++) spawnEnemy(world, opening.type, world.plan.hpMult, world.plan.dmgMult); }
   if (tier === 1) { // Floor 1 opens on frame 0 with the swarmer pack rushing from the bulkheads, in place of the random burst
     world.spawnAcc = 0;
     for (const s of OPENING_PACK) spawnEnemy(world, s.type, world.plan.hpMult, world.plan.dmgMult, s.edge, s.along);
@@ -239,6 +247,14 @@ export function startTier(world, tier, door = null) {
   }
   startCue(world, "floor", FLOOR_CARD_SECONDS); // the floor card, last: the opening pack is already placed, nothing moves or spawns until it ends
 }
+
+// The floor's walls and the waypoints round them (walls.js). Also called when a bulkhead closes or lifts.
+export function setWalls(world, walls) {
+  world.walls = walls;
+  world.nav = walls.length ? buildNav(walls, ARENA) : null;
+}
+// A point for something placed on the floor (a zone, a canister, a pod): the nearest spot whose circle of radius r is clear of every wall.
+export const clearOfWalls = (world, q, r) => (world.walls.length ? pushOut(world.walls, q.x, q.y, r) : { x: q.x, y: q.y });
 
 // Enters an endless tier without touching the field: enemies, shots and any landed pod stay.
 function rollEndlessTier(world, tier) {
@@ -309,10 +325,23 @@ export const STRAIN_HP = Object.freeze({ prism_core: 1.35, pyroclast: 1.35, drea
 const ENDLESS_STRAINS = ["sentinel", "hive_mother", "prism_core", "dread_maw", "pyroclast", "vector", "rime_stalker"];
 export const bossStrain = (world) => (world.endless ? ENDLESS_STRAINS[world.bossesBeaten % ENDLESS_STRAINS.length] : bossForDay(world.day.key));
 
+export const BROOD_OVER = 12; // the most hatchlings alive at once (they ignore the floor's enemy cap, so this bounds a brood nobody kills)
+// Where a brood settles: the spot of BROOD_SPOTS farthest from the diver (no rng draw). The arena's corners and the middle of its short walls.
+const BROOD_INSET = 50;
+const BROOD_SPOTS = [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0], [0.5, 1]].map(([u, v]) => ({ x: BROOD_INSET + u * (ARENA.w - 2 * BROOD_INSET), y: BROOD_INSET + v * (ARENA.h - 2 * BROOD_INSET) }));
+function broodSpot(world) {
+  const open = BROOD_SPOTS.filter((q) => !inWall(world.walls, q.x, q.y, 24)); // never inside a wall
+  let best = open[0] ?? BROOD_SPOTS[0];
+  for (const q of open) if (dist(q, world.player) > dist(best, world.player)) best = q;
+  return { x: best.x, y: best.y };
+}
+
 export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) {
   const def = ENEMY_TYPES[type], rng = world.spawnRng;
   const edge = forceEdge ?? Math.floor(rng() * 4), along = forceAlong ?? rng();
-  const { x, y } = spawnPoint(world, edge, along, def.radius + 6);
+  let { x, y } = spawnPoint(world, edge, along, def.radius + 6);
+  const door = world.challenge?.shut ? world.challenge.door : null; // a shut bulkhead: mutants keep coming on the diver's side of it
+  if (door && (y < door.y) !== (world.player.y < door.y)) y = world.player.y < door.y ? -(def.radius + 6) : ARENA.h + def.radius + 6;
   const hp = def.hp * hpMult;
   const e = { id: world.nextId++, type, x, y, hp, maxHp: hp, radius: def.radius, xp: def.xp, status: {}, dmg: def.damage * dmgMult, dmgMult, speedMult: world.endless ? endlessPressure(world.endlessT).speedMult : DOORS[world.door]?.speed ?? 1, fireT: def.fireEvery || 0 };
   if (type === "boss") { // 3 layers of today's strain, each hpMult x its share; hp/maxHp mirror the current layer (see applyDamage)
@@ -323,6 +352,8 @@ export function spawnEnemy(world, type, hpMult, dmgMult, forceEdge, forceAlong) 
   if (def.lunge) Object.assign(e, { mode: "chase", modeT: 0, lx: 0, ly: 0, hitThisLunge: false });
   if (def.beam) Object.assign(e, { mode: "chase", modeT: 0, bx: 0, by: 0 });
   if (def.burst) e.burstT = def.burst.every;
+  if (def.shield) { const d = M.hypot(world.player.x - x, world.player.y - y) || 1; e.fx = (world.player.x - x) / d; e.fy = (world.player.y - y) / d; } // it arrives facing the diver
+  if (def.brood) { Object.assign(e, broodSpot(world), { broodT: def.brood.first }); e.ax = e.x; e.ay = e.y; } // ax, ay: where it is pinned
   if (type === "boss") world.events.hint.push("boss");
   world.enemies.push(e);
   return e;
@@ -357,7 +388,14 @@ function spawnWave(world, dt) {
   while (world.specialAcc >= 1) {
     world.specialAcc -= 1;
     const specials = world.enemies.filter((e) => SPECIALS.some((s) => s.type === e.type)).length;
-    if (specials < plan.specialCap && world.enemies.length + (world.vip ? 1 : 0) < world.cap) spawnEnemy(world, pickType(world.spawnRng, plan.specialMix), plan.hpMult * esc, plan.dmgMult * esc);
+    const due = Object.fromEntries(Object.entries(plan.specialMix).filter(([type]) => world.tierT >= (plan.heldUntil?.[type] ?? 0))); // a floor's second arrival waits (waves.js LATE_AT)
+    if (specials < plan.specialCap && world.enemies.length + (world.vip ? 1 : 0) < world.cap && Object.keys(due).length) spawnEnemy(world, pickType(world.spawnRng, due), plan.hpMult * esc, plan.dmgMult * esc);
+  }
+  world.heavyAcc += (plan.specialRate?.(world.tierT) ?? 0) * (plan.heavyShare ?? 0) * dt; // after the specials: fixed spawnRng order. A share of the special rate, so a plan with no specials has no heavies
+  while (world.heavyAcc >= 1) {
+    world.heavyAcc -= 1;
+    const room = Object.fromEntries(Object.entries(plan.heavyMix).filter(([type]) => world.enemies.filter((e) => e.type === type).length < (plan.heavyMax?.[type] ?? 0))); // each heavy under its own cap
+    if (Object.keys(room).length && world.enemies.length + (world.vip ? 1 : 0) < world.cap) spawnEnemy(world, pickType(world.spawnRng, room), plan.hpMult * esc, plan.dmgMult * esc);
   }
   tickGrates(world, dt, (type) => spawnEnemy(world, type, plan.hpMult * esc, plan.dmgMult * esc, 0, 0)); // forced edge: no spawnRng draw, the grate places it
   for (const s of plan.spawns || []) {
@@ -481,6 +519,7 @@ function movePlayer(world, dt, input) {
   else if (bursting || len > 0) {
     p.x = Math.min(ARENA.w, Math.max(0, p.x + dx * speed * dt));
     p.y = Math.min(ARENA.h, Math.max(0, p.y + dy * speed * dt));
+    if (world.walls.length) Object.assign(p, moveClamped(world.walls, ox, oy, p.x, p.y, PLAYER_PUSH)); // a wall stops a swim and a dash alike
   }
   recordRift(world);
   if (bursting) {
@@ -522,10 +561,27 @@ function moveEnemies(world, dt) {
   for (const e of world.enemies) {
     const def = ENEMY_TYPES[e.type];
     if (e.busy) continue; // a boss mid-attack moves itself (warden.js)
+    if (def.brood) { // before the stun check: a flinch never pauses the hatch. It never moves (separate() pins it); every brood.every s it hatches brood.n swarmers beside itself
+      e.broodT -= dt;
+      if (e.broodT <= 0) {
+        e.broodT = def.brood.every;
+        for (let i = 0; i < def.brood.n && world.enemies.filter((q) => q.hatched && alive(q)).length < BROOD_OVER; i++) { // past the floor's cap: an ignored brood only makes the floor worse
+          const h = spawnEnemy(world, "swarmer", world.plan.hpMult, world.plan.dmgMult, 0, 0), a = ((e.id * 0.618 + i / def.brood.n) % 1) * Math.PI * 2; // forced edge: no spawnRng draw
+          h.x = Math.min(ARENA.w, Math.max(0, e.x + M.cos(a) * (e.radius + h.radius + 4))); h.y = Math.min(ARENA.h, Math.max(0, e.y + M.sin(a) * (e.radius + h.radius + 4)));
+          h.hatched = true;
+        }
+      }
+      continue;
+    }
     const enraged = e.type === "boss" && e.enrage >= BOSS_ENRAGE_MAX;
     if (e.stunT > 0) { e.stunT = Math.max(0, e.stunT - dt); if (!enraged) continue; }
     const slow = e.status.slow && !enraged ? 1 - e.status.slow.pct : 1;
     const d = dist(e, p) || 1;
+    if (def.shield) { // the shield turns toward the diver at shield.turn rad/s
+      const want = M.atan2(p.y - e.y, p.x - e.x), have = M.atan2(e.fy, e.fx), gap = M.atan2(M.sin(want - have), M.cos(want - have));
+      const a = have + Math.sign(gap) * Math.min(Math.abs(gap), def.shield.turn * slow * dt);
+      e.fx = M.cos(a); e.fy = M.sin(a);
+    }
     if (def.flees) {
       const step = def.speed * slow * dt;
       e.x = Math.min(ARENA.w - FLEE_MARGIN, Math.max(FLEE_MARGIN, e.x - ((p.x - e.x) / d) * step));
@@ -644,7 +700,7 @@ export function onLungePath(e, L, p) {
 // True while the player stands on an eel's beam line (it starts at the eel and runs beam.length along its locked aim).
 export function onBeam(e, B, p) {
   const px = p.x - e.x, py = p.y - e.y, along = px * e.bx + py * e.by, side = Math.abs(px * e.by - py * e.bx);
-  return along >= 0 && along <= B.length && side <= B.width / 2 + PLAYER_HURT * 0.5;
+  return along >= 0 && along <= (e.beamLen ?? B.length) && side <= B.width / 2 + PLAYER_HURT * 0.5;
 }
 
 // Laser eel: chases until the player is within beam.range, then aims: the line follows the player until beam.lock s before it fires,
@@ -658,6 +714,8 @@ function stepEel(world, e, B, d, dt) {
     return true;
   }
   e.modeT -= dt;
+  const cut = world.walls.length ? firstHit(world.walls, e.x, e.y, e.x + e.bx * B.length, e.y + e.by * B.length, 0) : null;
+  e.beamLen = B.length * (cut ?? 1); // a wall stops the beam (onBeam, the drawing and the bot read it)
   if (e.mode === "aim" && e.modeT > B.lock) { const dd = M.hypot(p.x - e.x, p.y - e.y) || 1; e.bx = (p.x - e.x) / dd; e.by = (p.y - e.y) / dd; }
   if (e.mode === "beam" && onBeam(e, B, p)) hurtPlayer(world, BEAM_HEARTS, e);
   if (e.modeT <= 0) {
@@ -839,7 +897,7 @@ function tickColossus(world, dt) {
 }
 
 // A hit costs whole hearts and starts HURT_IFRAMES, so at most one hit lands per window. `from` ({x,y} or null) is the attacker, for the push.
-function hurtPlayer(world, hearts, from) {
+export function hurtPlayer(world, hearts, from) {
   if (world.iframes > 0) return;
   const p = world.player;
   const raging = enragedBossUp(world); // a fully enraged boss breaks the dodge and Colossus's cap (the defence design's limits)
@@ -887,7 +945,7 @@ function hurtPlayer(world, hearts, from) {
     p.x = Math.min(ARENA.w, Math.max(0, p.x + ux * HURT_PUSH));
     p.y = Math.min(ARENA.h, Math.max(0, p.y + uy * HURT_PUSH));
   }
-  world.events.hurt.push({ x: p.x, y: p.y, hearts, left: p.hp, deep: deep > 0 });
+  world.events.hurt.push({ x: p.x, y: p.y, hearts, left: p.hp, deep: deep > 0, ...(from?.burst ? { by: from.type } : {}) }); // by: a bloater's burst names itself (its body is gone; postmortem.js)
 }
 
 function initializeShot(s) {
@@ -947,6 +1005,48 @@ export function hitProp(world, prop, hits = 1) {
     const P = def.puddle;
     world.effects.push({ kind: "zone", x: prop.x, y: prop.y, radius: P.radius, dps: world.stats.damage * P.dpsMult, life: P.dur, acc: 0, source: "augment", element: "radiation", colour: def.colour });
   }
+}
+
+// Rooms with shape: one pass that keeps every mutant out of the walls, whatever moved it. `was` holds where each stood when the frame began.
+// With `turn`, a mutant heading for a diver it cannot see is turned toward the waypoint that leads round the wall (walls.js steer), keeping its
+// step length; a lunge is never turned (its line is locked). Then its step is clamped: it stops at a wall and slides along it.
+function resolveWalls(world, was, turn) {
+  const walls = world.walls, p = world.player, memo = {};
+  for (const e of world.enemies) {
+    if (!alive(e) || e.ax !== undefined) continue; // a brood is pinned
+    const o = was.get(e.id);
+    if (!o) { Object.assign(e, pushOut(walls, e.x, e.y, e.radius)); continue; } // spawned this frame
+    let nx = e.x, ny = e.y;
+    const dx = nx - o.x, dy = ny - o.y, step = M.hypot(dx, dy);
+    if (turn && step > 0 && e.mode !== "lunge" && e.type !== "boss" && dx * (p.x - o.x) + dy * (p.y - o.y) > 0 && !clearLine(walls, o, p, e.radius * 0.5)) {
+      const to = steer(world.nav, walls, o, p, memo), d = M.hypot(to.x - o.x, to.y - o.y);
+      if (to !== p && d > 0) { nx = o.x + ((to.x - o.x) / d) * Math.min(step, d); ny = o.y + ((to.y - o.y) / d) * Math.min(step, d); }
+    }
+    Object.assign(e, moveClamped(walls, o.x, o.y, nx, ny, e.radius));
+    was.set(e.id, { x: e.x, y: e.y }); // the second pass starts from here
+  }
+}
+
+// A dead bloater's fuse (combat.js onKill pushes world.fuses {x, y, t, type}): when it runs out the burst hits every mutant in range for
+// bloat.dmgMult x player damage and shoves it, sets off barrels in range, and costs the diver 1 heart inside the radius (i-frames hold, so
+// a dash through it is safe). A bloater killed by a burst starts its own fuse: a chain takes a fuse each.
+function tickFuses(world, dt) {
+  if (!world.fuses.length) return;
+  const B = ENEMY_TYPES.bloater.bloat, p = world.player;
+  for (const f of world.fuses) {
+    f.t -= dt;
+    if (f.t > 0) continue;
+    world.events.blasts.push({ kind: "blast", x: f.x, y: f.y, r: B.radius, colour: ENEMY_TYPES.bloater.colour });
+    for (const e of world.enemies) {
+      const d = dist(e, f);
+      if (!alive(e) || d > B.radius + e.radius) continue;
+      applyDamage(world, e, world.stats.damage * B.dmgMult, { source: "augment" });
+      if (alive(e) && !e.boss && d > 0) { e.x = Math.min(ARENA.w, Math.max(0, e.x + ((e.x - f.x) / d) * B.push)); e.y = Math.min(ARENA.h, Math.max(0, e.y + ((e.y - f.y) / d) * B.push)); }
+    }
+    for (const q of [...world.props]) if (q.type === "barrel" && dist(q, f) <= B.radius) hitProp(world, q, 99);
+    if (dist(p, f) <= B.radius) hurtPlayer(world, 1, f);
+  }
+  world.fuses = world.fuses.filter((f) => f.t > 0);
 }
 
 // Earliest living, not-yet-hit capsule intercept along this step's remaining travel.
@@ -1010,6 +1110,7 @@ function seekSecondary(world, s, speed) {
   s.vx = ((target.x - s.x) / d) * speed; s.vy = ((target.y - s.y) / d) * speed;
 }
 
+const BLOCK_WORD_GAP = 0.8; // seconds between a shield-bearer's BLOCKED words
 function stepShots(world, dt) {
   const attacker = { stats: world.stats, owned: world.owned, rng: world.rng }, pending = [];
   for (const s of world.shots) {
@@ -1028,6 +1129,8 @@ function stepShots(world, dt) {
       const hit = sweepShot(world, s, remaining, speed);
       const prop = sweepProp(world, s, hit.dx, hit.dy);
       if (prop && (!hit.target || prop.entry < hit.entry)) hitProp(world, prop.prop, 1); // darts chip props they cross and fly on: auto-aim can't steer round them
+      const wallAt = world.walls.length ? firstHit(world.walls, s.x, s.y, s.x + hit.dx, s.y + hit.dy, s.spec.width / 2) : null;
+      if (wallAt !== null && (!hit.target || wallAt < hit.entry)) { s.x += hit.dx * wallAt; s.y += hit.dy * wallAt; s.done = true; break; } // a wall stops a dart dead
       if (!hit.target) {
         s.x += s.vx * remaining; s.y += s.vy * remaining;
         remaining = 0;
@@ -1035,6 +1138,12 @@ function stepShots(world, dt) {
       }
       s.x += hit.dx * hit.entry; s.y += hit.dy * hit.entry;
       remaining *= 1 - hit.entry;
+      const shield = ENEMY_TYPES[hit.target.type].shield; // a dart into a shield-bearer's front is spent: no damage, flinch or procs
+      if (shield && -(s.vx * hit.target.fx + s.vy * hit.target.fy) / speed >= M.cos((shield.arc / 2) * Math.PI / 180)) {
+        if (world.t - (hit.target.blockT ?? -Infinity) > BLOCK_WORD_GAP) { hit.target.blockT = world.t; world.events.words?.push({ x: hit.target.x, y: hit.target.y - hit.target.radius - 6, word: "BLOCKED", tone: "block" }); }
+        hit.target.blockHitT = world.t; s.done = true;
+        break;
+      }
       const direct = s.hitCount === 0 && s.spec.proc.coefficient > 0;
       const damageMult = s.hitCount === 0 ? s.spec.damageMult * rangeMult(s.spec, M.hypot(s.x - (s.ox ?? s.x), s.y - (s.oy ?? s.y))) : s.spec.secondaryDamageMult;
       resolveHit({ ...attacker, shotN: s.n, procCoefficient: direct ? s.spec.proc.coefficient : 0, generation: s.spec.proc.generation,
@@ -1077,6 +1186,7 @@ function stepShots(world, dt) {
     s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
     const sr = s.r ?? 3; // a boss shot is bigger (boss_moves.js BOSS_SHOT)
     if (world.props.some((q) => M.hypot(s.x - q.x, s.y - q.y) <= q.r + sr)) { s.life = 0; continue; } // props are cover
+    if (world.walls.length && inWall(world.walls, s.x, s.y, sr)) { s.life = 0; continue; } // and so are walls
     const blocker = world.drones?.find((d) => !(d.downT > 0) && M.hypot(s.x - d.x, s.y - d.y) <= DRONE_R + sr);
     if (blocker) { blocker.downT = getAugment(DOCK_ID).drone.down; s.life = 0; mythicFx(world, "fx/drone_block", blocker.x, blocker.y); continue; } // Drone Dock: the drone eats the shot
     if (M.hypot(s.x - p.x, s.y - p.y) <= hurtR(world) + sr) { hurtPlayer(world, 1 + (s.crystal || s.acid ? bossHitExtra(world) : 0), s); s.life = 0; } // a boss shot costs the layer's extra
@@ -1171,6 +1281,7 @@ function separate(world) {
     const dx = a.x - p.x, dy = a.y - p.y, d = M.hypot(dx, dy), overlap = push(a) + PLAYER_PUSH - d;
     if (overlap > 0 && d > 0) { a.x += (dx / d) * overlap; a.y += (dy / d) * overlap; }
   }
+  for (const e of es) if (e.ax !== undefined) { e.x = e.ax; e.y = e.ay; } // a brood is pinned: no dart, burst, shove or crowd moves it
   for (const q of [...world.props]) { // the player: a dash smashes through, otherwise the prop pushes back
     const dx = p.x - q.x, dy = p.y - q.y, d = M.hypot(dx, dy), overlap = PLAYER_PUSH + q.r - 2 - d;
     if (overlap <= 0) continue;
@@ -1183,7 +1294,8 @@ function contactDamage(world, dt) {
   const p = world.player;
   for (const e of world.enemies) {
     const def = ENEMY_TYPES[e.type], d = dist(e, p);
-    if (!alive(e) || def.ranged) continue;
+    if (!alive(e) || def.ranged || def.brood) continue;
+    if (world.walls.length && !clearLine(world.walls, e, p, 0)) continue; // no touch, slash or lunge lands through a wall
     if (e.mode === "lunge") { // the lunge hits a narrow strip along its locked path, cone.length ahead of the lunger, once per lunge
       if (onLungePath(e, def.lunge, p) && !e.hitThisLunge && !(e.stunT > 0)) { e.hitThisLunge = true; hurtPlayer(world, LUNGE_HEARTS, e); }
     } else if (!e.mode || e.mode === "chase" || e.mode === "attack") {
@@ -1287,17 +1399,20 @@ function advance(world, dt, input) {
   world.tierT += dt;
   if (world.endless) world.endlessT += dt;
   refreshStats(world);
+  const walled = world.walls.length > 0, was = walled ? new Map(world.enemies.map((e) => [e.id, { x: e.x, y: e.y }])) : null, pwas = { x: world.player.x, y: world.player.y };
   movePlayer(world, dt, input);
   tickDrones(world, dt);
   tickStill(world, dt);
   spawnWave(world, dt);
   moveEnemies(world, dt);
   separate(world);
+  if (walled) resolveWalls(world, was, true); // before aim, shots and contact: every body is on its own side of every wall
   autoFire(world, dt);
   stepShots(world, dt);
   stepAllies(world, dt);
   tickPassives(world, dt);
   tickEffects(world, dt);
+  tickFuses(world, dt);
   const bossHurt = (w, hearts, from) => hurtPlayer(w, hearts + bossHitExtra(w), from); // a boss move costs the layer's extra (BOSS_HIT_EXTRA)
   tickWarden(world, dt, { hurt: bossHurt }); // before contact damage, so a charge hits for its own 3 hearts
   tickLens(world, dt, { hurt: bossHurt });
@@ -1318,6 +1433,12 @@ function advance(world, dt, input) {
   for (const e of world.enemies) if (e.boss) tickBoss(e.boss, dt);
   const fell = world.enemies.find((e) => e.type === "boss" && !alive(e));
   if (fell) { world.bossFall = { ...fell, at: world.t }; scoreBossDown(world); } // bossFall: drawing only, the kill beat draws the boss where it died
+  for (const e of world.enemies) if (e.ax !== undefined) { e.x = e.ax; e.y = e.ay; } // a brood ends every frame where it settled (darts knock back after separate())
+  if (walled) { // again at the frame's end: knockback, bursts and shoves since the first pass
+    resolveWalls(world, was, false);
+    Object.assign(world.player, moveClamped(world.walls, pwas.x, pwas.y, world.player.x, world.player.y, PLAYER_PUSH));
+    if (world.vip) Object.assign(world.vip, pushOut(world.walls, world.vip.x, world.vip.y, world.vip.r)); // the guard drone follows the diver: it goes round too
+  }
   world.enemies = world.enemies.filter(alive);
 
   const d = world.events.damage;
@@ -1340,7 +1461,7 @@ function advance(world, dt, input) {
     world.tiersSurvived++;
     scoreFloorEnd(world);
     world.events.cleared = world.enemies.map((e) => ({ x: e.x, y: e.y, type: e.type })); // the breather pops them: no kills, xp or heals
-    world.enemies = []; world.shots = []; world.enemyShots = []; world.pod = null; world.grate = null;
+    world.enemies = []; world.shots = []; world.enemyShots = []; world.pod = null; world.grate = null; world.fuses = [];
     startCue(world, "clear", CLEAR_SECONDS);
   } else if (bossDown) {
     world.clearTime = world.runTime; world.bossesBeaten = 1;

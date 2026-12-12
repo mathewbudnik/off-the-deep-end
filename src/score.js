@@ -18,7 +18,7 @@ import { FINAL_GRACE_SECONDS, ENDLESS_GRACE_SECONDS, FINAL_TIER, TIER_SECONDS, i
 
 export const CHAIN = Object.freeze({ per: 20, timer: 2.5, stages: Object.freeze([1, 1.5, 2, 2.5, 3, 4]) });
 // Kill value by foe: about its health, so a tough foe is worth more. The boss itself scores through progress (layers, clear) and mastery.
-export const KILL_POINTS = Object.freeze({ swarmer: 10, runner: 10, lunger: 15, spitter: 15, eel: 20, puffer: 25, marked: 40, boss: 0 });
+export const KILL_POINTS = Object.freeze({ swarmer: 10, runner: 10, lunger: 15, spitter: 15, eel: 20, puffer: 25, bloater: 20, shieldbearer: 25, brood: 40, marked: 40, boss: 0 });
 // Rung r pays RUNG x r. Provisional: at 10000 the cap on kills and mastery touched 1 of 270 audited bot runs.
 export const RUNG = 10000;
 // Kills a survived floor needs to climb its rung. Provisional, from 90 bot runs: the weakest defence-only build still made 4 on a daily floor
@@ -43,7 +43,7 @@ export const multiplier = (s) => CHAIN.stages[s.stage];
 // Returns the points the kill scored (0 with no score), which the kill event carries for the floating +points.
 export function scoreKill(world, enemy) {
   const s = world.score;
-  if (!s) return 0;
+  if (!s || enemy.hatched) return 0; // a brood's hatchling pays no score and builds no chain (fight plan stage 2)
   s.chain++;
   s.floorKills++;
   s.lastKillT = world.t;

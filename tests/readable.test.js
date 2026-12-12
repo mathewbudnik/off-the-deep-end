@@ -23,13 +23,13 @@ test("realDamage keeps ranges and leaves other text alone", () => {
 });
 
 test("statChanges lists only the stats that move", () => {
-  assert.deepEqual(statChanges(S, { ...S, damage: 13, fireRate: 3.6 }), ["Dart 10 → 13", "3.0 → 3.6 shots/s"]);
+  assert.deepEqual(statChanges(S, { ...S, damage: 13, fireRate: 3.6 }), ["DMG 10 → 13", "3.0 → 3.6 shots/s"]);
   assert.deepEqual(statChanges(S, S), []);
   assert.deepEqual(statChanges(null, S), []);
 });
 
 test("diverLine reads the diver's own numbers", () => {
-  assert.equal(diverLine(S), "DART 10 · 3.0 SHOTS/S · 5 HEARTS · DASH 1.6s");
+  assert.equal(diverLine(S), "DMG 10 · 3.0 SHOTS/S · 5 HEARTS · DASH 1.6s");
   assert.equal(diverLine(null), "");
 });
 

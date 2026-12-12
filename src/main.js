@@ -960,7 +960,7 @@ function frame(dt) {
   if (cuts.length) playRushCut(Math.max(...cuts.map((m) => m.link ?? 0)));
   if (w.events.blasts?.some((b) => b.kind !== "arc")) playBoom(); // area hits boom (and duck the music) before the blips
   if (w.events.props?.length) for (const p of w.events.props) playPropBreak(p.type);
-  if (w.events.words?.length) for (const wd of w.events.words) playWord(wd.tone);
+  if (w.events.words?.length) for (const wd of w.events.words) if (wd.tone !== "block") playWord(wd.tone); // a shield-bearer's BLOCKED is silent: the resist sound teaches boss layers
   if (w.events.hurt.length) playHurt(); // first, so the shared blip throttle never silences it; read (like the freeze above) before fxEvents drains the hurt events
   if (w.events.damage.some((ev) => ev.crit)) playCrit(); // one combat sound per frame: crit over kill over hit
   else if (w.events.kills.length) playKill(w.events.kills[0].type); // each enemy type dies with its own voice

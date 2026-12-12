@@ -20,6 +20,7 @@ export function parseManifest(json) {
     const sheet = { file: e.file, frameW: e.frameW, frameH: e.frameH, frames: e.frames, fps: pos(e.fps) ? e.fps : e.frames > 1 ? 8 : 1, loop: e.loop !== false, anchor };
     if (Array.isArray(e.slots)) sheet.slots = e.slots;
     if (e.approved === true) sheet.approved = true; // Mathew approved its review GIFs (gates the 8-direction diver sheets)
+    if (e.hold === true) sheet.hold = true; // the diver holds the gun with drawn arms, on its grip slots as given (hero.js)
     // Per-frame milliseconds (uneven timing, e.g. a run's contact frames held longer); ignored unless one positive number per frame.
     if (Array.isArray(e.durations) && e.durations.length === e.frames && e.durations.every(pos)) sheet.durations = [...e.durations];
     out.set(e.file.replace(/\.png$/i, ""), sheet);
@@ -106,8 +107,10 @@ export const getSheet = (name) => sheets.get(name) || null;
 export const SUIT_SHEETS = /^hero\/(hero_s0_|diver_|hero_menu_pose)/;
 const lookup = (name) => sheets.get(name) ?? skins.get(name) ?? null;
 const skinImages = new Map(); // skin sheet name -> loaded image
+let worn = MINT;
+export const wornRamp = () => worn; // the worn suit's colours, for parts drawn in code (the diver's arms)
 export function applySuit(suit) {
-  const ramp = suit?.ramp ?? MINT;
+  const ramp = worn = suit?.ramp ?? MINT;
   const drawn = skinReady(suit, lookup) ? new Set(SKIN_SHEETS) : new Set();
   return Promise.all([...sheets].filter(([name]) => SUIT_SHEETS.test(name)).map(async ([name, s]) => {
     s.art ??= s.img; // the art as loaded

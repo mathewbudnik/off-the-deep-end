@@ -15,6 +15,7 @@ import { getAugment } from "./augments.js";
 import { rngFor } from "./rng.js";
 import { ARENA, refreshStats } from "./world.js";
 import { CHALLENGE_DEFS } from "./challenges.js";
+import { steer } from "./walls.js";
 import { ENEMY_TYPES, FINAL_TIER } from "./waves.js";
 import { counterIds, linkedIds } from "./offers.js";
 import { AMALGAM, TENTACLE, amalgamTune } from "./tentacles.js";
@@ -23,7 +24,7 @@ import { LENS } from "./lens.js";
 import { endlessTune } from "./endless_boss_attacks.js";
 
 const REEL_SECONDS = 3; // estimated menu time per reel pick, for the session estimate
-const NEAR = 220, CROWD = 70, CROWD_N = 4, GOAL_WEIGHT = 1.2;
+const NEAR = 220, CROWD = 70, CROWD_N = 4, GOAL_WEIGHT = 1.2, WALL_SHY = 34;
 const DODGE_LOOK = 0.7, DODGE_MISS = 16, DODGE_WEIGHT = 2, BEAM_MARGIN = 22; // sidestep shots due within DODGE_LOOK s that would pass within DODGE_MISS units
 const TIER_RANK = { common: 0, rare: 1, prismatic: 2, mythic: 3 };
 
@@ -40,6 +41,8 @@ function goal(world, podWant) {
   }
   const pod = world.pod;
   if (pod && podWant && podWant(pod) != null) return pod;
+  const brood = world.enemies.find((e) => e.type === "brood" && e.hp > 0); // it hatches swarmers until it dies, and darts only reach the nearest mutant: swim to it
+  if (brood) return brood;
   return null;
 }
 
@@ -63,7 +66,7 @@ function dodge(world, tells = false, react = REACT) {
   const lines = [];
   for (const e of world.enemies) { // eel beams and lunger wind-ups: a locked line to step off
     const def = ENEMY_TYPES[e.type];
-    const line = def?.beam && (e.mode === "aim" || e.mode === "beam") ? { ux: e.bx, uy: e.by, len: def.beam.length, now: e.mode === "beam" }
+    const line = def?.beam && (e.mode === "aim" || e.mode === "beam") ? { ux: e.bx, uy: e.by, len: e.beamLen ?? def.beam.length, now: e.mode === "beam" }
       : def?.lunge && (e.mode === "windup" || e.mode === "lunge") ? { ux: e.lx, uy: e.ly, len: def.lunge.speed * def.lunge.time + def.lunge.cone, now: e.mode === "lunge" } : null;
     if (line && seen(`e${e.id}:${def.beam ? "beam" : "lunge"}`)) lines.push({ x: e.x, y: e.y, margin: BEAM_MARGIN, ...line });
     const w = e.warden; // the Warden's lane, as wide as the boss
@@ -90,6 +93,17 @@ function dodge(world, tells = false, react = REACT) {
   for (const t of world.tentacles ?? []) // a tentacle's aim and slam: its line
     if ((t.phase === "aim" || t.phase === "slam") && seen(t)) lines.push({ x: t.x, y: t.y, ux: t.dx, uy: t.dy, len: TENTACLE.length, margin: BEAM_MARGIN,
       now: t.phase === "slam" || t.t > TENTACLE.warn + TENTACLE.aim - 0.12 }); // dash just as it comes down
+  const gas = world.challenge?.status === "active" && world.challenge.gas; // a gas leak: swim out of the cloud's full size
+  if (gas) {
+    const rx = p.x - gas.x, ry = p.y - gas.y, d = Math.hypot(rx, ry), R = CHALLENGE_DEFS.gas.r + BEAM_MARGIN;
+    if (d <= R) { dx += (d > 1 ? rx / d : 1) * 3; dy += (d > 1 ? ry / d : 0) * 3; }
+  }
+  for (const f of world.fuses ?? []) { // a dead bloater's fuse: get out of the burst, dash if it is about to go off
+    const rx = p.x - f.x, ry = p.y - f.y, d = Math.hypot(rx, ry) || 1, R = ENEMY_TYPES.bloater.bloat.radius + BEAM_MARGIN;
+    if (d > R || !seen(f)) continue;
+    dx += (rx / d) * 2; dy += (ry / d) * 2;
+    if (f.t < 0.15) urgent = true;
+  }
   for (const line of lines) {
     const px = p.x - line.x, py = p.y - line.y, along = px * line.ux + py * line.uy, side = px * line.uy - py * line.ux;
     if (along < 0 || along > line.len || Math.abs(side) > line.margin) continue;
@@ -200,6 +214,22 @@ function sightFor(world, react = REACT) {
 // The signed angle from a to b, in (-π, π].
 const angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
+// The point of the room with the most space round it (farthest from every wall and the room's edge), found once per set of walls:
+// where a kiter wants to circle. A wall across the room leaves it in the middle of the bigger side.
+const ROOMIEST = new WeakMap();
+function roomiest(walls) {
+  let best = ROOMIEST.get(walls);
+  if (best) return best;
+  let room = -1;
+  for (let x = 25; x < ARENA.w; x += 25) for (let y = 25; y < ARENA.h; y += 25) {
+    let d = Math.min(x, ARENA.w - x, y, ARENA.h - y);
+    for (const q of walls) d = Math.min(d, Math.hypot(x - Math.min(q.x + q.w, Math.max(q.x, x)), y - Math.min(q.y + q.h, Math.max(q.y, y))));
+    if (d > room) { room = d; best = { x, y }; }
+  }
+  ROOMIEST.set(walls, best);
+  return best;
+}
+
 // Kite: flee the weighted centroid of nearby enemies, drift toward the arena centre, sidestep shots and beams, dash when crowded or about to be hit (aim is automatic).
 // tells: false is the bot the balance gates were set against (tests/balance.test.js); true also reads every boss's tells (bossTells).
 // The two disagree by weekday (docs/2026-11-15-game-audit.md §2.1), so moving the gates to the reading bot is Mathew's call.
@@ -216,13 +246,18 @@ export function autopilot(world, podWant = null, { tells = false, react = REACT 
   const fl = Math.hypot(fx, fy);
   let mx = 0, my = 0;
   if (fl > 0) { mx = fx / fl; my = fy / fl; }
-  // pull toward centre, stronger near the walls
-  const cx = (ARENA.w / 2 - p.x) / (ARENA.w / 2), cy = (ARENA.h / 2 - p.y) / (ARENA.h / 2);
+  // pull toward the middle of the room, stronger near its edges; in a room with walls, the middle of its biggest open space
+  const walls = world.walls ?? [], home = walls.length ? roomiest(walls) : { x: ARENA.w / 2, y: ARENA.h / 2 };
+  const cx = (home.x - p.x) / (ARENA.w / 2), cy = (home.y - p.y) / (ARENA.h / 2);
   mx += cx * 0.8; my += cy * 0.8;
-  const g = goal(world, podWant);
+  const goalAt = goal(world, podWant), g = goalAt && walls.length ? steer(world.nav, walls, p, goalAt, {}) : goalAt; // round a wall to it, like the chasers
   if (g) {
     const gd = Math.hypot(g.x - p.x, g.y - p.y) || 1;
     mx += ((g.x - p.x) / gd) * GOAL_WEIGHT; my += ((g.y - p.y) / gd) * GOAL_WEIGHT;
+  }
+  for (const q of walls) { // keep off the walls: a kiter pinned against one is caught
+    const cx = Math.min(q.x + q.w, Math.max(q.x, p.x)), cy = Math.min(q.y + q.h, Math.max(q.y, p.y)), d = Math.hypot(p.x - cx, p.y - cy);
+    if (d > 0 && d < WALL_SHY) { mx += ((p.x - cx) / d) * (1 - d / WALL_SHY) * 1.5; my += ((p.y - cy) / d) * (1 - d / WALL_SHY) * 1.5; }
   }
   const dg = dodge(world, tells, react), dl = Math.hypot(dg.dx, dg.dy);
   if (dl > 0) { mx += (dg.dx / dl) * DODGE_WEIGHT; my += (dg.dy / dl) * DODGE_WEIGHT; }

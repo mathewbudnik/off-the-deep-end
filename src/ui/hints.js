@@ -12,6 +12,8 @@ export const HINTS = {
   pod: "Swim into a pod: its pick opens when the floor ends",
   boss: "Each boss layer is weak to one element",
   "event:holdZone": "Stay inside the ring until it fills",
+  "event:gas": "Gas rises where you stand: swim out of the ring",
+  "event:bulkhead": "A door shuts you in: take no hits until it lifts",
   "event:noDash": "Dashing now fails the event",
   "event:untouched": "Take no hits until the timer ends",
   "event:hunt": "Catch the marked one before it escapes",
@@ -33,8 +35,11 @@ export const HINTS = {
   "enemy:spitter": "Spitters hang back and glow before they shoot",
   "enemy:eel": "Eels lock on, then fire a beam down that line",
   "enemy:puffer": "Puffers swell, then burst a ring of shots",
+  "enemy:bloater": "Bloaters burst after they die: back away",
+  "enemy:shieldbearer": "Shield-bearers stop darts in front: get behind",
+  "enemy:brood": "A Brood hatches swarmers: swim to it",
 };
-export const INTRODUCED = ["lunger", "spitter", "eel", "puffer"];
+export const INTRODUCED = ["lunger", "spitter", "eel", "puffer", "bloater", "shieldbearer", "brood"];
 
 // Reel lines: a caption under the reel title (the toast sits under menus), once each, never on a card.
 export const REEL_NOTES = {

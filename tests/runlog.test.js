@@ -64,7 +64,7 @@ function botRun(key, { rngSeed, dtAt = () => 1 / 20 } = {}) {
 }
 
 const live = botRun("2026-10-05"); // the live path: no rngSeed, the run rng comes from the key
-const endless = botRun("2026-10-21", { rngSeed: 2 * 7919 + 1, dtAt: (i) => 1 / 60 + (i % 7) * 1e-4 }); // harness seed 2 since the item cut (2026-11-22: seed 28 now dies before endless; seed 2 lives 649 s); 28 since the endless outlier audit (2026-11-22: seed 17 now dies before endless; seed 28 lives 495 s); 17 since the doors were parked (2026-11-22: seed 12 now dies before endless; seed 17 lives 576 s); 12 since the pullback and endless hunt (2026-11-20: seed 6 now lives longer; seed 12 lives 567 s); 6 since the item tuning pass (2026-11-19: seed 9 now lives 1451 s; seed 6 lives 594 s); 9 since the Needle Nose laser conversion (2026-11-18: seed 0 now lives 1549 s, past the ~10-minute run the size ceiling measures; 0 since the Rupture and Toxin buff, 2026-11-16; 3 since banked pods (viral loop V6, 2026-11-15); 0 since the harder bosses, 2026-11-15; 2 since the low-heart rework, 2026-11-12; 4 since the burst pistol, 2026-11-12; 5 since the Daisy Zapper levels, 2026-11-09; 2 since the R1 item merge, 0 from element statuses, 2026-11-09; seed 4 until the movement items, 2026-11-08): a ~10-minute run deep into endless (a Lens day: 2026-10-18 was one before the 7-day rotation)
+const endless = botRun("2026-10-21", { rngSeed: 13 * 7919 + 1, dtAt: (i) => 1 / 60 + (i % 7) * 1e-4 }); // harness seed 13 since fight plan stage 4 (2026-12-04); 5 since stage 3 (2026-12-04); 0 since the brood fix (2026-12-03); 13 since fight plan stage 2 (2026-12-03); 0 since stage 1 (2026-12-03: seed 2 now dies before endless); 2 since the item cut (2026-11-22: seed 28 now dies before endless; seed 2 lives 649 s); 28 since the endless outlier audit (2026-11-22: seed 17 now dies before endless; seed 28 lives 495 s); 17 since the doors were parked (2026-11-22: seed 12 now dies before endless; seed 17 lives 576 s); 12 since the pullback and endless hunt (2026-11-20: seed 6 now lives longer; seed 12 lives 567 s); 6 since the item tuning pass (2026-11-19: seed 9 now lives 1451 s; seed 6 lives 594 s); 9 since the Needle Nose laser conversion (2026-11-18: seed 0 now lives 1549 s, past the ~10-minute run the size ceiling measures; 0 since the Rupture and Toxin buff, 2026-11-16; 3 since banked pods (viral loop V6, 2026-11-15); 0 since the harder bosses, 2026-11-15; 2 since the low-heart rework, 2026-11-12; 4 since the burst pistol, 2026-11-12; 5 since the Daisy Zapper levels, 2026-11-09; 2 since the R1 item merge, 0 from element statuses, 2026-11-09; seed 4 until the movement items, 2026-11-08): a ~10-minute run deep into endless (a Lens day: 2026-10-18 was one before the 7-day rotation)
 
 test("a recorded bot run replays to the same result", () => {
   assert.equal(live.log.rngSeed, undefined);
@@ -77,7 +77,7 @@ test("picks, reels, rerolls, rewards and dying steps are all replayed", () => {
   for (const m of ["takePick", "takeReel", "reroll", "chooseEndless", "takeReward"]) assert.ok(has((e) => e[0] === "a" && e[1] === m), m);
   assert.ok(has((e) => e[0] === "s" && e.length === 3 && e[2] === null), "dying step");
   assert.ok(endless.game.result.endless, "the run reached endless");
-  assert.equal(endless.log.rngSeed, 2 * 7919 + 1);
+  assert.equal(endless.log.rngSeed, 13 * 7919 + 1);
 });
 
 test("encode/decode round-trips exactly", () => {

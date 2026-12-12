@@ -48,6 +48,9 @@ const CSS = `
 .st-foot{margin-top:10px;display:flex;gap:8px;align-items:center}
 .st-done{flex:1;height:70px;border:0;padding:0 0 4px;background:url(assets/ui/prefs/btn_save_up.png) center/contain no-repeat;image-rendering:pixelated;color:#F4FFE8;font-family:'Allerta Stencil',monospace;font-size:16px;letter-spacing:.08em;text-shadow:1px 2px 0 #0C3A10;cursor:pointer}
 .st-done:active{background-image:url(assets/ui/prefs/btn_save_down.png);padding-top:4px}
+.st-foot-prefs{flex-wrap:wrap;justify-content:space-around;row-gap:0}
+.st-foot-prefs .st-done{flex:1 0 100%;white-space:nowrap}
+.st-foot-prefs .st-link{display:inline-flex;align-items:center}
 .st-link{min-height:44px;background:transparent;border:0;color:#4A2E08;font-family:'Special Elite',monospace;font-size:13px;text-decoration:underline;cursor:pointer}
 .st-panel{position:absolute;box-sizing:border-box;padding:0;border:2px solid #07060F;background:linear-gradient(#5A5578,#3A3560);box-shadow:inset 0 0 0 2px #8A86A855,2px 3px 0 #07060F;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}
@@ -67,9 +70,32 @@ html.dl-large :is(.bf-sheet){overflow-y:auto}
 .cr-sec{margin-top:10px}
 .cr-row{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dotted #2A4A9A55;padding:2px 0}
 .cr-row span:last-child{text-align:right;color:#4A4360}
-@media (prefers-reduced-motion: reduce){.st-wrap,.st-sheet,.st-box.on{animation:none}}`;
+.st-cue{position:sticky;bottom:0;height:0;pointer-events:none;z-index:2}
+.st-cue span{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);display:none;align-items:center;gap:6px;padding:3px 8px;background:#1A1626;box-shadow:0 0 0 2px #07060F;color:#E8E2CC;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.12em;animation:st-bob 1.2s ease-in-out infinite alternate}
+.st-cue span::after{content:"";border:5px solid transparent;border-top-color:#E0A82E;border-bottom:0}
+.st-more .st-cue span{display:flex}
+@keyframes st-bob{to{bottom:1px}}
+@media (prefers-reduced-motion: reduce){.st-wrap,.st-sheet,.st-box.on,.st-cue span{animation:none}}`;
 let styled = false;
 export function ensureCss() { if (styled) return; styled = true; ensureLabType(); const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
+
+// Short phones (360x740) cut the sheet's foot off with no scrollbar shown: a MORE tag sits on the bottom edge until the end is in view.
+export const moreBelow = ({ scrollTop, clientHeight, scrollHeight }) => scrollTop + clientHeight < scrollHeight - 4;
+export function scrollCue(sheet) {
+  const cue = el("div", "st-cue");
+  cue.appendChild(el("span", null, "MORE"));
+  sheet.appendChild(cue);
+  let shown = false; // the window listener goes once the sheet has been shown and closed
+  const update = () => {
+    if (!sheet.isConnected) { if (shown) globalThis.removeEventListener?.("resize", update); return; }
+    shown = true;
+    sheet.classList.toggle("st-more", moreBelow(sheet));
+  };
+  sheet.addEventListener("scroll", update, { passive: true });
+  sheet.addEventListener("click", () => requestAnimationFrame(update)); // a toggle (large text) can change the height
+  globalThis.addEventListener?.("resize", update);
+  globalThis.requestAnimationFrame?.(update);
+}
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -112,7 +138,7 @@ export function showSettings(root, settings, { onChange, onClose, onCredits, onW
     sheet.append(row);
   }
   if (account) sheet.append(accountBox(account));
-  const foot = el("div", "st-foot");
+  const foot = el("div", "st-foot st-foot-prefs"); // the button on its own row, the links below it: side by side, the label wrapped at phone width
   const done = el("button", "st-done", "FILE AND CLOSE");
   done.addEventListener("click", () => onClose?.());
   foot.append(done);
@@ -120,6 +146,7 @@ export function showSettings(root, settings, { onChange, onClose, onCredits, onW
   if (onCredits) { const c = el("button", "st-link", "credits"); c.addEventListener("click", () => onCredits()); foot.append(c); }
   for (const [href, text] of [["privacy.html", "privacy"], ["terms.html", "terms"]]) { const l = el("a", "st-link", text); Object.assign(l, { href, target: "_blank", rel: "noopener" }); foot.append(l); }
   sheet.append(foot);
+  scrollCue(sheet);
   wrap.append(sheet);
   wrap.addEventListener("click", (e) => { if (e.target === wrap) onClose?.(); });
   root.appendChild(wrap);

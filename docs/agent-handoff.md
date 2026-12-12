@@ -2148,6 +2148,165 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 
 
 
+## 2026-12-03: Fight plan stage 1 (branch `feat/fight-stage-1`, not merged)
+
+**Plan:** `docs/2026-12-03-fight-plan.md` (Mathew: the fight goes first; depth from enemies and rooms; no new button).
+
+**Done:**
+- The lunger arrives on floor 2 every day (`lungerFrom`).
+- A floor's new type opens it as a pair inside the opening burst; a second type waits until 12 s (`ARRIVALS`, `LATE_AT` in `src/waves.js`).
+- The Bloater: a heavy chaser in its own capped channel from floor 3 (`HEAVIES`). It bursts 0.5 s after it dies (`world.fuses`, `tickFuses` in `src/world.js`): 4x player damage to mutants in 60 units, 1 heart to the diver, sets off barrels. Stand-in art: the swarmer sheet at 1.7x.
+- The test bot leaves a burst (`src/harness.js` dodge).
+
+**Verified:** `node --test` 1839 tests pass; `node tools/verify_build.mjs` 10/10; art guardrails clean. Balance limits unchanged and passing.
+
+**Next:** Mathew plays it. Then stage 2 (Shield-bearer, Brood) on his word.
+
+## 2026-12-03: Fight plan stage 2 (branch `feat/fight-stage-2`, on top of stage 1, not merged)
+
+**Done:**
+- The Shield-bearer (`shieldbearer`): its front stops darts (`stepShots` in `src/world.js`), it turns at `shield.turn` rad/s. Two open floor 4; the puffer waits until 12 s there.
+- The Brood (`brood`): settles at the far spot (`broodSpot`), hatches swarmers on a timer, harmless to touch, edge arrow. One opens floor 5.
+- Heavies have per-type caps (`heavyMax`), replacing the single `heavyCap`.
+- The test bot swims to a Brood.
+
+**Verified:** `node tools/verify_build.mjs` all gates pass (1848 tests); art guardrails clean.
+
+**Next:** Mathew plays it. Stage 3 (dose station, bulkhead, gas) on his word.
+
+## 2026-12-04: Fight plan stage 3 (branch `feat/fight-stage-3`, on top of stage 2, not merged)
+
+**Done:**
+- Floor 5's event is always the dose station: a `holdZone` spec with `station: true`, reward `pick`, its own name (`STATION`, `eventText` in `src/challenges.js`) and a code-drawn DOSE cabinet.
+- The gas leak (`gas`) joins the event pool: it rises where the diver stands, grows to 120 units, costs a heart after 1.2 s inside once live, and burns mutants inside it. Reward: a heal for getting out.
+- The test bot swims out of the gas.
+
+**Not done here:** the bulkhead. It is a temporary wall, so it is built on stage 4's walls.
+
+**Verified:** `node tools/verify_build.mjs` all gates pass; art guardrails clean.
+
+## 2026-12-04: Fight plan stage 4 (branch `feat/fight-stage-4`, on top of stage 3, not merged)
+
+**Done:**
+- `src/walls.js`: layouts (`wallLayout`), geometry (`firstHit`, `clearLine`, `pushOut`, `moveClamped`), waypoints (`buildNav`, `steer`).
+- `src/world.js`: `world.walls` and `world.nav` (`setWalls`), one resolve pass for every body (`resolveWalls`), darts and enemy shots stop, the eel's beam is cut (`e.beamLen`), no touch hit through a wall, aim at the nearest mutant in sight (`nearestEnemy`).
+- Placement clear of walls: props, pods, grates, event markers, the brood, the diver at a floor's start.
+- The bulkhead event: a temporary wall (`door`, `temp: true`), removed in `finish`.
+- The bot paths round walls to its goal, keeps off them, and kites round the roomiest point.
+
+**Changed rule:** darts aim at the nearest mutant in sight on walled floors (was: nearest living). Mathew's to reverse.
+
+**Verified:** `node tools/verify_build.mjs` all gates pass (1878 tests); art guardrails clean. Balance sample: 15.2% clear, 178 s median.
+
+**Next:** Mathew plays stages 1 to 4. Nothing is merged or pushed.
+
+## 2026-12-04: Art brief for Gemini: the fight's stand-ins and launch polish (branch `feat/fight-stage-4`)
+
+**For Gemini.** Brief: `docs/2026-12-04-art-brief-fight-and-polish.md` (on the fight branch; not yet on `main`). Launch-plan step L4.
+
+**Why:** a phone walkthrough found the menus finished and the fight full of stand-ins: flat purple walls and bulkhead, borrowed sprites for the three new mutants, a near-invisible gas cloud, faint rule icons, and five bosses on old 64-pixel sheets.
+
+**Batches, in order:**
+1. Wall and bulkhead-door pieces.
+2. Bloater, Shield-bearer, Brood.
+3. Gas cloud, event icons, dose station.
+4. Rule icons.
+5. The five old bosses at 160×160.
+
+**Rules:** raw images on magenta into each batch's `_review` folder. Claude cuts, wires and commits. Log each drop here.
+
+## 2026-12-04: Wall art from Gemini's batch 1 is in (branch `feat/wall-art`)
+
+**What:** solid walls on floors 2, 4 and 5 are now drawn from Gemini's third-pass wall sheet instead of flat purple blocks.
+- New sprites in `assets/world/walls/`: `wall_top_01`–`04` (32×32, the floor tile's pixel size) and `wall_face` (148×22), registered in `assets/manifest.json`.
+- `src/render/draw.js` `drawWallArt`: the top is tiled over the wall rect, with variants fixed by position; the face runs along the bottom edge. The ink outline and floor shadow stay. If the sheets are missing, the old code-drawn wall still draws.
+- Cut by magenta key, BOX downsample and the station palette (same method as `tools/build_room_parts.py`). The raw sheets and previews are in `assets/world_review/walls_raw/` (not committed).
+
+**Not done:** the bulkhead door (`q.temp`) keeps its code-drawn stand-in. Gemini's door pieces didn't fit: the closing animation came as one strip, and the shut frames are plain grey at two widths. That needs another door-only pass. No corner or end caps yet; the ink outline stands in.
+
+**Checked:** `verify_build` (1876 tests, 10/10 benchmark) and the art guardrails pass. Seen in the browser at phone size: the gap wall on floor 2, the ring blocks on floor 4, and the pillars on floor 5.
+
+## 2026-12-04: Bulkhead door art (branch `feat/wall-art`)
+
+**What:** the bulkhead is drawn from Gemini's door-only pass (`assets/world_review/walls_raw/door_pass4_gemini_2026-12-04.jpeg`, not committed), not the code-drawn stand-in.
+- `assets/world/walls/door_segment.png` (69×48): one segment of the hazard-striped door. It was cut from the three-copy row by finding the repeat period, and it tiles with no seam.
+- `src/render/draw.js` `drawDoorArt`: the segment repeats across the door rect. During the last 0.4 s of the 1.5 s warning (`DOOR_SLIDE`), the door slides out of the left wall. Its segments move with the leading edge, so it is all the way across when it turns solid. The flashing warning strip is unchanged.
+- Gemini's closing and shut frames were not used: they didn't match the segment. The door still vanishes at once when it lifts.
+
+**Checked:** `verify_build` (1876 tests, 10/10) and the art guardrails pass. Seen at phone size: mid-slide at t = 1.3 s, and shut.
+
+## 2026-12-04: Batch 2 mutant art: Bloater, Shield-bearer, Brood (branch `feat/wall-art`)
+
+**What:** the three fight-plan mutants have their own sprites instead of tinted loans. Gemini drew them in one chat, one creature per prompt, with a reference image of the swarmer, runner and lunger. Raw sheets are in `assets/enemy_review/` (not committed).
+- **Bloater** (`mutants/bloater_idle|move|windup|flinch`, 48 px, 4 frames each). Recoloured: deep purple body, near-white lavender sac, bone legs and spines. The dead Bloater's fuse now plays `bloater_windup` (swell, then burst) instead of a code-drawn disc.
+- **Shield-bearer** (`mutants/shieldbearer_idle|move|idle_up|move_up|block|flinch`, 48 px). Recoloured: indigo body, Gemini's bone shield and pale violet back. It draws the `_up` (back) view when its shield points up the screen, mirrors by `e.fx`, and plays `block` for 0.25 s after a stopped dart. The code-drawn shield arc stays, since it shows the exact blocking angle.
+- **Brood** (`mutants/brood_idle|hatch|flinch|death`, 64 px, drawn at 1.3×). Colours as Gemini drew them (Mathew: "last mutant looks good, don't change that one"). `hatch` plays in the last 0.5 s before each hatch, `flinch` for 0.3 s after a hit.
+- `OWN_SCALE` in `draw.js` sizes types on their own art; `SPECIAL_SCALE` still sizes borrowed sheets. The Bloater's code colour `#B08F8A` was left alone: `waves.js` is a sim source, and changing it moves `SIM_VERSION`.
+
+**Not used:** `brood_death` has no hook (the dead Brood pops like other mutants), and the Brood's 32 px arrow icon wasn't cut.
+
+**Checked:** `verify_build` (1876 tests, 10/10) and the art guardrails pass. Seen in the browser at phone size: the Bloater; the Shield-bearer facing down and up; and the Brood idle and mid-hatch.
+
+## 2026-12-04 — Art batch 3 (event pieces), drawn by Antigravity (Claude)
+
+- First batch made through the Antigravity CLI (`agy -p --sandbox`) instead of the Gemini web tab. Raw sheets in `assets/world_review/events_raw/`.
+- `fx/gas_cloud` (4-frame loop) and `fx/gas_cloud_warn` (2 frames, yellow rim for the 1.2 s before it burns), 128 px, drawn scaled to the cloud's radius in `drawGas`. The dashed final edge and the solid burn ring stay.
+- `ui/event_gas`, `ui/event_bulkhead`, `ui/event_station` (32 px). The station floor now asks for `event_station` instead of the hold-zone icon (cue card, event card, HUD).
+- `world/station_cabinet` (idle, blinking light) and `_active` (gold glow while the diver is in the zone), 48x64, in `drawStation`. The code box stays as the fallback; the window's gold progress fill went with it (the zone ring and HUD ring still show progress).
+- Not done: the cloud is drawn at about 1.5 units per art pixel, chunkier than the 0.5 of other sprites.
+
+## 2026-12-04 — Art batch 4 (today's-rule badges), drawn by Antigravity (Claude)
+
+- All ten rule icons in `assets/ui/rules/` redrawn as bold round badges (dark plate, thick ring in each rule's old accent colour, one filled symbol), 48x48, same names, so the briefing picks them up with no code change. Raw sheets in `assets/ui_review/rules/`.
+- Cut with an edge flood fill (the plain magenta test ate the swarm and contaminated violets), BOX-reduced and snapped to a 48-colour palette taken from the set.
+- Weakest reads at 24 px: thin_air, fragile_chain, dry. Worth a second pass if Mathew wants.
+
+## 2026-12-05 — Art batch 5, boss 1: the Pyroclast at 160 px (Claude)
+
+- `mutants/boss_pyroclast_{idle,move,hop,vent,overheated}` redrawn at 160x160, same names and frame counts, anchor [80,90]. `bossBodyScale` picks the new frame size up on its own; no code change.
+- Idle by Antigravity; Antigravity then hit its image quota, so move, hop, vent and overheated came from the Gemini web tab with the new idle as the reference. Raw sheets in `assets/boss_review/pyroclast_160/`.
+- Cut by body: each frame centred on its body, feet on one ground line per sheet (keeps the hop's lift), every sheet scaled to the same body width (hop by its airborne frame), snapped to a 40-colour palette taken from the five sheets.
+- Known: the vent plume is clipped flat at the top of the frame in its peak frames; the boss draws about 12% smaller than the old 64 px sheet did (same scale as the Amalgam and the Lens now).
+- Next in batch 5: Dread Maw, Rime Stalker, Vector, Warden, one per drop.
+
+## 2026-12-05 — Art batch 5, boss 2: the Dread Maw at 160 px (Claude)
+
+- `mutants/boss_dread_maw_{idle,move,hop,snap,gnash,beached}` redrawn at 160x160 in the Gemini web tab (one chat, the new idle as the reference for the rest), anchor [80,90]. Raw sheets in `assets/boss_review/dread_maw_160/`.
+- `move` is now 5 frames: Gemini's first frame had lost the lure, so it was dropped. The first move try changed pose every frame and flipped the lure, so it was redone with "only the tail moves".
+- `beached` was drawn facing left and is mirrored to face right like the rest. Gemini refused the first wording of it ("third-party content providers"); a reworded prompt went through.
+- One scale for all six (they came from one chat at one size), a 64-colour palette from the set (40 lost the cyan side dots).
+- Known: a thin violet rim from the magenta key on some edges.
+
+## 2026-12-05 — Art batch 5, boss 3: the Rime Stalker at 160 px (Claude)
+
+- `mutants/boss_rime_stalker_{idle,move,hop,slash,frozen}` redrawn at 160x160 in the Gemini web tab (one chat, the old 64 px rows and the new Dread Maw idle as references), anchor [80,90]. Raw sheets and a contact sheet in `assets/boss_review/rime_stalker_160/`.
+- `slash` is now 4 frames at 7 fps (was 6 at 10, about the same length): Gemini drew 4, and its first try hid the horns behind the raised blade, so it was redone with the blade out to the side.
+- The move sheet came back with a box round each frame on the second try; the boxes are stripped before cutting. Move and hop were drawn smaller than the idle, so they get their own scale to match its size.
+- Frames are centred on the face, not the bounding box, so the scythe doesn't pull the body sideways. Pieces of a neighbouring frame's blade are dropped from each slice.
+- Checked in the fight with `boss: 'rime_stalker'`: idle, tell, slash, blink and frozen all draw at the new size.
+- Known: the ice block's outline changes a little between frozen frames; a few magenta specks remain on some edges.
+- Next in batch 5: Vector, Warden.
+
+## 2026-12-05 — Art batch 5, boss 4: the Vector at 160 px (Claude)
+
+- `mutants/boss_vector_{idle,move,hop,cast,reboot}` redrawn at 160x160 in the Gemini web tab, anchor [80,90]. Raw sheets and a contact sheet in `assets/boss_review/vector_160/`.
+- `idle` is now 2 frames at 4 fps: Gemini's idle had two broken frames (body floating off the legs) and it repeated them when asked again, so only its two good frames are used (the core and shell lighting changes between them). That good frame was then attached as the reference for move, hop, cast and reboot.
+- `cast` shows the head-sac opening and a lime nanite shell launching out of it.
+- Gemini drew each sheet at a different size, so every sheet is scaled to the same head-sac width and centred on the head. Move frames have their feet pinned to the ground (the drawing bobbed a lot). The magenta key is tightened so the violet shell isn't eaten; beige dust puffs on the hop landing are removed.
+- Checked in the fight with `boss: 'vector'`: idle, grid tell, grid, cast and reboot all draw at the new size.
+- Known: a faint violet edge on some legs; the two idle frames differ a little in shell brightness.
+- Next in batch 5: Warden.
+
+## 2026-12-05 — Art batch 5, boss 5: the Warden at 160 px (Claude)
+
+- `mutants/boss_warden_{idle,move,hop,brace,charge,pound,stunned,bash,toss}` redrawn at 160x160 in the Gemini web tab, all anchor [80,90] (the old sheets had three different anchors). Raw sheets and a contact sheet in `assets/boss_review/warden_160/`.
+- One design now. The old 64 px set mixed two creatures: the hunched riot-armoured brute (idle, hop, brace, charge, pound, stunned) and a boxy navy robot (move, bash, toss). All nine are now the brute, which matches warden.js's "riot-armoured jailer": bash swipes its hazard-striped forearm plate, toss tears the striped plate off its shoulder and throws it.
+- `idle` is 2 frames at 4 fps: two of Gemini's four idle frames dropped the shoulder stripes, which would flicker. The kept frame was attached as the reference for the other eight.
+- `charge` is drawn side-on, running right; bosses are mirrored to face the diver, so it turns correctly.
+- Gemini drew the sheets at different sizes; each is scaled by the height of its standing frames (the charge, which has none, by eye) and every frame stands on one ground line, centred on its feet (the charge on its body).
+- Checked in the fight with `boss: 'sentinel'`: idle, toss, brace, charge and stunned all draw at the new size.
+- Known: the bash swipe arc is a soft grey band; the brace's last two frames have a cross-shaped eye glint.
+- Batch 5 is done: all seven bosses are at 160 px.
 ## 2026-12-07 · Sound system (feat/sound, plan docs/superpowers/plans/2026-12-06-sound-system.md, Tasks 1–12)
 
 **Done:**

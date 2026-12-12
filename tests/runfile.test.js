@@ -38,7 +38,7 @@ test("readRunFile replays a finished run to the same result, with its doors, dos
 });
 
 test("an abandoned run reads its score and kills from the world where it stopped", () => {
-  const { log, game } = botLog("2026-11-05", { stopAt: 3 });
+  const { log, game } = botLog("2026-11-07", { stopAt: 3 }); // 2026-11-05 until fight plan stage 1 (2026-12-03): its bot now dies before floor 3
   const f = readRunFile(log);
   assert.equal(f.finished, false);
   assert.equal(f.result.stats.kills, game.world.kills);

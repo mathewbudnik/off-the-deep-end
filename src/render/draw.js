@@ -12,7 +12,7 @@ import { aimShot, BOSS_SHOT } from "../boss_moves.js";
 import { ENDLESS_MOVES, endlessTune } from "../endless_boss_attacks.js";
 import { ENEMY_TYPES, TIER_SECONDS, FINAL_TIER, BUILD_END, BOSS_AT, phaseAt } from "../waves.js";
 import { formatTime } from "../ui/lab.js";
-import { CHALLENGE_DEFS, EVENT_MAX, CANISTER_FADE } from "../challenges.js";
+import { CHALLENGE_DEFS, EVENT_MAX, CANISTER_FADE, eventText } from "../challenges.js";
 import { POD, podPos, BREACH_WARN, ARRIVE_SECONDS } from "../pods.js";
 import { GRATE } from "../grates.js";
 import { PALETTE, ELEMENT_COLOUR } from "./palette.js";
@@ -121,9 +121,11 @@ export function challengeHudText(world) {
     ring = e ? 1 - e.hp / e.maxHp : 1; progressText = `Elite ${Math.round(ring * 100)}%`;
   } else if (c.type === "collector") { ring = c.progress / c.canisters.length; timeLeft = c.fadeT; progressText = `${c.progress}/${c.canisters.length} grabbed`; }
   else if (c.type === "vent") { ring = c.inVent / def.limit; progressText = `In vent ${c.inVent.toFixed(1)}/${def.limit}s`; }
+  else if (c.type === "bulkhead") { ring = c.t / (def.warn + def.hold); progressText = c.hit ? "Hit: no reward" : c.shut ? `Sealed ${Math.ceil(Math.max(0, def.warn + def.hold - c.t))}s` : "Door closing"; }
+  else if (c.type === "gas") { ring = c.t / EVENT_MAX.gas; progressText = c.inGas > 0 ? "In the gas" : `${Math.ceil(Math.max(0, timeLeft))}s left`; }
   else ring = c.t / EVENT_MAX[c.type]; // keepAway and noDash run on the clock
   if (!progressText) progressText = `${Math.ceil(Math.max(0, timeLeft))}s left`;
-  return { title: def.label, goal: def.goal, progressText, reward: c.reward, ring: Math.min(1, Math.max(0, ring)), timeLeft: Math.max(0, timeLeft) };
+  return { title: eventText(c).label, goal: eventText(c).goal, progressText, reward: c.reward, ring: Math.min(1, Math.max(0, ring)), timeLeft: Math.max(0, timeLeft) };
 }
 
 export function drawEffects(ctx, world) {
@@ -349,6 +351,24 @@ export function drawEffects(ctx, world) {
 }
 
 // The vent: an atmospheric underwater hydrothermal vent surge with subtle, non-distracting cavitation currents
+// The gas leak (fight plan stage 3, code-drawn): the cloud at its current size in the acid vat's green, its final edge dashed in danger yellow from
+// the start so the way out reads at once, and a solid danger ring once it burns.
+function drawGas(ctx, c, t) {
+  const g = c.gas, def = CHALLENGE_DEFS.gas, live = c.t >= def.safe;
+  ctx.save();
+  const sheetName = live ? "fx/gas_cloud" : "fx/gas_cloud_warn", sh = getSheet(sheetName); // Antigravity's cloud (2026-12-04): yellow-rimmed until it burns
+  if (sh && g.r > 1) drawSprite(ctx, sheetName, frameAt(sh, t), g.x, g.y, { scale: (2 * g.r) / (sh.frameW * SPRITE_K), alpha: live ? 0.7 : 0.55 });
+  else { ctx.fillStyle = PROP_DEFS.vat.colour; ctx.globalAlpha = (live ? 0.26 : 0.14) + 0.05 * Math.sin(t * 6); circle(ctx, g.x, g.y, Math.max(1, g.r)); ctx.fill(); }
+  for (let i = 0; i < 6 && !sh; i++) { // slow puffs inside the code-drawn cloud
+    const a = i * 1.047 + t * 0.5, d = g.r * (0.35 + 0.3 * ((i * 0.37 + t * 0.2) % 1));
+    ctx.globalAlpha = 0.18; circle(ctx, g.x + Math.cos(a) * d, g.y + Math.sin(a) * d, 10 + (i % 3) * 5); ctx.fill();
+  }
+  ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2; ctx.globalAlpha = 0.85;
+  ctx.setLineDash([7, 6]); ctx.lineDashOffset = -t * 20; circle(ctx, g.x, g.y, def.r); ctx.stroke(); ctx.setLineDash([]);
+  if (live) { ctx.globalAlpha = 0.9; circle(ctx, g.x, g.y, Math.max(1, g.r)); ctx.stroke(); }
+  ctx.restore();
+}
+
 function drawVent(ctx, v, t) {
   const shVent = getSheet("world/fx_vent_surge");
   const cx = Math.cos(v.dir), cy = Math.sin(v.dir);
@@ -408,6 +428,27 @@ function drawVent(ctx, v, t) {
   ctx.globalAlpha = 1;
 }
 
+// The dose station (fight plan stage 3, code-drawn stand-in): one of DOSE's cabinets in the middle of its ring. Its window fills in gold as
+// the diver holds the zone, and its name sits over it.
+function drawStation(ctx, world, c) {
+  const x = c.zone.x, y = c.zone.y, k = Math.min(1, c.progress / CHALLENGE_DEFS.holdZone.hold), w = 20, h = 28;
+  ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = PALETTE.world.abyss; ctx.translate(x, y + h / 2); ctx.scale(1, 0.4); circle(ctx, 0, 0, w * 0.8); ctx.fill(); ctx.restore();
+  const inside = Math.hypot(world.player.x - x, world.player.y - y) <= c.zone.r, art = inside ? "world/station_cabinet_active" : "world/station_cabinet", sh = getSheet(art);
+  if (sh) { // Antigravity's cabinet (2026-12-04): a blinking light, glowing gold while the diver is in its zone
+    drawSprite(ctx, art, frameAt(sh, world.t), x, y + h / 2);
+    ctx.save(); ctx.font = font(7); ctx.textAlign = "center"; ctx.textBaseline = "bottom"; outlined(ctx, "DOSE", x, y + h / 2 - sh.frameH * SPRITE_K - 3, GOLD, 7); ctx.restore();
+    return;
+  }
+  ctx.save();
+  ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - w / 2 - 1.5, y - h / 2 - 1.5, w + 3, h + 3);
+  ctx.fillStyle = PALETTE.mutant[3]; ctx.fillRect(x - w / 2, y - h / 2, w, h);
+  ctx.fillStyle = PALETTE.ink; ctx.fillRect(x - w / 2 + 3, y - h / 2 + 4, w - 6, 11); // the window
+  ctx.fillStyle = GOLD; ctx.fillRect(x - w / 2 + 3, y - h / 2 + 4 + 11 * (1 - k), w - 6, 11 * k);
+  ctx.fillStyle = PALETTE.ink; for (let i = 0; i < 3; i++) ctx.fillRect(x - w / 2 + 4, y + 4 + i * 3, w - 8, 1.5); // the grille
+  ctx.font = font(7); ctx.textAlign = "center"; ctx.textBaseline = "bottom"; outlined(ctx, "DOSE", x, y - h / 2 - 3, GOLD, 7);
+  ctx.restore();
+}
+
 function drawMarkers(ctx, world) {
   const c = world.challenge;
   if (c && c.status === "active") {
@@ -417,9 +458,17 @@ function drawMarkers(ctx, world) {
       ctx.globalAlpha = 0.9; ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.stroke(); ctx.setLineDash([]);
       ctx.globalAlpha = 1;
       const zs = getSheet("hope/zone_emitter");
-      if (zs) drawSprite(ctx, "hope/zone_emitter", zoneFrame(world, c, zs), c.zone.x, c.zone.y, { scale: 1.5 });
+      if (c.station) drawStation(ctx, world, c);
+      else if (zs) drawSprite(ctx, "hope/zone_emitter", zoneFrame(world, c, zs), c.zone.x, c.zone.y, { scale: 1.5 });
     }
     if (c.vent) drawVent(ctx, c.vent, world.t);
+    if (c.gas) drawGas(ctx, c, world.t);
+    if (c.door && !c.shut) { // the bulkhead's warning: where the door will shut, flashing in danger yellow
+      ctx.save(); ctx.globalAlpha = 0.35 + 0.35 * Math.abs(Math.sin(world.t * 10)); ctx.fillStyle = PALETTE.danger; ctx.fillRect(c.door.x, c.door.y, c.door.w, c.door.h);
+      ctx.globalAlpha = 1; ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -world.t * 30; ctx.strokeRect(c.door.x, c.door.y, c.door.w, c.door.h); ctx.restore();
+      const slideFrom = CHALLENGE_DEFS.bulkhead.warn - DOOR_SLIDE; // the door slides out over the warning's last moments
+      if (c.t > slideFrom) drawDoorArt(ctx, c.door, (c.t - slideFrom) / DOOR_SLIDE);
+    }
     if (c.type === "collector") {
       ctx.fillStyle = PALETTE.hope.pink;
       const cs = getSheet("hope/canister");
@@ -797,7 +846,8 @@ export function phaseAge(e, phase, now) {
   if (!s || s.phase !== phase) PHASE_START.set(e, (s = { phase, start: now }));
   return Math.max(0, now - s.start);
 }
-const SPECIAL_SCALE = { puffer: 1.3 }, EEL_ANIM = { aim: "windup", beam: "lunge" }, SPIT_TELL = 0.35; // spitter glows this long before a shot
+// SPECIAL_SCALE sizes a type on a borrowed sheet; OWN_SCALE once its own art is loaded (Gemini's batch 2, 2026-12-04: 48 px frames, the Brood 64).
+const SPECIAL_SCALE = { puffer: 1.3, bloater: 1.7, shieldbearer: 1.15 }, OWN_SCALE = { bloater: 1.3, shieldbearer: 1.2 }, EEL_ANIM = { aim: "windup", beam: "lunge" }, SPIT_TELL = 0.35; // spitter glows this long before a shot
 
 const FLASH_SECONDS = 0.05, SQUASH_SECONDS = 0.1, SQUASH = 0.15;
 // whiten: the white hit flash (a tinted silhouette from assets.js with semi-transparent impact highlight).
@@ -828,7 +878,7 @@ function drawSpecialTell(ctx, world, e, def) {
   const p = world.player;
   ctx.save();
   if (def.beam && (e.mode === "aim" || e.mode === "beam")) {
-    const B = def.beam, x1 = e.x + e.bx * B.length, y1 = e.y + e.by * B.length;
+    const B = def.beam, reach = e.beamLen ?? B.length, x1 = e.x + e.bx * reach, y1 = e.y + e.by * reach; // cut at a wall (world.js stepEel)
     ctx.strokeStyle = PALETTE.danger; ctx.lineCap = "round";
     if (e.mode === "aim") {
       const k = 1 - e.modeT / B.windup, locked = e.modeT <= B.lock;
@@ -998,10 +1048,45 @@ export function drawStatusMarks(ctx, world, e, r) {
   ctx.restore();
 }
 
+// The shield-bearer's shield (stand-in, fight plan stage 2): a thick arc across its front, shield.arc degrees wide, so where it faces reads
+// at a glance. It flashes white for a moment when it stops a dart.
+function drawShield(ctx, world, e, def) {
+  const a = Math.atan2(e.fy ?? 1, e.fx ?? 0), half = (def.shield.arc / 2) * Math.PI / 180, hit = world.t - (e.blockHitT ?? -Infinity) < 0.12;
+  ctx.save(); ctx.lineCap = "round";
+  ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(e.x, e.y, e.radius + 6, a - half, a + half); ctx.stroke();
+  ctx.strokeStyle = hit ? PALETTE.flash : PALETTE.mutant[3]; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(e.x, e.y, e.radius + 6, a - half, a + half); ctx.stroke();
+  ctx.restore();
+}
+
+// The brood: its own sheets when loaded; else (stand-in, fight plan stage 2) a cluster of the Amalgam's egg sacs that swells as the next
+// hatch nears, or a code-drawn cluster in its own colour when the sac sheet is not loaded either.
+const BROOD_HATCH = 0.5; // seconds before a hatch in which the sac splits (brood_hatch, 4 frames at 8 fps)
+const BROOD_SCALE = 1.3; // bigger than the other mutants (the brief): the room's biggest thing to swim to
+function drawBrood(ctx, world, e, def) {
+  const k = 1 - Math.max(0, Math.min(1, (e.broodT ?? def.brood.every) / def.brood.every)), swell = 1 + 0.18 * k * k;
+  const flash = world.t - (e.hitT ?? -Infinity) < FLASH_SECONDS, sheet = getSheet("boss/amalgam_sac");
+  ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = PALETTE.world.abyss; ctx.translate(e.x, e.y + e.radius * 0.7); ctx.scale(1, 0.4); circle(ctx, 0, 0, e.radius + 6); ctx.fill(); ctx.restore();
+  if (getSheet("mutants/brood_idle")) { // its own art (Gemini, 2026-12-04): the sac splits in the last moments before a hatch, shudders when hit
+    const hitAge = world.t - (e.hitT ?? -Infinity), left = e.broodT ?? def.brood.every;
+    const [anim, t] = left < BROOD_HATCH ? ["hatch", BROOD_HATCH - left] : hitAge < 0.3 ? ["flinch", hitAge] : ["idle", world.t + (e.id ?? 0) * 0.37];
+    const name = getSheet(`mutants/brood_${anim}`) ? `mutants/brood_${anim}` : "mutants/brood_idle", frame = frameAt(getSheet(name), t), y = e.y + e.radius * 0.8;
+    drawSprite(ctx, name, frame, e.x, y, { scale: BROOD_SCALE });
+    if (flash) drawTinted(ctx, name, frame, e.x, y, { colour: PALETTE.flash, alpha: 0.5, scale: BROOD_SCALE });
+    return;
+  }
+  for (const [dx, dy, s] of [[-9, 3, 1.1], [9, 3, 1.1], [0, -7, 1.35]]) {
+    const x = e.x + dx, y = e.y + dy, frame = sheet ? frameAt(sheet, world.t + dx) : 0;
+    if (sheet && drawSprite(ctx, "boss/amalgam_sac", frame, x, y, { scale: s * swell })) { if (flash) drawTinted(ctx, "boss/amalgam_sac", frame, x, y, { colour: PALETTE.flash, scale: s * swell, alpha: 0.55 }); continue; }
+    ctx.fillStyle = flash ? PALETTE.flash : def.colour; ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 1.5; circle(ctx, x, y, 8 * s * swell); ctx.fill(); ctx.stroke();
+  }
+}
+
 export function drawEnemy(ctx, world, e) {
   const def = ENEMY_TYPES[e.type];
   const special = !!(def.beam || def.ranged || def.burst);
+  if (def.brood) { drawBrood(ctx, world, e, def); return; }
   if (special) drawSpecialTell(ctx, world, e, def);
+  if (def.shield) drawShield(ctx, world, e, def);
   if (e.specimen) { // a specimen wears a boss layer (specimens.js): fallback ring when shield sheet is not loaded
     const shieldSheet = getSheet(`vfx/shield_${e.specimen}`);
     if (!shieldSheet) {
@@ -1079,13 +1164,19 @@ export function drawEnemy(ctx, world, e) {
   if (e.type === "boss" && !e.busy && (e.hopT ?? 0) > 0 && (a.name === "move" || a.name === "idle") && getSheet(`${base}_hop`)) { // the strafe's hop (world.js strafeBoss)
     a.name = "hop"; a.t = BOSS_STRAFE.hop - e.hopT;
   }
+  if (def.shield && family === e.type) { // its own art: faces where its shield points (e.fx, e.fy), not where it walks; the back view when that is up the screen
+    const blockAge = world.t - (e.blockHitT ?? -Infinity);
+    if (blockAge < 0.25 && getSheet(`${base}_block`)) { a.name = "block"; a.t = blockAge; }
+    else if ((e.fy ?? 1) < 0 && getSheet(`${base}_${a.name}_up`)) a.name += "_up";
+    a.flip = (e.fx ?? 0) < 0;
+  }
   const phaseP = e.boss?.strainId === "hive_mother" && e.boss.phaseIndex ? `_p${e.boss.phaseIndex}` : "";
   const phaseName = `${base}${phaseP}_${a.name}`, phaseIdle = `${base}${phaseP}_idle`;
   const name = getSheet(phaseName) ? phaseName : getSheet(phaseIdle) ? phaseIdle : getSheet(`${base}_${a.name}`) ? `${base}_${a.name}` : `${base}_idle`, sheet = getSheet(name);
   const age = world.t - (e.hitT ?? -Infinity), flash = age < FLASH_SECONDS;
   const sq = age >= 0 && age < SQUASH_SECONDS ? SQUASH * (1 - age / SQUASH_SECONDS) : 0, sx = 1 + sq, sy = 1 - sq; // squash and stretch after a hit
   const swell = def.burst && e.burstT < def.burst.windup ? 1 + 0.25 * (1 - e.burstT / def.burst.windup) : 1;
-  const scale = (e.elite ? CHALLENGE_DEFS.elite.radiusMult : 1) * (SPECIAL_SCALE[e.type] ?? 1) * swell * (e.type === "boss" && sheet ? bossBodyScale(sheet) : 1);
+  const scale = (e.elite ? CHALLENGE_DEFS.elite.radiusMult : 1) * ((borrowed ? SPECIAL_SCALE : OWN_SCALE)[e.type] ?? 1) * swell * (e.type === "boss" && sheet ? bossBodyScale(sheet) : 1);
   const jitterX = (e.mode === "windup") ? Math.sin(world.t * 80) * 1.5 : 0;
   // Distance-synchronized walk frames to eliminate foot-skating / sliding
   const stridePerFrame = sheet ? Math.max(4, (def.speed || 90) / (sheet.fps || 10)) : 9;
@@ -1307,6 +1398,70 @@ export function drawEnemy(ctx, world, e) {
 
 // Destructible props: a contact shadow, the sprite standing on its base (anchor at the feet), a white flash for 0.08 s after a hit.
 // Hazards (barrel, vat) get a faint pulse in their own colour so they read as dangerous to touch off. Shapes when no sprite is loaded.
+// Rooms with shape (fight plan stage 4, code-drawn stand-in): each wall a solid slab of hull plate, a lit lip along its top edge and a dark
+// foot under it, so it reads as standing up off the floor. A bulkhead (q.temp) wears the danger colour on its lip.
+// With Gemini's wall parts loaded (2026-12-04, assets/world/walls/), a solid wall is drawn from them instead: the top tiled over the rect in
+// four variants fixed by position, the dark front face along its bottom edge. The bulkhead (q.temp) is drawn from the door segment instead.
+const WALL_LIP = 5;
+const WALL_TOPS = ["world/walls/wall_top_01", "world/walls/wall_top_02", "world/walls/wall_top_03", "world/walls/wall_top_04"];
+function drawWallArt(ctx, q) {
+  const face = getSheet("world/walls/wall_face");
+  if (!face || !WALL_TOPS.every(getSheet)) return false;
+  const T = 32 * SPRITE_K, fw = face.frameW * SPRITE_K, fh = Math.min(face.frameH * SPRITE_K, q.h / 2), topH = q.h - fh;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(q.x, q.y, q.w, q.h); ctx.clip();
+  for (let y = q.y; y < q.y + topH; y += T) for (let x = q.x; x < q.x + q.w; x += T) {
+    const h = (Math.floor(x / T) * 73856093) ^ (Math.floor(y / T) * 19349663); // the same variant on the same spot every frame
+    drawSprite(ctx, WALL_TOPS[(h >>> 0) % 4], 0, x, y);
+  }
+  for (let x = q.x; x < q.x + q.w; x += fw) drawSprite(ctx, "world/walls/wall_face", 0, x, q.y + topH);
+  ctx.restore();
+  return true;
+}
+// The bulkhead from Gemini's door segment (2026-12-04), repeated across the rect and scaled to its height. k (0..1) is how far it has slid
+// out of the left wall: the segments move with the door's leading edge rather than being uncovered in place.
+const DOOR_SLIDE = 0.4; // seconds at the end of the warning in which the door slides shut, so it is all the way across as it turns solid
+function drawDoorArt(ctx, q, k = 1) {
+  const s = getSheet("world/walls/door_segment");
+  if (!s) return false;
+  const scale = q.h / (s.frameH * SPRITE_K), sw = s.frameW * SPRITE_K * scale, edge = q.x + q.w * Math.min(1, k);
+  ctx.save();
+  ctx.fillStyle = PALETTE.ink; ctx.fillRect(q.x - 1.5, q.y - 1.5, edge - q.x + 3, q.h + 3);
+  ctx.beginPath(); ctx.rect(q.x, q.y, edge - q.x, q.h); ctx.clip();
+  for (let x = edge - Math.ceil(q.w / sw) * sw; x < edge; x += sw) drawSprite(ctx, "world/walls/door_segment", 0, x, q.y, { scale });
+  ctx.restore();
+  return true;
+}
+function drawWalls(ctx, world) {
+  for (const q of world.walls ?? []) {
+    ctx.save();
+    ctx.globalAlpha = 0.45; ctx.fillStyle = PALETTE.world.abyss; ctx.fillRect(q.x + 2, q.y + q.h, q.w, 5); ctx.globalAlpha = 1;
+    ctx.fillStyle = PALETTE.ink; ctx.fillRect(q.x - 1.5, q.y - 1.5, q.w + 3, q.h + 3);
+    if (q.temp ? drawDoorArt(ctx, q) : drawWallArt(ctx, q)) { ctx.restore(); continue; }
+    ctx.fillStyle = PALETTE.world.edge; ctx.fillRect(q.x, q.y, q.w, q.h);
+    ctx.fillStyle = q.temp ? PALETTE.danger : PALETTE.world.sheen; ctx.fillRect(q.x, q.y, q.w, Math.min(WALL_LIP, q.h));
+    ctx.fillStyle = PALETTE.world.plate;
+    for (let x = q.x + 14; x < q.x + q.w - 4; x += 28) ctx.fillRect(x, q.y + WALL_LIP + 2, 2, Math.max(0, q.h - WALL_LIP - 4)); // plate seams
+    ctx.restore();
+  }
+}
+
+// A dead bloater's fuse (world.fuses): the whole burst area in faint danger yellow, and a ring that swells to its edge as the fuse runs out.
+function drawFuses(ctx, world) {
+  const B = ENEMY_TYPES.bloater.bloat;
+  for (const f of world.fuses ?? []) {
+    const k = 1 - Math.max(0, f.t) / B.fuse;
+    ctx.save();
+    ctx.fillStyle = PALETTE.danger; ctx.globalAlpha = 0.12 + 0.1 * k; circle(ctx, f.x, f.y, B.radius); ctx.fill();
+    ctx.strokeStyle = PALETTE.danger; ctx.globalAlpha = 0.9; ctx.lineWidth = 2; circle(ctx, f.x, f.y, B.radius); ctx.stroke();
+    ctx.restore();
+    const sw = getSheet("mutants/bloater_windup"); // its own death swell once the art is loaded: the sac bulges frame by frame, the last frame the burst
+    if (sw) { drawSprite(ctx, "mutants/bloater_windup", Math.min(sw.frames - 1, Math.floor(k * sw.frames)), f.x, f.y + 6, { scale: OWN_SCALE.bloater }); continue; }
+    ctx.save(); ctx.globalAlpha = 0.55; ctx.fillStyle = ENEMY_TYPES.bloater.colour; circle(ctx, f.x, f.y, 10 + (B.radius - 10) * k); ctx.fill();
+    ctx.restore();
+  }
+}
+
 function drawProps(ctx, world) {
   for (const q of world.props ?? []) {
     const def = PROP_DEFS[q.type], fy = q.y + q.r * 0.8, flash = world.t - q.hitT < 0.08;
@@ -1331,7 +1486,7 @@ function drawChallengeHud(ctx, world) {
     const w = ctx.measureText(h.progressText).width, x0 = Math.round((HUD_W - 20 - w) / 2), cy = HUD_ROW_H + 8;
     ctx.strokeStyle = PALETTE.shade; ctx.lineWidth = 3; circle(ctx, x0 + 7, cy, 7); ctx.stroke();
     ctx.strokeStyle = GOLD; ctx.beginPath(); ctx.arc(x0 + 7, cy, 7, -Math.PI / 2, -Math.PI / 2 + h.ring * Math.PI * 2); ctx.stroke();
-    eventIcon(ctx, c.type, x0 + 7, cy, 12);
+    eventIcon(ctx, c.station ? "station" : c.type, x0 + 7, cy, 12);
     outlined(ctx, h.progressText, x0 + 20, cy - 6, TEXT, 11);
   }
   const hud = world.hud, since = hud ? world.t - hud.since : Infinity;
@@ -1370,7 +1525,7 @@ export function cueText(world) {
   const big = world.tier >= FINAL_TIER ? "BOSS" : `DEPTH ${world.tier}`;
   const third = Math.min(2, Math.max(0, Math.floor(((cue.total - cue.left) / cue.total) * 3)));
   const spec = world.challenges?.[world.tier - 1]?.[0]; // the floor's event names the floor (design 2026-11-09 S4)
-  return { big, small: String(3 - third), ...(spec && CHALLENGE_DEFS[spec.type] ? { event: CHALLENGE_DEFS[spec.type].label, eventType: spec.type } : {}),
+  return { big, small: String(3 - third), ...(spec && CHALLENGE_DEFS[spec.type] ? { event: eventText(spec).label, eventType: spec.station ? "station" : spec.type } : {}),
     ...(world.door && world.door !== "quiet" ? { door: DOORS[world.door].name } : {}), // the section door taken in (ROADMAP 3.1)
     ...(world.dashLockTier === world.tier ? { lock: "NO DASH" } : {}) }; // a contaminated dose's cost (ROADMAP 3.2)
 }
@@ -1397,7 +1552,7 @@ function drawEventCard(ctx, world, view) {
   ctx.save();
   ctx.translate(HUD_W / 2, HUD_H * 0.38); ctx.scale(s, s);
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  eventIcon(ctx, c.type, 0, -50, 48);
+  eventIcon(ctx, c.station ? "station" : c.type, 0, -50, 48);
   ctx.font = font(30); outlined(ctx, h.goal, 0, 0, PALETTE.crit, 30);
   if (REWARD_LABEL[h.reward]) {
     rewardGlyph(ctx, h.reward, 0, 58, 36, GOLD);
@@ -3299,7 +3454,9 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
   ctx.restore();
   const ea = getSheet("fx/elite_aura");
   if (ea) for (const e of enemies) if (e.elite && !e.dead) drawSprite(ctx, "fx/elite_aura", frameAt(ea, world.t), e.x, e.y + 2, { scale: (e.radius * 2.6) / (ea.frameW * SPRITE_K) });
+  drawWalls(ctx, world);
   drawProps(ctx, world);
+  drawFuses(ctx, world);
   if (world.introDoor) drawSprite(ctx, world.introDoor.sprite || "world/wall_d6_door", 0, world.introDoor.x, world.introDoor.y, { scale: 2 });
   const stagger = breakBeat(world); // the boss staggers through its break: a shake that dies away
   for (const e of enemies) {
@@ -3473,7 +3630,7 @@ function drawWorld(ctx, world, view, pool, fx, shake, cam) {
 
 const ARROW_INSET = 28, ARROW_SIZE = 14; // HUD units: clears the timer and the mute button's corner
 
-// Arrows (canvas pixels) for off-screen targets: the live pod, hunt mark and drone (hope), elites and the boss (danger).
+// Arrows (canvas pixels) for off-screen targets: the live pod, hunt mark and drone (hope), elites, a brood and the boss (danger).
 export function edgeArrows(world, cam, view) {
   const targets = [];
   if (world.pod) targets.push([podPos(world.pod), "pod"]);
@@ -3485,7 +3642,7 @@ export function edgeArrows(world, cam, view) {
   }
   for (const e of world.enemies) {
     if (e.type === "marked") targets.push([e, "hope"]);
-    else if (e.type === "boss" || e.elite) targets.push([e, "danger"]);
+    else if (e.type === "boss" || e.elite || e.type === "brood") targets.push([e, "danger"]); // the brood: it sits far off and must be swum to
   }
   const inset = ARROW_INSET * view.hud.scale, top = view.hud.oy + (HUD_ROW_H + 14) * view.hud.scale; // below the HUD row
   const cx = view.cw / 2, cy = view.ch / 2, hx = cx - inset, out = [];

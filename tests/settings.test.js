@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULTS, hapticsOn, loadSettings, musicGain, numbersOn, saveSettings, setSetting, SETTINGS_KEY, sfxGain, shakeScale } from "../src/settings.js";
-import { settingsRows } from "../src/ui/settings.js";
+import { moreBelow, settingsRows } from "../src/ui/settings.js";
 
 const memory = (init = {}) => { const m = new Map(Object.entries(init)); return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
 
@@ -88,4 +88,10 @@ test("the music mix follows the volume settings", async () => {
   assert.equal(m.muted, true);
   m.setMix({ muted: false });
   assert.equal(m.muted, false);
+});
+
+test("the settings sheet shows MORE only while its end is below the fold", () => {
+  assert.equal(moreBelow({ scrollTop: 0, clientHeight: 700, scrollHeight: 900 }), true, "a short phone cuts off the foot");
+  assert.equal(moreBelow({ scrollTop: 198, clientHeight: 700, scrollHeight: 900 }), false, "scrolled to the end, within a few px");
+  assert.equal(moreBelow({ scrollTop: 0, clientHeight: 600, scrollHeight: 600 }), false, "nothing to scroll");
 });

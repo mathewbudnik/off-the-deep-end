@@ -134,12 +134,31 @@ const SPECIAL_SHARE = 0.4; // special (ranged/pattern) spawns per second as a sh
 export const HP_GROWTH = 1.4;
 // Specials unlock by floor (spitter 2+, eel 3+, puffer 4+); at most specialCap of them are alive at once so a floor never turns into bullet hell.
 export const SPECIALS = [{ type: "spitter", from: 2, weight: 3 }, { type: "eel", from: 3, weight: 2 }, { type: "puffer", from: 4, weight: 2 }];
+// Fight plan stage 1 (2026-12-03, Mathew: the fight's depth comes from the enemies). Heavies are a third channel beside the lungers and the
+// specials, with their own live cap, so the shooters' cap above still bounds the bullets. They spawn at HEAVY_SHARE of the special rate.
+// Each heavy has its own live cap, max(tier) (stage 2): the shield-bearer can soak every dart while it is nearest, so two at most; one brood.
+export const HEAVIES = [
+  { type: "bloater", from: 3, weight: 3, max: (tier) => Math.min(3, tier - 1) },
+  { type: "shieldbearer", from: 4, weight: 2, max: () => 2 },
+  { type: "brood", from: 5, weight: 1, max: () => 1 },
+];
+const HEAVY_SHARE = 0.45;
+// One lesson a floor: a floor's new type opens it as a pair inside the opening burst (no event or pod can start in those 5 s), and a second
+// type new to that floor waits until LATE_AT s. Regular floors only.
+export const ARRIVALS = { 2: { open: "spitter", late: "lunger" }, 3: { open: "bloater", late: "eel" }, 4: { open: "shieldbearer", late: "puffer" }, 5: { open: "brood", n: 1 } };
+export const LATE_AT = 12, OPENING_PAIR = 2;
 
 // Mutant colours from the art-spec palette (src/render/palette.js): muted violets and greys, never mint or warm.
 // radius is the hurtbox (shots, contact); push is the pushbox (separation, defaults to radius); lunge.cone is the lunge reach (handoff 4.1).
 // Specials (world.js moveEnemies): spitter is ranged (stops inside range x0.8 and spits a slow shot every fireEvery s, backs off inside keep, no touch damage);
 // eel aims a beam for beam.windup s (it tracks the player until beam.lock s before firing, then the line locks), fires it for beam.fire s (1 heart if the player is on the line), then recovers;
 // puffer drifts after the player and every burst.every s swells for burst.windup s, then rings out burst.n shots. Every enemy shot costs 1 heart.
+// Heavies: the bloater chases in the pack; bloat.fuse s after it dies it bursts (world.js tickFuses) on every mutant in bloat.radius for
+// dmgMult x player damage (the plasma barrel's numbers) and on the diver for 1 heart: back off, or dash through, so it dies inside the pack.
+// The shield-bearer's front stops darts: a dart arriving within shield.arc degrees of its facing (e.fx, e.fy) is spent for nothing. It turns
+// toward the diver at shield.turn rad/s, so circling it up close, or a dash through it, shows its back. Darts only: areas and statuses go through.
+// The brood sits where it spawned, far from the diver (world.js broodSpot), and hatches brood.n swarmers every brood.every s (the first after
+// brood.first s) until it dies. Touching it costs nothing. Shots go to the nearest mutant, so it is only shot once the diver has swum to it.
 export const ENEMY_TYPES = {
   swarmer: { hp: 25, speed: 90, damage: 8, radius: 10, push: 9, xp: 1, colour: "#6F5A86" },
   runner: { hp: 18, speed: 115, damage: 6, radius: 8, push: 7, xp: 2, colour: "#5E6B8A" },
@@ -148,6 +167,9 @@ export const ENEMY_TYPES = {
   spitter: { hp: 22, speed: 70, damage: 6, radius: 9, xp: 3, colour: "#CDBFAE", ranged: true, range: 220, keep: 110, fireEvery: 2.0 },
   eel: { hp: 34, speed: 60, damage: 6, radius: 11, xp: 4, colour: "#5E6B8A", beam: { range: 210, windup: 1.0, lock: 0.45, fire: 0.4, recover: 1.5, length: 320, width: 12 } },
   puffer: { hp: 48, speed: 38, damage: 6, radius: 13, push: 12, xp: 4, colour: "#4D3F63", burst: { every: 3.4, windup: 0.6, n: 8, speed: 105 } },
+  bloater: { hp: 60, speed: 80, damage: 6, radius: 15, push: 13, xp: 4, colour: "#B08F8A", bloat: { fuse: 0.5, radius: 60, dmgMult: 4, push: 35 } },
+  shieldbearer: { hp: 70, speed: 55, damage: 6, radius: 14, push: 13, xp: 5, colour: "#5E6B8A", shield: { arc: 140, turn: 1.4 } },
+  brood: { hp: 110, speed: 0, damage: 0, radius: 16, push: 16, xp: 6, colour: "#CDBFAE", brood: { every: 4, n: 2, first: 2.5 } },
   boss: { hp: 900, speed: 45, damage: 25, radius: 40, xp: 50, colour: "#4D3F63" },
 };
 
@@ -169,7 +191,7 @@ export function pickType(rng, mix) {
   return types.filter((type) => mix[type] > 0).pop();
 }
 
-export const lungerFrom = (key) => 2 + Math.floor(rngFor(key, "lunger")() * 3);
+export const lungerFrom = () => 2; // every day (fight plan stage 1; was seeded 2-4): the floor that teaches the sidestep
 
 // Mix for a tier: swarmers and runners with seeded weights. Lungers are a separate channel (plan.lungerRate), never in the mix.
 function mixFor(key, rng, tier) {
@@ -189,10 +211,17 @@ export function tierPlan(key, tier) {
     if (phase === "surge") return base * 2.6;
     return base * (0.8 + 0.5 * (t - OPEN_SECONDS) / (BUILD_END - OPEN_SECONDS));
   };
+  const arrival = tier < FINAL_TIER ? ARRIVALS[tier] : null, held = arrival?.late ? { [arrival.late]: LATE_AT } : {};
+  const heavies = HEAVIES.filter((h) => tier >= h.from && !isBossTier(tier));
   return {
     spawnRate: tier < FINAL_TIER ? regular : grow,
     mix: mixFor(key, rng, tier),
-    lungerRate: (t) => (tier >= lungerFrom(key) ? (tier === lungerFrom(key) ? LUNGER_INTRO : 1) * LUNGER_SHARE * base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS) : 0),
+    opening: arrival ? { type: arrival.open, n: arrival.n ?? OPENING_PAIR } : null,
+    heldUntil: held, // type -> the floor second it may first spawn at (world.js spawnWave; the lunger's is in its rate below)
+    heavyMix: Object.fromEntries(heavies.map((h) => [h.type, h.weight])),
+    heavyShare: heavies.length ? HEAVY_SHARE : 0,
+    heavyMax: Object.fromEntries(heavies.map((h) => [h.type, h.max(tier)])), // type -> the most alive at once
+    lungerRate: (t) => (tier >= lungerFrom(key) && t >= (held.lunger ?? 0) ? (tier === lungerFrom(key) ? LUNGER_INTRO : 1) * LUNGER_SHARE * base * (1 + 0.5 * clamp(t, 0, TIER_SECONDS) / TIER_SECONDS) : 0),
     specialMix: Object.fromEntries(SPECIALS.filter((s) => tier >= s.from).map((s) => [s.type, s.weight])),
     specialRate: () => (tier >= SPECIALS[0].from ? SPECIAL_SHARE * base : 0),
     specialCap: tier >= SPECIALS[0].from ? (isBossTier(tier) ? 2 : 2 + Math.floor(tier / 2)) : 0, // middle floors carry the dodging; the boss floor keeps 2 so the boss stays the threat
@@ -209,7 +238,7 @@ export function tierPlan(key, tier) {
 export const BOSS_ADDS = 0, BOSS_CAP = 9;
 export function bossWave(key, tier) {
   const plan = tierPlan(key, tier);
-  return { ...plan, spawnRate: () => 0, lungerRate: () => 0, specialRate: () => 0, burst: 0, cap: BOSS_CAP, spawns: [{ type: "boss", at: BOSS_AT }] };
+  return { ...plan, spawnRate: () => 0, lungerRate: () => 0, specialRate: () => 0, heavyShare: 0, opening: null, burst: 0, cap: BOSS_CAP, spawns: [{ type: "boss", at: BOSS_AT }] };
 }
 
 export const isBossTier = (tier) => tier === FINAL_TIER || (tier > FINAL_TIER && (tier - FINAL_TIER) % ENDLESS_BOSS_EVERY === 0);

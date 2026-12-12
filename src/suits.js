@@ -46,7 +46,7 @@ export const getSuit = (id) => SUITS.find((s) => s.id === id) ?? SUITS[0];
 export const suitRamp = (id) => getSuit(id).ramp;
 export const suitUnlocked = (suit, level, feats = {}) => (suit.feat ? !!feats[suit.feat] : level >= suit.level);
 
-export const SKIN_SHEETS = ["s", "se", "e", "ne", "n"].flatMap((d) => ["idle", "run", "dash", "hit"].map((a) => `hero/diver_${d}_${a}`));
+export const SKIN_SHEETS = ["idle", "run", "dash", "hit"].map((a) => `hero/diver_e_${a}`);
 export const skinSheet = (id, base) => `hero/skins/${id}/${base.slice("hero/".length)}`;
 const sameFrames = (a, b) => a.frames === b.frames && a.frameW === b.frameW && a.frameH === b.frameH && a.anchor?.[0] === b.anchor?.[0] && a.anchor?.[1] === b.anchor?.[1];
 export function skinReady(suit, lookup) {

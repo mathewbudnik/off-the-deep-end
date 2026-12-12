@@ -90,6 +90,31 @@ Play each on the phone. Keep, tune or park it.
 
 **Done when:** no screen in a normal run shows a placeholder, the diver sheets are approved and live, and the share images exist at their final sizes.
 
+**Audit (2026-12-06):**
+- **How it was checked:**
+  - Seven whole dailies (2026-12-06 to 12-12) played through the real renderer by the harness autopilot, floors 1–6 and into endless, logging every sheet the renderer asked for and didn't have.
+  - All 41 views in `tools/review-views.mjs`, shot at phone size.
+- **Done:**
+  - The diver is the cleaned `diver_e_*` sheets with the two-handed hold, side-on at every aim; the n, s, ne and se sheets are gone (Mathew 2026-12-05).
+  - All 65 items have approved `icons/icon_<id>` art, so the two-letter placeholder tiles never show.
+  - The boss strip, chain gauge, rule stamps (`ui/rules/*`), walls, dose cabinet, pause key and every special enemy's own sheet have landed. The review notes that still call these code-drawn are stale.
+- **No placeholder shows in a normal run.** What's missing are animations, and the renderer already falls back when one is absent:
+  - every boss's `_flinch`;
+  - the Lens's `_tell`, `_recover` and `_cage`;
+  - `lunger_recover`, `eel_recover` and `shieldbearer_flinch_up`;
+  - `boss_amalgam_tentacles` and `_sacs`;
+  - `hope/breach_left` and `_right`, which use `breach_top` turned.
+  Polish, not a blocker.
+- **Worth a look (M):**
+  - **The app icon** (`assets/ui/app-icon-*`) shows a grey and black diver in a porthole, not the mint diver.
+  - **The result screen's middle socket** sits blank and grey when there's no BOARD button (practice, or no board). It reads as a dead button.
+  - **The wardrobe's eight suits** are recolours of the mint sheets. Their drawn-art plan waited on the 8-direction diver, which is gone, so the recolours can be the final art.
+  - **What's new** ends at update 10 (22 Nov).
+- **Made (2026-12-06):**
+  - **The link preview:** `assets/ui/share/link-card-1200x630.png`, drawn in the page with the game's own sprites and fonts (the mint diver with the rifle, the Pyroclast). `index.html` points `og:image` at `daily-lab.pages.dev` with `summary_large_image`. Move the address to the domain when there is one.
+  - **Five phone screenshots** at 1170×2532 (iPhone, 390×844 at 3x) in `docs/store/`: the dossier, the dispenser, a floor-5 surge, the Dread Maw's charge (all from real play) and the board (the review page's fixture). They live outside `assets/`, so they don't ship to players.
+  - **A maskable icon:** `assets/ui/app-icon-maskable-512.png`, the porthole inside Android's safe circle, listed in `app.webmanifest`.
+- **Still to make:** the 15-second clip. The game's clip maker records it on a phone after a run ("save clip"), so it's Mathew's to take from a good run.
 #### The placeholder list (Claude, 2026-12-07)
 
 How it was found:
@@ -151,6 +176,21 @@ Not in a normal run, so out of scope: the section doors (parked), the synergy we
 
 **Done when:** at least 7 of 10 cold players finish the orientation run and one daily unaided, and the frame-rate test passes on a mid-range phone.
 
+**Phone basics, desk check (2026-12-06):** all four pass in headless Chrome at phone size. Nothing needed a code fix.
+- **Frame rate:** the real loop, driven by the harness autopilot, at 390×844 ×3 (the canvas is 900×1948).
+  - **Floor-5 surge** (25–28 foes, 6 items): 60 fps. A frame's script work at 4× CPU slowdown (Chrome's mid-tier phone) is 6–7 ms at p95 and 15 ms at most, inside the 16.7 ms frame.
+  - **Deep endless** (depth 16–17, 8–10 items, 30–35 foes): 60 fps. At 4× slowdown, 5–6 ms at p95 and 27 ms worst.
+  - **The only hitch** is one 183 ms frame as the dispenser opens. That's a menu, not play.
+  - **Not covered:** the phone's GPU and its heat over a long run. The "Done when" still needs a real mid-range phone; `?dev`'s frame meter shows fps there.
+- **360 px wide:** all 41 review views at 360×740.
+  - No page scrolls sideways.
+  - Art that bleeds past the edge is the lab backdrop, on purpose. The personnel file's title strip is a sideways scroller.
+  - At 740 px tall, the settings sheet's bottom links (credits, privacy, terms) and, with Larger paper text, FILE AND CLOSE sit below the fold. The sheet scrolls (`overflow-y:auto`) but has no scrollbar or other cue.
+- **Text size:**
+  - The smallest DOM text is 11 px: small uppercase labels such as STATION 4 and ITEMS LOGGED.
+  - One exception is the intake's 8.5 px fine print ("Previous revisions of this form are void…"), which is flavour.
+  - Larger paper text (×1.15) is in settings.
+- **Effect switches:** a surge with Reduced effects, Screen flashes off and shake 0, beside the defaults. The damage numbers are gone and `dl-calm` is on. `tests/settings.test.js` checks that every setting reaches what it controls.
 #### Phone basics, checked (Claude, 2026-12-08)
 
 All checks ran in headless Chrome over the DevTools protocol at phone sizes, against `node tools/serve.mjs`.

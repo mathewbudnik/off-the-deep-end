@@ -46,7 +46,11 @@ test("each special enemy is introduced the first time a live one is on screen; g
 });
 
 test("an enemy on a borrowed sheet is tinted in its own colour; the eel no longer matches the lunger", () => {
-  assert.deepEqual(Object.keys(ENEMY_TYPES).filter(borrowsSheet).sort(), ["eel", "puffer", "spitter"]);
+  assert.deepEqual(Object.keys(ENEMY_TYPES).filter(borrowsSheet).sort(), ["bloater", "brood", "eel", "puffer", "shieldbearer", "spitter"]);
+  assert.notEqual(ENEMY_TYPES.shieldbearer.colour, ENEMY_TYPES.lunger.colour);
+  assert.notEqual(ENEMY_TYPES.brood.colour, ENEMY_TYPES.swarmer.colour);
+  assert.notEqual(ENEMY_TYPES.bloater.colour, ENEMY_TYPES.swarmer.colour);
+  assert.notEqual(ENEMY_TYPES.bloater.colour, ENEMY_TYPES.puffer.colour);
   assert.notEqual(ENEMY_TYPES.eel.colour, ENEMY_TYPES.lunger.colour);
   assert.notEqual(ENEMY_TYPES.spitter.colour, ENEMY_TYPES.runner.colour);
   assert.notEqual(ENEMY_TYPES.puffer.colour, ENEMY_TYPES.swarmer.colour);

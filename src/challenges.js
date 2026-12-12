@@ -17,10 +17,11 @@
 // finish removes the marked enemy, canisters and drone, and a failed elite (the vent zone just stops mattering).
 import { rngFor } from "./rng.js";
 import { BUILD_END, FINAL_TIER, OPEN_SECONDS, isBossTier } from "./waves.js";
-import { ARENA, VIEW, healPlayer, spawnEnemy, takePick } from "./world.js";
+import { ARENA, VIEW, clearOfWalls, healPlayer, hurtPlayer, setWalls, spawnEnemy, takePick } from "./world.js";
+import { applyDamage } from "./combat.js";
 import * as M from "./dmath.js";
 
-export const CHALLENGE_TYPES = ["holdZone", "noDash", "untouched", "hunt", "frenzy", "collector", "closeCall", "keepAway", "elite", "vent"];
+export const CHALLENGE_TYPES = ["holdZone", "noDash", "untouched", "hunt", "frenzy", "collector", "closeCall", "keepAway", "elite", "vent", "gas", "bulkhead"];
 // Labels are caps of at most 3 words; goal is the event card's and tracker's line (caps, 5 words or fewer).
 export const CHALLENGE_DEFS = {
   holdZone: { label: "HOLD ZONE", goal: "STAND IN THE ZONE", r: 45, hold: 7 },
@@ -33,8 +34,20 @@ export const CHALLENGE_DEFS = {
   keepAway: { label: "GUARD DRONE", goal: "GUARD THE DRONE" },
   elite: { label: "ELITE!", goal: "KILL THE ELITE", hpMult: 9, radiusMult: 1.4, dmgMult: 1.5 },
   vent: { label: "VENT!", goal: "STAY OUT OF THE VENT", r: 55, slow: 0.6, push: 40, chase: 34, limit: 2.5 },
+  // Fight plan stage 3 (2026-12-04): the lab gasses the spot the diver stands on. The cloud grows to r over grow s; from safe s on, a diver inside
+  // it for tick s loses a heart (and the reward), and mutants inside take dpsMult x player damage a second. Lead the pack through it.
+  gas: { label: "GAS LEAK!", goal: "GET OUT OF THE GAS", r: 120, grow: 2.5, safe: 1.2, tick: 1.2, dpsMult: 1.2, step: 0.25 },
+  // Fight plan stage 4: the lab shuts a door across the room, off units above or below the diver (seeded), warn s after it is marked. For hold s
+  // it is a wall like any other (world.walls, temp: true): the room is smaller, and what is on the far side waits there. It lifts when the event ends.
+  // A hit taken while it is shut loses the reward (Mathew 2026-12-04: "make the bulkhead failable"; it paid 10 times in 10). The door still
+  // stays shut for the whole hold, so a hit is never a way out.
+  bulkhead: { label: "BULKHEAD!", goal: "NO HITS WHILE SEALED", off: 110, warn: 1.5, hold: 6, thick: 24 },
 };
-export const EVENT_MAX = { holdZone: 12, noDash: 12, untouched: 12, hunt: 12, frenzy: 12, collector: 12, closeCall: 12, keepAway: 10, elite: 12, vent: 8 };
+// The dose station (fight plan stage 3): floor STATION_TIER's event is always a hold zone dressed as one of DOSE's machines, paying an item pick.
+// It pulls the pack onto the diver just before the boss, and can be skipped. spec.station marks it; eventText gives it its own name.
+export const STATION = Object.freeze({ label: "DOSE STATION", goal: "STAND AT THE STATION" }), STATION_TIER = 5;
+export const eventText = (spec) => (spec?.station ? STATION : CHALLENGE_DEFS[spec.type]);
+export const EVENT_MAX = { holdZone: 12, noDash: 12, untouched: 12, hunt: 12, frenzy: 12, collector: 12, closeCall: 12, keepAway: 10, elite: 12, vent: 8, gas: 8, bulkhead: 8 };
 export const EVENT_GAP = 5; // seconds of nothing between two events
 export const EVENT_END_LIMIT = BUILD_END; // an event must be able to end by here (the surge starts)
 export const REWARDS = ["pick", "heal", "levelUp"];
@@ -55,13 +68,14 @@ function params(type, rng) {
 }
 
 // One seeded event for `tier` starting no earlier than `earliest`, or null when its window no longer fits before the surge.
-function drawSpec(seedKey, rng, tier, i, earliest) {
-  const type = CHALLENGE_TYPES[Math.floor(rng() * CHALLENGE_TYPES.length)];
-  const reward = type === "vent" ? "heal" : REWARDS[Math.floor(rng() * REWARDS.length)];
+function drawSpec(seedKey, rng, tier, i, earliest, station = false) {
+  const drawn = CHALLENGE_TYPES[Math.floor(rng() * CHALLENGE_TYPES.length)], rolled = REWARDS[Math.floor(rng() * REWARDS.length)]; // both always drawn: the same rng calls whatever the floor
+  const type = station ? "holdZone" : drawn;
+  const reward = station ? "pick" : type === "vent" || type === "gas" || type === "bulkhead" ? "heal" : rolled;
   const latest = EVENT_END_LIMIT - EVENT_MAX[type];
   const at = Math.round(between(rng, earliest, latest) * 10) / 10;
   if (at > latest || at < earliest) return null;
-  return { tier, type, at, reward, ...params(type, rngFor(seedKey, "challenge" + tier + "." + i)) };
+  return { tier, type, at, reward, ...(station ? { station: true } : {}), ...params(type, rngFor(seedKey, "challenge" + tier + "." + i)) };
 }
 
 // Endless: one seeded event per regular endless tier, none on endless boss tiers (like the boss floor).
@@ -77,7 +91,7 @@ export function challengeSchedule(seedKey) {
     const specs = [];
     let earliest = EVENT_START_MIN;
     for (let i = 0; i < EVENTS_PER_TIER[tier - 1]; i++) {
-      const spec = drawSpec(seedKey, rng, tier, i, earliest);
+      const spec = drawSpec(seedKey, rng, tier, i, earliest, tier === STATION_TIER);
       if (!spec) break; // the window is too short: drop this and any later event
       specs.push(spec);
       earliest = spec.at + EVENT_MAX[spec.type] + EVENT_GAP;
@@ -119,6 +133,7 @@ function placeVent(world, tier) {
 
 export function startChallenge(world, spec) {
   const c = world.challenge = { ...spec, status: "active", progress: 0, t: 0, startT: world.t, dashes0: world.dashCount };
+  if (c.zone) c.zone = { ...c.zone, ...clearOfWalls(world, c.zone, 24) }; // a room with walls: the marker moves to the nearest clear spot
   if (spec.type === "hunt") {
     makeRoom(world);
     c.markedId = spawnEnemy(world, "marked", world.plan.hpMult, world.plan.dmgMult, spec.edge, spec.along).id;
@@ -129,11 +144,18 @@ export function startChallenge(world, spec) {
     c.eliteId = e.id;
   } else if (spec.type === "vent") {
     c.vent = placeVent(world, spec.tier); c.inVent = 0;
+  } else if (spec.type === "bulkhead") {
+    const d = CHALLENGE_DEFS.bulkhead, p = world.player, room = (y) => y > 60 && y < ARENA.h - 60;
+    let side = rngFor(world.day.seedKey, "bulkhead" + spec.tier)() < 0.5 ? -1 : 1;
+    if (!room(p.y + side * d.off) || (world.pod && (world.pod.y < p.y + side * d.off) !== (p.y < p.y + side * d.off))) side = -side; // inside the room, and never between the diver and a landed pod
+    c.door = { x: 0, y: Math.round(p.y + side * d.off - d.thick / 2), w: ARENA.w, h: d.thick, temp: true }; c.shut = false;
+  } else if (spec.type === "gas") {
+    c.gas = { x: world.player.x, y: world.player.y, r: 0 }; c.inGas = 0; c.gasAcc = 0;
   } else if (spec.type === "collector") {
-    c.canisters = spec.canisters.map((q) => ({ x: q.x, y: q.y, taken: false }));
+    c.canisters = spec.canisters.map((q) => ({ ...clearOfWalls(world, q, 14), taken: false }));
     c.fadeT = CANISTER_FADE;
   } else if (spec.type === "keepAway") {
-    world.vip = { x: spec.waypoints[0].x, y: spec.waypoints[0].y, r: 10, hp: VIP_HP, safeT: 0 };
+    world.vip = { ...clearOfWalls(world, spec.waypoints[0], 12), r: 10, hp: VIP_HP, safeT: 0 };
   }
   push(world, spec.type, "start", spec.reward);
 }
@@ -159,6 +181,7 @@ function payout(world, c) {
 function finish(world, status) {
   const c = world.challenge;
   c.status = status; c.endT = world.tierT;
+  if (c.door && c.shut) { c.shut = false; setWalls(world, world.walls.filter((q) => q !== c.door)); } // the bulkhead lifts, however the event ended
   if (c.type === "hunt") world.enemies = world.enemies.filter((e) => e.id !== c.markedId);
   else if (c.type === "collector") c.canisters = [];
   else if (c.type === "keepAway") world.vip = null;
@@ -222,6 +245,25 @@ export function tickChallenge(world, dt) {
     c.progress = c.t;
     if (c.inVent >= def.limit) finish(world, "failed");
     else if (c.t >= VENT_HOLD) finish(world, "won");
+  } else if (c.type === "bulkhead") {
+    c.progress = c.t;
+    if (!c.shut && c.t >= def.warn) { c.shut = true; c.shutAt = world.t; setWalls(world, [...world.walls, c.door]); }
+    c.hit = c.shut && world.lastHurtT >= c.shutAt; // a hit taken behind the shut door
+    if (c.t >= def.warn + def.hold) { finish(world, c.hit ? "failed" : "won"); return; }
+  } else if (c.type === "gas") {
+    const g = c.gas;
+    g.r = def.r * Math.min(1, c.t / def.grow);
+    c.progress = c.t;
+    if (c.t >= def.safe) {
+      c.gasAcc += dt;
+      if (c.gasAcc >= def.step) { // the cloud burns mutants in steps, like a vat's puddle
+        c.gasAcc -= def.step;
+        for (const e of [...world.enemies]) if (!e.dead && e.hp > 0 && M.hypot(e.x - g.x, e.y - g.y) <= g.r) applyDamage(world, e, world.stats.damage * def.dpsMult * def.step, { source: "event", tick: true });
+      }
+      if (M.hypot(p.x - g.x, p.y - g.y) <= g.r) c.inGas += dt; else c.inGas = 0;
+      if (c.inGas >= def.tick) { hurtPlayer(world, 1, null); finish(world, "failed"); return; }
+    }
+    if (c.t >= EVENT_MAX.gas) { finish(world, "won"); return; }
   }
   if (c.status === "active" && c.t >= EVENT_MAX[c.type]) finish(world, "failed");
 }

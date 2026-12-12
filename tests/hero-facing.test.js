@@ -1,4 +1,4 @@
-// Own file: it loads diver_<dir>_* sheets into the module-level sheet cache, which would change what other hero tests draw.
+// Own file: it loads diver_* sheets into the module-level sheet cache, which would change what other hero tests draw.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadAssets } from "../src/render/assets.js";
@@ -31,23 +31,15 @@ const world = (facing, extra = {}) => ({ t: 10, owned: new Map(), weapon: "pisto
   player: { x: 100, y: 200, hp: 5, hurtT: Infinity, moving: false, backpedaling: false }, ...extra });
 const bodies = (ctx) => ctx.images.filter((i) => i.src.startsWith("hero/diver_"));
 
-test("the body shows the drawn direction for the aim, mirrored for the left three (M-1)", async (t) => {
-  await load(t, ["s", "se", "e", "n"].flatMap((d) => [sheet(`hero/diver_${d}_idle.png`), sheet(`hero/diver_${d}_run.png`, 8)]));
-  // Straight up or down stays side-on (playtest 2026-11-19): the front and back poses held the side-view gun on end.
-  const cases = [[[0, 1], "hero/diver_se_idle", false], [[1, 0], "hero/diver_e_idle", false], [[-1, 0], "hero/diver_e_idle", true],
-    [[0.7, 0.7], "hero/diver_se_idle", false], [[-0.7, 0.7], "hero/diver_se_idle", true], [[0, -1], "hero/diver_se_idle", false]];
-  for (const [facing, name, flip] of cases) {
+test("every aim draws the side-on diver, mirrored for a left aim (Mathew 2026-12-05: no front or back sheets)", async (t) => {
+  await load(t, ["s", "se", "e", "ne", "n"].flatMap((d) => [sheet(`hero/diver_${d}_idle.png`), sheet(`hero/diver_${d}_run.png`, 8)]));
+  const cases = [[[0, 1], false], [[1, 0], false], [[-1, 0], true], [[0.7, 0.7], false], [[-0.7, 0.7], true], [[0.7, -0.7], false], [[0, -1], false]];
+  for (const [facing, flip] of cases) {
     const ctx = canvas(); drawHero(ctx, world(facing));
-    assert.deepEqual(bodies(ctx)[0], { src: name, flip }, String(facing));
+    assert.deepEqual(bodies(ctx)[0], { src: "hero/diver_e_idle", flip }, String(facing));
   }
   const runner = canvas(); drawHero(runner, world([1, 0], { player: { x: 100, y: 200, hp: 5, hurtT: Infinity, moving: true, backpedaling: false } }));
   assert.equal(bodies(runner)[0].src, "hero/diver_e_run", "walking plays the run");
-});
-
-test("a direction not drawn yet borrows its neighbour: ne shows se until D-3 lands", async (t) => {
-  await load(t, [sheet("hero/diver_se_idle.png"), sheet("hero/diver_e_idle.png")]);
-  const ctx = canvas(); drawHero(ctx, world([0.7, -0.7]));
-  assert.equal(bodies(ctx)[0].src, "hero/diver_se_idle");
 });
 
 test("facing is render state: drawing never changes the sim's exact aim, and it turns through octants over time (M-2)", () => {
@@ -60,20 +52,19 @@ test("facing is render state: drawing never changes the sim's exact aim, and it 
   assert.ok(seen.has("ne") && seen.size >= 3 && !seen.has("n") && !seen.has("s"), [...seen].join(","));
 });
 
-test("facing away (n, ne, nw), the gun is drawn behind the body", async (t) => {
-  await load(t, [sheet("hero/diver_n_idle.png"), sheet("hero/diver_s_idle.png"), { file: "hero/hero_weapon_plasma_pistol.png", frameW: 44, frameH: 24, frames: 1, anchor: [12, 12], slots: [] }]);
+test("the gun is drawn in front of the body at every aim, up included", async (t) => {
+  await load(t, [sheet("hero/diver_e_idle.png"), { file: "hero/hero_weapon_plasma_pistol.png", frameW: 44, frameH: 24, frames: 1, anchor: [12, 12], slots: [] }]);
   const shot = { shotSpec: { gun: { sprite: "hero/hero_weapon_plasma_pistol", tip: [43, 12] } } };
   const order = (facing) => { const ctx = canvas(); drawHero(ctx, world(facing, shot)); return ctx.images.map((i) => i.src.startsWith("hero/diver_") ? "body" : i.src.includes("weapon") ? "gun" : "other").filter((x) => x !== "other"); };
-  assert.deepEqual(order([0, -1]), ["gun", "body"]);
-  assert.deepEqual(order([0, 1]), ["body", "gun"]);
+  for (const facing of [[0, -1], [0.7, -0.7], [0, 1]]) assert.deepEqual(order(facing), ["body", "gun"], String(facing));
 });
 
 test("a diver sheet only shows in play once approved: a fresh drop never replaces the diver unreviewed", async (t) => {
   await load(t, [sheet("hero/diver_e_idle.png", 6, false), sheet("hero/diver_s_idle.png", 6, true)]);
-  const east = canvas(); drawHero(east, world([1, 0]));
-  assert.ok(!bodies(east).some((b) => b.src === "hero/diver_e_idle"), "the unapproved e sheet never draws (an approved neighbour or today's sheet does)");
-  const south = canvas(); drawHero(south, world([0, 1]));
-  assert.ok(bodies(south).length && !bodies(south).some((b) => b.src === "hero/diver_e_idle"));
+  for (const facing of [[1, 0], [0, 1]]) {
+    const ctx = canvas(); drawHero(ctx, world(facing));
+    assert.deepEqual(bodies(ctx), [], `${facing}: the unapproved e sheet never draws, nor any other direction's`);
+  }
 });
 
 test("an up or down aim keeps the side it came from and never shows the front or back pose (playtest 2026-11-19)", () => {
