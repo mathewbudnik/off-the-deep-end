@@ -499,3 +499,18 @@ test("the share ends on a dare and says how it ended, never naming the strain", 
   assert.equal(withLink("x", loc, "run-1"), "x\nhttps://daily-lab.pages.dev/?r=run-1");
   assert.equal(withLink("x", loc), "x\nhttps://daily-lab.pages.dev/");
 });
+
+test("with no board the bay's middle key dives again; with a board it stays BOARD", async (t) => {
+  const { showResult, El, all } = await resultDom(t);
+  const root = new El("main");
+  let again = 0;
+  showResult(root, lossResult, { reveal: false, onPractice: () => again++, onBack() {} });
+  const key = all(root).find((e) => e.className === "rp-socket" && e.text === "dive again");
+  assert.ok(key, "the middle socket is filled");
+  key.listeners.click();
+  assert.equal(again, 1);
+  const two = new El("main");
+  showResult(two, lossResult, { reveal: false, onPractice() {}, onBoard() {}, onBack() {} });
+  assert.ok(!all(two).some((e) => e.className === "rp-socket" && e.text === "dive again"));
+  assert.ok(all(two).some((e) => e.className === "rp-socket" && e.text === "BOARD"));
+});

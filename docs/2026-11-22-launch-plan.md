@@ -1,5 +1,7 @@
 # Launch plan: from playtest build to a public daily game
 
+> **2026-12-12:** the current state and what's left are in `docs/2026-12-11-completion-audit-and-plan.md` (Progress section) and `docs/2026-12-12-soft-launch-kit.md`. Read those first.
+
 **Decision (Mathew, 2026-11-22):** stop the scope creep and ship. Until launch:
 - no new mechanics;
 - work only on what blocks a public launch, in the order below;

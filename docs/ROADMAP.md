@@ -1,5 +1,7 @@
 # Daily Lab roadmap: from a good run to a complete roguelike
 
+> **2026-12-12:** the current state and what's left are in `docs/2026-12-11-completion-audit-and-plan.md` (Progress section) and `docs/2026-12-12-soft-launch-kit.md`. Read those first.
+
 **Status:** set by Mathew 2026-11-09. Every design call below is provisional until he playtests it.
 **Until launch, `docs/2026-11-22-launch-plan.md` sets the order (Mathew 2026-11-22: feature freeze).** No new mechanics; work the launch blockers L1–L7. The phases below describe the game after launch. The section doors (3.1) are parked (`src/doors.js` `DOORS_ON = false`), and so are rifts (`docs/2026-11-22-rifts-design.md`, draft).
 

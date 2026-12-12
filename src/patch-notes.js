@@ -7,6 +7,17 @@
 //   seenOnBoot(notes, seenId, { newPlayer }) -> the id to store at boot (a new player starts with every update seen), or null
 export const PATCH_NOTES = Object.freeze([
   {
+    id: 11, date: "12 DEC", title: "A first dive, and a second one",
+    lines: [
+      "New divers start in a short guided floor before the day's dive.",
+      "DIVE AGAIN on the death card: today's dive again, unranked. Your first dive stays on the board.",
+      "The death card shows your rank, your name and the full file without scrolling.",
+      "TRANSMIT is now SHARE.",
+      "The rarity line on your specimen file is back.",
+      "A new app icon: the mint diver.",
+    ],
+  },
+  {
     id: 10, date: "22 NOV", title: "Fewer, clearer items",
     lines: [
       "Nine items rarely taken or covered by another item are gone from the offers.",

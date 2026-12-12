@@ -603,6 +603,11 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
     bd.setAttribute("aria-label", "Open the daily board");
     bd.addEventListener("click", onBoard);
     acts.appendChild(bd);
+  } else if (onPractice) { // no board to open (a practice dive, or the board is off): the middle key dives again, so it never sits dead and grey
+    const ag = el("button", "rp-socket", "dive again"); ag.key = "board";
+    ag.setAttribute("aria-label", "Dive again, unranked");
+    ag.addEventListener("click", onPractice);
+    acts.appendChild(ag);
   }
   if (onBack) {
     const back = el("button", "rp-socket", "back to lab"); back.key = "back";
