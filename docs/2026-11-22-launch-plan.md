@@ -106,7 +106,7 @@ Play each on the phone. Keep, tune or park it.
   - `hope/breach_left` and `_right`, which use `breach_top` turned.
   Polish, not a blocker.
 - **Worth a look (M):**
-  - **The app icon** (`assets/ui/app-icon-*`) shows a grey and black diver in a porthole, not the mint diver.
+  - **The app icon:** fixed 2026-12-12. Gemini's mint-diver draft (on `l4-review.html` since 2026-12-08) is now `assets/ui/app-icon-{1024,512,192,180}.png`, and the maskable 512 is the same icon scaled into Android's safe circle.
   - **The result screen's middle socket** sits blank and grey when there's no BOARD button (practice, or no board). It reads as a dead button.
   - **The wardrobe's eight suits** are recolours of the mint sheets. Their drawn-art plan waited on the 8-direction diver, which is gone, so the recolours can be the final art.
   - **What's new** ends at update 10 (22 Nov).
@@ -158,9 +158,9 @@ Screenshots are in `docs/l4/`. Each decision is provisional until Mathew approve
 - The wardrobe suits, which are the mint sheets recoloured flat.
 
 **Share images:**
-- **The app icon** (`assets/ui/app-icon-{1024,512,192,180}.png`): it exists but is off-spec. It shows a dark diver with a red visor and a yellow-eyed creature, not the mint hero. Regenerate it with the mint diver.
-- **The link preview** (1200×630): none exists yet. Make it now; the `og:image` tag still waits on the domain (L6).
-- **3 to 5 phone screenshots and the 15-second clip:** pending until the new diver is live.
+- **The app icon:** done 2026-12-12 (the mint diver in the porthole is live).
+- **The link preview** (1200×630): done 2026-12-06.
+- **Five phone screenshots:** done 2026-12-06 (`docs/store/`). **The 15-second clip** is Mathew's to record on a phone.
 
 Not in a normal run, so out of scope: the section doors (parked), the synergy web, and the dev and review pages.
 

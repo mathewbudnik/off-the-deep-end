@@ -92,7 +92,7 @@
   {
     "id": "icon",
     "title": "App icon",
-    "status": "draft",
+    "status": "live",
     "note": "Left: today's icon, off-spec (a dark diver with a red visor and a yellow-eyed creature). Right: Gemini's new one, from the live mint diver sheet, the old icon's porthole and a floor plate; colours snapped to 48, sizes 1024/512/192/180 in assets/l4_review/drafts/. The red goggles copy today's diver sheet; if the gemini-diver face pick changes the eyes, the icon is regenerated to match.",
     "placeholder": "assets/ui/app-icon-512.png",
     "drafts": [

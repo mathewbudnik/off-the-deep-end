@@ -139,6 +139,8 @@ Done on `main` (all gates pass):
 - **Rarity tables** had stopped at 2026-11-10, so the Anomaly line was off. Rebuilt on the current sim for 2026-12-12 to 2027-01-29 (`node tools/build_rarity.mjs`, about 2.5 minutes a day). Nothing builds them automatically: rebuild after any sim change and before 2027-01-29.
 - The push to `main` went live at once (same sim), with `RELEASE` still false.
 
+- **Launch prep (later on 2026-12-12):** the mint-diver app icon is live (Gemini's draft from 2026-12-08); the Worker was redeployed with the new counts (`promote-live`, `worker_only`); `docs/2026-12-12-soft-launch-kit.md` holds the pre-flip checklist, the address decision (saves are per address, so pick it before anyone plays), the token steps, the ten-stranger test and draft post copy.
+
 Left, in order: Mathew's contact address in `privacy.html` and `terms.html`; the Worker deploy (new counts) and its GitHub token for the rollover; flip `RELEASE`; a domain; then the soft launch.
 
 ## 6. The plan
