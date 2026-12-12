@@ -2262,3 +2262,13 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 - New `diver_gen_pipeline.py align FRAME LIVE_SHEET IDX` places a processed frame at the integer offset with the best silhouette overlap against the live frame (for poses where the foot rule doesn't fit).
 - run f0 came out well: stride and arm kept, cleaned idle's tank and respirator, 98% overlap with the live silhouette.
 - Then Gemini quota: 429, resets about 2026-12-11 23:25. A background job restarts the runner then. If the session is gone, run `assets/hero_review/diver-cleanup/raw/run_cleanup_batch.sh`.
+
+### 2026-12-11 · Claude · completion audit and plan
+
+- **Mathew:** a brutal critique of the whole project and a plan to finish it; open to changing the game in any way.
+- **Written:** `docs/2026-12-11-completion-audit-and-plan.md` (provisional). No code changed.
+- **Main findings:** no stranger has played the game; the public board has had no ranked run on any sampled day since 11-25; a new player gets no orientation tank; casual bots die at the boss on 62% of days and clear 12%; local `main` and `origin/main` have diverged by about 30 commits each.
+- **The plan:** tidy and merge (Stage 0), fix the first five minutes (Stage 1), ten strangers with thresholds set in advance (Stage 2), then ship or reshape by their numbers (Stage 3).
+- **Waiting on Mathew:** the five decisions in the doc's section 9, the merge of the two `main` lines, and whether tonight's queued Gemini diver batch runs.
+- **Left behind:** the browser profile on `localhost:8799` was cleared and left muted for the test.
+
