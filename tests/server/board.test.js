@@ -276,3 +276,17 @@ test('all time and a player best count only the season: runs before SEASON_START
   const open = await (await get({ ...e, SEASON_START: 'nonsense' }, '/board/all-time')).json(); // unset or malformed: every day counts
   assert.equal(open[0].username, 'Old');
 });
+
+test('the season board is held for a minute, then read again', async (t) => {
+  const e = env();
+  await seed(e, 'Mat', { tier: 3, tiebreak: 40 });
+  let now = 1_000_000;
+  t.mock.method(Date, 'now', () => now);
+  const names = async () => (await (await get(e, '/board/all-time')).json()).map((r) => r.username);
+  assert.deepEqual(await names(), ['Mat']);
+  await seed(e, 'Ann', { tier: 5, tiebreak: 70 });
+  now += 59_000;
+  assert.deepEqual(await names(), ['Mat'], 'inside the minute: the held rows');
+  now += 2_000;
+  assert.deepEqual(await names(), ['Ann', 'Mat'], 'after it: read again');
+});

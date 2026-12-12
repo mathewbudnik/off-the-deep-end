@@ -103,13 +103,21 @@ export const BEST = `WITH ranked AS (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY
 export const seasonStart = (env) => (/^\d{4}-\d{2}-\d{2}$/.test(env.SEASON_START ?? '') ? env.SEASON_START : '0000-00-00');
 const BEST_ROW = 'a.username, a.clearance, a.feats, a.title, a.suit, r.day, r.score, r.tier, r.killed, r.tiebreak, r.time_alive, r.clear_time, r.build';
 const withDay = (r) => ({ day: r.day });
+export const SEASON_CACHE_MS = 60_000;
+const seasonCache = new WeakMap(); // database -> Map("seasonStart:limit" -> { at, rows })
 
 route('GET', '/board/all-time', async ({ env, url }) => {
   const raw = Number(url.searchParams.get('limit'));
   const limit = url.searchParams.get('limit') === null || !Number.isFinite(raw) ? 50 : Math.min(100, Math.max(1, Math.trunc(raw)));
+  // Held for a minute per isolate (launch costs, 2026-11-23): this view ranks every run of the season, so at 1,000 players a day each
+  // uncached view reads about 30,000 rows. A minute-old season board is fine; today's board and a player's own rank are never cached.
+  const cache = seasonCache.get(env.DB) ?? seasonCache.set(env.DB, new Map()).get(env.DB), key = `${seasonStart(env)}:${limit}`, hit = cache.get(key);
+  if (hit && Date.now() - hit.at < SEASON_CACHE_MS) return hit.rows;
   const { results } = await env.DB.prepare(
     `${BEST} SELECT ${BEST_ROW} FROM best r JOIN accounts a ON a.id = r.account_id ORDER BY ${BOARD_ORDER} LIMIT ?`).bind(seasonStart(env), limit).all();
-  return numbered(results, withDay);
+  const rows = numbered(results, withDay);
+  cache.set(key, { at: Date.now(), rows });
+  return rows;
 });
 
 route('GET', '/players/:name/best', async ({ env, params }) => {

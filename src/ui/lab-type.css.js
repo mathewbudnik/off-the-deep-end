@@ -23,8 +23,9 @@ export function ensureLabType() {
   if (injected) return;
   injected = true;
   const s = document.createElement("style");
+  // .lab-scene clips, not hides: a hidden box still scrolls when focus or scrollIntoView reaches a child, which shoved a whole scene off screen.
   s.textContent = LAB_FONTS_CSS + `
-.lab-scene{position:fixed;inset:0;background:${WALL};overflow:hidden;pointer-events:auto;z-index:5}
+.lab-scene{position:fixed;inset:0;background:${WALL};overflow:hidden;overflow:clip;pointer-events:auto;z-index:5}
 .lab-overlay{background:transparent;pointer-events:none}
 .lab-back{position:absolute;inset:-40px;background-size:cover;background-position:center;background-repeat:no-repeat;filter:blur(14px) brightness(.4) saturate(.8);pointer-events:none} /* the room out of focus past the stage's edges */
 .lab-stage{position:absolute;width:390px;height:844px;transform-origin:0 0;overflow:hidden;image-rendering:pixelated;background-size:390px 844px;background-repeat:no-repeat}
