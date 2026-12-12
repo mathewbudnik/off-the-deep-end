@@ -234,7 +234,7 @@ export function showHome(root, model, h = {}) {
     clock = place(el("div", "hm-nixie", m.countdown, `${crt};text-align:center;font-size:30px;line-height:30px;letter-spacing:.04em;color:#FFB36B`), { x: 2, y: 244, w: 78 });
     place(el("div", "", "VACANT", `${type};padding:3px 10px;background:#F4F1E8D9;color:#07060F;font-size:15px;letter-spacing:.1em`), { x: 160, y: 380, rot: 3 });
     const con = el("div", "hm-crt", null, `${crt};font-size:16px;line-height:16px;color:${CRT};white-space:nowrap`);
-    const tx = el("button", "hm-tx", "TRANSMIT FILE", crt);
+    const tx = el("button", "hm-tx", "SHARE FILE", crt);
     tx.setAttribute("aria-label", "Transmit today's file (share)");
     if (h.onTransmit) bindTransmit(tx, h.onTransmit);
     con.append(`> DIVE ${pad3(m.file?.dive ?? m.dive)} FILED`, el("br"), `> ${m.outcomeLine}`, el("br"));

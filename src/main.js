@@ -115,7 +115,7 @@ let backend;
 try { backend = dev || (sim && params.has("fresh")) ? undefined : window.localStorage; } catch { backend = undefined; }
 // A first visit opens in the orientation tank (daily cut, day 1): no flags on the profile and no dive on record. A watch link plays its
 // replay first; agent playtests (?sim&fresh) start at the lab unless they ask for the first run with &intake.
-const firstVisit = !practice && !dev && !params.has("watch") && (sim && params.has("fresh") ? params.has("intake") : !!backend && needsOrientation(createStorage(backend)));
+const firstVisit = !practice && !dev && !params.has("watch") && (sim && params.has("fresh") ? params.has("intake") : !!backend && needsOrientation(createStorage(backend), boardDayKey(new Date())));
 const tutorial = !practice && (params.has("tutorial") || firstVisit); // the orientation tank (src/tutorial.js): its own key and storage, never the daily
 // ?watch=<runId> plays a shared run back, ?watch=mine this device's last dive (viral loop V3); the daily itself is never touched.
 const watch = !practice && !tutorial ? params.get("watch") || null : null;
@@ -1158,6 +1158,7 @@ function placeNote(w) {
     : a.kind === "pod" && w.pod ? at(podPos(w.pod).x, podPos(w.pod).y) : a.kind === "hearts" ? heartsAt(w) : null;
   notes.update(n, pos);
 }
+if (retryToday && game.state === "briefing") startDive(); // DIVE AGAIN: the dossier was read before the first dive
 if (tutorial) {
   ensureLabType();
   tut = startTutorial(game);

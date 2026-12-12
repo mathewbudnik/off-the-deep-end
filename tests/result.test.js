@@ -431,25 +431,37 @@ test("the result opens on the card; FULL FILE opens the report, taps on it never
   assert.equal(deb(c).style.display, "", "a returning view opens on the card too");
 });
 
-test("the card names the killer, the lesson and the build; practice and watch live in the full file", async (t) => {
+test("the card names the killer, the lesson, the build and DIVE AGAIN; watch lives in the full file", async (t) => {
   const { showResult, El, all } = await resultDom(t);
   const root = new El("main");
   showResult(root, lossResult, { reveal: false, postmortem: pm, onPractice() {}, onWatch() {} }).destroy();
   const card = all(root).find((e) => String(e.className).includes("rp-card"));
   assert.match(card.textContent, /Terminated by LUNGER/);
   assert.ok(all(card).some((e) => e.className === "rp-cardbuild"), "the build as one row of icons");
-  assert.doesNotMatch(card.textContent, /dive today again|watch your dive|CLEARANCE/, "the rest is one key away");
+  assert.doesNotMatch(card.textContent, /watch your dive|CLEARANCE/, "the rest is one key away");
+  let dived = 0;
+  const root2 = new El("main");
+  const view = showResult(root2, lossResult, { reveal: false, postmortem: pm, onPractice() { dived++; } });
+  const again = all(root2).find((e) => e.className === "rp-again");
+  assert.equal(again.text, "DIVE AGAIN");
+  assert.match(all(root2).find((e) => String(e.className).includes("rp-card")).textContent, /your first dive stays on the board/);
+  again.listeners.click();
+  assert.equal(dived, 1, "one tap from the death card dives again");
+  view.destroy();
+  const root3 = new El("main");
+  showResult(root3, lossResult, { reveal: false, postmortem: pm }).destroy();
+  assert.equal(all(root3).some((e) => e.className === "rp-again"), false, "no handler, no key");
   const tail = all(root).find((e) => e.step === "tail");
   assert.match(tail.textContent, /dive today again/);
   assert.match(tail.textContent, /watch your dive/);
 });
 
-test("the bay's keys: TRANSMIT, BOARD and back to lab sit in their sockets; a key with no handler is left out", async (t) => {
+test("the bay's keys: SHARE, BOARD and back to lab sit in their sockets; a key with no handler is left out", async (t) => {
   const { showResult, El, all } = await resultDom(t);
   const root = new El("main");
   showResult(root, lossResult, { reveal: false, onBack() {} }).destroy();
   const keys = all(root).filter((e) => e.className === "rp-socket").map((e) => e.text);
-  assert.deepEqual(keys, ["TRANSMIT", "back to lab"]);
+  assert.deepEqual(keys, ["SHARE", "back to lab"]);
 });
 
 // S8: one thing per death. A newcomer killed on floors 2-5 gets the one move that beats what killed them, in Dr. V's hand.

@@ -447,7 +447,8 @@ test("a first visit needs the tank; a subject who has been through it, signed th
     s.saveProfile({ ...s.getProfile(), [flag]: true });
     assert.equal(needsOrientation(s), false, flag);
   }
-  assert.equal(needsOrientation({ getProfile: () => ({}), history: () => [{ key: "2026-11-01" }] }), false);
+  assert.equal(needsOrientation({ getProfile: () => ({}), history: () => [{ key: "2026-11-01" }], getAttempt: () => null }), false);
+  assert.equal(needsOrientation({ getProfile: () => ({}), history: () => [], getAttempt: (k) => (k === "2026-12-12" ? { started: true } : null) }, "2026-12-12"), false, "a dive under way today");
 });
 
 test("main opens a first visit in the tank and the tank's end marks the profile, so it never opens twice", async () => {

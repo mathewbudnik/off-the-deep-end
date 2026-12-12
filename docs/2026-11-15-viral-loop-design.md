@@ -15,7 +15,7 @@
 
 ## Calls made (Mathew can overrule any)
 
-1. **The daily dive is the tutorial.** A first visit goes straight to the first pick and the fight, with no form, no signature and no orientation tank first.
+1. **(Overruled 2026-12-12, completion plan item 1.1: a first visit now opens in the orientation tank, with a skip.)** **The daily dive is the tutorial.** A first visit goes straight to the first pick and the fight, with no form, no signature and no orientation tank first.
    - The first-sighting lines (`hints.js`) and the death lessons already teach in the fight.
    - The intake form moves to after the first dive: "sign to file your autopsy".
    - The orientation tank stays one tap away on home.

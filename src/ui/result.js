@@ -491,6 +491,12 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   }
   const close = el("div", "rp-close");
   console_.appendChild(close);
+  if (onPractice) { // the first thing a death wants (Spelunky's quick restart, Vampire Survivors' retry): today's seed again on the card itself; the board keeps the first dive
+    const again = el("button", "rp-again", "DIVE AGAIN", `display:block;width:100%;min-height:44px;margin-top:8px;border:2px solid ${CRT.green};background:${CRT.green}22;color:${CRT.green};font-family:'Allerta Stencil',monospace;font-size:20px;letter-spacing:.08em`);
+    again.setAttribute("aria-label", result.practice ? "Dive again, unranked" : "Dive today's run again. Your first dive stays on the board");
+    again.addEventListener("click", onPractice);
+    close.append(again, el("div", "rp-againnote", result.practice ? "unranked" : "your first dive stays on the board", `margin-top:2px;font-size:15px;color:${CRT.dim}`));
+  }
   const more = el("div", "rp-more"); // the board's histogram, rival and top line: the full file's
   let alive = true, recheck = null;
   if (rankLine) { // filled in when the board answers; the empty line holds its place, nothing waits on it
@@ -577,7 +583,7 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   const acts = { appendChild: (b) => { const k = SOCKETS[b.key]; bay.append(el("div", "rp-glass", null, `position:absolute;left:${k.x}px;top:${k.y}px;width:${k.w}px;height:${k.h}px;background:${k.c};mix-blend-mode:color;box-shadow:0 0 16px ${k.c}88;pointer-events:none`));
     Object.assign(b.style, { left: `${k.x}px`, top: `${k.y}px`, width: `${k.w}px`, height: `${k.h}px`, pointerEvents: "auto" }); bay.appendChild(b); } };
   if (transmit) {
-    const tx = el("button", "rp-socket", "TRANSMIT"); tx.key = "transmit";
+    const tx = el("button", "rp-socket", "SHARE"); tx.key = "transmit";
     tx.setAttribute("aria-label", "Transmit the file (share)");
     bindTransmit(tx, async () => {
       const text = shareText(anomaly ? result : { ...result, anomaly: null }); // the class waits for a first clear here too (V7)

@@ -202,12 +202,15 @@ test("main: a taken given name tries a tailed one; offline plays unranked with n
   assert.ok(b.saved.has("dailylab:" + b.key));
 });
 
-// The front door (daily cut step 5; viral loop V1): a first visit opens on the briefing, one tap from the first pick: no form and no
-// orientation tank first.
-test("main: a first visit opens on the briefing and dives in one tap", async (t) => {
+// The front door (completion plan 2026-12-11, item 1.1; it overrules viral loop V1's "the daily dive is the tutorial"): a first visit
+// opens in the orientation tank, already swimming, so the one ranked dive of the day is not spent learning the controls. No form first.
+test("main: a first visit opens in the orientation tank, in place; once through it the page opens on the briefing and dives in one tap", async (t) => {
   const client = stubClient({ account: null, ticket: { runId: "r1", day: boardDayKey(new Date()) } });
-  const app = await boot(t, { client, stored: { "dailylab:profile": JSON.stringify({ subject: "0427", signature: null, onboarded: false, coached: false }) } });
-  assert.equal(app.reloads.length, 0, "no redirect to the orientation tank");
+  const first = await boot(t, { client, stored: { "dailylab:profile": JSON.stringify({ subject: "0427", signature: null, onboarded: false, coached: false }) } });
+  assert.equal(first.reloads.length, 0, "no redirect: the tank starts on this page");
+  assert.equal(first.state.game.key, "2000-06-01", "the tank's own key, never the daily");
+  assert.equal(first.state.game.state, "fight", "already in the water");
+  const app = await boot(t, { client, stored: { "dailylab:profile": JSON.stringify({ subject: "0427", signature: null, onboarded: true, coached: true }) } });
   assert.equal(app.state.game.state, "briefing");
   assert.equal(app.homeDive(), undefined, "the briefing is the first screen, not home");
   await app.dive();
@@ -320,7 +323,8 @@ test("main: after a first dive the page opens on home: no intake form and no ori
     ["dailylab:" + key]: JSON.stringify({ started: true, v: 2, result }) } });
   assert.equal(app.state.intake, undefined, "no intake form (daily cut step 5: the name is asked on the result)");
   assert.ok(app.homeDive() === undefined && app.ui.children.at(-1).children.some((c) => c.className === "lab-stage"), "home is up");
-  assert.equal(app.reloads.length, 0, "the orientation tank is never forced; home's how-to still opens it");
+  assert.equal(app.reloads.length, 0);
+  assert.equal(app.state.game.key, key, "a subject with a dive on file is never sent to the tank; home's how-to still opens it");
 });
 
 // Viral loop V5: a lab invite (?lab=CODE) joins at once with an account, or after the first DIVE gives a guest its name.
