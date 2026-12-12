@@ -77,6 +77,8 @@ deploy and a `sim-<version>` tag) when it changed. Before it can run:
    watch at 08:30). It needs a fine-grained GitHub token: repository `off-the-deep-end` only, permission **Actions: Read and write**,
    no other access. Store it on the Worker with `npx wrangler secret put GITHUB_TOKEN` from `server/`, then redeploy the Worker
    (run `promote-live` by hand with `worker_only` ticked). Without the secret the triggers do nothing (`no-token` in the Worker log).
+   The token `daily-lab-rollover` was stored on 2026-12-12. Its form was prefilled to expire on **2027-03-12** (check the real date
+   under GitHub Settings, Developer settings, Fine-grained tokens); renew it and put the new value before then, or the rollover stops.
    A missed rollover or a failed verifier opens a GitHub issue; GitHub emails the repo owner about new issues.
    To promote by hand inside the window: Actions, `promote-live`, Run workflow, tick `rollover`.
 
