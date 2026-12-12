@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createGame } from "../src/game.js";
 import { createStorage } from "../src/storage.js";
 import { ARENA, VIEW } from "../src/world.js";
-import { BEATS, VEY_LINES, DESCENT_S, DOOR_S, DOOR_AT, VENT_DX, HORDE_MAX_S, HORDE_STAGE1_S, HORDE_STAGE2_S, SWARM_WAVE_S, TRYIT_N, TRYIT_MIN_S, TRYIT_MAX_S, HEARTS_FLOOR_HORDE, TUTORIAL_KEY, noteFor, startTutorial, taughtHint, tutorialAfterStep, tutorialTick } from "../src/tutorial.js";
+import { BEATS, VEY_LINES, DESCENT_S, DOOR_S, DOOR_AT, VENT_DX, HORDE_MAX_S, HORDE_STAGE1_S, HORDE_STAGE2_S, SWARM_WAVE_S, TRYIT_N, TRYIT_MIN_S, TRYIT_MAX_S, HEARTS_FLOOR_HORDE, TUTORIAL_KEY, needsOrientation, noteFor, startTutorial, taughtHint, tutorialAfterStep, tutorialTick } from "../src/tutorial.js";
 
 const DT = 1 / 30;
 const idle = { mx: 0, my: 0, dash: false };
@@ -437,4 +437,21 @@ test("only the pod beat teaches a hint, and it is the pod hint", () => {
   assert.equal(seen.pod, "pod");
   for (const b of BEATS.filter((b) => b !== "pod")) assert.equal(taughtHint(b), null, b);
   assert.equal(taughtHint("pod"), "pod");
+});
+
+test("a first visit needs the tank; a subject who has been through it, signed the old intake or has a dive on record does not", () => {
+  const fresh = createStorage();
+  assert.equal(needsOrientation(fresh), true);
+  for (const flag of ["onboarded", "coached"]) {
+    const s = createStorage();
+    s.saveProfile({ ...s.getProfile(), [flag]: true });
+    assert.equal(needsOrientation(s), false, flag);
+  }
+  assert.equal(needsOrientation({ getProfile: () => ({}), history: () => [{ key: "2026-11-01" }] }), false);
+});
+
+test("main opens a first visit in the tank and the tank's end marks the profile, so it never opens twice", async () => {
+  const src = await (await import("node:fs/promises")).readFile(new URL("../src/main.js", import.meta.url), "utf8");
+  assert.match(src, /const tutorial = !practice && \(params\.has\("tutorial"\) \|\| firstVisit\)/);
+  assert.match(src, /function finishTutorial\(\) \{[^\n]*onboarded: true, coached: true/);
 });

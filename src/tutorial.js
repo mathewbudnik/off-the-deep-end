@@ -35,6 +35,9 @@ export const VEY_LINES = {
   end: "",
 };
 
+// A first visit: nothing on the profile says the subject has been through the tank or the old intake, and no dive is on record.
+export const needsOrientation = (store) => { const p = store.getProfile(); return !p.onboarded && !p.coached && store.history().length === 0; };
+
 // The hint taught by a beat (written to the profile so the real game never repeats it), or null.
 export const taughtHint = (beat) => (beat === "pod" ? "pod" : null);
 

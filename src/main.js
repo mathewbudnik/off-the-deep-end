@@ -50,7 +50,7 @@ import { wallSeconds, DEATH_STAMP_AT } from "./render/hero.js";
 import { showStats, statsModel } from "./ui/stats.js";
 import { archiveModel, showArchive } from "./ui/archive.js";
 import { showIntake } from "./ui/intake.js";
-import { TUTORIAL_KEY, noteFor, startTutorial, taughtHint, tutorialAfterStep, tutorialTick } from "./tutorial.js";
+import { TUTORIAL_KEY, needsOrientation, noteFor, startTutorial, taughtHint, tutorialAfterStep, tutorialTick } from "./tutorial.js";
 import { showTutorialNotes } from "./ui/tutorial-notes.js";
 import { introReportModel, showIntroReport } from "./ui/intro-report.js";
 import { anomalyFor, loadRarity, RARITY_VIEWS } from "./rarity.js";
@@ -111,12 +111,15 @@ const PLAYTEST = !RELEASE;
 // ?retry (viral loop V2): today's seed again, unranked, on in-memory storage, only once today's attempt is filed (so it never shows the day early).
 const retryToday = (() => { if (!params.has("retry")) return null; const d = boardDayKey(new Date()); try { return createStorage(window.localStorage).getAttempt(d)?.result ? d : null; } catch { return null; } })();
 const practice = isPracticeKey(params.get("practice")) ? params.get("practice") : retryToday;
-const tutorial = !practice && params.has("tutorial"); // the orientation tank (src/tutorial.js): its own key and storage, never the daily
+let backend;
+try { backend = dev || (sim && params.has("fresh")) ? undefined : window.localStorage; } catch { backend = undefined; }
+// A first visit opens in the orientation tank (daily cut, day 1): no flags on the profile and no dive on record. A watch link plays its
+// replay first; agent playtests (?sim&fresh) start at the lab unless they ask for the first run with &intake.
+const firstVisit = !practice && !dev && !params.has("watch") && (sim && params.has("fresh") ? params.has("intake") : !!backend && needsOrientation(createStorage(backend)));
+const tutorial = !practice && (params.has("tutorial") || firstVisit); // the orientation tank (src/tutorial.js): its own key and storage, never the daily
 // ?watch=<runId> plays a shared run back, ?watch=mine this device's last dive (viral loop V3); the daily itself is never touched.
 const watch = !practice && !tutorial ? params.get("watch") || null : null;
 const key = tutorial ? TUTORIAL_KEY : practice ?? (((sim || dev) && /^\d{4}-\d{2}-\d{2}$/.test(params.get("key") || "") && params.get("key")) || boardDayKey(new Date()));
-let backend;
-try { backend = dev || (sim && params.has("fresh")) ? undefined : window.localStorage; } catch { backend = undefined; }
 const storage = createStorage(practice || tutorial ? undefined : backend);
 const lab = practice || tutorial ? createStorage(backend) : storage; // the subject's profile; a practice dive never writes the journey
 if (sim && params.has("fresh") && !params.has("intake")) lab.saveProfile({ ...lab.getProfile(), onboarded: true, coached: true }); // agent playtests start at the lab
@@ -1140,7 +1143,7 @@ function syncWatch() { // no lab screens while watching: the canvas is the scree
 if (watch) bootWatch();
 // ---- the orientation tank ----
 let tut = null, notes = null, tutSkipped = false;
-function finishTutorial() { tankCounter?.count("orient", tutSkipped ? "skip" : "done"); lab.saveProfile({ ...lab.getProfile(), coached: true }); goCut(`${location.pathname}${sim ? "?sim" : ""}`); }
+function finishTutorial() { tankCounter?.count("orient", tutSkipped ? "skip" : "done"); lab.saveProfile({ ...lab.getProfile(), onboarded: true, coached: true }); goCut(`${location.pathname}${sim ? "?sim" : ""}`); }
 // The HUD hearts in CSS px, through the HUD's own scale and offset (it is centred and scaled on wide or tall screens).
 function heartsAt(w) {
   const r = heartsRow(w), h = view.hud;
