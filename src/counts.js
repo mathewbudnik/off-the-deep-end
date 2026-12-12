@@ -5,7 +5,7 @@
 //   link_dive a device's first dive ever, after arriving by one of those links
 //   dive      a device's daily dive (the return rate's denominator)
 //   return    a daily dive by a device that dived the board day before
-//   orient    the orientation tank finished: done (played to its report) or skip (skipped to it) (launch plan L6 funnel)
+//   orient    the orientation tank: start (it opened), then done (played to its report) or skip (skipped to it) (launch plan L6 funnel)
 //   depth     a daily run reached depth 3 (launch plan L6 funnel)
 //   end       where the ranked daily ended: the lab depth it died on (1-6), or clear (completion plan 1.6: where do runs stop?)
 //   again     DIVE AGAIN pressed after the ranked daily (completion plan 1.6: do they want another go?)
@@ -17,7 +17,7 @@ export const COUNT_KINDS = Object.freeze({
   link_dive: ["r", "lab", "watch"],
   dive: [""],
   return: [""],
-  orient: ["done", "skip"],
+  orient: ["done", "skip", "start"],
   depth: ["3"],
   end: ["1", "2", "3", "4", "5", "6", "clear"],
   again: [""],

@@ -130,12 +130,14 @@ Mathew, 2026-12-12: happy with the game as it is; stop iterating on design; make
 Done on `main` (all gates pass):
 
 - **0.2** the two lines of `main` are merged (origin's fight stages 1 to 4, 160 px bosses, link card and store images; local's sound system and diver drafts).
-- **1.1 and 1.2** a first visit opens in the orientation tank, already swimming with an item equipped; its report states the pitch and one tap takes today's dive. This overrules viral-loop call 1. A subject with any dive on file is never sent there.
-- **1.3** checked on the merged build and left alone: the item file already leads with the Lv1 line highlighted and nothing clips at 375 px.
+- **1.1 and 1.2** a first visit opens in the orientation tank, already swimming with an item equipped; its report states the pitch, then today's dossier, DIVE and the pull follow (three taps from the report to the first pick). A first visit from a shared link keeps its link through the tank. The loader stays until the art is in. This overrules viral-loop call 1. A subject with any dive on file is never sent there.
+- **1.3** the item file already leads with the Lv1 line highlighted (checked on three items at 375 px). The one line the audit saw clipped (Desperado Dose's "none at full health") is shortened; it was not re-viewed in the browser.
 - **1.4** left alone: floor 1's clean plates are the first step of a deliberate depth progression, and the tank is now the first impression.
 - **1.5** TRANSMIT reads SHARE on the death card and on home.
-- **1.6** two new counts: the depth a ranked run ended on, and DIVE AGAIN presses (`tools/funnel.mjs` shows them). The Worker accepts them from its next deploy.
+- **1.6** three new counts: the tank opened, the depth a ranked run ended on, and DIVE AGAIN presses (`tools/funnel.mjs` shows them). **Not live yet:** the Worker refuses them until its next deploy.
 - **1.7** DIVE AGAIN is on the death card, one tap to the dispenser; the board still ranks the first dive.
+- **Rarity tables** had stopped at 2026-11-10, so the Anomaly line was off. Rebuilt on the current sim for 2026-12-12 to 2027-01-29 (`node tools/build_rarity.mjs`, about 2.5 minutes a day). Nothing builds them automatically: rebuild after any sim change and before 2027-01-29.
+- The push to `main` went live at once (same sim), with `RELEASE` still false.
 
 Left, in order: Mathew's contact address in `privacy.html` and `terms.html`; the Worker deploy (new counts) and its GitHub token for the rollover; flip `RELEASE`; a domain; then the soft launch.
 

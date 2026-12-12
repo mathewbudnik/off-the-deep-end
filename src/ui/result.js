@@ -492,10 +492,11 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
   const close = el("div", "rp-close");
   console_.appendChild(close);
   if (onPractice) { // the first thing a death wants (Spelunky's quick restart, Vampire Survivors' retry): today's seed again on the card itself; the board keeps the first dive
-    const again = el("button", "rp-again", "DIVE AGAIN", `display:block;width:100%;min-height:44px;margin-top:8px;border:2px solid ${CRT.green};background:${CRT.green}22;color:${CRT.green};font-family:'Allerta Stencil',monospace;font-size:20px;letter-spacing:.08em`);
-    again.setAttribute("aria-label", result.practice ? "Dive again, unranked" : "Dive today's run again. Your first dive stays on the board");
+    const again = el("button", "rp-again", "DIVE AGAIN", `display:block;width:100%;min-height:38px;margin-top:6px;border:2px solid ${CRT.green};background:${CRT.green}22;color:${CRT.green};font-family:'Allerta Stencil',monospace;font-size:19px;letter-spacing:.08em`);
+    again.appendChild(el("span", "rp-againnote", " \u00b7 unranked", `font-family:VT323,monospace;font-size:15px;letter-spacing:.02em;color:${CRT.dim}`)); // one line: the card is 280 px tall and the rank, the name prompt and FULL FILE sit under it
+    again.setAttribute("aria-label", result.practice ? "Dive again, unranked" : "Dive today's run again, unranked. Your first dive stays on the board");
     again.addEventListener("click", onPractice);
-    close.append(again, el("div", "rp-againnote", result.practice ? "unranked" : "your first dive stays on the board", `margin-top:2px;font-size:15px;color:${CRT.dim}`));
+    close.appendChild(again);
   }
   const more = el("div", "rp-more"); // the board's histogram, rival and top line: the full file's
   let alive = true, recheck = null;

@@ -38,6 +38,13 @@ export const VEY_LINES = {
 // A first visit: nothing on the profile says the subject has been through the tank or the old intake, and no dive is on record or under way today.
 export const needsOrientation = (store, today) => { const p = store.getProfile(); return !p.onboarded && !p.coached && store.history().length === 0 && !store.getAttempt(today); };
 
+// The query the page reloads with when the tank ends. A first visit keeps the link it came by (?r=, ?lab=): the reload boots the daily,
+// where the link is counted and the invite joined. A tank opened by ?tutorial, or an agent's ?fresh run, goes back to the plain page.
+export function afterTank(search, { sim = false, firstVisit = false } = {}) {
+  const q = new URLSearchParams(search);
+  return firstVisit && !q.has("tutorial") && !q.has("fresh") ? search : sim ? "?sim" : "";
+}
+
 // The hint taught by a beat (written to the profile so the real game never repeats it), or null.
 export const taughtHint = (beat) => (beat === "pod" ? "pod" : null);
 

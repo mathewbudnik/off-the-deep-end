@@ -444,7 +444,7 @@ test("the card names the killer, the lesson, the build and DIVE AGAIN; watch liv
   const view = showResult(root2, lossResult, { reveal: false, postmortem: pm, onPractice() { dived++; } });
   const again = all(root2).find((e) => e.className === "rp-again");
   assert.equal(again.text, "DIVE AGAIN");
-  assert.match(all(root2).find((e) => String(e.className).includes("rp-card")).textContent, /your first dive stays on the board/);
+  assert.match(all(root2).find((e) => String(e.className).includes("rp-card")).textContent, /DIVE AGAIN \u00b7 unranked/, "one line: it says it does not count");
   again.listeners.click();
   assert.equal(dived, 1, "one tap from the death card dives again");
   view.destroy();

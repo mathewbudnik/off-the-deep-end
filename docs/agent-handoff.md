@@ -2431,3 +2431,13 @@ Log each batch here when it lands. Claude wires the new hooks and commits.
 - **Waiting on Mathew:** the five decisions in the doc's section 9, the merge of the two `main` lines, and whether tonight's queued Gemini diver batch runs.
 - **Left behind:** the browser profile on `localhost:8799` was cleared and left muted for the test.
 
+
+## 2026-12-12 · Claude · first slices of the completion plan, live
+
+Mathew, 2026-12-12: happy with the game; stop iterating on design; make the calls and finish it for market. Work from `docs/2026-12-11-completion-audit-and-plan.md` (its Progress section is current).
+
+- Merged the two lines of `main` and pushed. The sim matched live's, so `promote-live` fast-forwarded `live` at once: **the site now serves this build**, `RELEASE` still false.
+- A first visit opens in the orientation tank (overrules viral-loop call 1). DIVE AGAIN is on the death card. TRANSMIT reads SHARE. New counts `orient:start`, `end:*`, `again` (refused until the Worker is deployed).
+- Rarity tables rebuilt through 2027-01-29; nothing rebuilds them automatically.
+- Not done: Worker deploy, `RELEASE` flip, `[CONTACT]` in `privacy.html` and `terms.html` (Mathew's address), domain, tidying the untracked backups out of the working tree.
+- Art: FLUX.2 klein 4B through `mflux` edits our live sprites locally and free (`assets/art_tools_review/`, untracked). Not adopted; Gemini stays the pipeline in CLAUDE.md until Mathew says otherwise.

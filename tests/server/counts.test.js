@@ -69,7 +69,7 @@ test('the admin read: newest day first, grouped, with the return rate against th
   assert.deepEqual(days.map((d) => d.day), ['2026-11-16', '2026-11-15', '2026-11-14']);
   assert.deepEqual(days[0], { day: '2026-11-16', dives: 5, returns: 3, returnRate: 0.75,
     shares: { dare: 2, clip: 1, invite: 0, total: 3 }, opens: { r: 6, lab: 0, watch: 1, total: 7 }, linkDives: { r: 2, lab: 0, watch: 0, total: 2 },
-    orient: { done: 4, skip: 1, total: 5 }, depth3: 2,
+    orient: { done: 4, skip: 1, start: 0, total: 5 }, depth3: 2,
     ends: { 1: 0, 2: 3, 3: 0, 4: 0, 5: 0, 6: 0, clear: 1, total: 4 }, again: 2 });
   assert.equal(days[1].returnRate, 0.5);
   assert.equal(days[2].returnRate, null, 'no dives the day before');

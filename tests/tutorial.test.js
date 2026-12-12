@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createGame } from "../src/game.js";
 import { createStorage } from "../src/storage.js";
 import { ARENA, VIEW } from "../src/world.js";
-import { BEATS, VEY_LINES, DESCENT_S, DOOR_S, DOOR_AT, VENT_DX, HORDE_MAX_S, HORDE_STAGE1_S, HORDE_STAGE2_S, SWARM_WAVE_S, TRYIT_N, TRYIT_MIN_S, TRYIT_MAX_S, HEARTS_FLOOR_HORDE, TUTORIAL_KEY, needsOrientation, noteFor, startTutorial, taughtHint, tutorialAfterStep, tutorialTick } from "../src/tutorial.js";
+import { BEATS, VEY_LINES, DESCENT_S, DOOR_S, DOOR_AT, VENT_DX, HORDE_MAX_S, HORDE_STAGE1_S, HORDE_STAGE2_S, SWARM_WAVE_S, TRYIT_N, TRYIT_MIN_S, TRYIT_MAX_S, HEARTS_FLOOR_HORDE, TUTORIAL_KEY, afterTank, needsOrientation, noteFor, startTutorial, taughtHint, tutorialAfterStep, tutorialTick } from "../src/tutorial.js";
 
 const DT = 1 / 30;
 const idle = { mx: 0, my: 0, dash: false };
@@ -454,5 +454,18 @@ test("a first visit needs the tank; a subject who has been through it, signed th
 test("main opens a first visit in the tank and the tank's end marks the profile, so it never opens twice", async () => {
   const src = await (await import("node:fs/promises")).readFile(new URL("../src/main.js", import.meta.url), "utf8");
   assert.match(src, /const tutorial = !practice && \(params\.has\("tutorial"\) \|\| firstVisit\)/);
-  assert.match(src, /function finishTutorial\(\) \{[^\n]*onboarded: true, coached: true/);
+  assert.match(src, /function finishTutorial\(\) \{[^}]*onboarded: true, coached: true[^}]*\}\);\n  goCut\(location\.pathname \+ afterTank\(location\.search, \{ sim, firstVisit \}\)\);/);
+  assert.match(src, /if \(watch \|\| !pausable\(shown\)/, "the pause sheet never opens over the tank's report");
+  assert.match(src, /\(tutorial && shown === null\)\) && !assetsReady\) return;/, "a cold first visit keeps the loader until the art is in");
+  assert.match(src, /if \(retryToday && game\.state === "briefing"\) startDive\(\);/, "DIVE AGAIN skips the dossier");
+});
+
+test("a first visit from a shared link keeps the link through the tank; ?tutorial and agent runs go back to the plain page", () => {
+  assert.equal(afterTank("?lab=K7QX2M", { firstVisit: true }), "?lab=K7QX2M");
+  assert.equal(afterTank("?r=abc123", { firstVisit: true }), "?r=abc123");
+  assert.equal(afterTank("", { firstVisit: true }), "");
+  assert.equal(afterTank("?tutorial", { firstVisit: true }), "", "an explicit tank never reloads into itself");
+  assert.equal(afterTank("?tutorial", {}), "");
+  assert.equal(afterTank("?sim&tutorial", { sim: true }), "?sim");
+  assert.equal(afterTank("?sim&fresh&intake", { sim: true, firstVisit: true }), "?sim", "fresh storage forgets the tank: the same URL would loop");
 });

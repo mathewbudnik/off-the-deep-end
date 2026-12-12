@@ -50,7 +50,7 @@ import { wallSeconds, DEATH_STAMP_AT } from "./render/hero.js";
 import { showStats, statsModel } from "./ui/stats.js";
 import { archiveModel, showArchive } from "./ui/archive.js";
 import { showIntake } from "./ui/intake.js";
-import { TUTORIAL_KEY, needsOrientation, noteFor, startTutorial, taughtHint, tutorialAfterStep, tutorialTick } from "./tutorial.js";
+import { TUTORIAL_KEY, afterTank, needsOrientation, noteFor, startTutorial, taughtHint, tutorialAfterStep, tutorialTick } from "./tutorial.js";
 import { showTutorialNotes } from "./ui/tutorial-notes.js";
 import { introReportModel, showIntroReport } from "./ui/intro-report.js";
 import { anomalyFor, loadRarity, RARITY_VIEWS } from "./rarity.js";
@@ -336,7 +336,7 @@ const pauseBtn = pauseButton(() => (pauseSheet ? closePause() : openPause()));
 pauseBtn.style.display = "none";
 (cv.parentElement || document.body).appendChild(pauseBtn);
 function openPause() {
-  if (watch || !pausable(game.state) || pauseSheet) return; // a watched run is a recording: the bar has its own controls
+  if (watch || !pausable(shown) || pauseSheet) return; // a watched run is a recording: the bar has its own controls
   pause(pz);
   playUi("open");
   pauseCount?.destroy(); pauseCount = null;
@@ -446,7 +446,7 @@ function sync() {
   if (watch) return syncWatch();
   if ((game.world?.tier ?? 0) >= 3 && !boardPractice) counter?.count("depth", "3"); // the funnel's depth 3 (once a day per device)
   if (want === shown) return;
-  if ((want === "home" || game.state === "briefing" || game.state === "lab") && !assetsReady) return;
+  if ((want === "home" || game.state === "briefing" || game.state === "lab" || (tutorial && shown === null)) && !assetsReady) return; // a first visit lands in the tank on a cold cache: the loader stays until the art is in
   const loader = document.getElementById("dl-loader");
   if (loader) {
     loader.style.opacity = "0";
@@ -1144,7 +1144,11 @@ function syncWatch() { // no lab screens while watching: the canvas is the scree
 if (watch) bootWatch();
 // ---- the orientation tank ----
 let tut = null, notes = null, tutSkipped = false;
-function finishTutorial() { tankCounter?.count("orient", tutSkipped ? "skip" : "done"); lab.saveProfile({ ...lab.getProfile(), onboarded: true, coached: true }); goCut(`${location.pathname}${sim ? "?sim" : ""}`); }
+function finishTutorial() {
+  tankCounter?.count("orient", tutSkipped ? "skip" : "done");
+  lab.saveProfile({ ...lab.getProfile(), onboarded: true, coached: true });
+  goCut(location.pathname + afterTank(location.search, { sim, firstVisit }));
+}
 // The HUD hearts in CSS px, through the HUD's own scale and offset (it is centred and scaled on wide or tall screens).
 function heartsAt(w) {
   const r = heartsRow(w), h = view.hud;
@@ -1164,7 +1168,9 @@ if (tutorial) {
   ensureLabType();
   tut = startTutorial(game);
   notes = showTutorialNotes(document.body, { onSkip: () => { tutSkipped = true; toReport = true; sync(); } }); // skip: the same report, now
-  startLoop();
+  tankCounter?.count("orient", "start"); // against done + skip: who left inside the tank
+  const begin = () => (assetsReady ? startLoop() : setTimeout(begin, 50)); // the tank's clock waits for the art, like the daily's first screen
+  begin();
 }
 resize();
 sync();

@@ -339,7 +339,7 @@ function tokens(a) {
   if (a.charges) return ["Hold ", num((lvl) => a.charges[lvl - 1], plural("dash", "dashes")), // Bubble Bladder (dash split, 2026-11-12)
     { v: (lvl) => round1(statsAt(a, lvl).dashCdPct * 100), unit: "% dash cooldown", prefix: ", -", hideAt: 0 }];
   if (a.kind === "stat") return statTokens(a.stats, a);
-  if (a.kind === "conditional" && a.when === "missing") return ["Up to ", ...statTokens(a.mods), " on your last heart, growing with every heart you're missing (none at full health)"];
+  if (a.kind === "conditional" && a.when === "missing") return ["Up to ", ...statTokens(a.mods), " on your last heart, less for each heart you still have"];
   if (a.kind === "conditional") {
     const when = a.when === "hpFull" ? " at full health" : a.value === 1 ? " on your last heart" : a.half ? ` at ${a.value} hearts or less (half your max, if more)` : ` at ${a.value} hearts or less`;
     return [...statTokens(a.mods), when];
