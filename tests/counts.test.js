@@ -9,7 +9,7 @@ const memStore = () => { const m = new Map(); return { m, getItem: (k) => m.get(
 const counter = (store, today = "2026-11-16") => { const sent = []; return { sent, c: createCounter({ send: (kind, src) => sent.push(`${kind}:${src}`), store, today }) }; };
 
 test("the kinds: shares, opens, link dives, dives and returns, nothing else", () => {
-  assert.deepEqual(Object.keys(COUNT_KINDS), ["share", "open", "link_dive", "dive", "return", "orient", "depth"]);
+  assert.deepEqual(Object.keys(COUNT_KINDS), ["share", "open", "link_dive", "dive", "return", "orient", "depth", "end", "again"]);
   assert.ok(validCount("share", "dare") && validCount("dive") && validCount("open", "watch"));
   for (const [k, s] of [["share", ""], ["dive", "r"], ["nope", ""], ["toString", ""], ["open", "mine"]]) assert.equal(validCount(k, s), false, `${k}:${s}`);
 });

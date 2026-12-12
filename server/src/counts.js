@@ -4,7 +4,7 @@
 //        a salted hash of the day and the network, never the address). Without IP_SALT or an address there is no cap. Over it: counted false.
 //   GET  /admin/counts?days=14 behind the admin token: the last `days` board days (cap 90), newest first:
 //        { days: [{ day, dives, returns, returnRate, shares: { dare, clip, invite, total }, opens: { r, lab, watch, total },
-//                   linkDives: { r, lab, watch, total }, orient: { done, skip, total }, depth3 }] }   returnRate: returns / the day before's dives (3 places), null with none.
+//                   linkDives: { r, lab, watch, total }, orient: { done, skip, total }, depth3, ends: { 1..6, clear, total }, again }] }   returnRate: returns / the day before's dives (3 places), null with none.
 //   count_nets rows are only good for their day's cap: POST /admin/days/:day/close deletes the ones before it (admin.js).
 import { route, json } from './router.js';
 import { isAdmin } from './admin.js';
@@ -51,7 +51,7 @@ route('GET', '/admin/counts', async ({ request, env, now, url }) => {
     days: days.slice(0, -1).map((day) => {
       const c = at(day), dives = c('dive', ''), returns = c('return', ''), before = at(prevDay(day))('dive', '');
       return { day, dives, returns, returnRate: before ? Math.round((returns / before) * 1000) / 1000 : null,
-        shares: group('share', c), opens: group('open', c), linkDives: group('link_dive', c), orient: group('orient', c), depth3: c('depth', '3') };
+        shares: group('share', c), opens: group('open', c), linkDives: group('link_dive', c), orient: group('orient', c), depth3: c('depth', '3'), ends: group('end', c), again: c('again', '') };
     }),
   };
 });

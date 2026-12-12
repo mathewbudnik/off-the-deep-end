@@ -639,6 +639,7 @@ function fileResult(result) {
   if (filed || !result) return;
   filed = true;
   if (practice || boardPractice) { result.practice = true; award = null; return; }
+  counter?.count("end", result.cleared ? "clear" : String(Math.min(6, Math.max(1, result.tierReached ?? 1))));
   const a = anomalyFor(result, rarity);
   if (a) { result.anomaly = a; storage.saveResult(key, result); }
   result.killsByType = { ...tally.kills }; // the Bestiary's kill counts: counted from the frames, never by the sim
@@ -660,7 +661,7 @@ const transmit = async () => {
 const sent = (out) => out === "shared" || out === "copied" || out === "downloaded"; // a share that left the page (V9 counts these)
 const toLab = () => goCut(location.pathname + (sim ? "?sim" : "")); // leaves practice for the real lab
 const toPractice = () => goCut(`${location.pathname}?${sim ? "sim&" : ""}practice=${practiceKey(Math.random)}`); // a fresh unranked seed
-const toRetry = () => goCut(`${location.pathname}?${sim ? "sim&" : ""}retry`); // today's seed again, unranked (V2)
+const toRetry = () => { counter?.count("again"); goCut(`${location.pathname}?${sim ? "sim&" : ""}retry`); }; // today's seed again, unranked (V2)
 
 const postmortem = () => ({ killer: killerOf(tally, bossForDay(key)), rows: damageRows(tally, game.result?.stats?.weapon) });
 
