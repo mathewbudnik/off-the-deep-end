@@ -3,8 +3,9 @@ main = "src/index.js"
 compatibility_date = "2026-01-01"
 
 [vars]
-# Origins allowed by CORS (router.js corsOrigin): the Pages site, and the playtest tunnel, whose subdomain changes each restart.
-ORIGIN = "https://daily-lab.pages.dev,https://*.trycloudflare.com"
+# Origins allowed by CORS (router.js corsOrigin): the Pages site only since release (2026-12-12; the playtest tunnel is gone). Add the
+# domain here when there is one.
+ORIGIN = "https://daily-lab.pages.dev"
 REPLAY_PROVEN = "false"
 # The live sim version; the promote workflow fills it per deploy.
 SIM_VERSION = ""

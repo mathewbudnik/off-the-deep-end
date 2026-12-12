@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { RELEASE } from "../src/release.js";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { boardDayKey } from "../src/clock.js";
@@ -251,7 +252,7 @@ test("main: an empty BOARD_URL creates no client at all", async (t) => {
   assert.equal(app.state.game.state, "fight");
 });
 
-test("main: with a board client the PLAYTEST dev kit is never created; without one it is", async (t) => {
+test("main: with a board client the dev kit is never created; without one only the playtest build has it", async (t) => {
   const on = await boot(t, { client: stubClient({ ticket: { runId: "r1", day: boardDayKey(new Date()) } }) });
   await settle();
   assert.equal(on.state.made, 1);
@@ -259,7 +260,7 @@ test("main: with a board client the PLAYTEST dev kit is never created; without o
   const off = await boot(t, { boardUrl: "" });
   await settle();
   assert.equal(off.state.made, 0);
-  assert.ok(off.state.devKit, "playtesters keep the dev kit while the board is off");
+  assert.equal(!!off.state.devKit, !RELEASE, "the playtest build keeps the dev kit while the board is off; the public build never loads it");
 });
 
 test("main: a ticket already stored for today, with the run not started, is resumed instead of asked again", async (t) => {

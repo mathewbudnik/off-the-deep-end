@@ -6,11 +6,11 @@ Written 2026-12-12 (Claude). Launch plan L7 and the completion plan's Stage 2. E
 
 | # | Step | Who | State |
 | --- | --- | --- | --- |
-| 1 | Contact address in `privacy.html` and `terms.html` (replaces `[CONTACT]`) | Mathew supplies, Claude wires | waiting |
+| 1 | Contact address in `privacy.html` and `terms.html` | Mathew supplies, Claude wires | done 2026-12-12 (`dailylab.help@gmail.com`) |
 | 2 | Decide the address players use (section 2). It can't change later without wiping saves. | Mathew | waiting |
-| 3 | Worker's `GITHUB_TOKEN` (section 3) | Mathew | token page open in Chrome |
+| 3 | Worker's `GITHUB_TOKEN` (section 3) | Mathew | done 2026-12-12 |
 | 4 | Worker redeployed with the new counts | Claude | done 2026-12-12 (`promote-live`, `worker_only`) |
-| 5 | Flip: `RELEASE = true` in `src/release.js`, drop the tunnel from `ORIGIN` in `server/wrangler.toml`, run `node tools/verify_build.mjs`, push | Claude | after 1 and 2 |
+| 5 | Flip: `RELEASE = true` in `src/release.js`, drop the tunnel from `ORIGIN` in `server/wrangler.toml`, run `node tools/verify_build.mjs`, push | Claude | done 2026-12-12, on `daily-lab.pages.dev` (the domain is still open; see section 2) |
 | 6 | Record the 15-second clip from a good run on a phone ("save clip" on the result screen) | Mathew | any time |
 | 7 | Workers Paid ($5 a month) before a public post; not needed for ten testers (`docs/2026-11-23-launch-costs.md`) | Mathew | before section 5's public post |
 
