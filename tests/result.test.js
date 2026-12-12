@@ -514,3 +514,15 @@ test("with no board the bay's middle key dives again; with a board it stays BOAR
   assert.ok(!all(two).some((e) => e.className === "rp-socket" && e.text === "dive again"));
   assert.ok(all(two).some((e) => e.className === "rp-socket" && e.text === "BOARD"));
 });
+
+test("an unranked result has no dead key: the left dives again, the middle opens the full file, and it names its killer", async (t) => {
+  const { showResult, El, all } = await resultDom(t);
+  const root = new El("main");
+  let again = 0;
+  showResult(root, lossResult, { reveal: false, transmit: false, onPractice: () => again++, onBack() {}, postmortem: { killer: { name: "SWARMER", sprite: "x.png" }, rows: [] } });
+  const keys = all(root).filter((e) => e.className === "rp-socket").map((e) => e.text);
+  assert.deepEqual(keys, ["dive again", "full file", "back to lab"]);
+  all(root).find((e) => e.className === "rp-socket" && e.text === "dive again").listeners.click();
+  assert.equal(again, 1);
+  assert.match(all(root).find((e) => e.className === "rp-killer").textContent, /Terminated by SWARMER/);
+});

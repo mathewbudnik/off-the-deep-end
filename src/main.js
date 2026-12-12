@@ -677,7 +677,7 @@ function watchProps() {
 }
 function showReport(opts = {}) {
   const p = lab.getProfile();
-  if (practice || boardPractice) return showResult(ui, game.result, { ...opts, shake: shakeScale(settings), subject: p.subject, signature: p.signature, transmit: false, onBack: toLab, onPractice: retryToday ? toRetry : practice ? toPractice : null });
+  if (practice || boardPractice) return showResult(ui, game.result, { ...opts, shake: shakeScale(settings), subject: p.subject, signature: p.signature, transmit: false, onBack: toLab, onPractice: retryToday ? toRetry : practice ? toPractice : null, postmortem: postmortem() }); // an unranked death names its killer and the move that beats it too
   return showResult(ui, game.result, { ...opts, shake: shakeScale(settings), subject: p.subject, signature: p.signature, discoveries: storage.discoveries(), table: rarity, metBoss: metBoss(), anomaly: reveal().anomaly, reactions: reveal().reactions, share: transmit, onReset, onBack: goHome,
     streakDays: streak(storage.history(), key), history: storage.history(), buzz: doseBuzz, career: award, onBoard: client ? openBoardPage : null, onPractice: toRetry, ...watchProps(), postmortem: postmortem(), ...rankProps() });
 }

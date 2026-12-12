@@ -597,16 +597,22 @@ export function showResult(root, result, { subject = "0000", signature: sig = nu
       return outcome;
     });
     acts.appendChild(tx);
+  } else if (onPractice) { // an unranked dive has nothing to share: the big left key dives again, so no key sits dead and grey
+    const ag = el("button", "rp-socket", "dive again"); ag.key = "transmit";
+    ag.setAttribute("aria-label", "Dive again, unranked");
+    ag.addEventListener("click", onPractice);
+    acts.appendChild(ag);
   }
   if (onBoard) {
     const bd = el("button", "rp-socket", "BOARD"); bd.key = "board";
     bd.setAttribute("aria-label", "Open the daily board");
     bd.addEventListener("click", onBoard);
     acts.appendChild(bd);
-  } else if (onPractice) { // no board to open (a practice dive, or the board is off): the middle key dives again, so it never sits dead and grey
-    const ag = el("button", "rp-socket", "dive again"); ag.key = "board";
-    ag.setAttribute("aria-label", "Dive again, unranked");
-    ag.addEventListener("click", onPractice);
+  } else if (onPractice) { // no board to open (a practice dive, or the board is off): the middle key never sits dead and grey
+    const again = transmit; // the left key already dives again on an unranked dive, so the middle one opens the full file there
+    const ag = el("button", "rp-socket", again ? "dive again" : "full file"); ag.key = "board";
+    ag.setAttribute("aria-label", again ? "Dive again, unranked" : "Open the full file");
+    ag.addEventListener("click", again ? onPractice : () => goAutopsy());
     acts.appendChild(ag);
   }
   if (onBack) {
